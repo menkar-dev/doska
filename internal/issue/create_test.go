@@ -14,7 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// fakeTx записывает вызовы и отдаёт процесс из двух статусов; нереализованный метод падает на nil-интерфейсе.
+// Нереализованный метод падает на nil-интерфейсе.
 type fakeTx struct {
 	Tx
 	calls []string
@@ -59,7 +59,6 @@ func newRepo() *fakeRepo {
 
 func code(err error) string { return i18n.ErrKey(err) }
 
-// Поля проверяются раньше обращений к процессу, а статус не из бэклога отказ до чтения версий и спринтов.
 func TestCreateRefusalOrder(t *testing.T) {
 	cases := []struct {
 		name string
@@ -105,11 +104,11 @@ type denyRepo struct {
 func (d *denyRepo) CheckWrite(context.Context, string, int64, []int64) error { return d.err }
 func (d *denyRepo) CheckUpdate(context.Context, int64, Patch) error          { return d.err }
 func (d *denyRepo) CheckTargets(context.Context, Patch) error                { return d.err }
-func (d *denyRepo) CheckIDs(context.Context, []string, ...int64) error                 { return d.err }
+func (d *denyRepo) CheckIDs(context.Context, []string, ...int64) error       { return d.err }
 
 func ptr(v int) *int { return &v }
 
-// Пакет не знает ни хранилища, ни SQL: иначе тесты store не смогли бы его импортировать.
+// Иначе тесты store не смогли бы его импортировать.
 func TestIssueImportsNoStorage(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	fset := token.NewFileSet()

@@ -10,11 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Сценарии спринта: создание, правка, старт, завершение, удаление. Решения — здесь, хранилище
-// за SprintUnit только читает и пишет строки; события журнала задач идут через Sink, журнал настроек — через Audit.
 // Права (администратор) проверяет вызывающий — service.SprintService.
 
-// SprintSubject — адресат записи журнала настроек о спринте.
 func SprintSubject(id int64) string { return "sprint:" + strconv.FormatInt(id, 10) }
 
 func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author string) (int64, error) {
@@ -48,7 +45,6 @@ func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author stri
 	return id, u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_created", name))
 }
 
-// adoptMarked переводит отмеченные в тот спринт, что отвечает на `next`, той же правкой, что и вручную.
 // Не новый: не пущенные правилами не должны перепрыгнуть ближайший.
 func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, error) {
 	var out Adopted
@@ -109,7 +105,7 @@ func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, err
 	return out, nil
 }
 
-// CreateSprint заводит запланированный спринт и отдаёт ему отмеченные «следующий»; id перечитывает вызывающий.
+// id перечитывает вызывающий.
 func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64, adopted Adopted, err error) {
 	err = r.Write(ctx, func(u SprintUnit) error {
 		if id, err = insertSprint(ctx, u, in, in.Author); err != nil {
@@ -121,7 +117,6 @@ func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64,
 	return id, adopted, err
 }
 
-// writableSprint — спринт есть и не закрыт.
 func writableSprint(ctx context.Context, tx SprintRepo, id int64) (*Sprint, error) {
 	sp, err := LoadSprint(ctx, tx, id)
 	if err != nil {
@@ -130,7 +125,6 @@ func writableSprint(ctx context.Context, tx SprintRepo, id int64) (*Sprint, erro
 	return sp, CheckSprintWritable(sp)
 }
 
-// UpdateSprint правит имя, цель, даты и ёмкость запланированного или идущего спринта.
 func UpdateSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) error {
 	return r.Write(ctx, func(u SprintUnit) error {
 		tx := u.SprintTx()
@@ -176,7 +170,7 @@ func UpdateSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) 
 	})
 }
 
-// StartSprint запускает запланированный спринт: один идущий на всю доску, даты подставляются, обещание — SP состава.
+// Обещание — SP состава.
 func StartSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) error {
 	return r.Write(ctx, func(u SprintUnit) error {
 		tx := u.SprintTx()
@@ -222,8 +216,7 @@ func StartSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) e
 	})
 }
 
-// tailTarget выбирает спринт для незакрытых задач по move_to; nil — в бэклог, а с res.NextSprint — в бэклог
-// с отметкой «следующий спринт».
+// nil — в бэклог.
 func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in CompleteInput, author string, res *CompleteResult) (*Sprint, error) {
 	tx := u.SprintTx()
 	switch ParseTailChoice(in.MoveTo) {
@@ -238,7 +231,6 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 			return nil, err
 		}
 		if !found {
-			// За спринтом демо свой спринт не встаёт, а отметка ушла бы именно в него.
 			if sp.Demo {
 				return nil, i18n.Invalid("err.sprint.no_planned")
 			}
@@ -291,8 +283,7 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 	return target, CheckTailTarget(target)
 }
 
-// leaveToBacklog дописывает к событию смену статуса по правилу «спринт ⇔ статус», где процесс пускает
-// (To Do → Backlog); начатая работа статус сохраняет: завершение и удаление спринта из-за неё не отказывают.
+// Начатая работа статус сохраняет: завершение и удаление спринта из-за неё не отказывают.
 func leaveToBacklog(ctx context.Context, u SprintUnit, t Ref, msg i18n.M) (i18n.M, error) {
 	project, err := u.ProjectOf(ctx, t.ID)
 	if err != nil {
@@ -312,7 +303,6 @@ func leaveToBacklog(ctx context.Context, u SprintUnit, t Ref, msg i18n.M) (i18n.
 	return Join(msg, Ev("ev.chg", Fld("State"), St{WF: wf.ID, Key: t.Status, Lab: t.StatusLabel}, StOf(wf, wf.Status(st)), Paren(nil))), nil
 }
 
-// CompleteSprint завершает идущий спринт: замораживает состав, переносит незакрытое по выбору, пишет итоги.
 // Sprint в ответе заполняет вызывающий: числа зависят от принципала.
 func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInput) (*CompleteResult, error) {
 	res := &CompleteResult{Moved: []Ref{}}
@@ -330,7 +320,7 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 		if err != nil {
 			return err
 		}
-		// Последняя точка burndown — до закрытия, пока спринт активен.
+		// до закрытия, пока спринт активен
 		if err := tx.SnapBurndown(ctx); err != nil {
 			return err
 		}
@@ -340,7 +330,6 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 				return err
 			}
 		}
-		// Состав замораживается целиком, до переноса хвоста.
 		if err := tx.Freeze(ctx, id); err != nil {
 			return err
 		}
@@ -401,8 +390,7 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 	return res, nil
 }
 
-// DeleteSprint удаляет запланированный спринт; его задачи уходят в бэклог — с подтверждением числа
-// и событием на каждой. Идущий и закрытый не удаляют.
+// Только запланированный.
 func DeleteSprint(ctx context.Context, r SprintUnits, id int64, confirm int, author string) error {
 	return r.Write(ctx, func(u SprintUnit) error {
 		tx := u.SprintTx()

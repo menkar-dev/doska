@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// DOSKA-211: пакетная правка меток меняет только названные: add — объединение, remove — вычитание.
 func TestBulkLabelsAreMergedNotReplaced(t *testing.T) {
 	srv, s, id := bulkServer(t)
 	ctx := context.Background()
@@ -70,7 +69,6 @@ func TestBulkLabelsAreMergedNotReplaced(t *testing.T) {
 	}
 }
 
-// Dry run показывает тот же итог, что и применение, а пакет с отказом не оставляет ни меток, ни новых ярлыков.
 func TestBulkLabelsDryRunAndRefusal(t *testing.T) {
 	_, s, id := bulkServer(t)
 	ctx := context.Background()

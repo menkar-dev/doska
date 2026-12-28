@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Detail собирает карточку так же, как TaskService, — для тестов хранилища; прод идёт через сервис.
 func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	r := s.taskRepo()
 	t, err := issue.LoadTask(ctx, r, id, func(p string) bool { return canSee(ctx, p) })
@@ -43,7 +42,6 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		Log: x.Log, Allowed: issue.AllowedFrom(w, t), Worklog: ws, Attachments: x.Attachments, Watchers: x.Watchers}, nil
 }
 
-// Summary — итоги для шапки бэклога по задачам списка.
 func (s *Store) Summary(ctx context.Context, archivedProjects bool) (*Summary, error) {
 	tasks, err := s.List(ctx, Filter{ArchivedProject: archivedProjects})
 	if err != nil {

@@ -7,14 +7,11 @@ import (
 	"testing"
 )
 
-// миграция №24: три «Спринт 1» трёх проектов (идут вместе) сливаются
-// в один «Sprint 1»; задачи, burndown и объём переезжают в него; закрытый и
-// запланированный спринты переименовываются и остаются; база целостна.
 func TestMigration24MergesPerProjectSprints(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v23.db")
-	db := MigrateTo(t, path, 23) // база на текущей схеме, как на живой доске
+	db := MigrateTo(t, path, 23)
 	for _, k := range []string{"a", "b", "c"} {
 		MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES (?, ?, 1, 'x', ?, 10)`, k, k, "P"+strings.ToUpper(k))
 	}
@@ -92,7 +89,6 @@ func TestMigration24MergesPerProjectSprints(t *testing.T) {
 	if tk, _ := s.Get(ctx, 4); tk.SprintID == nil || *tk.SprintID != 4 {
 		t.Fatalf("задача закрытого спринта: %+v", tk)
 	}
-	// Колонки project больше нет; второй идущий спринт база не примет.
 	if _, err := s.DB.Exec(`SELECT project FROM sprints`); err == nil {
 		t.Fatal("sprints.project должна исчезнуть")
 	}
@@ -102,15 +98,11 @@ func TestMigration24MergesPerProjectSprints(t *testing.T) {
 	if _, err := s.DB.Exec(`INSERT INTO sprints(name, created_at) VALUES ('Sprint 1', 'x')`); err == nil {
 		t.Fatal("имя спринта должно быть уникально на доске")
 	}
-	// Идущий спринт по-прежнему можно завершить, а «current» понимает любой проект.
 	if id, err := s.SprintRef(ctx, "current"); err != nil || id != 1 {
 		t.Fatalf("current: %d %v", id, err)
 	}
 }
 
-// миграция №24 и не идущие спринты: запланированные с одним именем и датами сливаются,
-// закрытые — тоже (замороженный состав и burndown складываются), а то же имя с другими
-// датами остаётся отдельным спринтом с проектом в имени.
 func TestMigration24MergesPlannedAndClosedSprints(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()

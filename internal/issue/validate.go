@@ -1,5 +1,4 @@
-// Package issue — правила полей задачи и сценарий создания. Не знает ни SQL, ни store: работает
-// через Repo, поэтому его зовут и сервис, и тесты самого хранилища.
+// Package issue не знает ни SQL, ни store: работает через Repo.
 package issue
 
 import (
@@ -11,24 +10,20 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// PointScale — допустимые оценки в story points: ряд Фибоначчи, как на покер-планировании.
 var PointScale = []int{1, 2, 3, 5, 8, 13}
 
 const (
 	DateLayout = "2006-01-02"
-	// TimeLayout — метка времени записи в UTC.
 	TimeLayout = "2006-01-02T15:04:05.000Z"
 
-	// Пределы длины: заголовок — в символах, тексты — в байтах. Те же числа стоят в CHECK
-	// таблицы tasks, так что обойти их мимо кода нельзя.
+	// Заголовок — в символах, тексты — в байтах. Те же числа в CHECK таблицы tasks.
 	MaxTitle = 200
 	MaxText  = 64 << 10
 
-	// MaxHours — потолок оценки и остатка: больше — опечатка, а бесконечность не пережила бы JSON.
+	// Больше — опечатка, а бесконечность не пережила бы JSON.
 	MaxHours = 10000
 )
 
-// ParsePriority принимает P0–P3, 0–3 и старые low/normal/high/critical.
 func ParsePriority(v string) (int, error) {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "p0", "0", "critical", "критично", "критичный":
@@ -100,7 +95,6 @@ func CheckDate(what i18n.K, d string) error {
 	return nil
 }
 
-// CheckSpan — начало не позже срока.
 func CheckSpan(start, due string) error {
 	if start != "" && due != "" && start > due {
 		return i18n.Invalid("err.task.start_after_due", start, due)
@@ -115,7 +109,6 @@ func CheckHours(what i18n.K, h float64) error {
 	return nil
 }
 
-// CheckValue — ценность 1–5.
 func CheckValue(v int) error {
 	if v < 1 || v > 5 {
 		return i18n.Invalid("err.task.value", v)

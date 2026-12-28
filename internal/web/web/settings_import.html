@@ -1,0 +1,77 @@
+{{define "main"}}
+<div class="settings ps-page" data-import>
+<div class="ps-bar">
+  {{template "set-tabs" "workspace"}}
+  <span class="grow"></span>
+  <span class="muted small">{{tr "set.ws_all"}}</span>
+</div>
+
+<div class="ps-grid">
+<nav class="ps-side" aria-label="{{tr "set.sections"}}">
+  <h4>{{tr "set.tab_workspace"}}</h4>
+  <a href="/settings/workspace">{{tr "set.workflows"}}</a>
+  <a href="/settings/workspace#labels">{{tr "set.labels"}}</a>
+  <a href="/settings/import" class="on" aria-current="page">{{tr "set.import"}}</a>
+</nav>
+<div class="ps-main">
+
+<section class="ps-sec" aria-labelledby="h-import">
+  <header><h2 id="h-import">{{tr "set.import"}}</h2><p>{{tr "set.import_sub"}}</p></header>
+  <div class="body">
+    <ol class="im-steps">
+      <li data-mark="1" aria-current="step">{{tr "import.step_file"}}</li>
+      <li data-mark="2">{{tr "import.step_mapping"}}</li>
+      <li data-mark="3">{{tr "import.step_preview"}}</li>
+      <li data-mark="4">{{tr "import.step_result"}}</li>
+    </ol>
+    <p class="im-error" role="alert" data-error hidden></p>
+
+    <div data-step="1" tabindex="-1">
+      <label class="im-drop" data-drop>
+        <span class="im-drop-t">{{tr "import.choose"}}</span>
+        <input type="file" name="file" accept=".csv,.txt,text/csv">
+        <span class="muted small">{{tr "import.limits"}}</span>
+      </label>
+      <p data-recognised aria-live="polite" hidden></p>
+      <details data-change hidden>
+        <summary>{{tr "import.change"}}</summary>
+        <p class="im-row">
+          <label>{{tr "import.delimiter"}} <select name="delimiter"><option value="">{{tr "import.auto"}}</option><option value=",">,</option><option value=";">;</option><option value="&#9;">{{tr "import.tab"}}</option><option value="|">|</option><option value="^">^</option></select></label>
+          <label>{{tr "import.encoding"}} <select name="encoding"><option value="">{{tr "import.auto"}}</option><option value="utf-8">UTF-8</option><option value="windows-1251">Windows-1251</option></select></label>
+        </p>
+      </details>
+      <fieldset class="im-target">
+        <legend>{{tr "import.into"}}</legend>
+        <label><input type="radio" name="target" value="new" checked> {{tr "import.new_project"}}</label>
+        <div class="im-row" data-new-fields>
+          <label>{{tr "set.name"}} <input name="name" maxlength="80" autocomplete="off"></label>
+          <label>{{tr "set.dlg_key"}} <input name="key" maxlength="60" autocomplete="off"></label>
+          <label>{{tr "set.prefix"}} <input name="prefix" size="8" maxlength="10" autocomplete="off"></label>
+          <label>{{tr "set.workflow"}} <select name="workflow">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+          <span class="im-flag-text" data-key-why aria-live="polite"></span>
+        </div>
+        <label><input type="radio" name="target" value="existing" {{if not .Projects}}disabled{{end}}> {{tr "import.existing"}}</label>
+        <div class="im-row" data-existing-fields hidden>
+          <label>{{tr "import.project"}} <select name="project"><option value="">{{tr "import.pick"}}</option>{{range .Projects}}<option value="{{.Key}}">{{.Name}} ({{.Key}})</option>{{end}}</select></label>
+        </div>
+      </fieldset>
+      <p><label><input type="checkbox" name="keep" checked> {{tr "import.keep"}}</label> <span class="muted small" data-keep-why aria-live="polite"></span></p>
+    </div>
+
+    <div data-step="2" tabindex="-1" hidden></div>
+    <div data-step="3" tabindex="-1" hidden></div>
+    <div data-step="4" hidden></div>
+  </div>
+  <footer>
+    <span class="ps-state" role="status" aria-live="polite" data-state></span>
+    <span class="grow"></span>
+    <button type="button" data-act="cancel">{{tr "dlg.cancel"}}</button>
+    <button type="button" data-act="back" hidden>{{tr "import.back"}}</button>
+    <button type="button" class="primary" data-act="next" disabled>{{tr "import.next"}}</button>
+  </footer>
+</section>
+
+</div>
+</div>
+</div>
+{{end}}

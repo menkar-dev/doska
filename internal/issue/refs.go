@@ -10,26 +10,17 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Разбор ссылок на задачи и спринты: что считается ссылкой и какой отказ за какой ввод. Строки читает
-// хранилище через RefReads и SprintRefReads.
-
-// KeyRe — ключ задачи «TSK-12».
 var KeyRe = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+)$`)
 
-// RefReads — чтения разбора ссылки на задачу.
 type RefReads interface {
-	// TaskBySeq — задача по префиксу проекта и номеру в нём.
 	TaskBySeq(ctx context.Context, prefix string, seq int64) (id int64, found bool, err error)
-	// TaskByOldKey — задача по прежнему ключу (до переноса или смены префикса).
 	TaskByOldKey(ctx context.Context, key string) (id int64, found bool, err error)
 }
 
-// TrimRef — ссылка без пробелов и «#» в начале.
 func TrimRef(ref string) string {
 	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
 }
 
-// NormKeyRef — ключ в том же виде, что в отказе для несуществующей задачи (TSK-012 → TSK-12).
 func NormKeyRef(ref string) string {
 	ref = TrimRef(ref)
 	if m := KeyRe.FindStringSubmatch(ref); m != nil {
@@ -40,7 +31,7 @@ func NormKeyRef(ref string) string {
 	return strings.ToUpper(ref)
 }
 
-// ResolveRef — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе прежнему).
+// В том числе по прежнему ключу.
 func ResolveRef(ctx context.Context, q RefReads, ref string) (int64, error) {
 	ref = TrimRef(ref)
 	if ref == "" {
@@ -56,7 +47,7 @@ func ResolveRef(ctx context.Context, q RefReads, ref string) (int64, error) {
 	if m == nil {
 		return 0, i18n.Invalid("err.ref.bad", ref)
 	}
-	// Ключ собирается из разобранного числа: TSK-012 — это TSK-12.
+	// TSK-012 — это TSK-12.
 	seq, perr := strconv.ParseInt(m[2], 10, 64)
 	if perr != nil || seq <= 0 {
 		return 0, i18n.Invalid("err.ref.key_number", ref)
@@ -76,8 +67,7 @@ func ResolveRef(ctx context.Context, q RefReads, ref string) (int64, error) {
 	return id, nil
 }
 
-// ResolveAny — номер из значения JSON: число или строка (номер или ключ); nil и пустая строка — 0 (не задано).
-// Ссылку-строку разбирает resolve.
+// nil и пустая строка — 0 (не задано).
 func ResolveAny(v any, resolve func(ref string) (int64, error)) (int64, error) {
 	switch x := v.(type) {
 	case nil:
@@ -102,21 +92,16 @@ func ResolveAny(v any, resolve func(ref string) (int64, error)) (int64, error) {
 	return 0, i18n.Invalid("err.ref.type", v)
 }
 
-// SprintRefReads — чтения разбора ссылки на спринт.
 type SprintRefReads interface {
-	// ActiveSprint — идущий спринт.
 	ActiveSprint(ctx context.Context) (id int64, state string, found bool, err error)
-	// NextSprint — ближайший запланированный: по дате начала, без даты — в конце, затем по номеру.
+	// Без даты начала — в конце, затем по номеру.
 	NextSprint(ctx context.Context) (id int64, state string, found bool, err error)
 	SprintByID(ctx context.Context, id int64) (state string, found bool, err error)
 	SprintByName(ctx context.Context, name string) (id int64, state string, found bool, err error)
-	// OpenSprintNames — имена спринтов, кроме закрытых, по возрастанию номера.
 	OpenSprintNames(ctx context.Context) []string
 }
 
-// ResolveSprint — спринт по номеру, имени или слову: "current" ("active") — идущий, "next" — ближайший
-// запланированный. "", "0", "none", "-", "backlog" — вне спринта (nil). marked — "next", а запланированного
-// нет: задача вне спринта с отметкой «следующий спринт».
+// "", "0", "none", "-", "backlog" — вне спринта (nil). marked — "next", а запланированного нет.
 func ResolveSprint(ctx context.Context, q SprintRefReads, ref string) (to *int64, marked bool, err error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {

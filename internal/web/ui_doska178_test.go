@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// renameSprint — переименование через общий карандаш: форма «Изменить» своего спринта.
 func (u *U) renameSprint(sid int64, name string) {
 	if !u.jsBool(`document.querySelector('article[data-sprint="` + id(sid) + `"] details.rel-edit').open`) {
 		u.click(`button[data-sprint-edit-open="` + id(sid) + `"]`)
@@ -18,7 +17,6 @@ func (u *U) renameSprint(sid int64, name string) {
 	u.waitToast("Sprint saved", false)
 }
 
-// Правка спринта на месте: карандаш превращает заголовок в форму (фокус в имени); «Отмена», Esc и сохранение возвращают просмотр.
 func TestBrowserSprintPencilOpensEditDOSKA178(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")

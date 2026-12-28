@@ -1,7 +1,4 @@
-// Окно команды. Ctrl+Alt+J открывает окно над выбранными задачами (нет выбора — задача под
-// курсором или открытая), Ctrl+Alt+K — с последней командой. Разбор — на сервере. «Apply» шлёт
-// команду, запомненную предпросмотром, а не заново прочитанное поле. Тексты с сервера — только
-// textContent.
+// «Apply» шлёт команду, запомненную предпросмотром, а не поле заново. Тексты с сервера — только textContent.
 (function () {
   "use strict";
   const T = window.t, Tn = window.tn;
@@ -11,8 +8,7 @@
   const SUGGEST_MS = 150;
   const BEFORE_MAX = 500; // как потолок пакета на сервере
   const LAST_KEY = "tb.command.last";
-  // [ключ сообщения, поле шага разбора (steps[].field), значение, цвет]. Показываем только то, что названо
-  // в шагах: пробный прогон отдаёт задачи без decorate (нет parent и тегов), и остальное было бы ложью.
+  // [ключ сообщения, поле steps[].field, значение, цвет]. Только названное в шагах: пробный прогон отдаёт задачи без decorate, остальное было бы ложью.
   const FIELDS = [
     ["f_state", "status", (t) => t.status_label, (t) => t.status_color],
     ["f_assignee", "assignee", (t) => t.assignee],
@@ -24,7 +20,7 @@
     ["f_parent", "parent", null],
   ];
 
-  let dlg = null; // состояние открытого окна
+  let dlg = null;
   let seq = 0;
 
   const toRunes = (s, u) => Array.from(s.slice(0, u)).length;
@@ -84,7 +80,7 @@
     if (d.onKey) document.removeEventListener("keydown", d.onKey, true);
     if (d.root) d.root.remove();
     setInert(false);
-    // Вернуть фокус тому, кто вызвал; если его уже нет (страница перерисована) — на кнопку «Command».
+    // вызвавшего нет после перерисовки — на кнопку «Command»
     let back = d.opener && d.opener.isConnected && d.opener.offsetParent !== null && d.opener !== document.body ? d.opener : null;
     if (!back && d.opener !== document.body) back = document.querySelector("header.top [data-command-open]");
     if (back) back.focus();
@@ -94,9 +90,9 @@
     const n = ++seq;
     const d = {
       n, targets, opener: document.activeElement || document.body,
-      before: new Map(),   // id -> задача до команды (небольшие наборы)
-      agreed: new Set(),   // метки, созданные явным выбором «+ create label»
-      prev: null,          // последний завершённый предпросмотр
+      before: new Map(),   // id -> задача до команды
+      agreed: new Set(),   // метки, явно созданные «+ create label»
+      prev: null,
       busy: false, pt: 0, st: 0, pseq: 0, sseq: 0, items: [], active: -1, explicit: false, shownQ: null, shownSel: 0,
     };
     dlg = d;
@@ -108,7 +104,7 @@
     root.id = "cmd-root";
     const dim = el("div", "yt-dim");
     const box = el("section", "yt-cmd");
-    box.tabIndex = -1; // щелчок по пустому месту окна оставляет фокус внутри
+    box.tabIndex = -1; // щелчок по пустому месту оставляет фокус внутри
     box.addEventListener("mousedown", (e) => { if (!e.target.closest("input, textarea, button, a, .cmd-pop")) { e.preventDefault(); box.focus(); } });
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-modal", "true");
@@ -193,8 +189,7 @@
     if (prefill.trim()) preview(d, 0); else paintPreview(d);
   }
 
-  // «Было» нужно только для показа изменений; не пришло — строка покажет итог без стрелки.
-  // Числовые номера — одним запросом списком (поиск по id), ключ (задача под курсором) — отдельным.
+  // номера — одним запросом (поиск по id), ключ — отдельным
   async function loadBefore(d) {
     const note = (task, t) => {
       if (t && t.id == null) t.id = task.id;
@@ -223,13 +218,12 @@
     d.to.textContent = Tn("js.command.to", labels.length, shown);
   }
 
-  // ref — номер или ключ (задача под курсором известна только по ключу): сервер принимает и то и другое.
-  // Он же — ключ набора для сверки предпросмотра, поэтому после чтения «было» не меняется.
+  // ссылки — и ключ набора для сверки предпросмотра, поэтому после чтения «было» не меняются
   const idRefs = (d) => d.targets.map((t) => t.ref);
   const targetsKey = (d) => idRefs(d).join(",");
 
   function payload(d, cmd, dry, create) {
-    // Предпросмотр ничего не пишет, поэтому предупреждения DoR/DoD в нём приняты: спросим при Apply.
+    // предпросмотр ничего не пишет: предупреждения DoR/DoD спросим при Apply
     return { ids: idRefs(d), command: cmd, comment: d.cmt.value.trim(), dry_run: dry, create_labels: create, ...(dry ? { ack_warnings: true } : {}) };
   }
 
@@ -249,14 +243,13 @@
     const key = targetsKey(d);
     let create = false;
     let out = await dry(d, cmd, create);
-    // Метка, которой нет: сервер отказывает, пока её не создали явным выбором. Выбрана — повторяем
-    // пробный прогон с create_labels (он ничего не пишет); не выбрана — отказ остаётся и объясняется.
+    // незаведённую метку сервер отклоняет; выбрана явно — повторяем прогон с create_labels
     const miss = out.error && out.error.data && out.error.data.unknown_labels;
     if (miss && miss.length && miss.every((m) => d.agreed.has(m))) {
       create = true;
       out = await dry(d, cmd, create);
     }
-    if (dlg !== d || me !== d.pseq) return; // строку набрали дальше, пока ждали ответ
+    if (dlg !== d || me !== d.pseq) return; // набрали дальше, пока ждали ответ
     d.prev = { cmd, key, create, ...out };
     d.stale = false;
     paintPreview(d);
@@ -272,7 +265,7 @@
     }
   }
 
-  // Пока идёт новый прогон, прежний предпросмотр остаётся на виду, но приглушён: Apply к нему не относится.
+  // прежний предпросмотр приглушён: Apply к нему не относится
   function paintWait(d) {
     d.prevBox.classList.add("stale");
     d.prevBox.setAttribute("aria-busy", "true");
@@ -294,7 +287,7 @@
       if (!named.has(field)) continue;
       const span = el("span", "chg");
       span.append(el("span", "f", T("js.command." + key)), " ");
-      if (!get) { // parent: «стало» — ключ из разбора сервера, «было» не показываем
+      if (!get) { // parent: «было» не показываем
         span.append(el("span", named.get(field) ? "v" : "muted", named.get(field) || T("js.command.none")));
         out.push(span);
         continue;
@@ -306,8 +299,7 @@
       span.append(show(b, after));
       out.push(span);
     }
-    // Метки: пробный прогон отдаёт задачи без тегов (они дописываются отдельным проходом по базе),
-    // поэтому берём разбор сервера (steps): что добавляется и что снимается, с учётом того, что уже есть.
+    // прогон отдаёт задачи без тегов: берём steps сервера
     const have = new Set((before && before.tags) || []);
     for (const st of steps || []) {
       const add = st.field === "add_labels", rem = st.field === "remove_labels";
@@ -372,7 +364,7 @@
     if (data.unknown_labels && data.unknown_labels.length) {
       d.note.textContent = T("js.command.unknown_label", data.unknown_labels.join(", "));
     } else if (data.offset != null) {
-      // Ошибка разбора: позиция (с единицы), причина и то, что ждали; виноватое место выделено.
+      // позиция с единицы
       d.note.append(el("span", "msg", T("js.command.err_at", data.offset + 1, data.error || (e && e.message) || "")));
       const rs = Array.from(p.cmd);
       const i = Math.min(data.offset, rs.length);
@@ -404,7 +396,7 @@
     return li;
   }
 
-  // Свежий предпросмотр именно этой строки и именно этого набора, без отказов, и не в полёте запрос.
+  // свежий предпросмотр этой строки и набора, без отказов и запроса в полёте
   function fresh(d) {
     const p = d.prev;
     return !!p && !d.stale && p.cmd === d.input.value && p.key === targetsKey(d);
@@ -428,7 +420,7 @@
   async function doApply(d) {
     if (dlg !== d || d.busy) return;
     if (!canApply(d)) {
-      // Строка ушла вперёд предпросмотра: не применяем вслепую, просим свежий прогон сразу.
+      // вслепую не применяем: просим свежий прогон
       if ((!fresh(d) || d.prev.error) && d.input.value.trim()) preview(d, 0);
       return;
     }
@@ -448,13 +440,12 @@
       TB.refresh();
     } catch (e) {
       if (dlg !== d) return;
-      if (e.cancelled) { // отказ в диалоге DoR/DoD: окно остаётся как было
+      if (e.cancelled) { // отказ в DoR/DoD: окно как было
         d.busy = false;
         d.input.readOnly = d.cmt.readOnly = false;
         paintApply();
         return;
       }
-      // Между прогоном и записью что-то изменилось: показываем ответ сервера как предпросмотр и ждём решения.
       d.busy = false;
       d.input.readOnly = d.cmt.readOnly = false;
       d.prev = { cmd: p.cmd, key: p.key, create: p.create, error: e };
@@ -548,14 +539,13 @@
     function accept(i) {
       const it = d.items[i];
       if (!it) return;
-      // Список нарисован для другой строки или каретки: from/to устарели — просим свежий.
+      // список нарисован для другой строки или каретки: from/to устарели
       if (input.value !== d.shownQ || input.selectionStart !== d.shownSel) { cancelAsk(); closePop(); ask(); return; }
       const v = input.value;
       const a = toUnits(v, it.from), b = toUnits(v, it.to);
       input.value = v.slice(0, a) + it.insert + v.slice(b);
       const caret = a + it.insert.length;
       input.setSelectionRange(caret, caret);
-      // Новая метка заводится только таким явным выбором.
       if (it.kind === "create") d.agreed.add(it.insert.trim());
       closePop();
       preview(d, PREVIEW_MS);
@@ -602,7 +592,7 @@
         e.preventDefault();
         accept(d.active);
       } else if (e.key === "Enter") {
-        e.preventDefault(); // Enter не применяет: для этого Ctrl+Enter, чтобы не применить случайно
+        e.preventDefault(); // Enter не применяет, чтобы не применить случайно: только Ctrl+Enter
         if (isOpen() && d.explicit && d.active >= 0) accept(d.active); else closePop();
       } else if (e.key === "Escape" && isOpen()) {
         e.preventDefault(); e.stopPropagation();
@@ -610,9 +600,7 @@
       }
     });
 
-    // Клавиши окна. Внутри окна — обработчик на корне; снаружи (фокус на body, щелчок
-    // по пустому месту) их ловит document в фазе capture, иначе клавиши страницы (j/k,
-    // a, Delete, Ctrl+M…) дошли бы до страницы под окном.
+    // снаружи окна клавиши ловит document в capture, иначе они дошли бы до страницы под окном
     const keys = (e) => {
       if (e.isComposing) return false;
       if (e.key === "Escape") { e.preventDefault(); close(); }
@@ -626,7 +614,7 @@
     };
     root.addEventListener("keydown", (e) => { if (keys(e)) e.stopPropagation(); });
     d.onKey = (e) => {
-      if (d.box.contains(e.target) || e.target.closest("#ack-dialog")) return; // внутри окна или диалога DoR/DoD — как обычно
+      if (d.box.contains(e.target) || e.target.closest("#ack-dialog")) return; // внутри окна или DoR/DoD — как обычно
       if (keys(e)) e.stopImmediatePropagation(); // и capture-слушатели document (undo в app.js)
     };
     document.addEventListener("keydown", d.onKey, true);
@@ -647,7 +635,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.isComposing || e.defaultPrevented || !e.ctrlKey || !e.altKey || e.metaKey || e.shiftKey) return;
     if (document.body.classList.contains("ro")) return; // без права писать команд нет
-    // На раскладках, где Ctrl+Alt — это AltGr, сочетание набирает символ: не перехватываем.
+    // AltGr набирает символ: не перехватываем
     if (e.getModifierState && e.getModifierState("AltGraph")) return;
     if (e.code === "KeyJ") { e.preventDefault(); open(""); }
     else if (e.code === "KeyK") { e.preventDefault(); open(lsGet()); }

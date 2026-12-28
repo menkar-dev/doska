@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Без входа отвечает только то, что нужно странице входа. Расширение списка — осознанная правка этого теста.
+// расширение списка — осознанная правка этого теста
 func TestOpenRoutesList(t *testing.T) {
 	want := []string{"GET /login", "POST /login", "GET /static/style.css"}
 	if !slices.Equal(openRoutes, want) {
@@ -21,8 +21,6 @@ func TestOpenRoutesList(t *testing.T) {
 	}
 }
 
-// Каждый зарегистрированный адрес, кроме openRoutes, без учётных данных отвечает 401, 404 или уводит на вход —
-// при любых подставных заголовках и написаниях пути.
 func TestEveryRouteRequiresAuth(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -50,7 +48,6 @@ func TestEveryRouteRequiresAuth(t *testing.T) {
 	param := regexp.MustCompile(`\{[a-zA-Z]+(\.\.\.)?\}`)
 	targets := map[string]bool{"GET /nosuch": true, "POST /nosuch": true, "GET /api/v1/nosuch": true, "GET /login/nosuch": true}
 	for _, p := range patterns {
-		// Каждый путь — всеми методами, и теми, на которые он не зарегистрирован.
 		methods := []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 		path := p
 		if _, rest, ok := strings.Cut(p, " "); ok {
@@ -94,7 +91,6 @@ func TestEveryRouteRequiresAuth(t *testing.T) {
 	}
 	check := func(name, method, path string, opts []reqOpt) {
 		resp, _ := do(t, method, srv.URL+path, "", opts...)
-		// Чужой Host отсекается раньше проверки входа.
 		if !denied(resp) && !(name == "чужой Host" && resp.StatusCode == http.StatusForbidden) {
 			t.Errorf("%s: %s %s без входа: %d %s", name, method, path, resp.StatusCode, resp.Header.Get("Location"))
 		}
@@ -123,7 +119,6 @@ func TestEveryRouteRequiresAuth(t *testing.T) {
 	}
 }
 
-// Всё, что загружает страница входа, открыто без входа.
 func TestLoginPageAssetsAreOpen(t *testing.T) {
 	srv, _ := newSecureServer(t)
 	_, page := do(t, "GET", srv.URL+"/login", "")
@@ -134,7 +129,6 @@ func TestLoginPageAssetsAreOpen(t *testing.T) {
 	}
 }
 
-// Язык на странице входа меняется её же параметром.
 func TestLoginPageLanguage(t *testing.T) {
 	srv, _ := newSecureServer(t)
 	resp, _ := do(t, "GET", srv.URL+"/login?lang=ru&next=%2Fbacklog", "")
@@ -148,7 +142,6 @@ func TestLoginPageLanguage(t *testing.T) {
 	}
 }
 
-// После входа статика и проба связи отдаются, листинга нет.
 func TestStaticAndPingWithSession(t *testing.T) {
 	srv, _ := usersServer(t)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
@@ -160,7 +153,7 @@ func TestStaticAndPingWithSession(t *testing.T) {
 	}
 }
 
-// HealthRequest проходит проверку Host: стучится на loopback, а называется именем из ALLOWED_HOSTS.
+// стучится на loopback, а называется именем из ALLOWED_HOSTS
 func TestHealthRequest(t *testing.T) {
 	req, err := HealthRequest(":8080", []string{"*", "board.example"}, "s")
 	if err != nil {

@@ -1,11 +1,6 @@
 package web
 
-// Защита сервиса, доступного не только на 127.0.0.1. Агенты ходят по общему токену,
-// люди — по логину и паролю (service/user.go). Слои снаружи внутрь — в newHandler: securityHeaders (CSP), hostGuard (Host
-// из ALLOWED_HOSTS — от DNS rebinding), CrossOrigin (CSRF), requireJSON, requireAuth,
-// userAuthor, oneAuthor, ownerGuard (по токену нельзя подписаться владельцем или пользователем); неудачные попытки входа
-// ограничивает Limiter. Без входа отвечают только адреса из openRoutes; /healthz — по секрету проверки
-// (healthOnly), отдаёт только «ok» или «degraded», без текстов ошибок.
+// Слои снаружи внутрь собраны в newHandler. Без входа отвечают только openRoutes; /healthz — по секрету, без текстов ошибок.
 
 import (
 	"bytes"
@@ -15,6 +10,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -33,49 +29,42 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Config — то, что задаётся окружением и касается доступа.
 type Config struct {
-	// Token — общий секрет (TASKBOARD_TOKEN). Пустой — проверки нет вовсе;
-	// main запускается так только на loopback.
+	// Пустой — проверки нет вовсе; main запускается так только на loopback.
 	Token string
-	// SharedMode — принимать ли общий токен в REST и MCP; пусто — on.
+	// пусто — on
 	SharedMode SharedTokenMode
-	// AllowedHosts — допустимые значения заголовка Host (ALLOWED_HOSTS).
-	// "host:port" — точно, "host" — с любым портом, "*" — без проверки.
+	// "host:port" — точно, "host" — с любым портом, "*" — без проверки
 	AllowedHosts []string
-	// auth и users — вход, входы по cookie и пользователи; NewHandler ставит их из сервиса.
-	auth   *service.AuthService
-	users  *service.UserService
-	tokens *service.TokenService
-	agents *service.AgentService
+	auth         *service.AuthService
+	users        *service.UserService
+	tokens       *service.TokenService
+	agents       *service.AgentService
 	// Limiter — неудачные попытки входа и неверные Bearer; nil — без лимита.
 	Limiter *Limiter
-	// TrustedProxies — прокси, от которых принимается X-Forwarded-For (TRUSTED_PROXIES).
+	// от них принимается X-Forwarded-For
 	TrustedProxies []netip.Prefix
-	// TrustForwardedProto — верить X-Forwarded-Proto (TRUST_FORWARDED_PROTO=true),
-	// чтобы ставить cookie флаг Secure за TLS-прокси. Без прокси заголовок
-	// подделывает кто угодно.
+	// без прокси X-Forwarded-Proto подделывает кто угодно
 	TrustForwardedProto bool
-	// HTTPSOnly — внешний адрес по https (HTTPS_ONLY=true), см. https.go.
-	HTTPSOnly bool
-	// OwnerBearer — разрешить запись от имени владельца по токену
-	// (TASKBOARD_OWNER_BEARER=true). По умолчанию владелец — только интерфейс.
+	HTTPSOnly           bool
+	// по умолчанию владелец — только интерфейс
 	OwnerBearer bool
-	// loginLimiter — неудачные входы на логин со всех адресов; NewHandler ставит его рядом с Limiter.
+	// неудачные входы на логин со всех адресов
 	loginLimiter *Limiter
-	// Providers — провайдеры входа сверх встроенных (логин и пароль, общий токен); опрашиваются после них.
+	runnerPing   time.Duration
+	// опрашиваются после встроенных
 	Providers []IdentityProvider
-	// HealthSecret — секрет заголовка X-Health-Secret для /healthz; пустой — /healthz отвечает 404 всем.
+	// пустой — /healthz отвечает 404 всем
 	HealthSecret string
-	// open — пары «МЕТОД путь», отвечающие без входа; ставит NewHandler.
+	// «МЕТОД путь»
 	open map[string]bool
-	// forwardedNoted — когда в лог писали о чужом X-Forwarded-For; ставит NewHandler.
+	// когда в лог писали о чужом X-Forwarded-For
 	forwardedNoted *atomic.Int64
 }
 
 const authCookie = "taskboard_auth"
 
-// loginBurstFactor — во сколько раз ведро логина со всех адресов шире ведра одного адреса.
+// во сколько раз ведро логина шире ведра адреса
 const loginBurstFactor = 4
 
 func ParseHosts(v string) []string {
@@ -88,8 +77,7 @@ func ParseHosts(v string) []string {
 	return out
 }
 
-// LoopbackOnly — адрес LISTEN_ADDR принимает соединения только с этой машины.
-// ":8080" (все интерфейсы) — нет.
+// ":8080" (все интерфейсы) — нет
 func LoopbackOnly(addr string) bool {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -102,8 +90,6 @@ func LoopbackOnly(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// splitHost — «host:port» или «host» (в том числе IPv6: «[::1]:8095», «[::1]»,
-// «::1») в нормальную форму: хост без скобок в нижнем регистре и порт.
 func splitHost(v string) (host, port string) {
 	v = strings.ToLower(strings.TrimSpace(v))
 	if h, p, err := net.SplitHostPort(v); err == nil {
@@ -129,7 +115,7 @@ func hostAllowed(allowed []string, host string) bool {
 func hostGuard(allowed []string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !hostAllowed(allowed, r.Host) {
-			// Не JSON намеренно: сюда приходят браузеры с чужим именем. REST и MCP — текстом, как было.
+			// не JSON намеренно: сюда приходят браузеры с чужим именем
 			if browserPath(r.URL.Path) {
 				barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.host", r.Host))
 				return
@@ -141,8 +127,7 @@ func hostGuard(allowed []string, next http.Handler) http.Handler {
 	})
 }
 
-// cspPolicy: скрипты и стили только свои; inline-стили остаются ради
-// style="width:…" полосок прогресса и цветов меток. Ни фреймов, ни чужих форм.
+// inline-стили — ради style="width:…" полосок прогресса и цветов меток
 const cspPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
 	"connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
@@ -173,10 +158,7 @@ func crossOrigin(next http.Handler) http.Handler {
 	return p.Handler(next)
 }
 
-// Cookie: «v2.<сессия>.<выдана>.<истекает>.<подпись>». Подпись — HMAC от
-// токена, поэтому смена токена гасит все входы; срок — в самой cookie и в
-// строке сессии; выход удаляет строку (AuthService.CloseSession), и cookie мертва, даже
-// если её унесли из браузера.
+// Cookie «v2.<сессия>.<выдана>.<истекает>.<подпись>», HMAC от токена: смена токена гасит все входы. Выход удаляет строку сессии, и унесённая cookie мертва.
 const cookieVersion = "v2"
 
 func sessionKey(token string) []byte {
@@ -196,7 +178,6 @@ func sessionCookie(token, id string, issued, expires time.Time) string {
 	return payload + "." + signSession(token, payload)
 }
 
-// parseSession проверяет подпись и срок; возвращает номер сессии.
 func parseSession(token, v string, now time.Time) (string, bool) {
 	i := strings.LastIndexByte(v, '.')
 	if i < 0 {
@@ -218,15 +199,12 @@ func parseSession(token, v string, now time.Time) (string, bool) {
 	return parts[1], true
 }
 
-// equalSecret сравнивает за постоянное время и не выдаёт длину: сравниваются
-// хэши одинаковой длины.
+// за постоянное время и не выдаёт длину: сравниваются хэши
 func equalSecret(got, want string) bool {
 	a, b := sha256.Sum256([]byte(got)), sha256.Sum256([]byte(want))
 	return subtle.ConstantTimeCompare(a[:], b[:]) == 1 && got != ""
 }
 
-// Как запрос доказал право: нет права, токеном (агент, скрипт), cookie
-// интерфейса или токена в сервисе нет вовсе (только loopback).
 type authVia int
 
 const (
@@ -238,7 +216,6 @@ const (
 
 type viaKey struct{}
 
-// tokenUserKey — пользователь личного токена в контексте запроса.
 type tokenUserKey struct{}
 
 func authOf(r *http.Request) authVia {
@@ -246,19 +223,15 @@ func authOf(r *http.Request) authVia {
 	return v
 }
 
-// tokenUserOf — пользователь личного токена; nil — общий токен, cookie или без токена.
+// nil — общий токен, cookie или без токена
 func tokenUserOf(r *http.Request) *service.UserDTO {
 	u, _ := r.Context().Value(tokenUserKey{}).(*service.UserDTO)
 	return u
 }
 
-// sharedBearer — запрос по общему TASKBOARD_TOKEN.
 func sharedBearer(r *http.Request) bool { return authOf(r) == viaBearer && tokenUserOf(r) == nil }
 
-// authorize — как запрос доказал право. bearerBad — заголовок был, но токен не тот (неудачная
-// попытка). cookie принимается только для страниц и /api: /mcp для
-// агентов, ему нужен заголовок. По cookie возвращается пользователь сессии, по личному токену — его владелец
-// (personal == true).
+// bearerBad — неудачная попытка. cookie — только для страниц и /api; personal — личный токен.
 func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, personal, bearerBad bool) {
 	if c.Token == "" {
 		return viaOpen, nil, false, false
@@ -278,29 +251,32 @@ func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, per
 	if r.URL.Path == "/mcp" {
 		return viaNone, nil, false, false
 	}
-	name, allowed := c.sessionCookieName(r)
-	if ck, err := r.Cookie(name); err == nil && allowed {
-		id, ok := parseSession(c.Token, ck.Value, time.Now())
-		if ok {
-			if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
-				return viaCookie, u, false, false
-			}
+	if id, ok := c.sessionID(r); ok {
+		if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
+			return viaCookie, u, false, false
 		}
 	}
 	return viaNone, nil, false, false
 }
 
-// openRoutes — всё, что отвечает без входа: страница входа и то, что она загружает. Только точные пары
-// «МЕТОД путь», без префиксов; остальное закрыто по умолчанию.
+func (c Config) sessionID(r *http.Request) (string, bool) {
+	name, allowed := c.sessionCookieName(r)
+	ck, err := r.Cookie(name)
+	if err != nil || !allowed {
+		return "", false
+	}
+	return parseSession(c.Token, ck.Value, time.Now())
+}
+
+// только точные пары «МЕТОД путь», остальное закрыто по умолчанию
 var openRoutes = []string{"GET /login", "POST /login", "GET /static/style.css"}
 
 const healthHeader = "X-Health-Secret"
 
-// isOpen сравнивает путь буквально, в том виде, в каком его разбирает маршрутизатор: любой «..», «//»
-// или %-кодирование в список не попадает.
+// путь сравнивается буквально: «..», «//» и %-кодирование в список не попадают
 func (c Config) isOpen(r *http.Request) bool { return c.open[r.Method+" "+r.URL.EscapedPath()] }
 
-// healthOnly отдаёт /healthz только по секрету проверки, иначе 404 — и вошедшим тоже.
+// иначе 404 — и вошедшим тоже
 func (c Config) healthOnly(next http.Handler, health http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/healthz" {
@@ -319,9 +295,7 @@ func (c Config) healthOnly(next http.Handler, health http.Handler) http.Handler 
 func (c Config) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		via, u, personal, bad := c.authorize(r)
-		// Жетон тратит только неверный токен: верный проходит и при пустом ведре (токены случайны и длинны,
-		// подбором их не взять). Отключённый общий токен — не подбор, а не переведённый агент: иначе вместо
-		// подсказки он увидел бы 429.
+		// Жетон тратит только неверный токен. Отключённый общий токен — не подбор: иначе вместо подсказки агент увидел бы 429.
 		refused := bad && c.sharedRefused(r)
 		if bad && !refused && c.Limiter != nil && !c.Limiter.Acquire(limitKey(c.clientIP(r))) {
 			tooMany(w, r)
@@ -331,6 +305,10 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
 			if personal {
 				ctx = context.WithValue(ctx, tokenUserKey{}, u)
+			}
+			if via == viaCookie {
+				id, _ := c.sessionID(r)
+				ctx = service.WithBrowserSession(ctx, id)
 			}
 			if u != nil {
 				p, err := c.auth.PrincipalFor(ctx, u)
@@ -379,12 +357,11 @@ func tooMany(w http.ResponseWriter, r *http.Request) {
 	writeKey(w, r, http.StatusTooManyRequests, "err.auth.too_many_logins")
 }
 
-// isUserName — имя занято учётной записью (owner — тоже она): по токену под ним не подписаться.
+// owner — тоже
 func (c Config) isUserName(ctx context.Context, name string) bool {
 	return c.users != nil && c.users.Exists(ctx, name)
 }
 
-// actor — кто пишет этим запросом: канал и права, по которым сервис решает про подпись и чужие записи.
 func (c Config) actor(r *http.Request) service.Actor {
 	a := service.Actor{Via: service.ViaUI, Admin: service.IsAdmin(r.Context()), Principal: service.PrincipalOf(r.Context()), OwnerBearer: c.OwnerBearer}
 	if a.Principal != nil {
@@ -401,23 +378,19 @@ func (c Config) actor(r *http.Request) service.Actor {
 	return a
 }
 
-// withActor кладёт актёра в контекст: дальше обработчики и сервис берут его оттуда.
 func (c Config) withActor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r.WithContext(service.WithActor(r.Context(), c.actor(r))))
 	})
 }
 
-// ownerGuard — от имени владельца и любого пользователя пишет только интерфейс (cookie); запись по
-// токену подписывается своим именем, иначе журнал врал бы, кто что решил. Пустой author и есть
-// владелец; исключение — TASKBOARD_OWNER_BEARER=true.
+// Иначе журнал врал бы, кто что решил. Пустой author и есть владелец.
 func (c Config) ownerGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// Автор уже сведён в ?author= (oneAuthor): тот же, кого запишут обработчики.
 		author := r.URL.Query().Get("author")
 		noteShared(r.Context(), author, "")
 		write := r.Method != http.MethodGet && r.Method != http.MethodHead
@@ -429,7 +402,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 			}
 			return
 		}
-		// Без токена (loopback) подпись проверяется так же, но правила о владельце и учёт — только общему токену.
+		// без токена (loopback) подпись проверяется так же
 		open := authOf(r) == viaOpen
 		if (!open && !sharedBearer(r)) || !write || claimPath(r.URL.Path) ||
 			strings.HasPrefix(canonAPIPath(r.URL.Path), "/api/admin/") {
@@ -451,7 +424,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 			q.Set("author", signer)
 			r.URL.RawQuery = q.Encode()
 		}
-		// Учёт и продление срока имени — только после удавшейся записи.
+		// только после удавшейся записи
 		sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
 		next.ServeHTTP(sw, r)
 		if sw.code < 400 {
@@ -463,8 +436,7 @@ func (c Config) ownerGuard(next http.Handler) http.Handler {
 	})
 }
 
-// mcpGuard — то же для /mcp: author в аргументах вызова не может быть именем пользователя.
-// Читает тело целиком (потолок задаёт MaxBytesHandler снаружи) и отдаёт его дальше.
+// читает тело целиком (потолок — MaxBytesHandler снаружи) и отдаёт дальше
 func (c Config) mcpGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Del(mcp.SignedAsHeader)
@@ -472,8 +444,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		r.Header.Del(mcp.SharedHeader)
 		r.Header.Del(mcp.WriterHeader)
 		if u := tokenUserOf(r); u != nil {
-			// Личный токен MCP — только агенту: принципал человека до инструментов SDK не доходит, и он увидел бы
-			// чужие проекты. Подпись вызовов — по заголовку (mcp.signByToken).
+			// принципал человека до инструментов SDK не доходит, и он увидел бы чужие проекты
 			if u.Kind != service.KindAgent {
 				writeKey(w, r, http.StatusForbidden, "err.tokens.mcp_agents_only")
 				return
@@ -515,7 +486,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 			}
 		}
 		if personal != nil {
-			// Второй рубеж к заголовку подписи: чужое имя по личному токену отсекается и здесь.
+			// второй рубеж к заголовку подписи
 			for _, call := range calls {
 				if a := strings.TrimSpace(call.Params.Arguments.Author); mcp.SignedTool(call.Params.Name) && a != "" && a != personal.Author {
 					writeKey(w, r, http.StatusForbidden, "err.auth.token_author", a, personal.Author)
@@ -534,13 +505,12 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 				return
 			}
 		}
-		// Учёт и справочник — после удавшегося вызова, в обёртке инструмента (mcp.addTool).
+		// учёт — в обёртке инструмента (mcp.addTool)
 		r.Header.Set(mcp.SharedHeader, "1")
 		next.ServeHTTP(w, r)
 	})
 }
 
-// statusWriter запоминает код ответа обработчика.
 type statusWriter struct {
 	http.ResponseWriter
 	code int
@@ -553,16 +523,13 @@ func (w *statusWriter) WriteHeader(code int) {
 
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// countLegacy учитывает запрос по общему токену (кто ещё не перешёл на личный).
 func (c Config) countLegacy(author string) {
 	if c.tokens != nil {
 		c.tokens.CountLegacy(strings.TrimSpace(author))
 	}
 }
 
-// userAuthor — запись из интерфейса подписывается именем вошедшего: ?author= принудительно его.
-// Владелец остаётся под своей подписью — прежняя история и права не меняются. Запись по личному токену
-// подписывается именем токена: чужое имя в ?author= — 403 (в теле — 400 у oneAuthor).
+// ?author= принудительно имя вошедшего; владелец остаётся под своей подписью
 func userAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		write := r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/")
@@ -583,9 +550,7 @@ func userAuthor(next http.Handler) http.Handler {
 	})
 }
 
-// ownerAuthor — запись из интерфейса владельца без подписи подписывается владельцем: интерфейс автора не шлёт,
-// подпись — от сессии. Стоит после oneAuthor, когда author из тела уже в адресе. Без токена (только loopback)
-// интерфейс отличается от скрипта по Sec-Fetch-Site: его ставит браузер, а пустой author скрипта остаётся «api».
+// Интерфейс автора не шлёт. Стоит после oneAuthor. Без токена интерфейс отличается от скрипта по Sec-Fetch-Site, пустой author скрипта остаётся «api».
 func ownerAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		write := r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/")
@@ -601,9 +566,7 @@ func ownerAuthor(next http.Handler) http.Handler {
 	})
 }
 
-// oneAuthor — у записи один автор: author из тела переносится в адрес, расхождение — 400. Иначе
-// {"author":"bot"} + ?author=владелец обошли бы ownerGuard. Тело загрузки — файл, а не JSON:
-// автор только из ?author=.
+// Иначе {"author":"bot"} + ?author=владелец обошли бы ownerGuard. Тело загрузки — файл: автор только из ?author=.
 func oneAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || !strings.HasPrefix(r.URL.Path, "/api/") ||
@@ -642,8 +605,7 @@ func oneAuthor(next http.Handler) http.Handler {
 	})
 }
 
-// checkLogin проверяет форму входа под лимитером. Пока в вёдрах адреса и логина есть жетоны, проверка идёт
-// сразу; после — через очередь, и отказ (limited) получает только неверная попытка или переполнивший очередь.
+// пока есть жетоны, проверка сразу; после — очередь, и limited получает только неверная попытка или переполнивший очередь
 func (c Config) checkLogin(r *http.Request, login string) (u *service.UserDTO, limited bool) {
 	if c.Limiter == nil {
 		return c.identify(r), false
@@ -663,8 +625,7 @@ func (c Config) checkLogin(r *http.Request, login string) (u *service.UserDTO, l
 		}
 	}
 	if !free {
-		// Сначала очередь адреса: один адрес держит в очереди логина не больше одной попытки и не вытесняет
-		// из неё остальных.
+		// один адрес держит в очереди логина не больше одной попытки и не вытесняет остальных
 		done, ok := c.Limiter.Slow(r.Context(), "ip:"+ip, c.Limiter.slow)
 		if !ok {
 			return nil, true
@@ -686,7 +647,6 @@ func (c Config) checkLogin(r *http.Request, login string) (u *service.UserDTO, l
 	return u, !free
 }
 
-// loginPage — страница входа; T — перевод на язык запроса (i18n.go).
 var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
 <html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{call .T "title.login"}} · Doska</title><link rel="stylesheet" href="/static/style.css"></head>
@@ -703,7 +663,6 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
 <p class="muted small">{{call .T "login.note"}}</p>
 </main></body></html>`))
 
-// loginData — данные страницы входа: язык, перевод и переключатель языка.
 func loginData(r *http.Request, next, bad string) map[string]any {
 	lang := langOf(r)
 	other := i18n.LangRU
@@ -715,8 +674,7 @@ func loginData(r *http.Request, next, bad string) map[string]any {
 		"T": func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
 }
 
-// safeNext — куда вернуться после входа: только свой путь. Отсекаются «//», «/\» и управляющие
-// байты: браузер выбрасывает \t и \n из URL, и «/\t/evil» стал бы «//evil».
+// только свой путь: браузер выбрасывает табы и переводы строк из URL, и «/<таб>/evil» стал бы «//evil»
 func safeNext(v string) string {
 	if len(v) == 0 || v[0] != '/' || (len(v) > 1 && (v[1] == '/' || v[1] == '\\')) {
 		return "/"
@@ -729,9 +687,8 @@ func safeNext(v string) string {
 	return v
 }
 
-// startSession открывает вход пользователю и ставит cookie. Прежняя сессия этого браузера закрывается:
-// номер входа всегда новый (от фиксации сессии).
-func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string) {
+// номер входа всегда новый (от фиксации сессии)
+func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, byToken bool, next string) {
 	name, allowed := c.sessionCookieName(r)
 	if !allowed {
 		barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
@@ -746,7 +703,11 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 	}
 	now := time.Now()
 	exp := now.Add(service.SessionTTL)
-	id, err := c.auth.OpenSession(r.Context(), u.ID, now, now.Add(service.SessionIdle))
+	id, err := c.auth.OpenSession(r.Context(), u.ID, byToken, now, now.Add(service.SessionIdle))
+	if errors.Is(err, service.ErrBadLogin) {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	if err != nil {
 		uiErr(w, r, fmt.Errorf("session: %w", err))
 		return
@@ -772,7 +733,7 @@ func (c Config) routesLogin(mux Mux) {
 					}
 					return
 				}
-				c.startSession(w, r, u, "/")
+				c.startSession(w, r, u, false, "/")
 			})
 		}
 	}
@@ -802,7 +763,7 @@ func (c Config) routesLogin(mux Mux) {
 			w.WriteHeader(code)
 			loginPage.Execute(w, loginData(r, next, msg))
 		}
-		// Отказ по http — до проверки пароля: хэш считать незачем.
+		// до проверки пароля: хэш считать незачем
 		if _, allowed := c.sessionCookieName(r); !allowed {
 			barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
 			return
@@ -818,10 +779,10 @@ func (c Config) routesLogin(mux Mux) {
 			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
-		c.startSession(w, r, u, next)
+		c.startSession(w, r, u, login == "", next)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
-		// Отзыв на сервере: та же cookie, унесённая из браузера, больше не пускает.
+		// отзыв на сервере: унесённая cookie больше не пускает
 		name, _ := c.sessionCookieName(r)
 		if ck, err := r.Cookie(name); err == nil {
 			if id, ok := parseSession(c.Token, ck.Value, time.Now()); ok {

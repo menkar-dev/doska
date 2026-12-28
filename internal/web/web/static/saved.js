@@ -1,14 +1,13 @@
-// Панель сохранённых поисков на /search: последние 5 запросов в localStorage
-// (на сервер не уходят) и стрелки по пунктам. Фильтры и счётчики рисует сервер.
+// на сервер не уходят
 (() => {
   "use strict";
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-ss-side]")) return;
   const MAX = 5;
-  // Ключ по пользователю: на общем браузере чужие запросы (и имена скрытых проектов) не показываем.
+  // ключ по пользователю: на общем браузере чужие запросы (и имена скрытых проектов) не показываем
   const KEY = "tb.saved.recent." + (document.body.dataset.me || "");
-  // #main подменяется целиком при автообновлении: ссылки на узлы не держим, слушатели — на main.
+  // #main подменяется: ссылки на узлы не держим
   const side = () => main.querySelector("[data-ss-side]");
 
   const load = () => {
@@ -16,7 +15,6 @@
   };
   const store = (list) => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (_) { /* приватный режим */ } };
 
-  // Запрос, который страница только что выполнила успешно, встаёт первым; повтор не плодит дубли.
   const cur = side().dataset.ssJql;
   let recent = load();
   if (cur) {
@@ -51,7 +49,6 @@
   }
   render();
 
-  // Стрелки вверх/вниз ходят по пунктам панели, Home/End — к краям; Tab, как обычно, — по ссылкам.
   main.addEventListener("keydown", (e) => {
     const a = e.target.closest("[data-ss-side] [data-ss-item]");
     if (!a || e.altKey || e.ctrlKey || e.metaKey || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
@@ -62,6 +59,6 @@
     if (to) to.focus();
   });
 
-  // #main подменяется автообновлением: «Recent» рисуем заново.
+  // «Recent» рисуем заново
   TB.hooks.push({ save() { return null; }, restore() { render(); } });
 })();

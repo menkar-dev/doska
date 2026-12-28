@@ -9,10 +9,9 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Подсказка команды: GET /api/command/suggest?q=&pos= той же формы, что подсказка JQL. Новую
-// метку предлагает только явным пунктом «+ create label»: слово молча в метку не превращается.
+// Новую метку предлагает только явным пунктом «+ create label»: слово молча в метку не превращается.
 
-// CommandSuggest — подсказки к команде q на позиции pos (в символах; <0 — в конце).
+// pos в символах; <0 — в конце.
 func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > CmdMax {
 		return nil, i18n.Invalid("err.cmd.too_long", CmdMax)
@@ -41,7 +40,7 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 	}
 
 	toks := scanCommand(rs)
-	// Слово под курсором — пока курсор в нём или сразу за ним.
+	// пока курсор в нём или сразу за ним
 	var cur *cmdTok
 	for i := range toks {
 		t := toks[i]
@@ -65,7 +64,6 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 		}
 	}
 
-	// Разбор до курсора: слово → значение → слово…
 	var word *CmdWord
 	i := 0
 	for i < len(before) {
@@ -121,7 +119,7 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 	res.Prefix = prefix
 	res.Items = finishSuggest(items, prefix, rs, from, to, sPos{})
 
-	// Новая метка — отдельным пунктом в конце, место ему оставлено.
+	// место ему оставлено
 	if word != nil && word.Name == "tag" {
 		if tags := issue.NormTags([]string{strings.TrimSpace(prefix)}); len(tags) == 1 && !strings.ContainsFunc(prefix, unicode.IsSpace) {
 			exists := false

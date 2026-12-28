@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// memVersions — репозиторий версий в памяти: правила проверяются без базы.
 type memVersions struct {
 	VersionRepo
 	list []*Version
@@ -192,7 +191,6 @@ func TestReleaseTargetsOrder(t *testing.T) {
 	a := &Version{ID: 1, Status: "unreleased", ReleaseDate: "2026-12-10"}
 	b := &Version{ID: 2, Status: "unreleased", ReleaseDate: "2026-12-20"}
 	c := &Version{ID: 3, Status: "unreleased", ReleaseDate: "2026-12-01"}
-	// Сначала ближайшая по дате позже a, затем остальные в порядке выпуска.
 	got := ReleaseTargets([]*Version{c, b}, a)
 	if len(got) != 2 || got[0].ID != 2 || got[1].ID != 3 {
 		t.Errorf("цели: %+v", got)

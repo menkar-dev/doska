@@ -37,7 +37,6 @@ func TestPgMigration17MemberRefs(t *testing.T) {
 	checkMemberRefs(t, s, before)
 	rows := `SELECT project || ':' || role FROM project_role_members`
 	members := memberRefsStrings(t, s.DB, rows)
-	// Повторный накат: версии с №14 откатываются и проходят заново.
 	MustExec(t, s.DB, `DELETE FROM schema_version WHERE version >= 14`)
 	Must(t, MigratePG(ctx, url))
 	if got := memberRefsStrings(t, s.DB, rows); !slices.Equal(got, members) {

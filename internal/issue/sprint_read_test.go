@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения спринтов без базы: репозиторий в памяти.
-
 type fakeSprintRepoRead struct {
 	SprintRepo
 	byID     map[int64]*Sprint
@@ -109,14 +107,14 @@ func TestBurndownDays(t *testing.T) {
 	if len(days) != 5 || days[0].Ideal != 8 || days[4].Ideal != 0 {
 		t.Fatalf("дни и идеальная линия: %+v", days)
 	}
-	// 3-е: точки нет — наследуется вчерашняя; 4-е и позже — будущее.
+	// 4-е и позже — будущее.
 	if d := days[2]; d.Scope == nil || *d.Scope != 8 || *d.Remaining != 5 {
 		t.Errorf("день без записи: %+v", d)
 	}
 	if days[3].Remaining != nil || days[4].Remaining != nil {
 		t.Errorf("будущее нарисовано: %+v %+v", days[3], days[4])
 	}
-	// Идущий спринт после конца: ось тянется до сегодняшнего дня.
+	// ось тянется до сегодняшнего дня
 	if got := Burndown(sp, pts, "2026-12-07"); len(got) != 7 {
 		t.Errorf("просроченный спринт: %d дней", len(got))
 	}

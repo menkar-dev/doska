@@ -76,9 +76,7 @@ func TestCanAnyAuthor(t *testing.T) {
 	}
 }
 
-// allowedOwnerUse — места в web и mcp, где владелец или имя пользователя нужны не для подписи
-// записи: показ, вход и сессии, личные сводки. Ключ — «файл:функция» (для переменных пакета —
-// имя переменной); значение — причина. Правило подписи (CheckAuthor) вне этого списка.
+// Ключ — «файл:функция» (для переменных пакета — имя переменной), значение — причина.
 var allowedOwnerUse = map[string]string{
 	"auth.go:routesLogin":      "вход: лимит попыток по нормализованному логину",
 	"issue_view.go:avaColor":   "показ: цвет аватара владельца",
@@ -89,9 +87,7 @@ var allowedOwnerUse = map[string]string{
 	"ui.go:pageDashboard":      "показ: сводка владельца",
 }
 
-// Сравнение имени автора с владельцем и пользователями живёт только в internal/service: любое
-// обращение к store.Owner()/OwnerUser/NormAssignee/NormUsername (и к service.OwnerUser/NormUsername, их зеркалу)
-// в web и mcp вне списка падает.
+// и service.OwnerUser/NormUsername, их зеркалу
 func TestAuthorRuleOnlyInService(t *testing.T) {
 	banned := map[string]bool{"Owner": true, "OwnerUser": true, "NormAssignee": true, "NormUsername": true}
 	used := map[string]bool{}

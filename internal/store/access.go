@@ -1,7 +1,6 @@
 package store
 
-// Применение доступа (DOSKA-174) к запросам хранилища: принципал лежит в контексте
-// (issue/principal.go), общий токен и внутренние вызовы без него видят всё.
+// Принципал лежит в контексте; общий токен и внутренние вызовы без него видят всё.
 
 import (
 	"context"
@@ -14,24 +13,18 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Принципал — модель прав в internal/issue (principal.go); здесь короткие имена для запросов хранилища. Решение,
-// кто что видит, принадлежит модели; хранилище лишь строит из него условие SQL.
-
 func PrincipalOf(ctx context.Context) *issue.Principal { return issue.PrincipalOf(ctx) }
 
 func canSee(ctx context.Context, project string) bool { return issue.CanSee(ctx, project) }
 
-// IsAdmin — права администратора у читающего или запрос без проверок.
 func IsAdmin(ctx context.Context) bool { return issue.WriterOf(ctx).IsAdmin() }
 
-// visibleProjects — единственный источник условий видимости (VisSQL, VisLit, visPart): ключи видимых проектов, nil —
-// ограничений нет.
+// nil — ограничений нет.
 func visibleProjects(ctx context.Context) []string { return issue.WriterOf(ctx).VisibleKeys() }
 
 // orNoProject — видны и задачи без проекта: в tasks у них NULL, в срезах потока — пустая строка из списка ключей.
 func orNoProject(keys []string) bool { return slices.Contains(keys, issue.NoProject) }
 
-// VisSQL — условие «проект в col виден»; пусто, если ограничений нет.
 func VisSQL(ctx context.Context, col string) (string, []any) {
 	cond, args := visKeys(ctx, col)
 	hidden := issue.HiddenProject(ctx)
@@ -90,10 +83,8 @@ func WhoFor(ctx context.Context, who string) string {
 	return who
 }
 
-// refTokenRe — ссылки на задачи в тексте события: ключ (в том числе прежний) или «#номер».
 var refTokenRe = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9]*-\d+\b|#\d+\b`)
 
-// hiddenView помнит, что невидимо принципалу: проекты и уже разобранные ссылки.
 type hiddenView struct {
 	s      *Store
 	ctx    context.Context
@@ -102,7 +93,7 @@ type hiddenView struct {
 	seen   map[string]bool
 }
 
-// unresolved — ссылка не ведёт к видимой задаче; сбой чтения — ошибка, а не «не нашлось».
+// Сбой чтения — ошибка, а не «не нашлось».
 func (h *hiddenView) unresolved(ctx context.Context, tok string) (bool, error) {
 	id, err := ResolveRef(ctx, h.s.DB, tok)
 	if err == nil {
@@ -114,8 +105,7 @@ func (h *hiddenView) unresolved(ctx context.Context, tok string) (bool, error) {
 	return false, err
 }
 
-// hides — в тексте события названа задача, которую не удалось сопоставить с видимой (отказ
-// закрытый: неразобранная ссылка тоже скрывает событие), или невидимый проект.
+// Отказ закрытый: неразобранная ссылка тоже скрывает событие.
 func (h *hiddenView) hides(ctx context.Context, text string) (bool, error) {
 	for _, tok := range refTokenRe.FindAllString(text, -1) {
 		bad, ok := h.seen[tok]
@@ -145,7 +135,6 @@ func (h *hiddenView) hides(ctx context.Context, text string) (bool, error) {
 	return false, nil
 }
 
-// movesProject — событие смены проекта («Проект: A → B» или «Project: …» на любом языке каталога).
 func movesProject(text string) bool {
 	for _, l := range i18n.Langs {
 		if strings.HasPrefix(text, i18n.Tr(l, "fld.h.Project")+":") {
@@ -155,8 +144,6 @@ func movesProject(text string) bool {
 	return false
 }
 
-// RedactLog убирает события, в тексте которых названа невидимая задача или проект (связи,
-// переносы, смена ключа): ключ и заголовок чужой задачи не должны пережить скрытие.
 // При сбое чтения записей нет ни одной: неполный журнал выдал бы сбой за скрытие.
 func (s *Store) RedactLog(ctx context.Context, entries []Entry) ([]Entry, error) {
 	if issue.SeesAll(ctx) {
@@ -220,7 +207,6 @@ func visLitKeys(ctx context.Context, col string) string {
 	return in
 }
 
-// AndVis — « AND условие» или пусто.
 func AndVis(ctx context.Context, col string) string {
 	if c := VisLit(ctx, col); c != "" {
 		return " AND " + c

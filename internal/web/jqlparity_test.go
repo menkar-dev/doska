@@ -2,8 +2,7 @@
 
 package web
 
-// Сверка JQL, текстового поиска и отчётов на двух бэкендах: одни данные, одни часы,
-// ответы — ключи задач в порядке выдачи — совпадают. Расхождение пишет оба ответа.
+// Расхождение пишет оба ответа.
 
 import (
 	"context"
@@ -18,7 +17,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// parityStores — SQLite в памяти и свежая база Postgres на одних и тех же данных.
 func parityStores(t *testing.T, seed func(*testing.T, *store.Store)) (lite, pg *store.Store) {
 	t.Helper()
 	var err error
@@ -34,8 +32,7 @@ func parityStores(t *testing.T, seed func(*testing.T, *store.Store)) (lite, pg *
 	return lite, pg
 }
 
-// seedParity — три проекта, спринты, версии, метки, связи и заголовки, на которых порядок текста в
-// локали и побайтовый расходятся (регистр, дефис, пробел, кириллица, ё).
+// порядок текста в локали и побайтовый расходятся (регистр, дефис, пробел, кириллица, ё)
 func seedParity(t *testing.T, s *store.Store) {
 	t.Helper()
 	ctx := context.Background()
@@ -95,7 +92,6 @@ func seedParity(t *testing.T, s *store.Store) {
 	add("r", "Другая часть", func(n *store.NewTask) { n.Project, n.Parent, n.Points = "infra", ids["p"], store.PtrInt(3) })
 	add("s", "Выпущено в 0.9", pr("infra", "task", "P2"), func(n *store.NewTask) { n.FixVersion = "0.9" }, store.WithStatus("done"))
 	add("t", "Запланировано", pr("infra", "task", "P2"), func(n *store.NewTask) { n.Sprint = "Спринт 2" })
-	// Закрытый спринт с одной задачей.
 	store.MkSprint(t, s, "infra", "Спринт 0", 0)
 	add("z", "Из старого спринта", pr("infra", "task", "P2"), func(n *store.NewTask) { n.Sprint = "Спринт 0" })
 	sp0 := store.MustVal(s.List(ctx, store.Filter{JQL: `sprint = "Спринт 0"`}))[0].SprintID
@@ -103,7 +99,6 @@ func seedParity(t *testing.T, s *store.Store) {
 	store.SetStatus(t, s, ids["z"], "done")
 	_, err = s.CompleteSprint(ctx, *sp0, store.CompleteInput{Author: "test"})
 	store.Must(t, err)
-	// Движение по времени: закрытая, перенесённая, снятая оценка.
 	step(26 * time.Hour)
 	store.SetStatus(t, s, ids["c"], "in_progress")
 	step(30 * time.Hour)
@@ -122,7 +117,7 @@ func seedParity(t *testing.T, s *store.Store) {
 	store.Must(t, err)
 	_ = v10
 	step(3 * time.Hour)
-	ids["fresh"] = store.Mk(t, s, "Свежая задача", pr("web", "task", "P2")) // создана «сейчас»: относительные даты (-90m, -30h, startOfWeek) не пусты
+	ids["fresh"] = store.Mk(t, s, "Свежая задача", pr("web", "task", "P2")) // «сейчас»: относительные даты не пусты
 }
 
 func keysOf(t *testing.T, s *store.Store, jql string) string {
@@ -138,11 +133,9 @@ func keysOf(t *testing.T, s *store.Store, jql string) string {
 	return strings.Join(k, " ")
 }
 
-// TestJQLParityTable — по одному запросу на оператор, функцию и сортировку; ключи в порядке выдачи.
 func TestJQLParityTable(t *testing.T) {
 	lite, pg := parityStores(t, seedParity)
 	queries := []string{
-		// сравнения и перечисления
 		"project = infra ORDER BY key",
 		"project = WEB ORDER BY key",
 		`project = "Веб-сайт" ORDER BY key`,
@@ -188,7 +181,6 @@ func TestJQLParityTable(t *testing.T) {
 		"parent IS EMPTY ORDER BY key",
 		"blocked = true ORDER BY key",
 		"blocked = false AND project = infra ORDER BY key",
-		// даты: абсолютные, относительные, функции
 		"created >= 2026-12-02 ORDER BY key",
 		"created < 2026-12-02 ORDER BY key",
 		"created = 2026-12-02 ORDER BY key",
@@ -214,11 +206,9 @@ func TestJQLParityTable(t *testing.T) {
 		"due <= startOfDay() ORDER BY key",
 		"start >= -5d ORDER BY key",
 		"start IS NOT EMPTY ORDER BY key",
-		// булева логика
 		"NOT (type = bug OR project = web) ORDER BY key",
 		"type = task OR type = bug AND priority = P0 ORDER BY key",
 		"(type = task OR type = bug) AND priority = P0 ORDER BY key",
-		// текст: регистр, кириллица, метасимволы LIKE
 		`text ~ "вход" ORDER BY key`,
 		`text ~ "ВХОДА" ORDER BY key`,
 		`text ~ "ёжик" ORDER BY key`,
@@ -241,7 +231,7 @@ func TestJQLParityTable(t *testing.T) {
 		`text ~ "b" ORDER BY key`,
 		`text ~ "b-s" ORDER BY key`,
 		`title ~ "x' OR 1=1 --" ORDER BY key`,
-		// сортировки: текст побайтово, NULL в конце при любом направлении
+		// текст побайтово, NULL в конце при любом направлении
 		"ORDER BY title",
 		"ORDER BY title DESC",
 		"ORDER BY summary, key DESC",
@@ -266,14 +256,13 @@ func TestJQLParityTable(t *testing.T) {
 		"ORDER BY rank",
 		"ORDER BY key DESC",
 		"project = infra AND status != done ORDER BY due, priority, created DESC",
-		// ошибки одинаковы
 		"nofield = 1",
 		"created >= вчера",
 		"priority ~ x",
 	}
-	// Запросы, у которых пустой ответ задуман (на обоих бэкендах): остальные обязаны что-то находить.
+	// остальные запросы обязаны что-то находить
 	wantEmpty := map[string]bool{
-		`text ~ "аби" ORDER BY key`:           true, // «_» и «%» экранируются, а не работают шаблоном
+		`text ~ "аби" ORDER BY key`:           true, // «_» и «%» экранируются
 		`title ~ "x' OR 1=1 --" ORDER BY key`: true, // значение — параметр, не SQL
 		"project IS EMPTY ORDER BY key":       true, // задачи без проекта не бывает
 	}
@@ -302,8 +291,6 @@ func TestJQLParityTable(t *testing.T) {
 	t.Logf("запросов: %d, с пустым ответом: %d", len(queries), empty)
 }
 
-// TestPGParityReports — burndown, cumulative flow, velocity, версии, роадмап, статус и дашборд на одном
-// сценарии и одних часах: JSON ответов совпадает побайтно.
 func TestPGParityReports(t *testing.T) {
 	lite, pg := parityStores(t, seedParity)
 	ctx := context.Background()
@@ -338,8 +325,6 @@ func TestPGParityReports(t *testing.T) {
 	}
 }
 
-// TestPGSearchTrigram — на Postgres подстрока ищется по GIN pg_trgm, а не последовательным чтением, и
-// кириллица понижается в базе с любой локалью.
 func TestPGSearchTrigram(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -361,8 +346,7 @@ func TestPGSearchTrigram(t *testing.T) {
 	}
 }
 
-// explainPG — план запроса с отключённым последовательным чтением: на маленькой таблице оценка
-// стоимости всё равно предпочла бы его, а проверяем, что индекс подходит оператору.
+// на маленькой таблице стоимость предпочла бы последовательное чтение, а проверяется, что индекс подходит
 func explainPG(t *testing.T, s *store.Store, q string, args ...any) string {
 	t.Helper()
 	conn, err := s.DB.Conn(context.Background())
@@ -382,8 +366,6 @@ func explainPG(t *testing.T, s *store.Store, q string, args ...any) string {
 	return b.String()
 }
 
-// pgCtypeProbe — база с заданной локалью: миграции накатываются, возвращается Store и сведения о
-// кириллице: что делает lower() базы, что отвечает ulower, сколько триграмм у «Жук» и ходит ли поиск в GIN.
 type ctypeProbe struct {
 	plainLower, ulower string
 	trigrams           int
@@ -418,21 +400,18 @@ func probeDatabase(t *testing.T, with string) ctypeProbe {
 	return p
 }
 
-// TestPGCyrillicByDatabaseLocale — что даёт локаль базы: ulower понижает кириллицу в любой, а
-// pg_trgm при LC_CTYPE C триграмм из кириллицы не строит (GIN бесполезен, ответ верный).
-// Поэтому нужна UTF-8 ctype, а OpenPG предупреждает в лог (pgTextCheck).
+// При LC_CTYPE C pg_trgm триграмм из кириллицы не строит: GIN бесполезен, ответ верный.
 func TestPGCyrillicByDatabaseLocale(t *testing.T) {
-	// Как кластер в compose.yaml / pg-test.sh: UTF-8, провайдер ICU, ctype контейнера.
 	good := probeDatabase(t, `LOCALE_PROVIDER icu ICU_LOCALE 'und'`)
 	if good.ulower != "жук ёё zz" || good.trigrams == 0 || !good.usesGIN {
 		t.Errorf("база как в compose: %+v — нужны ulower по-русски, триграммы кириллицы и GIN", good)
 	}
-	// ICU-провайдер, но ctype C: lower() (ICU) кириллицу понижает, а триграммы pg_trgm берёт из ctype.
+	// lower() (ICU) кириллицу понижает, а триграммы берутся из ctype
 	ic := probeDatabase(t, `LOCALE_PROVIDER icu ICU_LOCALE 'und' LC_COLLATE 'C' LC_CTYPE 'C'`)
 	if ic.ulower != "жук ёё zz" || ic.trigrams != 0 {
 		t.Errorf("ICU + ctype C: %+v — ждали работающий ulower и ноль триграмм кириллицы", ic)
 	}
-	// Для сравнения — libc C/C: ICU-ветка миграции исполняется, но индексу кириллица недоступна.
+	// ICU-ветка миграции исполняется, но индексу кириллица недоступна
 	c := probeDatabase(t, `LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'`)
 	if c.plainLower != "ЖУК" {
 		t.Errorf("lower() в базе C понизил кириллицу (%q): ICU-ветка миграции не исполнялась, тест ничего не проверяет", c.plainLower)
@@ -446,8 +425,7 @@ func TestPGCyrillicByDatabaseLocale(t *testing.T) {
 	}
 }
 
-// TestPGMigrateAsDatabaseOwner — миграции (в том числе CREATE EXTENSION pg_trgm) проходят под
-// ролью-владельцем базы без суперпользователя; нужны только LOGIN и CREATEROLE.
+// без суперпользователя: только LOGIN и CREATEROLE
 func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 	raw := store.PgAdminURL(t)
 	_, admin, err := store.PgTemplate(raw)
@@ -478,7 +456,6 @@ func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 	}
 }
 
-// условия dor/dod на двух бэкендах — ключи в порядке выдачи совпадают.
 func TestJQLChecklistParity(t *testing.T) {
 	lite, pg := parityStores(t, func(t *testing.T, s *store.Store) { seedChecklistJQL(t, s) })
 	for _, c := range checklistJQLCases {

@@ -4,13 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Уведомления и подписчики: весь SQL таблиц notifications и watchers и сборка модели. Кого уведомлять, решает
-// internal/issue; подписчиков автора, исполнителя и комментаторов добавляют триггеры базы.
+// Подписчиков (автора, исполнителя, комментаторов) добавляют триггеры базы.
 
 type (
 	Notification = issue.Notification
@@ -19,10 +19,8 @@ type (
 
 const NotifyMax = issue.NotifyMax
 
-// notificationRepo — чтения уведомлений и подписчиков. Записей у него нет по типу: пишет только notificationTx.
 type notificationRepo struct{ q Querier }
 
-// notificationTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type notificationTx struct {
 	notificationRepo
 	tx    *sql.Tx
@@ -35,14 +33,12 @@ var (
 	_ issue.NotificationTx   = notificationTx{}
 )
 
-// NotificationRepo — чтения уведомлений для сервисного слоя.
 func (s *Store) NotificationRepo() issue.NotificationRepo { return notificationRepo{s.DB} }
 
 func (s *Store) notificationTx(tx *sql.Tx) notificationTx {
 	return notificationTx{notificationRepo{tx}, tx, s, s.Stamp}
 }
 
-// NotificationUnits — граница транзакции сценариев уведомлений.
 func (s *Store) NotificationUnits() issue.NotificationUnits { return notificationUnits{s} }
 
 type notificationUnits struct{ s *Store }
@@ -147,7 +143,6 @@ func (t notificationTx) TaskExists(ctx context.Context, task int64) (bool, error
 	return err == nil, err
 }
 
-// MarkRead не трогает чужие номера: адресат стоит в условии.
 func (t notificationTx) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
 	q, args := markReadQuery(who, t.stamp(), ids, all)
 	// невидимые не отмечаются: их число выдало бы ответ
@@ -186,6 +181,24 @@ func (t notificationTx) RemoveWatcher(ctx context.Context, task int64, who strin
 	return err
 }
 
+func (t notificationTx) RemoveImportWatchers(ctx context.Context, tasks []int64) error {
+	for part := range slices.Chunk(tasks, batchRows) {
+		if _, err := t.tx.ExecContext(ctx, `DELETE FROM watchers WHERE task_id IN (`+marks(len(part))+`)`, int64Args(nil, part)...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (t notificationTx) DropEntries(ctx context.Context, entries []int64) error {
+	for part := range slices.Chunk(entries, batchRows) {
+		if _, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id IN (`+marks(len(part))+`)`, int64Args(nil, part)...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (t notificationTx) Prune(ctx context.Context, readDays, unreadDays int, owner string) (int, error) {
 	res, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
 		OR (read_at IS NULL AND who <> ? AND at < ?)`,
@@ -198,7 +211,6 @@ func (t notificationTx) Prune(ctx context.Context, readDays, unreadDays int, own
 	return int(n), nil
 }
 
-// Mention и Watch — уведомления по записи журнала; их зовут обработчики эффектов в транзакции любого домена.
 func (t notificationTx) Mention(ctx context.Context, who string, task, entry int64) error {
 	_, err := t.tx.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at) VALUES (?,?,?, 'mention', ?)
 		ON CONFLICT(who, entry_id) DO UPDATE SET kind = 'mention'`, who, task, entry, t.stamp())
@@ -211,13 +223,11 @@ func (t notificationTx) Watch(ctx context.Context, who string, task, entry int64
 	return err
 }
 
-// DropEntry удаляет уведомления об удалённой записи журнала: их текст больше нечем показать.
 func (t notificationTx) DropEntry(ctx context.Context, entry int64) error {
 	_, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id = ?`, entry)
 	return err
 }
 
-// notifyOwnerComments — непрочитанное владельцу по комментариям демо-проекта: упоминания и его задачи.
 func notifyOwnerComments(ctx context.Context, q *sql.Tx, owner, project string) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO notifications(who, task_id, entry_id, kind, at)
 		SELECT CAST(? AS text), e.task_id, e.id, CASE WHEN e.text LIKE '%@owner%' THEN 'mention' ELSE 'watch' END, e.at

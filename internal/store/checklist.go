@@ -1,8 +1,6 @@
 package store
 
-// Чеклисты DoR/DoD: два поля типа checklist в таблице fields. Проект только
-// включает список и задаёт режим (fields.config по проектам); пункты пишутся в
-// каждой задаче свои — tasks.custom[поле] = [пункты].
+// Пункты своих списков — в каждой задаче: tasks.custom[поле]; проект только включает список и задаёт режим.
 
 import (
 	"context"
@@ -18,7 +16,6 @@ const (
 	FieldDoD = issue.FieldDoD
 )
 
-// Типы настройки, пунктов и правок списков — в internal/issue: на них держатся правила правки и переходов.
 type (
 	ChecklistCfg       = issue.ChecklistCfg
 	ChecklistItemState = issue.ChecklistItemState
@@ -28,12 +25,10 @@ type (
 	ChecklistMove      = issue.ChecklistMove
 )
 
-// ChecklistView — настройка вместе с именем поля, как её отдают GET и MCP.
 type ChecklistView = issue.ChecklistView
 
 type ChecklistProgress = issue.ChecklistProgress
 
-// ChecklistBlock — значение поля checklist в задаче; модель в issue.
 type ChecklistBlock = issue.ChecklistBlock
 
 func SortedKeys[V any](m map[string]V) []string {
@@ -53,8 +48,7 @@ func checklistViews(fs map[string]*checklistField, project string) map[string]Ch
 	return out
 }
 
-// decorateChecklists добавляет в JSON задач блоки fields.cf_* — только для списков, включённых
-// в проекте задачи. Проект с обоими выключенными JSON не меняет.
+// Проект с обоими выключенными списками JSON не меняет.
 func decorateChecklists(ctx context.Context, q Querier, tasks []*Task) error {
 	fs, err := LoadChecklistFields(ctx, q)
 	if err != nil {
@@ -106,8 +100,7 @@ func checklistBlock(items []ChecklistItemState) *ChecklistBlock {
 	return b
 }
 
-// DropChecklistTemplates убирает из настроек проектов шаблоны пунктов прежней
-// модели (они лежали там раньше, в том числе посев TRACKER).
+// Шаблоны пунктов прежней модели лежали в настройках проектов.
 func (s *Store) DropChecklistTemplates(ctx context.Context) error {
 	return s.Write(ctx, func(tx *sql.Tx) error {
 		fs, err := LoadChecklistFields(ctx, tx)

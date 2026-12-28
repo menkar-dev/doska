@@ -8,9 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// REST ролей, групп, схем прав и участников проектов с ролью. Только из интерфейса (cookie): токеном права не
-// раздаются, иначе утёкший токен расширил бы себе доступ. Роли, группы и схемы — администратору, участники
-// проекта — ещё и тому, у кого там administer (решает сервис).
+// Только из интерфейса (cookie): иначе утёкший токен расширил бы себе доступ.
 func (a *app) routesPermissions(mux *router) {
 	mux.api("GET /roles", a.apiRoles)
 	mux.api("POST /roles", a.apiRoleCreate)
@@ -29,7 +27,6 @@ func (a *app) routesPermissions(mux *router) {
 	mux.api("PUT /projects/{key}/access/members", a.apiProjectMember)
 }
 
-// uiOnly — права раздаются только из интерфейса.
 func uiOnly(r *http.Request) error {
 	if authOf(r) == viaBearer {
 		return i18n.Forbidden("err.perm.ui_only")
@@ -48,7 +45,6 @@ func (a *app) apiRoles(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"items": rs}, err)
 }
 
-// POST /api/roles {"key", "name"}
 func (a *app) apiRoleCreate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Key  string `json:"key"`
@@ -61,7 +57,6 @@ func (a *app) apiRoleCreate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, x, err)
 }
 
-// PATCH /api/roles/{key} {"name"}
 func (a *app) apiRoleUpdate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name string `json:"name"`
@@ -90,7 +85,6 @@ func (a *app) apiGroups(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"items": gs}, err)
 }
 
-// POST /api/groups {"key", "name", "members": [user_id…]}
 func (a *app) apiGroupCreate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Key     string  `json:"key"`
@@ -104,7 +98,7 @@ func (a *app) apiGroupCreate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, x, err)
 }
 
-// PATCH /api/groups/{key} {"name"?, "members"?: [user_id…], "if_seen"?: {"name"?, "members"?}} — состав целиком.
+// состав целиком
 func (a *app) apiGroupUpdate(w http.ResponseWriter, r *http.Request) {
 	var in service.GroupPatchDTO
 	if !adminJSON(w, r, &in) {
@@ -131,7 +125,6 @@ func (a *app) apiSchemes(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"items": xs}, err)
 }
 
-// POST /api/permission-schemes {"name", "grants": {"browse": ["viewer", …], …}}
 func (a *app) apiSchemeCreate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name   string              `json:"name"`
@@ -152,7 +145,7 @@ func schemeID(r *http.Request) (int64, error) {
 	return id, nil
 }
 
-// PATCH /api/permission-schemes/{id} {"name"?, "is_default"?: true, "grants"?: {…}, "if_seen"?: {"name"?, "default_scheme"?, "grants"?}} — выдача целиком.
+// выдача целиком
 func (a *app) apiSchemeUpdate(w http.ResponseWriter, r *http.Request) {
 	var in service.SchemePatchDTO
 	if !adminJSON(w, r, &in) {
@@ -180,7 +173,7 @@ func (a *app) apiSchemeDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, okReply, a.svc.Permissions().DeleteScheme(r.Context(), id))
 }
 
-// GET /api/projects/{key}/access — схема (0 — по умолчанию) и участники с ролью.
+// 0 — схема по умолчанию
 func (a *app) apiProjectAccess(w http.ResponseWriter, r *http.Request) {
 	if err := uiOnly(r); err != nil {
 		writeErr(w, r, err)
@@ -190,7 +183,7 @@ func (a *app) apiProjectAccess(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, x, err)
 }
 
-// PUT /api/projects/{key}/access/scheme {"scheme": id, "if_seen"?: {"scheme"}} — 0 возвращает схему по умолчанию.
+// 0 возвращает схему по умолчанию
 func (a *app) apiProjectScheme(w http.ResponseWriter, r *http.Request) {
 	var in service.ProjectSchemeInputDTO
 	if !adminJSON(w, r, &in) {
@@ -199,7 +192,7 @@ func (a *app) apiProjectScheme(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, okReply, a.svc.Permissions().SetProjectScheme(r.Context(), r.PathValue("key"), in))
 }
 
-// PUT /api/projects/{key}/access/members {"subject_kind": "user"|"group", "subject", "role", "if_seen"?: {"role"}} — пустая роль снимает участие.
+// пустая роль снимает участие
 func (a *app) apiProjectMember(w http.ResponseWriter, r *http.Request) {
 	if err := uiOnly(r); err != nil {
 		writeErr(w, r, err)
@@ -213,7 +206,7 @@ func (a *app) apiProjectMember(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, okReply, a.svc.Permissions().SetProjectMember(r.Context(), r.PathValue("key"), in))
 }
 
-// adminJSON — администратор в интерфейсе и разобранное тело; false — ответ уже записан.
+// false — ответ уже записан
 func adminJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	err := cookieAdmin(r)
 	if err == nil {

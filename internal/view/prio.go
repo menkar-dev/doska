@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// PriorityName — подпись приоритета 0–3 на языке lang (ключи prio.<n> каталога); вне шкалы — пусто.
+// вне шкалы — пусто
 func PriorityName(lang string, p int) string {
 	if p < 0 || p > 3 {
 		return ""

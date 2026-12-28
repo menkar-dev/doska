@@ -6,8 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// MoveInBacklog ставит задачу бэклога перед before или после after (ровно одно из двух), тоже из бэклога.
-// Если ключ от этого стал длиннее RankMaxLen, ранги всей доски пересчитываются той же единицей работы.
+// Ровно одно из before и after.
 func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, author string) error {
 	if err := r.CheckIDs(ctx, []string{PermEdit}, id, before, after); err != nil {
 		return err

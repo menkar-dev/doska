@@ -1,8 +1,5 @@
 package store
 
-// Значения при переносе SQLite → Postgres: проверка и приведение значения источника к тексту,
-// который разберёт Postgres, и единый вид обеих сторон для сверки.
-
 import (
 	"bytes"
 	"encoding/json"
@@ -15,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-// xferTypes — типы колонок Postgres, которые перенос умеет; новый тип в схеме — отказ, а не догадка.
+// Новый тип в схеме — отказ, а не догадка.
 var xferTypes = map[string]bool{
 	"text": true, "integer": true, "bigint": true, "boolean": true, "double precision": true,
 	"timestamp with time zone": true, "date": true, "jsonb": true,
@@ -23,12 +20,10 @@ var xferTypes = map[string]bool{
 
 const xferTimeLayout = "2006-01-02T15:04:05.000000Z"
 
-// liteTimeLayouts — в каком виде момент мог лечь в SQLite: запись доски, затем варианты ISO и
-// datetime('now'); строка без зоны — UTC.
+// Строка без зоны — UTC.
 var liteTimeLayouts = []string{TimeLayout, time.RFC3339Nano, "2006-01-02 15:04:05.999999999", "2006-01-02T15:04:05.999999999"}
 
-// liteValue проверяет значение SQLite под тип колонки Postgres и отдаёт его текстом; nil — NULL.
-// Строгость намеренная: значение, которое Postgres понял бы иначе, чем доска, — ошибка с адресом.
+// Значение, которое Postgres понял бы иначе, чем доска, — ошибка. nil — NULL.
 func liteValue(typ string, v any) (*string, error) {
 	if v == nil {
 		return nil, nil
@@ -115,7 +110,6 @@ func parseLiteTime(s string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("%q is not a moment the transfer recognises", s)
 }
 
-// pgTextExpr — выражение, читающее колонку Postgres текстом того же вида, что отдаёт liteValue.
 func pgTextExpr(typ, col string) string {
 	switch typ {
 	case "text":
@@ -129,8 +123,7 @@ func pgTextExpr(typ, col string) string {
 	}
 }
 
-// normalize приводит текст значения любой из сторон к виду для сверки: у JSON и дробных чисел
-// запись в базах разная при равном значении.
+// У JSON и дробных чисел запись в базах разная при равном значении.
 func normalize(typ, s string) (string, error) {
 	switch typ {
 	case "jsonb":
@@ -145,8 +138,7 @@ func normalize(typ, s string) (string, error) {
 	return s, nil
 }
 
-// canonJSON — JSON с отсортированными ключами и числами в одном виде: jsonb не хранит ни порядок
-// ключей, ни пробелы, ни запись числа.
+// jsonb не хранит ни порядок ключей, ни пробелы, ни запись числа.
 func canonJSON(s string) (string, error) {
 	dec := json.NewDecoder(strings.NewReader(s))
 	dec.UseNumber()

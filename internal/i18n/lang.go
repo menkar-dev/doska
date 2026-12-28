@@ -4,7 +4,7 @@ import (
 	"context"
 )
 
-// joinSeps — ключи, склеивающие вложенные события без шаблона в каталоге.
+// для вложенных событий без шаблона в каталоге
 var joinSeps = map[string]string{EvJoinKey: ", ", EvJoinSemi: "; "}
 
 const (
@@ -14,7 +14,6 @@ const (
 
 type langKey struct{}
 
-// WithLang — язык, на котором читатель получит записи журнала.
 func WithLang(ctx context.Context, lang string) context.Context {
 	return context.WithValue(ctx, langKey{}, lang)
 }

@@ -1,9 +1,7 @@
-// Экран доски: дорожки, размер карточек, свёрнутые колонки, панель бэклога и панель выбора. Свой код
-// поверх app.js. Разметка сервера — источник правды: выбор клиента (размер, свёрнутое, панель) лежит
-// в localStorage и накладывается заново после каждой подмены #main (хук refresh).
+// Разметка сервера — источник правды: выбор клиента лежит в localStorage и накладывается после каждой подмены #main.
 (function () {
   "use strict";
-  const T = window.t; // сообщения каталога (i18n.js)
+  const T = window.t;
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-board]")) return;
@@ -16,7 +14,7 @@
   const board = () => main.querySelector(".board");
   const params = () => new URLSearchParams(location.search);
 
-  // Выбор, сохранённый старой версией в localStorage, один раз переезжает в куку.
+  // выбор из localStorage старой версии один раз переезжает в куку
   const setCookie = (name, v) => { document.cookie = "tb_" + name + "=" + encodeURIComponent(v) + "; path=/; max-age=31536000; SameSite=Lax"; };
   const hasCookie = (name) => document.cookie.split("; ").some((c) => c.startsWith("tb_" + name + "="));
   for (const k of ["lanes", "size"]) if (!hasCookie(k)) { const v = LS.get(k, ""); if (v) setCookie(k, v); }
@@ -54,7 +52,6 @@
     if (!b) return;
     const off = new Set(list("cols"));
     const heads = [...b.querySelectorAll(".colh")];
-    // Панель бэклога — та же шапка .colh под ключом «panel:backlog» в том же списке.
     const panel = main.querySelector("[data-backlog-panel]");
     const ph = panel && panel.querySelector(".colh");
     if (panel) panel.classList.toggle("collapsed", off.has("panel:backlog"));
@@ -70,8 +67,7 @@
     b.style.setProperty("--tpl", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "minmax(112px, 1fr)")).join(" "));
     b.style.setProperty("--tpl-s", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "86vw")).join(" "));
   }
-  // Ключ свёрнутой дорожки — «режим:ключ»: «Uncategorized» эпиков и «Unassigned» — разные.
-  // cols хранится по ключу статуса для всех проектов сразу и не чистится — это нарочно.
+  // «Uncategorized» эпиков и «Unassigned» — разные; cols общий для всех проектов и не чистится намеренно
   const laneKey = (k) => ((board() || {}).dataset || {}).lanes + ":" + k;
   function applyLanes() {
     const off = new Set(list("lanes-off"));
@@ -111,7 +107,7 @@
     if (col) {
       toggleIn("cols", col.dataset.collapse);
       applyCols();
-      // Нажатая кнопка скрылась (display: none) — фокус на парную, иначе он падает на body.
+      // кнопка скрылась — фокус на парную, иначе упадёт на body
       const h = col.closest(".colh");
       const next = h && h.querySelector(col.classList.contains("cc") ? ".vt" : ".cc");
       if (next) next.focus();
@@ -175,9 +171,7 @@
     }
   });
 
-  // Строка на колонку кладёт задачу в спринт доски (Backlog → To Do одним
-  // шагом, правило сервера), а если колонка не To Do — переводит дальше
-  // обычным переходом. Отказ сервера показывается как есть.
+  // Backlog → To Do одним шагом (правило сервера), в другую колонку — дальше обычным переходом
   let drag = null;
   const sprintID = () => (wrap() || {}).dataset ? wrap().dataset.sprintId : "";
   main.addEventListener("dragstart", (e) => {

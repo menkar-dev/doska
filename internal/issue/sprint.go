@@ -5,17 +5,12 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Placed — где задача стоит: статус, категория и спринт, на которых держится правило «спринт ⇔ статус».
 type Placed struct {
 	Status, StatusLabel, Category, SprintState string
 	Handle                                     string
 }
 
-// SprintMoveStatus — правило «спринт ⇔ статус», одно на все пути (интерфейс, REST, MCP,
-// пакет, создание); вызывается, когда спринт сменился, а статус явно не задан. Задача
-// из бэклога с новым спринтом встаёт в первый active-статус, куда пускает процесс;
-// со снятым спринтом уходит в бэклог по правилам процесса; из идущего спринта
-// сделанную не вынуть. "" — статус не меняется.
+// Одно правило на все пути; вызывается, когда спринт сменился, а статус явно не задан. "" — статус не меняется.
 func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error) {
 	if workflow.IsClosed(t.Category) {
 		if t.SprintState == "active" {
@@ -27,8 +22,7 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 		if t.Category != "backlog" {
 			return "", nil
 		}
-		// Только очередь (To Do — взята, но не начата): работу правило
-		// не начинает. Процесс без статуса-очереди оставляет статус как есть.
+		// Только очередь: работу правило не начинает.
 		return wf.SprintEnterStatus(t.Status), nil
 	}
 	if t.Category == "backlog" {

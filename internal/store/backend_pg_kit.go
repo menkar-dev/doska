@@ -67,7 +67,6 @@ func PgTemplate(raw string) (string, *sql.DB, error) {
 	return PgTpl.Name, PgTpl.Admin, PgTpl.err
 }
 
-// OpenMem открывает свежую пустую доску: новую базу Postgres из шаблона.
 func OpenMem(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 	t.Helper()
 	s, err := openMemSeeded(t, archiveAfter)
@@ -103,7 +102,6 @@ func openMemSeeded(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 	return st, nil
 }
 
-// SkipPG пропускает тест на Postgres с причиной.
 func SkipPG(t testing.TB, reason string) {
 	t.Helper()
 	t.Skip("только SQLite: " + reason)
@@ -116,5 +114,4 @@ func OpenFile(t testing.TB, _ string, archiveAfter time.Duration, _ ...string) (
 	return OpenMem(t, archiveAfter)
 }
 
-// pgURLs — адрес базы каждой открытой доски: шагу нужен путь миграции, а не голый SQL.
 var pgURLs sync.Map

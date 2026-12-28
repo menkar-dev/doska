@@ -7,30 +7,23 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Access — порт прав читающего: сервисы спрашивают его, а не store.
 type Access interface {
 	IsAdmin(ctx context.Context) bool
 	CanSee(ctx context.Context, project string) bool
-	// Scoped — запрос идёт под принципалом или личным токеном: права проверяются по проекту; у общего токена и
-	// внутренних вызовов их нет.
+	// У общего токена и внутренних вызовов проверок по проекту нет.
 	Scoped(ctx context.Context) bool
-	// SeesAll — от читающего ничего не скрыто.
 	SeesAll(ctx context.Context) bool
-	// Writer — чьи права проверяют записи; nil — проверок нет (общий токен, loopback, внутренний вызов).
+	// nil — проверок нет (общий токен, loopback, внутренний вызов).
 	Writer(ctx context.Context) *issue.Principal
-	// ViaUI — запись пришла из интерфейса: чужие записи задач и стирание истории — только оттуда.
+	// чужие записи задач и стирание истории — только из интерфейса
 	ViaUI(ctx context.Context) bool
-	// CanAnyAuthor — правит и стирает чужие записи (фильтры) только администратор в интерфейсе.
 	CanAnyAuthor(ctx context.Context) bool
-	// CanAll — право perm в каждом из проектов; пустой список — хотя бы в одном проекте (или администратор).
+	// пустой список — хотя бы в одном проекте (или администратор)
 	CanAll(ctx context.Context, perm string, projects []string) error
 }
 
-// principalAccess — права читающего по принципалу из контекста (issue.Principal): его кладёт адаптер аутентификации,
-// без него (токен, loopback, внутренний вызов) видно всё.
 type principalAccess struct{}
 
-// IsAdmin — администратор по правам пишущего: агент по личному токену им не считается.
 func (principalAccess) IsAdmin(ctx context.Context) bool { return issue.WriterOf(ctx).IsAdmin() }
 
 func (principalAccess) CanSee(ctx context.Context, project string) bool {
@@ -58,7 +51,7 @@ func (principalAccess) CanAll(ctx context.Context, perm string, projects []strin
 		}
 		return i18n.Forbidden("err.forbidden.perm_any", perm)
 	}
-	// Отказ не называет проект: среди них могут быть невидимые пишущему.
+	// среди проектов могут быть невидимые пишущему
 	for _, p := range projects {
 		if !w.CanSee(p) || !w.Can(perm, p) {
 			return i18n.Forbidden("err.forbidden.perm_all", perm)

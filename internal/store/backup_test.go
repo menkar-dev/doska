@@ -27,7 +27,6 @@ func TestBackupSnapshotHasSameTasks(t *testing.T) {
 	if got := CountTasks(t, path); got != 7 {
 		t.Fatalf("в снимке %d задач, ждали 7", got)
 	}
-	// Снимок — один самодостаточный файл: ни журнала, ни временного остатка.
 	ents, _ := os.ReadDir(dir)
 	if len(ents) != 1 {
 		var names []string
@@ -36,12 +35,10 @@ func TestBackupSnapshotHasSameTasks(t *testing.T) {
 		}
 		t.Fatalf("в каталоге копий %v, ждали только %s", names, s.File)
 	}
-	// База после снимка живёт дальше, а снимок от неё уже не зависит.
 	Mk(t, st, "после снимка")
 	if got := CountTasks(t, path); got != 7 {
 		t.Fatalf("снимок изменился вслед за базой: %d", got)
 	}
-	// Новый процесс берёт статус из лежащего снимка.
 	if s2 := NewBackups(st, dir, 14).Status(); s2 == nil || s2.File != s.File || !s2.OK {
 		t.Fatalf("статус после перезапуска %+v", s2)
 	}
@@ -53,7 +50,6 @@ func TestBackupRotation(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	// Чужое в каталоге ротация не трогает, недописанный остаток — тоже не снимок.
 	for _, f := range []string{"notes.txt", "taskboard-manual.db", "taskboard-20200101-000000.db.tmp"} {
 		os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o640)
 	}
@@ -84,7 +80,6 @@ func TestBackupRotation(t *testing.T) {
 			t.Fatalf("ротация тронула чужой %s: %v", f, err)
 		}
 	}
-	// Тот же штамп второй раз — ошибка в статусе, прежний снимок цел.
 	now = now.Add(-24 * time.Hour)
 	if _, err := bk.Run(context.Background()); err == nil {
 		t.Fatal("повтор в ту же секунду должен быть ошибкой")

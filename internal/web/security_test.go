@@ -19,8 +19,7 @@ const testToken = "test-token-0123456789abcdef"
 
 const testHealthSecret = "health-secret-0123456789"
 
-// newSecureServer — сервер с токеном и списком Host, где разрешён только его
-// собственный адрес: порт известен до того, как поставлен обработчик.
+// порт известен до того, как поставлен обработчик
 func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 	t.Helper()
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -48,7 +47,7 @@ func header(k, v string) reqOpt {
 	return func(r *http.Request) { r.Header.Set(k, v) }
 }
 
-// healthz — ответ /healthz по секрету проверки.
+// по секрету проверки
 func healthz(t *testing.T, srv *httptest.Server) string {
 	t.Helper()
 	resp, body := do(t, "GET", srv.URL+"/healthz", "", header(healthHeader, testHealthSecret))
@@ -167,7 +166,6 @@ func TestLoginCookie(t *testing.T) {
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", withCookie); resp.StatusCode != 200 {
 		t.Fatalf("REST с cookie интерфейса: %d", resp.StatusCode)
 	}
-	// Запись из интерфейса: тот же сайт, cookie, JSON.
 	resp, body := do(t, "POST", srv.URL+"/api/tasks", `{"title":"из интерфейса","project":"infra"}`, withCookie,
 		header("Content-Type", "application/json"), header("Origin", srv.URL), header("Sec-Fetch-Site", "same-origin"))
 	if resp.StatusCode != 201 {
@@ -387,7 +385,6 @@ func TestMCPAuthorAndList(t *testing.T) {
 	}
 }
 
-// callRaw — как call, но с произвольным телом и заголовками.
 func callRaw(t *testing.T, srv *httptest.Server, method, path string, body []byte, ctype string) int {
 	t.Helper()
 	req, _ := http.NewRequest(method, srv.URL+path, bytes.NewReader(body))

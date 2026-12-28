@@ -2,9 +2,8 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны. Хэша пароля и вообще секретов в DTO нет.
+// Секретов в DTO нет.
 
-// UserDTO — пользователь наружу.
 type UserDTO struct {
 	ID          int64  `json:"id"`
 	Username    string `json:"username"`
@@ -25,7 +24,7 @@ func userDTO(u *issue.User) *UserDTO {
 		HasPassword: u.HasPassword, CreatedAt: u.CreatedAt}
 }
 
-// Login — имя, по которому запись узнают люди: у агента логин служебный, вместо него — подпись.
+// у агента логин служебный, вместо него — подпись
 func (u *UserDTO) Login() string {
 	if u.Kind == KindAgent {
 		return u.Author
@@ -41,7 +40,6 @@ func userDTOs(us []*issue.User) []*UserDTO {
 	return out
 }
 
-// MemberDTO — участник проекта наружу.
 type MemberDTO struct {
 	Project  string `json:"project"`
 	UserID   int64  `json:"user_id"`
@@ -58,7 +56,7 @@ func memberDTOs(ms []*issue.Member) []*MemberDTO {
 	return out
 }
 
-// UserInputDTO — вход создания пользователя; пароль только на вход (JSON-тегов нет: адаптер заполняет сам).
+// JSON-тегов нет: адаптер заполняет сам
 type UserInputDTO struct {
 	Username string
 	Name     string
@@ -70,7 +68,6 @@ func (in UserInputDTO) model() issue.UserInput {
 	return issue.UserInput{Username: in.Username, Name: in.Name, Password: in.Password, Role: in.Role}
 }
 
-// UserPatchDTO — вход правки пользователя; nil-поля не трогаются.
 type UserPatchDTO struct {
 	Name     *string
 	Role     *string

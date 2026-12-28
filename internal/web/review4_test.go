@@ -17,8 +17,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Правки по проверке Э2 (Fable, 659b095..f4eb0a3).
-
 func TestJQLDepthAndClauseCaps(t *testing.T) {
 	s, _ := jqlStore(t)
 	ctx := context.Background()
@@ -36,7 +34,6 @@ func TestJQLDepthAndClauseCaps(t *testing.T) {
 		if !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "position") || !strings.Contains(err.Error(), "nesting") {
 			t.Errorf("%s: %v", name, err)
 		}
-		// Сохранить такой — тоже нельзя.
 		if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr(name), JQL: store.Ptr(jql), Author: "claude-a"}); !errors.Is(err, i18n.ErrInvalid) {
 			t.Errorf("%s сохранён: %v", name, err)
 		}
@@ -64,7 +61,6 @@ func TestJQLLikeEscapesAndArchivedReveal(t *testing.T) {
 			t.Errorf("%s: %v, ждали [%d]", jql, got, want)
 		}
 	}
-	// Архив открывает только положительное упоминание проекта.
 	store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: "old", Author: "test"})))
 	arch := store.Mk(t, s, "в архиве", func(n *store.NewTask) { n.Project = "old" })
 	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "old", true, "test")))
@@ -85,7 +81,7 @@ func TestJQLLikeEscapesAndArchivedReveal(t *testing.T) {
 }
 
 func TestSearchTruncationAndJQLOnTasks(t *testing.T) {
-	srv, s, _ := bulkServer(t) // 4 задачи, одна из них закрыта
+	srv, s, _ := bulkServer(t) // 4 задачи, одна закрыта
 	ctx := context.Background()
 	res, err := s.Search(ctx, store.SearchInput{JQL: "ORDER BY key", Limit: 2})
 	if err != nil || !res.Truncated || res.Count != 2 || res.Total != 4 {
@@ -98,7 +94,6 @@ func TestSearchTruncationAndJQLOnTasks(t *testing.T) {
 	if isErr || !strings.Contains(txt, `"truncated": true`) || !strings.Contains(txt, `"total": 4`) {
 		t.Fatalf("MCP обрезка: %s", txt)
 	}
-	// Давно закрытая: /api/tasks прячет, с jql= — как /api/search, нет.
 	s.Now = func() time.Time { return time.Date(2027, 3, 1, 0, 0, 0, 0, time.Local) }
 	var plain, withJQL struct {
 		Tasks []*service.TaskDTO `json:"items"`
@@ -155,8 +150,7 @@ func TestSaveFilterByNameNotID(t *testing.T) {
 	srv, s, _ := bulkServer(t)
 	ctx := context.Background()
 	first, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("первый"), JQL: store.Ptr("type = bug"), Author: "claude-a"})
-	// Имя «1» ищется как имя, а не как фильтр №1: такого имени нет, а
-	// создать имя из одних цифр нельзя — отказ, «первый» не тронут.
+	// имя из одних цифр — имя, а не номер фильтра
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "save_filter", "arguments": map[string]any{
 		"name": fmt.Sprint(first.ID), "jql": "type = story", "author": "claude-a"}}))
 	if !isErr || !strings.Contains(txt, "digits only") {
@@ -186,7 +180,6 @@ func TestFlowEdges(t *testing.T) {
 	}
 	x := store.Mk(t, s, "x", func(n *store.NewTask) { n.Project = "a" })
 	store.Mk(t, s, "y", func(n *store.NewTask) { n.Project = "gone" })
-	// День 2: x переезжает из a в b — a пустеет, у неё ноль, а не вчерашнее.
 	day = day.AddDate(0, 0, 1)
 	if _, err := s.Update(ctx, x, store.Patch{Project: store.Ptr("b"), Author: "test"}); err != nil {
 		t.Fatal(err)
@@ -197,12 +190,12 @@ func TestFlowEdges(t *testing.T) {
 	if d := flowAt(t, s, "b", 2); d[0].Values["backlog"] != 0 || d[1].Values["backlog"] != 1 {
 		t.Fatalf("проект, куда переехали: %+v", d)
 	}
-	// День 3: никто ничего не писал — день наследует день 2.
+	// никто не писал — день наследует день 2
 	day = day.AddDate(0, 0, 1)
 	if d := flowAt(t, s, "b", 3); len(d) != 3 || d[2].Values["backlog"] != 1 {
 		t.Fatalf("день без записей: %+v", d)
 	}
-	// Запись без задач (комментарий) среза не пересчитывает.
+	// запись без задач среза не пересчитывает
 	var n0 int
 	s.DB.QueryRow(`SELECT COUNT(*) FROM flow_daily`).Scan(&n0)
 	if _, err := s.Comment(ctx, x, "test", "просто слово"); err != nil {
@@ -213,7 +206,6 @@ func TestFlowEdges(t *testing.T) {
 	if n0 != n1 {
 		t.Fatalf("комментарий пересчитал срез: %d → %d", n0, n1)
 	}
-	// Смена категории статуса в процессе — срез пересчитан: todo теперь «в работе».
 	wf, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "b")
 	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
 	for i := range in.Statuses {
@@ -228,7 +220,6 @@ func TestFlowEdges(t *testing.T) {
 	if d := flowAt(t, s, "b", 1); d[0].Values["active"] != 1 || d[0].Values["backlog"] != 0 {
 		t.Fatalf("после смены категории: %+v", d)
 	}
-	// Удаление проекта уносит его срезы.
 	if err := s.DeleteProject(ctx, "gone", 1, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +289,6 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 	if resp, body := do(t, "POST", srv.URL+"/api/tasks/bulk", big, header("Content-Type", "application/json")); resp.StatusCode != 400 || !strings.Contains(body, "KB") {
 		t.Fatalf("огромное тело: %d %.200s", resp.StatusCode, body)
 	}
-	// Метка заводится в той же транзакции и откатывается, если отказала хоть одна задача.
 	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "web", true, "test")))
 	_, err := s.BulkEdit(ctx, store.BulkInput{IDs: []int64{id["bug"], id["web"]}, AddLabels: []string{"новенькая"}, CreateLabels: true, Author: "claude-a"})
 	var be *store.BulkError

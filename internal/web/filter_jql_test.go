@@ -22,7 +22,7 @@ func TestFilterJQLRefsAndQuoting(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", c.in, got, c.want)
 		}
 	}
-	// значение из адреса не закрывает строку: результат разбирается как одно условие
+	// значение из адреса не закрывает строку
 	q, _ := url.ParseQuery("tag=" + url.QueryEscape(`x\" OR project = "y`))
 	toks, err := jql.LexJQL(filterJQL(q))
 	if err != nil {

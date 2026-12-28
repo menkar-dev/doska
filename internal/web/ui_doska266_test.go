@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// Администратором агента делает владелец, подтвердив, что это значит; другой администратор может только снять права.
 func TestBrowserAgentAdminDOSKA266(t *testing.T) {
 	uiTest(t, func(u *U) {
 		const row = `tr[data-login="bot-docs"]`
@@ -62,7 +61,6 @@ func TestBrowserAgentAdminDOSKA266(t *testing.T) {
 			}
 		}
 		grant()
-		// Снимает владелец без вопросов: вернуть он может сам.
 		pick("member")
 		u.wait("снято", `fetch("/api/v1/users").then((r) => r.json()).then((d) => d.items.find((x) => x.author === "bot-docs").role === "member")`)
 		u.open("/settings/users")

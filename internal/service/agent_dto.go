@@ -1,13 +1,11 @@
 package service
 
-// ClaimInputDTO — взять свободное имя: роль обязательна, карточка и прежнее имя — по желанию.
 type ClaimInputDTO struct {
 	Role string `json:"role"`
 	Card string `json:"card,omitempty"`
 	Name string `json:"name,omitempty"`
 }
 
-// LeaseDTO — выданное имя и срок.
 type LeaseDTO struct {
 	Name  string `json:"name"`
 	Role  string `json:"role"`
@@ -15,7 +13,7 @@ type LeaseDTO struct {
 	Until string `json:"until"`
 }
 
-// AgentDTO — строка списка агентов для администратора. IdleDays — дней без активности, -1 — не было.
+// IdleDays -1 — активности не было.
 type AgentDTO struct {
 	ID        int64    `json:"id"`
 	Name      string   `json:"name"`
@@ -34,7 +32,6 @@ type AgentDTO struct {
 	Projects  []string `json:"projects,omitempty"`
 }
 
-// CleanupInputDTO — merge (в Into) или delete выбранных; DryRun — предпросмотр.
 type CleanupInputDTO struct {
 	Action string  `json:"action"`
 	IDs    []int64 `json:"ids"`

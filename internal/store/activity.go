@@ -1,8 +1,5 @@
 package store
 
-// Лента активности страницы задачи: комментарии, история изменений и списанное
-// время одной лентой по времени, с вкладками All / Comments / History / Time.
-
 import (
 	"fmt"
 	"regexp"
@@ -17,7 +14,6 @@ import (
 // пишет их одной транзакцией, но метки времени могут разойтись на миллисекунды.
 const actGroupWindow = 2 * time.Second
 
-// actFieldNames — поля журнала (internal/issue, update.go) по-английски, как в панели.
 var actFieldNames = map[string]string{
 	"Заголовок":   "Summary",
 	"Тип":         "Type",
@@ -50,23 +46,20 @@ var reActField = func() *regexp.Regexp {
 	return regexp.MustCompile(`(?:^|, )(` + strings.Join(names, "|") + `): `)
 }()
 
-// ActItem — запись ленты: комментарий, группа изменений или списанное время.
 type ActItem struct {
-	Kind    string // comment | history | time
+	Kind    string
 	Author  string
 	At      string
-	Entry   *Entry      // comment
-	Changes []actChange // history
-	Work    *Worklog    // time
+	Entry   *Entry
+	Changes []actChange
+	Work    *Worklog
 }
 
-// ActivityView — лента задачи по возрастанию времени и счётчики вкладок.
 type ActivityView struct {
 	Items                    []ActItem
 	Comments, History, Times int
 }
 
-// BuildActivity собирает ленту из журнала (по порядку записи) и журнала работ.
 func BuildActivity(log []Entry, work []*Worklog) ActivityView {
 	var a ActivityView
 	for i := range log {
@@ -104,7 +97,6 @@ func BuildActivity(log []Entry, work []*Worklog) ActivityView {
 	return a
 }
 
-// near — две метки времени журнала не дальше окна одной правки.
 func near(a, b string) bool {
 	ta, err1 := time.Parse(TimeLayout, a)
 	tb, err2 := time.Parse(TimeLayout, b)
@@ -115,8 +107,6 @@ func near(a, b string) bool {
 	return d >= -actGroupWindow && d <= actGroupWindow
 }
 
-// evChanges — событие с ключом как изменения полей ленты: смена поля, правка длинного текста,
-// составная запись из нескольких; остальное — текстом.
 func evChanges(lang string, m i18n.M) []actChange {
 	argText := func(a any) string {
 		switch x := a.(type) {
@@ -169,7 +159,6 @@ func evChanges(lang string, m i18n.M) []actChange {
 	return []actChange{{Text: m.Text(lang)}}
 }
 
-// ParseEvent разбирает событие журнала на изменения полей.
 func ParseEvent(text string) []actChange {
 	// Описание и ссылки: «Описание — изменено. Прежний текст:\n…» / «— добавлено».
 	for ru, en := range map[string]string{"Описание": "Description", "Ссылки": "References"} {
@@ -224,5 +213,4 @@ func noteOf(s string) string {
 	return s
 }
 
-// EmptyVal — пустое значение в журнале пишется «—» или ничем.
 func EmptyVal(s string) bool { s = strings.TrimSpace(s); return s == "" || s == "—" || s == "-" }

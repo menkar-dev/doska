@@ -10,10 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Реестр системных полей. Добавить поле — значит добавить дескриптор сюда и вызвать
-// rebuildFieldTables.
+// Добавив дескриптор, вызвать rebuildFieldTables.
 
-// FieldType — вид значения поля; согласован с Class (TestFieldTypeMatchesClass).
 type FieldType string
 
 const (
@@ -26,65 +24,58 @@ const (
 	FieldBool   FieldType = "bool"
 )
 
-// FieldDesc описывает одно поле.
 type FieldDesc struct {
-	Key    string   // имя поля в сообщениях и подсказках (fixVersion); в API — key
-	Names  []string // имена и синонимы в условии JQL, строчными; пусто — по полю не фильтруют
+	Key    string   // в сообщениях и подсказках (fixVersion); в API — key
+	Names  []string // строчными; пусто — по полю не фильтруют
 	Type   FieldType
 	Class  fieldClass
-	Filter jqlFieldFn // условие JQL; nil — по полю не фильтруют
-	Hint   string     // подсказка в списке полей
-	Values string     // источник значений для подсказок: status, project, label, assignee, sprint, version, type, category, epic, issue
-	Sort   []string   // имена в ORDER BY, строчными
+	Filter jqlFieldFn // nil — по полю не фильтруют
+	Hint   string
+	Values string // status, project, label, assignee, sprint, version, type, category, epic, issue
+	Sort   []string
 	Order  []jqlOrderTerm
-	Col    *ListCol    // столбец списка задач
-	Cmd    []CmdWord   // слова командного окна
-	Bulk   []BulkParam // параметры пакетной правки (POST /api/tasks/bulk)
-	Rest   []RestField // приведение типов в теле REST
+	Col    *ListCol
+	Cmd    []CmdWord
+	Bulk   []BulkParam
+	Rest   []RestField
 	Pos    FieldPos
 	System bool
-	// Internal — служебный дескриптор: только приведение типов REST, наружу (/api/fields) не отдаётся.
+	// только приведение типов REST, в /api/fields не отдаётся
 	Internal bool
 }
 
-// BulkParam — параметр пакетной правки: имя ключа в теле запроса, место в перечне
-// и, если есть, поле панели «Fields» над списком и бэклогом.
 type BulkParam struct {
 	Name  string
 	Pos   int
 	Panel *BulkPanel
 }
 
-// BulkPanel — как параметр рисуется в панели пакетной правки. Тексты — ключи словаря интерфейса.
 type BulkPanel struct {
-	Select []string // непусто — выпадающий список с этими значениями; пусто — строка ввода
-	Size   int      // ширина строки ввода
-	List   string   // id datalist подсказок
-	Ph     string   // подпись (placeholder или первый пункт списка)
-	Aria   string   // aria-label
-	Hint   string   // title; пусто — без подсказки
-	What   string   // ключ скрипта: «что меняем» в подтверждении; пусто — список через запятую
-	Sign   string   // знак перед списком в подтверждении (для What == "")
-	Clear  bool     // «-» или «—» означает снять значение
+	Select []string // непусто — выпадающий список, пусто — строка ввода
+	Size   int
+	List   string
+	Ph     string
+	Aria   string
+	Hint   string
+	What   string // «что меняем» в подтверждении; пусто — список через запятую
+	Sign   string // знак перед списком, когда What == ""
+	Clear  bool   // «-» или «—» снимает значение
 }
 
-// RestKind — как приводится значение поля в теле REST.
 type RestKind int
 
 const (
-	RestString RestKind = iota + 1 // число принимается как строка: priority, fix_version, sprint
-	RestNumber                     // строка принимается как число: estimate, value, estimate_hours
-	RestRef                        // номер или ключ задачи: parent
-	RestHours                      // часы с запятой; пусто — снять (-1): remaining_hours
+	RestString RestKind = iota + 1 // priority, fix_version, sprint
+	RestNumber                     // estimate, value, estimate_hours
+	RestRef                        // parent
+	RestHours
 )
 
-// RestField — имя ключа тела REST и вид приведения.
 type RestField struct {
 	Name string
 	Kind RestKind
 }
 
-// FieldPos — место поля в каждом из упорядоченных списков; 0 — в список не входит.
 type FieldPos struct {
 	Names   int // перечень в тексте ошибки и описании search_tasks
 	Suggest int // подсказки полей
@@ -92,11 +83,8 @@ type FieldPos struct {
 	Col     int // столбцы списка
 }
 
-// FieldRegistry — системные поля; заполняется в init, потому что условия ссылаются на функции,
-// которые читают таблицы реестра (иначе — цикл инициализации).
 var FieldRegistry []FieldDesc
 
-// Таблицы, построенные из реестра.
 var (
 	fieldByName   map[string]*FieldDesc // по любому имени фильтра
 	fieldBySort   map[string]*FieldDesc // по любому имени сортировки
@@ -107,8 +95,8 @@ var (
 	SuggestFields []struct{ Name, hint string }
 	ListCols      []ListCol
 	CmdWords      []CmdWord
-	BulkParams    []BulkParam         // параметры пакетной правки по порядку
-	RestFields    map[string]RestKind // имя ключа тела REST -> вид приведения
+	BulkParams    []BulkParam         // по порядку
+	RestFields    map[string]RestKind // имя ключа тела REST
 )
 
 func init() {
@@ -212,11 +200,11 @@ func systemFields() []FieldDesc {
 			Pos: FieldPos{Names: 21, Suggest: 21}},
 		{Key: "dod", Names: []string{"dod"}, Type: FieldEnum, Class: fcEnum, Filter: jqlChecklist(store.FieldDoD), Hint: "Done checklist: met, unmet", Values: "checklist",
 			Pos: FieldPos{Names: 22, Suggest: 22}},
-		// Только приведение типов REST: поля задачи, которых нет ни в JQL, ни в списках.
+		// нет ни в JQL, ни в списках
 		{Key: "value", Type: FieldNumber, Internal: true, Rest: []RestField{{"value", RestNumber}}},
 		{Key: "estimate_hours", Type: FieldNumber, Internal: true, Rest: []RestField{{"estimate_hours", RestNumber}}},
 		{Key: "remaining_hours", Type: FieldNumber, Internal: true, Rest: []RestField{{"remaining_hours", RestHours}}},
-		// Только сортировка: порядок ранга доски.
+		// порядок ранга доски
 		{Key: "rank", Type: FieldNumber, Sort: []string{"rank"}, Order: OrdNum("t.rank"), Pos: FieldPos{Order: 1}},
 	}
 	for i := range fs {
@@ -225,8 +213,7 @@ func systemFields() []FieldDesc {
 	return fs
 }
 
-// RebuildFieldTables пересобирает таблицы из fieldRegistry. Вызывается при старте и тестом после того,
-// как он добавил или убрал дескриптор.
+// Вызывается при старте и тестом после изменения дескрипторов.
 func RebuildFieldTables() {
 	fieldByName = map[string]*FieldDesc{}
 	fieldBySort = map[string]*FieldDesc{}
@@ -291,7 +278,6 @@ func RebuildFieldTables() {
 	sort.SliceStable(BulkParams, func(a, b int) bool { return BulkParams[a].Pos < BulkParams[b].Pos })
 }
 
-// BulkNothingMsg — текст отказа пакетной правки, когда не задано ни одного изменения. Перечень параметров — из реестра.
 func BulkNothingMsg() string {
 	e := bulkNothingErr().(*i18n.MsgError)
 	return i18n.MsgText(i18n.LangEN, e.Key, e.Args)
@@ -306,13 +292,11 @@ func bulkNothingErr() error {
 	return i18n.Invalid("err.bulk.nothing", strings.Join(names[:n-1], ", "), names[n-1])
 }
 
-// bulkPanelField — поле панели пакетной правки для шаблона.
 type bulkPanelField struct {
 	Name string
 	BulkPanel
 }
 
-// BulkPanelFields — поля панели «Fields» в порядке параметров; параметры без панели пропускаются.
 func BulkPanelFields() []bulkPanelField {
 	var out []bulkPanelField
 	for _, b := range BulkParams {
@@ -323,16 +307,15 @@ func BulkPanelFields() []bulkPanelField {
 	return out
 }
 
-// RestMode — чем приведение для создания задачи отличается от приведения для PATCH.
+// чем приведение при создании отличается от PATCH
 type RestMode int
 
 const (
-	RestCreate RestMode = iota // POST /api/tasks: пустое число — поле не задано, «#» в начале срезается
-	RestPatch                  // PATCH /api/tasks/{id}: пустое число — 0 (снять), parent разбирается отдельно
+	RestCreate RestMode = iota // пустое число — поле не задано, «#» в начале срезается
+	RestPatch                  // пустое число — 0 (снять), parent разбирается отдельно
 )
 
-// CoerceREST приводит значения тела запроса по реестру: число вместо строки и
-// наоборот, как присылают формы и curl. Возвращает parent, вынутый из тела (nil — не присылали).
+// число вместо строки и наоборот, как присылают формы и curl; parent вынимается из тела (nil — не присылали)
 func CoerceREST(raw map[string]json.RawMessage, mode RestMode) *string {
 	var parent *string
 	for k, kind := range RestFields {
@@ -388,7 +371,7 @@ func CoerceREST(raw map[string]json.RawMessage, mode RestMode) *string {
 				}
 				continue
 			}
-			// patch: номер или ключ родителя; 0, "", "none" или null — снять.
+			// 0, "", "none" или null — снять
 			var str string
 			switch {
 			case string(v) == "null":
@@ -408,7 +391,7 @@ func CoerceREST(raw map[string]json.RawMessage, mode RestMode) *string {
 	return parent
 }
 
-// classOf — класс операторов поля по любому его имени в JQL; для незнакомого — fcUnknown.
+// незнакомое имя — fcUnknown
 func classOf(field string) fieldClass {
 	if f := fieldByName[field]; f != nil {
 		return f.Class
@@ -416,7 +399,6 @@ func classOf(field string) fieldClass {
 	return fcUnknown
 }
 
-// valuesOf — источник значений подсказок поля («» — нет).
 func valuesOf(field string) string {
 	if f := fieldByName[field]; f != nil {
 		return f.Values
@@ -424,7 +406,6 @@ func valuesOf(field string) string {
 	return ""
 }
 
-// orderAlias — псевдонимы полей сортировки к одному имени: первое имя дескриптора.
 func orderAlias(f string) string {
 	f = strings.ToLower(f)
 	if d := fieldBySort[f]; d != nil {
@@ -433,7 +414,6 @@ func orderAlias(f string) string {
 	return f
 }
 
-// ApiField — поле для /api/fields. Ответ предварительный.
 type ApiField struct {
 	JQL     string    `json:"jql"`
 	Names   []string  `json:"names"`

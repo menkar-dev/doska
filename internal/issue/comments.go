@@ -7,23 +7,18 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Комментарии: создание, правка со своей ревизией, удаление и стирание истории. События журнала —
-// история, их не трогают. Прежний текст ложится в ревизии. По токену — только свои и не владельца;
-// удалить любой может администратор в интерфейсе. Права на задачу и администратора проверяет сервис до сценария.
+// Права на задачу и администратора проверяет сервис до сценария.
 
-// CommentAdded — итог создания комментария.
 type CommentAdded struct {
 	ID               int64
 	Author, Text, At string
 }
 
-// Entry — запись журнала о только что созданном комментарии.
 func (c *CommentAdded) Entry() *Entry {
 	return &Entry{ID: c.ID, Kind: "comment", Author: c.Author, Text: c.Text, At: c.At}
 }
 
-// CommentRights — можно ли автору author трогать комментарий c. anyAuthor — администратор в интерфейсе;
-// del — удаление (администратору можно любое).
+// del — удаление: администратору можно любое.
 func CommentRights(c *Entry, author string, anyAuthor, del bool) error {
 	if c.Kind != "comment" {
 		return i18n.Invalid("err.comment.is_event", c.ID)
@@ -46,7 +41,6 @@ func CommentRights(c *Entry, author string, anyAuthor, del bool) error {
 	return nil
 }
 
-// AddComment пишет комментарий в журнал задачи; упомянутых будят.
 func AddComment(ctx context.Context, u CommentUnits, task int64, author, text string) (*CommentAdded, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -77,8 +71,7 @@ func AddComment(ctx context.Context, u CommentUnits, task int64, author, text st
 	return out, nil
 }
 
-// EditComment — новый текст комментария; прежний уходит в историю. Новые @упоминания будят упомянутых.
-// seen — см. CheckSeen. Возвращает запись, прочитанную в той же единице работы.
+// seen — см. CheckSeen.
 func EditComment(ctx context.Context, u CommentUnits, id int64, author, text string, seen map[string]string, anyAuthor bool) (*Entry, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -127,7 +120,7 @@ func EditComment(ctx context.Context, u CommentUnits, id int64, author, text str
 	return out, nil
 }
 
-// DeleteComment — пометка «удалён»; текст уходит в историю, уведомления о нём — тоже (их текст больше нечем показать).
+// Уведомления удаляются тоже: их текст больше нечем показать.
 func DeleteComment(ctx context.Context, u CommentUnits, id int64, author string, anyAuthor bool) error {
 	author = AuthorOr(author)
 	return u.Write(ctx, func(tx CommentUnit) error {
@@ -154,8 +147,6 @@ func DeleteComment(ctx context.Context, u CommentUnits, id int64, author string,
 	})
 }
 
-// PurgeCommentHistory стирает прежние тексты комментария навсегда: секрет, попавший в комментарий, иначе
-// жил бы в истории вечно. Только администратор в интерфейсе (по токену — никогда: проверка в обработчике).
 func PurgeCommentHistory(ctx context.Context, u CommentUnits, id int64) (int, error) {
 	var n int64
 	err := u.Write(ctx, func(tx CommentUnit) error {

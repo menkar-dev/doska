@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// TestFreshSeedAndErrorsAreEnglish — свежая база: процесс и статусы из сида английские,
-// отказы API и ошибки хранилища — английские.
 func TestFreshSeedAndErrorsAreEnglish(t *testing.T) {
 	st, err := OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -35,7 +33,6 @@ func TestFreshSeedAndErrorsAreEnglish(t *testing.T) {
 			}
 		}
 	}
-	// Отказы хранилища.
 	_, errs := map[string]error{}, []error{}
 	_, e1 := st.Create(ctx, NewTask{Title: "", Project: "infra", Author: "test"})
 	_, e2 := st.Create(ctx, NewTask{Title: "x", Project: "nope", Author: "test"})

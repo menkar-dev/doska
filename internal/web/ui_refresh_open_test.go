@@ -7,8 +7,7 @@ import (
 	"time"
 )
 
-// holdRefresh придерживает ответы перечитывания страницы (fetch с cache: "no-store"), пока тест не вызовет
-// __release(): гонка «человек открыл выбор, пока ответ в пути» без пауз по времени.
+// fetch с cache: "no-store"; гонка без пауз по времени
 const holdRefresh = `(() => { const f = window.fetch.bind(window); window.__held = []; window.__hold = false; window.__swaps = 0;
   window.__release = () => { window.__hold = false; window.__held.splice(0).forEach((ok) => ok()); };
   window.fetch = async (url, o) => { const r = await f(url, o);
@@ -18,7 +17,6 @@ const holdRefresh = `(() => { const f = window.fetch.bind(window); window.__held
     if (m) new MutationObserver((l) => { if (l.some((x) => x.target === m)) window.__swaps++; }).observe(m, { childList: true }); });
 })();`
 
-// Ответ перечитывания, запрошенный до открытия выбора, не закрывает выбор и не стирает набранное.
 func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 	openEvery := func(u *U, ms int) int64 {
 		u.project("alpha", "Альфа")
@@ -46,7 +44,6 @@ func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 		}
 	}
 
-	// Путь BOARD16: сохранил поле, тост уже есть, перечитывание в пути, открыл следующее поле.
 	t.Run("после своего сохранения", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			open(u)
@@ -65,7 +62,7 @@ func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 			u.waitToast("Estimation: ", false)
 		})
 	})
-	// Тик автообновления: в момент запроса ничего не открыто, typing() проверен только до него.
+	// typing() проверен только до запроса
 	t.Run("тик автообновления", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			open(u)
@@ -90,7 +87,6 @@ func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 			released(u)
 			check(u, "поле срока закрылось, дата пропала",
 				`(document.querySelector(`+jsq(row("due")+" .yt-pop input")+`) || {}).value === "2027-01-15"`)
-			// Щелчок мимо сохраняет ровно то, что на экране.
 			u.click(".yt-desc")
 			u.waitToast("Due date: 2027-01-15", false)
 		})
@@ -111,7 +107,6 @@ func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 			}
 		})
 	})
-	// Тик ушёл до открытия выбора: ответ отброшен, чужая правка приходит после закрытия.
 	t.Run("тик ждёт и догоняет", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			tk := openEvery(u, 10000)
@@ -127,7 +122,6 @@ func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 			u.waitFor("чужая правка пришла", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P0"`, 5*time.Second)
 		})
 	})
-	// Забытая вкладка: через пять минут тишины страница обновляется вокруг открытого выбора.
 	t.Run("забытая вкладка", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			tk := openEvery(u, 10000)
@@ -143,7 +137,6 @@ func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 			}
 		})
 	})
-	// Комментарий набирают, пока идёт перечитывание после своей правки: текст и курсор остаются.
 	t.Run("набранный комментарий", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			open(u)
@@ -156,7 +149,6 @@ func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 			check(u, "текст или курсор потерян", `document.querySelector("form[data-form=comment] textarea").value === "Набрано"`)
 		})
 	})
-	// Своё списание отправляют и удаляют в самом выборе: он закрывается, время видно сразу.
 	t.Run("списание времени", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			open(u)
@@ -174,7 +166,6 @@ func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
 			u.wait("время снято", `!document.querySelector(".fr[data-field=spent] .v").textContent.includes("1h")`)
 		})
 	})
-	// Контроль: правка заголовка на месте переживает ту же подмену (hooks в issue.js).
 	t.Run("контроль: правка заголовка", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			open(u)

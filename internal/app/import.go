@@ -13,8 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// runImport — перенос SQLite → Postgres или сверка; возвращает код выхода: 0 — сошлось,
-// 2 — сверка разошлась, 1 — отказ или сбой.
+// код выхода: 0 — сошлось, 2 — сверка разошлась, 1 — отказ или сбой
 func runImport(importPath, verifyPath string, dry, replace bool) int {
 	url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
 	if url == "" {
@@ -59,8 +58,7 @@ func runImport(importPath, verifyPath string, dry, replace bool) int {
 	return 0
 }
 
-// movedMarker — метка рядом с файлом SQLite: его данные перенесены в Postgres. Сам файл перенос не
-// меняет, поэтому метка лежит отдельно.
+// Сам файл перенос не меняет, поэтому метка отдельно.
 func movedMarker(dbPath string) string { return dbPath + ".moved-to-postgres" }
 
 func movedToPostgres(dbPath string) (at string, moved bool) {
@@ -75,6 +73,11 @@ func runBackToSQLite(dbPath string) int {
 	if _, moved := movedToPostgres(dbPath); !moved {
 		log.Printf("метки переноса у %s нет: доска и так стартует на SQLite", dbPath)
 		return 0
+	}
+	// The SQLite file missed everything done in Postgres: its launch data is stale.
+	if err := store.MarkSQLiteCopy(context.Background(), dbPath); err != nil {
+		log.Printf("файл %s не отмечен копией, метка переноса оставлена: %v", dbPath, err)
+		return 1
 	}
 	if err := os.Remove(movedMarker(dbPath)); err != nil {
 		log.Printf("метка переноса не снята: %v", err)

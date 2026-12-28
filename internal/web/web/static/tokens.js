@@ -1,5 +1,4 @@
-// Личные токены: список, выдача, отзыв (страница «Аккаунт» и диалог в «Пользователях»).
-// Токен целиком есть только в ответе на выдачу: он живёт в диалоге, пока тот открыт, и больше нигде.
+// Токен целиком есть только в ответе на выдачу и живёт в диалоге, пока тот открыт.
 (function () {
   "use strict";
   const T = window.t;
@@ -83,7 +82,7 @@
     }
   });
 
-  // Без https буфера обмена у страницы нет: копируем выделением.
+  // без https буфера обмена нет: копируем выделением
   once.querySelector("[data-token-copy]").addEventListener("click", async () => {
     let ok = false;
     try { await navigator.clipboard.writeText(out.textContent); ok = true; } catch (e) {
@@ -98,7 +97,7 @@
     box.querySelector("[data-tokens-list]").textContent = "";
     return load(box).catch(fail);
   };
-  // Автообновление подменяет страницу: уже полученный список переезжает в новую.
+  // полученный список переезжает в новую страницу
   const inPage = () => document.querySelector("#main [data-tokens-list]");
   window.TB.hooks.push({ save: inPage, restore(old) { const now = inPage(); if (old && now) now.replaceWith(old); } });
   document.querySelectorAll("[data-tokens][data-user]").forEach((box) => load(box).catch(fail));

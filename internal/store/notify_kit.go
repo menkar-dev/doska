@@ -8,11 +8,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Уведомления и подписки для тестов хранилища: прод идёт через service.
-
 type NotifyFilter = issue.NotifyFilter
 
-// Notifications — входящее адресата и сколько непрочитанных.
 func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notification, int, error) {
 	p, err := issue.ReadNotifications(ctx, s.NotificationRepo(), feedRights{}, s, f)
 	if err != nil {

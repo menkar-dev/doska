@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// Номер задачи и номер блокера на карточке видны целиком при любой ширине колонки.
 func TestBrowserCardKeysNotCutDOSKA279(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.api("POST", "/api/projects", map[string]any{"key": "mk", "name": "Marker", "prefix": "MARKER"}, nil)

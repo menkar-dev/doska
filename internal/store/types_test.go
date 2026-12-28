@@ -57,7 +57,6 @@ func TestMigrationV4TypesAndKeys(t *testing.T) {
 			t.Errorf("#%d: тип %s ключ %q, ждали %s %q", id, tk.Type, tk.Key, w[0], w[1])
 		}
 	}
-	// Следующая задача проекта продолжает нумерацию.
 	n, err := s.Create(ctx, NewTask{Title: "новая", Project: "release", Author: "test"})
 	if err != nil || n.Key != "RLS-5" {
 		t.Fatalf("новая задача: %v %+v", err, n)
@@ -119,7 +118,6 @@ func TestTypeRules(t *testing.T) {
 			t.Errorf("%s: прошло", b.name)
 		}
 	}
-	// Отказ не оставил следов: тип и связи прежние.
 	if c, _ := s.Get(ctx, child); c.Type != "task" || c.Parent != epic {
 		t.Fatalf("после отказов: %+v", c)
 	}
@@ -158,7 +156,6 @@ func TestKeysSurviveMoveAndPrefixChange(t *testing.T) {
 	if !LogHas(t, s, a, "Key: INF-1 → REL-1") {
 		t.Fatal("смена ключа не в журнале")
 	}
-	// Номер в проекте не переиспользуется.
 	c := Mk(t, s, "c", func(n *NewTask) { n.Project = "infra" })
 	if tc, _ := s.Get(ctx, c); tc.Key != "INF-3" {
 		t.Fatalf("после переноса новый номер: %q", tc.Key)
@@ -179,12 +176,10 @@ func TestKeysSurviveMoveAndPrefixChange(t *testing.T) {
 	if _, err := s.Resolve(ctx, "OPS-99"); err == nil {
 		t.Fatal("несуществующий ключ нашёлся")
 	}
-	// Без проекта — без ключа; в проект — с ключом.
 	free := Mk(t, s, "без проекта")
 	if tf, _ := s.Get(ctx, free); tf.Key != "" || tf.Handle() != "#"+Itoa(free) {
 		t.Fatalf("задача без проекта: %+v", tf)
 	}
-	// Задачи архивного проекта: тип не меняется.
 	Must(t, s.Link(ctx, b, "relates_to", c, "test"))
 	if _, err := s.ArchiveProject(ctx, "infra", true, "test"); err != nil {
 		t.Fatal(err)

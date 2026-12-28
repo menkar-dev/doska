@@ -18,7 +18,6 @@ import (
 
 const usersToken = "users-test-token-0123456789"
 
-// usersServer — доска с токеном и владельцем с паролем; projects заводятся сразу.
 func usersServer(t *testing.T, projects ...string) (*httptest.Server, *store.Store) {
 	t.Helper()
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -48,7 +47,7 @@ type sess struct {
 	cookie *http.Cookie
 }
 
-// loginAs входит формой; пустой результат — отказ.
+// пустой результат — отказ
 func loginAs(t *testing.T, srv *httptest.Server, user, pw string) (*sess, int) {
 	t.Helper()
 	cl := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -134,13 +133,11 @@ func TestLoginFlow(t *testing.T) {
 	if s, _ := loginAs(t, srv, "nobody", "whatever-1234"); s != nil {
 		t.Error("несуществующий пользователь вошёл")
 	}
-	// Токен сервиса как пароль не работает, когда у owner есть пароль.
 	if s, _ := loginAs(t, srv, "", usersToken); s != nil {
 		t.Error("токен пустил в интерфейс при заданном пароле owner")
 	}
 	bob := mustLogin(t, srv, "bob", "bobs-password-1")
 	bob.want(t, "GET", "/api/meta", nil, 200)
-	// Отключение отзывает живую сессию.
 	b, _ := st.UserByName(ctx, "bob")
 	yes := true
 	if _, err := st.UpdateUser(ctx, b.ID, store.UserPatch{Disabled: &yes}); err != nil {
@@ -224,6 +221,5 @@ func TestUIWriteIsSignedWithUsername(t *testing.T) {
 	if !found {
 		t.Errorf("нет записей от dave: %+v", det.Log)
 	}
-	// Чужое имя в теле расходится с именем вошедшего.
 	dave.want(t, "POST", "/api/tasks", map[string]any{"title": "x", "project": "infra", "author": "carol"}, 400)
 }

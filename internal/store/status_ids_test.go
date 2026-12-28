@@ -20,7 +20,6 @@ func taskStatusID(t *testing.T, s *Store, task int64) int64 {
 	return id
 }
 
-// Слой статусов отдаёт статус по номеру, по (процесс, ключ) и статусы процесса проекта в порядке процесса.
 func TestStatusesLayer(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -73,7 +72,6 @@ func TestStatusesLayer(t *testing.T) {
 	}
 }
 
-// status_id следует за статусом и проектом: правка статуса, перенос в проект другого процесса и смена процесса проекта.
 func TestStatusIDFollowsStatusAndProject(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -113,8 +111,6 @@ func TestStatusIDFollowsStatusAndProject(t *testing.T) {
 	}
 }
 
-// Мимо кода задача не ложится без проекта, без статуса и в статус чужого процесса; через код — только в статус из
-// процесса её проекта.
 func TestTaskNeedsProjectAndKnownStatus(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -139,7 +135,6 @@ func TestTaskNeedsProjectAndKnownStatus(t *testing.T) {
 		t.Error("задача без статуса принята правкой")
 	}
 
-	// Слой статусов проекта: ключ чужого процесса и несуществующий отказываются записью.
 	id := Mk(t, s, "задача", func(n *NewTask) { n.Project = "strict" })
 	for _, st := range []string{"todo", "нет_такого"} {
 		if err := s.Write(ctx, func(tx Tx) error {
@@ -153,8 +148,6 @@ func TestTaskNeedsProjectAndKnownStatus(t *testing.T) {
 	}
 }
 
-// Смена процесса проекта: статус с тем же ключом переезжает на номер нового процесса сразу, остальные — переездом
-// с картой; у задачи не остаётся статуса прежнего процесса.
 func TestProjectWorkflowChangeRemapsStatusIDs(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -174,7 +167,6 @@ func TestProjectWorkflowChangeRemapsStatusIDs(t *testing.T) {
 			t.Fatalf("задача %d: статус %s в процессе %d, ждали %s в %d", id, key, wid, want, wf.ID)
 		}
 	}
-	// Назад: «Строгий» → стандартный; общих ключей нет, всё едет картой, номера прежнего процесса не остаются.
 	def, err := s.WorkflowRepo().DefaultWorkflowID(ctx)
 	Must(t, err)
 	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: def,
@@ -189,7 +181,7 @@ func TestProjectWorkflowChangeRemapsStatusIDs(t *testing.T) {
 	}
 }
 
-// Номер удалённого статуса не достаётся новому: на него могут ссылаться записи, которые хранят номер.
+// На него могут ссылаться записи, хранящие номер.
 func TestStatusIDNotReused(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -221,7 +213,6 @@ func openV30(t *testing.T, setup func(db *sql.DB)) (string, string) {
 	return path, filepath.Join(dir, "backups")
 }
 
-// Миграция №31 на базе v30: номера выданы, status_id заполнен, task_state читает по номеру; повторный накат безвреден.
 func TestMigration31FillsStatusIDs(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite и файл базы")
 	path, backups := openV30(t, func(db *sql.DB) {
@@ -240,7 +231,7 @@ func TestMigration31FillsStatusIDs(t *testing.T) {
 	}
 	Must(t, s.Close())
 
-	// Откат user_version на ручной правке не должен ронять повторный накат.
+	// Откат user_version не должен ронять повторный накат.
 	s2, err := OpenFile(t, path, 0, backups)
 	Must(t, err)
 	MustExec(t, s2.DB, `PRAGMA user_version = 30`)
@@ -256,7 +247,6 @@ func TestMigration31FillsStatusIDs(t *testing.T) {
 	}
 }
 
-// Задача без проекта или в статусе вне процесса проекта — отказ миграции с понятным текстом; база остаётся на v30.
 func TestMigration31RefusesUnplacedTasks(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite и файл базы")
 	for name, ins := range map[string]string{

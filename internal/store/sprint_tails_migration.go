@@ -13,13 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Данные для закрытых спринтов, завершённых до заморозки состава целиком: хвост, уехавший при
-// закрытии, в sprint_tasks не попал. Он восстанавливается из событий переноса в журнале задач
-// (по ключу события и по прежнему русскому тексту), SP на момент закрытия — «было» из первого
-// изменения оценки после переноса, нет такого — текущие. Добавляются только недостающие строки,
-// повторный запуск ничего не меняет. Схема не трогается: шаг ходит под ролью с DML.
+// SP хвоста — «было» первой правки оценки после переноса, иначе текущие. Идемпотентно; шаг ходит под ролью с DML.
 
-// migRunner — запросы миграции с ? для SQLite и Postgres; строки — []any из драйвера.
 type migRunner interface {
 	rows(q string, args ...any) ([][]any, error)
 	exec(q string, args ...any) error
@@ -114,9 +109,7 @@ var (
 	reLegacySP   = regexp.MustCompile(`Оценка, SP: (\d+|—) →`)
 )
 
-// tailSprintName — имя спринта из события завершения, в котором задача уехала дальше; иначе пусто.
-// Событие лежит либо само (ev.chg), либо частью склейки со сменой статуса (ev.join); записи до
-// ключей — русским текстом.
+// Событие лежит само (ev.chg) или в склейке (ev.join); записи до ключей — русским текстом.
 func tailSprintName(key, argsJSON, text string) string {
 	if argsJSON == "" || key == "" {
 		if m := reLegacyTail.FindStringSubmatch(text); m != nil {
@@ -143,7 +136,6 @@ func tailSprintName(key, argsJSON, text string) string {
 	return eachChg(key, args, chg)
 }
 
-// eachChg вызывает f на аргументах события ev.chg — самого или вложенного в склейку.
 func eachChg(key string, args []any, f func([]any) string) string {
 	if key == "ev.chg" {
 		return f(args)
@@ -160,7 +152,7 @@ func eachChg(key string, args []any, f func([]any) string) string {
 	return ""
 }
 
-// estimateFrom — прежняя оценка из события изменения оценки: (значение, найдено). «—» — без оценки.
+// «—» — без оценки.
 func estimateFrom(key, argsJSON, text string) (*int, bool) {
 	parse := func(s string) *int {
 		if n, err := strconv.Atoi(s); err == nil {
@@ -200,8 +192,7 @@ func estimateFrom(key, argsJSON, text string) (*int, bool) {
 	return out, found
 }
 
-// restoreClosedTails дописывает закрытым спринтам недостающий хвост; возвращает число добавленных
-// строк. Расхождение с scope_points и невосстановимые (удалённые) задачи — в лог.
+// Расхождение с scope_points и удалённые задачи — в лог.
 func restoreClosedTails(db migRunner) (int, error) {
 	sps, err := db.rows(`SELECT id, name, COALESCE(scope_points, -1) FROM sprints WHERE state = 'closed'`)
 	if err != nil || len(sps) == 0 {

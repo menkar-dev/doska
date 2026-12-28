@@ -11,8 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Роли, группы и схемы прав на настоящей базе: решатель, запрет удалять занятое, журнал «было → стало», права
-// вызывающего и кэш на запрос. Имена выдуманные.
+// Имена выдуманные.
 func TestPermissionServiceOnStore(t *testing.T) {
 	defer store.FastPasswords()()
 	st, err := store.OpenMem(t, 0)
@@ -72,7 +71,6 @@ func TestPermissionServiceOnStore(t *testing.T) {
 		t.Error("выданное схемой право не действует")
 	}
 
-	// Занятое не удаляется, словарь прав закрыт, схема по умолчанию есть всегда.
 	wantErr("удаление роли в схеме", ps.DeleteRole(ctx, "tester"), i18n.ErrConflict)
 	wantErr("удаление назначенной схемы", ps.DeleteScheme(ctx, sc.ID), i18n.ErrConflict)
 	wantErr("удаление группы-участника", ps.DeleteGroup(ctx, "qa"), i18n.ErrConflict)
@@ -82,7 +80,7 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	wantErr("имя схемы занято", err, i18n.ErrConflict)
 	off := false
 	_, err = ps.UpdateScheme(ctx, sc.ID, SchemePatchDTO{Default: &off})
-	must(err) // Strict и так не по умолчанию — нечего менять
+	must(err) // Strict и так не по умолчанию
 	schemes, err := ps.Schemes(ctx)
 	must(err)
 	var def int64
@@ -95,7 +93,6 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	wantErr("снять схему по умолчанию", err, i18n.ErrConflict)
 	wantErr("удалить схему по умолчанию", ps.DeleteScheme(ctx, def), i18n.ErrConflict)
 
-	// После освобождения — удаляется.
 	must(ps.SetProjectMember(ctx, "alfa", ProjectMemberInputDTO{SubjectKind: issue.SubjectGroup, Subject: "qa"}))
 	must(ps.DeleteGroup(ctx, "qa"))
 	must(ps.SetProjectScheme(ctx, "alfa", ProjectSchemeInputDTO{}))
@@ -117,7 +114,6 @@ func TestPermissionServiceOnStore(t *testing.T) {
 		}
 	}
 
-	// Участник: роли и схемы — только администратору; участниками распоряжается тот, у кого administer в проекте.
 	member := WithPrincipal(ctx, &Principal{UserID: hal, Name: "hal", Roles: map[string]string{}})
 	_, err = ps.CreateRole(member, RoleInputDTO{Key: "spy", Name: "Spy"})
 	wantErr("роль от участника", err, i18n.ErrForbidden)
@@ -126,7 +122,7 @@ func TestPermissionServiceOnStore(t *testing.T) {
 		ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10), Role: issue.RoleKeyViewer}), i18n.ErrForbidden)
 	wantErr("схема проекта от участника", ps.SetProjectScheme(member, "bravo", ProjectSchemeInputDTO{}), i18n.ErrForbidden)
 
-	// Кэш на запрос: права считаются один раз, правка в том же запросе их не меняет; новый запрос видит правку.
+	// правка в том же запросе прав не меняет, новый запрос её видит
 	req := WithRightsCache(ctx)
 	if !ps.Can(req, gil, issue.PermBrowse, "bravo") {
 		t.Fatal("gil читатель bravo")
@@ -139,7 +135,6 @@ func TestPermissionServiceOnStore(t *testing.T) {
 		t.Error("новый запрос не видит снятого участия")
 	}
 
-	// Отключённый не может ничего, даже администратор проекта.
 	yes := true
 	_, err = svc.Users().Update(ctx, hal, UserPatchDTO{Disabled: &yes})
 	must(err)

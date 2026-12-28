@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// State — задача, как её видит правка: то, что решения читают и что хранилище записывает целиком.
 type State struct {
 	ID                                     int64
 	Key, Type, Title, Description          string
@@ -25,7 +24,7 @@ type State struct {
 	FixVersion                             string
 	SprintID                               *int64
 	SprintName, SprintState                string
-	NextSprint                             bool // ждёт ещё не заведённый спринт; SprintID тогда нет
+	NextSprint                             bool // SprintID тогда нет
 	ExplicitMin                            *int
 	WorkflowID                             int64
 	ProjectArchived                        bool
@@ -33,7 +32,6 @@ type State struct {
 	Tags                                   []string // только то, что заполнил RunBatch
 }
 
-// Handle — ключ задачи, а без проекта — #номер.
 func (s *State) Handle() string {
 	if s.Key != "" {
 		return s.Key
@@ -41,13 +39,11 @@ func (s *State) Handle() string {
 	return "#" + strconv.FormatInt(s.ID, 10)
 }
 
-// Placed — состояние для правила «спринт ⇔ статус».
 func (s *State) Placed() Placed {
 	return Placed{Status: s.Status, StatusLabel: s.StatusLabel, Category: s.Category, SprintState: s.SprintState, Handle: s.Handle()}
 }
 
-// Update правит задачу одной единицей работы и возвращает принятые предупреждения DoR/DoD.
-// before, если задан, зовётся внутри той же транзакции до правки: адаптер снимает там задачу «до».
+// before зовётся в той же транзакции до правки: адаптер снимает там задачу «до».
 func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) error) (warned []string, err error) {
 	if err := r.CheckUpdate(ctx, id, p); err != nil {
 		return nil, err
@@ -66,7 +62,6 @@ func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) erro
 	return warned, nil
 }
 
-// Apply — правка внутри уже открытой единицы работы: её зовёт и пакетная правка, по задаче за раз.
 func Apply(ctx context.Context, tx Tx, id int64, p Patch, warned *[]string) error {
 	cur, err := tx.Current(ctx, id)
 	if err != nil {
@@ -79,18 +74,16 @@ func Apply(ctx context.Context, tx Tx, id int64, p Patch, warned *[]string) erro
 	return d.write(ctx, tx, id)
 }
 
-// effect — действие после записи, которое решение только называет.
 type effect struct {
-	blockers *bool // закрытая/открытая задача сдвинула блокеры; true — закрыта
+	blockers *bool // true — закрыта
 }
 
-// decision — итог решения: что записать и что залогировать; сам по себе ничего не меняет.
 type decision struct {
 	noop        bool
 	author      string
 	cur, next   *State
 	events      []i18n.M
-	descEvent   int // номер события о правке описания: к нему — упоминания
+	descEvent   int
 	typeChanged bool
 	tags        []string
 	tagsChanged bool
@@ -104,8 +97,7 @@ type parentChange struct {
 	curParent, new int64
 }
 
-// upd — ход одного решения: поля, место (проект, версия, спринт), статус, замки закрытого спринта,
-// родитель, списки. Порядок шагов определяет, какой из двух отказов увидит клиент.
+// Порядок шагов определяет, какой из двух отказов увидит клиент.
 type upd struct {
 	tx     Reads
 	p      Patch
@@ -114,8 +106,8 @@ type upd struct {
 	reason Paren
 
 	curWF, nextWF *workflow.Workflow
-	sprintEvent   int    // событие о смене спринта: статус по правилу «спринт ⇔ статус» пишется в него же
-	sprintBare    i18n.M // оно же без пояснения: у составной записи пояснение стоит в конце
+	sprintEvent   int    // статус по правилу «спринт ⇔ статус» пишется в него же
+	sprintBare    i18n.M // без пояснения: у составной записи оно в конце
 }
 
 func decide(ctx context.Context, tx Reads, cur *State, p Patch, warned *[]string) (*decision, error) {
@@ -301,8 +293,7 @@ func (u *upd) fields(ctx context.Context) error {
 	return nil
 }
 
-// place — проект, версия и спринт. Проект и статус решаются вместе: перенос в проект с другим
-// процессом — это и смена статуса, если такого статуса там нет.
+// Проект и статус решаются вместе: перенос в проект с другим процессом — это и смена статуса.
 func (u *upd) place(ctx context.Context) error {
 	p, d, tx := u.p, u.d, u.tx
 	cur, next := d.cur, d.next
@@ -322,7 +313,7 @@ func (u *upd) place(ctx context.Context) error {
 		}
 		u.change("Project", OptStr(cur.Project), OptStr(v))
 		next.Project = v
-		// Новый проект — новый ключ; прежний остаётся искомым (task_keys).
+		// Прежний ключ остаётся искомым.
 		if err := tx.RememberKey(ctx, cur.Key, cur.ID); err != nil {
 			return err
 		}
@@ -336,8 +327,7 @@ func (u *upd) place(ctx context.Context) error {
 			u.change("Key", OptStr(cur.Key), OptStr(next.Key))
 		}
 	}
-	// Версия — из проекта задачи. Перенос в другой проект снимает прежнюю,
-	// если вместе с ним не указана версия нового.
+	// Перенос в другой проект снимает версию, если не указана версия нового.
 	if p.FixVersion != nil || next.Project != cur.Project {
 		var want *int64
 		if p.FixVersion != nil {
@@ -357,8 +347,7 @@ func (u *upd) place(ctx context.Context) error {
 			next.FixVersionID = want
 		}
 	}
-	// Спринт общий для всех проектов: не закрытый; перенос задачи в
-	// другой проект спринта не меняет.
+	// Спринт общий для всех проектов: перенос задачи спринта не меняет.
 	if p.Sprint != nil {
 		want, marked, err := tx.ResolveSprint(ctx, *p.Sprint)
 		if err != nil {
@@ -390,14 +379,14 @@ func (u *upd) place(ctx context.Context) error {
 	return nil
 }
 
-// status — целевой статус: явный, по правилу «спринт ⇔ статус» или по переезду в другой процесс.
+// Явный, по правилу «спринт ⇔ статус» или по переезду в другой процесс.
 func (u *upd) status(ctx context.Context) error {
 	p, d, tx := u.p, u.d, u.tx
 	cur, next := d.cur, d.next
 	curWF, nextWF := u.curWF, u.nextWF
 
 	curSt := curWF.Status(cur.Status)
-	if curSt == nil { // статус не из своего процесса — так быть не должно, но не падаем
+	if curSt == nil { // так быть не должно, но не падаем
 		curSt = &workflow.WStatus{Key: cur.Status, Label: cur.Status, Category: cur.Category}
 	}
 	target := cur.Status
@@ -406,11 +395,9 @@ func (u *upd) status(ctx context.Context) error {
 	}
 	var why Paren
 	bySprint := false
-	// Спринт сменился явно, статус не задан (или задан тот же, что сейчас) —
-	// правило «спринт ⇔ статус». Перенос в другой проект спринт не меняет и правило не запускает;
-	// тот же статус не отключает замки.
+	// Перенос в другой проект правило не запускает; тот же статус не отключает замки.
 	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
-	// Отметка «следующий спринт» — тот же выход из спринта: начатую задачу по тому же правилу не пускает.
+	// начатую задачу по тому же правилу не пускает
 	marking := next.NextSprint && !cur.NextSprint
 	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && (OptID(next.SprintID) != OptID(cur.SprintID) || marking) {
 		to, err := SprintMoveStatus(nextWF, cur.Placed(), next.SprintID)
@@ -424,8 +411,7 @@ func (u *upd) status(ctx context.Context) error {
 			target, bySprint = to, true
 		}
 	}
-	// Явный статус вместе со входом в спринт: шаг sprint применяется первым
-	// (Backlog → To Do), переход state проверяется от него, если оттуда он есть.
+	// Шаг sprint применяется первым (Backlog → To Do), переход state проверяется от него, если оттуда он есть.
 	from, stepTo := cur.Status, ""
 	if statusGiven && p.Sprint != nil && next.SprintID != nil && OptID(next.SprintID) != OptID(cur.SprintID) && nextWF.ID == curWF.ID {
 		if to, err := SprintMoveStatus(nextWF, cur.Placed(), next.SprintID); err == nil && to != "" && to != cur.Status && nextWF.Status(to) != nil && nextWF.CanMove(to, target) {
@@ -433,12 +419,10 @@ func (u *upd) status(ctx context.Context) error {
 		}
 	}
 	if nextWF.ID == curWF.ID {
-		// Тот же процесс: обычный переход.
 		if nextWF.Status(target) == nil {
 			return nextWF.UnknownStatusErr(target)
 		}
-		// S3: явный статус не обходит замки спринта. Незавершённую задачу нельзя
-		// «закрыть и выйти» из идущего спринта, а Backlog-задача не живёт в спринте.
+		// Незавершённую нельзя «закрыть и выйти» из идущего спринта, а Backlog-задача не живёт в спринте.
 		if statusGiven && p.Sprint != nil && OptID(next.SprintID) != OptID(cur.SprintID) {
 			tc := nextWF.Status(target).Category
 			if cur.SprintState == "active" && next.SprintID == nil && workflow.IsClosed(tc) {
@@ -453,11 +437,7 @@ func (u *upd) status(ctx context.Context) error {
 			return nextWF.TransitionErr(from, target)
 		}
 	} else {
-		// Другой процесс. Карточка встаёт туда, куда её отвёл бы переезд
-		// (тот же ключ, иначе та же категория); явный статус — только этот же
-		// или один разрешённый шаг от него в новом процессе. И если шаг меняет
-		// категорию, такой шаг должен разрешать и старый процесс — иначе
-		// «уйти в свободный процесс и вернуться» обходило бы строгий.
+		// Явный статус — тот, куда отвёл бы переезд, или один разрешённый шаг от него. Шаг со сменой категории должен разрешать и старый процесс: иначе «уйти в свободный процесс и вернуться» обходило бы строгий.
 		mapped := nextWF.MapTo(*curSt)
 		if p.Status == nil || *p.Status == "" {
 			target = mapped
@@ -466,8 +446,7 @@ func (u *upd) status(ctx context.Context) error {
 		if ts == nil {
 			return nextWF.UnknownStatusErr(target)
 		}
-		// Как и в одном процессе: Backlog-задача не живёт в спринте — карточка не
-		// должна оказаться в Backlog внутри спринта после переезда.
+		// Backlog-задача не живёт в спринте, и после переезда тоже.
 		if next.SprintID != nil && ts.Category == "backlog" && !workflow.IsClosed(cur.Category) {
 			return i18n.Invalid("err.task.sprint_status_new", cur.Handle(), ts.Label, ts.Label)
 		}
@@ -489,8 +468,7 @@ func (u *upd) status(ctx context.Context) error {
 		next.NextSprint = false
 		u.change("Sprint", i18n.Key("ev.v.next_sprint"), i18n.Key("ev.v.backlog"))
 	}
-	// Смена статуса — и смена ключа, и смена категории при том же ключе
-	// (перенос в процесс, где у того же ключа другой смысл).
+	// И смена категории при том же ключе (в новом процессе у ключа другой смысл).
 	if target == cur.Status && nextSt.Category == cur.Category {
 		return nil
 	}
@@ -498,7 +476,6 @@ func (u *upd) status(ctx context.Context) error {
 	next.Category = nextSt.Category
 	notes := append(append(Paren{}, why...), u.reason...)
 	status := func(from, to St, n Paren) i18n.M { return Ev("ev.chg", Fld("State"), from, to, n) }
-	// Шаг sprint и шаг state — отдельные изменения «State» одной записи.
 	var parts []i18n.M
 	prev := StOf(curWF, curSt)
 	if stepTo != "" {
@@ -514,7 +491,7 @@ func (u *upd) status(ctx context.Context) error {
 		parts = append(parts, status(prev, StOf(nextWF, nextSt), notes))
 	}
 	if (bySprint || stepTo != "") && u.sprintEvent >= 0 {
-		// Одна запись и одно уведомление: «Sprint: — → Sprint 4, State: Backlog → To Do».
+		// Одна запись и одно уведомление.
 		d.events[u.sprintEvent] = Join(append([]i18n.M{u.sprintBare}, parts...)...)
 	} else {
 		d.events = append(d.events, parts...)
@@ -532,9 +509,7 @@ func (u *upd) status(ctx context.Context) error {
 	return nil
 }
 
-// closedSprint — закрытый спринт — история: пока задача в нём сделана (или отменена), её из
-// него не переносят и SP не меняют. Переоткрытая вынимается из него и планируется заново;
-// отчёт закрытого читает замороженный sprint_tasks.
+// Пока задача в закрытом спринте сделана или отменена, её не переносят и SP не меняют. Переоткрытая вынимается; отчёт закрытого читает замороженный sprint_tasks.
 func (u *upd) closedSprint(ctx context.Context) error {
 	d := u.d
 	cur, next := d.cur, d.next
@@ -558,8 +533,6 @@ func (u *upd) closedSprint(ctx context.Context) error {
 	return nil
 }
 
-// parent — родитель: связь subtask_of, прежнюю снять, новую поставить теми же проверками,
-// что и POST /links (цикл, эпик без родителя, архив).
 func (u *upd) parent(ctx context.Context) error {
 	if u.p.Parent == nil {
 		return nil
@@ -578,8 +551,6 @@ func (u *upd) parent(ctx context.Context) error {
 	return nil
 }
 
-// checks — отметки списков запроса, затем единственная проверка DoR/DoD на смене категории:
-// «отметить и закрыть» — один вызов.
 func (u *upd) checks(ctx context.Context) error {
 	d := u.d
 	cur, next := d.cur, d.next
@@ -603,7 +574,6 @@ func (u *upd) checks(ctx context.Context) error {
 	return nil
 }
 
-// finish — комментарий и «ничего не поменялось»; правка архивного проекта — отказ.
 func (u *upd) finish() error {
 	d := u.d
 	d.comment = strings.TrimSpace(u.p.Comment)
@@ -611,7 +581,7 @@ func (u *upd) finish() error {
 		return err
 	}
 	if len(d.events) == 0 && d.comment == "" && !d.parent.changed {
-		d.noop = true // ничего не поменялось — и в журнал писать нечего
+		d.noop = true
 		return nil
 	}
 	if (len(d.events) > 0 || d.parent.changed) && d.cur.ProjectArchived {
@@ -620,8 +590,7 @@ func (u *upd) finish() error {
 	return nil
 }
 
-// write применяет решение: строка задачи, теги, события с упоминаниями, связь с родителем,
-// комментарий и последствия. Решений здесь нет.
+// Решений здесь нет.
 func (d *decision) write(ctx context.Context, tx Tx, id int64) error {
 	if len(d.events) > 0 {
 		if err := tx.Save(ctx, id, *d.next); err != nil {

@@ -19,9 +19,9 @@ type nsTask struct {
 
 type nsSprint struct {
 	Into    string `json:"adopted_into"`
-	ID      int64 `json:"id"`
-	Tasks   int   `json:"tasks"`
-	Points  int   `json:"points"`
+	ID      int64  `json:"id"`
+	Tasks   int    `json:"tasks"`
+	Points  int    `json:"points"`
 	Adopted []struct {
 		Key string `json:"key"`
 	} `json:"adopted"`
@@ -75,7 +75,7 @@ func TestNextSprintWithoutPlanned(t *testing.T) {
 	if x := nsGet(t, srv, todo.ID); !x.Next || x.Category != "backlog" {
 		t.Fatalf("To Do уходит в бэклог: %+v", x)
 	}
-	// Начатая выходит по тому же правилу, что из спринта (отказ процесса — issue.TestDecideRefusals).
+	// отказ процесса — issue.TestDecideRefusals
 	work := nsNew(t, srv, map[string]any{})
 	nsPatch(t, srv, work.ID, map[string]any{"status": "in_progress"}, 200)
 	done := nsNew(t, srv, map[string]any{})
@@ -122,7 +122,6 @@ func TestNextSprintWithoutPlanned(t *testing.T) {
 		t.Errorf("sprint != next: %v", other)
 	}
 
-	// Первый заведённый спринт забирает отмеченные, второй — уже ничего.
 	var sp, second nsSprint
 	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Alpha", "author": "claude-test"}, 201), &sp)
 	if len(sp.Adopted) != 6 || sp.Tasks != 6 || sp.Points != 3 || len(sp.Skipped) != 0 {
@@ -139,7 +138,6 @@ func TestNextSprintWithoutPlanned(t *testing.T) {
 	if len(second.Adopted) != 0 {
 		t.Fatalf("второй спринт: %+v", second)
 	}
-	// Запланированный есть: next — он, без отметки; поиск его находит.
 	late := nsNew(t, srv, map[string]any{"sprint": "next"})
 	if late.Next || late.SprintID == nil || *late.SprintID != sp.ID {
 		t.Fatalf("next при запланированном: %+v", late)
@@ -169,7 +167,6 @@ func TestNextSprintOnCompletion(t *testing.T) {
 	if x := nsGet(t, srv, work.ID); !x.Next || x.Status != "todo" || x.SprintID != nil {
 		t.Fatalf("начатая: %+v", x)
 	}
-	// Отмеченные не входят ни в отчёт, ни в объём закрытого.
 	if v := string(call(t, srv, "GET", "/api/reports/velocity", nil, 200)); strings.Contains(v, "next") {
 		t.Fatalf("velocity: %s", v)
 	}
@@ -183,7 +180,6 @@ func TestNextSprintOnCompletion(t *testing.T) {
 	}
 }
 
-// Правила входа в спринт действуют и на отмеченных: не пущенная остаётся с отметкой. Архивный проект — только снятие.
 func TestNextSprintRulesAndArchive(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/projects", map[string]any{"key": "gate", "name": "Gate", "author": "claude-test"}, 201)
@@ -217,7 +213,6 @@ func TestNextSprintRulesAndArchive(t *testing.T) {
 	}
 }
 
-// Не пущенные правилами не перепрыгивают ближайший запланированный, сколько бы спринтов ни завели.
 func TestNextSprintSkippedStayNearest(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/projects", map[string]any{"key": "gate", "name": "Gate", "author": "claude-test"}, 201)
@@ -250,7 +245,6 @@ func TestNextSprintSkippedStayNearest(t *testing.T) {
 	}
 	hint("The sprint rules did not let these issues in.")
 
-	// Хвост — в новый спринт, отмеченные — по-прежнему в ближайший.
 	open := nsNew(t, srv, map[string]any{"sprint": "Alpha"})
 	call(t, srv, "POST", fmt.Sprintf("/api/sprints/%d/start", alpha.ID), map[string]any{"author": "claude-test"}, 200)
 	gate(false)
@@ -273,8 +267,7 @@ func TestNextSprintSkippedStayNearest(t *testing.T) {
 	}
 }
 
-// Права: наблюдатель «следующий» не ставит; скрытый проект не виден ни в ответе, ни в группе, ни в поиске.
-// Спринт общий: заведший его забирает отмеченные и там, где прав у него нет.
+// спринт общий: заведший его забирает отмеченные и там, где прав у него нет
 func TestNextSprintRights(t *testing.T) {
 	srv, _ := usersServer(t, "infra", "secret")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

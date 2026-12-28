@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// каждый фильтр из «More filters» действительно сужает доску —
-// меняет параметр адреса и набор карточек.
 func TestBrowserBoardMoreFiltersNarrowDOSKA62(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("fl", "Filters")
@@ -46,7 +44,6 @@ func TestBrowserBoardMoreFiltersNarrowDOSKA62(t *testing.T) {
 			}
 			_ = all
 		}
-		// Сортировка: параметр доходит до адреса и сохраняется, карточки остаются.
 		u.open("/?project=fl&sprint=")
 		u.wait("доска", `document.querySelectorAll(".board article.card").length === 5`)
 		u.click(`details.yt-filters > summary`)

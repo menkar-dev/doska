@@ -43,7 +43,7 @@ func TestTrnPicksForm(t *testing.T) {
 }
 
 func TestTrnFallsBackToDefaultLangForm(t *testing.T) {
-	// В ru нет формы other, у en она есть: берётся форма английского по английскому правилу.
+	// в ru нет формы other: берётся английская по английскому правилу
 	Catalogs[LangEN]["zz.t.one"], Catalogs[LangEN]["zz.t.other"] = "%d x", "%d xs"
 	Catalogs[LangRU]["zz.t.one"] = "%d икс"
 	defer func() {

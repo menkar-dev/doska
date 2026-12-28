@@ -10,11 +10,10 @@ const (
 	apiLegacy = "/api"
 )
 
-// route — один маршрут REST: метод и путь без префикса версии.
+// без префикса версии
 type route struct{ Method, Path string }
 
-// Mux — регистрация маршрутов. Всё идёт через неё: так тест обходит каждый адрес и проверяет, что он
-// закрыт без входа.
+// всё идёт через неё: тест обходит каждый адрес и проверяет, что он закрыт без входа
 type Mux interface {
 	Handle(string, http.Handler)
 	HandleFunc(string, func(http.ResponseWriter, *http.Request))
@@ -35,14 +34,13 @@ func (m *recMux) HandleFunc(p string, h func(http.ResponseWriter, *http.Request)
 	m.ServeMux.HandleFunc(p, h)
 }
 
-// router — единая таблица REST: каждый маршрут регистрируется под /api/v1/<имя> и под
-// старым /api/<имя> с тем же обработчиком. Единственное переименование — issues → tasks.
+// /api/v1/<имя> и старый /api/<имя>; единственное переименование — issues → tasks
 type router struct {
 	*recMux
 	table []route
 }
 
-// api принимает "METHOD /ресурс/..." (с именами v1) и регистрирует обе формы.
+// "METHOD /ресурс/..." с именами v1
 func (rt *router) api(pattern string, h http.HandlerFunc) {
 	method, path, _ := strings.Cut(pattern, " ")
 	rt.table = append(rt.table, route{method, path})
@@ -50,7 +48,6 @@ func (rt *router) api(pattern string, h http.HandlerFunc) {
 	rt.HandleFunc(method+" "+apiLegacy+legacyPath(path), h)
 }
 
-// legacyPath — имя ресурса в старой схеме.
 func legacyPath(p string) string {
 	if p == "/issues" || strings.HasPrefix(p, "/issues/") {
 		return "/tasks" + p[len("/issues"):]
@@ -58,8 +55,7 @@ func legacyPath(p string) string {
 	return p
 }
 
-// canonAPIPath сводит v1-путь и старый к одному виду (/api/tasks/...): по нему работают
-// проверки и привязка курсора, чтобы обе формы вели себя одинаково.
+// по нему работают проверки и привязка курсора
 func canonAPIPath(p string) string {
 	if rest, ok := strings.CutPrefix(p, apiV1+"/"); ok {
 		p = apiLegacy + "/" + rest
@@ -70,7 +66,6 @@ func canonAPIPath(p string) string {
 	return p
 }
 
-// routed отдаёт таблицу REST тестам; для сервера это обычный обработчик.
 type routed struct {
 	http.Handler
 	table    []route

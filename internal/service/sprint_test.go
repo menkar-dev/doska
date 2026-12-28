@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Сервис спринтов на фейках портов: ни базы, ни store.
-
 type fakeSprintReads struct {
 	issue.SprintRepo
 	list   []*issue.Sprint
@@ -125,7 +123,6 @@ func (r *fakeSprintReads) BurndownTasks(context.Context, int64) ([]issue.BurnTas
 	return []issue.BurnTask{{Points: 3}, {Points: 2, Done: true, DoneAt: "2026-12-03T12:00:00.000Z"}}, nil
 }
 
-// Точки сняты по всей доске: кому видно не всё, тому дни считаются по видимым задачам.
 func TestSprintBurndownByVisibility(t *testing.T) {
 	svc, r, _ := newSprintSvc(false)
 	days, err := svc.Burndown(context.Background(), 1)

@@ -6,7 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Журнал на настоящей базе: записи единиц работы читаются сервисом, страницы идут по id.
 func TestAuditServiceWithStore(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)

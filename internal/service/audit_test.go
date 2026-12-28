@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Сервис журнала на фейке порта: ни базы, ни store.
-
 type fakeAuditRepo struct {
 	issue.AuditRepo
 	calls int
@@ -50,7 +48,7 @@ func TestAuditServiceReads(t *testing.T) {
 	}
 }
 
-// JSON-форма — контракт API: id наружу не идёт.
+// контракт API: id наружу не идёт
 func TestAuditEntryDTOJSONShape(t *testing.T) {
 	js, _ := json.Marshal(AuditEntryDTO{ID: 7, At: "t", Author: "a", Subject: "s", Text: "x"})
 	if string(js) != `{"at":"t","author":"a","subject":"s","text":"x"}` {

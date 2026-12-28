@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// fakeLog — журнал в памяти: правила комментариев и ленты проверяются без базы.
 type fakeLog struct {
 	entries map[int64]*Entry
 	revs    map[int64][]Revision
@@ -221,7 +220,6 @@ type fakeProjExists struct {
 
 func (p fakeProjExists) ProjectExists(context.Context, string) (bool, error) { return p.exists, nil }
 
-// redactFail — чтение видимости не прошло.
 type redactFail struct{}
 
 var errRedact = errors.New("read failed")
@@ -230,7 +228,7 @@ func (redactFail) RedactLog(context.Context, []Entry) ([]Entry, error) { return 
 
 type redactOdd struct{}
 
-// RedactLog прячет записи с нечётным номером.
+// Прячет записи с нечётным номером.
 func (redactOdd) RedactLog(_ context.Context, es []Entry) ([]Entry, error) {
 	var out []Entry
 	for _, e := range es {
@@ -270,7 +268,7 @@ func TestReadActivity(t *testing.T) {
 		t.Fatalf("постраничный режим: %+v", l.lastQ)
 	}
 
-	// Читающий под принципалом: итог не считается, скрытые события не отдаются, LastID — до скрытия.
+	// Под принципалом итог не считается, LastID — до скрытия.
 	reader := feedRightsFake{fakeRights: fakeRights{scoped: true, see: map[string]bool{}}}
 	p, err = ReadActivity(ctx, l, proj, reader, redactOdd{}, ActivityFilter{Limit: 5, Page: true, WithTotal: true})
 	if err != nil || len(p.Items) != 2 || p.LastID != 5 || p.Total != -1 || p.Items[0].ID != 2 {

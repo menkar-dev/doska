@@ -1,9 +1,7 @@
-// Страница задачи в духе YouTrack: панель полей справа, заголовок и описание на
-// месте. Пункты выбора отрисовал сервер (<template> в строке поля), скрипт их
-// только показывает, фильтрует и отправляет значение.
+// Варианты выбора отрисовал сервер (<template> в строке поля).
 (() => {
   "use strict";
-  const T = window.t; // сообщения каталога (i18n.js)
+  const T = window.t;
   const TB = window.TB;
   const { yes, askText } = TB || {};
   const main = document.getElementById("main");
@@ -13,7 +11,7 @@
   const taskID = () => { const a = issue(); return a ? a.dataset.task : ""; };
   const updatedAt = () => { const a = issue(); return a ? a.dataset.updated : ""; };
 
-  // freshPage — страница задачи, как её отдаёт сервер сейчас: значения и updated_at одного снимка.
+  // значения и updated_at одного снимка
   async function freshPage() {
     const r = await fetch(location.href, { cache: "no-store" });
     const root = r.ok && new DOMParser().parseFromString(await r.text(), "text/html").getElementById("main");
@@ -21,11 +19,8 @@
     return a ? { root, updated: a.dataset.updated } : null;
   }
 
-  // guarded — единственный путь правки, открытой человеком: seen = { base, value } — updated_at и значение, которые
-  // он видел при открытии; read(root) достаёт то же значение из разметки. Задачу изменили, но не это значение, —
-  // правка уходит от свежей версии; изменили его — 409, свежее значение в e.now. Своё значение (mine), дошедшее
-  // после открытия, — не чужая правка: так бывает, когда прежнее сохранение того же поля (key) ещё в пути.
-  const sent = []; // { key, value, done } — свои последние правки; done — когда пришёл ответ, value неудавшейся не равно ничему
+  // Единственный путь открытой правки: seen — updated_at и значение при открытии. Изменили не это значение — уходит от свежей версии, это — 409 с e.now. Своё, дошедшее после открытия (сохранение того же key в пути), — не чужая правка.
+  const sent = []; // done — когда пришёл ответ, value неудавшейся не равно ничему
   async function guarded(key, seen, read, mine, body) {
     const own = { key, value: mine, done: Infinity };
     sent.push(own);
@@ -50,7 +45,6 @@
     }
   }
 
-  // rowValue — значение поля в панели: data-current или отмеченные пункты.
   function rowValue(root, field) {
     const row = fieldRow(field, root);
     if (!row) return null;
@@ -61,13 +55,12 @@
   }
   const seenRow = (field) => ({ base: updatedAt(), value: rowValue(main, field), at: Date.now() });
 
-  // patch отправляет правку поля из панели; seen — что показывала строка, когда открыли выбор. При 409
-  // страница перечитывается: в выборе поля терять нечего.
+  // при 409 страница перечитывается: в выборе терять нечего
   function patch(body, ok, field, seen = seenRow(field)) {
     const row = fieldRow(field);
     if (row) row.classList.add("saving");
     const p = guarded(field, seen, (root) => rowValue(root, field), [].concat(body[field]).join("\u0000"), body).catch((e) => {
-      // 409 с warnings — не «поменяли», а предупреждение DoR/DoD: его уже показал диалог.
+      // 409 с warnings уже показал диалог DoR/DoD
       if (row) row.classList.remove("saving");
       if (e.status === 409 && !(e.data && e.data.warnings)) {
         e.message = T("js.issue.not_saved", e.message);
@@ -85,8 +78,7 @@
 
   const fieldRow = (name, root) => (root || main).querySelector('.yt-fields .fr[data-field="' + name + '"]');
 
-  // Спринт — отдельным выбором: сервер вводит правило «в спринт — значит из бэклога в To Do»; пока
-  // это обычное поле PATCH sprint, при своём эндпоинте меняется только эта функция.
+  // сервер вводит «в спринт — из бэклога в To Do»
   const sprintControl = {
     move(value, label, seen) {
       return patch({ sprint: value }, value ? T("js.issue.moved_to", label) : T("js.issue.removed_sprint"), "sprint", seen);
@@ -213,8 +205,7 @@
     opt.scrollIntoView({ block: "nearest" });
   }
 
-  // filter прячет пункты, где нет набранного, и предлагает набранное как
-  // новое значение (исполнитель, родитель по ключу, новая метка).
+  // предлагает набранное как новое значение
   function filter(st) {
     const q = st.q ? st.q.value.trim() : "";
     const ql = q.toLowerCase();
@@ -253,10 +244,9 @@
     if (!st.cur || st.cur.hidden || !st.cur.isConnected) setCur(st, (ql && free) || visibleOpts(st)[0]);
   }
 
-  // selected — отмеченные значения (для меток — все, для списка — одно).
+  // для меток — все, для списка — одно
   const selected = (st) => [...st.list.querySelectorAll('.opt[aria-selected="true"]')].map((o) => o.dataset.value);
 
-  // createIn — «+ New …» в выборе поля: общий диалог создания, затем созданное ставится в поле.
   async function createIn(st, what) {
     const field = st.field;
     closePop(false);
@@ -282,7 +272,6 @@
     if (st.kind === "multi") {
       const on = opt.getAttribute("aria-selected") === "true";
       if (opt.classList.contains("free")) {
-        // Новая метка: заводится только явным выбором этого пункта.
         const made = document.createElement("div");
         made.className = "opt";
         made.setAttribute("role", "option");
@@ -330,6 +319,7 @@
         return;
       case "assignee":
         if (!value) ok = T("js.issue.unassigned");
+        else if (!await againAfterLost(value)) return;
         break;
     }
     body[st.field] = value;
@@ -338,7 +328,13 @@
     patch(body, ok, st.field, st.seen);
   }
 
-  // applyMulti — метки уходят одной правкой, когда выбор закрывают.
+  async function againAfterLost(value) {
+    const lost = main.querySelector("[data-runs][data-lost]"), who = document.querySelector("#dlg-launch select[name=who]");
+    if (!lost || !who || ![...who.options].some((o) => o.value === "agent:" + value)) return true;
+    return yes(T("js.app.launch_lost", lost.dataset.lost), { danger: true });
+  }
+
+  // метки уходят одной правкой при закрытии выбора
   function applyMulti(st) {
     const now = selected(st);
     if (now.join("\u0000") === st.start) { closePop(true); return; }
@@ -361,7 +357,6 @@
     patch(body, v ? label + ": " + v : T("js.issue.cleared", label), st.field, st.seen);
   }
 
-  // Открыть: щелчок по строке поля (но не по ссылке или кнопке в ней).
   main.addEventListener("click", (e) => {
     if (pop && e.target.closest(".yt-pop")) {
       const opt = e.target.closest(".yt-pop .opt");
@@ -373,7 +368,7 @@
     openPop(row);
   });
 
-  // Закрыть: щелчок мимо. Метки и поля ввода при этом применяются (как в YouTrack).
+  // метки и поля ввода при этом применяются
   document.addEventListener("mousedown", (e) => {
     if (!pop || pop.el.contains(e.target) || pop.row.contains(e.target)) return;
     if (pop.kind === "multi") applyMulti(pop);
@@ -389,7 +384,7 @@
       return;
     }
     const st = pop;
-    // Внутри выбора одиночные клавиши — его, а не горячие клавиши страницы (j, k, e…).
+    // одиночные клавиши — выбору, а не странице
     e.stopPropagation();
     if (e.key === "Escape") {
       e.preventDefault();
@@ -414,8 +409,7 @@
     }
   });
 
-  // upload прикладывает файл к задаче; имя — в X-Filename (чужой сайт без
-  // разрешения такой заголовок не пошлёт). Возвращает описание вложения.
+  // X-Filename: чужой сайт такой заголовок не пошлёт
   async function upload(file, name) {
     const res = await TBErr.fetch("/api/v1/issues/" + taskID() + "/attachments", {
       method: "POST", body: file, credentials: "same-origin",
@@ -428,7 +422,7 @@
     return data;
   }
 
-  // pastedName — у картинки из буфера имени нет («image.png»): даём со временем.
+  // у картинки из буфера имя «image.png» — даём со временем
   function pastedName(file) {
     const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
     const d = new Date(), p = (n) => String(n).padStart(2, "0");
@@ -437,7 +431,7 @@
 
   const imagesOf = (e) => [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => /^image\//.test(f.type));
 
-  // Картинка, вставленная не в поле ввода, — новое вложение задачи.
+  // вставка не в поле ввода — новое вложение
   document.addEventListener("paste", (e) => {
     const a = issue();
     if (!a || a.hasAttribute("data-readonly")) return;
@@ -458,10 +452,7 @@
     })();
   });
 
-  // Заголовок, описание и ссылки на месте: щелчок (или e для заголовка) открывает поле, Ctrl+Enter
-  // сохраняет, Esc отменяет. Правка помнит, что видел человек (base, start): при чужой правке этого поля — 409,
-  // текст остаётся в поле, а повторное «Save» осознанно перезаписывает. Пока поле открыто,
-  // автообновление страницу не трогает (typing() в app.js); после перечитывания его возвращает TB.hooks.
+  // При чужой правке этого поля — 409, текст остаётся, повторное «Save» перезаписывает. Пока открыто, автообновление не идёт (typing()).
 
   const editors = new Map(); // поле → { field, value, base, start, conflict, sel }
   const NAMES = { title: T("js.issue.n_summary"), description: T("js.issue.n_description"), refs: T("js.issue.n_refs") };
@@ -529,8 +520,7 @@
     return box;
   }
 
-  // Панель разметки: вставляет markdown вокруг выделенного (рендерер доски
-  // знает **жирный**, `код`, [ссылки](https://…), списки и цитаты).
+  // рендерер доски знает **жирный**, `код`, [ссылки](https://…), списки и цитаты
   const MARKS = [
     ["B", T("js.issue.mk_bold"), "**", "**"], ["`code`", T("js.issue.mk_code"), "`", "`"], [T("js.issue.mk_link_label"), T("js.issue.mk_link"), "[", "](https://)"],
     [T("js.issue.mk_list_label"), T("js.issue.mk_list"), "- ", ""], [T("js.issue.mk_quote_label"), T("js.issue.mk_quote"), "> ", ""],
@@ -585,7 +575,7 @@
 
   function stopEdit(field) {
     editors.delete(field);
-    // Отрисованного сервером текста в узле уже нет: перечитываем страницу.
+    // отрисованного текста в узле уже нет
     TB.refresh();
   }
 
@@ -619,8 +609,7 @@
       if (e.status === 409) {
         e.message = T("js.issue.conflict_short");
         ed.conflict = true;
-        // Страница перечитывается вокруг поля правки (хук вернёт его), и
-        // следующее «Save» идёт уже от свежей версии — осознанная перезапись.
+        // следующее «Save» идёт от свежей версии — осознанная перезапись
         TB.refresh().then(() => { ed.base = updatedAt(); ed.at = Date.now(); ed.start = rawOf(field); showConflict(ed); });
       }
       throw e;
@@ -628,13 +617,11 @@
     TB.run(p, T("js.issue.field_saved", NAMES[field]));
   }
 
-  // rebase — своя правка прошла: открытые поля правки, начатые с той же
-  // версии, переходят на новую, иначе следующая их правка упёрлась бы в 409.
+  // иначе следующая правка открытых полей упёрлась бы в 409
   function rebase(from, to) {
     if (!to) return;
     for (const ed of editors.values()) if (ed.base === from) ed.base = to;
-    // Своя правка сдвигает и версию страницы сразу, не дожидаясь перечитывания:
-    // иначе следующая правка, сделанная до него, получила бы ложный 409.
+    // до перечитывания: иначе ложный 409
     const a = issue();
     if (a && a.dataset.updated === from) a.dataset.updated = to;
   }
@@ -650,7 +637,7 @@
       return { list: out, focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.inlineInput : "" };
     },
     restore(st) {
-      if (pop && !pop.el.isConnected) pop = null; // поля на странице больше нет: щелчок мимо не должен его сохранить
+      if (pop && !pop.el.isConnected) pop = null; // поля уже нет: щелчок мимо не должен его сохранить
       editors.clear();
       for (const ed of st.list) startEdit(ed.field, ed);
       const f = st.focus && inlineEl(st.focus);
@@ -669,7 +656,7 @@
     if (e.target.closest("[data-add-refs]")) { e.preventDefault(); startEdit("refs"); return; }
     const el = e.target.closest("[data-inline]:not([data-editing])");
     if (!el || e.target.closest("a, button, input, textarea")) return;
-    // Выделяли текст мышью, чтобы скопировать, — не правка.
+    // выделяли текст, чтобы скопировать, — не правка
     const sel = window.getSelection && String(window.getSelection());
     if (sel && el.contains(window.getSelection().anchorNode)) return;
     startEdit(el.dataset.inline);
@@ -681,7 +668,6 @@
       const field = inp.dataset.inlineInput;
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stopEdit(field); return; }
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey || field === "title")) { e.preventDefault(); saveEdit(field); return; }
-      // Tab из заголовка — в описание (как в YouTrack), заголовок остаётся в правке.
       if (e.key === "Tab" && !e.shiftKey && field === "title" && inlineEl("description")) {
         e.preventDefault();
         if (!editors.has("description")) startEdit("description");
@@ -694,7 +680,6 @@
   });
   main.addEventListener("input", (e) => { if (e.target.matches("textarea[data-inline-input]")) grow(e.target); });
 
-  // Картинка, вставленная в описание, — вложение и ссылка на него в тексте.
   main.addEventListener("paste", (e) => {
     const ta = e.target.closest && e.target.closest("textarea[data-inline-input]");
     if (!ta) return;
@@ -720,9 +705,7 @@
     })();
   }, true);
 
-  // Выбор вкладки и порядка — на браузер (localStorage), не на задачу: так в
-  // YouTrack. Это атрибуты секции; перечитывание страницы их сбрасывает,
-  // поэтому они ставятся заново после каждой подмены #main (хук).
+  // выбор на браузер; перечитывание сбрасывает атрибуты секции — ставим заново (хук)
   const ACT_TAB = "tb.activity.tab", ACT_ORDER = "tb.activity.order";
   const TABS = ["all", "comments", "history", "time"];
   const stored = (k, ok, def) => { try { const v = localStorage.getItem(k); return ok.includes(v) ? v : def; } catch (_) { return def; } };
@@ -754,7 +737,6 @@
     }
     const rep = e.target.closest("button[data-reply]");
     if (rep) {
-      // Ответ — цитата и упоминание в поле комментария; уведомление получит автор.
       const li = rep.closest("li.entry");
       const raw = li.querySelector("template[data-reply-text]");
       const text = raw ? raw.content.textContent.trim() : "";
@@ -768,7 +750,6 @@
       ta.scrollIntoView({ block: "nearest" });
     }
   });
-  // Вкладки — стрелками, как положено tablist.
   main.addEventListener("keydown", (e) => {
     const tab = e.target.closest && e.target.closest("[data-act-tab]");
     if (tab && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
@@ -780,16 +761,13 @@
       main.querySelector('[data-act-tab="' + next.dataset.actTab + '"]').focus();
       return;
     }
-    // Ctrl+Enter в поле комментария — отправить.
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && e.target.matches && e.target.matches("form[data-form=comment] textarea")) {
       e.preventDefault();
       e.target.form.requestSubmit();
     }
   });
 
-  // Каждая правка — PATCH с fields.cf_*: {add|edit|remove|move|check|uncheck}, без if_updated_at: сервер
-  // сливает правки списка сам; текст пункта он не сливает, поэтому его правка идёт через guarded (clEdit).
-  // Свёрнутость блока клиентская: перечитывание #main её не теряет.
+  // правка списка без if_updated_at: сервер сливает сам, кроме текста пункта — тот идёт через guarded (clEdit)
   const clSend = (key, ops, refocus) => TB.run(TB.api("PATCH", "/api/v1/issues/" + taskID(), { fields: { [key]: ops } })).then(() => {
     if (!refocus) return;
     const f = main.querySelector('[data-checklist="' + key + '"] ' + refocus);
@@ -815,7 +793,7 @@
     const el = root.querySelector('li[data-cl-id="' + CSS.escape(id) + '"] .cl-text');
     return el && el.textContent;
   };
-  const clKept = new Map(); // пункт → { ed, inp, note }: правки, которые не записаны; ждут решения человека
+  const clKept = new Map(); // незаписанные правки: ждут человека
   function clEdit(li, key, kept) {
     const was = li.querySelector(".cl-edit-in"), id = li.dataset.clId;
     if (was) { was.focus(); return; }
@@ -847,7 +825,7 @@
       if (ed.busy) return;
       ed.busy = true;
       const text = inp.value.trim(), focused = document.activeElement === inp, gone = ed.seen.value === null;
-      inp.blur(); // правка закончена: иначе перечитывание сберегло бы её как открытую
+      inp.blur(); // иначе перечитывание сберегло бы её как открытую
       if (!save || !text || (text === ed.seen.value && !ed.conflict)) { clKept.delete(id); TB.refresh(); return; }
       const ops = gone ? { add: [{ text, required: ed.required }] } : { edit: [{ id, text }] };
       TB.run(guarded("cl:" + id, ed.seen, (root) => clText(root, id), text, { fields: { [key]: ops } }).then((res) => {
@@ -861,7 +839,7 @@
         if (!clKept.has(id)) ed.text = inp.value;
         keep();
         if (focused && document.activeElement === document.body) inp.focus();
-        if (!inp.isConnected) TB.refresh(); // страницу перечитали, пока шёл запрос: вернуть поле с предупреждением
+        if (!inp.isConnected) TB.refresh(); // страницу перечитали во время запроса: вернуть поле с предупреждением
         throw e;
       }));
     };
@@ -871,7 +849,7 @@
     });
     inp.addEventListener("blur", () => { if (!ed.conflict) finish(true); }); // поверх чужого — только явным Enter
   }
-  // clPlace — строка пункта, а если его удалили — временная в конце того же списка.
+  // удалённый пункт — временная строка в конце того же списка
   function clPlace(id, key) {
     const li = main.querySelector('li[data-cl-id="' + CSS.escape(id) + '"]');
     const box = li ? null : main.querySelector('[data-checklist="' + key + '"]');

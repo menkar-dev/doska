@@ -1,20 +1,11 @@
 #!/usr/bin/env bash
-# Перенос данных доски SQLite -> Postgres (DOSKA-75): репетиция, пробный прогон, перенос, сверка.
-# Файл SQLite никем здесь не меняется и остаётся путём отката. Порядок переключения —
-# docs/setup.ru.md, «Postgres».
-#
-#   scripts/pg-import.sh check [файл.db]  # репетиция: одноразовые Postgres и том, копия последнего снимка
-#                                         # из тома доски (или файл с хоста); рабочее не затрагивается
-#   scripts/pg-import.sh dry              # пробный прогон в Postgres из compose: перенос и сверка с откатом
-#   scripts/pg-import.sh apply            # перенос; доска должна быть остановлена. Перед ним — копия файла SQLite
-#                                         # в томе (taskboard.db.before-pg-*). IMPORT_REPLACE=1 — СТИРАЕТ всё, что
-#                                         # уже лежит в Postgres (в том числе записанное после переключения)
-#   scripts/pg-import.sh verify           # сверка Postgres с файлом SQLite, без записи
-#
-# check: DATA_VOLUME (taskboard-data) — том доски, монтируется только на чтение; IMPORT_IMAGE — готовый
-# образ доски (иначе собирается из этого каталога под одноразовым тегом); PG_IMAGE.
-# dry/apply/verify: читают .env рядом с compose.yaml (POSTGRES_PASSWORD, TASKBOARD_APP_PASSWORD,
-# MIGRATE_DATABASE_URL); DATABASE_URL для них не нужен — его добавляют после переноса.
+# Перенос SQLite -> Postgres. Файл SQLite не меняется и остаётся путём отката. Порядок — docs/setup.ru.md, «Postgres».
+#   pg-import.sh check [файл.db]  # репетиция на одноразовых Postgres и томе, рабочее не затрагивается
+#   pg-import.sh dry              # перенос и сверка с откатом
+#   pg-import.sh apply            # доска остановлена; IMPORT_REPLACE=1 СТИРАЕТ всё, что уже лежит в Postgres
+#   pg-import.sh verify           # без записи
+# check: DATA_VOLUME (только чтение), IMPORT_IMAGE (иначе собирается), PG_IMAGE.
+# dry/apply/verify читают .env; DATABASE_URL им не нужен — его добавляют после переноса.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1 # git bash на Windows не должен переписывать /data в путь хоста
@@ -28,7 +19,7 @@ envval() {
 }
 
 check() {
-	# Не local: cleanup срабатывает по EXIT, когда локальных переменных функции уже нет.
+	# Не local: cleanup срабатывает по EXIT, когда локальных переменных уже нет.
 	src=${1:-} id="doska-impchk-$$-$RANDOM" vol=${DATA_VOLUME:-taskboard-data}
 	pg_image=${PG_IMAGE:-postgres:17.6} image=${IMPORT_IMAGE:-} built=""
 	net=$id pgc=$id-pg app=$id-app
@@ -61,7 +52,7 @@ check() {
 	export POSTGRES_PASSWORD TASKBOARD_TOKEN
 	docker network create "$net" >/dev/null
 	docker volume create "$id" >/dev/null
-	# Тот же образ и параметры initdb, что у рабочей базы.
+	# тот же образ и initdb, что у рабочей базы
 	docker run --rm -d --name "$pgc" --network "$net" -e POSTGRES_PASSWORD \
 		-e POSTGRES_INITDB_ARGS='--encoding=UTF8 --locale-provider=icu --icu-locale=und' \
 		-v "$id":/work ${mount[@]+"${mount[@]}"} "$pg_image" >/dev/null
@@ -76,7 +67,7 @@ check() {
 		docker cp "$src" "$pgc":/work/taskboard.db
 		echo "источник: $src"
 	else
-		# Снимок (VACUUM INTO) — цельный файл; рабочую базу с её журналом из-под доски не копируем.
+		# Снимок — цельный файл; рабочую базу с журналом не копируем.
 		docker exec "$pgc" sh -c 'f=$(ls -1t /src/backups/taskboard-*.db 2>/dev/null | head -n 1); [ -n "$f" ] || { echo "в томе нет снимков /backups/taskboard-*.db" >&2; exit 1; }; cp "$f" /work/taskboard.db; echo "источник: снимок $(basename "$f")"'
 	fi
 	docker exec "$pgc" chown -R 65532:65532 /work
@@ -113,7 +104,6 @@ check() {
 	echo "репетиция пройдена: перенос сошёлся, доска на Postgres отвечает"
 }
 
-# Общая подготовка dry/apply/verify: Postgres из compose поднят, схема накатана, роль приложения с паролем.
 prepare() {
 	for k in DATABASE_URL POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD MIGRATE_DATABASE_URL COMPOSE_PROFILES; do
 		if [ -n "${!k:-}" ]; then
@@ -125,7 +115,7 @@ prepare() {
 		[ -n "$(envval "$k")" ] || { echo "в .env нет $k (docs/setup.ru.md)" >&2; exit 1; }
 	done
 	export COMPOSE_PROFILES=pg
-	# Образ доски должен уметь перенос: старый принял бы флаг за ошибку уже после подъёма Postgres.
+	# Старый образ принял бы флаг за ошибку уже после подъёма Postgres.
 	local help
 	help=$(docker compose run --rm --no-deps doska -h 2>&1 || true)
 	grep -q -- '-import-sqlite' <<<"$help" ||
@@ -150,7 +140,7 @@ dry)
 	tool -import-sqlite "$SQLITE" -n
 	;;
 apply)
-	# Подтверждение — первым: дальше docker compose run читает стандартный ввод.
+	# Подтверждение первым: дальше docker compose run читает stdin.
 	if [ -n "${IMPORT_REPLACE:-}" ]; then
 		cat >&2 <<'WARN'
 IMPORT_REPLACE: все данные в Postgres будут СТЁРТЫ и заменены содержимым файла SQLite.
@@ -161,8 +151,7 @@ WARN
 		[ "$answer" = replace ] || { echo "не подтверждено — перенос не начат" >&2; exit 1; }
 	fi
 	prepare
-	# Остановлена — значит контейнер доски есть и он exited. Ошибка compose и любое другое состояние
-	# (running, restarting, paused, created) — отказ: молчание здесь не знак остановки.
+	# Остановлена — контейнер есть и exited; всё иное, включая ошибку compose, — отказ.
 	state=$(docker compose ps -a --format '{{.State}}' doska) ||
 		{ echo "состояние доски узнать не удалось (docker compose ps) — перенос не начат" >&2; exit 1; }
 	for st in $state; do
@@ -180,7 +169,7 @@ WARN
 		args=(-import-replace)
 	fi
 	echo "== копия файла SQLite в томе доски"
-	# В образе доски нет cp: копирует вспомогательный контейнер с томами остановленной доски.
+	# В образе доски нет cp: копирует вспомогательный контейнер.
 	docker run --rm --volumes-from "$cid" "${PG_IMAGE:-postgres:17.6}" sh -c '
 		set -e
 		dst=/data/taskboard.db.before-pg-$(date +%Y%m%d-%H%M%S)

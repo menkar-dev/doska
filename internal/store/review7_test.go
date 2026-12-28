@@ -11,8 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// S1: снять родителя из архивного проекта через PATCH parent нельзя — как и
-// через DELETE …/links: снятие пишет событие и в прежнего родителя.
+// Снятие пишет событие и в прежнего родителя.
 func TestUnparentFromArchivedProjectRefused(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -42,7 +41,6 @@ func TestUnparentFromArchivedProjectRefused(t *testing.T) {
 	}
 }
 
-// S2: на базе, поднятой с v20, триггер истории не пускает стирание без «кем».
 func TestMigration22PurgeTriggerOnV20DB(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	seed := func(t *testing.T, n int) (string, *sql.DB) {
@@ -57,8 +55,6 @@ func TestMigration22PurgeTriggerOnV20DB(t *testing.T) {
 	}
 	purgeNoBy := `UPDATE entry_revisions SET text = '', purged_at = 'y' WHERE id = 1`
 
-	// Так было на живой базе до №22: v21 со старым триггером стирание без
-	// purged_by пропускал.
 	_, db := seed(t, 21)
 	if _, err := db.Exec(purgeNoBy); err != nil {
 		t.Fatalf("v21: ждали дыру прежнего триггера, а отказ: %v", err)

@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// REST поиска и сохранённых фильтров.
 func (a *app) routesSearch(mux *router) {
 	mux.api("GET /search", a.apiSearch)
 	mux.api("GET /jql/suggest", a.apiJQLSuggest)
@@ -24,9 +23,7 @@ func (a *app) routesSearch(mux *router) {
 	mux.api("DELETE /filters/{id}", a.apiFilterDelete)
 }
 
-// GET /api/v1/search?jql=…|filter=имя&archived_projects=1&limit=&sort=&cursor=&fields=&max_text=
-// Помимо конверта — jql (выполненный запрос), filter (если искали по сохранённому) и points
-// (SP всех найденных, не только страницы).
+// points — SP всех найденных, не только страницы
 func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var res *store.SearchResult
@@ -59,8 +56,7 @@ func filterSorts() *sortSet[service.FilterDTO] {
 		add("id", func(f service.FilterDTO) []string { return nil })
 }
 
-// GET /api/v1/filters?counts=1&archived_projects=1 — counts (по умолчанию нет): сколько задач
-// находит каждый фильтр страницы, ключ — id фильтра.
+// counts по умолчанию нет; ключ — id фильтра
 func (a *app) apiFilters(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var page []service.FilterDTO
@@ -83,7 +79,6 @@ func (a *app) apiFilterGet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, f, err)
 }
 
-// POST /api/filters {"name","jql","author"}
 func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
 	var in service.FilterInputDTO
 	if err := readJSON(r, &in); err != nil {
@@ -94,7 +89,7 @@ func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, f, err)
 }
 
-// PATCH /api/filters/{id} {"name","jql","author"} — по токену только свой фильтр.
+// по токену только свой фильтр
 func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.filter"))
 	if err != nil {
@@ -110,7 +105,7 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, f, err)
 }
 
-// DELETE /api/filters/{id}?author= — по токену только свой фильтр.
+// по токену только свой фильтр
 func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.filter"))
 	if err != nil {
@@ -121,8 +116,7 @@ func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// GET /api/jql/suggest?q=&pos= — подсказки к запросу на позиции курсора (jql_suggest.go).
-// pos — в символах, с нуля; без него курсор в конце запроса.
+// pos — в символах, с нуля; без него — конец запроса
 func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	pos := -1
@@ -139,10 +133,7 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, res, err)
 }
 
-// POST /api/command {"ids":[1,"TSK-2"], "command":"sprint next state in progress", "comment":"",
-// "author":"…", "dry_run":true, "create_labels":false} — команда §4.4 через пакетную правку
-// (command.go → BulkEdit): её правила, всё или ничего, пробный прогон без записи. Ответ — как у
-// /api/v1/issues/bulk плюс steps (разбор). Ошибка разбора — 400 с offset, length и expected.
+// всё или ничего; ошибка разбора — 400 с offset, length и expected
 func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs          []any  `json:"ids"`
@@ -174,8 +165,6 @@ func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, service.NewCommandResultDTO(out), err)
 }
 
-// GET /api/command/suggest?q=&pos= — подсказка команды на позиции курсора (command_suggest.go),
-// форма ответа та же, что у /api/jql/suggest.
 func (a *app) apiCommandSuggest(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	pos := -1

@@ -4,7 +4,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// NamesOfWorkflow — имена по ролям процесса w: у каждой роли первый статус в порядке процесса.
+// у каждой роли первый статус в порядке процесса
 func NamesOfWorkflow(w *Workflow, lang string) i18n.Names {
 	var roles StatusRoles
 	if w != nil {

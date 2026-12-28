@@ -9,9 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Связи, комментарии и вложения для тестов хранилища: прод идёт через service.
-
-// LinkAdded ставит связь; added говорит, была ли она вставлена.
 func (s *Store) LinkAdded(ctx context.Context, from int64, typ string, to int64, author string) (bool, error) {
 	if err := s.writeIDs(ctx, from, to); err != nil {
 		return false, err
@@ -26,7 +23,6 @@ func (s *Store) Unlink(ctx context.Context, from int64, typ string, to int64, au
 	return issue.Unlink(ctx, s.LinkUnits(), from, typ, to, author)
 }
 
-// writeIDs — запись во все перечисленные задачи; первая невидимая или read-only отклоняет всё.
 func (s *Store) writeIDs(ctx context.Context, ids ...int64) error {
 	for _, id := range ids {
 		if id == 0 {
@@ -97,7 +93,6 @@ func (s *Store) Attachments(ctx context.Context, task int64) ([]*Attachment, err
 	return issue.TaskAttachmentList(ctx, s.AttachRepo(), s.taskRepo(), taskRights{}, task)
 }
 
-// CommentEntry — запись журнала с числом ревизий: для проверки видимости комментария.
 func (s *Store) CommentEntry(ctx context.Context, id int64) (*Entry, error) {
 	if err := s.seeVia(ctx, "entries", id); err != nil {
 		return nil, err
@@ -105,17 +100,14 @@ func (s *Store) CommentEntry(ctx context.Context, id int64) (*Entry, error) {
 	return issue.EntryWithRevisions(ctx, s.EntryRepo(), id)
 }
 
-// CommentHistory — комментарий и его прежние тексты, старые первыми.
 func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revision, error) {
 	return issue.CommentHistory(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, s, id)
 }
 
-// feedRights — права читающего ленту: принципал из контекста.
 type feedRights struct{ taskRights }
 
 func (feedRights) SeesAll(ctx context.Context) bool { return issue.SeesAll(ctx) }
 
-// Activity — лента журнала задач проекта (или всех), свежее сверху.
 func (s *Store) Activity(ctx context.Context, f ActivityFilter) ([]*Activity, bool, error) {
 	p, err := issue.ReadActivity(ctx, s.EntryRepo(), s.ProjectRepo(), feedRights{}, s, f)
 	if err != nil {

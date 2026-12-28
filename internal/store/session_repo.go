@@ -9,10 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Сессии интерфейса. Cookie подписана и несёт номер сессии, время выдачи и срок; сама сессия — строка sessions.
-// Выход удаляет строку, поэтому украденная cookie после выхода не работает, а истёкшая — и подавно.
+// Выход удаляет строку sessions, поэтому украденная cookie после выхода не работает.
 
-// sessionRepo — чтение входов; пишет только sessionTx.
 type sessionRepo struct{ q Querier }
 
 type sessionTx struct {
@@ -25,7 +23,6 @@ var (
 	_ issue.SessionTx   = sessionTx{}
 )
 
-// SessionRepo — чтение входов для сервисного слоя.
 func (s *Store) SessionRepo() issue.SessionRepo { return sessionRepo{s.DB} }
 
 func (r sessionRepo) LiveSession(ctx context.Context, id string, now time.Time) (issue.Session, bool, error) {

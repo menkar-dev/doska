@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Перенос задачи в проект, в процессе которого нет её статуса: статус по
-// категории (или явно указанный), событие в журнале.
 func TestMoveTaskBetweenProjects(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -29,20 +27,16 @@ func TestMoveTaskBetweenProjects(t *testing.T) {
 	if !LogHas(t, s, id, "moved to a project with workflow «Строгий»") {
 		t.Fatal("нет события о переносе")
 	}
-	// Обратно с явным статусом.
 	p, st := "infra", "waiting_owner"
 	if tk, err = s.Update(ctx, id, Patch{Project: &p, Status: &st, Author: "test"}); err != nil || tk.Status != "waiting_owner" {
 		t.Fatalf("обратно: %v %+v", err, tk)
 	}
-	// В несуществующий проект — отказ со списком.
 	p = "nope"
 	if _, err := s.Update(ctx, id, Patch{Project: &p, Author: "test"}); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "strict") {
 		t.Fatalf("в несуществующий проект: %v", err)
 	}
 }
 
-// Удаление статуса с карточками: без mapping — отказ, с mapping — переезд с
-// событием на каждой карточке. Слияние двух статусов — то же самое.
 func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -52,7 +46,6 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	SetStatus(t, s, b, "doing")
 	SetStatus(t, s, b, "review")
 
-	// Убираем review без mapping — отказ, ничего не изменилось.
 	in := StrictFlow()
 	in.Statuses = append(in.Statuses[:2:2], in.Statuses[3:]...)
 	in.Transitions = []workflow.Transition{{From: "new", To: "doing"}, {From: "doing", To: "shipped"}, {From: "new", To: "dropped"}, {From: "doing", To: "dropped"}}
@@ -63,7 +56,6 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	if st := Status(t, s, b); st != "review" {
 		t.Fatalf("отказ, а карточка уехала в %q", st)
 	}
-	// Предпросмотр не меняет ничего и считает карточки.
 	in.DryRun, in.Mapping = true, map[string]string{"review": "doing"}
 	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Applied || plan.Moves[0].Count != 1 {
 		t.Fatalf("dry_run: %v %+v", err, plan)
@@ -85,8 +77,7 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	if w.Status("review") != nil || !w.CanMove("doing", "shipped") {
 		t.Fatalf("процесс после сохранения: %+v", w)
 	}
-	// Удаление статуса в закрытую категорию проставляет done_at.
-	in.Statuses = []workflow.WStatus{in.Statuses[0], in.Statuses[2], in.Statuses[3]} // new, shipped, dropped
+	in.Statuses = []workflow.WStatus{in.Statuses[0], in.Statuses[2], in.Statuses[3]}
 	in.Transitions = nil
 	in.Mapping = map[string]string{"doing": "shipped"}
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err != nil {
@@ -101,7 +92,6 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	}
 }
 
-// Переименование статуса и процесса не трогает карточки.
 func TestRenameKeepsCards(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -120,13 +110,11 @@ func TestRenameKeepsCards(t *testing.T) {
 		t.Fatalf("переименование тронуло карточку: %+v → %+v", before, after)
 	}
 	d, _ := s.Detail(ctx, a)
-	if len(d.Log) != 2 { // создание и один переход
+	if len(d.Log) != 2 {
 		t.Fatalf("лишние события: %+v", d.Log)
 	}
 }
 
-// Смена процесса проекта: предпросмотр, отказ без mapping, применение с
-// событием на каждой уехавшей карточке; и обратно.
 func TestSwitchProjectWorkflow(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -164,7 +152,6 @@ func TestSwitchProjectWorkflow(t *testing.T) {
 	if p, _ := s.Project(ctx, "infra"); p.WorkflowID != wf.ID {
 		t.Fatalf("процесс проекта: %+v", p)
 	}
-	// Обратно.
 	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: std, Author: "test",
 		Mapping: map[string]string{"new": "todo", "shipped": "done"}}); err != nil {
 		t.Fatal(err)
@@ -174,7 +161,6 @@ func TestSwitchProjectWorkflow(t *testing.T) {
 	}
 }
 
-// Ошибка посреди миграции откатывает всё: и карточки, и процесс.
 func TestMigrationRollbackMidway(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	s, wf := FlowStore(t)
@@ -209,7 +195,6 @@ func TestMigrationRollbackMidway(t *testing.T) {
 	if w.Status("doing") == nil || Status(t, s, b) != "doing" || len(w.Transitions) == 0 {
 		t.Fatalf("процесс или карточка изменились: %+v, %s", w, Status(t, s, b))
 	}
-	// Снимок не удался — миграция и не начиналась.
 	migrationHook = nil
 	s.Snapshot = func(context.Context) error { return errors.New("диск полон") }
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); err == nil || !strings.Contains(err.Error(), "backup") {
@@ -220,8 +205,6 @@ func TestMigrationRollbackMidway(t *testing.T) {
 	}
 }
 
-// Логика по категориям на своём процессе: бэклог, доска, закрытие, блокеры,
-// done_at, сводка.
 func TestCategoryLogicOnCustomWorkflow(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -259,14 +242,12 @@ func TestCategoryLogicOnCustomWorkflow(t *testing.T) {
 	if sum.Open != 1 || sum.PointsByStatus["shipped"] != 3 {
 		t.Fatalf("сводка: %+v", sum)
 	}
-	// Отменённое — тоже закрытое.
 	st := "dropped"
 	if tk, err := s.Update(ctx, waiting, Patch{Status: &st, Author: "test"}); err != nil || tk.DoneAt == "" {
 		t.Fatalf("dropped: %v %+v", err, tk)
 	}
 }
 
-// Удаление проекта: с задачами — только с числом задач и после снимка.
 func TestDeleteProject(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()

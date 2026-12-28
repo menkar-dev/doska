@@ -21,11 +21,11 @@ import (
 
 type accessWorld struct {
 	a, b, adm *sess
-	dID, tID  int64 // задача DOSKA и задача TRACKER
+	dID, tID  int64
 	sprintID  int64
 }
 
-// accessSetup: DOSKA и TRACKER по задаче в одном спринте; A — editor DOSKA, B — viewer TRACKER.
+// A — editor DOSKA, B — viewer TRACKER
 func accessSetup(t *testing.T) (*accessWorld, *store.Store) {
 	t.Helper()
 	srv, st := usersServer(t)
@@ -76,7 +76,7 @@ func TestVisibilityEverywhere(t *testing.T) {
 	cases := []struct {
 		who          *sess
 		name         string
-		see, hide    string // подстроки: есть и нет в ответе
+		see, hide    string
 		hiddenTaskID string
 	}{
 		{w.a, "alice", "secret-d", "secret-t", tKey},
@@ -96,7 +96,6 @@ func TestVisibilityEverywhere(t *testing.T) {
 				t.Errorf("%s %s: виден чужой текст %q: %s", c.name, path, c.hide, out)
 			}
 		}
-		// Чужая задача по номеру — 404 везде, где есть задача.
 		for _, p := range []string{"/api/tasks/%s", "/api/tasks/%s/attachments", "/api/tasks/%s/worklog", "/api/tasks/%s/watchers"} {
 			c.who.want(t, "GET", fmt.Sprintf(p, c.hiddenTaskID), nil, 404)
 		}
@@ -104,7 +103,6 @@ func TestVisibilityEverywhere(t *testing.T) {
 		c.who.want(t, "PATCH", "/api/tasks/"+c.hiddenTaskID, map[string]any{"title": "x"}, 404)
 		c.who.want(t, "POST", "/api/tasks/"+c.hiddenTaskID+"/comments", map[string]any{"text": "x"}, 404)
 	}
-	// Список — только своё.
 	var list struct {
 		Tasks []service.TaskDTO `json:"items"`
 	}
@@ -112,7 +110,7 @@ func TestVisibilityEverywhere(t *testing.T) {
 	if len(list.Tasks) != 1 || list.Tasks[0].ID != w.dID {
 		t.Fatalf("alice видит %+v", list.Tasks)
 	}
-	// Связь на скрытую задачу — пустая ссылка без номера и заголовка.
+	// пустая ссылка без номера и заголовка
 	out := w.a.want(t, "GET", "/api/tasks/"+dKey, nil, 200)
 	if strings.Contains(string(out), "secret-t") {
 		t.Errorf("заголовок скрытой задачи в связях: %s", out)
@@ -122,7 +120,6 @@ func TestVisibilityEverywhere(t *testing.T) {
 	if len(det.Relations.Blocks) != 1 || !det.Relations.Blocks[0].Hidden || det.Relations.Blocks[0].ID != 0 {
 		t.Errorf("связь не скрыта: %+v", det.Relations.Blocks)
 	}
-	// Спринт общий, суммы — по видимым задачам.
 	var sp store.Sprint
 	spGet := func(who *sess) store.Sprint {
 		var v struct{ store.Sprint }
@@ -146,7 +143,6 @@ func TestVisibilityEverywhere(t *testing.T) {
 	if sp.Points != 8 || sp.Tasks != 2 {
 		t.Errorf("спринт у администратора: %+v", sp)
 	}
-	// Проекты.
 	var pr struct {
 		Projects []service.ProjectDTO `json:"items"`
 	}
@@ -163,21 +159,17 @@ func TestVisibilityEverywhere(t *testing.T) {
 func TestRolesWrite(t *testing.T) {
 	w, _ := accessSetup(t)
 	dKey, tKey := fmt.Sprint(w.dID), fmt.Sprint(w.tID)
-	// viewer ничего не пишет.
 	w.b.want(t, "PATCH", "/api/tasks/"+tKey, map[string]any{"title": "x"}, 403)
 	w.b.want(t, "POST", "/api/tasks/"+tKey+"/comments", map[string]any{"text": "x"}, 403)
 	w.b.want(t, "POST", "/api/tasks", map[string]any{"title": "x", "project": "tracker"}, 403)
 	w.b.want(t, "POST", "/api/tasks/"+tKey+"/worklog", map[string]any{"time": "1h"}, 403)
 	w.b.want(t, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{w.tID}, "category": "active"}, 403)
 	w.b.want(t, "POST", "/api/tasks/"+tKey+"/move", map[string]any{}, 403)
-	// Создать в чужом проекте — 404.
 	w.b.want(t, "POST", "/api/tasks", map[string]any{"title": "x", "project": "doska"}, 404)
-	// editor пишет в своём, не в чужом.
 	w.a.want(t, "PATCH", "/api/tasks/"+dKey, map[string]any{"title": "renamed secret-d"}, 200)
 	w.a.want(t, "POST", "/api/tasks/"+dKey+"/comments", map[string]any{"text": "ok"}, 201)
 	w.a.want(t, "POST", "/api/tasks", map[string]any{"title": "n", "project": "doska"}, 201)
 	w.a.want(t, "POST", "/api/tasks/"+dKey+"/links", map[string]any{"type": "relates_to", "to": w.tID}, 404)
-	// Настройки — только администратор.
 	for _, c := range []struct {
 		m, p string
 		body any
@@ -193,7 +185,6 @@ func TestRolesWrite(t *testing.T) {
 
 func TestInboxIsPersonalAndVisible(t *testing.T) {
 	w, st := accessSetup(t)
-	// Упоминание alice в видимой ей задаче и в скрытой.
 	ctx := context.Background()
 	st.Watch(ctx, w.dID, "alice", true)
 	st.Watch(ctx, w.tID, "alice", true)
@@ -215,7 +206,6 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 	log.SetOutput(&logs)
 	defer log.SetOutput(os.Stderr)
 	const pw = "s3cret-Pass-word-xyz"
-	// Не администратор не видит и не правит пользователей и настройки.
 	w.a.want(t, "GET", "/api/users", nil, 403)
 	w.a.want(t, "POST", "/api/users", map[string]any{"username": "mallory", "password": pw}, 403)
 	w.a.want(t, "PUT", "/api/projects/doska/members", map[string]any{"user_id": 1, "role": "editor"}, 403)
@@ -223,7 +213,6 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 	w.a.want(t, "GET", "/settings/projects/doska", nil, 403)
 	w.a.want(t, "GET", "/settings/workspace", nil, 403)
 	w.a.want(t, "GET", "/settings/users", nil, 403)
-	// Администратор заводит пользователя, даёт доступ; новый пользователь входит.
 	var u store.User
 	json.Unmarshal(w.adm.want(t, "POST", "/api/users", map[string]any{"username": "Erin", "name": "Erin E", "password": pw, "role": "member"}, 201), &u)
 	w.adm.want(t, "PUT", "/api/projects/doska/members", map[string]any{"user_id": u.ID, "role": "viewer"}, 200)
@@ -232,14 +221,12 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 	erin := mustLogin(t, w.adm.srv, "erin", pw)
 	erin.want(t, "GET", "/api/tasks/"+fmt.Sprint(w.dID), nil, 200)
 	erin.want(t, "PATCH", "/api/tasks/"+fmt.Sprint(w.dID), map[string]any{"title": "x"}, 403)
-	// Страница задачи у viewer без формы комментария, у editor — с ней.
 	if page := string(erin.want(t, "GET", "/browse/DSK-"+fmt.Sprint(w.dID), nil, 200)); strings.Contains(page, `data-form="comment"`) {
 		t.Error("viewer видит форму комментария")
 	}
 	if page := string(w.a.want(t, "GET", "/browse/DSK-"+fmt.Sprint(w.dID), nil, 200)); !strings.Contains(page, `data-form="comment"`) {
 		t.Error("editor не видит форму комментария")
 	}
-	// Смена своего пароля: неверный текущий — отказ; верный — старые входы мертвы.
 	erin.want(t, "POST", "/api/account/password", map[string]any{"current": "nope-nope-nope", "password": "new-Pass-word-123"}, 400)
 	erin.want(t, "POST", "/api/account/password", map[string]any{"current": pw, "password": "new-Pass-word-123"}, 200)
 	erin.want(t, "GET", "/api/meta", nil, 401)
@@ -247,10 +234,8 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 		t.Error("старый пароль работает")
 	}
 	mustLogin(t, w.adm.srv, "erin", "new-Pass-word-123")
-	// Сброс администратором.
 	w.adm.want(t, "POST", fmt.Sprintf("/api/users/%d/password", u.ID), map[string]any{"password": "reset-Pass-word-9"}, 200)
 	mustLogin(t, w.adm.srv, "erin", "reset-Pass-word-9")
-	// Пароли и хэши не видны ни в одном ответе и ни в журнале.
 	hash := ""
 	st.DB.QueryRow(`SELECT pw_hash FROM users WHERE username = 'erin'`).Scan(&hash)
 	if !strings.HasPrefix(hash, "$2") || strings.Contains(hash, "reset-Pass") {
@@ -268,7 +253,6 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 	if l := logs.String(); strings.Contains(l, pw) || strings.Contains(l, hash) || strings.Contains(l, "new-Pass-word") {
 		t.Errorf("пароль или хэш в журнале: %s", l)
 	}
-	// Отключение: сессия мертва сразу, вход закрыт.
 	live := mustLogin(t, w.adm.srv, "erin", "reset-Pass-word-9")
 	w.adm.want(t, "PATCH", fmt.Sprintf("/api/users/%d", u.ID), map[string]any{"disabled": true}, 200)
 	live.want(t, "GET", "/api/meta", nil, 401)
@@ -290,18 +274,15 @@ func TestReviewAttacks(t *testing.T) {
 	}
 	before := journal(w.tID)
 
-	// 1. #id в markdown не раскрывает заголовок невидимой задачи.
 	w.a.want(t, "POST", "/api/tasks/"+dKey+"/comments", map[string]any{"text": "look #" + tKey + " and TRC-1"}, 201)
 	if page := string(w.a.want(t, "GET", "/browse/DSK-"+dKey, nil, 200)); strings.Contains(page, "secret-t") {
 		t.Error("заголовок скрытой задачи в markdown")
 	}
-	// 2. Перенос в невидимый проект и на проект viewer.
 	w.a.want(t, "PATCH", "/api/tasks/"+dKey, map[string]any{"project": "tracker"}, 404)
 	w.a.want(t, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{w.dID}, "project": "tracker"}, 400)
 	if got, _ := st.Get(ctx, w.dID); got.Project != "doska" {
 		t.Errorf("задача уехала в %q", got.Project)
 	}
-	// 3. parent / blocked_by / связь на скрытую задачу.
 	for _, c := range []struct {
 		m, p string
 		b    any
@@ -317,7 +298,6 @@ func TestReviewAttacks(t *testing.T) {
 			t.Errorf("%s %s: отказ раскрывает заголовок: %s", c.m, c.p, out)
 		}
 	}
-	// Оракул существования: скрытый и несуществующий ключ отвечают одинаково.
 	hid := string(w.a.want(t, "GET", "/api/tasks/TRC-1", nil, 404))
 	non := string(w.a.want(t, "GET", "/api/tasks/TRC-99", nil, 404))
 	if strings.ReplaceAll(hid, "TRC-1", "X") != strings.ReplaceAll(non, "TRC-99", "X") {
@@ -354,7 +334,7 @@ func TestRedactLogFailsClosed(t *testing.T) {
 	}
 }
 
-// Сбой базы при скрытии — 500, а не 200 с пустым или неполным списком; оборванный клиентом запрос в журнал не идёт.
+// 500, а не 200 с неполным списком; оборванный клиентом запрос в журнал не идёт
 func TestRedactLogFailureIsAnError(t *testing.T) {
 	w, st := accessSetup(t)
 	bg := context.Background()
@@ -394,7 +374,7 @@ func TestRedactLogFailureIsAnError(t *testing.T) {
 	}
 }
 
-// Число, которому не поместиться в номер задачи, — неразобранная ссылка, а не сбой базы.
+// неразобранная ссылка, а не сбой базы
 func TestRedactLogHugeSeq(t *testing.T) {
 	_, st := accessSetup(t)
 	alice, _ := st.UserByName(context.Background(), "alice")
@@ -441,7 +421,6 @@ func TestReviewMisc(t *testing.T) {
 			t.Errorf("%s: подсказка называет скрытое: %s", p, out)
 		}
 	}
-	// Токен агента не управляет пользователями.
 	if code, _ := asAgent(t, w.a.srv, "POST", "/api/users", map[string]any{"username": "evil", "password": "evil-password-1", "role": "admin"}); code != 403 {
 		t.Errorf("токен создал пользователя: %d", code)
 	}

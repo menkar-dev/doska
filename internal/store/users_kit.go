@@ -10,8 +10,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Сценарии пользователей для тестов хранилища: прод идёт через service, а тесты пакета не могут
-// его импортировать (service зависит от store). Права проверяет сервис, поэтому обёртки зовут RequireAdmin сами.
+// Тесты пакета не могут импортировать service: он зависит от store. Права проверяет сервис, поэтому обёртки зовут RequireAdmin сами.
 
 const (
 	roleAdmin  = issue.RoleAdmin
@@ -40,7 +39,7 @@ func NormUsername(v string) string { return issue.NormUsername(v) }
 
 func RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
-// FastPasswords — самый дешёвый bcrypt, для тестов других пакетов; возвращает прежнюю цену.
+// Для тестов других пакетов.
 func FastPasswords() (restore func()) {
 	old := bcryptCost
 	bcryptCost = bcrypt.MinCost
@@ -69,7 +68,7 @@ func (s *Store) UpdateUser(ctx context.Context, id int64, p UserPatch) (*User, e
 }
 
 func (s *Store) SetPassword(ctx context.Context, username, pw string) error {
-	return issue.SetPassword(ctx, s.UserUnits(), s.Hasher(), username, pw, true)
+	return issue.SetPasswordOnServer(ctx, s.UserUnits(), s.Hasher(), username, pw, true)
 }
 
 func (s *Store) SeedOwnerPassword(ctx context.Context, pw string) (bool, error) {
@@ -110,7 +109,7 @@ func (s *Store) PrincipalFor(ctx context.Context, u *User) (*Principal, error) {
 }
 
 func (s *Store) CreateSession(ctx context.Context, userID int64, issued, expires time.Time) (string, error) {
-	return issue.OpenSession(ctx, s.UserUnits(), userID, issued, expires)
+	return issue.OpenSession(ctx, s.UserUnits(), userID, false, issued, expires)
 }
 
 func (s *Store) SessionUser(ctx context.Context, id string, now time.Time) (*User, bool) {
@@ -121,7 +120,7 @@ func (s *Store) RevokeSession(ctx context.Context, id string) error {
 	return issue.CloseSession(ctx, s.UserUnits(), id)
 }
 
-// EnsureAgent — агент с ролью Developer во всех проектах, без записи в журнал настроек; есть такой — он же.
+// Без записи в журнал настроек.
 func (s *Store) EnsureAgent(ctx context.Context, author string) (*User, error) {
 	if u, found, err := s.UserRepo().UserByAuthor(ctx, author); err != nil || found {
 		return u, err

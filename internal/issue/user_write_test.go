@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пользователи, пароли, участники и входы: решения на фейках портов, без базы. Пароли выдуманные.
+// Пароли выдуманные.
 
 type fakeUsers struct {
 	rows       map[int64]*fakeUser
@@ -34,7 +34,6 @@ func newFakeUsers() *fakeUsers {
 
 func (f *fakeUsers) call(s string) { f.calls = append(f.calls, s) }
 
-// PasswordHasher
 func (f *fakeUsers) Hash(pw string) (string, error) {
 	f.hashed = append(f.hashed, pw)
 	return "h:" + pw, nil
@@ -42,12 +41,20 @@ func (f *fakeUsers) Hash(pw string) (string, error) {
 func (f *fakeUsers) Verify(hash, pw string) bool { return hash == "h:"+pw }
 func (f *fakeUsers) Burn(string)                 { f.burned++ }
 
-// UserUnits, UserUnit
 func (f *fakeUsers) Write(_ context.Context, fn func(UserUnit) error) error { return fn(f) }
 func (f *fakeUsers) UserTx() UserTx                                         { return f }
 func (f *fakeUsers) SessionTx() SessionTx                                   { return fakeSessions{f} }
 func (f *fakeUsers) TokenTx() TokenTx                                       { return f.tokens }
 func (f *fakeUsers) AgentTx() AgentTx                                       { return noAliases{} }
+
+func (f *fakeUsers) RunTx() RunTx  { return noLaunchers{} }
+func (f *fakeUsers) TaskScope() Tx { return nil }
+
+type noLaunchers struct{ RunTx }
+
+func (noLaunchers) SetLauncher(context.Context, int64, bool, string, string) (bool, error) {
+	return false, nil
+}
 
 type noAliases struct{ AgentTx }
 
@@ -68,7 +75,6 @@ func (f *fakeUsers) model(id int64, u *fakeUser) *User {
 	return &User{ID: id, Username: u.name, Author: author, Kind: kind, Role: u.role, Disabled: u.disabled, HasPassword: u.hash != ""}
 }
 
-// UserRepo
 func (f *fakeUsers) Users(context.Context) ([]*User, error) { return nil, nil }
 func (f *fakeUsers) UserByName(_ context.Context, name string) (*User, bool, error) {
 	for id, u := range f.rows {
@@ -125,7 +131,6 @@ func (f *fakeUsers) AuthorTaken(_ context.Context, name string) (bool, error) {
 }
 func (f *fakeUsers) LastSeen(context.Context) (map[int64]string, error) { return nil, nil }
 
-// UserTx
 func (f *fakeUsers) InsertUser(_ context.Context, name, _, hash, role string) (int64, error) {
 	id := int64(len(f.rows) + 1)
 	f.rows[id] = &fakeUser{name: name, role: role, hash: hash}
@@ -321,10 +326,32 @@ func TestAuthenticateTreatsFailuresAlike(t *testing.T) {
 	}
 }
 
+func TestOwnerFirstPassword(t *testing.T) {
+	ctx := context.Background()
+	f := newFakeUsers()
+	f.rows[1] = &fakeUser{name: OwnerUser, role: RoleAdmin, kind: KindOwner, author: DefaultOwnerAuthor}
+	for _, c := range []context.Context{ctx, WithPrincipal(ctx, &Principal{Owner: true, Admin: true, Name: "владелец"})} {
+		wantErr(t, SetPassword(c, f, f, OwnerUser, "fake-first-pass", true), i18n.ErrForbidden, "первый пароль владельца")
+	}
+	if _, err := OpenSession(ctx, f, 1, true, time.Now(), time.Now().Add(time.Hour)); err != nil {
+		t.Fatalf("вход по токену, пока пароля нет: %v", err)
+	}
+	if err := SetPasswordOnServer(ctx, f, f, OwnerUser, "fake-first-pass", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenSession(ctx, f, 1, true, time.Now(), time.Now().Add(time.Hour)); !errors.Is(err, ErrBadLogin) {
+		t.Fatalf("вход по токену после пароля: %v", err)
+	}
+	if err := SetPassword(WithPrincipal(ctx, &Principal{Owner: true, Admin: true, Name: "владелец"}), f, f, OwnerUser, "fake-next-pass", true); err != nil {
+		t.Fatalf("владелец меняет свой пароль: %v", err)
+	}
+	wantErr(t, SetPassword(ctx, f, f, OwnerUser, "fake-other-pass", true), i18n.ErrForbidden, "только он сам")
+}
+
 func TestOpenSessionOrder(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()
-	id, err := OpenSession(ctx, f, 1, time.Now(), time.Now().Add(time.Hour))
+	id, err := OpenSession(ctx, f, 1, false, time.Now(), time.Now().Add(time.Hour))
 	if err != nil || len(id) != 32 {
 		t.Fatalf("вход: %q %v", id, err)
 	}
@@ -357,7 +384,6 @@ func TestPrincipalRights(t *testing.T) {
 	}
 }
 
-// CreateAgent: без пароля и проектов, имя не пересекается ни с агентом, ни с человеком, ни с владельцем.
 func TestCreateAgent(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()

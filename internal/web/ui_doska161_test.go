@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// панель Backlog управляется настройкой проекта; шапка панели вплотную к списку, как у колонки.
 func TestBrowserBacklogPanelSettingDOSKA161(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Панель", laneStatuses, nil)
@@ -29,8 +28,7 @@ func TestBrowserBacklogPanelSettingDOSKA161(t *testing.T) {
 			}
 		}
 
-		// Шапка вплотную: верх шапки == верх содержимого панели (внутри рамки), и после прокрутки тоже;
-		// у шапки колонки статуса тот же зазор.
+		// у шапки колонки статуса тот же зазор
 		gap := func(sel string) int {
 			return u.jsInt(`(function(){var p=document.querySelector('` + sel + `'),h=p.querySelector(".colh");
 				return Math.round((h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientTop)*10)})()`)
@@ -71,7 +69,6 @@ func TestBrowserBacklogPanelSettingDOSKA161(t *testing.T) {
 		}
 		u.dark(false)
 
-		// По умолчанию включено; выключенный проект — ни панели, ни ‹ во всех режимах дорожек.
 		var cfg struct {
 			ShowBacklog bool `json:"show_backlog"`
 		}
@@ -91,7 +88,6 @@ func TestBrowserBacklogPanelSettingDOSKA161(t *testing.T) {
 			}
 		}
 
-		// «All projects»: хотя бы у одного включено — панель есть; у всех выключено — нет.
 		u.open("/?sprint=&lanes=none")
 		u.wait("доска всех", `document.querySelector(".board") !== null`)
 		if !has() {
@@ -104,7 +100,6 @@ func TestBrowserBacklogPanelSettingDOSKA161(t *testing.T) {
 			u.Errorf("All projects: у всех выключено, панель осталась")
 		}
 
-		// Переключатель на странице проекта: сохраняется кнопкой секции.
 		u.open("/settings/projects/pa")
 		box := `input[data-board-backlog="pa"]`
 		u.wait("настройка загружена", `document.querySelector('`+box+`') && !document.querySelector('`+box+`').checked`)

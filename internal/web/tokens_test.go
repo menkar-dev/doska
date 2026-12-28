@@ -16,8 +16,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Личные токены и справочник: подпись из токена в REST и MCP, отказы, отзыв, учёт общего токена, секрет не
-// утекает в ответы, журнал настроек и лог. Имена и пароли выдуманные.
+// Имена и пароли выдуманные.
 
 func withToken(t *testing.T, srv *httptest.Server, token, method, path string, body any) (int, []byte) {
 	t.Helper()
@@ -83,7 +82,6 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 	srv, st := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 
-	// Новое имя по общему токену заводит агента в справочнике.
 	if code, out := asAgent(t, srv, "POST", "/api/tasks", map[string]any{"title": "shared", "project": "infra", "author": "bot-zeta"}); code != 201 {
 		t.Fatalf("общий токен: %d %s", code, out)
 	}
@@ -112,7 +110,6 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 		t.Fatalf("чужой ?author=: %d %s", code, out)
 	}
 
-	// MCP: подпись из токена, чужое имя — отказ инструмента.
 	call := func(args map[string]any) (int, []byte) {
 		return withToken(t, srv, it.Token, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 			"params": map[string]any{"name": "add_comment", "arguments": args}})
@@ -128,7 +125,7 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 		t.Fatalf("комментарий MCP: %+v", last)
 	}
 
-	// Заголовок подписи от клиента стирается: общий токен им не подпишется чужим именем.
+	// общий токен им не подпишется чужим именем
 	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 		"params": map[string]any{"name": "add_comment", "arguments": map[string]any{"id": task.ID, "text": "подлог"}}})
 	req, _ := http.NewRequest("POST", srv.URL+"/mcp", bytes.NewReader(b))
@@ -146,7 +143,6 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 		t.Fatalf("подпись заголовком по общему токену: %s", spoof)
 	}
 
-	// Токены выдаются и отзываются только из интерфейса; владельцу не выдаются.
 	if code, _ := asAgent(t, srv, "POST", fmt.Sprintf("/api/v1/users/%d/tokens", zeta.ID), map[string]any{"name": "x"}); code != 403 {
 		t.Fatalf("выдача по общему токену: %d", code)
 	}
@@ -155,7 +151,6 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 	}
 	admin.want(t, "POST", "/api/v1/users/1/tokens", map[string]any{"name": "x"}, 403)
 
-	// Секрет — только в ответе на выдачу.
 	list := admin.want(t, "GET", fmt.Sprintf("/api/v1/users/%d/tokens", zeta.ID), nil, 200)
 	secret := it.Token[len("dsk_"+it.Prefix+"_"):]
 	if !strings.Contains(string(list), it.Prefix) || strings.Contains(string(list), secret) {
@@ -168,7 +163,6 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 		t.Fatalf("секрет утёк: строк %d, в логе %v", leaks, strings.Contains(logs.String(), secret))
 	}
 
-	// Отзыв, неизвестный токен, отключённый пользователь — 401.
 	admin.want(t, "DELETE", fmt.Sprintf("/api/v1/users/%d/tokens/%d", zeta.ID, it.ID), nil, 200)
 	if code, _ := withToken(t, srv, it.Token, "GET", "/api/tasks", nil); code != 401 {
 		t.Fatalf("отозванный: %d", code)
@@ -182,7 +176,6 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 		t.Fatalf("отключённый: %d", code)
 	}
 
-	// Чтения, фильтры и неудавшиеся записи не заводят агентов и не считаются.
 	asAgent(t, srv, "GET", "/api/tasks?author=ghost-read", nil)
 	if code, _ := asAgent(t, srv, "POST", "/api/tasks", map[string]any{"project": "infra", "author": "ghost-fail"}); code < 400 {
 		t.Fatalf("запись без заголовка прошла: %d", code)
@@ -195,7 +188,6 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 		t.Fatalf("агенты-фантомы: %d", ghosts)
 	}
 
-	// Общий токен работает как раньше и учитывается по автору; учёт видит только администратор в интерфейсе.
 	if code, _ := asAgent(t, srv, "GET", "/api/v1/admin/legacy-usage", nil); code != 403 {
 		t.Fatalf("учёт по токену: %d", code)
 	}
@@ -238,11 +230,10 @@ func TestHumanTokenForHimself(t *testing.T) {
 	if a := taskAuthors(t, st, task.ID); !a["erin"] {
 		t.Fatalf("подпись: %v", a)
 	}
-	// MCP — только агентам: принципал человека до инструментов не доходит.
+	// принципал человека до инструментов не доходит
 	if code, _ := withToken(t, srv, it.Token, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}); code != 403 {
 		t.Fatalf("человек на /mcp: %d", code)
 	}
-	// Видимость человека — его проекты, как в интерфейсе.
 	if code, _ := withToken(t, srv, it.Token, "POST", "/api/tasks", map[string]any{"title": "x", "project": "web"}); code != 404 {
 		t.Fatalf("чужой проект по токену: %d", code)
 	}
@@ -275,8 +266,7 @@ func comment(id int64, author string) map[string]any {
 	return map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "add_comment", "arguments": args}}
 }
 
-// MCP по общему токену: справочник и учёт — только после удавшейся записи; служебные заголовки клиента стираются;
-// пакет вызовов по личному токену с чужим author — 403.
+// справочник и учёт — только после удавшейся записи
 func TestMCPSharedAccountingAndHeaders(t *testing.T) {
 	srv, st := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -295,7 +285,6 @@ func TestMCPSharedAccountingAndHeaders(t *testing.T) {
 	}
 	kappa := userByAuthor(t, admin, "bot-kappa")
 
-	// Присланные клиентом признаки личного токена и имя подписи стираются: общий токен пишет своим author.
 	spoof := map[string]string{"X-Doska-Personal": "1", "X-Doska-Signed-As": "bot-zeta", "X-Doska-Shared": ""}
 	if _, out := mcpRaw(t, srv, usersToken, spoof, comment(id, "bot-kappa")); strings.Contains(out, `"isError":true`) {
 		t.Fatalf("заголовки клиента не стёрты: %s", out)

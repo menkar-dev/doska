@@ -14,8 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Перечни, собранные из реестра, совпадают с прежними рукописными: они попадают в тексты
-// ошибок и в описание search_tasks.
+// перечни попадают в тексты ошибок и описание search_tasks
 func TestFieldRegistryGeneratedLists(t *testing.T) {
 	if want := "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
 		"description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount"; jql.JqlFieldNames != want {
@@ -48,7 +47,6 @@ func TestFieldRegistryGeneratedLists(t *testing.T) {
 	}
 }
 
-// Новое поле — один дескриптор: его видят разбор JQL, ORDER BY, подсказки, столбцы списка и команды.
 func TestFieldRegistryFakeDescriptor(t *testing.T) {
 	saved := jql.FieldRegistry
 	t.Cleanup(func() { jql.FieldRegistry = saved; jql.RebuildFieldTables() })
@@ -119,8 +117,6 @@ func TestAPIFields(t *testing.T) {
 	}
 }
 
-// (D10, D11): параметры пакетной правки, поля её панели и приведение типов REST —
-// из реестра. Сверка с прежними рукописными перечнями: поведение не изменилось.
 func TestBulkAndRestFromRegistryMatchLegacyLists(t *testing.T) {
 	var names, panel []string
 	for _, b := range jql.BulkParams {
@@ -155,8 +151,6 @@ func TestBulkAndRestFromRegistryMatchLegacyLists(t *testing.T) {
 	}
 }
 
-// Поле, отмеченное как правимое пакетно и с приведением типа, видят проверка пакетной правки,
-// панель и разбор тела REST.
 func TestBulkAndRestFakeDescriptor(t *testing.T) {
 	saved := jql.FieldRegistry
 	t.Cleanup(func() { jql.FieldRegistry = saved; jql.RebuildFieldTables() })
@@ -184,7 +178,6 @@ func TestBulkAndRestFakeDescriptor(t *testing.T) {
 	}
 }
 
-// В обработке пакетной правки и приведении типов нет рукописных перечней имён полей: они в реестре.
 func TestNoFieldNameListsOutsideRegistry(t *testing.T) {
 	read := func(p string) string {
 		b, err := os.ReadFile(p)
@@ -209,8 +202,6 @@ func TestNoFieldNameListsOutsideRegistry(t *testing.T) {
 	}
 }
 
-// bulkPanelMissingKeys — ключи панели пакетной правки (js.app.<What>, Ph, Aria,
-// Hint), которых нет в каталоге.
 func bulkPanelMissingKeys(cat map[string]string) []string {
 	var miss []string
 	for _, f := range jql.BulkPanelFields() {
@@ -241,7 +232,6 @@ func TestBulkPanelI18nKeys(t *testing.T) {
 			t.Errorf("%s: в каталоге нет ключей панели: %v", l, miss)
 		}
 	}
-	// Сторож действительно ловит пропажу ключа.
 	cp := map[string]string{}
 	for k, v := range i18n.Catalogs[i18n.LangEN] {
 		cp[k] = v
@@ -252,13 +242,12 @@ func TestBulkPanelI18nKeys(t *testing.T) {
 	}
 }
 
-// coerceREST: приведение значений тела в обоих режимах.
 func TestCoerceRESTTable(t *testing.T) {
 	type tc struct {
 		name, key, in string // in пусто — поля нет в теле
 		mode          jql.RestMode
 		want          string // "" — ключ удалён из тела
-		parent        string // ожидаемый parent ("<nil>" — не вынут)
+		parent        string // "<nil>" — не вынут
 	}
 	for _, c := range []tc{
 		{"нет поля", "priority", "", jql.RestPatch, "", "<nil>"},

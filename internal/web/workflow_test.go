@@ -26,8 +26,6 @@ func flowServer(t *testing.T) (*httptest.Server, *store.Store, *workflow.Workflo
 	return srv, s, wf
 }
 
-// Переход разрешён и запрещён — на каждом пути: хранилище, REST, MCP,
-// пакетная смена и перенос между проектами. Отказ перечисляет, куда можно.
 func TestTransitionsOnEveryPath(t *testing.T) {
 	srv, s, _ := flowServer(t)
 	ctx := context.Background()
@@ -36,14 +34,12 @@ func TestTransitionsOnEveryPath(t *testing.T) {
 		t.Fatalf("новая задача в %q, ждали первый статус бэклога new", st)
 	}
 
-	// Хранилище.
 	bad := "shipped"
 	_, err := s.Update(ctx, id, store.Patch{Status: &bad, Author: "test"})
 	if !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "Делаем") || !strings.Contains(err.Error(), "Брошено") {
 		t.Fatalf("new → shipped: %v", err)
 	}
 
-	// REST: отказ 400 с перечнем, разрешённый — 200.
 	path := "/api/tasks/" + store.Itoa(id)
 	out := call(t, srv, "PATCH", path, map[string]any{"status": "shipped", "author": "test"}, 400)
 	if !strings.Contains(string(out), "allowed") || !strings.Contains(string(out), "Делаем") {
@@ -62,7 +58,6 @@ func TestTransitionsOnEveryPath(t *testing.T) {
 		t.Fatalf("MCP review → new: %v %s", isErr, txt)
 	}
 
-	// Пакетная: review → shipped можно; у второй (new) — нельзя, и тогда ни одна.
 	other := store.Mk(t, s, "вторая", store.InStrict)
 	_, err = s.Bulk(ctx, []int64{id, other}, store.Patch{Status: &bad, Author: "test"}, "")
 	var be *store.BulkError
@@ -72,13 +67,12 @@ func TestTransitionsOnEveryPath(t *testing.T) {
 	if st := store.Status(t, s, id); st != "review" {
 		t.Fatalf("bulk откатился не весь: #%d в %q", id, st)
 	}
-	// REST bulk по категории: каждой — первый разрешённый статус категории.
 	out = call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{other}, "category": "active", "author": "test"}, 200)
 	if st := store.Status(t, s, other); st != "doing" {
 		t.Fatalf("bulk category=active: %q, %s", st, out)
 	}
 
-	// Перенос в проект с тем же ключом статуса — обычный переход, и он проверяется.
+	// обычный переход, и он проверяется
 	wf2 := store.StrictFlow()
 	wf2.Name = "Строгий-2"
 	w2, err := s.CreateWorkflow(ctx, wf2)
@@ -100,8 +94,6 @@ func TestTransitionsOnEveryPath(t *testing.T) {
 	}
 }
 
-// Метки: неизвестная отклоняется со списком, create_labels заводит;
-// переименование, слияние и удаление — с событием на каждой карточке.
 func TestLabelsLifecycle(t *testing.T) {
 	srv, s, _ := flowServer(t)
 	ctx := context.Background()
@@ -114,7 +106,6 @@ func TestLabelsLifecycle(t *testing.T) {
 	a := store.Mk(t, s, "a", func(n *store.NewTask) { n.Tags = []string{"ui"} })
 	b := store.Mk(t, s, "b", func(n *store.NewTask) { n.Tags = []string{"frontend", "ui"}; n.CreateLabels = true })
 
-	// MCP без create_labels — отказ со списком существующих.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task",
 		"arguments": map[string]any{"title": "m", "tags": []string{"nope"}, "project": "infra", "author": "claude-test"}}))
 	if !isErr || !strings.Contains(txt, "nope") || !strings.Contains(txt, "frontend") || !strings.Contains(txt, "create_labels") {
@@ -125,7 +116,6 @@ func TestLabelsLifecycle(t *testing.T) {
 		t.Fatalf("list_labels: %s", txt)
 	}
 
-	// Переименование: ключ тот же, карточки не тронуты.
 	name := "Интерфейс"
 	if _, err := s.UpdateLabel(ctx, "ui", store.LabelInput{Name: &name, Author: "test"}); err != nil {
 		t.Fatal(err)
@@ -134,7 +124,6 @@ func TestLabelsLifecycle(t *testing.T) {
 		t.Fatalf("после переименования: %+v", tk)
 	}
 
-	// Слияние frontend → ui: у b дубля нет, событие на карточке.
 	if _, err := s.MergeLabel(ctx, "frontend", "ui", "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +134,6 @@ func TestLabelsLifecycle(t *testing.T) {
 		t.Fatal("нет события о слиянии")
 	}
 
-	// Удаление: без подтверждения числа — 409 с count, с ним — снимается.
 	out := call(t, srv, "DELETE", "/api/labels/ui?author=test", nil, 409)
 	if !strings.Contains(string(out), `"count":2`) {
 		t.Fatalf("удаление без подтверждения: %s", out)
@@ -158,8 +146,6 @@ func TestLabelsLifecycle(t *testing.T) {
 	}
 }
 
-// Архив проекта: подтверждение со списком открытых, только чтение (кроме
-// комментариев), скрыт из списков и сводки, возврат восстанавливает всё.
 func TestProjectArchive(t *testing.T) {
 	srv, s, _ := flowServer(t)
 	ctx := context.Background()
@@ -181,7 +167,6 @@ func TestProjectArchive(t *testing.T) {
 		t.Fatalf("архив сменил статус: %q", st)
 	}
 
-	// Новые — нельзя, перенос в него — нельзя, правка — нельзя, комментарий — можно.
 	if _, err := s.Create(ctx, store.NewTask{Title: "в архив", Project: "strict", Author: "test"}); err == nil || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("создание в архивном: %v", err)
 	}
@@ -210,7 +195,6 @@ func TestProjectArchive(t *testing.T) {
 		t.Fatalf("MCP комментарий в архивный: %s", txt)
 	}
 
-	// Скрыт: списки, сводка, list_projects — пока не попросят.
 	if l, _ := s.List(ctx, store.Filter{}); len(l) != 1 || l[0].ID != other {
 		t.Fatalf("список без архивных: %+v", l)
 	}
@@ -232,7 +216,6 @@ func TestProjectArchive(t *testing.T) {
 		t.Fatalf("list_projects include_archived: %s", txt)
 	}
 
-	// Возврат.
 	if _, err := s.UnarchiveProject(ctx, "strict", "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -253,14 +236,11 @@ func TestProjectArchive(t *testing.T) {
 	}
 }
 
-// UI предлагает только разрешённые переходы: кнопки на странице задачи и
-// цели перетаскивания на доске.
 func TestUIOffersOnlyAllowed(t *testing.T) {
 	srv, s, _ := flowServer(t)
 	id := store.Mk(t, s, "строгая", store.InStrict)
 	store.SetStatus(t, s, id, "doing")
 	page := string(call(t, srv, "GET", "/browse/"+store.Itoa(id), nil, 200))
-	// Выбор статуса в панели полей: пункты лежат в строке поля State.
 	page = page[strings.Index(page, `data-field="status"`):]
 	page = page[:strings.Index(page, `data-field="priority"`)]
 	if !strings.Contains(page, `data-value="review"`) || strings.Contains(page, `data-value="shipped"`) ||
@@ -272,7 +252,6 @@ func TestUIOffersOnlyAllowed(t *testing.T) {
 		t.Fatal("доска проекта: нет колонок процесса или разрешённых целей")
 	}
 	all := string(call(t, srv, "GET", "/", nil, 200))
-	// общая доска — колонки по статусам (процессы делят ключи), цвет у каждой.
 	if !strings.Contains(all, `data-drop-status="doing"`) || !strings.Contains(all, `data-drop-status="shipped"`) || strings.Contains(all, `data-drop-cat=`) {
 		t.Fatal("общая доска: нет колонок по статусам")
 	}

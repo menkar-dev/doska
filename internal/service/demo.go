@@ -9,13 +9,11 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// DemoDTO — состояние демо для настроек.
 type DemoDTO struct {
 	Installed bool   `json:"installed"`
 	Project   string `json:"project,omitempty"`
 }
 
-// DemoService — демо-проект: установка, удаление и отделение его данных от общих отчётов.
 type DemoService struct {
 	repo  issue.DemoRepo
 	units issue.AdminRepo
@@ -39,7 +37,7 @@ func (s *DemoService) State(ctx context.Context) (DemoDTO, error) {
 	return DemoDTO{Installed: true, Project: st.Project}, nil
 }
 
-// AutoInstall — демо в только что созданную пустую базу; в прочих ничего не добавляет. enabled false — только снимает ожидание.
+// только в новую пустую базу; enabled false лишь снимает ожидание
 func (s *DemoService) AutoInstall(ctx context.Context, enabled bool) error {
 	st, err := s.repo.DemoState(ctx)
 	if err != nil || st.State != issue.DemoPending {
@@ -58,7 +56,6 @@ func (s *DemoService) AutoInstall(ctx context.Context, enabled bool) error {
 	return err
 }
 
-// Install ставит демо по кнопке администратора.
 func (s *DemoService) Install(ctx context.Context) (DemoDTO, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return DemoDTO{}, err
@@ -74,7 +71,7 @@ func (s *DemoService) Install(ctx context.Context) (DemoDTO, error) {
 	return DemoDTO{Installed: true, Project: st.Project}, nil
 }
 
-// Remove удаляет демо целиком; confirm — число чужих карточек в нём, которые можно удалить вместе с ним.
+// confirm — число чужих карточек, которые можно удалить вместе с демо
 func (s *DemoService) Remove(ctx context.Context, confirm int) error {
 	if err := RequireAdmin(ctx); err != nil {
 		return err
@@ -82,14 +79,13 @@ func (s *DemoService) Remove(ctx context.Context, confirm int) error {
 	return issue.RemoveDemo(ctx, s.units, confirm, issue.AuditWho(ctx))
 }
 
-// demoScope — как демо выглядит в отчёте по project ("" — по всей доске).
 type demoScope struct {
 	sprints map[int64]bool // спринты демо
 	hide    bool           // демо из отчёта убрать
-	focus   bool           // отчёт о самом демо: чужих спринтов в нём нет
+	focus   bool           // чужих спринтов в нём нет
 }
 
-// general — контекст отчёта без демо, если он не о нём и на доске есть свои проекты. Доска из одного демо показывает его везде.
+// Доска из одного демо показывает его везде.
 func (s *DemoService) general(ctx context.Context, project string) (context.Context, demoScope, error) {
 	var sc demoScope
 	if s == nil {
@@ -115,12 +111,10 @@ func (s *DemoService) general(ctx context.Context, project string) (context.Cont
 	return issue.HideProject(ctx, st.Project), sc, nil
 }
 
-// drops — спринт не входит в этот отчёт.
 func (sc demoScope) drops(sprint int64) bool {
 	return sc.hide && sc.sprints[sprint] || sc.focus && !sc.sprints[sprint]
 }
 
-// Owns — project и есть установленное демо.
 func (s *DemoService) Owns(ctx context.Context, project string) bool {
 	st, err := s.repo.DemoState(ctx)
 	return err == nil && st.State == issue.DemoInstalled && st.Project == project

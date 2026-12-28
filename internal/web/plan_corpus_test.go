@@ -18,10 +18,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Планирование спринта (POST /api/sprints/{id}/plan и MCP plan_sprint): добавление, вынимание,
-// отказ «не в этом спринте», пробный прогон, отмена с if_updated_at, частичный отказ, итоги спринта.
-// Ответы и дамп таблиц — байт в байт. Обновить эталон:
-// UPDATE_GOLDEN=1 go test ./internal/web -run TestPlanCorpus (на SQLite и с -tags pg).
+// Ответы и дамп таблиц байт в байт.
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestPlanCorpus (на SQLite и с -tags pg).
 func TestPlanCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -158,7 +156,6 @@ func TestPlanCorpus(t *testing.T) {
 	pp := fmt.Sprintf("/api/sprints/%d/plan", planned.ID)
 	ap := fmt.Sprintf("/api/sprints/%d/plan", active.ID)
 
-	// Добавление и вынимание: удачи, дубликаты, итоги спринта.
 	both("add good", pp, plan([]int64{a, b}, nil, nil))
 	rest("add duplicates", pp, plan([]int64{c, c}, nil, nil), "en")
 	rest("add by keys", pp, map[string]any{"add": []any{fmt.Sprint(d)}, "author": "claude-dev"}, "en")
@@ -166,7 +163,6 @@ func TestPlanCorpus(t *testing.T) {
 	rest("remove good", pp, plan(nil, []int64{d}, nil), "en")
 	rest("add and remove", pp, plan([]int64{d}, []int64{c}, nil), "en")
 
-	// Отказы: вынуть не из этого спринта, частичный отказ, все плохие, нет задачи.
 	setup(other, map[string]any{"sprint": fmt.Sprint(active.ID)})
 	both("remove not in sprint", pp, plan(nil, []int64{other}, nil))
 	both("one bad among good", pp, plan([]int64{c}, []int64{other, ghost}, nil))
@@ -180,12 +176,10 @@ func TestPlanCorpus(t *testing.T) {
 	both("dor warn", pp, plan([]int64{dor1}, nil, nil))
 	rest("dor ack", pp, plan([]int64{dor1}, nil, map[string]any{"ack_warnings": true}), "en")
 
-	// Пробный прогон: хорошие, плохие, ничего не пишется.
 	rest("dry add", pp, plan([]int64{c, e}, nil, map[string]any{"dry_run": true}), "en")
 	rest("dry remove", pp, plan(nil, []int64{a}, map[string]any{"dry_run": true}), "en")
 	both("dry one bad", pp, plan([]int64{c}, []int64{other}, map[string]any{"dry_run": true}))
 
-	// Отмена: начатая задача выходит без смены статуса, только с if_updated_at; чужое изменение — отказ.
 	setup(started, map[string]any{"status": "in_progress"})
 	const seen = "2026-12-01T10:00:00.000Z"
 	const stale = "2020-01-01T00:00:00.000Z"
@@ -199,7 +193,6 @@ func TestPlanCorpus(t *testing.T) {
 	rest("add if_updated_at ok", pp, plan([]int64{started}, nil, map[string]any{"if_updated_at": map[string]string{fmt.Sprint(started): seen}}), "en")
 	both("add if_updated_at stale", pp, plan([]int64{e}, nil, map[string]any{"if_updated_at": map[string]string{fmt.Sprint(e): stale}}))
 
-	// MCP.
 	mcpBoth("mcp add", map[string]any{"sprint": "Sprint P", "add": []any{c}})
 	mcp("mcp add keys", map[string]any{"sprint": fmt.Sprint(planned.ID), "add": []any{"INF-5"}}, "en")
 	mcp("mcp remove", map[string]any{"sprint": "next", "remove": []any{c}}, "en")

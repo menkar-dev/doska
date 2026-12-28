@@ -12,17 +12,11 @@ import (
 	"testing"
 )
 
-// Решения связей, комментариев, учёта времени и вложений — в internal/issue: хранилище читает и пишет строки.
-// Сторож ловит три обхода: возврат функции-правила в store, правило или сценарий из issue в исходниках
-// хранилища, запись в таблицы этих сущностей мимо репозиториев.
-
-// socialRuleFuncs — имена, которым в store нет места: правила (они в issue) и прежние сценарии.
 var socialRuleFuncs = map[string]bool{
 	"canonLink": true, "reaches": true, "linkPhrases": true, "linkable": true, "linkTx": true, "typeConflict": true,
 	"commentRights": true, "parseDuration": true, "remainingMin": true, "checkFileName": true, "projectWritableTask": true,
 }
 
-// socialIssueRules — правила и сценарии из issue: зовут их сервис и тестовые помощники, не хранилище.
 var socialIssueRules = map[string]bool{
 	"CanonLink": true, "AddLink": true, "CheckTypes": true, "RemoveParent": true, "Link": true, "Unlink": true,
 	"CommentRights": true, "AddComment": true, "EditComment": true, "DeleteComment": true, "PurgeCommentHistory": true,
@@ -34,7 +28,6 @@ func writeTable(table string) *regexp.Regexp {
 	return regexp.MustCompile(`(?i)\b(update(\s+or\s+\w+)?|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+` + table + `\b`)
 }
 
-// socialWrites — что пишут запросы со строкой-литералом, и в каких файлах это разрешено.
 var socialWrites = []struct {
 	table string
 	re    *regexp.Regexp
@@ -45,14 +38,12 @@ var socialWrites = []struct {
 	{"entries", writeTable("entries"), map[string]bool{"entry_repo.go": true, "schema.go": true}},
 }
 
-// kitSocialWrites — тестовые помощники, которым разрешено писать эти таблицы напрямую.
 var kitSocialWrites = map[string]string{
 	"sprint_tails_kit.go": "фикстура базы до миграции хвостов закрытых спринтов",
 }
 
 const socialSQLMsg = "вне репозитория"
 
-// socialViolations — нарушения в исходнике одного файла хранилища.
 func socialViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File) []string {
 	t.Helper()
 	var out []string
@@ -102,7 +93,6 @@ func TestStoreHasNoSocialDecisions(t *testing.T) {
 		seen[p] = true
 		v := socialViolations(t, fset, p, f)
 		if strings.HasSuffix(p, "_kit.go") {
-			// В тестовых помощниках сценарии issue допустимы, запись SQL — только из перечня.
 			var sqlOnly []string
 			for _, s := range v {
 				if strings.Contains(s, socialSQLMsg) && kitSocialWrites[p] == "" {
@@ -126,8 +116,7 @@ func TestStoreHasNoSocialDecisions(t *testing.T) {
 	}
 }
 
-// Каждая таблица, которую сторож стережёт, действительно пишется из своего репозитория: иначе сторож
-// смотрел бы не на тот файл.
+// Иначе сторож смотрел бы не на тот файл.
 func TestSocialRepositoriesWriteTheirTables(t *testing.T) {
 	fset := token.NewFileSet()
 	written := map[string]bool{}
@@ -157,7 +146,6 @@ func TestSocialRepositoriesWriteTheirTables(t *testing.T) {
 	}
 }
 
-// Сторож видит каждый из обходов; без этого он мог бы молчать, глядя не туда.
 func TestSocialGuardCatches(t *testing.T) {
 	const src = `package store
 
@@ -183,7 +171,6 @@ func calls() { is.Link(nil, nil, 1, "", 2, ""); is.LogWork(nil, nil, 1, nil); is
 	if got := socialViolations(t, fset, "x.go", f); len(got) != 12 {
 		t.Fatalf("ждали 12 нарушений, нашли %d: %v", len(got), got)
 	}
-	// В attachment_repo.go разрешены записи во вложения, в entry_repo.go — в ревизии и журнал.
 	if got := socialViolations(t, fset, "attachment_repo.go", f); len(got) != 10 {
 		t.Fatalf("в attachment_repo.go ждали 10 нарушений, нашли %d: %v", len(got), got)
 	}
@@ -192,7 +179,6 @@ func calls() { is.Link(nil, nil, 1, "", 2, ""); is.LogWork(nil, nil, 1, nil); is
 	}
 }
 
-// Файл из перечня kitSocialWrites, который перестал писать эти таблицы, — лишнее исключение: уберите его.
 func TestSocialKitExceptionsStillWrite(t *testing.T) {
 	fset := token.NewFileSet()
 	for p := range kitSocialWrites {

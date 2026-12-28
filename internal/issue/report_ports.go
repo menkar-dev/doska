@@ -2,13 +2,12 @@ package issue
 
 import "context"
 
-// CatTotals — число задач и очков одной категории потока.
 type CatTotals struct {
 	Category      string
 	Tasks, Points int
 }
 
-// EpicTotals — свод подзадач эпика: самые ранние и поздние даты и счётчики без отменённых.
+// Счётчики без отменённых.
 type EpicTotals struct {
 	Epic               int64
 	MinStart, MaxDue   *string
@@ -16,23 +15,17 @@ type EpicTotals struct {
 	Points, DonePoints int
 }
 
-// ReportRepo — агрегирующие чтения отчётов и экранов: SQL и сборка строк, правил нет. Видимость проектов — предикат
-// из принципала в самих запросах.
+// Видимость проектов — предикат из принципала в самих запросах.
 type ReportRepo interface {
-	// OpenCounts — открытые задачи неархивных проектов по видам потока и число держимых блокером.
 	OpenCounts(ctx context.Context) (byKind map[string]int, blocked int, err error)
-	// WaitsOwnerTasks — задачи, чей статус помечен «ждёт владельца».
 	WaitsOwnerTasks(ctx context.Context) (map[int64]bool, error)
-	// FlowSeedDay — последний записанный день срезов строго до before.
+	// Строго до before.
 	FlowSeedDay(ctx context.Context, before string) (day string, found bool, err error)
-	// FlowDays — записанные с since дни и признак «приблизительный» у каждого.
+	// Значение — признак «приблизительный».
 	FlowDays(ctx context.Context, since string) (map[string]bool, error)
-	// FlowSums — день → категория → сумма задач (или очков) с since; project "" — все неархивные.
+	// project "" — все неархивные.
 	FlowSums(ctx context.Context, since, project string, points bool) (map[string]map[string]int, error)
-	// VersionCategories — задачи версии по категориям потока.
 	VersionCategories(ctx context.Context, version int64) ([]CatTotals, error)
-	// EpicTotals — своды подзадач эпиков из ids (видимых проектов).
 	EpicTotals(ctx context.Context, ids []int64) ([]EpicTotals, error)
-	// StatusChangedAt — когда задачи в последний раз сменили статус, по журналу событий.
 	StatusChangedAt(ctx context.Context, ids []int64) (map[int64]string, error)
 }

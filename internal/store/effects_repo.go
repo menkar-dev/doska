@@ -6,9 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Чтения обработчиков эффектов (effects.go) в транзакции записи.
-
-// WatchTarget — исполнитель и последняя запись журнала задачи: уведомление ему идёт о ней.
 func (p effectPorts) WatchTarget(ctx context.Context, task int64) (string, int64, error) {
 	var assignee string
 	var eid int64
@@ -19,7 +16,7 @@ func (p effectPorts) WatchTarget(ctx context.Context, task int64) (string, int64
 // Seen — имя уже встречается на доске: наблюдатель, автор записи или исполнитель.
 func (p effectPorts) Seen(ctx context.Context, who string) (bool, error) {
 	var x bool
-	// Пользователь доски известен сразу, пока не отключён; прочие имена (агенты) — по следам на доске.
+	// Пользователь доски известен, пока не отключён; прочие имена (агенты) — по следам на доске.
 	err := p.tx.QueryRowContext(ctx, `SELECT CASE WHEN EXISTS (SELECT 1 FROM users WHERE username = ?)
 		THEN EXISTS (SELECT 1 FROM users WHERE username = ? AND disabled_at IS NULL)
 		ELSE EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)
@@ -27,7 +24,6 @@ func (p effectPorts) Seen(ctx context.Context, who string) (bool, error) {
 	return x, err
 }
 
-// Dependents — задачи, которые блокирует blocker, по возрастанию id.
 func (p effectPorts) Dependents(ctx context.Context, blocker int64) ([]issue.Dependent, error) {
 	rows, err := p.tx.QueryContext(ctx, `SELECT l.dst, ds.category, ds.project_archived FROM task_links l JOIN task_state ds ON ds.task_id = l.dst
 		WHERE l.kind = '`+linkBlocks+`' AND l.src = ? ORDER BY l.dst`, blocker)

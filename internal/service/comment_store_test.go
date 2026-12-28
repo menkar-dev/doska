@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Комментарии и лента на настоящей базе: сервис, репозиторий журнала и сценарии вместе.
 func TestCommentServiceWithStore(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)
@@ -48,7 +47,6 @@ func TestCommentServiceWithStore(t *testing.T) {
 		t.Errorf("JSON-форма истории: %s", js)
 	}
 
-	// Принципал без роли в проекте не видит и не пишет в его задачи; читатель видит, но не пишет.
 	blind := WithPrincipal(ctx, &Principal{Name: "bob", Roles: map[string]string{}})
 	if _, err := svc.History(blind, e.ID); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("история невидимой: %v", err)
@@ -70,7 +68,6 @@ func TestCommentServiceWithStore(t *testing.T) {
 		t.Errorf("стирание: %d %v", n, err)
 	}
 
-	// Лента: слитая форма записи и задачи, итог только когда его просят и можно знать.
 	_, err = svc.Add(ctx, hidden, "claude-a", "в другом проекте")
 	store.Must(t, err)
 	p, err := svc.Activity(ctx, ActivityQueryDTO{Kind: "comment", Limit: 10})
@@ -106,7 +103,7 @@ func TestCommentServiceWithStore(t *testing.T) {
 		t.Errorf("повторное удаление: %v", err)
 	}
 
-	// Модель журнала в JSON мимо DTO не кодируется.
+	// мимо DTO не кодируется
 	if _, err := json.Marshal(issue.Entry{ID: 1}); err == nil {
 		t.Error("issue.Entry закодировалась мимо DTO")
 	}

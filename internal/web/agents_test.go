@@ -18,16 +18,17 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// agentsEnv — сервер без фикстуры «агента заводит администратор» и с подменными часами; имена выдуманные.
+// имена выдуманные
 type agentsEnv struct {
 	srv   *httptest.Server
 	st    *store.Store
+	svc   *service.Service
 	admin *sess
 	mu    sync.Mutex
 	now   time.Time
 }
 
-func newAgentsEnv(t *testing.T) *agentsEnv {
+func newAgentsEnv(t *testing.T, mod ...func(*Config)) *agentsEnv {
 	t.Helper()
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -46,12 +47,17 @@ func newAgentsEnv(t *testing.T) *agentsEnv {
 	if err := st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(st, service.New(st), nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
+	cfg := Config{AllowedHosts: []string{"*"}, Token: usersToken}
+	for _, f := range mod {
+		f(&cfg)
+	}
+	e.svc = service.New(st)
+	h, err := NewHandler(st, e.svc, nil, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.srv = httptest.NewServer(h)
-	t.Cleanup(func() { e.srv.Close(); st.Close() })
+	t.Cleanup(func() { e.svc.Runs().Close(); e.srv.Close(); st.Close() })
 	e.admin = mustLogin(t, e.srv, "owner", "owner-password-1")
 	return e
 }
@@ -153,7 +159,6 @@ func TestLeaseTermReleaseAndRetake(t *testing.T) {
 		t.Fatalf("выдачи %+v %+v", first, second)
 	}
 
-	// Запись продлевает: через 40 минут пишет первый, ещё через 40 — свободен только второй.
 	e.advance(40 * time.Minute)
 	if ok, out := e.tool(t, "add_comment", map[string]any{"id": id, "text": "x", "author": first.Name}); !ok {
 		t.Fatal(out)
@@ -166,7 +171,6 @@ func TestLeaseTermReleaseAndRetake(t *testing.T) {
 		t.Fatalf("продлённое записью выдано повторно: %d %s", code, body)
 	}
 
-	// Возврат освобождает сразу, и та же карточка получает прежнее имя.
 	if ok, out := e.tool(t, "release_agent", map[string]any{"name": second.Name}); !ok {
 		t.Fatal(out)
 	}
@@ -177,7 +181,6 @@ func TestLeaseTermReleaseAndRetake(t *testing.T) {
 		t.Fatalf("прежнее имя по карточке: %d %s", code, body)
 	}
 
-	// Срок — настройка доски.
 	e.admin.want(t, "PUT", "/api/v1/agents/settings", map[string]any{"lease_minutes": 5}, 200)
 	_, short, _ := e.claim(t, map[string]any{"role": "dev", "name": second.Name})
 	if want := e.now.Add(5 * time.Minute).Format(store.TimeLayout); short.Until != want {
@@ -228,7 +231,6 @@ func TestUnknownAndDisabledAuthorRefused(t *testing.T) {
 		e.count(t, `SELECT COUNT(*) FROM tasks WHERE title = 'changed'`) != 0 {
 		t.Fatal("отказ что-то изменил")
 	}
-	// Личный токен сам называет пишущего: имя ему брать незачем.
 	pid := e.agent(t, "bot-own", "")
 	it := issueToken(t, e.admin, pid)
 	if code, body := withToken(t, e.srv, it.Token, "POST", "/api/v1/agents/claim", map[string]any{"role": "dev"}); code != 403 {
@@ -236,7 +238,7 @@ func TestUnknownAndDisabledAuthorRefused(t *testing.T) {
 	}
 }
 
-// Запись под истёкшим именем выдачу не оживляет: имя берёт другой.
+// запись под истёкшим именем выдачу не оживляет
 func TestWriteDoesNotReviveExpiredLease(t *testing.T) {
 	e := newAgentsEnv(t)
 	e.agent(t, "bot-dev-1", "dev")
@@ -249,7 +251,6 @@ func TestWriteDoesNotReviveExpiredLease(t *testing.T) {
 	}
 }
 
-// Задачи, оставшиеся на псевдониме, не дают удалить основного.
 func TestDeleteMainCountsAliasTasks(t *testing.T) {
 	e := newAgentsEnv(t)
 	main := e.agent(t, "bot-main", "")
@@ -265,8 +266,6 @@ func TestDeleteMainCountsAliasTasks(t *testing.T) {
 
 var pathParam = regexp.MustCompile(`\{[^}]+\}`)
 
-// Каждый пишущий маршрут и каждый подписанный инструмент MCP отказывает неизвестному автору — по общему токену и без
-// токена — и ничего не пишет.
 func TestEveryWriteRefusesUnknownAuthor(t *testing.T) {
 	for _, token := range []string{usersToken, ""} {
 		st, err := store.OpenMem(t, 0)
@@ -363,7 +362,6 @@ func TestEveryWriteRefusesUnknownAuthor(t *testing.T) {
 	}
 }
 
-// sample — значение, проходящее проверку схемы аргумента: до инструмента дело не доходит.
 func sample(p map[string]any) any {
 	if e, ok := p["enum"].([]any); ok {
 		return e[0]
@@ -391,7 +389,6 @@ func sample(p map[string]any) any {
 	return 1
 }
 
-// history — всё, что чистка справочника не вправе переписать.
 func (e *agentsEnv) history(t *testing.T, id int64) string {
 	t.Helper()
 	rows, err := e.st.DB.Query(`SELECT author, kind, text FROM entries ORDER BY id`)
@@ -441,7 +438,6 @@ func TestMergeAndDeleteKeepHistory(t *testing.T) {
 	}
 	before := e.history(t, id)
 
-	// Предпросмотр ничего не меняет.
 	p := e.cleanup(t, map[string]any{"action": "merge", "into": main, "ids": []int64{extra}, "dry_run": true}, 200)
 	if len(p.Items) != 1 || p.Items[0].Entries != 1 || p.Into != "bot-main" || e.count(t, `SELECT COUNT(*) FROM agent_profiles WHERE alias_of IS NOT NULL`) != 0 {
 		t.Fatalf("предпросмотр: %+v", p)
@@ -455,7 +451,6 @@ func TestMergeAndDeleteKeepHistory(t *testing.T) {
 		t.Fatal("действия не в журнале настроек")
 	}
 
-	// Запись под псевдонимом подписывается основным, под удалённым — отказ, строка не возвращается.
 	e.comment(t, id, "bot-extra", "после объединения")
 	if e.count(t, `SELECT COUNT(*) FROM entries WHERE author = 'bot-main' AND text = 'после объединения'`) != 1 {
 		t.Fatal("псевдоним не подписан основным")
@@ -466,7 +461,6 @@ func TestMergeAndDeleteKeepHistory(t *testing.T) {
 	if e.count(t, `SELECT COUNT(*) FROM users WHERE author = 'bot-gone'`) != 0 {
 		t.Fatal("удалённое имя вернулось")
 	}
-	// Отчёты по роли находят и старое имя псевдонима.
 	ok, out := e.tool(t, "get_task", map[string]any{"id": id, "view": "review"})
 	if !ok || !strings.Contains(out, "после объединения") {
 		t.Fatalf("отчёт роли dev: %s", out)
@@ -476,7 +470,6 @@ func TestMergeAndDeleteKeepHistory(t *testing.T) {
 		t.Fatalf("role=dev: %d %s", code, page)
 	}
 
-	// Открытая задача, действующий токен и занятое имя не дают удалить; всё или ничего.
 	e.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"assignee": "bot-main"}, 200)
 	p = e.cleanup(t, map[string]any{"action": "delete", "ids": []int64{main}, "dry_run": true}, 200)
 	if len(p.Items[0].Blocked) != 1 || !slices.Equal(p.Items[0].Aliases, []string{"bot-extra"}) {
@@ -494,7 +487,6 @@ func TestMergeAndDeleteKeepHistory(t *testing.T) {
 	e.cleanup(t, map[string]any{"action": "delete", "ids": []int64{busy}}, 409)
 	e.admin.want(t, "POST", fmt.Sprintf("/api/v1/users/%d/tokens", extra), map[string]any{"name": "x"}, 409)
 
-	// Людей и владельца эти действия не касаются.
 	var human service.UserDTO
 	json.Unmarshal(e.admin.want(t, "POST", "/api/v1/users", map[string]any{"username": "ada", "password": "pass-word-123"}, 201), &human)
 	owner := userByAuthor(t, e.admin, store.Owner())
@@ -507,7 +499,6 @@ func TestMergeAndDeleteKeepHistory(t *testing.T) {
 	if e.users(t) != users+1 {
 		t.Fatal("отказ удалил строки")
 	}
-	// Управление — только администратору в интерфейсе.
 	for _, path := range []string{"/api/v1/agents/cleanup", "/api/v1/agents/settings"} {
 		if code, body := asAgent(t, e.srv, "POST", path, map[string]any{}); code < 400 {
 			t.Fatalf("%s по токену: %d %s", path, code, body)

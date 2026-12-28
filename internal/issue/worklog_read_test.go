@@ -31,7 +31,7 @@ func (p fakeTaskProjects) ProjectOf(_ context.Context, id int64) (string, bool, 
 	return v, ok, nil
 }
 
-// fakeRights — читающий видит проекты see и пишет в проекты write; scoped == false — принципала нет.
+// scoped == false — принципала нет.
 type fakeRights struct {
 	scoped     bool
 	see, write map[string]bool
@@ -95,7 +95,6 @@ func TestWorklogRightsFollowTaskProject(t *testing.T) {
 	}
 }
 
-// fakeWorkUnits пишет в память: проверяет порядок отказов и остаток без базы.
 type fakeWorkUnits struct {
 	task    WorkTask
 	remain  **int
@@ -170,5 +169,4 @@ func TestDeleteWorklogReturnsDelta(t *testing.T) {
 	}
 }
 
-// second — ошибка из пары (bool, error).
 func second(_ bool, err error) error { return err }

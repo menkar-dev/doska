@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Карточка с отчётами трёх ролей: dev, review (два), qa и шум от ведущего.
 func newViewFixture(t *testing.T) *readFixture {
 	t.Helper()
 	m := newAdminMCP(t)
@@ -39,7 +38,7 @@ func TestGetTaskViews(t *testing.T) {
 		hasRels    bool
 		wantAbsent []string
 	}
-	// Журнал — в хронологическом порядке: review-2 раньше qa-отчёт.
+	// журнал хронологический
 	cases := map[string]want{
 		"brief":  {[]string{"ведущий"}, false, false, []string{"description", "relations", "worklog"}},
 		"dev":    {[]string{"review-2", "qa-отчёт"}, true, true, []string{"worklog", "watchers"}},
@@ -66,7 +65,6 @@ func TestGetTaskViews(t *testing.T) {
 			t.Errorf("%s: нет key/status/log_total: %v", view, out)
 		}
 	}
-	// Длинный отчёт режется и помечается; описание у dev — целое.
 	out := f.get(map[string]any{"view": "dev"})
 	e := logOf(out)[0].(map[string]any)
 	if e["truncated"] != true || len([]rune(e["text"].(string))) != 4000 {
@@ -83,7 +81,7 @@ func TestGetTaskViewRefinedByFields(t *testing.T) {
 	if _, ok := out["description"]; ok {
 		t.Fatal("fields не заменили набор view")
 	}
-	if len(logOf(out)) != 2 { // журнал от view остаётся
+	if len(logOf(out)) != 2 {
 		t.Fatalf("журнал: %v", logOf(out))
 	}
 	out = f.get(map[string]any{"view": "review", "comments": 1, "max_text": 10})

@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// Базовые образы закреплены по digest, а Go образа тот же, что в go.mod.
 func TestDockerfilePinsImages(t *testing.T) {
 	df, err := os.ReadFile("../../Dockerfile")
 	if err != nil {

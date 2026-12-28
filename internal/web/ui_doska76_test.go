@@ -9,8 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// planContrastJS — AA по тексту экрана: 4.5, для крупного (от 24 px или от 18.66 px жирным) 3;
-// отключённое и скрытое из проверки выпадает, как в WCAG.
+// как в WCAG: 4.5, крупный текст (от 24px или 18.66px жирный) — 3; отключённое и скрытое выпадает
 const planContrastJS = `(() => {
   const parse = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
@@ -44,7 +43,6 @@ const planContrastJS = `(() => {
   return bad.join(" | ");
 })()`
 
-// plan_contrast_aa: текст экрана планирования проходит AA (светлая тема harness).
 func TestBrowserPlanContrastAADOSKA76(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
@@ -59,8 +57,6 @@ func TestBrowserPlanContrastAADOSKA76(t *testing.T) {
 	})
 }
 
-// plan_bulk_all_or_nothing: пакет с задачей, тронутой после загрузки страницы, отклоняется
-// целиком — ни одна из выбранных не уходит в спринт, причина по задаче в тосте.
 func TestBrowserPlanBulkAllOrNothingDOSKA76(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
@@ -84,14 +80,12 @@ func TestBrowserPlanBulkAllOrNothingDOSKA76(t *testing.T) {
 	})
 }
 
-// plan_keyboard_only: отметить, добавить, отменить и вынуть без мыши.
 func TestBrowserPlanKeyboardOnlyDOSKA76(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
 		u.login()
 		u.open("/sprints/plan")
 		u.wait("экран", `!!document.querySelector("[data-plan]")`)
-		// j: курсор на первую строку бэклога, x отмечает; повторить для второй; a — в выбранный спринт.
 		u.key("j")
 		u.key("x")
 		u.key("j")
@@ -115,7 +109,7 @@ func TestBrowserPlanKeyboardOnlyDOSKA76(t *testing.T) {
 				u.Errorf("%s осталась в спринте после отмены", tk.Title)
 			}
 		}
-		// Delete на строке спринта: курсор идёт j до строки To Do.
+		// курсор идёт j до строки To Do
 		cur := u.planRow(w.todo.ID) + ".kb-cur"
 		for i := 0; i < 15 && u.count(cur) == 0; i++ {
 			u.key("j")
@@ -131,7 +125,6 @@ func TestBrowserPlanKeyboardOnlyDOSKA76(t *testing.T) {
 	})
 }
 
-// WIP-лимит колонки правится в настройках процесса: сохранение, очистка и отказ на мусоре.
 func TestBrowserSettingsWIPEditDOSKA76(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("WIP edit", laneStatuses, nil)
@@ -182,8 +175,6 @@ func TestBrowserSettingsWIPEditDOSKA76(t *testing.T) {
 	})
 }
 
-// Сброс строки панели бэклога на колонку: страница устарела, спринт уже закрыт — отказ сервера
-// показан тостом, задача в спринт не попала.
 func TestBrowserBoardBacklogDropRefusedDOSKA76(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Панель", laneStatuses, nil)

@@ -33,7 +33,6 @@ func TestVersionsLifecycle(t *testing.T) {
 	if !LogHas(t, s, wip, "Fix version: — → 1.0") {
 		t.Fatal("установка версии не в журнале")
 	}
-	// Версия другого проекта — отказ; и мимо кода — триггер.
 	if _, err := s.Update(ctx, wip, Patch{FixVersion: Ptr(Itoa(vo.ID)), Author: "test"}); err == nil {
 		t.Fatal("версия чужого проекта принята")
 	}
@@ -45,7 +44,6 @@ func TestVersionsLifecycle(t *testing.T) {
 	}
 
 	v, _ := s.Version(ctx, v1.ID)
-	// Отменённая не считается: 3 задачи, готова 1; SP 3/10.
 	if v.Tasks != 3 || v.Done != 1 || v.Open != 2 || v.Points != 10 || v.DonePoints != 3 || v.Percent() != 30 {
 		t.Fatalf("прогресс: %+v", v)
 	}
@@ -56,7 +54,6 @@ func TestVersionsLifecycle(t *testing.T) {
 		t.Fatalf("фильтр по имени версии: %+v", got)
 	}
 
-	// Выпуск с незакрытыми без выбора — отказ со списком; ничего не меняется.
 	_, err := s.ReleaseVersion(ctx, v1.ID, ReleaseInput{Author: "test"})
 	var ce *ConfirmError
 	if !errors.As(err, &ce) || ce.Count != 2 || !strings.Contains(ce.Msg, "\"1.1\"") {
@@ -92,7 +89,6 @@ func TestVersionsLifecycle(t *testing.T) {
 	if _, err := s.UnreleaseVersion(ctx, v1.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
-	// Единственная невыпущенная версия проекта: «next» некуда, none — снимает.
 	t3 := Mk(t, s, "в x1", func(n *NewTask) { n.Project = "other"; n.FixVersion = "x1" })
 	if _, err := s.ReleaseVersion(ctx, vo.ID, ReleaseInput{MoveTo: "next", Author: "test"}); err == nil {
 		t.Fatal("next без другой невыпущенной")
@@ -107,12 +103,10 @@ func TestVersionsLifecycle(t *testing.T) {
 		t.Fatalf("дата выпуска: %+v", v)
 	}
 
-	// Перенос задачи в другой проект снимает версию.
 	moved, err := s.Update(ctx, done, Patch{Project: Ptr("other"), Author: "test"})
 	if err != nil || moved.FixVersionID != nil || !LogHas(t, s, done, "Fix version: 1.0 → —") {
 		t.Fatalf("перенос не снял версию: %v %+v", err, moved)
 	}
-	// Удаление версии с задачами — с подтверждением числа.
 	if err := s.DeleteVersion(ctx, v1.ID, 0, "test"); !errors.As(err, &ce) {
 		t.Fatalf("удаление без подтверждения: %v", err)
 	}
@@ -125,7 +119,6 @@ func TestVersionsLifecycle(t *testing.T) {
 		t.Fatalf("журнал настроек: %+v", a[0])
 	}
 
-	// Архивный проект: версии и версии задач только для чтения.
 	if _, err := s.ArchiveProject(ctx, "infra", true, "test"); err != nil {
 		t.Fatal(err)
 	}

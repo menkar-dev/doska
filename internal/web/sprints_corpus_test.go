@@ -18,8 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Жизнь спринта и ранг бэклога по REST и MCP: правка, старт, завершение с переносом хвоста, удаление,
-// move_in_backlog с пересчётом рангов. Ответы на en и ru и дамп таблиц — байт в байт.
+// Ответы и дамп таблиц байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestSprintsCorpus (на SQLite и с -tags pg).
 func TestSprintsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -135,7 +134,6 @@ func TestSprintsCorpus(t *testing.T) {
 	}
 	sp := func(id int64, tail string) string { return fmt.Sprintf("/api/sprints/%d%s", id, tail) }
 
-	// Заведение и правка запланированного: имя, цель, даты, ёмкость и все отказы правки.
 	s1 := sprint(map[string]any{"name": "S1", "goal": "первая", "start_date": "2026-12-01", "end_date": "2026-12-08", "capacity": 10})
 	s2 := sprint(map[string]any{"name": "S2", "start_date": "2026-12-09", "end_date": "2026-12-16"})
 	s3 := sprint(map[string]any{"name": "S3"})
@@ -173,7 +171,6 @@ func TestSprintsCorpus(t *testing.T) {
 	mcpBoth("mcp update unknown", "update_sprint", map[string]any{"sprint": "Nope", "name": "Zed"})
 	mcpBoth("mcp create", "create_sprint", map[string]any{"name": "FromMCP", "goal": "g", "start_date": "2026-12-20", "end_date": "2026-12-27", "capacity": 5})
 
-	// Задачи первого спринта: сделанная, начатая, в очереди.
 	a := mk("infra", "Сделанная", map[string]any{"estimate": 3, "assignee": "claude-qa"})
 	b := mk("infra", "Начатая", map[string]any{"estimate": 5, "assignee": "claude-qa"})
 	c := mk("infra", "В очереди", map[string]any{"estimate": 2})
@@ -184,7 +181,6 @@ func TestSprintsCorpus(t *testing.T) {
 	}
 	call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/watch", b), map[string]any{"author": "claude-ba"}, 200)
 
-	// Старт: отказы до удачи.
 	both("start unknown", "POST", "/api/sprints/9999/start", author)
 	both("start end before start", "POST", sp(late, "/start"), author)
 	both("start bad date", "POST", sp(s1, "/start"), with(map[string]any{"end_date": "потом"}))
@@ -205,7 +201,6 @@ func TestSprintsCorpus(t *testing.T) {
 	day = day.Add(24 * time.Hour)
 	patch(c, map[string]any{"status": "ready"})
 
-	// Завершение: без выбора, неверный выбор, перенос в следующий спринт.
 	both("complete unfinished no choice", "POST", sp(s1, "/complete"), author)
 	both("complete move to self", "POST", sp(s1, "/complete"), with(map[string]any{"move_to": fmt.Sprint(s1)}))
 	both("complete move to unknown", "POST", sp(s1, "/complete"), with(map[string]any{"move_to": "Nope"}))
@@ -218,7 +213,6 @@ func TestSprintsCorpus(t *testing.T) {
 	both("delete closed", "DELETE", sp(s1, "?author=claude-dev"), nil)
 	both("closed sprint history", "GET", sp(s1, ""), nil)
 
-	// Второй спринт: хвост в бэклог (начатая задача сохраняет статус), без хвоста, итоги.
 	day = day.Add(24 * time.Hour)
 	rest("start second", "POST", sp(s2, "/start"), author, "en")
 	for _, status := range []string{"in_progress", "review", "qa", "done"} {
@@ -227,7 +221,6 @@ func TestSprintsCorpus(t *testing.T) {
 	rest("complete backlog", "POST", sp(s2, "/complete"), with(map[string]any{"move_to": "backlog"}), "en")
 	both("closed sprint history after backlog", "GET", sp(s2, ""), nil)
 
-	// Третий: пустой, затем с хвостом в новый спринт — по умолчанию и с описанием.
 	mcp("mcp start default dates", "start_sprint", map[string]any{"sprint": "S3", "goal": "mcp-цель"}, "en")
 	mcpBoth("mcp start running again", "start_sprint", map[string]any{"sprint": "S3"})
 	rest("complete empty", "POST", sp(s3, "/complete"), author, "en")
@@ -238,7 +231,6 @@ func TestSprintsCorpus(t *testing.T) {
 	rest("start late", "POST", sp(late, "/start"), author, "en")
 	rest("complete next planned", "POST", sp(late, "/complete"), with(map[string]any{"move_to": "next"}), "en")
 
-	// Новый спринт с именем из запроса и повторное «(continued)».
 	fresh := sprint(map[string]any{"name": "Fresh"})
 	for _, id := range []int64{b, d} {
 		patch(id, map[string]any{"sprint": fmt.Sprint(fresh)})
@@ -253,7 +245,6 @@ func TestSprintsCorpus(t *testing.T) {
 	rest("complete new continued again names", "GET", "/api/sprints?closed=1", nil, "en")
 	mcpBoth("mcp complete unknown", "complete_sprint", map[string]any{"sprint": "Nope", "move_unfinished_to": "backlog"})
 
-	// Удаление: плановый с задачами (без/с неверным/с верным подтверждением), пустой, идущий, закрытый.
 	for _, id := range []int64{b, d, f} {
 		patch(id, map[string]any{"sprint": fmt.Sprint(spare)})
 	}
@@ -296,7 +287,6 @@ func TestSprintsCorpus(t *testing.T) {
 	mcpBoth("mcp start closed", "start_sprint", map[string]any{"sprint": "S1"})
 	mcpBoth("mcp complete not running", "complete_sprint", map[string]any{"sprint": "S2", "move_unfinished_to": "backlog"})
 
-	// Ранг бэклога: до, после, края, отказы, пересчёт рангов.
 	var r []int64
 	for i := 0; i < 30; i++ {
 		r = append(r, mk("infra", fmt.Sprintf("Ранг %02d", i), nil))
@@ -323,7 +313,7 @@ func TestSprintsCorpus(t *testing.T) {
 	for i := 14; i < 18; i++ { // каждый встаёт между прежним и целью
 		rest(fmt.Sprintf("move squeeze %d", i), "POST", fmt.Sprintf("/api/tasks/%d/move", r[i]), mv(r[i], "before", r[1]), "en")
 	}
-	// Ключи на грани предела: следующий перенос даёт 17 знаков и пересчитывает ранги всей доски.
+	// следующий перенос даёт 17 знаков и пересчитывает ранги всей доски
 	st.DB.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, "m"+strings.Repeat("z", 15), r[20])
 	st.DB.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, "n", r[22])
 	rest("move overflow rebalance", "POST", fmt.Sprintf("/api/tasks/%d/move", r[21]), mv(r[21], "after", r[20]), "en")
@@ -357,11 +347,10 @@ func TestSprintsCorpus(t *testing.T) {
 	}
 }
 
-// Права принципала на спринты и ранг: спринтами распоряжается только владелец, ранг — каждый в своих проектах.
-// Только REST: у MCP принципала нет.
+// только REST: у MCP принципала нет
 func TestSprintsRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t)
-	// Даты спринта по умолчанию — от часов стора: без фиксации эталон устаревает назавтра.
+	// даты по умолчанию — от часов стора: без фиксации эталон устаревает назавтра
 	day := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	st.Now = func() time.Time { return day }
 	ctx := context.Background()

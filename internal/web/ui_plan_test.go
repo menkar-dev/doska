@@ -2,9 +2,6 @@
 
 package web
 
-// UI-тесты экрана планирования спринта (/sprints/plan). Названия — из спецификации
-// docs/youtrack-ux-spec.md §1.5.
-
 import (
 	"fmt"
 	"strings"
@@ -14,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// planWorld — процесс «Doska», закрытый спринт с velocity, идущий «Sprint 4» с
-// ёмкостью, запланированный «Sprint 5»; в бэклоге три задачи двух проектов.
 type planWorld struct {
 	cur, next       *store.Sprint
 	todo, wip, done *service.TaskDTO // в Sprint 4
@@ -54,7 +49,6 @@ const planRowSel = `.sp-panel[data-plan-side=backlog] .sp-row`
 
 const sprintRowSel = `.sp-panel[data-plan-side=sprint] .sp-row[data-id]`
 
-// plan_renders_both_panels: оба списка и счётчики SP совпадают с API.
 func TestBrowserPlanRendersBothPanelsDOSKA49(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
@@ -77,7 +71,6 @@ func TestBrowserPlanRendersBothPanelsDOSKA49(t *testing.T) {
 		if !strings.Contains(u.text(`.cap-legend`), fmt.Sprintf("Done %d", sp.DonePoints)) {
 			u.Errorf("легенда: %q", u.text(`.cap-legend`))
 		}
-		// «KEY Название», не #номер; ссылка ведёт на /browse/KEY.
 		first := planRowSel + `[data-id="` + id(w.b1.ID) + `"]`
 		if k := u.text(first + " a.tid"); k != u.get(w.b1.ID).Key || strings.HasPrefix(k, "#") {
 			u.Errorf("ключ в строке: %q", k)
@@ -85,13 +78,11 @@ func TestBrowserPlanRendersBothPanelsDOSKA49(t *testing.T) {
 		if h := u.jsStr(`document.querySelector(` + jsq(first+" a.tid") + `).getAttribute("href")`); h != "/browse/"+u.get(w.b1.ID).Key {
 			u.Errorf("ссылка: %q", h)
 		}
-		// Вкладки: идущий и запланированный; «Sprint 5» открывает его в правой панели.
 		if got := u.text(`.yt-seg`); !strings.Contains(got, "Sprint 4 · active") || !strings.Contains(got, "Sprint 5 · planned") {
 			u.Errorf("вкладки: %q", got)
 		}
 		u.nav(func() { u.click(`.yt-seg a[href*="sprint=` + id(w.next.ID) + `"]`) })
 		u.wait("Sprint 5", `document.querySelector(".sp-panel[data-plan-side=sprint] h2").textContent.includes("Sprint 5")`)
-		// Фильтр проекта: только beta.
 		u.open("/sprints/plan?project=beta")
 		if n := u.count(planRowSel); n != 1 {
 			u.Errorf("фильтр проекта: %d строк", n)
@@ -99,8 +90,6 @@ func TestBrowserPlanRendersBothPanelsDOSKA49(t *testing.T) {
 	})
 }
 
-// plan_capacity_markers: красная риска capacity и пунктирная velocity на месте; нет
-// ёмкости или закрытых спринтов — нет и риски.
 func TestBrowserPlanCapacityMarkersDOSKA49(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, true, 12)
@@ -124,8 +113,6 @@ func TestBrowserPlanCapacityMarkersDOSKA49(t *testing.T) {
 	})
 }
 
-// plan_mobile_no_hscroll: на 390 и на 1440 страница не едет вбок, панели друг под
-// другом.
 func TestBrowserPlanMobileNoHScrollDOSKA49(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, true, 12)
@@ -146,8 +133,6 @@ func TestBrowserPlanMobileNoHScrollDOSKA49(t *testing.T) {
 	})
 }
 
-// форма создания по умолчанию кладёт в Backlog даже при идущем спринте;
-// тост называет задачу и место со ссылкой «Open», новая строка подсвечена.
 func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, false, 10)
@@ -186,7 +171,6 @@ func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
 				u.wait("новая строка подсвечена", `!!document.querySelector('li.row.just-created[data-id="`+id(tk.ID)+`"]')`)
 			}
 		}
-		// Явный выбор спринта работает, тост называет его.
 		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог открыт", `document.querySelector("#dlg-issue").open`)
 		f := `#dlg-issue `
 		u.fill(f+"input[name=title]", "Straight into the sprint")

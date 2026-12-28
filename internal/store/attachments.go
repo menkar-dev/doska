@@ -17,20 +17,17 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Содержимое вложений: файлы лежат в каталоге под именем — SHA-256 содержимого, в базе — строка с
-// метаданными. Файл пишется до записи в базу (tmp + rename): упавшая транзакция оставляет
-// только сироту для gc, строки без файла не бывает.
+// Файл пишется до записи в базу (tmp + rename): упавшая транзакция оставляет только сироту для gc,
+// строки без файла не бывает.
 
-// Files — хранилище содержимого.
 type Files struct {
 	Dir string
-	Max int64 // байт на файл
+	Max int64
 	// Total — предел на все вложения вместе (разные файлы), байт; 0 — без предела.
 	Total int64
 	// Keep — сколько хранить файл, на который больше нет строк: не меньше
 	// срока резервных копий, иначе восстановленная база не нашла бы файлов.
-	Keep time.Duration
-	// Oldest — время самого старого суточного снимка базы (Backups.Oldest).
+	Keep   time.Duration
 	Oldest func() time.Time
 	// pub — публикация файла: от появления под именем содержимого до коммита строки. Откат и
 	// уборка ждут её, иначе удалили бы файл, на который ссылается параллельная загрузка.
@@ -45,7 +42,6 @@ func NewFiles(dir string, max int64, keep time.Duration) (*Files, error) {
 	return &Files{Dir: dir, Max: max, Keep: keep}, nil
 }
 
-// staged — загруженное содержимое во временном файле, ещё не под своим именем.
 type staged struct {
 	tmp  string
 	sum  string
@@ -53,8 +49,7 @@ type staged struct {
 	head []byte
 }
 
-// put пишет содержимое во временный файл каталога и считает хэш и размер; начало остаётся для определения
-// типа. Читает не больше Max+1 байт: годится ли размер — решает internal/issue.
+// Читает не больше Max+1 байт: годится ли размер, решает internal/issue.
 func (f *Files) put(r io.Reader) (st *staged, err error) {
 	tmp, err := os.CreateTemp(f.Dir, ".upload-*")
 	if err != nil {
@@ -113,10 +108,8 @@ func (f *Files) publish(st *staged) (created bool, err error) {
 	return true, nil
 }
 
-// HumanSize — размер для сообщений.
 func HumanSize(n int64) string { return issue.HumanSize(n) }
 
-// Open — содержимое вложения.
 func (f *Files) Open(a *issue.Attachment) (*os.File, error) {
 	if len(a.SHA256) != 64 || strings.Trim(a.SHA256, "0123456789abcdef") != "" {
 		return nil, fmt.Errorf("corrupted hash of attachment #%d", a.ID)
@@ -146,7 +139,6 @@ func (f *Files) keptNote(ctx context.Context, q Querier) string {
 	return fmt.Sprintf("; another %s in %d files of deleted attachments await snapshot rotation", HumanSize(total), n)
 }
 
-// AttachPerTask — сколько вложений может быть у задачи.
 const AttachPerTask = issue.AttachPerTask
 
 // contentName — имя файла содержимого: SHA-256 в hex. Уборка трогает только
@@ -167,9 +159,7 @@ func (f *Files) keep() time.Duration {
 	return k
 }
 
-// GCFiles удаляет файлы без строк старше keep() (от последнего изменения или удаления
-// вложения): база, восстановленная из старого снимка, не сотрёт файлы моложе срока.
-// Недописанные загрузки (.upload-*) уходят через grace.
+// База, восстановленная из старого снимка, не должна остаться без файлов моложе keep().
 func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	if s.Files == nil {
 		return 0, nil
@@ -302,7 +292,6 @@ func copyFile(src, dst string) error {
 	return out.Close()
 }
 
-// attachFiles — порт каталога файлов для сценариев вложений.
 type attachFiles struct{ s *Store }
 
 var _ issue.AttachFiles = attachFiles{}

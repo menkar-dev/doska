@@ -12,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// fakePorts — записи эффектов в памяти: правила блокеров и упоминаний идут без базы.
 type fakePorts struct {
 	log       []string
 	deps      []Dependent

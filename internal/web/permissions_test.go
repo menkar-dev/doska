@@ -9,8 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// REST ролей, групп, схем и участников проекта: администратор в интерфейсе — да, токен — нет, участник с
-// administer распоряжается участниками своего проекта. Имена и пароли выдуманные.
+// Имена и пароли выдуманные.
 func TestPermissionsREST(t *testing.T) {
 	srv, _ := usersServer(t, "infra", "docs")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -40,14 +39,12 @@ func TestPermissionsREST(t *testing.T) {
 	}
 	admin.want(t, "DELETE", fmt.Sprintf("/api/v1/permission-schemes/%d", sc.ID), nil, 409)
 
-	// Токеном права не раздаются.
 	for _, r := range [][2]string{{"GET", "/api/v1/roles"}, {"POST", "/api/v1/groups"}, {"PUT", "/api/v1/projects/infra/access/members"}} {
 		if code, _ := asAgent(t, srv, r[0], r[1], map[string]any{"key": "x", "name": "x"}); code != 403 {
 			t.Errorf("%s %s по токену: %d", r[0], r[1], code)
 		}
 	}
 
-	// Участник с administer в infra: участники infra — да, docs и роли — нет.
 	mi := mustLogin(t, srv, "mia", "mia-password-1")
 	mi.want(t, "GET", "/api/v1/projects/infra/access", nil, 200)
 	mi.want(t, "PUT", "/api/v1/projects/infra/access/members", map[string]any{"subject_kind": "user", "subject": fmt.Sprint(mia.ID), "role": "viewer"}, 200)

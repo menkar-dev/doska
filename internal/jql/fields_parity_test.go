@@ -12,8 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// TestFieldsParityDump — сверка «до и после» переноса на копии живой базы. Строки:
-// запрос | число строк | хэш номеров | ошибка.
+// запрос | число строк | хэш номеров | ошибка
 func TestFieldsParityDump(t *testing.T) {
 	db, out := os.Getenv("FIELDS_PARITY_DB"), os.Getenv("FIELDS_PARITY_OUT")
 	if db == "" || out == "" {
@@ -35,7 +34,6 @@ func TestFieldsParityDump(t *testing.T) {
 	for _, f := range fs {
 		qs = append(qs, f.JQL)
 	}
-	// По каждому имени поля и классу операторов.
 	enum := map[string][]string{
 		"project": {"infra", "taskboard"}, "status": {"todo", "done", "in_progress"}, "category": {"active", "done"},
 		"statuscategory": {"waiting"}, "type": {"bug", "task"}, "issuetype": {"story"}, "label": {"ui", "api"}, "labels": {"ui"},
@@ -72,7 +70,7 @@ func TestFieldsParityDump(t *testing.T) {
 		"estimate", "points", "type", "assignee", "project", "title", "summary", "resolved"} {
 		qs = append(qs, "project = taskboard ORDER BY "+o, "project = taskboard ORDER BY "+o+" DESC", "ORDER BY "+o+" DESC, key")
 	}
-	// Ошибки: тексты со сгенерированными перечнями полей.
+	// тексты со сгенерированными перечнями полей
 	qs = append(qs, "nosuch = 1", "= 1", "project = ", "ORDER BY nosuch", "project = x ORDER BY", "is: nosuch", "rank = 1", "status > 1",
 		"project = taskboard ORDER BY label", "project = nosuchproject")
 

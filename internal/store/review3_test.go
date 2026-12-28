@@ -12,8 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Префикс из истории ключей не достаётся другому проекту: иначе прежний
-// ключ находил бы чужую задачу.
+// Иначе прежний ключ находил бы чужую задачу.
 func TestPrefixHistoryNotReused(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -24,7 +23,6 @@ func TestPrefixHistoryNotReused(t *testing.T) {
 	if _, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: Ptr("ALF"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	// Явно — отказ; выведенный — следующий свободный.
 	_, err := s.CreateProject(ctx, ProjectInput{Key: "beta", Prefix: Ptr("alp"), Author: "test"})
 	if !errors.Is(err, i18n.ErrConflict) || !strings.Contains(err.Error(), "was used before") {
 		t.Fatalf("префикс из истории: %v", err)
@@ -50,7 +48,6 @@ func TestPrefixHistoryNotReused(t *testing.T) {
 	if _, err := s.Resolve(ctx, "ALF-0"); err == nil {
 		t.Fatal("ключ с номером 0")
 	}
-	// Свой текущий префикс проект сохраняет; пустой — отказ; в архиве — без смены.
 	if _, err := s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: Ptr("alf"), Name: Ptr("Альфа"), Author: "test"}); err != nil {
 		t.Fatalf("тот же префикс: %v", err)
 	}
@@ -65,8 +62,6 @@ func TestPrefixHistoryNotReused(t *testing.T) {
 	}
 }
 
-// Остаток в минутах: три списания по 20 минут против часа — ровно ноль, и
-// удаление возвращает ровно списанное.
 func TestRemainingInMinutes(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -83,7 +78,6 @@ func TestRemainingInMinutes(t *testing.T) {
 	if tk, _ := s.Get(ctx, id); *tk.RemainingMin != 20 {
 		t.Fatalf("после удаления: %d", *tk.RemainingMin)
 	}
-	// Тридцать списаний по 1/3 ч — без дрейфа округления.
 	id2 := Mk(t, s, "десять", func(n *NewTask) { n.Project = "infra"; n.Hours = PtrF(10) })
 	for i := 0; i < 30; i++ {
 		Must(t, ErrOnly(s.LogWork(ctx, id2, LogWorkInput{Hours: 1.0 / 3, Author: "claude-test"})))
@@ -91,7 +85,6 @@ func TestRemainingInMinutes(t *testing.T) {
 	if tk, _ := s.Get(ctx, id2); *tk.RemainingMin != 0 || tk.SpentMin != 600 {
 		t.Fatalf("30×20м: остаток %d, потрачено %d", *tk.RemainingMin, tk.SpentMin)
 	}
-	// Меньше минуты — отказ.
 	for _, h := range []float64{0.001, 0.008} {
 		if _, err := s.LogWork(ctx, id2, LogWorkInput{Hours: h, Author: "claude-test"}); err == nil {
 			t.Errorf("часы %v приняты", h)
@@ -102,7 +95,6 @@ func TestRemainingInMinutes(t *testing.T) {
 	}
 }
 
-// Параллельные создания в одном проекте — разные номера, ключи без дыр.
 func TestParallelCreatesGetDistinctKeys(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -142,8 +134,6 @@ func TestParallelCreatesGetDistinctKeys(t *testing.T) {
 	}
 }
 
-// Миграция №9: остаток в часах → минуты с округлением, прежним записям
-// журнала дельта — их минуты; перед миграцией — снимок.
 func TestMigrationV8RemainingToMinutes(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
@@ -208,18 +198,15 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 		return sp.Tasks, sp.Points, sp.DonePoints, ids
 	}
 	n0, p0, d0, ids0 := report()
-	// Состав и объём — на момент завершения, вместе с хвостом: 3+2+8.
 	if n0 != 3 || p0 != 13 || d0 != 5 || len(ids0) != 3 {
 		t.Fatalf("отчёт при завершении: %d задач, %d/%d SP, %v", n0, d0, p0, ids0)
 	}
-	// Сделанную вручную не вынуть и SP не поменять.
 	for name, p := range map[string]Patch{"в бэклог": {Sprint: Ptr("")}, "в С2": {Sprint: Ptr("С2")}, "SP": {Points: PtrInt(1)}} {
 		p.Author = "test"
 		if _, err := s.Update(ctx, a, p); err == nil {
 			t.Errorf("сделанная, %s: принято", name)
 		}
 	}
-	// Переоткрыли — вынута с событием, планируется, SP меняются.
 	SetStatus(t, s, a, "in_progress")
 	tk, _ := s.Get(ctx, a)
 	if tk.SprintID != nil || !LogHas(t, s, a, "Sprint: removed from the closed sprint «С1» (reopened)") {
@@ -228,11 +215,9 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 	if _, err := s.Update(ctx, a, Patch{Sprint: Ptr("С2"), Points: PtrInt(5), Author: "test"}); err != nil {
 		t.Fatalf("переоткрытую не спланировать: %v", err)
 	}
-	// Переоткрыть и сразу в спринт — одной правкой.
 	if tk, err := s.Update(ctx, b, Patch{Status: Ptr("todo"), Sprint: Ptr(Itoa(c2.ID)), Author: "test"}); err != nil || tk.SprintName != "С2" {
 		t.Fatalf("переоткрыть сразу в С2: %v %+v", err, tk)
 	}
-	// Отчёт закрытого спринта не изменился; задачи видны в его составе.
 	if n, p, d, ids := report(); n != n0 || p != p0 || d != d0 || len(ids) != 3 || ids[0] != a || ids[1] != b || ids[2] != tail {
 		t.Fatalf("отчёт поплыл: %d задач, %d/%d SP, %v", n, d, p, ids)
 	}
@@ -242,7 +227,6 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 	if tk, _ := s.Get(ctx, tail); tk.SprintID != nil {
 		t.Fatalf("хвост: %+v", tk)
 	}
-	// Burndown закрытого — тоже заморожен.
 	before, _ := s.Burndown(ctx, c1.ID)
 	SetStatus(t, s, a, "done")
 	after, _ := s.Burndown(ctx, c1.ID)
@@ -251,7 +235,6 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 	}
 }
 
-// Миграция №10: уже закрытые спринты замораживаются, незакрытые задачи в них вынимаются.
 func TestMigrationV9FreezesClosedSprints(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
@@ -285,8 +268,6 @@ func TestMigrationV9FreezesClosedSprints(t *testing.T) {
 	}
 }
 
-// Переезд статусов при смене процесса тоже вынимает переоткрытую задачу из
-// закрытого спринта — с тем же событием.
 func TestWorkflowSwitchReopenDetachesFromClosedSprint(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -303,7 +284,7 @@ func TestWorkflowSwitchReopenDetachesFromClosedSprint(t *testing.T) {
 	for _, m := range plan.Moves {
 		mapping[m.From] = m.To
 	}
-	mapping["done"] = "doing" // сделанная переоткрывается переездом
+	mapping["done"] = "doing"
 	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: wf.ID, Mapping: mapping, Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
@@ -320,8 +301,6 @@ func TestWorkflowSwitchReopenDetachesFromClosedSprint(t *testing.T) {
 	}
 }
 
-// Запись владельца по токену не удалить даже «своим» именем; восстановление
-// остатка ограничено потолком.
 func TestWorklogOwnerEntryAndRestoreClamp(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -337,7 +316,6 @@ func TestWorklogOwnerEntryAndRestoreClamp(t *testing.T) {
 	}
 }
 
-// Проект может вернуть свой прежний префикс, если все прежние ключи с ним — его задачи.
 func TestProjectReturnsToOwnPrefix(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -351,7 +329,6 @@ func TestProjectReturnsToOwnPrefix(t *testing.T) {
 	if id, _ := s.Resolve(ctx, "ALF-1"); id != a {
 		t.Fatal("ALF-1 потерялся")
 	}
-	// Задача ушла в другой проект — её прежний ключ ALP-2 чужой, возврат после смены запрещён.
 	b := Mk(t, s, "b", func(n *NewTask) { n.Project = "alpha" })
 	Must(t, ErrOnly(s.Update(ctx, b, Patch{Project: Ptr("beta"), Author: "test"})))
 	Must(t, ErrOnly(s.UpdateProject(ctx, "alpha", ProjectInput{Prefix: Ptr("ALQ"), Author: "test"})))
@@ -363,8 +340,6 @@ func TestProjectReturnsToOwnPrefix(t *testing.T) {
 	}
 }
 
-// Миграция №11: оценки за потолком и бесконечные сняты с событием; задачам,
-// вынутым миграцией №10, дописано событие.
 func TestMigration11HoursAndDetachEvents(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()

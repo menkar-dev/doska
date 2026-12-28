@@ -35,7 +35,6 @@ func refused(t *testing.T, out []byte, parts ...string) seenReply {
 	return r
 }
 
-// Двое открыли группу; первый отозвал доступ — второе сохранение его не возвращает.
 func TestGroupSeenDOSKA271(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -63,18 +62,16 @@ func TestGroupSeenDOSKA271(t *testing.T) {
 	if got := members(); !slices.Equal(got, []int64{id["mia"]}) {
 		t.Fatalf("отозванный доступ вернулся: %v", got)
 	}
-	// Состав сверяется как набор; изменённое другое поле не мешает.
+	// изменённое другое поле не мешает
 	admin.want(t, "PATCH", url, map[string]any{"name": "Ops team"}, 200)
 	second["if_seen"] = map[string]any{"members": []int64{id["mia"], id["mia"]}}
 	admin.want(t, "PATCH", url, second, 200)
 	refused(t, admin.want(t, "PATCH", url, map[string]any{"name": "X", "if_seen": map[string]any{"name": "Ops"}}, 409), "Ops team")
-	// Без if_seen — как прежде.
 	admin.want(t, "PATCH", url, map[string]any{"members": both}, 200)
 	if got := members(); !slices.Equal(got, both) {
 		t.Fatalf("старый клиент: %v", got)
 	}
 
-	// Одновременные сохранения с одним if_seen: проходит ровно одно.
 	codes := make([]int, 2)
 	var wg sync.WaitGroup
 	for i, n := range []string{"mia", "noa"} {
@@ -144,7 +141,6 @@ func TestWorkflowSeenDOSKA271(t *testing.T) {
 	}
 	orig := read()
 
-	// Первый: переименовал ключ, удалил и завёл статус, снял переход, назначил «ждёт владельца».
 	one := orig
 	one.Statuses = slices.Clone(orig.Statuses)
 	one.Statuses[1].Key = "doing"
@@ -170,14 +166,13 @@ func TestWorkflowSeenDOSKA271(t *testing.T) {
 	if got := read(); got.Name != "Flow" || len(got.Transitions) != 2 {
 		t.Fatalf("чужая правка затёрта: %+v", got)
 	}
-	// Осознанное повторение — относительно нынешнего; удалённый статус заводится заново.
+	// осознанное повторение — относительно нынешнего
 	mine.Statuses = slices.Clone(orig.Statuses)
 	mine.Statuses[3].ID = 0
 	admin.want(t, "PUT", url, body(mine, &now), 200)
 	if got := read(); got.Name != "Flow 2" || got.Statuses[1].Key != "work" || got.Statuses[3].Key != "old" {
 		t.Fatalf("после повторного сохранения: %+v", got)
 	}
-	// Без if_seen — как прежде.
 	w := read()
 	w.Transitions = nil
 	b := body(w, nil)

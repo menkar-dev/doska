@@ -8,10 +8,9 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// WorkflowService — сценарии процессов над портами.
 type WorkflowService struct {
-	repo  issue.WorkflowRepo // чтения вне транзакции
-	units issue.AdminRepo    // граница транзакции записей
+	repo  issue.WorkflowRepo
+	units issue.AdminRepo
 	acl   Access
 }
 
@@ -25,7 +24,7 @@ func (s *WorkflowService) visible(ctx context.Context, w *workflow.Workflow) *wo
 	return issue.OnlyVisible(w, s.acl.IsAdmin(ctx), func(k string) bool { return s.acl.CanSee(ctx, k) })
 }
 
-// workflows — модели процессов с видимыми читающему проектами (и ничьих).
+// с видимыми читающему проектами и ничьих
 func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, error) {
 	wfs, err := issue.Workflows(ctx, s.repo)
 	if err != nil {
@@ -43,12 +42,10 @@ func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, 
 	return out, nil
 }
 
-// Models — видимые процессы в порядке Views.
 func (s *WorkflowService) Models(ctx context.Context) ([]*workflow.Workflow, error) {
 	return s.workflows(ctx)
 }
 
-// Views — все процессы: по умолчанию первым, дальше по имени.
 func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 	wfs, err := s.workflows(ctx)
 	if err != nil {
@@ -61,7 +58,7 @@ func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 	return out, nil
 }
 
-// AdminViews — процессы для редактора на странице задачи: только администратору, остальным nil.
+// только администратору, остальным nil
 func (s *WorkflowService) AdminViews(ctx context.Context) []WorkflowView {
 	if !s.acl.IsAdmin(ctx) {
 		return nil
@@ -70,7 +67,7 @@ func (s *WorkflowService) AdminViews(ctx context.Context) []WorkflowView {
 	return v
 }
 
-// List — процессы без справочников (словари клиентов).
+// без справочников
 func (s *WorkflowService) List(ctx context.Context) ([]WorkflowDTO, error) {
 	wfs, err := s.workflows(ctx)
 	if err != nil {
@@ -83,7 +80,7 @@ func (s *WorkflowService) List(ctx context.Context) ([]WorkflowDTO, error) {
 	return out, nil
 }
 
-// Get — один процесс; администратору — с числом карточек в каждом статусе.
+// администратору — с числом карточек в каждом статусе
 func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, error) {
 	w, err := issue.LoadWorkflow(ctx, s.repo, id)
 	if err != nil {
@@ -106,7 +103,7 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 	return &v, nil
 }
 
-// ofProject — процесс проекта; "" — процесс задач без проекта; скрытый от читающего проект отвечает как отсутствующий.
+// "" — процесс задач без проекта; скрытый проект отвечает как отсутствующий
 func (s *WorkflowService) ofProject(ctx context.Context, project string) (*workflow.Workflow, error) {
 	if project != "" && !s.acl.CanSee(ctx, project) {
 		return nil, i18n.NotFound("err.nf.project", project)
@@ -114,7 +111,6 @@ func (s *WorkflowService) ofProject(ctx context.Context, project string) (*workf
 	return issue.WorkflowOf(ctx, s.repo, project)
 }
 
-// ForProject — процесс проекта; "" — процесс задач без проекта.
 func (s *WorkflowService) ForProject(ctx context.Context, project string) (*WorkflowView, error) {
 	w, err := s.ofProject(ctx, project)
 	if err != nil {
@@ -124,7 +120,7 @@ func (s *WorkflowService) ForProject(ctx context.Context, project string) (*Work
 	return &v, nil
 }
 
-// AllStatuses — статусы всех процессов: один ключ с одной категорией — одна запись.
+// один ключ с одной категорией — одна запись
 func (s *WorkflowService) AllStatuses(ctx context.Context) ([]StatusInfo, error) {
 	wfs, err := s.workflows(ctx)
 	if err != nil {
@@ -146,7 +142,7 @@ func (s *WorkflowService) AllStatuses(ctx context.Context) ([]StatusInfo, error)
 	return out, nil
 }
 
-// StatusNames — имена процесса проекта; "", неизвестный или скрытый проект — процесс по умолчанию.
+// "", неизвестный или скрытый проект — процесс по умолчанию
 func (s *WorkflowService) StatusNames(ctx context.Context, project, lang string) i18n.Names {
 	w, err := s.ofProject(ctx, project)
 	if err != nil && project != "" {
@@ -158,7 +154,6 @@ func (s *WorkflowService) StatusNames(ctx context.Context, project, lang string)
 	return workflow.NamesOfWorkflow(w, lang)
 }
 
-// DefaultRoles — имя процесса по умолчанию и роли его статусов.
 func (s *WorkflowService) DefaultRoles(ctx context.Context) (string, workflow.StatusRoles, error) {
 	w, err := issue.WorkflowOf(ctx, s.repo, "")
 	if err != nil {
@@ -167,8 +162,7 @@ func (s *WorkflowService) DefaultRoles(ctx context.Context) (string, workflow.St
 	return w.Name, w.Roles(), nil
 }
 
-// Model и ProjectModel — модели только страницам, в которых ещё живут правила процесса (доска, задача, планирование);
-// остальным адаптерам — DTO.
+// только для страниц, где ещё живут правила процесса; остальным — DTO
 
 func (s *WorkflowService) Model(ctx context.Context, id int64) (*workflow.Workflow, error) {
 	w, err := issue.LoadWorkflow(ctx, s.repo, id)
@@ -184,7 +178,6 @@ func (s *WorkflowService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// Create — новый процесс; наружу — перечитанный DTO.
 func (s *WorkflowService) Create(ctx context.Context, in WorkflowInputDTO) (*WorkflowView, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -201,7 +194,7 @@ func (s *WorkflowService) Create(ctx context.Context, in WorkflowInputDTO) (*Wor
 	return &v, nil
 }
 
-// Save — правка процесса целиком; план отдаётся и вместе с отказом.
+// план отдаётся и вместе с отказом
 func (s *WorkflowService) Save(ctx context.Context, id int64, in WorkflowInputDTO) (*WorkflowPlanDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -217,7 +210,6 @@ func (s *WorkflowService) Delete(ctx context.Context, id int64, author string) e
 	return issue.DeleteWorkflow(ctx, s.units, id, author)
 }
 
-// SetProject — смена процесса проекта (с предпросмотром и переездом карточек).
 func (s *WorkflowService) SetProject(ctx context.Context, key string, in ProjectWorkflowInputDTO) (*WorkflowPlanDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err

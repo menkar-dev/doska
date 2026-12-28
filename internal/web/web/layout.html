@@ -35,7 +35,7 @@
   </form>
 </header>
 <main id="main">
-{{if .OwnerNoPw}}<p class="banner yt-banner" role="alert">{{.Tr "banner.owner_pw"}}</p>{{end}}
+{{if .OwnerNoPw}}<p class="banner yt-banner" role="alert">{{.Tr "banner.owner_pw"}} <a href="/settings/users#owner-password">{{.Tr "banner.owner_pw_how"}}</a></p>{{end}}
 {{template "main" .}}
 </main>
 <footer class="foot small muted">{{with .Backup}}{{if .OK}}{{$.Tr "foot.backup_ok" ($.Stamp .At) .File}}{{else}}<span class="bad">{{$.Tr "foot.backup_fail" ($.Stamp .At) .Error}}</span>{{if .LastOK}} · {{$.Tr "foot.backup_last_ok" ($.Stamp .LastOK)}}{{end}}{{end}}{{else}}{{$.Tr "foot.backup_none"}}{{end}}</footer>
@@ -96,7 +96,7 @@
 </body>
 </html>{{end}}
 
-{{/* Красный маркер «Blocked by KEY Title»: первый открытый блокер ссылкой, остальные — «+N». Признак выводится из связей. */}}
+{{/* остальные блокеры — «+N» */}}
 {{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}">{{tr "blk.by"}} <span class="blk-key">{{$f.Handle}}</span> {{shortTitle $f.Title}}</a>{{if gt (len .) 1}}<span class="blk-more" title="{{trn "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
 {{define "blocker-mark"}}{{if .BlockerRefs}}<div class="blockers">{{template "blk" .}}</div>{{end}}{{end}}
 
@@ -106,7 +106,7 @@
 {{if .Points}}<span class="sp" title="{{tr "badge.points"}}">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "badge.no_estimate_hint"}}">{{tr "badge.no_estimate"}}</span>{{end}}
 {{end}}
 
-{{/* Значки DoR n/m и DoD n/m: только у списков, включённых в проекте задачи (Fields без выключенных). */}}
+{{/* только у включённых в проекте списков */}}
 {{define "cl-badges"}}{{with index .Fields "cf_dor"}}{{if .Progress.Total}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dor" title="{{tr "cl.badge_dor"}}">DoR {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}{{with index .Fields "cf_dod"}}{{if .Progress.Total}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dod" title="{{tr "cl.badge_dod"}}">DoD {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}{{end}}
 
 {{define "meta"}}
@@ -129,10 +129,9 @@
 {{end}}
 
 
-{{/* Иконка типа задачи: инлайновый SVG, без файлов и шрифтов. */}}
 {{define "type-icon"}}<span class="ti ti-{{.}}" style="--ti:{{typeColor .}}" title="{{typeLabel .}}" aria-label="{{typeLabel .}}">{{typeIcon .}}</span>{{end}}
 
-{{/* Ссылка на задачу: иконка типа и ключ (или #номер). Принимает Task или Ref. */}}
+{{/* принимает Task или Ref */}}
 {{define "tid"}}{{template "type-icon" .Type}}<a class="tid" href="{{taskURL .}}" title="{{.Title}}">{{.Handle}}</a>{{end}}
 
 {{define "group-switch"}}<div class="grp-tools" data-group-current="{{.Mode}}"{{if .Collapsed}} data-group-default="collapsed"{{end}}>
@@ -186,8 +185,7 @@
     </select>
 {{end}}
 
-{{/* bulk-field-inputs — поля панели «Fields» пакетной правки; список и вид берутся из реестра полей
-     (fields.go, bulkParam), здесь и в app.js перечня имён нет. */}}
+{{/* список и вид — из реестра полей (fields.go, bulkParam): в app.js перечня имён нет */}}
 {{define "bulk-field-inputs"}}{{range bulkPanel}}{{if .Select}}<select name="{{.Name}}" aria-label="{{tr .Aria}}" data-what="{{.What}}"><option value="">{{tr .Ph}}</option>{{range .Select}}<option>{{.}}</option>{{end}}</select>
       {{else}}<input name="{{.Name}}" size="{{.Size}}"{{if .List}} list="{{.List}}"{{end}} placeholder="{{tr .Ph}}" aria-label="{{tr .Aria}}"{{if .Hint}} title="{{tr .Hint}}"{{end}}{{if .What}} data-what="{{.What}}"{{end}}{{if .Sign}} data-list="{{.Sign}}"{{end}}{{if .Clear}} data-clear{{end}}>
       {{end}}{{end}}{{end}}
@@ -211,8 +209,7 @@
   </details>
 </div>{{end}}
 
-{{/* list-bar — панель выбора списка задач: тот же компонент .yt-selbar, что у доски,
-     с теми же действиями пакетной правки, что у бэклога (app.js, data-bulk-*). */}}
+{{/* тот же .yt-selbar, что у доски, действия — как у бэклога (app.js, data-bulk-*) */}}
 {{define "list-bar"}}<div class="yt-selbar" data-bulk role="status" hidden>
   <b data-bulk-count></b>
   <button type="button" class="yt-btn" data-bulk-assign title="{{tr "bulk.assign_me_hint"}}">{{tr "bulk.assign_me"}}</button>
@@ -234,16 +231,14 @@
   <button type="button" class="yt-btn" data-bulk-clear>{{tr "bulk.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>{{end}}
 
-{{/* sprint-pick — «→ Sprint N» одним щелчком (идущий, без него — ближайший запланированный) и
-     «Add to sprint…» с поиском. Нет открытых спринтов — нет и кнопок. Сделанную из идущего или
-     закрытого спринта не вынуть. */}}
+{{/* без идущего — ближайший запланированный; сделанную из идущего или закрытого спринта не вынуть */}}
 {{define "sprint-create-fields"}}<label class="f-name"><span class="f-l">{{tr "spr.name_l"}}</span><input name="name" maxlength="60" required value="{{.Name}}" placeholder="{{tr "spr.new_ph"}}" aria-label="{{tr "spr.new_aria"}}" size="30"></label>
   <label class="f-goal"><span class="f-l">{{tr "spr.goal_l"}}</span><textarea name="goal" rows="3" placeholder="{{tr "spr.new_goal_ph"}}" aria-label="{{tr "spr.new_goal_aria"}}" cols="30"></textarea></label>
   <label class="f-start"><span class="f-l">{{tr "spr.start"}}</span><input type="date" name="start_date"></label>
   <label class="f-end"><span class="f-l">{{tr "spr.end"}}</span><input type="date" name="end_date"></label>
   <label class="f-cap"><span class="f-l">{{tr "spr.capacity_l"}}</span><input name="capacity" inputmode="numeric" size="4"></label>{{end}}
 
-{{/* issue-create-fields — единственная форма новой задачи, открывается отовсюду (newIssue в app.js); ключи ic.* */}}
+{{/* единственная форма новой задачи; ключи ic.* */}}
 {{define "issue-create-fields"}}<label class="f-name"><span class="f-l">{{tr "ic.summary"}}</span><input name="title" required maxlength="200" autocomplete="off"></label>
   <label class="f-wide"><span class="f-l">{{tr "ic.description"}}</span><textarea name="description" rows="10"></textarea></label>
   {{$cur := .Query.Get "project"}}<label class="f-project"><span class="f-l">{{tr "f.project"}}</span><select name="project">{{if can "create" ""}}<option value=""{{if can "transition" ""}} data-moves{{end}}>{{tr "ic.no_project"}}</option>{{end}}{{range .Projects}}{{if and (not .Archived) (can "create" .Key)}}<option value="{{.Key}}"{{if can "transition" .Key}} data-moves{{end}} {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
@@ -277,7 +272,7 @@
 
 {{define "project-options"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}{{end}}
 
-{{/* Разбор запроса не удался: то же сообщение, что всплывает у поля, ссылками — работает без скриптов. */}}
+{{/* ссылками — работает без скриптов */}}
 {{define "jql-problem"}}<div class="jql-problem" data-jql-problem="{{.Param}}" role="alert">
   <p id="jql-problem-{{.Param}}">{{if .Pos}}{{tr "jqlp.at" .Pos .Message}}{{else}}{{.Message}}{{end}}</p>
   {{if .Pos}}<code class="jql-ctx">{{.Before}}<mark>{{.Mark}}</mark>{{.After}}</code>{{else}}<code class="jql-ctx">{{.Query}}</code>{{end}}

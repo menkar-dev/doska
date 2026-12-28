@@ -71,7 +71,6 @@ func ruleOps(to string) []ruleOp {
 			if err != nil {
 				return nil, err
 			}
-			// Пробный прогон ничего не пишет, но предупреждения показывает.
 			return warnedIDs(res.Warnings), nil
 		}},
 	}
@@ -91,8 +90,7 @@ func planOp(t *testing.T, st *store.Store) ruleOp {
 	}}
 }
 
-// Матрица: список × режим × путь (одиночный, Bulk, BulkEdit, ApplyCommand, пробный прогон, Plan).
-// bad — задача без отметок, good — с обязательным пунктом (необязательный не отмечен: он не считается).
+// bad — без отметок, good — с обязательным пунктом (необязательный не считается).
 func TestTransitionRulesMatrix(t *testing.T) {
 	cases := []struct {
 		field, label, from, to string
@@ -104,7 +102,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 		for _, mode := range []string{"none", "warn", "block"} {
 			ops := ruleOps(c.to)
 			if c.field == store.FieldDoR {
-				ops = append(ops, ruleOp{name: "plan"}) // подменяется в подтесте: спринт нужен свой
+				ops = append(ops, ruleOp{name: "plan"}) // спринт нужен свой
 			}
 			for i := range ops {
 				op := ops[i]
@@ -159,7 +157,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 						unchanged()
 						return
 					}
-					// warn без ack: 409, ничего не меняется (и у «чистой» задачи тоже).
+					// и у «чистой» задачи тоже
 					if !errors.Is(err, i18n.ErrConflict) || !strings.Contains(err.Error(), "Tests green") || !strings.Contains(err.Error(), "ack_warnings") {
 						t.Fatalf("warn без ack: %v", err)
 					}
@@ -192,8 +190,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 	}
 }
 
-// seedChecklistJQL: в infra включён только DoD (режим none, чтобы сидеть без проверок), в web списков нет.
-// x — обязательный пункт отмечен, y — ничего, z — отмечен только необязательный, v — список пуст.
+// в infra DoD в режиме none, чтобы сидеть без проверок
 func seedChecklistJQL(t *testing.T, s *store.Store) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()

@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// DOSKA-132: общий ключ статуса в двух процессах — подсказка показывает подпись только первого.
 func TestDoska132SharedStatusKeyLabels(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -30,12 +29,10 @@ func TestDoska132SharedStatusKeyLabels(t *testing.T) {
 	mk("Процесс А", "Alpha Work", "pa")
 	mk("Процесс Б", "Beta Work", "pb")
 
-	// С project в запросе подпись берётся из процесса проекта — работает.
 	r := sg(t, s, "project = pb AND status = |")
 	if find(r, "Beta Work") == nil || find(r, "Alpha Work") != nil {
 		t.Errorf("со scope project=pb: %v", texts(r))
 	}
-	// Без project: ключ один, подписей две — должны быть видны обе (или хотя бы обе находимы по вводу).
 	r = sg(t, s, "status = |")
 	var got []string
 	for _, x := range texts(r) {

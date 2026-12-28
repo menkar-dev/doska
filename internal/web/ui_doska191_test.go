@@ -38,7 +38,6 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		u.login()
 		u.js(`document.cookie = "tb_lang=ru; path=/"`, nil)
 
-		// Список: блок закрытых, поиск по задаче раскрывает находку.
 		u.open("/sprints")
 		u.click("details.closed-sprints > summary")
 		u.fill(`.closed-search input[name=cq]`, "КИРИЛЛИЦУ")
@@ -54,7 +53,6 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		u.nav(func() { u.key("Enter") })
 		u.wait("пусто", `document.querySelector("details.closed-sprints").textContent.includes("Ничего не найдено")`)
 
-		// Страница спринта: переход по названию, группы, состав.
 		u.open("/sprints")
 		u.click("details.closed-sprints > summary")
 		u.nav(func() { u.click(fmt.Sprintf(`a[href="/sprints/%d"]`, sp.ID)) })
@@ -69,7 +67,6 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 			t.Error("у хвоста нет «где сейчас»")
 		}
 
-		// Отбор живёт в адресе, «Назад» возвращает прежнее.
 		u.fill(`.hist-bar input[name=iq]`, "экспорт")
 		u.nav(func() { u.key("Enter") })
 		u.wait("отбор", `document.querySelectorAll("li.srow").length === 1`)
@@ -79,7 +76,6 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		u.nav(func() { u.js(`history.back()`, nil) })
 		u.wait("все строки", `document.querySelectorAll("li.srow").length === 4`)
 
-		// «Раньше / Позже» несут отбор целиком: после шага адрес и список те же.
 		u.open(fmt.Sprintf("/sprints/%d?type=bug&assignee=none", cont.ID))
 		u.nav(func() { u.click("a[rel=prev]") })
 		if u.url() != fmt.Sprintf("/sprints/%d?assignee=none&type=bug", sp.ID) {
@@ -87,11 +83,10 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		}
 		u.wait("отобранное", `document.querySelectorAll("details[data-hist=done] li.srow").length === 1`)
 
-		// Фильтр проекта и сброс.
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.setValue(`select[name=project]`, "beta")
 		u.wait("проект", `document.querySelectorAll("li.srow").length === 1`)
-		// После «Назад» фильтр показывает то же, что адрес и список. Выбор с клавиатуры: скриптовый браузер не запоминает.
+		// скриптовый браузер выбор мышью не запоминает
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.js(`document.querySelector(".hist-bar select[name=project]").focus()`, nil)
 		u.nav(func() { u.key("ArrowDown") })
@@ -107,7 +102,6 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		u.nav(func() { u.click(".hist-bar .filters a.backlog-link") })
 		u.wait("сброшено", `document.querySelectorAll("li.srow").length === 4`)
 
-		// Клавиатура: поле поиска достижимо Tab-ом и берёт фокус.
 		u.js(`document.querySelector(".hist-nav select").focus()`, nil)
 		for i := 0; i < 4 && !u.jsBool(`document.activeElement.matches(".hist-bar input[name=iq]")`); i++ {
 			u.key("Tab")
@@ -116,7 +110,6 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 			t.Errorf("Tab не привёл в поиск: %s", u.jsStr(`document.activeElement.outerHTML.slice(0, 80)`))
 		}
 
-		// 390 px: ни список, ни страница не шире экрана.
 		u.viewport(390, 800)
 		for _, path := range []string{"/sprints?cq=%D0%BA%D0%B8%D1%80%D0%B8%D0%BB%D0%BB%D0%B8%D1%86%D1%83", fmt.Sprintf("/sprints/%d", sp.ID)} {
 			u.open(path)
@@ -128,7 +121,7 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 	})
 }
 
-// Снимки списка и страницы спринта: ru, светлая и тёмная, 1100 и 390. Только с DOSKA191_SHOTS=каталог.
+// DOSKA191_SHOTS=каталог
 func TestBrowserClosedSprintsShotsDOSKA191(t *testing.T) {
 	dir := os.Getenv("DOSKA191_SHOTS")
 	if dir == "" {

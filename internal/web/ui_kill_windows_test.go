@@ -2,9 +2,7 @@
 
 package web
 
-// Chrome живёт в job object с KILL_ON_JOB_CLOSE: если тест упадёт по
-// таймауту или его прервут, ОС закроет описатель вместе с процессом теста и
-// добьёт Chrome со всеми дочерними процессами. Только syscall — без x/sys.
+// job object с KILL_ON_JOB_CLOSE: при таймауте или прерывании теста ОС добьёт Chrome с потомками. Только syscall, без x/sys.
 
 import (
 	"io"
@@ -75,8 +73,7 @@ func guardProcess(cmd *exec.Cmd) io.Closer {
 		return nil
 	}
 	defer syscall.CloseHandle(ph)
-	// Дочерние процессы Chrome (рендереры, GPU) наследуют job, если родитель
-	// успел попасть в него до их запуска; опоздавших добьёт Browser.close.
+	// опоздавших потомков добьёт Browser.close
 	if r, _, _ := procAssignProcessToJobObject.Call(job, uintptr(ph)); r == 0 {
 		syscall.CloseHandle(syscall.Handle(job))
 		return nil

@@ -11,8 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Чужой фильтр участнику виден только со значениями, за которыми не может стоять невидимое; занятое скрытым
-// фильтром имя отвечает одинаково, без имени, номера и автора.
+// Занятое скрытым фильтром имя отвечает одинаково, без имени, номера и автора.
 
 func filterNames(t *testing.T, b []byte) []string {
 	t.Helper()
@@ -39,7 +38,6 @@ func filterID(t *testing.T, s *sess, name string) int64 {
 
 func TestForeignFilterWithUncheckableValuesIsHidden(t *testing.T) {
 	w := zqSeed(t, true)
-	// метка и спринт, за которыми только задачи чужого проекта
 	for _, c := range [][2]string{
 		{"/api/v1/labels", `{"key":"zq-label"}`},
 		{"/api/v1/sprints", `{"name":"zq-sprint"}`}, {"/api/v1/sprints", `{"name":"Later"}`},
@@ -49,8 +47,7 @@ func TestForeignFilterWithUncheckableValuesIsHidden(t *testing.T) {
 			t.Fatalf("%s %s: %d %s", c[0], c[1], code, b)
 		}
 	}
-	// имена меток и спринтов общие и отдаются участнику списками: фильтр с ними ничего не добавляет.
-	// Сузят списки — сузить и проверку чужих фильтров.
+	// имена меток и спринтов общие: сузят списки — сузить и проверку чужих фильтров
 	for path, name := range map[string]string{"/api/v1/labels": `"zq-label"`, "/api/v1/sprints": `"zq-sprint"`} {
 		if b := w.member.want(t, "GET", path, nil, 200); !strings.Contains(string(b), name) {
 			t.Errorf("%s участнику без %s: %s", path, name, b)
@@ -146,7 +143,6 @@ func TestForeignFilterWithUncheckableValuesIsHidden(t *testing.T) {
 		}
 	}
 
-	// Свои фильтры автор видит с любыми значениями; другой участник их не видит.
 	for name, jql := range map[string]string{"own-ver": `fixVersion = nothing`, "own-text": `text ~ zqsecret`} {
 		w.member.want(t, "POST", "/api/v1/filters", map[string]any{"name": name, "jql": jql}, 201)
 		w.member.want(t, "GET", "/api/v1/filters/"+name, nil, 200)
@@ -195,7 +191,6 @@ func TestHiddenFilterNameConflictIsNeutral(t *testing.T) {
 	if got := w.admin.want(t, "GET", "/api/v1/filters?limit=200", nil, 200); string(got) != string(before) {
 		t.Errorf("фильтры изменились:\n%s\n%s", before, got)
 	}
-	// видимый чужой: конфликт называет имя и номер, правка — автора
 	code, b := w.member.do(t, "POST", "/api/v1/filters", map[string]any{"name": "Shown", "jql": "type = bug"})
 	if code != 409 || !strings.Contains(string(b), "shown") || !strings.Contains(string(b), "#") {
 		t.Errorf("конфликт с видимым: %d %s", code, b)
@@ -207,7 +202,7 @@ func TestHiddenFilterNameConflictIsNeutral(t *testing.T) {
 	if code, b = w.member.do(t, "DELETE", fmt.Sprintf("/api/v1/filters/%d", filterID(t, w.member, "shown")), nil); code != 403 {
 		t.Errorf("удаление видимого чужого: %d %s", code, b)
 	}
-	// скрытый: PATCH и DELETE — как несуществующий номер, по имени и по номеру в MCP тоже
+	// как несуществующий номер
 	id := filterID(t, w.admin, "secret-f")
 	for _, method := range []string{"PATCH", "DELETE"} {
 		var body any
@@ -229,7 +224,7 @@ func TestHiddenFilterNameConflictIsNeutral(t *testing.T) {
 	w.admin.want(t, "GET", "/api/v1/filters/secret-f", nil, 200)
 }
 
-// Свой фильтр, запрос которого стал невидим после потери доступа, — 404; администратор его видит и правит.
+// после потери доступа — 404; администратор видит и правит
 func TestOwnFilterAfterLostAccess(t *testing.T) {
 	w := zqSeed(t, true)
 	ctx := context.Background()

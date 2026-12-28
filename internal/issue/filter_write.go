@@ -9,11 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Сохранённые фильтры — именованные запросы JQL. Правят и удаляют: владелец в интерфейсе — любой фильтр;
-// по токену — только свой (тот же author) и никогда — фильтр владельца. Имена агентов под одним токеном
-// не проверяются: это защита от ошибки, не от умысла. Сами права сценарии не проверяют: anyAuthor приходит параметром.
+// Имена агентов под одним токеном не проверяются: защита от ошибки, не от умысла. Права сценарии не проверяют: anyAuthor приходит параметром.
 
-// FilterSubject — адресат записи журнала настроек о фильтре.
 func FilterSubject(id int64) string { return "filter:" + strconv.FormatInt(id, 10) }
 
 func CheckFilterName(v string) (string, error) {
@@ -30,7 +27,7 @@ func CheckFilterName(v string) (string, error) {
 	return v, nil
 }
 
-// checkJQL — запрос как набран (для журнала) и как он хранится (статусы номерами).
+// typed — для журнала, stored — статусы номерами.
 func checkJQL(ctx context.Context, q FilterRepo, jql string) (typed, stored string, err error) {
 	typed = strings.TrimSpace(jql)
 	if typed == "" {
@@ -42,7 +39,7 @@ func checkJQL(ctx context.Context, q FilterRepo, jql string) (typed, stored stri
 	return typed, stored, nil
 }
 
-// editedFilter — фильтр, каким он хранится; скрытый от пишущего отвечает как несуществующий.
+// Скрытый от пишущего отвечает как несуществующий.
 func editedFilter(ctx context.Context, ft FilterTx, id int64) (*SavedFilter, error) {
 	ref := strconv.FormatInt(id, 10)
 	if _, err := LoadFilter(ctx, ft.Visible(), ref); err != nil {
@@ -51,7 +48,7 @@ func editedFilter(ctx context.Context, ft FilterTx, id int64) (*SavedFilter, err
 	return LoadFilter(ctx, ft, ref)
 }
 
-// nameTaken — отказ занятого имени: видимый пишущему фильтр называется, скрытый — нет ни имени, ни номера, ни автора.
+// У скрытого фильтра в отказе нет ни имени, ни номера, ни автора.
 func nameTaken(ctx context.Context, ft FilterTx, taken *SavedFilter) error {
 	_, found, err := ft.Visible().FilterByName(ctx, taken.Name)
 	switch {
@@ -63,7 +60,6 @@ func nameTaken(ctx context.Context, ft FilterTx, taken *SavedFilter) error {
 	return i18n.Conflict("err.filter.name_taken")
 }
 
-// FilterWritable — может ли author (по токену, если !anyAuthor) править фильтр f.
 func FilterWritable(f *SavedFilter, author string, anyAuthor bool) error {
 	if anyAuthor {
 		return nil
@@ -77,7 +73,6 @@ func FilterWritable(f *SavedFilter, author string, anyAuthor bool) error {
 	return nil
 }
 
-// CreateFilter сохраняет запрос под именем; номер фильтра перечитывает вызывающий.
 func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, error) {
 	if in.Name == nil || in.JQL == nil {
 		return 0, i18n.Invalid("err.filter.need_name_jql")
@@ -108,7 +103,6 @@ func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, erro
 	return id, err
 }
 
-// UpdateFilter правит имя и запрос; anyAuthor — вправе ли правящий трогать чужой фильтр.
 func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, anyAuthor bool) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FilterTx()
@@ -157,7 +151,6 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 	})
 }
 
-// DeleteFilter удаляет фильтр.
 func DeleteFilter(ctx context.Context, r AdminRepo, id int64, author string, anyAuthor bool) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FilterTx()

@@ -9,14 +9,11 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// effectPorts — записи журнала и чтения блокеров для обработчиков эффектов (issue.Effects): какие записи
-// писать и кого уведомлять, решает internal/issue, здесь они только ложатся в базу той же транзакцией.
 type effectPorts struct {
 	s  *Store
 	tx *sql.Tx
 }
 
-// effects — обработчики эффектов над транзакцией tx.
 func (s *Store) effects(tx *sql.Tx) *issue.Effects { return issue.NewEffects(effectPorts{s, tx}) }
 
 func (p effectPorts) AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error) {
@@ -47,7 +44,6 @@ func (p effectPorts) BlockerFacts(ctx context.Context, blocker int64) issue.Bloc
 	return blockerFacts{p.tx, blocker}
 }
 
-// blockerFacts — названия блокера для событий зависимых; читаются, когда понадобились.
 type blockerFacts struct {
 	q  Querier
 	id int64
@@ -61,7 +57,6 @@ func (f blockerFacts) Labels(ctx context.Context, ids []int64) string {
 	return labelList(ctx, f.q, ids)
 }
 
-// blockerName — «KEY Название» (без ключа — «#номер Название») для событий.
 func blockerName(ctx context.Context, q Querier, id int64) string {
 	key, title, ok := TaskInfo(ctx, q, id)
 	if !ok {

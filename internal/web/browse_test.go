@@ -1,7 +1,5 @@
 package web
 
-// адреса задач вида /browse/KEY и подписи «KEY Название» вместо голых номеров.
-
 import (
 	"context"
 	"net/http/httptest"
@@ -11,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// browseEnv — сервер вместе с хранилищем: тесту нужны и страницы, и данные.
 func browseEnv(t *testing.T) (*httptest.Server, *store.Store) {
 	t.Helper()
 	srv, st := newSecureServer(t)
@@ -30,7 +27,7 @@ func TestBrowseRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := store.Mk(t, st, "Первая задача", inProject)
-	if _, err := st.Update(ctx, a, store.Patch{Project: store.Ptr("release"), Author: "test"}); err != nil { // INF-1 → REL-1
+	if _, err := st.Update(ctx, a, store.Patch{Project: store.Ptr("release"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	ck := login(t, srv)
@@ -56,7 +53,6 @@ func TestBrowseRouting(t *testing.T) {
 			t.Errorf("%s: %d, ждали 404", p, code)
 		}
 	}
-	// Задача без проекта ключа не имеет: открывается по номеру.
 	free := store.Mk(t, st, "Без проекта")
 	if code, _, _ := get("/browse/" + store.Itoa(free)); code != 200 {
 		t.Errorf("без проекта: %d", code)
@@ -83,7 +79,6 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 	if !strings.Contains(board, `href="/browse/INF-1"`) {
 		t.Error("бэклог: нет ссылки /browse/INF-1")
 	}
-	// Подсказка «заблокирована» в строке и «Blocked by» на странице — ключ и название.
 	want := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by <span class="blk-key">INF-2</span> Блокер задачи</a>`
 	if !strings.Contains(board, want) {
 		t.Errorf("карточка: нет %s", want)
@@ -92,7 +87,6 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 	if !strings.Contains(page, want) || strings.Contains(page, ">#2<") {
 		t.Errorf("страница: Blocked by без названия")
 	}
-	// Журнал события связи и ошибка цикла — тоже ключ и название.
 	log := store.LogText(t, st, a)
 	if !strings.Contains(log, "blocked by INF-2 «Блокер задачи»") {
 		t.Errorf("журнал: %s", log)
@@ -121,7 +115,6 @@ func TestBrowseInboxAndActivityLinks(t *testing.T) {
 	}
 }
 
-// newTestRefs — справочник ссылок на базе хранилища, как у шаблонов.
 func newTestRefs(st *store.Store) *mdRefs {
 	return &mdRefs{
 		key: func(id int64) (string, string, bool) { return store.TaskInfo(context.Background(), st.DB, id) },
@@ -153,7 +146,7 @@ func TestMarkdownTaskRefs(t *testing.T) {
 	if got := string(renderMarkdownRefs("#9999 нет такой", refs)); strings.Contains(got, "<a") {
 		t.Errorf("несуществующий номер стал ссылкой: %s", got)
 	}
-	// Голые ключи: только существующие префиксы, не в коде, не внутри слов, путей и ссылок.
+	// только существующие префиксы, не в коде, не внутри слов, путей и ссылок
 	cases := map[string]string{
 		"см. INF-1 и INF-2.":             `см. <a href="/browse/INF-1">INF-1</a> и <a href="/browse/INF-2">INF-2</a>.`,
 		"NOPE-1 не проект, UTF-8 тоже":   "NOPE-1 не проект, UTF-8 тоже",
@@ -174,7 +167,6 @@ func TestMarkdownTaskRefs(t *testing.T) {
 	}
 }
 
-// Страница задачи отдаёт markdown описания с живыми ссылками на связанные задачи.
 func TestBrowseDescriptionRefs(t *testing.T) {
 	srv, st := browseEnv(t)
 	a := store.Mk(t, st, "Первая", inProject)

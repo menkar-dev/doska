@@ -57,18 +57,15 @@ func TestWorklogAndRemaining(t *testing.T) {
 			t.Errorf("%s: принято", name)
 		}
 	}
-	// Удаление возвращает время в остаток.
 	ws, _ := s.Worklogs(ctx, id)
 	if len(ws) != 3 || ws[0].Day != "2026-12-03" || ws[2].Day != "2026-12-01" {
 		t.Fatalf("журнал работ: %+v", ws)
 	}
-	// Запись в 4 ч упёрлась в ноль и уменьшила остаток только на 1 ч —
-	// удаление возвращает ровно 1 ч, а не 4.
+	// запись уменьшила остаток только на 1 ч — удаление возвращает 1 ч, а не 4
 	store.Must(t, s.DeleteWorklog(ctx, ws[0].ID, "владелец", true))
 	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 || !store.LogHas(t, s, id, "Work log entry deleted: 4 h for 2026-12-03 (claude-test); remaining 1 h") {
 		t.Fatalf("удаление записи: %+v", tk)
 	}
-	// Остаток вручную и снятие: снова от оценки.
 	if _, err := s.Update(ctx, id, store.Patch{Remaining: store.PtrF(2.5), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
@@ -82,18 +79,15 @@ func TestWorklogAndRemaining(t *testing.T) {
 	if tk, err := s.Update(ctx, id, p); err != nil || tk.ExplicitMin != nil || *tk.RemainingHours != 4.5 {
 		t.Fatalf("снятие остатка: %v %+v", err, tk)
 	}
-	// Без оценки: остатка нет, потраченное копится.
 	free := store.Mk(t, s, "без оценки", func(n *store.NewTask) { n.Project = "infra" })
 	store.Must(t, store.ErrOnly(s.LogWork(ctx, free, store.LogWorkInput{Time: "30m", Author: "claude-test"})))
 	if tk, _ := s.Get(ctx, free); tk.RemainingHours != nil || tk.Spent != 0.5 {
 		t.Fatalf("без оценки: %+v", tk)
 	}
-	// Перерасход оценки виден.
 	store.Must(t, store.ErrOnly(s.LogWork(ctx, id, store.LogWorkInput{Time: "6h", Author: "claude-test"})))
 	if tk, _ := s.Get(ctx, id); !tk.TimeOver() {
 		t.Fatalf("перерасход: %+v", tk)
 	}
-	// Архивный проект: ни списать, ни удалить.
 	ws, _ = s.Worklogs(ctx, id)
 	if _, err := s.ArchiveProject(ctx, "infra", true, "test"); err != nil {
 		t.Fatal(err)

@@ -19,7 +19,6 @@ func demoStateRows(t *testing.T, s *Store) (state string) {
 	return state
 }
 
-// Пометку «поставить демо» получает только база, созданная с нуля: обновлённая с прошлой схемы — нет.
 func TestDemoMigration(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "old.db")
@@ -48,7 +47,7 @@ func TestDemoMigration(t *testing.T) {
 	}
 
 	fresh := filepath.Join(t.TempDir(), "new.db")
-	for range 2 { // повторное открытие ничего не меняет
+	for range 2 {
 		s, err := OpenStore(fresh, time.Hour)
 		if err != nil {
 			t.Fatal(err)

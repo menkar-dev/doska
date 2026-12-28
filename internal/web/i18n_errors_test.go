@@ -22,12 +22,9 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// keyArg — какой по счёту аргумент конструктора ошибки несёт ключ каталога.
 var keyArg = map[string]int{"invalid": 0, "notFound": 0, "forbidden": 0, "conflict": 0, "jqlErr": 1,
 	"cmdError": 3, "confirmErr": 2, "writeKey": 3, "msgText": 1, "Key": 0}
 
-// Ошибка собирается из ключа каталога: литерал-сообщение в конструкторе — провал; каждый
-// err.* из кода есть в en и ru, и каждый err.* каталога где-то используется.
 func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 	files := goSources()
 	used := map[string]bool{}
@@ -85,7 +82,6 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 						t.Errorf("%s: %s(%s): сообщение литералом, нужен ключ err.*", where(x), fn.Name, lit.Value)
 					}
 				case *ast.SelectorExpr:
-					// fmt.Errorf("%w: текст", ErrX) — тот же литерал в обход конструктора.
 					if id, ok := fn.X.(*ast.Ident); ok && id.Name == "fmt" && fn.Sel.Name == "Errorf" {
 						for _, a := range x.Args {
 							if id, ok := a.(*ast.Ident); ok && (id.Name == "ErrInvalid" || id.Name == "ErrNotFound" ||
@@ -122,8 +118,7 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 	}
 }
 
-// normalizeQualified сводит i18n.Invalid(…), i18n.K{…}, i18n.ErrInvalid к тем именам, что искал тест до
-// разбиения на пакеты: правило то же, а вызовы живут и в store, и в i18n.
+// сводит i18n.Invalid(…), i18n.K{…} к именам без пакета
 func normalizeQualified(file *ast.File) {
 	own := func(x ast.Expr) bool {
 		id, ok := x.(*ast.Ident)
@@ -183,8 +178,7 @@ func callLang(t *testing.T, base, method, path string, body any, hdr map[string]
 	return out
 }
 
-// Один и тот же неверный запрос: en по умолчанию, ru по Accept-Language только у запроса с токеном,
-// кука важнее заголовка; без токена (интерфейс) заголовок не слушаем — язык как у страниц; code — ключ.
+// кука важнее заголовка; без токена заголовок не слушаем
 func TestRESTErrorLanguage(t *testing.T) {
 	srv, _ := newSecureServer(t)
 	tok := map[string]string{"Authorization": "Bearer " + testToken}
@@ -215,7 +209,6 @@ func TestRESTErrorLanguage(t *testing.T) {
 	if nf["code"] != "err.nf.issue_id" || !strings.HasPrefix(nf["error"].(string), "не найдено: ") {
 		t.Errorf("404 ru: %v", nf)
 	}
-	// Интерфейс без токена: Accept-Language браузера не меняет язык, кука — меняет.
 	open := newTestServer(t)
 	ui := callLang(t, open.URL, "POST", "/api/tasks", bad, map[string]string{"Accept-Language": "ru"}, 400)
 	if ui["error"] != en["error"] {
@@ -227,7 +220,6 @@ func TestRESTErrorLanguage(t *testing.T) {
 	}
 }
 
-// Пакетная правка: тексты отказов по задачам и сводка — на языке запроса; конфликт остаётся 409 со structured-полями.
 func TestBulkFailuresLocalized(t *testing.T) {
 	srv, st := newSecureServer(t)
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
@@ -250,7 +242,6 @@ func TestBulkFailuresLocalized(t *testing.T) {
 	}
 }
 
-// MCP: ошибка инструмента по-английски, с lang=ru — по-русски; схема инструмента принимает lang.
 func TestMCPErrorLang(t *testing.T) {
 	srv := newTestServer(t)
 	args := map[string]any{"author": "claude-t", "title": " ", "project": "infra"}
@@ -265,7 +256,6 @@ func TestMCPErrorLang(t *testing.T) {
 	}
 }
 
-// Каждая английская подсказка подсказок JQL и палитры, написанная литералом, есть в каталоге hint.*.
 func TestSuggestHintsHaveCatalogEntries(t *testing.T) {
 	q := `"((?:[^"\\]|\\.)*)"`
 	pats := []string{`[Hh]int:\s*` + q, `\bfn\("[^"]*",\s*` + q + `\)`, `staticVal\("[^"]*",\s*"[^"]*",\s*` + q,
@@ -289,7 +279,6 @@ func TestSuggestHintsHaveCatalogEntries(t *testing.T) {
 	}
 }
 
-// Подсказки и ошибка разбора в ответе подсказки идут на языке запроса.
 func TestSuggestLanguage(t *testing.T) {
 	srv, _ := newSecureServer(t)
 	get := func(lang string) map[string]any {

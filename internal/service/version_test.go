@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Сервис версий на фейках портов: ни базы, ни store.
-
 type fakeVerRepo struct {
 	issue.VersionRepo
 	list []*issue.Version
@@ -157,7 +155,6 @@ func TestVersionServiceWritesReachUnitOfWork(t *testing.T) {
 	if err := s.Delete(ctx, 1, 0, "t"); !errors.Is(err, errWrote) {
 		t.Errorf("удаление идёт в транзакцию: %v", err)
 	}
-	// Ошибка валидации приходит до транзакции.
 	bad := "12"
 	if _, err := s.Create(ctx, "a", VersionInputDTO{Name: &bad}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Errorf("имя из цифр: %v", err)

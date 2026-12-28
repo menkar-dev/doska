@@ -39,17 +39,14 @@ func TestSessionExpiryRevocationAndMCP(t *testing.T) {
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", withCk(ck)); resp.StatusCode != 200 {
 		t.Fatalf("API с cookie: %d", resp.StatusCode)
 	}
-	// Cookie интерфейса на /mcp не годится.
 	if resp, _ := do(t, "POST", srv.URL+"/mcp", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, withCk(ck),
 		header("Content-Type", "application/json"), header("Accept", "application/json, text/event-stream")); resp.StatusCode != 401 {
 		t.Fatalf("/mcp с cookie: %d", resp.StatusCode)
 	}
-	// Выход отзывает сессию на сервере: та же cookie больше не пускает.
 	do(t, "POST", srv.URL+"/logout", "", withCk(ck), header("Origin", srv.URL))
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", withCk(ck)); resp.StatusCode != 401 {
 		t.Fatalf("cookie после выхода: %d", resp.StatusCode)
 	}
-	// Подделка: прежняя статичная cookie, чужая подпись, истёкший срок.
 	now := time.Now()
 	for name, v := range map[string]string{
 		"старая статичная": strings.Repeat("ab", 32),
@@ -61,7 +58,7 @@ func TestSessionExpiryRevocationAndMCP(t *testing.T) {
 			t.Errorf("%s: %d", name, resp.StatusCode)
 		}
 	}
-	// Подпись верна и срок не вышел, но сессии нет в базе — не пускает.
+	// подпись верна, но сессии нет в базе
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", withCk(&http.Cookie{Name: authCookie,
 		Value: sessionCookie(testToken, strings.Repeat("0", 32), now, now.Add(time.Hour))})); resp.StatusCode != 401 {
 		t.Fatalf("неизвестная сессия: %d", resp.StatusCode)
@@ -130,11 +127,10 @@ func TestCSRFVariants(t *testing.T) {
 	ck := login(t, srv)
 	js := header("Content-Type", "application/json")
 	evil := header("Origin", "http://evil.example")
-	// Только Origin, без Sec-Fetch-Site (старый браузер, другой клиент).
+	// без Sec-Fetch-Site (старый браузер)
 	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"x"}`, withCk(ck), js, evil); resp.StatusCode != 403 {
 		t.Fatalf("POST с чужим Origin без Sec-Fetch-Site: %d", resp.StatusCode)
 	}
-	// Кросс-сайтовый DELETE.
 	if resp, _ := do(t, "DELETE", srv.URL+"/api/labels/x?confirm=0", "", withCk(ck), evil, header("Sec-Fetch-Site", "cross-site")); resp.StatusCode != 403 {
 		t.Fatalf("кросс-сайтовый DELETE: %d", resp.StatusCode)
 	}
@@ -170,7 +166,6 @@ func TestLoginAndBearerRateLimit(t *testing.T) {
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", bearer("nope")); resp.StatusCode != 429 {
 		t.Fatalf("после трёх неудач Bearer: %d", resp.StatusCode)
 	}
-	// Ведро пополняется: через час снова можно.
 	lim.now = func() time.Time { return time.Now().Add(2 * time.Hour) }
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", bearer("nope")); resp.StatusCode != 401 {
 		t.Fatalf("после пополнения: %d", resp.StatusCode)
@@ -194,7 +189,6 @@ func TestBearerCannotSignAsOwner(t *testing.T) {
 	if resp, _ := do(t, "DELETE", srv.URL+"/api/labels/nope?confirm=0", "", bearer(testToken)); resp.StatusCode != 403 {
 		t.Fatalf("DELETE без author по токену: %d", resp.StatusCode)
 	}
-	// Из интерфейса (cookie) владелец подписывается как обычно.
 	ck := login(t, srv)
 	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"y","project":"infra","author":"владелец"}`, withCk(ck), js); resp.StatusCode != 201 {
 		t.Fatalf("владелец из интерфейса: %d", resp.StatusCode)
@@ -213,7 +207,7 @@ func TestHealthzDoesNotLeak(t *testing.T) {
 	}
 	defer st.Close()
 	bk := store.NewBackups(st, filepath.Join(dir, "backups"), 3)
-	// Копия не удалась: каталог снимков — файл.
+	// каталог снимков — файл
 	os.WriteFile(filepath.Join(dir, "backups"), []byte("x"), 0o600)
 	bk.Run(context.Background())
 	h, _ := newEnrollingHandler(st, bk, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})

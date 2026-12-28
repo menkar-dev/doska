@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// Миграция №27 на базе с данными: задачи на месте, custom — пустой объект, поля посеяны выключенными.
 func TestChecklistMigration27KeepsData(t *testing.T) {
 	SkipPG(t, "user_version и файл — только SQLite")
 	path := t.TempDir() + "/m.db"

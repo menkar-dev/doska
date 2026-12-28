@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// StrictFlow — процесс с ограниченными переходами для тестов:
-// new → doing → review → shipped, review → doing, new/doing → dropped.
 func StrictFlow() WorkflowInput {
 	return WorkflowInput{
 		Name: "Строгий",
@@ -31,7 +29,6 @@ func StrictFlow() WorkflowInput {
 	}
 }
 
-// FlowStore — хранилище с проектом infra («Стандартный») и strict («Строгий»).
 func FlowStore(t *testing.T) (*Store, *workflow.Workflow) {
 	t.Helper()
 	s := NewTestStore(t)

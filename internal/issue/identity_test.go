@@ -92,7 +92,6 @@ func TestBindIdentity(t *testing.T) {
 
 	Must(BindIdentity(ctx, f, 1, "oidc", "sub-1"))
 	Must(BindIdentity(ctx, f, 1, "oidc", "sub-1"))
-	// пробелы по краям второй привязки не делают и входу не мешают
 	Must(BindIdentity(ctx, f, 1, "oidc", " sub-1\t"))
 	if u, found, err := LoginUser(ctx, f, "oidc", "sub-1 "); err != nil || !found || u.Username != "ada" {
 		t.Errorf("вход с пробелами: %v %v %v", u, found, err)

@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// «До» читается в транзакции правки и полностью оформлено (теги, родитель), а bulk читает одним списком.
 func TestUpdateWithBeforeSnapshot(t *testing.T) {
 	st, err := OpenMem(t, 0)
 	if err != nil {

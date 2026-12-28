@@ -9,25 +9,20 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Identity — кто вошёл, по словам провайдера: Subject — его имя для пользователя (у встроенных — логин), учётку
-// доска находит по привязке (provider, subject), Name — отображаемое имя.
+// учётку доска находит по привязке (provider, subject); Subject у встроенных — логин
 type Identity struct {
 	Provider string
 	Subject  string
 	Name     string
 }
 
-// IdentityProvider — источник входа в интерфейс. Форма входа называет провайдера полем provider; без него —
-// встроенный (логин и пароль, при пустом логине — общий токен). Ошибка или nil — вход не удался (ответ один на
-// все причины). Identity.Provider ставит доска по Name(), а не провайдер.
+// Форма называет провайдера полем provider; без него — встроенный (пустой логин — общий токен). Ответ один на все отказы. Identity.Provider ставит доска, а не провайдер.
 type IdentityProvider interface {
 	Name() string
 	Authenticate(r *http.Request) (*Identity, error)
 }
 
-// RedirectProvider — провайдер с внешней страницей входа (OIDC и т. п.). Свои адреса он вешает под
-// /login/<имя>/ и по возврату зовёт done: сессию открывает доска. Без входа отвечают только адреса,
-// перечисленные в OpenRoutes, — точные пары «МЕТОД /login/<имя>/...».
+// Свои адреса вешает под /login/<имя>/, по возврату зовёт done: сессию открывает доска. Без входа — только точные пары «МЕТОД путь» из OpenRoutes.
 type RedirectProvider interface {
 	IdentityProvider
 	Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity))
@@ -36,7 +31,6 @@ type RedirectProvider interface {
 
 var errBadLogin = errors.New("bad login")
 
-// builtinProvider — логин и пароль из справочника доски.
 type builtinProvider struct{ auth *service.AuthService }
 
 func (builtinProvider) Name() string { return service.ProviderBuiltin }
@@ -50,11 +44,11 @@ func (p builtinProvider) Authenticate(r *http.Request) (*Identity, error) {
 	return &Identity{Provider: "builtin", Subject: u.Username, Name: u.Name}, nil
 }
 
-// legacyProvider — общий токен в поле пароля при пустом логине; входит владельцем, пока у него нет пароля.
+// входит владельцем, пока у него нет пароля
 type legacyProvider struct {
 	auth  *service.AuthService
 	token string
-	off   bool // общий токен отключён (SharedOff)
+	off   bool // SharedOff
 }
 
 func (legacyProvider) Name() string { return service.ProviderLegacy }
@@ -74,7 +68,7 @@ func (p legacyProvider) Authenticate(r *http.Request) (*Identity, error) {
 	return &Identity{Provider: "legacy", Subject: u.Username, Name: u.Name}, nil
 }
 
-// checkProviders — у дополнительных провайдеров имена свои: не встроенные и без повторов.
+// не встроенные и без повторов
 func checkProviders(ps []IdentityProvider) error {
 	seen := map[string]bool{service.ProviderBuiltin: true, service.ProviderLegacy: true}
 	for _, p := range ps {
@@ -86,7 +80,6 @@ func checkProviders(ps []IdentityProvider) error {
 	return nil
 }
 
-// openSet — openRoutes и адреса, объявленные провайдерами под /login/<имя>/.
 func openSet(providers []IdentityProvider) (map[string]bool, error) {
 	set := map[string]bool{}
 	for _, o := range openRoutes {
@@ -108,7 +101,7 @@ func openSet(providers []IdentityProvider) (map[string]bool, error) {
 	return set, nil
 }
 
-// provider — кого спрашивать о форме: названного полем provider, иначе встроенный.
+// иначе встроенный
 func (c Config) provider(r *http.Request) IdentityProvider {
 	switch name := r.PostFormValue("provider"); name {
 	case "", service.ProviderBuiltin, service.ProviderLegacy:
@@ -126,7 +119,7 @@ func (c Config) provider(r *http.Request) IdentityProvider {
 	}
 }
 
-// resolve — учётная запись по ответу провайдера; провайдера подписывает доска.
+// провайдера подписывает доска
 func (c Config) resolve(r *http.Request, p IdentityProvider, id *Identity) *service.UserDTO {
 	if id == nil {
 		return nil
@@ -138,7 +131,6 @@ func (c Config) resolve(r *http.Request, p IdentityProvider, id *Identity) *serv
 	return u
 }
 
-// identify — вход по форме; nil — не удался.
 func (c Config) identify(r *http.Request) *service.UserDTO {
 	p := c.provider(r)
 	if p == nil {

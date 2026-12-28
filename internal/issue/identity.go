@@ -9,16 +9,13 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Привязки личностей: вход от провайдера находит пользователя только по паре (provider, subject). По логину
-// никого не сопоставляют и учётку не заводят — первую привязку к внешнему провайдеру делает администратор.
+// Пользователь находится только по паре (provider, subject): по логину не сопоставляют и учётку не заводят.
 
-// У встроенных провайдеров одна привязка — builtin, её ведёт справочник.
 const (
 	ProviderBuiltin = "builtin"
 	ProviderLegacy  = "legacy"
 )
 
-// Identity — привязка личности к пользователю.
 type Identity struct {
 	Provider  string
 	Subject   string
@@ -30,8 +27,7 @@ var providerRE = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 const maxSubject = 255
 
-// LoginUser — учётная запись, которой принадлежит личность; found == false — входить некому: привязки нет,
-// пользователь отключён, это агент, или владельца назвал внешний провайдер.
+// found == false и для отключённого, агента и владельца, названного внешним провайдером.
 func LoginUser(ctx context.Context, users UserRepo, provider, subject string) (*User, bool, error) {
 	key := provider
 	if key == ProviderLegacy {
@@ -44,7 +40,6 @@ func LoginUser(ctx context.Context, users UserRepo, provider, subject string) (*
 	return u, true, nil
 }
 
-// Identities — привязки пользователя.
 func Identities(ctx context.Context, users UserRepo, userID int64) ([]Identity, error) {
 	if _, err := identityUser(ctx, users, userID); err != nil {
 		return nil, err
@@ -60,8 +55,7 @@ func identityUser(ctx context.Context, users UserRepo, id int64) (*User, error) 
 	return u, err
 }
 
-// checkExternal — привязку руками получает только внешний провайдер: builtin ведёт справочник, иначе паролем
-// одного логина входили бы в чужую учётку.
+// Иначе паролем одного логина входили бы в чужую учётку.
 func checkExternal(provider, subject string) (string, error) {
 	if !providerRE.MatchString(provider) || provider == ProviderBuiltin || provider == ProviderLegacy {
 		return "", i18n.Invalid("err.identity.provider", provider)
@@ -73,7 +67,6 @@ func checkExternal(provider, subject string) (string, error) {
 	return subject, nil
 }
 
-// BindIdentity привязывает личность внешнего провайдера к пользователю; та же привязка повторно — без изменений.
 func BindIdentity(ctx context.Context, units UserUnits, userID int64, provider, subject string) error {
 	subject, err := checkExternal(provider, subject)
 	if err != nil {
@@ -101,11 +94,14 @@ func BindIdentity(ctx context.Context, units UserUnits, userID int64, provider, 
 		if err := users.InsertIdentity(ctx, userID, provider, subject); err != nil {
 			return err
 		}
+		if err := dropLauncher(ctx, u, user); err != nil {
+			return err
+		}
 		return u.Audit(ctx, AuditWho(ctx), "user:"+user.Username, Ev("au.identity_bound", user.Username, provider, strconv.Quote(subject)))
 	})
 }
 
-// UnbindIdentity снимает привязку; вошедших этим провайдером гасит.
+// Вошедших этим провайдером гасит.
 func UnbindIdentity(ctx context.Context, units UserUnits, userID int64, provider, subject string) error {
 	subject, err := checkExternal(provider, subject)
 	if err != nil {

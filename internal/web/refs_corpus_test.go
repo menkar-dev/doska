@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Разбор ссылок: на задачу («12», «#12», ключ, прежний ключ, JSON-значение) и на спринт («active», «next», номер,
-// имя) через REST и MCP — каждый отказ на en и ru; дамп таблиц — байт в байт.
+// Дамп таблиц байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestRefsCorpus (на SQLite и с -tags pg).
 func TestRefsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -34,7 +33,6 @@ func TestRefsCorpus(t *testing.T) {
 	h.one("prefix change", "PATCH", "/api/projects/dev", map[string]any{"prefix": "dx", "author": "claude-dev"})
 	h.one("move task", "PATCH", fmt.Sprintf("/api/tasks/%d", c), map[string]any{"project": "dev", "author": "claude-dev"})
 
-	// Ссылка на задачу в пути.
 	for _, ref := range []string{"1", "%231", "DX-1", "dx-1", "DX-001", "DV-1", "dv-2", "OP-1", "%23DX-2", "DX-0", "DX-99", "ZZ-1", "0", "-5", "abc", "DX1", "A-1", "99999999999999999999", "%20DX-1%20"} {
 		h.both("path ref "+ref, "GET", "/api/tasks/"+ref, nil)
 	}
@@ -46,7 +44,6 @@ func TestRefsCorpus(t *testing.T) {
 	h.mcpRead("mcp ref float", "get_task", map[string]any{"id": 1.5})
 	h.mcpRead("mcp ref negative", "get_task", map[string]any{"id": -2})
 
-	// Ссылка из JSON-значения: связь, родитель.
 	lk := fmt.Sprintf("/api/tasks/%d/links", a)
 	h.both("link to float", "POST", lk, map[string]any{"type": "relates_to", "to": 1.5, "author": "claude-dev"})
 	h.both("link to negative", "POST", lk, map[string]any{"type": "relates_to", "to": -1, "author": "claude-dev"})
@@ -69,7 +66,6 @@ func TestRefsCorpus(t *testing.T) {
 	h.both("create with bad parent", "POST", "/api/tasks", map[string]any{"title": "Ребёнок", "project": "dev", "parent": "DX-77", "author": "claude-dev"})
 	h.both("create bad blocker", "POST", "/api/tasks", map[string]any{"title": "x", "project": "dev", "blocked_by": []string{"nope"}, "author": "claude-dev"})
 
-	// Ссылка на спринт при создании и правке задачи.
 	task := func(sprint string) (string, map[string]any) {
 		return "/api/tasks", map[string]any{"title": "В спринт", "project": "dev", "sprint": sprint, "author": "claude-dev"}
 	}
@@ -122,7 +118,6 @@ func TestRefsCorpus(t *testing.T) {
 	h.mcpRead("mcp sprint get hash", "get_sprint", map[string]any{"sprint": "#" + fmt.Sprint(s2)})
 	h.mcpRead("mcp sprint get float", "get_sprint", map[string]any{"sprint": "1e3"})
 
-	// JQL: ключи и номера в сравнениях.
 	for _, q := range []string{"parent = DX-1", "parent = nope", "key = DX-2", "id = %2399", "blocked_by = DX-3"} {
 		h.both("jql "+q, "GET", "/api/tasks?jql="+strings.ReplaceAll(q, " ", "%20"), nil)
 	}
@@ -132,7 +127,7 @@ func TestRefsCorpus(t *testing.T) {
 	compareAdminGolden(t, "refs", stableStamps(h.out.String()))
 }
 
-// mcpRead — вызов инструмента чтения: у него нет поля author.
+// у инструмента чтения нет поля author
 func (h *adm) mcpRead(name, tool string, args map[string]any) {
 	h.t.Helper()
 	for _, lang := range []string{"en", "ru"} {

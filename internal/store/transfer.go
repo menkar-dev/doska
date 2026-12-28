@@ -1,10 +1,6 @@
 package store
 
-// Разовый перенос данных SQLite → Postgres и сверка (doska -import-sqlite, -verify-sqlite).
-// Источник открывается только на чтение. Схему цели перенос не меняет: список таблиц и колонок
-// берётся из каталога Postgres и обязан совпасть с SQLite по именам — расхождение это отказ
-// до первой записи. Запись идёт одной транзакцией вместе со сверкой: расхождение или сбой
-// оставляют цель прежней.
+// Источник открывается только на чтение. Таблицы и колонки берутся из каталога Postgres и обязаны совпасть с SQLite по именам, иначе отказ до первой записи. Запись и сверка — одной транзакцией: расхождение оставляет цель прежней.
 
 import (
 	"context"
@@ -27,11 +23,9 @@ import (
 )
 
 type ImportOptions struct {
-	// DryRun — перенос и сверка выполняются целиком, транзакция откатывается.
-	DryRun bool
-	// Replace — в цели уже есть данные доски: стереть их и записать данные источника.
+	DryRun  bool
 	Replace bool
-	// AppRole — роль, под которой к цели ходит доска; пусто — taskboard_app.
+	// Пусто — taskboard_app.
 	AppRole string
 }
 
@@ -39,8 +33,7 @@ type TableReport struct {
 	Table                string
 	Source, Target       int
 	SourceSum, TargetSum string
-	// Diffs — первые расхождения по ключам строк.
-	Diffs []string
+	Diffs                []string
 }
 
 func (t TableReport) OK() bool {
@@ -54,9 +47,8 @@ type CheckReport struct {
 }
 
 type ImportReport struct {
-	Tables []TableReport
-	Checks []CheckReport
-	// Committed — данные записаны в цель (не пробный прогон и сверка сошлась).
+	Tables    []TableReport
+	Checks    []CheckReport
 	Committed bool
 }
 
@@ -98,17 +90,14 @@ func (r *ImportReport) Print(w io.Writer) {
 	}
 }
 
-// ErrImportMismatch — сверка после переноса не сошлась; подробности — в отчёте.
 var ErrImportMismatch = errors.New("the copy in Postgres differs from the SQLite source")
 
-// xferSkipTables — таблицы цели, которых нет в источнике и которые перенос не трогает.
 var xferSkipTables = map[string]bool{"schema_version": true}
 
-// xferSeeded — таблицы, которые заполняют сами миграции (audit — их же записью о посеве процесса):
-// строки в них не значат, что цель в работе.
+// audit миграции заполняют сами: строки в этих таблицах не значат, что цель в работе.
 var xferSeeded = map[string]bool{"workflows": true, "workflow_statuses": true, "workflow_transitions": true,
 	"fields": true, "flow_rev": true, "audit": true,
-	"roles": true, "permission_schemes": true, "scheme_grants": true, "demo_state": true}
+	"roles": true, "permission_schemes": true, "scheme_grants": true, "demo_state": true, "launch_home": true}
 
 const xferMaxDiffs = 5
 
@@ -119,28 +108,25 @@ type xferCol struct {
 type xferTable struct {
 	name     string
 	cols     []xferCol
-	pk       []int  // индексы колонок ключа; пусто — ключ вся строка
-	identity string // колонка с последовательностью
+	pk       []int // индексы колонок ключа; пусто — ключ вся строка
+	identity string
 }
 
 type xferRow = []*string
 
-// ImportSQLite переносит все данные файла SQLite в Postgres по url (владелец схемы) и сверяет
-// результат с источником. Отчёт возвращается и при расхождении (вместе с ErrImportMismatch).
+// Отчёт возвращается и при расхождении (вместе с ErrImportMismatch).
 func ImportSQLite(ctx context.Context, path, url string, opt ImportOptions) (*ImportReport, error) {
 	return transfer(ctx, path, url, opt, false)
 }
 
-// VerifySQLite сверяет Postgres с файлом SQLite, ничего не записывая. Имеет смысл, пока доска
-// не начала писать в Postgres: после этого базы расходятся по делу.
+// Имеет смысл, пока доска не начала писать в Postgres.
 func VerifySQLite(ctx context.Context, path, url string) (*ImportReport, error) {
 	return transfer(ctx, path, url, ImportOptions{}, true)
 }
 
 func transfer(ctx context.Context, path, url string, opt ImportOptions, verifyOnly bool) (*ImportReport, error) {
 	sidecars := liteSidecars(path)
-	// Свои -wal/-shm убираются только после настоящего переноса: он идёт при остановленной доске, а
-	// пробный прогон и сверка — нет, и стартующая доска могла бы открыть эти файлы.
+	// Свои -wal/-shm убираются только после настоящего переноса: он идёт при остановленной доске, а при пробном прогоне стартующая доска могла бы открыть эти файлы.
 	sidecars.owned = sidecars.owned && !verifyOnly && !opt.DryRun
 	lite, err := openLiteSource(ctx, path)
 	if err != nil {
@@ -150,7 +136,7 @@ func transfer(ctx context.Context, path, url string, opt ImportOptions, verifyOn
 		lite.Close()
 		sidecars.cleanup()
 	}()
-	// Одна читающая транзакция — один снимок источника на все таблицы и сверки.
+	// Одна транзакция — один снимок источника на все таблицы и сверки.
 	ltx, err := lite.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -213,13 +199,12 @@ func transfer(ctx context.Context, path, url string, opt ImportOptions, verifyOn
 		return rep, err
 	}
 	rep.Committed = true
-	// Статистика планировщика после массовой вставки; неудача переносу не мешает.
+	// неудача переносу не мешает
 	conn.Exec(ctx, `ANALYZE`)
 	return rep, nil
 }
 
-// openLiteSource открывает файл SQLite только на чтение. Без immutable: оставшийся журнал WAL
-// (доску остановили не чисто) должен быть прочитан, а не пропущен.
+// Без immutable: оставшийся журнал WAL (доску остановили не чисто) должен быть прочитан.
 func openLiteSource(ctx context.Context, path string) (*sql.DB, error) {
 	if fi, err := os.Stat(path); err != nil || fi.IsDir() {
 		return nil, fmt.Errorf("SQLite file %s cannot be read", path)
@@ -241,8 +226,7 @@ func openLiteSource(ctx context.Context, path string) (*sql.DB, error) {
 	return db, nil
 }
 
-// liteSide — файлы -wal и -shm рядом с источником: читающее соединение создаёт их у базы в режиме
-// WAL и убрать за собой не может. Убираются только свои (до открытия их не было) и только пустые.
+// Читающее соединение создаёт -wal/-shm и убрать за собой не может. Убираются только свои и только пустые.
 type liteSide struct {
 	path  string
 	owned bool
@@ -292,7 +276,6 @@ func checkVersions(ctx context.Context, ltx *sql.Tx, conn *pgx.Conn) error {
 
 func quoteIdent(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
 
-// xferPlan строит порядок и состав переноса из каталога Postgres и сверяет его с SQLite.
 func xferPlan(ctx context.Context, ltx *sql.Tx, conn *pgx.Conn) ([]*xferTable, error) {
 	rows, err := conn.Query(ctx, `SELECT c.table_name, c.column_name, c.data_type, c.is_identity = 'YES', c.is_generated <> 'NEVER'
 		FROM information_schema.columns c JOIN information_schema.tables t
@@ -428,8 +411,7 @@ func xferPlan(ctx context.Context, ltx *sql.Tx, conn *pgx.Conn) ([]*xferTable, e
 	return plan, nil
 }
 
-// parentsFirst упорядочивает таблицы так, чтобы цель внешнего ключа шла раньше ссылающейся:
-// ключи при вставке остаются включёнными и проверяют перенос.
+// Ключи при вставке остаются включёнными и проверяют перенос.
 func parentsFirst(names []string, deps map[string][]string) ([]string, error) {
 	sort.Strings(names)
 	known := map[string]bool{}
@@ -464,8 +446,6 @@ func parentsFirst(names []string, deps map[string][]string) ([]string, error) {
 	return out, nil
 }
 
-// readSource читает и проверяет все строки источника; ошибки значений собираются по всем
-// таблицам, чтобы пробный прогон показал их разом.
 func readSource(ctx context.Context, ltx *sql.Tx, plan []*xferTable) (map[string][]xferRow, error) {
 	out := map[string][]xferRow{}
 	var bad []string
@@ -569,8 +549,7 @@ func writeTarget(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable,
 	quoted := make([]string, len(plan))
 	for i, t := range plan {
 		quoted[i] = quoteIdent(t.name)
-		// Триггеры доски (наблюдатели, уведомления, счётчик правок) дописали бы строки поверх
-		// переносимых; внешние ключи при этом остаются включёнными.
+		// Триггеры доски дописали бы строки поверх переносимых; внешние ключи остаются включёнными.
 		if _, err := tx.Exec(ctx, `ALTER TABLE `+quoted[i]+` DISABLE TRIGGER USER`); err != nil {
 			return fmt.Errorf("%s: %w", t.name, err)
 		}
@@ -597,8 +576,7 @@ func writeTarget(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable,
 	return nil
 }
 
-// changedRoleSeed называет таблицы прав цели, которые уже отличаются от посева seedRoles: настроенные
-// администратором роли перенос без -import-replace не стирает.
+// Настроенные администратором роли перенос без -import-replace не стирает.
 func changedRoleSeed(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	var grants []string
 	for role, perms := range seedRoleGrants {
@@ -685,8 +663,7 @@ func pgErrText(err error) string {
 	return err.Error()
 }
 
-// setSequence ставит последовательность на наибольший выданный номер: наибольший id в таблице
-// или счётчик AUTOINCREMENT источника, если он дальше. Пустая таблица остаётся с начальным значением.
+// Счётчик AUTOINCREMENT источника учитывается, если он дальше наибольшего id.
 func setSequence(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, t *xferTable) error {
 	var last int64
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(max(`+quoteIdent(t.identity)+`), 0) FROM `+quoteIdent(t.name)).Scan(&last); err != nil {
@@ -713,8 +690,6 @@ func setSequence(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, t *xferTable) erro
 	return err
 }
 
-// compare читает цель обратно и сверяет с источником: число строк, сумма по содержимому каждой
-// таблицы, сводные запросы через представления доски и последовательности.
 func compare(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable, src map[string][]xferRow) (*ImportReport, error) {
 	rep := &ImportReport{}
 	for _, t := range plan {
@@ -759,7 +734,7 @@ func compare(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable, src
 			return nil, fmt.Errorf("%s: %w", t.name, err)
 		}
 		tr := TableReport{Table: t.name, Source: len(src[t.name]), Target: n, SourceSum: tableSum(want), TargetSum: tableSum(got)}
-		// Строки с одинаковым ключом в одной из баз схлопнулись бы в карте: число строк сверяется отдельно.
+		// Строки с одинаковым ключом схлопнулись бы в карте: число строк сверяется отдельно.
 		if len(want) != tr.Source || len(got) != tr.Target {
 			tr.Diffs = append(tr.Diffs, "повторяющиеся ключи строк")
 		}
@@ -799,7 +774,6 @@ func compare(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable, src
 			continue
 		}
 		var next, last int64
-		// *name — имя из каталога, уже в кавычках, если они нужны.
 		if err := tx.QueryRow(ctx, `SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END FROM `+*name).Scan(&next); err != nil {
 			return nil, err
 		}
@@ -817,8 +791,7 @@ func compare(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable, src
 	return rep, nil
 }
 
-// xferChecks — сводные запросы на общем подмножестве SQL: считают то, что видит доска (через её
-// представления), независимо от построчной сверки.
+// Считают то, что видит доска (через её представления), независимо от построчной сверки.
 var xferChecks = []struct{ name, query string }{
 	{"задачи в task_state по проектам и статусам", `SELECT t.project, s.status_key, count(*), CAST(COALESCE(sum(t.points), 0) AS integer)
 		FROM tasks t JOIN task_state s ON s.task_id = t.id GROUP BY t.project, s.status_key`},
@@ -899,7 +872,6 @@ func firstDiff(a, b []string) string {
 	return ""
 }
 
-// rowDigest — ключ строки (значения первичного ключа) и сумма её содержимого.
 func rowDigest(t *xferTable, r xferRow) (key, digest string, err error) {
 	h := sha256.New()
 	norm := make([]string, len(r))
@@ -946,7 +918,6 @@ func rowLabel(t *xferTable, r xferRow) string {
 	return strings.Join(parts, ", ")
 }
 
-// tableSum — сумма таблицы, не зависящая от порядка строк: у баз разный порядок текста.
 func tableSum(m map[string]string) string {
 	keys := make([]string, 0, len(m))
 	for k := range m {

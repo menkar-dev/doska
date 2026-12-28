@@ -1,4 +1,3 @@
-// После смены спринта в списке страница перезагружается: фокус возвращается на список.
 (() => {
   const sel = document.querySelector(".hist-nav select[name=sprint]");
   if (!sel) return;

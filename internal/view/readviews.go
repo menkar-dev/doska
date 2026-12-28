@@ -7,18 +7,17 @@ import (
 	"strings"
 )
 
-// Представления по ролям: готовые наборы полей и глубина журнала для get_task.
-// Сами наборы — данные в readviews.json.
+// Наборы — данные в readviews.json.
 
 //go:embed readviews.json
 var readViewsJSON []byte
 
 type readView struct {
 	Fields     []string `json:"fields"`
-	Comments   int      `json:"comments"`    // последних комментариев любого автора
-	Reports    []string `json:"reports"`     // роли: последний комментарий каждой (AuthorHasRole)
-	MaxText    int      `json:"max_text"`    // обрезка description
-	CommentMax int      `json:"comment_max"` // обрезка текстов комментариев
+	Comments   int      `json:"comments"` // любого автора
+	Reports    []string `json:"reports"`  // последний комментарий каждой роли
+	MaxText    int      `json:"max_text"`
+	CommentMax int      `json:"comment_max"`
 }
 
 var readViews = func() map[string]readView {
@@ -38,8 +37,7 @@ func readViewNames() []string {
 	return out
 }
 
-// AuthorHasRole: роль автора — из пула агентов; у имени без роли в пуле (в том числе старого и удалённого) — по
-// виду claude-<роль> или claude-<роль>-<суффикс>.
+// Без роли в пуле — по виду claude-<роль>[-<суффикс>].
 func AuthorHasRole(author, role string, roleOf map[string]string) bool {
 	if r := roleOf[author]; r != "" {
 		return r == role

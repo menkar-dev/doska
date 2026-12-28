@@ -2,8 +2,7 @@
 
 package web
 
-// UI-тесты страницы задачи: панель полей, правка на месте, лента активности. Снимки для глаз —
-// TestBrowserIssueShots, только с ISSUE_SHOTS=каталог.
+// TestBrowserIssueShots — только с ISSUE_SHOTS=каталог
 
 import (
 	"bytes"
@@ -25,8 +24,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// ytWorkflow — процесс как у доски владельца (docs/status-model.md), с
-// английскими подписями из спецификации.
+// как у доски владельца (docs/status-model.md), подписи из спецификации
 func (u *U) ytWorkflow() int64 {
 	st := []workflow.WStatus{
 		{Key: "todo", Label: "Backlog", Color: "#868e96", Category: "backlog"},
@@ -50,7 +48,6 @@ func (u *U) ytWorkflow() int64 {
 	return u.workflow("Doska", st, tr)
 }
 
-// pngBytes — маленькая картинка для вложений и вставки.
 func issuePNG(w, h int) []byte {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
@@ -63,7 +60,6 @@ func issuePNG(w, h int) []byte {
 	return b.Bytes()
 }
 
-// uploadAs — вложение по токену от имени агента.
 func (u *U) uploadAs(id int64, name string, body []byte, author string) {
 	req, _ := http.NewRequestWithContext(u.ctx, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=%s", u.base, id, author), bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+u.token)
@@ -76,7 +72,7 @@ func (u *U) uploadAs(id int64, name string, body []byte, author string) {
 	resp.Body.Close()
 }
 
-// ownerAPI — запрос из страницы, сессией владельца (подпись «владелец»).
+// подпись «владелец»
 func (u *U) ownerAPI(method, path string, body map[string]any) {
 	body["author"] = store.Owner()
 	var res string
@@ -92,8 +88,6 @@ func mustJSON(v any) string {
 	return string(b)
 }
 
-// issueFixture — задача со всем, что показывает страница: эпик, связи,
-// подзадачи, вложение, спринты, релиз, метки, время, комментарии.
 type issueFixture struct {
 	Epic, Task, Dep, Blocks1, Blocks2, Sub1, Sub2 *service.TaskDTO
 	Active, Planned, Later                        *store.Sprint
@@ -139,7 +133,7 @@ func (u *U) seedIssue() *issueFixture {
 	return f
 }
 
-// arrow — клавиша без текста (стрелки, Home, End): rawKeyDown и keyUp.
+// rawKeyDown и keyUp
 func (u *U) arrow(name string) {
 	vk := map[string]int{"ArrowDown": 40, "ArrowUp": 38, "Home": 36, "End": 35}[name]
 	for _, typ := range []string{"rawKeyDown", "keyUp"} {
@@ -160,7 +154,6 @@ func (u *U) dark(on bool) {
 	}
 }
 
-// shot — снимок всей страницы шириной w в файл.
 func (u *U) shot(file string, w int) {
 	u.viewport(w, 900)
 	h := u.jsInt(`Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)`)
@@ -182,8 +175,6 @@ func (u *U) shot(file string, w int) {
 	u.viewport(w, 900)
 }
 
-// TestBrowserIssueShots — снимки страницы задачи для глаз: 1440 и 390, светлая и
-// тёмная тема, и выбор статуса открытым. Только с ISSUE_SHOTS=каталог.
 func TestBrowserIssueShots(t *testing.T) {
 	dir := os.Getenv("ISSUE_SHOTS")
 	if dir == "" {
@@ -195,7 +186,6 @@ func TestBrowserIssueShots(t *testing.T) {
 		u.login()
 		u.ownerAPI("POST", fmt.Sprintf("/api/tasks/%d/comments", f.Task.ID), map[string]any{"text": "Statuses are already renamed. Keep JQL as the query language, just give it completion."})
 		path := fmt.Sprintf("/browse/%d", f.Task.ID)
-		// Снимки для сверки с макетом: 1440 в тёмной теме и телефон 390.
 		for _, v := range []struct {
 			w    int
 			dark bool
@@ -212,8 +202,6 @@ func TestBrowserIssueShots(t *testing.T) {
 	})
 }
 
-// fields_state_allowed_only: выбор статуса предлагает только разрешённые
-// процессом переходы, выбранный уходит PATCH и показывается в панели.
 func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -222,20 +210,18 @@ func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
 		u.clickUntil(`.yt-fields .fr[data-field=status]`, "выбор статуса", `document.querySelector(".yt-fields .fr[data-field=status] .yt-pop")`)
 		var got []string
 		u.js(`[...document.querySelectorAll(".yt-fields .fr[data-field=status] .yt-pop .opt")].map((o) => o.dataset.value)`, &got)
-		want := "ready,review,qa,blocked,cancelled" // порядок процесса, без текущего и без запрещённых
+		want := "ready,review,qa,blocked,cancelled" // порядок процесса, без текущего и запрещённых
 		if strings.Join(got, ",") != want {
 			u.Fatalf("переходы из In Progress: %v, ждали %s", got, want)
 		}
-		u.arrow("ArrowDown") // курсор на первом — To Do; вниз — Code Review
+		u.arrow("ArrowDown") // курсор на To Do
 		u.key("Enter")
 		u.waitToast("State: Code Review", false)
 		u.wait("статус в панели", `document.querySelector(".yt-fields .fr[data-field=status] .pill").textContent.trim() === "Code Review"`)
 		if s := u.get(f.Task.ID).Status; s != "review" {
 			u.Fatalf("статус на сервере: %s", s)
 		}
-		// Фокус вернулся на строку поля: с клавиатуры можно продолжать.
 		u.wait("фокус на строке статуса", `document.activeElement && document.activeElement.matches(".fr[data-field=status]")`)
-		// В «ожидание» — с вопросом «почему», ответ ложится комментарием.
 		u.answerDialogs("waits for the i18n catalog")
 		u.key("Enter")
 		u.wait("выбор открыт", `document.querySelector(".fr[data-field=status] .yt-pop")`)
@@ -247,8 +233,6 @@ func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
 	})
 }
 
-// fields_conflict_409: правка поля, пока задачу поменял агент, — отказ 409 с
-// сообщением, ничего не записано, страница перечитана и показывает правду.
 func TestBrowserIssueFieldsConflict409(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -265,8 +249,6 @@ func TestBrowserIssueFieldsConflict409(t *testing.T) {
 	})
 }
 
-// Спринт: поиск по имени, идущий первым, затем запланированные по дате;
-// закрытых нет; выбор уходит PATCH sprint.
 func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -290,8 +272,6 @@ func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 	})
 }
 
-// Остальные поля: исполнитель новым именем, метки (+ новая), оценка в часах,
-// срок; Esc отменяет и не пишет ничего.
 func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -340,8 +320,6 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 	})
 }
 
-// Открытый выбор поля переживает автообновление: страница не перечитывается
-// под ним, а после закрытия обновляется снова.
 func TestBrowserIssuePopupSurvivesAutoRefresh(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -361,7 +339,6 @@ func TestBrowserIssuePopupSurvivesAutoRefresh(t *testing.T) {
 	})
 }
 
-// ctrlEnter — Ctrl+Enter в поле с фокусом.
 func (u *U) ctrlEnter() {
 	u.actAt = time.Now().UnixMilli()
 	for _, typ := range []string{"rawKeyDown", "keyUp"} {
@@ -372,16 +349,13 @@ func (u *U) ctrlEnter() {
 	}
 }
 
-// typeText — набор в поле с фокусом (настоящие события ввода).
 func (u *U) typeText(s string) {
 	if err := u.p.call(u.ctx, "Input.insertText", map[string]any{"text": s}, nil); err != nil {
 		u.Fatalf("ввод: %v", err)
 	}
 }
 
-// inline_edit_summary_desc: e — заголовок на месте, Tab — в описание,
-// Ctrl+Enter сохраняет, Esc отменяет; своя правка поля в панели не ломает
-// открытую правку; 409 оставляет набранное, повторное Save перезаписывает.
+// своя правка поля в панели не ломает открытую; 409 оставляет набранное, повторный Save перезаписывает
 func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -395,7 +369,6 @@ func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 		u.wait("описание в правке", `document.activeElement && document.activeElement.matches("textarea[data-inline-input=description]")`)
 		u.js(`(() => { const t = document.activeElement; t.setSelectionRange(t.value.length, t.value.length); })()`, nil)
 		u.typeText("\n\nUpdated in place.")
-		// Своя правка поля, пока обе правки открыты: страница перечитывается, правки — на месте.
 		u.js(`document.querySelector('.fr[data-field=priority]').click()`, nil)
 		u.wait("выбор приоритета", `document.querySelector(".fr[data-field=priority] .yt-pop")`)
 		u.click(`.fr[data-field=priority] .yt-pop .opt[data-value=P2]`)
@@ -417,7 +390,6 @@ func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 		}
 		u.wait("заголовок отрисован", `document.querySelector("h1.yt-summary").textContent.trim() === "Issue view: research and spec"`)
 
-		// Esc — отмена без записи.
 		before := u.get(f.Task.ID).UpdatedAt
 		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.typeText("throw away")
@@ -427,7 +399,6 @@ func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 			u.Fatalf("Esc записал описание")
 		}
 
-		// 409: агент поменял описание, пока владелец набирал.
 		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.js(`(() => { const t = document.querySelector("textarea[data-inline-input=description]"); t.focus(); t.select(); })()`, nil)
 		u.typeText("Owner's version")
@@ -446,8 +417,6 @@ func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 	})
 }
 
-// Правка на месте переживает автообновление: пока она открыта, страница не
-// перечитывается, а перечитывание по кнопке «Refresh» возвращает набранное.
 func TestBrowserIssueInlineEditSurvivesRefresh(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -469,9 +438,6 @@ func TestBrowserIssueInlineEditSurvivesRefresh(t *testing.T) {
 	})
 }
 
-// вкладки ленты и порядок — на браузер: переживают перезагрузку и
-// автообновление; «Newest first» ставит поле комментария наверх; Reply цитирует
-// автора, Ctrl+Enter отправляет.
 func TestBrowserIssueActivityFilters(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -508,12 +474,10 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 			u.Errorf("Newest first: поле комментария не наверху")
 		}
 
-		// Перезагрузка: выбор помнит браузер.
 		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
 		if !u.jsBool(`document.querySelector("[data-act-tab=comments]").getAttribute("aria-selected") === "true" && document.querySelector("[data-activity]").dataset.order === "newest"`) {
 			u.Fatalf("выбор не пережил перезагрузку")
 		}
-		// Автообновление (подмена #main) — тоже.
 		u.patch(f.Task.ID, map[string]any{"priority": "P0", "author": "claude-a"})
 		u.js(`window.TB.refresh()`, nil)
 		u.wait("свежий приоритет", `document.querySelector(".fr[data-field=priority] .prio").textContent.trim() === "P0"`)
@@ -521,16 +485,13 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 			u.Fatalf("выбор не пережил перечитывание")
 		}
 
-		// Time: только списанное.
 		u.click(`[data-act-tab=time]`)
 		if k := kinds(); len(k) != 1 || k[0] != "time" {
 			u.Errorf("Time: %v", k)
 		}
-		// Стрелкой влево — History.
 		u.arrow("ArrowLeft")
 		u.wait("History стрелкой", `document.querySelector("[data-activity]").dataset.show === "history"`)
 
-		// Reply цитирует и упоминает; Ctrl+Enter отправляет.
 		u.click(`[data-act-tab=all]`)
 		u.click(`button[data-reply]`)
 		u.wait("цитата в поле", `(() => { const t = document.querySelector("form[data-form=comment] textarea"); return document.activeElement === t && t.value.startsWith("> Research done") && t.value.endsWith("@claude-design "); })()`)
@@ -543,8 +504,6 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 	})
 }
 
-// Ревью r4, S6: «убрать из спринта» на странице задачи решает процесс, а не флаг
-// очереди: в процессе без флага To Do всё равно снимается, начатая — нет.
 func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
@@ -576,8 +535,7 @@ func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 	})
 }
 
-// Ревью r4, S5: Undo после ухода из спринта из Blocked — обратный переход
-// Backlog → Blocked матрица не знает, но спринт возвращается.
+// матрица не знает перехода Backlog → Blocked, но спринт возвращается
 func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
@@ -589,7 +547,7 @@ func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 		u.patch(tk.ID, map[string]any{"sprint": id(cur.ID), "status": "blocked"})
 		u.login()
 		u.open("/t/" + id(tk.ID))
-		// Крестика «убрать» в разметке больше нет, обработчик остался (backlog, доска): зовём его.
+		// кнопки в разметке нет, обработчик остался
 		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
   document.querySelector(".sprint-pick").append(b); b.click(); })()`, nil)
 		u.waitToast("back in Backlog", false)
@@ -605,8 +563,6 @@ func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 	})
 }
 
-// Ревью r4, S7: своя загрузка картинки и свой комментарий не дают ложного 409
-// при сохранении описания, открытого до них.
 func TestBrowserIssueOwnWritesNoFalse409R4S7(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()

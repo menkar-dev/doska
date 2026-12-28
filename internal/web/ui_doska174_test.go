@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// loginUser — вход формой под пользователем (login() входит токеном как владелец).
+// login() входит токеном как владелец, а это вход формой
 func (u *U) loginUser(name, pw string) {
 	u.open("/login")
 	u.fill(`input[name=username]`, name)
@@ -21,7 +21,6 @@ func (u *U) loginUser(name, pw string) {
 	}
 }
 
-// DOSKA-174: вход логином и паролем, видимость проектов и read-only у viewer в браузере.
 func TestBrowserUsersDOSKA174(t *testing.T) {
 	uiTest(t, func(u *U) {
 		ctx := context.Background()
@@ -34,7 +33,6 @@ func TestBrowserUsersDOSKA174(t *testing.T) {
 		u.st.SetMember(ctx, "doska", a.ID, store.RoleEditor)
 		u.st.SetMember(ctx, "tracker", b.ID, store.RoleViewer)
 
-		// Неверный пароль не пускает.
 		u.open("/login")
 		u.fill(`input[name=username]`, "alice")
 		u.fill(`input[name=password]`, "wrong-password")

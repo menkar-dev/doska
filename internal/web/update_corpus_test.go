@@ -19,9 +19,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Правка и переходы по REST (PATCH) и MCP (update_task): каждый отказ корпуса и несколько удач;
-// тексты, коды и дамп таблиц — байт в байт. Обновить эталон:
-// UPDATE_GOLDEN=1 go test ./internal/web -run TestUpdateCorpus (на SQLite и с -tags pg).
+// тексты, коды и дамп таблиц байт в байт.
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestUpdateCorpus (на SQLite и с -tags pg).
 func TestUpdateCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -31,7 +30,7 @@ func TestUpdateCorpus(t *testing.T) {
 	st.Now = func() time.Time { return day }
 	ctx := context.Background()
 
-	// Strict — граф Standard боевой доски: в тестовой базе Standard свободный, а переходы нужны.
+	// в тестовой базе Standard свободный, а переходы нужны
 	strict, err := st.CreateWorkflow(ctx, store.WorkflowInput{Name: "Strict", Author: "test",
 		Statuses: []workflow.WStatus{
 			{Key: "todo", Label: "Backlog", Color: "#868e96", Category: "backlog"},
@@ -48,7 +47,7 @@ func TestUpdateCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// kan — строгий процесс с тремя статусами, fre — свободный: на них проверяется переезд.
+	// на kan и fre проверяется переезд
 	kanban, err := st.CreateWorkflow(ctx, store.WorkflowInput{Name: "Kanban", Author: "test",
 		Statuses: []workflow.WStatus{
 			{Key: "new", Label: "New", Color: "#868e96", Category: "backlog"},
@@ -97,7 +96,7 @@ func TestUpdateCorpus(t *testing.T) {
 		json.Unmarshal(call(t, srv, "POST", "/api/tasks", body, 201), &o)
 		return o.ID
 	}
-	// setup — подготовка состояния: должна пройти, в эталон не пишется.
+	// должна пройти, в эталон не пишется
 	setup := func(id int64, body map[string]any) {
 		t.Helper()
 		body["author"] = "claude-dev"
@@ -129,7 +128,6 @@ func TestUpdateCorpus(t *testing.T) {
 		fmt.Fprintf(&out, "-- mcp update_task err=%v\n%s\n", isErr, txt)
 	}
 
-	// Спринты: закрытый с одной сделанной задачей, идущий и запланированный.
 	var closed, active, plan obj
 	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Closed", "start_date": "2026-12-01", "end_date": "2026-12-02", "author": "claude-dev"}, 201), &closed)
 	inClosed := mk("infra", "Сделана в закрытом", map[string]any{"estimate": 3})
@@ -142,7 +140,6 @@ func TestUpdateCorpus(t *testing.T) {
 	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Sprint A", "start_date": "2026-12-03", "end_date": "2026-12-09", "author": "claude-dev"}, 201), &active)
 	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Sprint P", "start_date": "2026-12-10", "end_date": "2026-12-16", "author": "claude-dev"}, 201), &plan)
 
-	// Версии: открытая и выпущенная.
 	var v1, v0 obj
 	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "author": "claude-dev"}, 201), &v1)
 	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "0.9", "author": "claude-dev"}, 201), &v0)
@@ -163,7 +160,6 @@ func TestUpdateCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Поля: удачи и отказы.
 	patch("ok title and fields", a, map[string]any{"title": "Основная 2", "description": "Описание @claude-qa", "priority": "P1", "assignee": "me", "refs": "ветка", "due": "2026-12-20", "start_date": "2026-12-05", "estimate": 5, "estimate_hours": 3, "remaining_hours": 2, "value": 4, "reason": "оценка агента"})
 	patch("ok tags create labels", a, map[string]any{"tags": []string{"known", "fresh"}, "create_labels": true})
 	patch("ok no change", a, map[string]any{"title": "Основная 2", "priority": "P1"})
@@ -202,7 +198,6 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("checklist off", a, map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"add": []map[string]any{{"text": "x"}}}}})
 	patch("unknown field", a, map[string]any{"colour": "red"})
 
-	// Переходы строгого процесса Standard.
 	patch("transition refused", a, map[string]any{"status": "done"})
 	patch("transition unknown status", a, map[string]any{"status": "nope"})
 	patch("transition ok", a, map[string]any{"status": "ready"})
@@ -215,7 +210,6 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("blockers closed", a, map[string]any{"status": "cancelled"})
 	patch("reopen", a, map[string]any{"status": "todo"})
 
-	// Спринт ⇔ статус.
 	s1 := mk("infra", "Для спринта", nil)
 	patch("sprint enter sets To Do", s1, map[string]any{"sprint": fmt.Sprint(plan.ID)})
 	patch("sprint leave back to Backlog", s1, map[string]any{"sprint": "backlog"})
@@ -244,14 +238,12 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("done stays in active sprint", s2, map[string]any{"sprint": "backlog"})
 	patch("done moves to other sprint", s2, map[string]any{"sprint": fmt.Sprint(closed.ID)})
 
-	// Закрытый спринт: история.
 	patch("closed sprint move refused", inClosed, map[string]any{"sprint": fmt.Sprint(plan.ID)})
 	patch("closed sprint estimate refused", inClosed, map[string]any{"estimate": 8})
 	patch("closed sprint project move refused", inClosed, map[string]any{"project": "fre"})
 	patch("closed sprint title ok", inClosed, map[string]any{"title": "Правка заголовка"})
 	patch("closed sprint reopen detaches", inClosed, map[string]any{"status": "ready"})
 
-	// Смена процесса проекта.
 	m1 := mk("infra", "Переезд без статуса", nil)
 	setup(m1, map[string]any{"status": "ready"})
 	setup(m1, map[string]any{"status": "in_progress"})
@@ -282,7 +274,6 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("move in sprint keeps sprint", m6, map[string]any{"project": "kan"})
 	patch("move with new workflow and bad title", m6, map[string]any{"project": "fre", "title": ""})
 
-	// DoR и DoD: предупреждение, блок, ack, «отметить и перейти».
 	d1 := mk("dor", "DoR задача", nil)
 	patch("dor add items", d1, map[string]any{"fields": map[string]any{"cf_dor": map[string]any{"add": []map[string]any{{"text": "Спека", "required": true}, {"text": "Макет"}}}}})
 	patch("dor warn without ack", d1, map[string]any{"status": "ready"})
@@ -320,7 +311,6 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("dod check and close", e1, map[string]any{"status": "done", "fields": map[string]any{"cf_dod": map[string]any{"check": []string{itemID}}}})
 	patch("dod unknown item", e1, map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"check": []string{"nope"}}}})
 
-	// Свободный процесс: из Backlog сразу в Done — оба списка применяются к одному переходу.
 	g1 := mk("frd", "Оба списка", nil)
 	patch("both add items", g1, map[string]any{"fields": map[string]any{
 		"cf_dor": map[string]any{"add": []map[string]any{{"text": "Вход", "required": true}}},
@@ -332,7 +322,6 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("both dod block", g1, map[string]any{"status": "closed", "ack_warnings": true})
 	patch("both dor only", g1, map[string]any{"status": "work", "ack_warnings": true})
 
-	// MCP: те же правила, ответ в виде текста инструмента.
 	k1 := mk("infra", "MCP", nil)
 	mcp("transition refused", map[string]any{"id": k1, "status": "done"})
 	mcp("transition ok", map[string]any{"id": k1, "status": "ready", "comment": "взял"})
@@ -411,7 +400,6 @@ func strictGraph() []workflow.Transition {
 	return out
 }
 
-// itemOf — номер первого пункта списка field у задачи.
 func itemOf(t *testing.T, srv *httptest.Server, path, field string) string {
 	t.Helper()
 	var v struct {
@@ -430,7 +418,6 @@ func itemOf(t *testing.T, srv *httptest.Server, path, field string) string {
 
 var reItemID = regexp.MustCompile(`"id":\s?"[0-9a-f]{8}"`)
 
-// stableItemIDs заменяет случайные номера пунктов списков порядковыми: в остальном вывод детерминирован.
 func stableItemIDs(s string) string {
 	seen := map[string]string{}
 	return reItemID.ReplaceAllStringFunc(s, func(m string) string {

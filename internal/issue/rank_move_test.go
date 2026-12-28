@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// rankTx — ранги бэклога в памяти: перенос решается без базы.
 type rankTx struct {
 	Tx
 	tasks  map[int64]*State
@@ -43,7 +42,6 @@ func (f *rankTx) SetRank(ctx context.Context, id int64, r string) error {
 	return nil
 }
 
-// NeighborRank — как у хранилища: ближайший ранг ниже или выше среди остальных задач.
 func (f *rankTx) NeighborRank(ctx context.Context, rank string, except int64, below bool) (string, error) {
 	best := ""
 	for id, r := range f.ranks {
@@ -138,7 +136,6 @@ func TestMoveInBacklog(t *testing.T) {
 	}
 }
 
-// Ключ длиннее предела пересчитывает ранги той же единицей работы, а короткий — нет.
 func TestMoveInBacklogRebalancesOnOverflow(t *testing.T) {
 	r := newRankRepo()
 	r.tx.ranks[1] = "m" + strings.Repeat("z", 15)

@@ -1,5 +1,4 @@
-// Package demo — демо-проект «Thistlepaw Vet»: выдуманные данные из demo.json и разворот их в конкретную историю
-// с датами от дня установки. SQL здесь нет: строки пишет internal/store.
+// Package demo — выдуманный демо-проект из demo.json с датами от дня установки. SQL здесь нет: строки пишет internal/store.
 package demo
 
 import (
@@ -85,14 +84,14 @@ type (
 		Who      string   `json:"who"`
 		Labels   []string `json:"labels"`
 		Sprints  []int    `json:"sprints"`
-		Added    int      `json:"added"` // день первого спринта, когда задачу добавили посреди него
+		Added    int      `json:"added"` // день первого спринта, когда добавили посреди него
 		Work     []int    `json:"work"`  // [начало в первом спринте, готово в последнем]; второго нет — не готова
 		Status   string   `json:"status"`
 		Version  string   `json:"v"`
 		Age      int      `json:"age"`
 		Due      *int     `json:"due"`
 		Starts   *int     `json:"starts"`
-		DoD      *int     `json:"dod"` // сколько пунктов чек-листа отмечено
+		DoD      *int     `json:"dod"` // отмеченных пунктов чек-листа
 		Attach   string   `json:"attach"`
 		Reporter string   `json:"by"`
 	}
@@ -128,11 +127,10 @@ type (
 	}
 )
 
-// Виды записей истории задачи.
 const (
 	EvCreated = "created"
 	EvStatus  = "status" // From → To: ключи статусов
-	EvSprint  = "sprint" // FromSprint → ToSprint: номера спринтов (0 — не был)
+	EvSprint  = "sprint" // номера спринтов (0 — не был)
 	EvComment = "comment"
 	EvAttach  = "attach"
 )
@@ -205,7 +203,6 @@ type Attachment struct {
 	Data       []byte
 }
 
-// Set — демо, развёрнутое на конкретный день.
 type Set struct {
 	Project       Project
 	Workflow      Workflow
@@ -239,15 +236,13 @@ type builder struct {
 	cats  map[string]Status
 }
 
-// day — дата через offset дней от сегодня.
 func (b *builder) day(offset int) time.Time { return b.today.AddDate(0, 0, offset) }
 
-// sprintStart — первый день спринта n (с 1); идущий — последний в файле.
 func (b *builder) sprintStart(n int) time.Time {
 	return b.day(-currentDay - (len(b.f.Sprints)-n)*sprintDays)
 }
 
-// at — момент в часы дня d, но не в будущем: сегодняшние события не опережают установку.
+// не в будущем: события не опережают установку
 func (b *builder) at(d time.Time, hour, minute int) time.Time {
 	t := time.Date(d.Year(), d.Month(), d.Day(), hour, minute, 0, 0, d.Location())
 	if last := b.now.Add(-time.Minute); t.After(last) {
@@ -260,7 +255,6 @@ func (b *builder) inSprint(n, day, hour, minute int) time.Time {
 	return b.at(b.sprintStart(n).AddDate(0, 0, day), hour, minute)
 }
 
-// Build разворачивает demo.json так, что день now — день currentDay идущего спринта.
 func Build(now time.Time) (*Set, error) {
 	f, err := load()
 	if err != nil {
@@ -476,7 +470,6 @@ func (b *builder) task(i int, src taskSrc) (Task, error) {
 	return t, nil
 }
 
-// statusAt — статус задачи на момент at; "" — ещё не заведена.
 func statusAt(t Task, at time.Time) string {
 	s := ""
 	for _, e := range t.Entries {
@@ -556,7 +549,6 @@ func (b *builder) sprints(out *Set) {
 	}
 }
 
-// flow — дневные срезы cumulative flow до вчерашнего дня; сегодняшний снимает запись.
 func (b *builder) flow(out *Set) {
 	for d := b.sprintStart(1).AddDate(0, 0, -10); d.Before(b.today); d = d.AddDate(0, 0, 1) {
 		eod := endOfDay(d)

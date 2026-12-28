@@ -13,7 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// addItems кладёт dodAdd в список задачи через REST и отдаёт id пунктов по тексту.
 func addItems(t *testing.T, srv *httptest.Server, id int64, field string) map[string]string {
 	t.Helper()
 	patchList(t, srv, id, field, dodAdd, 200)
@@ -24,7 +23,6 @@ func addItems(t *testing.T, srv *httptest.Server, id int64, field string) map[st
 	return out
 }
 
-// Только DoD включён: выход из Backlog не проверяется, закрытие — да. Только DoR — зеркально. Через REST и MCP.
 func TestTransitionRulesOnlyOneListRESTandMCP(t *testing.T) {
 	for _, c := range []struct{ on, off, first, last string }{
 		{"cf_dod", "cf_dor", "in_progress", "done"},
@@ -75,7 +73,6 @@ func TestTransitionRulesOnlyOneListRESTandMCP(t *testing.T) {
 	}
 }
 
-// REST: warn даёт 409 с warnings, с ack_warnings — 200 и warnings в ответе; пакет и план — failures с warnings.
 func TestTransitionRulesWarnREST(t *testing.T) {
 	st, srv := checklistBoard(t)
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{
@@ -110,7 +107,6 @@ func TestTransitionRulesWarnREST(t *testing.T) {
 	if !store.LogHas(t, st, id, "Moved with unmet DoD: Tests green") {
 		t.Fatal("нет записи в журнале")
 	}
-	// Пакет с ack: warnings в итоге.
 	id2 := newTaskIn(t, srv, "alpha")
 	addItems(t, srv, id2, "cf_dod")
 	call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id2), map[string]any{"status": "in_progress"}, 200)
@@ -119,7 +115,6 @@ func TestTransitionRulesWarnREST(t *testing.T) {
 	if len(br.Warnings) != 1 || br.Warnings[0].ID != id2 {
 		t.Fatalf("bulk с ack: %+v", br)
 	}
-	// MCP: ack_warnings в update_task, bulk_update, apply_command.
 	tool := func(name string, args map[string]any) (string, bool) {
 		return toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": name, "arguments": args}))
 	}
@@ -150,7 +145,7 @@ func TestJQLChecklist(t *testing.T) {
 			t.Errorf("%s: %v", bad, err)
 		}
 	}
-	// Включённый DoR в web с обязательным пунктом у w: w unmet, у infra DoR по-прежнему пуст.
+	// w — unmet, у infra DoR по-прежнему пуст
 	if _, err := s.SetChecklists(context.Background(), "web", map[string]store.ChecklistCfg{store.FieldDoR: {Enabled: true, Mode: "none"}}, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +158,6 @@ func TestJQLChecklist(t *testing.T) {
 	if got := titlesOf(t, s, `dor IS EMPTY`); got != "x y z v" {
 		t.Errorf("dor IS EMPTY: %q", got)
 	}
-	// Подсказки: поля и значения берутся из реестра.
 	r := sg(t, s, "do|")
 	if find(r, "dor") == nil || find(r, "dod") == nil {
 		t.Errorf("подсказки полей: %v", texts(r))
@@ -173,7 +167,7 @@ func TestJQLChecklist(t *testing.T) {
 	}
 }
 
-// unmet — структура, а не строка: пункт с «; » в тексте остаётся одним; у пакета то же в failures.
+// пункт с «; » в тексте остаётся одним
 func TestWarnUnmetStructured(t *testing.T) {
 	_, srv := checklistBoard(t)
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{
@@ -199,8 +193,7 @@ func TestWarnUnmetStructured(t *testing.T) {
 	}
 }
 
-// seedChecklistJQL: в infra включён только DoD (режим none, чтобы сидеть без проверок), в web списков нет.
-// x — обязательный пункт отмечен, y — ничего, z — отмечен только необязательный, v — список пуст.
+// в infra DoD в режиме none, чтобы сидеть без проверок
 func seedChecklistJQL(t *testing.T, s *store.Store) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()

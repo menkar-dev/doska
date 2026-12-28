@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Новый агент из -token-for — без ролей, как из интерфейса; у заведённого роли остаются (DOSKA-269).
+// у заведённого роли остаются
 func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -39,7 +39,7 @@ func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 			t.Fatalf("заведён ли агент: %v, ждали %v", it.NewAgent, created)
 		}
 	}
-	// Агент, заведённый записью по общему токену, — Developer, и выдача токена этого не меняет.
+	// выдача токена роль не меняет
 	if _, err := st.EnsureAgent(ctx, "Bot-Old"); err != nil {
 		t.Fatal(err)
 	}
@@ -52,8 +52,7 @@ func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 	}
 }
 
-// Токены на настоящей базе: выдача при запуске заводит агента, учёт общего токена копится и пишется в базу,
-// чужие токены — только администратору. Имена выдуманные.
+// Имена выдуманные.
 func TestTokenServiceOnStore(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -101,7 +100,6 @@ func TestTokenServiceOnStore(t *testing.T) {
 		t.Fatalf("учёт общего токена: %v", got)
 	}
 
-	// Участник не видит чужие токены и учёт.
 	member := WithPrincipal(ctx, &Principal{UserID: 99, Name: "dana", Roles: map[string]string{}})
 	if _, err := tk.List(member, u.ID); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("чужие токены участнику: %v", err)

@@ -7,7 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Отказ перехода: имя процесса, «из», «в» стоят на своих местах на обоих языках, код — ключ.
 func TestTransitionErrTextAndCode(t *testing.T) {
 	w := &Workflow{Name: "Строгий3", Statuses: []WStatus{
 		{Key: "backlog", Label: "Backlog"}, {Key: "in_progress", Label: "In Progress"},

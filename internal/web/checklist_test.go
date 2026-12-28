@@ -33,7 +33,6 @@ func checklistBoard(t *testing.T) (*store.Store, *httptest.Server) {
 	return st, srv
 }
 
-// dodAdd — два пункта для правки списка задачи: обязательный и нет.
 var dodAdd = map[string]any{"add": []map[string]any{{"text": "Tests green", "required": true}, {"text": "Docs updated"}}}
 
 func newTaskIn(t *testing.T, srv *httptest.Server, project string) int64 {
@@ -67,7 +66,6 @@ func patchList(t *testing.T, srv *httptest.Server, id int64, field string, op ma
 	return string(call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"author": "dev", "fields": map[string]any{field: op}}, code))
 }
 
-// itemID — id пункта по тексту.
 func itemID(t *testing.T, b *service.ChecklistBlockDTO, text string) string {
 	t.Helper()
 	for _, it := range b.Items {
@@ -94,7 +92,6 @@ func clTexts(b *service.ChecklistBlockDTO) string {
 	return strings.Join(out, ",")
 }
 
-// Проект с выключенными списками: ни блоков в JSON, ни правок, в настройке только переключатель и режим.
 func TestChecklistOffByDefault(t *testing.T) {
 	_, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
@@ -122,7 +119,6 @@ func TestChecklistOffByDefault(t *testing.T) {
 	call(t, srv, "GET", "/api/projects/nope/checklists", nil, 404)
 }
 
-// Включён один список — у задачи появляется его пустой блок; второй выключен; режимы независимы.
 func TestChecklistSwitchesAreIndependent(t *testing.T) {
 	_, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
@@ -149,7 +145,6 @@ func TestChecklistSwitchesAreIndependent(t *testing.T) {
 	if cl["cf_dor"].Mode != "warn" || cl["cf_dod"].Mode != "block" || !cl["cf_dor"].Enabled || !cl["cf_dod"].Enabled {
 		t.Fatalf("режимы: %+v", cl)
 	}
-	// Выключение прячет блок, но пункты задачи остаются и возвращаются при включении.
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": false, "mode": "block"}}, 200)
 	if b := blockOf(t, srv, id, "cf_dod"); b != nil {
 		t.Fatalf("выключенный список виден: %+v", b)
@@ -160,7 +155,6 @@ func TestChecklistSwitchesAreIndependent(t *testing.T) {
 	}
 }
 
-// Пункты пишутся в задаче: добавить, переименовать, сделать обязательным, переставить, удалить; история.
 func TestChecklistPerIssueEdits(t *testing.T) {
 	st, srv := checklistBoard(t)
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "none"}}, 200)
@@ -180,7 +174,6 @@ func TestChecklistPerIssueEdits(t *testing.T) {
 	if b := blockOf(t, srv, id2, "cf_dod"); len(b.Items) != 0 {
 		t.Fatalf("пункты утекли в другую задачу: %+v", b)
 	}
-	// Удалённый пункт не трогается, а пустой текст и неизвестный id — отказ без записи.
 	patchList(t, srv, id, "cf_dod", map[string]any{"check": []string{a}}, 400)
 	patchList(t, srv, id, "cf_dod", map[string]any{"add": []map[string]any{{"text": "  "}}}, 400)
 	patchList(t, srv, id, "cf_dod", map[string]any{"edit": []map[string]any{{"id": "nope", "text": "x"}}}, 400)
@@ -203,12 +196,10 @@ func TestChecklistPerIssueEdits(t *testing.T) {
 			t.Errorf("нет события %q в %q", w, evs)
 		}
 	}
-	// Удаление последнего пункта убирает список из custom.
 	patchList(t, srv, id, "cf_dod", map[string]any{"remove": []string{c, bb}}, 200)
 	if got, _ := st.Get(context.Background(), id); strings.Contains(got.Custom, "cf_dod") {
 		t.Fatalf("custom: %s", got.Custom)
 	}
-	// Не больше 30 пунктов.
 	many := make([]map[string]any, 31)
 	for i := range many {
 		many[i] = map[string]any{"text": "t" + store.Itoa(int64(i))}
@@ -241,7 +232,6 @@ func TestChecklistConcurrentTicksAndHistory(t *testing.T) {
 		t.Fatalf("обе отметки должны пережить: %+v", b)
 	}
 	patchList(t, srv, id, "cf_dod", map[string]any{"uncheck": []string{ids["docs"]}}, 200)
-	// Повторная отметка без изменения — не событие.
 	patchList(t, srv, id, "cf_dod", map[string]any{"uncheck": []string{ids["docs"]}}, 200)
 	d, err := st.Detail(ctx, id)
 	if err != nil {
@@ -262,7 +252,6 @@ func TestChecklistConcurrentTicksAndHistory(t *testing.T) {
 			t.Errorf("лишнее событие %q", e)
 		}
 	}
-	// Конфликт по if_updated_at работает и для правок списка.
 	call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"if_updated_at": "2000-01-01T00:00:00.000Z",
 		"fields": map[string]any{"cf_dod": map[string]any{"check": []string{ids["docs"]}}}}, 409)
 	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Done != 1 {
@@ -275,7 +264,6 @@ func TestChecklistInvalidPut(t *testing.T) {
 	if body := string(call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "strict"}}, 400)); !strings.Contains(body, "mode") {
 		t.Errorf("плохой режим: %s", body)
 	}
-	// Пункты в настройке проекта больше не принимаются.
 	if body := string(call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "items": []map[string]any{{"id": "a", "text": "A"}}}}, 400)); !strings.Contains(body, "items") {
 		t.Errorf("items в настройке: %s", body)
 	}
@@ -286,7 +274,6 @@ func TestChecklistInvalidPut(t *testing.T) {
 	if cl["cf_dod"].Enabled {
 		t.Fatalf("отказанный PUT записался: %+v", cl["cf_dod"])
 	}
-	// Включить список без пунктов можно: пункты пишутся в задачах.
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn"}}, 200)
 }
 
@@ -339,8 +326,7 @@ func TestChecklistMCP(t *testing.T) {
 	}
 }
 
-// Шаблоны прежней модели (и посев TRACKER) снимаются на старте; переключатель и режим остаются.
-// Отметки прежнего формата в задаче читаются как пустой список.
+// отметки прежнего формата читаются как пустой список
 func TestChecklistOldTemplatesDropped(t *testing.T) {
 	st, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
@@ -364,14 +350,12 @@ func TestChecklistOldTemplatesDropped(t *testing.T) {
 	if b := blockOf(t, srv, id, "cf_dod"); b == nil || len(b.Items) != 0 {
 		t.Fatalf("старые отметки: %+v", b)
 	}
-	// Задача прежнего формата проходит DoD и принимает новые пункты.
 	patchList(t, srv, id, "cf_dod", dodAdd, 200)
 	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Total != 2 {
 		t.Fatalf("после add: %+v", b)
 	}
 }
 
-// Удаление проекта чистит его настройку: новый проект с тем же ключом стартует с выключенными списками.
 func TestChecklistDroppedWithProject(t *testing.T) {
 	st, srv := checklistBoard(t)
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{

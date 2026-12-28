@@ -11,9 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// newEnrollingHandler — сервер, который ЗАВОДИТ агента на каждое имя подписи перед запросом: так прежние тесты пишут
-// под произвольными именами. Там, где проверяют сам отказ или состав справочника, берите NewHandler.
-// Имена ghost-* не заводятся: по ним проверяют, что отказ никого не создаёт. Отказ неизвестному имени — agents_test.go.
+// ЗАВОДИТ агента на каждое имя подписи: где проверяют отказ или состав справочника, берите NewHandler. Имена ghost-* не заводятся.
 func newEnrollingHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, error) {
 	h, err := NewHandler(st, service.New(st), bk, cfg)
 	if err != nil {

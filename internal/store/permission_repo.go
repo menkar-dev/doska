@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
-// Роли, группы, схемы прав и участники проектов с ролью: строки, без правил.
-
 type permissionRepo struct{ q Querier }
 
 type permissionTx struct {
@@ -25,7 +23,6 @@ var (
 	_ issue.PermissionTx   = permissionTx{}
 )
 
-// PermissionRepo — чтения домена прав для сервисного слоя.
 func (s *Store) PermissionRepo() issue.PermissionRepo { return permissionRepo{s.DB} }
 
 func (r permissionRepo) Roles(ctx context.Context) ([]*issue.Role, error) {
@@ -123,7 +120,6 @@ func (r permissionRepo) GroupInUse(ctx context.Context, key string) (bool, error
 	return n > 0, err
 }
 
-// grants — выдача схем: схема -> право -> роли (по ключу).
 func (r permissionRepo) grants(ctx context.Context) (map[int64]map[string][]string, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT scheme_id, permission, role FROM scheme_grants ORDER BY scheme_id, permission, role`)
 	if err != nil {
@@ -283,8 +279,6 @@ func (r permissionRepo) UserAuthors(ctx context.Context, ids []int64) (map[int64
 	return out, rows.Err()
 }
 
-// RightsFacts собирает факты прав пользователя: строка справочника, его участие (сам и через группы), схемы
-// проектов и выдача схем.
 func (r permissionRepo) RightsFacts(ctx context.Context, userID int64) (issue.RightsFacts, bool, error) {
 	var f issue.RightsFacts
 	var role, kind string
@@ -442,7 +436,6 @@ func (r permissionTx) SetProjectMember(ctx context.Context, m issue.ProjectMembe
 	return err
 }
 
-// PermissionUnits — граница транзакции записей домена прав.
 func (s *Store) PermissionUnits() issue.PermissionUnits { return permissionUnits{s} }
 
 type permissionUnits struct{ s *Store }
@@ -456,10 +449,7 @@ func (r permissionUnits) Write(ctx context.Context, fn func(issue.PermissionUnit
 	})
 }
 
-// Прежняя таблица project_members (editor|viewer), по которой пока работают проверки (Principal.Roles), —
-// производная от project_role_members: есть edit по схеме проекта — editor, только browse — viewer, без browse
-// строки нет; группа разворачивается в состав, из нескольких путей берётся сильнейший ('editor' < 'viewer').
-// Агентов нет: они по этой таблице не проверяются.
+// Прежняя project_members — производная от project_role_members, по ней пока идут проверки: есть edit — editor, только browse — viewer, без browse строки нет; из нескольких путей берётся сильнейший ('editor' < 'viewer'). Агентов нет.
 const (
 	legacyMembersClear = `DELETE FROM project_members`
 	legacyMembersFill  = `INSERT INTO project_members(project, user_id, role)
@@ -477,7 +467,6 @@ const (
 		) x GROUP BY project, user_id`
 )
 
-// addKindMembers — роль в проекте каждому пользователю вида kind.
 func addKindMembers(ctx context.Context, tx *sql.Tx, project, kind, role string) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, role)
 		SELECT ?, id, ? FROM users WHERE kind = ? ON CONFLICT DO NOTHING`, project, role, kind); err != nil {
@@ -486,7 +475,6 @@ func addKindMembers(ctx context.Context, tx *sql.Tx, project, kind, role string)
 	return syncLegacyMembers(ctx, tx)
 }
 
-// dropUserRoles снимает роли пользователя в проектах и членство в группах.
 func dropUserRoles(ctx context.Context, tx *sql.Tx, userID int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE user_id = ?`, userID); err != nil {
 		return err

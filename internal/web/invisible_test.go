@@ -20,17 +20,14 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Невидимость чужого проекта в REST и на страницах под участником — человеком (cookie) и агентом (личный токен). Всё проекта zqhid помечено «zq»
-// (ключ ZQH-…, заголовки, метка, исполнитель, процесс, версия, вложение). Ответ участника не несёт метки и
-// совпадает с ответом в мире, где zqhid нет вовсе: так ловятся и счётчики, и «есть, но чужое» против «нет».
-// MCP под участником — internal/mcp/invisible_test.go.
+// Всё проекта zqhid помечено «zq»; ответ участника не несёт метки и совпадает с ответом в мире без zqhid — так ловятся и счётчики, и «есть, но чужое».
+// MCP — internal/mcp/invisible_test.go.
 const zqMark = "zq"
 
 type zqWorld struct {
 	admin, member *sess
-	// carol — участница одного zqhid: ей не видно infra.
-	carol *sess
-	// readers — кто читает мир без права на zqhid.
+	// ей не видно infra
+	carol   *sess
 	readers map[string]zqGet
 	srv     *httptest.Server
 	st      *store.Store
@@ -45,7 +42,7 @@ func zqBySession(t *testing.T, s *sess) zqGet {
 
 func zqSeed(t *testing.T, hidden bool) zqWorld {
 	t.Helper()
-	// aside не виден участникам в обоих мирах: иначе без zqhid участник видел бы всё, и фильтр не включался бы вовсе.
+	// иначе без zqhid участник видел бы всё, и фильтр не включался бы вовсе
 	srv, st := usersServer(t, "infra", "aside")
 	ctx := context.Background()
 	var err error
@@ -99,7 +96,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
 	call("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
-	// метка есть в обоих мирах, стоит только в чужом проекте: видна всем, но число и выборки по ней — без чужих задач
+	// метка видна всем, но число и выборки — без чужих задач
 	call("create_label", map[string]any{"key": "elsewhere"})
 	call("create_version", map[string]any{"project": "infra", "name": "v1"})
 	epic := key(call("create_task", map[string]any{"project": "infra", "title": "infra epic", "type": "epic", "estimate": 5}))
@@ -123,7 +120,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 			{"key": "zqtodo", "label": "zq-todo", "category": "backlog"}, {"key": "zqstate", "label": "zq-state", "category": "active"},
 			{"key": "zqdone", "label": "zq-done", "category": "done"}}})), &wf)
 		call("create_project", map[string]any{"key": "zqhid", "prefix": "ZQH", "name": "zq-project", "workflow_id": wf.ID})
-		// настройки доски — не по умолчанию: иначе чужая настройка от отсутствующей не отличалась бы
+		// не по умолчанию: иначе чужая настройка не отличалась бы от отсутствующей
 		call("set_board_settings", map[string]any{"project": "zqhid", "show_backlog": false, "collapse_groups": true})
 		setRole(t, owner, "zqhid", botID, "")
 		if err := st.SetMember(ctx, "zqhid", carol.ID, store.RoleEditor); err != nil {
@@ -138,7 +135,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		call("create_task", map[string]any{"project": "zqhid", "title": "zq-child", "assignee": "bob", "estimate": 5, "parent": epic})
 		call("update_task", map[string]any{"id": h, "status": "zqstate"})
 		call("link_tasks", map[string]any{"from": b, "to": h, "type": "blocked_by"})
-		// участница была в zqhid, подписалась на задачу и потеряла доступ: прежние подписки не должны ничего нести
+		// прежние подписки потерявшей доступ не должны ничего нести
 		if err := st.SetMember(ctx, "zqhid", u.ID, store.RoleEditor); err != nil {
 			t.Fatal(err)
 		}
@@ -160,8 +157,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 
 var zqTimeRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?`)
 
-// zqNorm — без времён и порядка (сортировка по updated сдвигается, когда к задаче infra цепляется чужое);
-// пустая ссылка на скрытую задачу ({"hidden":true}) видна по замыслу.
+// без времён и порядка: сортировка по updated сдвигается, когда к задаче infra цепляется чужое; пустая ссылка на скрытую ({"hidden":true}) видна по замыслу
 func zqNorm(s string) string {
 	var v any
 	if json.Unmarshal([]byte(s), &v) != nil {
@@ -171,7 +167,6 @@ func zqNorm(s string) string {
 	return string(b)
 }
 
-// zqDropBlocked убирает счётчик «blocked» из board_counts и mine_counts дашборда.
 func zqDropBlocked(t *testing.T, b []byte) []byte {
 	t.Helper()
 	var m map[string]any
@@ -236,14 +231,13 @@ func zqWalk(v any) any {
 
 type zqReq struct {
 	path string
-	// echo — в адресе ссылка на чужое: метку может вернуть эхо, сверяется только равенство миров
+	// эхо адреса: метка может вернуться, сверяется только равенство миров
 	echo bool
-	// design — различие миров задумано: проверяется только метка
+	// различие миров задумано: проверяется только метка
 	design bool
-	// noBlocked — сверка без счётчиков «blocked» (board_counts/mine_counts): видимая задача, заблокированная
-	// невидимой, заблокирована и для участника — по замыслу, как ?blocked=true; остальные счётчики равны
+	// видимая задача, заблокированная невидимой, заблокирована и для участника по замыслу
 	noBlocked bool
-	// bait — администратор здесь чужое видит, иначе проверка участника ничего не доказывает
+	// администратор здесь чужое видит, иначе проверка участника ничего не доказывает
 	bait bool
 }
 
@@ -276,6 +270,7 @@ func zqRequests() []zqReq {
 		e("/api/v1/issues/ZQH-2/watchers"),
 		e("/api/v1/issues/ZQH-2/worklog"),
 		e("/api/v1/issues/ZQH-2/attachments"),
+		e("/api/v1/issues/ZQH-2/runs"),
 		c("/api/v1/summary"),
 		c("/api/v1/summary?archived_projects=true"),
 		b("/api/v1/meta"),
@@ -350,11 +345,12 @@ func zqRequests() []zqReq {
 		b(q("/api/v1/command/suggest", "q", "parent ")),
 		c(q("/api/v1/command/suggest", "q", "tag else")),
 	}
-	// перебор номеров: невидимое обязано отвечать так же, как несуществующее
+	// невидимое обязано отвечать так же, как несуществующее
 	for i := 1; i <= 9; i++ {
 		out = append(out, c(fmt.Sprintf("/api/v1/issues/%d", i)), c(fmt.Sprintf("/api/v1/issues/%d/comments", i)),
 			c(fmt.Sprintf("/api/v1/issues/%d/events", i)), c(fmt.Sprintf("/api/v1/issues/%d/watchers", i)),
-			c(fmt.Sprintf("/api/v1/issues/%d/worklog", i)), c(fmt.Sprintf("/api/v1/issues/%d/attachments", i)))
+			c(fmt.Sprintf("/api/v1/issues/%d/worklog", i)), c(fmt.Sprintf("/api/v1/issues/%d/attachments", i)),
+			c(fmt.Sprintf("/api/v1/issues/%d/runs", i)))
 	}
 	for i := 1; i <= 3; i++ {
 		out = append(out, c(fmt.Sprintf("/api/v1/versions/%d", i)), c(fmt.Sprintf("/api/v1/workflows/%d", i)),
@@ -367,22 +363,17 @@ func zqRequests() []zqReq {
 	return out
 }
 
-// Страницы: метка чужого и равенство миров (без времён и токенов формы). Списки — с явным порядком: сортировка
-// по updated сдвигается, когда к задаче infra цепляется чужое.
 var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/roadmap?project=infra", "/reports",
 	"/releases", "/sprints", "/sprints/plan", "/browse/INF-2", "/search?jql=priority+%3D+P2+ORDER+BY+key",
 	"/search?jql=label+%3D+common+ORDER+BY+key"}
 
-// zqPagesAccess — страницы, которые участнику могут отказать: сверяются код, метка и равенство миров.
 var zqPagesAccess = []string{"/settings", "/settings/projects/infra", "/settings/workspace", "/settings/users",
-	"/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
+	"/settings/import", "/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
 
-// zqPagesNoData — страницы без данных проектов.
 var zqPagesNoData = map[string]bool{"/login": true, "/healthz": true, "/static/": true, "/login/fake/callback": true, "/api/v1/ping": true}
 
 var zqPageRe = regexp.MustCompile(`mux\.Handle(?:Func)?\("GET ([^"]*)"`)
 
-// Новый маршрут страницы обязан попасть в один из списков.
 func TestEveryPageIsCheckedForForeignProject(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	var listed []string
@@ -416,8 +407,7 @@ func TestEveryPageIsCheckedForForeignProject(t *testing.T) {
 	}
 }
 
-// zqPagesForeign — страницы с ключом чужого проекта в адресе: ключ возвращает эхо, поэтому сверяются код и равенство
-// с миром, где такого проекта нет.
+// ключ возвращает эхо: сверяются код и равенство с миром без такого проекта
 var zqPagesForeign = func() []string {
 	out := []string{"/settings/projects/zqhid", "/search?jql=priority+%3D+P2+ORDER+BY+key&project=zqhid", "/?project=zqhid&sprint=",
 		"/?project=zqhid&archived_projects=1", "/browse/INF-2?project=zqhid", "/backlog?project=zqhid&group=status"}
@@ -428,14 +418,12 @@ var zqPagesForeign = func() []string {
 	return out
 }()
 
-// zqPagesDesign — страницы с пустой ссылкой на скрытую задачу (связь, подзадача) или счётчиком «Blocked» от неё:
-// различие миров по замыслу, сверяется только метка.
+// пустая ссылка на скрытую или счётчик «Blocked» — различие по замыслу
 var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
-// Маршруты чтения, закрытые участнику целиком (только администратору) или без данных проектов (свои токены).
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/agents": true, "/agents/settings": true, "/projects/{key}/members": true,
 	"/admin/legacy-usage": true, "/users/{id}/tokens": true, "/users/{id}/identities": true,
-	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true}
+	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true, "/projects/{key}/launch": true}
 
 func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
@@ -450,7 +438,6 @@ func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	}
 }
 
-// Второй участник того же мира: carol видит только zqhid, и ничего из infra — ни в REST, ни на страницах.
 func TestSecondMemberSeesNothingOfFirstProject(t *testing.T) {
 	hid := zqSeed(t, true)
 	infra := regexp.MustCompile(`INF-\d|infra (epic|a|b|comment)`)
@@ -467,7 +454,6 @@ func TestSecondMemberSeesNothingOfFirstProject(t *testing.T) {
 			t.Errorf("%s (%d): видно чужое %q:\n%s", p, code, m, zqCut(b))
 		}
 	}
-	// родитель из infra: ни номера, ни «есть родитель» в поиске
 	_, b := hid.carol.do(t, "GET", "/api/v1/issues/ZQH-4", nil)
 	if !strings.Contains(string(b), "zq-child") || regexp.MustCompile(`"parent":\s*[1-9]`).Match(b) {
 		t.Errorf("задача с невидимым родителем: %s", zqCut(b))
@@ -476,7 +462,6 @@ func TestSecondMemberSeesNothingOfFirstProject(t *testing.T) {
 	if !strings.Contains(string(b), "zq-child") {
 		t.Errorf("parent is EMPTY не вернул задачу с невидимым родителем: %s", zqCut(b))
 	}
-	// отказ записи не называет скрытого родителя
 	var own struct{ ID int64 }
 	_, b = hid.carol.do(t, "GET", "/api/v1/issues/ZQH-1", nil)
 	if json.Unmarshal(b, &own) != nil || own.ID == 0 {
@@ -488,7 +473,6 @@ func TestSecondMemberSeesNothingOfFirstProject(t *testing.T) {
 	}
 }
 
-// Спринт, часть которого скрыта: числа по видимому и пометка; тому, кто видит всё, — без пометки.
 func TestSharedSprintIsMarkedPartial(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
 	sprint := func(b []byte) (sp struct {
@@ -520,7 +504,6 @@ func TestSharedSprintIsMarkedPartial(t *testing.T) {
 	}
 }
 
-// Инструменты чтения MCP по личному токену агента фильтруются так же, как REST.
 func TestAgentTokenReadsMCPFiltered(t *testing.T) {
 	hid := zqSeed(t, true)
 	type m = map[string]any
@@ -533,7 +516,7 @@ func TestAgentTokenReadsMCPFiltered(t *testing.T) {
 		"get_report": {"kind": "velocity"}, "jql_suggest": {"q": "project = "}, "command_suggest": {"q": "state "},
 		"my_notifications": {"all": true}, "comment_history": {"id": 1}, "get_attachment": {"id": 1}, "get_audit": {},
 	}
-	// отказ здесь законен: только администратору или номер чужой
+	// отказ законен: только администратору или номер чужой
 	mayRefuse := map[string]bool{"get_audit": true, "get_attachment": true, "comment_history": true}
 	for _, name := range zqReadTools(t, hid) {
 		args, known := calls[name]
@@ -645,10 +628,8 @@ func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered
 	}
 }
 
-// zqPage — страница без меняющегося от прогона к прогону: времён, токенов формы, номеров ревизий.
-var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago)`)
+var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago|just now)`)
 
-// zqPartialRe — пометка «частично» у спринта: различие миров по замыслу.
 var zqPartialRe = regexp.MustCompile(` ?<span class="chip" title="[^"]*">partial</span>`)
 
 func zqPage(b []byte) string {
@@ -672,7 +653,6 @@ func zqCut(b []byte) string {
 
 var zqSegRe = regexp.MustCompile(`^(\d+|INF-\d+|ZQH-\d+)$`)
 
-// zqRoute — шаблон маршрута по адресу запроса: /api/v1/issues/INF-3/events -> /issues/{id}/events.
 func zqRoute(path string) string {
 	path, _, _ = strings.Cut(strings.TrimPrefix(path, "/api/v1"), "?")
 	seg := strings.Split(path, "/")
@@ -689,7 +669,6 @@ func zqRoute(path string) string {
 
 var zqAPIRe = regexp.MustCompile(`mux\.api\("GET (/[^"]*)"`)
 
-// zqAPIRoutes — все маршруты чтения REST из исходников пакета: новый обязан попасть в таблицу.
 func zqAPIRoutes(t *testing.T) []string {
 	t.Helper()
 	files, _ := filepath.Glob("*.go")
@@ -719,12 +698,11 @@ func zqAPIRoutes(t *testing.T) []string {
 
 var zqIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
 
-// zqWrite — ответ записи для сверки миров: номера новых строк сдвинуты на число чужих.
+// номера новых строк сдвинуты на число чужих
 func zqWrite(b []byte) string { return zqNorm(zqIDRe.ReplaceAllString(string(b), `"$1":0`)) }
 
 type zqDo func(t *testing.T, method, path string, body any) (int, []byte)
 
-// Метки общие: участник ставит, снимает и возвращает любую, заводит новую; ответы не зависят от того, где она ещё стоит.
 func TestLabelsAreShared(t *testing.T) {
 	type m = map[string]any
 	for who, by := range map[string]func(w zqWorld) zqDo{
@@ -765,7 +743,6 @@ func TestLabelsAreShared(t *testing.T) {
 	}
 }
 
-// Запись по ключу чужого проекта отвечает как по несуществующему.
 func TestRESTWriteDoesNotRevealForeignProject(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
 	type m = map[string]any
@@ -809,7 +786,6 @@ func TestRESTWriteDoesNotRevealForeignProject(t *testing.T) {
 	}
 }
 
-// Чужой статус и скрытый фильтр для записи фильтра — несуществующие: ответы обоих миров равны.
 func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
 	zqLabelTwin(t, hid)
@@ -848,7 +824,7 @@ func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 			}
 			code, b := w.member.do(t, r.method, "/api/v1/filters"+p, r.body)
 			if r.method == "DELETE" && code == 200 {
-				return code, "" // в ответе номер своего фильтра, он в мирах разный
+				return code, "" // номер своего фильтра в мирах разный
 			}
 			return code, zqWrite(b)
 		}
@@ -858,7 +834,6 @@ func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 			t.Errorf("%s %s %v, ждали %d:\n%d %s\n%d %s", r.method, r.path, r.body, r.code, gc, got, wc, want)
 		}
 	}
-	// смешанный фильтр удаляет участник: журнал настроек называет все ключи
 	hid.member.want(t, "POST", "/api/v1/filters", map[string]any{"name": "own", "jql": "status = in_progress"}, 201)
 	var own struct{ ID int64 }
 	_ = json.Unmarshal(hid.member.want(t, "GET", "/api/v1/filters/own", nil, 200), &own)
@@ -873,7 +848,7 @@ func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 	if len(log.Items) == 0 || !strings.Contains(log.Items[0].Text, "in_progress, zqdone") {
 		t.Errorf("журнал об удалении: %s", zqCut(raw))
 	}
-	// хранимое не тронуто: администратор видит оба фильтра целиком
+	// хранимое не тронуто
 	b := string(hid.admin.want(t, "GET", "/api/v1/filters", nil, 200))
 	for _, q := range []string{"status in (zqtodo, in_progress, zqstate, todo, zqdone)", "status = zqstate OR type = bug"} {
 		if !strings.Contains(b, q) {

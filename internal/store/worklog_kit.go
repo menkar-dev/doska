@@ -11,9 +11,6 @@ import (
 
 func PtrF(v float64) *float64 { return &v }
 
-// Учёт времени для тестов хранилища: права, как у сервиса, проверяют запросы доступа хранилища; прод идёт через
-// service.WorklogService.
-
 func (s *Store) LogWork(ctx context.Context, id int64, in LogWorkInput) (*Worklog, error) {
 	if err := s.canWriteTask(ctx, id); err != nil {
 		return nil, err
@@ -32,7 +29,6 @@ func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, any
 	return issue.DeleteWorklog(ctx, s.WorklogUnits(), wid, author, anyAuthor)
 }
 
-// Worklog — запись журнала работ.
 func (s *Store) Worklog(ctx context.Context, id int64) (*Worklog, error) {
 	if err := s.seeVia(ctx, "worklogs", id); err != nil {
 		return nil, err
@@ -47,7 +43,6 @@ func (s *Store) Worklog(ctx context.Context, id int64) (*Worklog, error) {
 	return w, nil
 }
 
-// Worklogs — журнал работ задачи, свежие сверху.
 func (s *Store) Worklogs(ctx context.Context, id int64) ([]*Worklog, error) {
 	if err := s.CanSeeTask(ctx, id); err != nil {
 		return nil, err

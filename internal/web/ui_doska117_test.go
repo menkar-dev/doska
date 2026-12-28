@@ -15,9 +15,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Пользователи, токены, роли и участники в браузере. Все имена выдуманные.
-
-// asToken — запрос с личным токеном; ответ — код.
 func (u *U) asToken(tok, method, path, body string) int {
 	req, _ := http.NewRequestWithContext(u.ctx, method, u.base+path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+tok)
@@ -30,7 +27,6 @@ func (u *U) asToken(tok, method, path, body string) int {
 	return resp.StatusCode
 }
 
-// send — запрос из открытой страницы, под её входом; ответ — код.
 func (u *U) send(method, path, body string) string {
 	b := "undefined"
 	if body != "" {
@@ -47,7 +43,6 @@ func (u *U) person(name string) *store.User {
 	return p
 }
 
-// role выдаёт роль из-под входа владельца.
 func (u *U) role(project string, user int64, role string) {
 	if got := u.send("PUT", "/api/v1/projects/"+project+"/access/members", fmt.Sprintf(`{"subject_kind":"user","subject":"%d","role":"%s"}`, user, role)); got != "200" {
 		u.Fatalf("роль %s: %s", role, got)
@@ -56,7 +51,6 @@ func (u *U) role(project string, user int64, role string) {
 
 func (u *U) logout() { u.nav(func() { u.click(`form.logout button`) }) }
 
-// Владелец без REST руками заводит агента, выдаёт ему токен и роль в проекте.
 func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -98,12 +92,11 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 		u.setValue(`[data-member-add] [name=subject]`, opt)
 		u.setValue(`[data-member-add] [name=role]`, "developer")
 		u.click(`[data-member-add] button`)
-		u.waitToast("Members saved", false) // свой тост добавления: иначе его примет ожидание смены роли
+		u.waitToast("Members saved", false) // иначе его примет ожидание смены роли
 		u.wait("участник", `!!document.querySelector('#people tr[data-label="bot-docs"]')`)
 		if c := u.asToken(tok, "POST", "/api/v1/issues", task); c != 201 {
 			t.Errorf("с ролью Developer: %d, ждали 201", c)
 		}
-		// Смена роли и снятие — на той же странице.
 		u.setValue(`#people tr[data-label="bot-docs"] [data-member-role]`, "viewer")
 		u.waitToast("Members saved", false)
 		if c := u.asToken(tok, "POST", "/api/v1/issues", task); c != 403 {
@@ -112,7 +105,6 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 		u.click(`#people tr[data-label="bot-docs"] [data-member-remove]`)
 		u.wait("снят", `!document.querySelector('#people tr[data-label="bot-docs"]')`)
 
-		// Роль сразу при создании.
 		u.open("/settings/users")
 		u.clickUntil(`[data-new=agent]`, "диалог агента", `document.querySelector("#dlg-agent").open`)
 		u.fill(`#dlg-agent input[name=name]`, "bot-ready")
@@ -125,7 +117,6 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 			t.Errorf("роль нового агента: %q", got)
 		}
 
-		// Отзыв.
 		u.open("/settings/users")
 		u.clickUntil(row+` [data-act=tokens]`, "диалог токенов", `document.querySelector("#dlg-tokens").open`)
 		u.wait("список", `!!document.querySelector("#dlg-tokens [data-token-revoke]")`)
@@ -137,7 +128,6 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 	})
 }
 
-// Viewer не видит кнопок правки, клавиши правки молчат, прямые запросы отклонены.
 func TestBrowserViewerDOSKA117(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -176,7 +166,6 @@ func TestBrowserViewerDOSKA117(t *testing.T) {
 	})
 }
 
-// Администратор проекта распоряжается участниками только своего проекта.
 func TestBrowserProjectAdminDOSKA117(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -211,7 +200,6 @@ func TestBrowserProjectAdminDOSKA117(t *testing.T) {
 		if got := u.send("GET", "/settings/projects/beta", ""); got != "403" {
 			t.Errorf("настройки чужого проекта: %s", got)
 		}
-		// Снял себя — настроек больше нет.
 		u.nav(func() { u.click(`#people tr[data-label="lena"] [data-member-remove]`) })
 		if u.count(`header nav a[href="/settings"]`) != 0 {
 			t.Error("после снятия роли остались настройки")
@@ -219,7 +207,6 @@ func TestBrowserProjectAdminDOSKA117(t *testing.T) {
 	})
 }
 
-// Роли, группы и матрица схемы; страница аккаунта.
 func TestBrowserPermissionsDOSKA117(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -277,7 +264,7 @@ func TestBrowserPermissionsDOSKA117(t *testing.T) {
 	})
 }
 
-// Снимки 1440 и 390, светлая и тёмная тема (DOSKA117_SHOTS=каталог).
+// DOSKA117_SHOTS=каталог
 func TestBrowserAccessShotsDOSKA117(t *testing.T) {
 	dir := os.Getenv("DOSKA117_SHOTS")
 	if dir == "" {

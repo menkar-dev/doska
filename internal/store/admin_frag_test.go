@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Прежняя склейка (46effb6): текст и аргументы переведённых запросов не изменились, в том числе после rebind.
 func TestAdminFragsMatchOldConcat(t *testing.T) {
 	ph := func(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
 	keys := []string{"a", "b", "c"}

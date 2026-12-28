@@ -10,8 +10,7 @@ import (
 
 // Постраничные ответы коллекций REST; правила — page.go.
 
-// sortSet — разрешённые sort ресурса (первый — по умолчанию) и ключи упорядочивания каждого.
-// nil у имени — порядок источника (хранилища или JQL ORDER BY), курсор тогда позиционный.
+// первый — по умолчанию; nil у имени — порядок источника, курсор позиционный
 type sortSet[T any] struct {
 	names []string
 	keys  map[string]func(T) []string
@@ -29,8 +28,7 @@ func (s *sortSet[T]) add(name string, keys func(T) []string) *sortSet[T] {
 
 func (s *sortSet[T]) spec() pageSpec { return stdPaging(s.names...) }
 
-// queryKey — путь и параметры выборки без постраничности и проекции: по ним курсор
-// привязан к запросу.
+// без постраничности и проекции: по нему курсор привязан к запросу
 func queryKey(r *http.Request, skip ...string) string {
 	q := r.URL.Query()
 	for _, k := range append([]string{"limit", "cursor", "sort", "fields", "max_text", "lang"}, skip...) {
@@ -51,9 +49,7 @@ func queryKey(r *http.Request, skip ...string) string {
 	return b.String()
 }
 
-// listPage — общий путь справочников и списков, отдаваемых хранилищем целиком:
-// разбор параметров до чтения, затем срез по курсору и конверт. wrap добавляет в ответ
-// соседние ключи (unread, counts); nil — чистый конверт.
+// wrap добавляет соседние ключи (unread, counts)
 func listPage[T any](w http.ResponseWriter, r *http.Request, ss *sortSet[T], id func(T) string, load func() ([]T, error), wrap func(pageOf) any) {
 	pr, err := parsePage(r.URL.Query(), ss.spec(), queryKey(r))
 	if err != nil {
@@ -76,8 +72,6 @@ func listPage[T any](w http.ResponseWriter, r *http.Request, ss *sortSet[T], id 
 	}
 	writeJSON(w, 200, env)
 }
-
-// Ключи сортировки по типам ресурсов.
 
 func taskSorts() *sortSet[*store.Task] {
 	pri := func(t *store.Task) []string { return []string{kn(int64(t.Priority)), ksd(t.UpdatedAt)} }

@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// cs — подсказка команды, где «|» — курсор.
+// «|» — курсор
 func cs(t *testing.T, s *store.Store, q string) *jql.Suggestion {
 	t.Helper()
 	rs := []rune(q)
@@ -38,13 +38,11 @@ func TestSuggestCommandWords(t *testing.T) {
 	if len(r.Items) != len(jql.CmdWords) || r.Items[0].Insert != "state " {
 		t.Errorf("слова: %v", texts(r))
 	}
-	// Префикс слова под курсором: заменяется слово целиком.
 	r = cs(t, s, "sp|")
 	wantTexts(t, "sp", r, "word", "sprint")
 	if it := find(r, "sprint"); it.From != 0 || it.To != 2 || find(r, "state") != nil {
 		t.Errorf("sp: %+v %v", it, texts(r))
 	}
-	// После законченной пары — снова слова; перед ними вставка получает пробел.
 	r = cs(t, s, "state done |")
 	wantTexts(t, "state done |", r, "word", "tag", "priority")
 	r = cs(t, s, "state done pr|")
@@ -52,7 +50,6 @@ func TestSuggestCommandWords(t *testing.T) {
 	if it := find(r, "priority"); it.From != 11 || it.To != 13 {
 		t.Errorf("pr: %+v", it)
 	}
-	// Чужое слово — подсказывать нечего.
 	if r = cs(t, s, "foo |"); r.Context != "none" || len(r.Items) != 0 {
 		t.Errorf("foo: %+v", r)
 	}
@@ -65,7 +62,6 @@ func TestSuggestCommandValues(t *testing.T) {
 	if r.Field != "state" || find(r, "Done").Category != "done" || find(r, "Done").Count == nil || *find(r, "Done").Count != 1 {
 		t.Errorf("state: %+v", find(r, "Done"))
 	}
-	// Значение из нескольких слов подсказывается целиком, и заменяется всё набранное.
 	r = cs(t, s, "state in pr|")
 	wantTexts(t, "state in pr|", r, "value", "In Progress")
 	if it := find(r, "In Progress"); it.From != 6 || it.To != 11 {
@@ -73,7 +69,6 @@ func TestSuggestCommandValues(t *testing.T) {
 	}
 	r = cs(t, s, "state in |")
 	wantTexts(t, "state in |", r, "value", "In Progress")
-	// Значение сразу после слова без пробела — слово.
 	wantTexts(t, "state|", cs(t, s, "state|"), "word", "state")
 
 	wantTexts(t, "sprint", cs(t, s, "sprint |"), "value", "current", "next", "backlog", "Спринт 1")
@@ -84,13 +79,12 @@ func TestSuggestCommandValues(t *testing.T) {
 	wantTexts(t, "tag", cs(t, s, "tag |"), "value", "ui", "api")
 	wantTexts(t, "type", cs(t, s, "type |"), "value", "bug", "epic")
 	wantTexts(t, "estimate", cs(t, s, "estimate |"), "value", "3", "13")
-	// Курсор в середине: подсказка по слову под ним, хвост не трогается.
 	r = cs(t, s, "sprint ne| state done")
 	wantTexts(t, "sprint ne|", r, "value", "next")
 	if it := find(r, "next"); it.From != 7 || it.To != 9 || strings.HasSuffix(it.Insert, " ") {
 		t.Errorf("середина: %+v", it)
 	}
-	// Ошибка разбора всей команды приходит с позицией (с единицы).
+	// позиция с единицы
 	r = cs(t, s, "state nowhere|")
 	if r.Error == nil || r.Error.Pos != 7 {
 		t.Errorf("error: %+v", r.Error)
@@ -102,7 +96,6 @@ func TestSuggestCommandValues(t *testing.T) {
 
 func TestSuggestCommandNewLabelOnlyExplicit(t *testing.T) {
 	s, _ := jqlStore(t)
-	// Существующая метка — без пункта «создать».
 	for _, it := range cs(t, s, "tag ui|").Items {
 		if it.Kind == "create" {
 			t.Errorf("создание для существующей: %+v", it)
@@ -116,13 +109,11 @@ func TestSuggestCommandNewLabelOnlyExplicit(t *testing.T) {
 	if find(r, "ui") == nil {
 		t.Errorf("существующие потерялись: %v", texts(r))
 	}
-	// Единственный источник создания — этот пункт: набранное само не превращается в Items со значением «u».
 	for _, it := range r.Items[:len(r.Items)-1] {
 		if it.Text == "u" {
 			t.Errorf("новая метка среди обычных: %+v", it)
 		}
 	}
-	// Пустой префикс, untag и другие слова — без создания.
 	for _, q := range []string{"tag |", "untag zz|", "state zz|"} {
 		for _, it := range cs(t, s, q).Items {
 			if it.Kind == "create" {
@@ -130,7 +121,6 @@ func TestSuggestCommandNewLabelOnlyExplicit(t *testing.T) {
 			}
 		}
 	}
-	// Потолок выдачи держится и с пунктом создания.
 	for i := 0; i < 30; i++ {
 		store.Must(t, store.ErrOnly(s.CreateLabel(context.Background(), store.LabelInput{Key: "lbl" + string(rune('a'+i%26)) + string(rune('a'+i/26)), Author: "test"})))
 	}

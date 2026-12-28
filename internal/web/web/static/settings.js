@@ -1,16 +1,13 @@
-// Настройки: страница проекта (/settings/projects/{key}) и страница Workspace
-// (/settings/workspace: процессы, метки, журнал). Всё через REST /api. Секция
-// сохраняется сама и показывает состояние; перечитывается страница только после
-// переезда карточек, архива, удаления и структурных правок меток.
+// перечитывается страница только после переезда карточек, архива, удаления и структурных правок меток
 (function () {
   "use strict";
-  const T = window.t, Tn = window.tn; // сообщения каталога (i18n.js)
+  const T = window.t, Tn = window.tn;
   const { yes, askText, openDialog } = window.TB;
   const root = document.querySelector("[data-settings]");
   if (!root) return;
   const PROJECT = root.dataset.project || "";
   const toast = document.getElementById("toast");
-  let CATS = []; // [ключ, подпись] из /api/v1/meta (categories): порядок, подписи и цвета — на сервере
+  let CATS = []; // [ключ, подпись] из /api/v1/meta: порядок, подписи и цвета на сервере
 
   function say(msg, bad) {
     toast.textContent = msg;
@@ -51,7 +48,6 @@
   };
   const changed = (inp) => inp.value !== inp.dataset.orig;
 
-  // Состояние секции: No changes / Unsaved / Saved HH:MM (aria-live у подписи).
   const valOf = (i) => (i.type === "checkbox" ? String(i.checked) : i.value);
   const tracked = (sec) => [...sec.querySelectorAll("[data-track]")];
   const snapshot = (sec) => { tracked(sec).forEach((i) => { i.dataset.orig = valOf(i); }); delete sec.dataset.touched; };
@@ -79,11 +75,10 @@
   const onEdit = (e) => { const sec = e.target.closest("[data-sec]"); if (sec && e.target.matches("[data-track]")) refresh(sec); };
   root.addEventListener("input", onEdit);
   root.addEventListener("change", onEdit);
-  // Ctrl+S в секции сохраняет её.
   root.addEventListener("keydown", (e) => {
     if (!((e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyS")) return;
     const sec = e.target.closest("[data-sec]");
-    // Метки сохраняются построчно: Ctrl+S — строка с фокусом, иначе все изменённые.
+    // строка с фокусом, иначе все изменённые
     if (sec && sec.dataset.sec === "labels") {
       const rows = [...sec.querySelectorAll("tr[data-label]")].filter((r) => [...r.querySelectorAll("[data-track]")].some((i) => valOf(i) !== i.dataset.orig));
       const cur = e.target.closest("tr[data-label]");
@@ -98,12 +93,10 @@
     e.preventDefault();
     b.click();
   });
-  // Несохранённая секция: уход со страницы спрашивает подтверждение.
   window.addEventListener("beforeunload", (e) => {
     if (root.querySelector(".ps-state.dirty, .ps-state.failed")) { e.preventDefault(); e.returnValue = ""; }
   });
 
-  // renderPlan рисует изменения и переезды; у каждого переезда — выбор, куда.
   function renderPlan(box, plan, onApply, applyText) {
     box.innerHTML = "";
     if (plan.changes && plan.changes.length) {
@@ -248,7 +241,7 @@
   const wfSec = root.querySelector("[data-sec=workflows]");
   let wf = null; // { statuses: [...], transitions: Set("from>to") }
   let counts = {};
-  let seen = null; // процесс, каким его открыли: изменённый с тех пор сервер не запишет
+  let seen = null; // изменённый с тех пор сервер не запишет
 
   function drawStatuses() {
     const tb = ed.querySelector("[data-statuses]");
@@ -299,7 +292,6 @@
     box.append(t, el("p", { class: "small muted", text: wf.transitions.size ? T("js.settings.transitions_n", wf.transitions.size) : T("js.settings.transitions_free") }));
   }
 
-  // collect — процесс из редактора в форму для PUT.
   function collect() {
     const statuses = wf.statuses.map((s) => {
       const out = { key: s.key.trim(), label: s.label.trim(), color: s.color, category: s.category };
@@ -332,7 +324,6 @@
   const held = (m) => m.count + (m.archived || 0);
   const putWF = (body) => api("PUT", "/api/v1/workflows/" + ed.dataset.wf, Object.assign(body, { if_seen: seen }));
 
-  // wfNote — пометка о чужой правке над кнопками; без текста — убрать.
   function wfNote(text) {
     for (const p of wfSec.querySelectorAll(":scope > .conflict")) p.remove();
     if (!text) return;
@@ -341,19 +332,18 @@
     wfSec.querySelector("footer").before(el("p", { class: "conflict", role: "alert" }, text + " ", b));
   }
   const seenConflict = (e) => !!(e.data && e.data.code === "err.conflict.seen");
-  // failWF — процесс тем временем изменили: набранное остаётся, рядом — что изменилось, повтор запишет поверх.
+  // набранное остаётся, повтор запишет поверх
   function failWF(e) {
     if (seenConflict(e)) {
       const w = e.data.now, ids = new Set(w.statuses.map((s) => s.id));
       seen = { name: w.name, statuses: w.statuses, transitions: w.transitions };
-      for (const s of wf.statuses) if (!ids.has(s.id)) delete s.id; // удалён другими: повтор заведёт его заново
+      for (const s of wf.statuses) if (!ids.has(s.id)) delete s.id; // удалён другими: повтор заведёт заново
       ed.querySelector("[data-plan]").innerHTML = "";
       wfNote(T("js.app.conflict_wf", e.data.changes.join("; ")));
     }
     failIn(wfSec)(e);
   }
 
-  // withBacklog — процесс из редактора, где статус key получил категорию backlog (выбор в диалоге переноса).
   function withBacklog(key) {
     const body = collect();
     const st = key && body.statuses.find((x) => x.key === key);
@@ -361,7 +351,6 @@
     return body;
   }
 
-  // previewWF — предпросмотр на странице: только чтение, выбор — в диалоге при сохранении.
   function previewWF() {
     const box = ed.querySelector("[data-plan]");
     return putWF(Object.assign(collect(), { dry_run: true })).then((plan) => {
@@ -373,7 +362,6 @@
     });
   }
 
-  // drawMoves — строки диалога переноса по плану; прежний выбор (keep) сохраняется.
   function drawMoves(dlg, plan, keep) {
     const rows = dlg.querySelector("[data-move-rows]");
     rows.innerHTML = "";
@@ -398,7 +386,6 @@
     }
   }
 
-  // moveDialog — куда карточки удаляемых статусов и какой статус принимает новые; запись — только по подтверждению.
   function moveDialog(plan) {
     const dlg = document.getElementById("dlg-wf-move"), form = dlg.querySelector("form"), err = dlg.querySelector("[data-dialog-err]");
     const pick = () => {
@@ -426,10 +413,10 @@
         } catch (ex) {
           if (seenConflict(ex)) { form.removeEventListener("submit", onSubmit); reject(ex); dlg.close(); return; }
           if (!dlg.open) { resolve(null); fail(ex); return; }
-          // Пока выбирали, карточки сдвинулись (409): план перечитан, выбор остаётся за человеком.
+          // карточки сдвинулись (409): план перечитан, выбор за человеком
           if (ex.status === 409) {
             const fresh = await putWF(Object.assign(withBacklog(p.backlog), { dry_run: true, mapping: p.mapping })).catch(() => null);
-            // план посчитан уже с выбранным статусом для новых карточек: выбор остаётся на экране
+            // выбор для новых карточек остаётся на экране
             if (fresh && p.backlog) fresh.need_backlog = true;
             if (fresh) drawMoves(dlg, fresh, p);
           }
@@ -440,7 +427,7 @@
         } finally { busy = false; btn.disabled = false; }
       };
       form.addEventListener("submit", onSubmit);
-      // Закрыли, пока запись в пути: итог скажет сама запись.
+      // итог скажет сама запись
       dlg.addEventListener("close", () => { form.removeEventListener("submit", onSubmit); if (!busy) resolve(null); }, { once: true });
       openDialog(dlg, "select");
     });
@@ -452,7 +439,6 @@
     return loadWF().then(() => saved(wfSec));
   }
 
-  // saveWF — сначала предпросмотр: есть что переносить или некому принять новые карточки — диалог, иначе сразу запись.
   async function saveWF(again) {
     const plan = await putWF(Object.assign(collect(), { dry_run: true }));
     if (plan.need_backlog || (plan.moves || []).some((m) => held(m) > 0)) {
@@ -462,7 +448,7 @@
     try {
       return await wfSaved(await putWF(collect()));
     } catch (e) {
-      // В пустой на предпросмотре статус успела попасть карточка — план заново, уже с диалогом.
+      // в пустой на предпросмотре статус попала карточка — план заново
       if (e.status !== 409 || again || seenConflict(e)) throw e;
       return saveWF(true);
     }
@@ -537,7 +523,16 @@
     });
   }
 
-  // Проект только включает список и задаёт режим; пункты пишутся в задачах.
+  const saveLaunch = root.querySelector("[data-launch-save]");
+  if (saveLaunch) {
+    const sec = saveLaunch.closest("[data-sec]"), on = sec.querySelector("[data-launch-on]"), limit = sec.querySelector("[data-launch-limit]");
+    saveLaunch.addEventListener("click", () => {
+      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/launch", { enabled: on.checked, limit: Number(limit.value) })
+        .then(() => { say(T("js.settings.launch_saved")); saved(sec); }).catch(failIn(sec));
+    });
+  }
+
+  // пункты пишутся в задачах
   const clBox = root.querySelector("[data-cl-editors]");
   const CL_FIELDS = ["cf_dor", "cf_dod"];
   let clDraft = {};
@@ -599,7 +594,6 @@
     if (p && p.catch) p.catch(b.dataset.act === "save-project" ? failIn(b.closest("[data-sec]")) : fail);
   });
 
-  // Боковая навигация: подсвечиваем секцию, которая сейчас на экране.
   const side = [...root.querySelectorAll(".ps-side a[href^='#']")];
   const lit = (id) => side.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
   if ("IntersectionObserver" in window) {
@@ -611,7 +605,6 @@
   }
   side.forEach((a) => a.addEventListener("click", () => lit(a.getAttribute("href").slice(1))));
 
-  // Создание по месту — общие диалоги из layout/settings.html (TB.formDialog).
   const { slug, keyedDialog: dlgOf } = window.TB;
   const C = window.TB.creators;
   C.project = async () => {

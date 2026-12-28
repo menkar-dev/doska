@@ -1,7 +1,5 @@
 package web
 
-// REST планирования: релизы (версии проекта), спринты и учёт времени.
-
 import (
 	"net/http"
 	"strconv"
@@ -49,7 +47,6 @@ func (a *app) apiWorklogs(w http.ResponseWriter, r *http.Request) {
 		func() ([]*service.WorklogDTO, error) { return a.svc.Worklogs().List(r.Context(), id) }, nil)
 }
 
-// POST /api/v1/issues/{id}/worklog {"time":"1h 30m" | "hours":1.5, "day", "comment", "remaining_hours", "author"}.
 func (a *app) apiLogWork(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
@@ -65,19 +62,17 @@ func (a *app) apiLogWork(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, wl, err)
 }
 
-// DELETE /api/worklog/{id}?author= — запись удаляется, её время возвращается в остаток.
 func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.entry"))
 	if err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	// По токену — только свои записи; администратор в интерфейсе (cookie) — любые (Actor.CanAnyAuthor).
+	// по токену — только свои записи
 	err = a.svc.Worklogs().Delete(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// GET /api/sprints?closed=1 — спринты доски: идущий, запланированные, (закрытые).
 func (a *app) apiSprints(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts[*service.SprintDTO]("order", nil).
 		add("name", func(x *service.SprintDTO) []string { return []string{ks(x.Name)} }).
@@ -101,7 +96,6 @@ func (a *app) apiSprintCreate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, sp, err)
 }
 
-// GET /api/sprints/{id} — спринт, его задачи и burndown по дням.
 func (a *app) apiSprintGet(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.sprint"))
 	if err != nil {
@@ -137,7 +131,7 @@ func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, sp, err)
 }
 
-// DELETE /api/sprints/{id}?confirm=N&author= — только запланированный; задачи уходят в бэклог.
+// только запланированный; задачи уходят в бэклог
 func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.sprint"))
 	if err != nil {
@@ -150,7 +144,6 @@ func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// POST /api/sprints/{id}/start {"goal","start_date","end_date","capacity","author"}.
 func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.sprint"))
 	if err != nil {
@@ -166,8 +159,7 @@ func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, sp, err)
 }
 
-// POST /api/sprints/{id}/complete {"move_to": "next"|"new"|"backlog"|id|имя, "author"}.
-// Незакрытые без move_to — 409 со списком tasks.
+// move_to: "next"|"new"|"backlog"|id|имя; незакрытые без него — 409 со списком tasks
 func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.sprint"))
 	if err != nil {
@@ -206,7 +198,6 @@ func numID(r *http.Request, what i18n.K) (int64, error) {
 	return id, nil
 }
 
-// GET /api/projects/{key}/versions?released=1 — версии проекта по порядку выпуска.
 func (a *app) apiVersions(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts[*service.VersionDTO]("order", nil).
 		add("name", func(x *service.VersionDTO) []string { return []string{ks(x.Name)} }).
@@ -230,7 +221,6 @@ func (a *app) apiVersionCreate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, v, err)
 }
 
-// GET /api/versions/{id} — версия, прогресс и её задачи (вместе с закрытыми).
 func (a *app) apiVersionGet(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.version"))
 	if err != nil {
@@ -261,7 +251,7 @@ func (a *app) apiVersionUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// DELETE /api/versions/{id}?confirm=N&author= — с задачами только при N, равном их числу.
+// с задачами только при confirm, равном их числу
 func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.version"))
 	if err != nil {
@@ -274,8 +264,7 @@ func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// POST /api/versions/{id}/release {"move_to": "next"|"none"|id|имя, "release_date", "author"}.
-// Незакрытые задачи без move_to — 409 со списком tasks.
+// move_to: "next"|"none"|id|имя; незакрытые без него — 409
 func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.version"))
 	if err != nil {
@@ -323,9 +312,7 @@ func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// POST /api/sprints/{id}/plan {"add":[ids|ключи], "remove":[…], "dry_run":bool,
-// "if_updated_at":{"12":"…"}, "author"}. Всё или ничего; пробный прогон ничего не
-// пишет.
+// всё или ничего; dry_run ничего не пишет
 func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.sprint"))
 	if err != nil {

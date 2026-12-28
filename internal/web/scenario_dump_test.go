@@ -17,13 +17,11 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Сценарий записи по REST и MCP с зафиксированными часами и сверка дампов с эталоном:
-// запись в базу — после любого рефакторинга слоёв — должна остаться той же байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestScenarioDump (на SQLite и с -tags pg).
 
 var reWallClock = regexp.MustCompile(`"updated_at":"[^"]*"`)
 
-// reStatusID — номера статусов расходятся у SQLite и Postgres (порядок вставки и последовательности), в «any»-эталон не идут.
+// номера статусов расходятся у SQLite и Postgres (порядок вставки и последовательности)
 var reStatusID = regexp.MustCompile(`\{"id":\d+,"key"`)
 
 var scenarioTables = []struct{ name, order string }{
@@ -36,8 +34,7 @@ var scenarioTables = []struct{ name, order string }{
 
 func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 	t.Helper()
-	// Номера статусов (status_id, workflow_statuses.id) — служебная связь: в дампе задачи статус показан ключом, как был
-	// текстовый столбец, номер процесса не нужен; эталон хранит то, что пишет код.
+	// в дампе задачи статус — ключом, номер процесса не нужен
 	q := `SELECT * FROM ` + name + ` ORDER BY ` + order
 	if name == "tasks" {
 		q = `SELECT t.*, ws.key FROM tasks t JOIN workflow_statuses ws ON ws.id = t.status_id ORDER BY t.` + order
@@ -58,7 +55,7 @@ func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 		case c == "id" && name == "workflow_statuses":
 		case c == "status_id" && name == "tasks":
 		case c == "description" && name == "tasks":
-			// Положение статуса в дампе — как у прежнего текстового столбца: порядок status_id в SQLite и Postgres разный.
+			// порядок status_id в SQLite и Postgres разный
 			cols, keep = append(cols, c, "status"), append(keep, i, len(all))
 		default:
 			cols, keep = append(cols, c), append(keep, i)
@@ -167,7 +164,7 @@ func TestScenarioDump(t *testing.T) {
 	}
 	tools := mcpCall(t, srv, "tools/list", map[string]any{})
 	tl, _ := json.MarshalIndent(tools, "", " ")
-	// updated_at процесса ставится настоящими часами, а не st.Now.
+	// updated_at процесса ставится настоящими часами, а не st.Now
 	meta := reStatusID.ReplaceAll(reWallClock.ReplaceAll(call(t, srv, "GET", "/api/meta", nil, 200), []byte(`"updated_at":"-"`)), []byte(`{"id":0,"key"`))
 
 	for name, got := range map[string]string{

@@ -1,4 +1,3 @@
-// Пакет сторожит склейку SQL: тест разбирает исходники модуля и проверяет аргумент-запрос каждого вызова.
 package sqlguard
 
 import (
@@ -21,83 +20,97 @@ import (
 
 const modPath = "github.com/menkar-dev/doska"
 
-// exceptions — реестр неконстантных запросов: «файл:функция» → почему значение клиента в них попасть не может.
-// Новая склейка сюда не добавляется «чтобы прошло»: значение клиента идёт плейсхолдером `?`.
+// «файл:функция» → почему значение клиента не попадёт. Новую склейку не добавляют «чтобы прошло»: значение идёт через `?`.
 type exception struct {
-	fp  string // отпечаток динамических выражений функции, см. fingerprint
+	fp  string // отпечаток динамических выражений, см. fingerprint
 	why string
 }
 
 var exceptions = map[string]exception{
-	"internal/store/access_kit.go:seeVia":                       {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
-	"internal/store/access_kit.go:writeVia":                     {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
-	"internal/jql/jql.go:anyOf":                                 {"1f2c1974", "conds — условия компилятора JQL: колонки из словаря, значения `?`"},
-	"internal/store/access.go:visLitKeys":                       {"0cb21604", "ключ проекта вписан литералом только после slugRe (кавычка невозможна)"},
-	"internal/store/access_kit.go:taskVia":                      {"45713800", "table — литерал из этого файла"},
-	"internal/store/attachment_repo.go:scanAttachments":         {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/backend_pg_kit.go:PgTemplate":               {"d54bfb2b", "[pg] тестовый набор: имя базы генерируется PgRandName"},
-	"internal/store/backend_pg_kit.go:openMemSeeded":            {"eaefd22d", "[pg] тестовый набор: имя базы генерируется PgRandName"},
-	"internal/store/backup.go:vacuumSnapshot":                   {"6338a84b", "VACUUM INTO не принимает параметр; путь из конфигурации и констант, sqlQuote удваивает кавычки"},
-	"internal/store/entry_repo.go:Feed":                         {"245be625", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
-	"internal/store/dialect.go:InsertID":                        {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},
-	"internal/store/filter_repo.go:scanFilters":                 {"ad3a1a32", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/notifications_repo.go:MarkRead":             {"cb9efaa8", "обёртка: запрос собирает markReadQuery и VisSQL, значения клиента — плейсхолдеры"},
-	"internal/store/notifications_repo.go:markReadQuery":        {"d978b581", "число плейсхолдеров `?` по длине списка"},
-	"internal/store/notifications_repo.go:Notifications":        {"649028bc", "литералы с `?`, VisSQL, op/order — выбор из двух литералов"},
-	"internal/store/notifications_repo.go:Unread":               {"6751e110", "литералы с `?` и VisSQL"},
-	"internal/store/pgdriver.go:ExecContext":                    {"514879f0", "драйвер: прозрачная передача уже готового запроса"},
-	"internal/store/pgdriver.go:Prepare":                        {"c4663fa7", "драйвер: прозрачная передача уже готового запроса"},
-	"internal/store/pgdriver.go:PrepareContext":                 {"0607a65f", "драйвер: прозрачная передача уже готового запроса"},
-	"internal/store/pgdriver.go:Query":                          {"f95daa77", "драйвер: прозрачная передача уже готового запроса"},
-	"internal/store/pgdriver.go:QueryContext":                   {"fe580c0d", "драйвер: прозрачная передача уже готового запроса"},
-	"internal/store/pgstore.go:MigratePG":                       {"f35ffc71", "текст миграции из embed, не от клиента"},
-	"internal/store/review2_kit.go:MustExec":                    {"0ddddfd9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (тестовый набор)"},
+	"internal/store/entry_repo.go:AppendImported":                 {"5e01b848", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/entry_repo.go:AppendImportedComments":         {"6bede36a", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/import_repo.go:RecordImports":                 {"2dfff138", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/notifications_repo.go:DropEntries":            {"ad4c50c9", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/link_repo.go:InsertImportedLinks":             {"e0f3f4f7", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/notifications_repo.go:RemoveImportWatchers":   {"67030ccd", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/task_tx.go:AddImportedTags":                   {"75f475c2", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/task_tx.go:InsertImported":                    {"3beb7c0f", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/task_tx.go:RememberKeys":                      {"6d5f506c", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/task_tx.go:SetImportedAssignee":               {"1f8c19b9", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/access_kit.go:seeVia":                         {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
+	"internal/store/access_kit.go:writeVia":                       {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},
+	"internal/jql/jql.go:anyOf":                                   {"1f2c1974", "conds — условия компилятора JQL: колонки из словаря, значения `?`"},
+	"internal/store/access.go:visLitKeys":                         {"0cb21604", "ключ проекта вписан литералом только после slugRe (кавычка невозможна)"},
+	"internal/store/access_kit.go:taskVia":                        {"45713800", "table — литерал из этого файла"},
+	"internal/store/attachment_repo.go:scanAttachments":           {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/backend_pg_kit.go:PgTemplate":                 {"d54bfb2b", "[pg] тестовый набор: имя базы генерируется PgRandName"},
+	"internal/store/backend_pg_kit.go:openMemSeeded":              {"eaefd22d", "[pg] тестовый набор: имя базы генерируется PgRandName"},
+	"internal/store/backup.go:vacuumSnapshot":                     {"6338a84b", "VACUUM INTO не принимает параметр; путь из конфигурации и констант, sqlQuote удваивает кавычки"},
+	"internal/store/entry_repo.go:Feed":                           {"245be625", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
+	"internal/store/dialect.go:InsertID":                          {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},
+	"internal/store/filter_repo.go:scanFilters":                   {"ad3a1a32", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/notifications_repo.go:MarkRead":               {"cb9efaa8", "обёртка: запрос собирает markReadQuery и VisSQL, значения клиента — плейсхолдеры"},
+	"internal/store/notifications_repo.go:markReadQuery":          {"d978b581", "число плейсхолдеров `?` по длине списка"},
+	"internal/store/notifications_repo.go:Notifications":          {"649028bc", "литералы с `?`, VisSQL, op/order — выбор из двух литералов"},
+	"internal/store/notifications_repo.go:Unread":                 {"6751e110", "литералы с `?` и VisSQL"},
+	"internal/store/pgdriver.go:ExecContext":                      {"514879f0", "драйвер: прозрачная передача уже готового запроса"},
+	"internal/store/pgdriver.go:Prepare":                          {"c4663fa7", "драйвер: прозрачная передача уже готового запроса"},
+	"internal/store/pgdriver.go:PrepareContext":                   {"0607a65f", "драйвер: прозрачная передача уже готового запроса"},
+	"internal/store/pgdriver.go:Query":                            {"f95daa77", "драйвер: прозрачная передача уже готового запроса"},
+	"internal/store/pgdriver.go:QueryContext":                     {"fe580c0d", "драйвер: прозрачная передача уже готового запроса"},
+	"internal/store/pgstore.go:MigratePG":                         {"f35ffc71", "текст миграции из embed, не от клиента"},
+	"internal/store/pgstore.go:catchUpPG":                         {"f35ffc71", "schema text from embed, not from a client"},
+	"internal/store/review2_kit.go:MustExec":                      {"0ddddfd9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (тестовый набор)"},
 	"internal/store/member_refs_migration.go:migrateMemberRefsPG": {"5807aed2", "текст миграции из embed-файла"},
-	"internal/store/schema.go:addEventColumns":                  {"bc597d6a", "table/col — литералы из двух списков в этой же функции"},
-	"internal/store/schema.go:applyMigration":                   {"d2060e05", "текст миграции из кода; user_version — int"},
-	"internal/store/schema.go:dropBlockedStatus":                {"2602a238", "order — один из двух литералов"},
-	"internal/store/schema.go:mergeSprints":                     {"b40b79cc", "миграция: операторы — литералы цикла"},
-	"internal/store/schema.go:preflight":                        {"eee3d9a6", "миграция: операторы — литералы"},
-	"internal/store/sprint_repo.go:ClosedMembers":               {"931e7c33", "where — литерал с `?`, AndTaskVis — слаги VisLit"},
-	"internal/store/sprint_tails_migration.go:exec":             {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/sprint_tails_migration.go:rows":             {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/project_repo.go:PrefixKnown":                {"e53a64b4", "AndVis — ключи проектов проверенного вида; префикс — плейсхолдером"},
-	"internal/store/sprint_repo.go:BurndownTasks":               {"8432e68c", "литералы с `?` и VisSQL"},
-	"internal/store/sprint_repo.go:SprintLoads":                 {"eaeae29d", "литералы с `?` и VisSQL"},
-	"internal/store/sprint_repo.go:scanSprints":                 {"39f701a4", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintColsFor/sprintOrder — литералы"},
-	"internal/store/standard_workflow.go:applyStandardWorkflow": {"48e12369", "d.nowExpr — литерал диалекта"},
-	"internal/store/standard_workflow.go:column":                {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/standard_workflow.go:exec":                  {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/task_repo.go:Assignees":                     {"1f256829", "AndVis — слаги VisLit, ByteOrder — литерал диалекта"},
-	"internal/store/task_repo.go:List":                          {"f4806daf", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), ORDER BY из словаря, LIMIT — int"},
-	"internal/store/schema.go:intList":                          {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/dialect.go:StringList":                      {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/project_repo.go:ProjectKeysHint":            {"7bd7ec18", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
-	"internal/store/project_repo.go:UsedPrefixes":               {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
-	"internal/store/report_repo.go:OpenCounts":                  {"700f1bbb", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
-	"internal/store/report_repo.go:FlowSums":                    {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
-	"internal/store/report_repo.go:EpicTotals":                  {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
-	"internal/store/report_repo.go:StatusChangedAt":             {"495262f0", "число плейсхолдеров `?` по длине списка"},
-	"internal/store/sprint_repo.go:NextMarked":                 {"b0a21eca", "VisSQL — слаги, значения плейсхолдерами"},
-	"internal/store/task_repo.go:refsTx":                        {"f7068ed2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/demo_repo.go:RemoveDemoRest":                {"55b9962d", "удаление демо: запросы — литералы, значения плейсхолдерами"},
-	"internal/store/sprint_repo.go:first":                       {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/demo_repo.go:demoRemoveUser":                {"a3b63bcf", "литералы из таблицы в самой функции"},
-	"internal/store/demo_repo.go:exists":                        {"e4db10a7", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/demo_repo.go:freeName":                      {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/demo_repo.go:tasks":                         {"a136377f", "ByteOrder — литерал диалекта"},
-	"internal/store/transfer.go:changedRoleSeed":                {"0556b3e3", "сверка посева прав: три литерала из таблицы в самой функции, значений клиента нет"},
-	"internal/store/transfer.go:compare":                        {"d0db9eab", "перенос: имена таблиц, колонок и последовательностей из каталога Postgres (quoteIdent), запросы сверки — литералы xferChecks"},
-	"internal/store/transfer.go:liteLines":                      {"f92f6b54", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/transfer.go:pgLines":                        {"18228c08", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/transfer.go:readSource":                     {"45645724", "перенос: имена таблиц и колонок из каталога Postgres, в кавычках quoteIdent"},
-	"internal/store/transfer.go:setSequence":                    {"93439c61", "перенос: имена таблицы и колонки из каталога Postgres, в кавычках quoteIdent"},
-	"internal/store/transfer.go:writeTarget":                    {"12e6f938", "перенос: имена таблиц из каталога Postgres, в кавычках quoteIdent"},
+	"internal/store/schema.go:addEventColumns":                    {"bc597d6a", "table/col — литералы из двух списков в этой же функции"},
+	"internal/store/schema.go:applyMigration":                     {"d2060e05", "текст миграции из кода; user_version — int"},
+	"internal/store/schema.go:dropBlockedStatus":                  {"2602a238", "order — один из двух литералов"},
+	"internal/store/schema.go:mergeSprints":                       {"b40b79cc", "миграция: операторы — литералы цикла"},
+	"internal/store/schema.go:preflight":                          {"eee3d9a6", "миграция: операторы — литералы"},
+	"internal/store/sprint_repo.go:ClosedMembers":                 {"931e7c33", "where — литерал с `?`, AndTaskVis — слаги VisLit"},
+	"internal/store/run_repo.go:runMoved":                         {"55b9962d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/run_repo.go:runRow":                           {"8b5af35e", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/run_repo.go:runRows":                          {"cc12dbb6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/run_repo.go:runnerRow":                        {"379b229a", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/run_repo.go:runnerRows":                       {"71937cfe", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/sprint_tails_migration.go:exec":               {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
+	"internal/store/sprint_tails_migration.go:rows":               {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
+	"internal/store/project_repo.go:PrefixKnown":                  {"e53a64b4", "AndVis — ключи проектов проверенного вида; префикс — плейсхолдером"},
+	"internal/store/sprint_repo.go:BurndownTasks":                 {"8432e68c", "литералы с `?` и VisSQL"},
+	"internal/store/sprint_repo.go:SprintLoads":                   {"eaeae29d", "литералы с `?` и VisSQL"},
+	"internal/store/sprint_repo.go:scanSprints":                   {"39f701a4", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintColsFor/sprintOrder — литералы"},
+	"internal/store/standard_workflow.go:applyStandardWorkflow":   {"48e12369", "d.nowExpr — литерал диалекта"},
+	"internal/store/standard_workflow.go:column":                  {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
+	"internal/store/standard_workflow.go:exec":                    {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
+	"internal/store/task_repo.go:Assignees":                       {"1f256829", "AndVis — слаги VisLit, ByteOrder — литерал диалекта"},
+	"internal/store/task_repo.go:List":                            {"f4806daf", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), ORDER BY из словаря, LIMIT — int"},
+	"internal/store/schema.go:intList":                            {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/dialect.go:StringList":                        {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/project_repo.go:ProjectKeysHint":              {"7bd7ec18", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
+	"internal/store/project_repo.go:UsedPrefixes":                 {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
+	"internal/store/report_repo.go:OpenCounts":                    {"700f1bbb", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
+	"internal/store/report_repo.go:FlowSums":                      {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
+	"internal/store/report_repo.go:EpicTotals":                    {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
+	"internal/store/report_repo.go:StatusChangedAt":               {"495262f0", "число плейсхолдеров `?` по длине списка"},
+	"internal/store/sprint_repo.go:NextMarked":                    {"b0a21eca", "VisSQL — слаги, значения плейсхолдерами"},
+	"internal/store/task_repo.go:refsTx":                          {"f7068ed2", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/demo_repo.go:RemoveDemoRest":                  {"55b9962d", "удаление демо: запросы — литералы, значения плейсхолдерами"},
+	"internal/store/sprint_repo.go:first":                         {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/demo_repo.go:demoRemoveUser":                  {"a3b63bcf", "литералы из таблицы в самой функции"},
+	"internal/store/demo_repo.go:exists":                          {"e4db10a7", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/demo_repo.go:freeName":                        {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/demo_repo.go:tasks":                           {"a136377f", "ByteOrder — литерал диалекта"},
+	"internal/store/transfer.go:changedRoleSeed":                  {"0556b3e3", "сверка посева прав: три литерала из таблицы в самой функции, значений клиента нет"},
+	"internal/store/transfer.go:compare":                          {"d0db9eab", "перенос: имена таблиц, колонок и последовательностей из каталога Postgres (quoteIdent), запросы сверки — литералы xferChecks"},
+	"internal/store/transfer.go:liteLines":                        {"f92f6b54", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/transfer.go:pgLines":                          {"18228c08", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+	"internal/store/transfer.go:readSource":                       {"45645724", "перенос: имена таблиц и колонок из каталога Postgres, в кавычках quoteIdent"},
+	"internal/store/transfer.go:setSequence":                      {"93439c61", "перенос: имена таблицы и колонки из каталога Postgres, в кавычках quoteIdent"},
+	"internal/store/transfer.go:writeTarget":                      {"12e6f938", "перенос: имена таблиц из каталога Postgres, в кавычках quoteIdent"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}
 
-// sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
 	"intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
 	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2,
@@ -105,10 +118,10 @@ var sqlHelpers = map[string]int{
 	"seeVia": 1, "writeVia": 1, "MustExec": 2, "taskVia": 1,
 	"liteLines": 2, "pgLines": 2,
 	"exists": 1, "freeName": 1, "first": 1,
+	"runRow": 1, "runRows": 1, "runMoved": 1, "runnerRow": 1, "runnerRows": 1,
 }
 
-// sqlArg — SQL-аргумент вызова: Query/QueryRow/Exec/Prepare (и их Context-варианты) любого получателя,
-// включая интерфейсы, и обёртки из sqlHelpers.
+// любого получателя, включая интерфейсы, и обёртки из sqlHelpers
 func sqlArg(call *ast.CallExpr, info *types.Info) (ast.Expr, string) {
 	var name string
 	switch f := call.Fun.(type) {
@@ -130,15 +143,14 @@ func sqlArg(call *ast.CallExpr, info *types.Info) (ast.Expr, string) {
 		return nil, ""
 	}
 	if ctxFirst(call, info) && !strings.HasSuffix(name, "Context") && !ok {
-		idx++ // pgx: conn.Exec(ctx, sql, …)
+		idx++
 	}
 	if len(call.Args) <= idx {
-		return nil, "" // r.URL.Query() и прочие тёзки без запроса
+		return nil, "" // тёзки без запроса
 	}
 	return call.Args[idx], name
 }
 
-// fragmentVar — переменная, в которой копится SQL или его куски.
 func fragmentVar(e ast.Expr) bool {
 	id, ok := e.(*ast.Ident)
 	if !ok {
@@ -151,7 +163,7 @@ func fragmentVar(e ast.Expr) bool {
 	return false
 }
 
-// ctxFirst — первый аргумент context.Context (pgx: conn.Exec(ctx, sql)), запрос тогда следующий.
+// pgx: conn.Exec(ctx, sql) — запрос следующий
 func ctxFirst(call *ast.CallExpr, info *types.Info) bool {
 	if len(call.Args) == 0 {
 		return false
@@ -209,14 +221,12 @@ func moduleRoot(t *testing.T) string {
 	}
 }
 
-// finding — функция с неконстантным SQL: места (для сообщений), выражения (для отпечатка) и признак «принимает запрос».
 type finding struct {
 	lines, exprs []string
 	takesSQL     bool
 }
 
-// fingerprint — 8 hex sha256 от отсортированных выражений: правка динамического SQL в записанной
-// функции меняет его, даже если число мест прежнее.
+// меняется при правке SQL, даже если число мест прежнее
 func fingerprint(exprs []string) string {
 	u := map[string]bool{}
 	for _, e := range exprs {
@@ -240,9 +250,7 @@ func isString(info *types.Info, e ast.Expr) bool {
 	return ok && b.Info()&types.IsString != 0
 }
 
-// findings — функции с неконстантным SQL: «файл:функция» → находки.
-// В отпечаток такой функции идут все её неконстантные строковые `+`, `+=`, Sprintf, WriteString
-// и append строк — независимо от имени переменной.
+// В отпечаток идут все неконстантные `+`, `+=`, Sprintf, WriteString и append строк, независимо от имени переменной.
 func findings(t *testing.T, tags []string) map[string]*finding {
 	root := moduleRoot(t)
 	l := newLoader(root, tags)
@@ -298,7 +306,7 @@ func findings(t *testing.T, tags []string) map[string]*finding {
 						case sel != nil && sel.Sel.Name == "WriteString" && len(n.Args) == 1 && nonConst(n.Args[0]):
 							extras = append(extras, "WriteString: "+types.ExprString(n))
 						}
-						// where = append(where, X) и им подобные: кусок условия собирают и в слайсе.
+						// кусок условия собирают и в слайсе
 						if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "append" && len(n.Args) > 1 {
 							for _, a := range n.Args[1:] {
 								if nonConst(a) && (isString(info, a) || n.Ellipsis.IsValid()) {
@@ -314,7 +322,7 @@ func findings(t *testing.T, tags []string) map[string]*finding {
 							note(n.Pos(), name, types.ExprString(arg))
 						}
 					case *ast.AssignStmt:
-						// q += X: запрос дописывают кусками.
+						// запрос дописывают кусками
 						if n.Tok == token.ADD_ASSIGN && len(n.Lhs) == 1 && nonConst(n.Rhs[0]) && isString(info, n.Rhs[0]) {
 							expr := types.ExprString(n.Lhs[0]) + " += " + types.ExprString(n.Rhs[0])
 							extras = append(extras, "+=: "+expr)
@@ -355,7 +363,6 @@ func findings(t *testing.T, tags []string) map[string]*finding {
 	return out
 }
 
-// isHelper — имя распознаётся как приёмник SQL: из sqlHelpers или Query/Exec/Prepare.
 func isHelper(name string) bool {
 	_, ok := sqlHelpers[name]
 	return ok || sqlCalls[name] || (strings.HasSuffix(name, "Context") && sqlCalls[strings.TrimSuffix(name, "Context")])
@@ -396,8 +403,7 @@ func TestSQLArgumentsAreConstant(t *testing.T) {
 	}
 }
 
-// fragSQL — вызов SQL() у sqlq.Frag: текст фрагмента по построению состоит из констант и `?`,
-// так что такой аргумент равен константе, а его сборку стережёт тип, а не реестр.
+// SQL() у sqlq.Frag по построению из констант и `?`: сборку стережёт тип, а не реестр
 func fragSQL(info *types.Info, e ast.Expr) bool {
 	call, ok := e.(*ast.CallExpr)
 	if !ok || len(call.Args) != 0 {
@@ -421,18 +427,15 @@ func newLoader(root string, tags []string) *loader {
 
 const sqlqPath = modPath + "/internal/sqlq"
 
-// ctors — все экспортируемые функции и методы sqlq, возвращающие Frag. Новая попадает сюда осознанно:
-// каждая такая функция — ещё один способ собрать запрос, и она обязана принимать только константы и плейсхолдеры.
+// новая функция обязана принимать только константы и плейсхолдеры
 var ctors = map[string]bool{"Const": true, "Arg": true, "In": true, "Cat": true, "Join": true}
 
-// trusted — конструкторы, чей параметр lit обходится дженериком или reflect; им верим только при прямом вызове
-// с константным текстом.
+// lit обходится дженериком или reflect; верим только прямому вызову с константой
 var trusted = map[string]bool{"Const": true, "Join": true}
 
 func isFrag(t types.Type) bool { return t != nil && t.String() == sqlqPath+".Frag" }
 
-// fragViolations — места, где Frag собран в обход типа: Const/Join как значение, вызов с неконстантным текстом,
-// литерал Frag вне sqlq. Строки номеров — для сравнения с фикстурой.
+// Const/Join как значение, вызов с неконстантой, литерал Frag вне sqlq
 func fragViolations(fset *token.FileSet, files []*ast.File, info *types.Info, pkg string) []int {
 	var out []int
 	for _, f := range files {
@@ -479,7 +482,7 @@ func fragViolations(fset *token.FileSet, files []*ast.File, info *types.Info, pk
 	return out
 }
 
-// sqlqSum — отпечаток sqlq.go: любая правка пакета, которому sqlguard доверяет, — осознанная (перепроверить конструкторы и обновить).
+// любая правка пакета, которому sqlguard доверяет, — осознанная
 const sqlqSum = "deb43581f8dd5fee230dfa707fd141a0e4a6f2d673642e9fa41c5cb66b4ff584"
 
 func TestSqlqPinned(t *testing.T) {
@@ -522,7 +525,7 @@ func fragCannotBeForged(t *testing.T, tags []string) {
 		}
 	}
 
-	// Закреплённый список: новый конструктор Frag вносят в ctors осознанно.
+	// новый конструктор вносят в ctors осознанно
 	files, info := l.files[sqlqPath], l.infos[sqlqPath]
 	if len(files) == 0 {
 		t.Fatal("пакет sqlq не загрузился")
@@ -553,7 +556,7 @@ func fragCannotBeForged(t *testing.T, tags []string) {
 	}
 }
 
-// Каждый обход из фикстуры обязан дать находку, иначе правило ничего не стережёт.
+// иначе правило ничего не стережёт
 func TestFragRuleCatchesBypasses(t *testing.T) {
 	l := newLoader(moduleRoot(t), nil)
 	const p = modPath + "/internal/sqlguard/testdata/bypass"

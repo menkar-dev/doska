@@ -12,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Fix — вариант исправления запроса: что показать и запрос целиком.
 type Fix struct {
 	Text  string `json:"text"`
 	Query string `json:"query"`
@@ -20,12 +19,12 @@ type Fix struct {
 
 const (
 	fixMax      = 3
-	fixTries    = 24 // потолок пробных разборов на один ошибочный запрос
+	fixTries    = 24 // на один ошибочный запрос
 	fixTextMax  = 60
 	fixTextSide = 24
 )
 
-// Explain — ошибка разбора всего запроса с вариантами исправления; nil — запрос разбирается.
+// nil — запрос разбирается
 func (g *Suggester) Explain(ctx context.Context, q string) (*SuggestError, error) {
 	if strings.TrimSpace(q) == "" {
 		return nil, nil
@@ -45,7 +44,6 @@ func (g *Suggester) Explain(ctx context.Context, q string) (*SuggestError, error
 	return se, nil
 }
 
-// fixer копит варианты: каждый разбирается целиком, не разобравшийся выбрасывается.
 type fixer struct {
 	g     *Suggester
 	ctx   context.Context
@@ -66,12 +64,10 @@ func (f *fixer) try(candidate string) {
 	}
 }
 
-// replace — вариант с text на месте рун [from, to).
 func (f *fixer) replace(from, to int, text string) {
 	f.try(string(f.rs[:from]) + text + string(f.rs[to:]))
 }
 
-// remove убирает [from, to) вместе с лишним пробелом.
 func (f *fixer) remove(from, to int) {
 	head, tail := strings.TrimRightFunc(string(f.rs[:from]), unicode.IsSpace), strings.TrimLeftFunc(string(f.rs[to:]), unicode.IsSpace)
 	if head != "" && tail != "" && !strings.HasSuffix(head, "(") && !strings.HasPrefix(tail, ")") && !strings.HasPrefix(tail, ",") {
@@ -80,7 +76,7 @@ func (f *fixer) remove(from, to int) {
 	f.try(head + tail)
 }
 
-// fixText — запрос целиком, а длинный — кусок вокруг первого отличия.
+// длинный — кусок вокруг первого отличия
 func fixText(q, fixed string) string {
 	a, b := []rune(strings.TrimSpace(q)), []rune(fixed)
 	if len(b) <= fixTextMax {
@@ -105,7 +101,7 @@ var fixOperators = []struct{ bad, good string }{
 	{"==", "="}, {"&&", "AND"}, {"||", "OR"}, {"=>", ">="}, {"=<", "<="}, {"<>", "!="}, {"=!", "!="}, {"=~", "~"},
 }
 
-// normalizeOperators — чужие операторы вне кавычек заменены на свои.
+// чужие операторы вне кавычек
 func normalizeOperators(q string) string {
 	rs := []rune(q)
 	var b []rune
@@ -151,11 +147,10 @@ func isKeyword(t sTok, kws ...string) bool {
 	return slices.ContainsFunc(kws, t.is)
 }
 
-// fixes — варианты по виду ошибки, от уверенных к сомнительным.
 func (g *Suggester) fixes(ctx context.Context, q string, se *SuggestError) []Fix {
 	f := &fixer{g: g, ctx: ctx, q: q, rs: []rune(q), tried: map[string]bool{}}
 	toks := scanSuggest(f.rs)
-	at := -1 // токен на месте ошибки; len(toks) — конец запроса
+	at := -1 // len(toks) — конец запроса
 	if se.Pos > 0 {
 		at = len(toks)
 		for i, t := range toks {
@@ -189,7 +184,7 @@ func (f *fixer) quotes(toks []sTok) {
 	open := toks[n-1].start
 	quote := string(f.rs[open])
 	f.try(f.q + quote)
-	// Кавычку забыли в середине: закрыть перед следующим союзом или скобкой.
+	// Кавычку забыли в середине: закрыть перед союзом или скобкой.
 	rest := strings.ToLower(string(f.rs[open+1:]))
 	for _, mark := range []string{" and ", " or ", " order ", ")", ","} {
 		if i := strings.Index(rest, mark); i >= 0 {
@@ -222,7 +217,6 @@ func (f *fixer) parens(toks []sTok) {
 	f.try(f.q + tail)
 }
 
-// names — опечатка в имени: поле, значение из справочника, функция.
 func (f *fixer) names(t sTok, se *SuggestError) {
 	var words []string
 	quote := false
@@ -288,7 +282,6 @@ func (f *fixer) names(t sTok, se *SuggestError) {
 	}
 }
 
-// structure — опечатка в ключевом слове, пропущенный оператор, кавычки вокруг нескольких слов, лишнее слово.
 func (f *fixer) structure(toks []sTok, at int, key string) {
 	if at < 0 {
 		return
@@ -302,7 +295,7 @@ func (f *fixer) structure(toks []sTok, at int, key string) {
 			f.replace(toks[i].start, toks[i].end, w)
 		}
 	}
-	// «status = In Progress» — значение из нескольких слов без кавычек.
+	// «status = In Progress» — значение из нескольких слов без кавычек
 	if key == "err.jql.unexpected" && word(at) {
 		plain := func(i int) bool { return word(i) && !isKeyword(toks[i], "and", "or", "order") }
 		from, to := at, at
@@ -326,7 +319,7 @@ func (f *fixer) structure(toks []sTok, at int, key string) {
 			f.replace(toks[at].start, toks[at].start, "AND ")
 		}
 	}
-	// Лишнее: на месте ошибки или перед ним. NOT и строки не выкидываем — это меняет смысл.
+	// NOT и строки не выкидываем — это меняет смысл.
 	for _, i := range []int{at, at - 1} {
 		if i < 0 || i >= len(toks) || toks[i].kind == jStr || toks[i].is("not") {
 			continue
@@ -338,7 +331,7 @@ func (f *fixer) structure(toks []sTok, at int, key string) {
 	}
 }
 
-// nearest — имена из words, похожие на s, ближние первыми; без учёта регистра.
+// ближние первыми, без учёта регистра
 func nearest(s string, words []string) []string {
 	ls := []rune(strings.ToLower(s))
 	limit := 1
@@ -377,7 +370,7 @@ func nearest(s string, words []string) []string {
 	return out
 }
 
-// distance — Дамерау–Левенштейн: перестановка соседних букв — одна правка.
+// Дамерау–Левенштейн: перестановка соседних букв — одна правка.
 func distance(a, b []rune) int {
 	if d := len(a) - len(b); d > 3 || d < -3 {
 		return 4

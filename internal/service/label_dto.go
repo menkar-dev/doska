@@ -2,20 +2,17 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// LabelDTO — метка наружу.
 type LabelDTO struct {
 	Key         string `json:"key"`
 	Name        string `json:"name"`
 	Color       string `json:"color"`
 	Description string `json:"description,omitempty"`
 	Usage       int    `json:"usage"`
-	// Skipped — после слияния: задачи архивных проектов, которых оно не коснулось.
+	// задачи архивных проектов, которых слияние не коснулось
 	Skipped int `json:"skipped_archived,omitempty"`
 }
 
-// LabelInputDTO — создание и правка метки, как их присылает клиент; nil-поле — «не менять».
+// nil-поле — «не менять»
 type LabelInputDTO struct {
 	Key         string  `json:"key"`
 	Name        *string `json:"name"`

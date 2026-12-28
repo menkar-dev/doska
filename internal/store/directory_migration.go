@@ -13,9 +13,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Справочник пользователей (SQLite №34, Postgres schema_pg_010 + шаг directory-agents). Подпись владельца в
-// данных — литерал первого посева, дальше её читают только из строки kind = owner.
-// directorySQL — №34 без столбцов users: повторный накат (откат user_version в тестах) ничего не меняет.
+// Подпись владельца в данных — литерал только первого посева, дальше её читают из строки kind = owner.
+// directorySQL без столбцов users: повторный накат ничего не меняет.
 const directorySQL = `
 	UPDATE users SET author = username WHERE author = '';
 	UPDATE users SET kind = 'owner', author = 'владелец' WHERE username = 'owner' AND kind <> 'owner';
@@ -40,7 +39,6 @@ const directorySQL = `
 		last_at  TEXT NOT NULL
 	);`
 
-// agentNamesSQL — все имена, под которыми кто-то пишет или кому назначено, кроме уже записанных в справочник.
 const agentNamesSQL = `SELECT n FROM (
 		SELECT assignee AS n FROM tasks UNION SELECT author FROM entries UNION SELECT author FROM worklogs
 		UNION SELECT author FROM attachments UNION SELECT author FROM saved_filters UNION SELECT who FROM watchers
@@ -54,12 +52,10 @@ func AgentUsername(author string) string {
 	return "~" + hex.EncodeToString(h[:8])
 }
 
-// ownerAlias — имя сводится к владельцу (owner, me, подпись владельца): строкой агента оно не станет.
 func ownerAlias(name, owner string) bool {
 	return strings.EqualFold(name, issue.OwnerUser) || strings.EqualFold(name, "me") || strings.EqualFold(name, owner)
 }
 
-// seedAgents заводит строку kind = agent на каждое имя из данных, которого нет в справочнике.
 func seedAgents(r migRunner, stamp string) error {
 	owner := issue.DefaultOwnerAuthor
 	rows, err := r.rows(`SELECT author FROM users WHERE kind = 'owner'`)
@@ -86,7 +82,6 @@ func seedAgents(r migRunner, stamp string) error {
 	return nil
 }
 
-// migrateDirectorySQLite — №34: столбцы справочника, если их ещё нет, таблицы токенов и посев агентов.
 func migrateDirectorySQLite(ctx context.Context, tx *sql.Tx) error {
 	var n int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'kind'`).Scan(&n); err != nil {

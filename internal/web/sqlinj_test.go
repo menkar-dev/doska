@@ -17,15 +17,13 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Сторож SQL-инъекций: значения со спецсимволами SQL в фильтрах REST, MCP и JQL не дают 500,
-// не возвращают лишних строк и находятся как есть. Идёт и на SQLite, и на Postgres (-tags pg),
-// и от владельца, и от участника одного проекта (VisSQL/VisLit работают только у не-админа).
+// и от участника одного проекта: VisSQL/VisLit работают только у не-админа
 var sqlPayloads = []string{
 	`'`, `''`, `--`, `;`, `"`, `\`, `%`, `_`,
 	`" OR 1=1`, `' OR '1'='1`, `x') OR ('1'='1`, `'; DROP TABLE tasks; --`, `\' OR 1=1 --`, `a" OR "1"="1`,
 }
 
-// ghost — задача чужого проекта: участнику infra она не видна ни в одном ответе.
+// участнику infra чужая задача не видна ни в одном ответе
 const ghostTitle = "ghost-hidden-task"
 
 type sqlEnv struct {
@@ -60,7 +58,6 @@ func (e sqlEnv) req(method, path string, body any) (int, []byte) {
 
 func (e sqlEnv) get(path string) (int, []byte) { e.t.Helper(); return e.req("GET", path, nil) }
 
-// mcp вызывает инструмент по токену; ошибка базы в тексте — провал.
 func (e sqlEnv) mcp(name string, args map[string]any) (string, bool) {
 	e.t.Helper()
 	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": name, "arguments": args}})
@@ -92,7 +89,6 @@ func (e sqlEnv) mcp(name string, args map[string]any) (string, bool) {
 	return txt, bad
 }
 
-// rows — элементы массива коллекции из ответа REST (items) или MCP (tasks/activity).
 func rows(t *testing.T, b []byte) []map[string]any {
 	t.Helper()
 	var m map[string]any
@@ -114,7 +110,6 @@ func rows(t *testing.T, b []byte) []map[string]any {
 
 func str(r map[string]any, k string) string { s, _ := r[k].(string); return s }
 
-// jqlQuote — строковый литерал JQL.
 func jqlQuote(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
@@ -126,8 +121,7 @@ func wantOne(ok bool) int {
 	return 0
 }
 
-// sqlWorld поднимает доску с тремя обычными задачами, по задаче на каждое значение (заголовок, описание,
-// исполнитель, метка, автор комментария) и чужим проектом hidden; member — ходить участником infra, не владельцем.
+// member — ходить участником infra, не владельцем
 func sqlWorld(t *testing.T, member bool) sqlEnv {
 	t.Helper()
 	srv, st := usersServer(t, "infra", "hidden")
@@ -150,7 +144,7 @@ func sqlWorld(t *testing.T, member bool) sqlEnv {
 		if code == 201 {
 			e.tagOK[p] = true
 		} else {
-			// метка со спецсимволами не прошла проверку ключа — заводим без неё
+			// ключ проверку метки не прошёл — заводим без неё
 			lost = append(lost, p)
 			delete(body, "tags")
 			if code, b = post(body); code != 201 {
@@ -184,8 +178,7 @@ func sqlWorld(t *testing.T, member bool) sqlEnv {
 	return e
 }
 
-// exact: фильтр равенства — вернуться должна ровно одна задача этого значения (want=1) либо ничего (want=0).
-// При want=1 ответ обязан быть 200: молчаливый отказ фильтра не должен сходить за «значение найдено».
+// при want=1 обязан быть 200: молчаливый отказ фильтра не должен сойти за «найдено»
 func (e sqlEnv) exact(what, path string, want int, field, p string) {
 	e.t.Helper()
 	code, b := e.get(path)
@@ -241,7 +234,6 @@ func sqlRun(t *testing.T, e sqlEnv) {
 			e.t = t
 			e.exact("assignee", "/api/v1/issues?assignee="+qp, 1, "assignee", p)
 			e.exact("tag", "/api/v1/issues?tag="+qp, wantOne(e.tagOK[p]), "", p)
-			// Параметры, которые обязаны быть перечислением, числом или ссылкой: отказ 4xx, но не 500 и не лишние строки.
 			for _, f := range []string{"project", "sprint", "fix_version", "type", "priority", "parent", "due_before", "status", "category"} {
 				e.exact(f, "/api/v1/issues?"+f+"="+qp, 0, "", p)
 			}
@@ -255,7 +247,6 @@ func sqlRun(t *testing.T, e sqlEnv) {
 			if code, b := e.get("/api/v1/search?jql=" + qp); code >= 500 {
 				t.Fatalf("jql=%q: %d %s", p, code, b)
 			}
-			// Сохранённый фильтр с вредным JQL: создание и разбор не падают.
 			if code, b := e.req("POST", "/api/v1/filters", map[string]any{"name": "f " + p, "jql": "assignee = " + jqlQuote(p)}); code >= 500 {
 				t.Fatalf("filter create %q: %d %s", p, code, b)
 			}
@@ -266,13 +257,11 @@ func sqlRun(t *testing.T, e sqlEnv) {
 					t.Fatalf("%s: %d %s", path, code, b)
 				}
 			}
-			// Команда: сухой прогон по каждому слову с вредным значением — путь cmdQuery и разбор команд.
 			for _, w := range []string{"status", "sprint", "assignee", "project", "tag", "priority", "fix_version", "version", "type", "parent", "due", "estimate", "me"} {
 				if code, b := e.req("POST", "/api/v1/command", map[string]any{"ids": []int{1}, "command": w + " " + jqlQuote(p), "author": "claude-test", "dry_run": true}); code >= 500 {
 					t.Fatalf("command %s %q: %d %s", w, p, code, b)
 				}
 			}
-			// Лента: автор — ровно значение; свой комментарий находится, чужие — нет.
 			code, b := e.get("/api/v1/activity?author=" + qp)
 			if code != 200 {
 				t.Fatalf("activity author %q: %d %s", p, code, b)
@@ -306,7 +295,7 @@ func sqlRun(t *testing.T, e sqlEnv) {
 					return
 				}
 				rs := rows(t, []byte(txt))
-				if len(rs) != want && !(want < 0 && len(rs) > 0) { // want<0: «хотя бы одна»
+				if len(rs) != want && !(want < 0 && len(rs) > 0) { // want<0 — «хотя бы одна»
 					t.Fatalf("%s %v: строк %d, ждали %d: %s", name, args, len(rs), want, txt)
 				}
 				for _, r := range rs {
@@ -329,7 +318,6 @@ func sqlRun(t *testing.T, e sqlEnv) {
 			e.mcp("jql_suggest", map[string]any{"q": p})
 			e.mcp("command_suggest", map[string]any{"q": p})
 			e.mcp("my_notifications", map[string]any{"author": p})
-			// apply_command и bulk_update идут через разбор команд и cmdQuery; dry_run ничего не пишет.
 			for _, w := range []string{"status", "sprint", "assignee", "project", "tag", "priority", "fix_version", "type", "parent"} {
 				e.mcp("apply_command", map[string]any{"ids": []int{1}, "command": w + " " + jqlQuote(p), "author": "claude-test", "dry_run": true})
 			}
@@ -338,7 +326,6 @@ func sqlRun(t *testing.T, e sqlEnv) {
 		})
 	}
 
-	// Каждое поле JQL × оператор × опасное значение: не 500; при «=», IN и «~» обычные задачи не возвращаются.
 	t.Run("jql-matrix", func(t *testing.T) {
 		e.t = t
 		var fields []string
@@ -348,7 +335,7 @@ func sqlRun(t *testing.T, e sqlEnv) {
 		sort.Strings(fields)
 		type op struct {
 			fmt     string
-			noPlain bool // условие по значению: обычные задачи в ответ попасть не могут
+			noPlain bool
 		}
 		ops := []op{{"%s = %s", true}, {"%s != %s", false}, {"%s ~ %s", true}, {"%s IN (%s)", true}, {"%s NOT IN (%s)", false},
 			{"%s > %s", false}, {"%s <= %s", false}}
@@ -377,14 +364,12 @@ func sqlRun(t *testing.T, e sqlEnv) {
 		}
 	})
 
-	// Контроль: сторож не пустой — обычные задачи на месте, ничего не стёрто.
 	code, b := e.get("/api/v1/issues?tag=plain")
 	if code != 200 || len(rows(t, b)) != 3 {
 		t.Fatalf("после прогона обычные задачи: %d %s", code, b)
 	}
 }
 
-// Имена колонок в ORDER BY и в условии JQL берутся только из словарей: чужое имя — ошибка, не SQL.
 func TestSQLIdentifierWhitelists(t *testing.T) {
 	e := sqlWorld(t, false)
 	total := func() int {
@@ -430,7 +415,7 @@ func TestSQLIdentifierWhitelists(t *testing.T) {
 	}
 }
 
-// ключ проекта вписывается в SQL литералом, поэтому всё, что не слаг, отбрасывается — виден меньше, а не больше.
+// ключ проекта вписывается в SQL литералом, поэтому не-слаг отбрасывается: виден меньше, а не больше
 func TestVisLitDropsNonSlugKeys(t *testing.T) {
 	ctx := store.WithPrincipal(context.Background(), &store.Principal{Roles: map[string]string{"a'b": store.RoleEditor, "ok": store.RoleEditor, "x') OR ('1": store.RoleViewer}})
 	got := store.VisLit(ctx, "t.project")

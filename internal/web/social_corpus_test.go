@@ -18,8 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Связи, комментарии, учёт времени и вложения по REST и MCP: удачи, отказы, права, эффекты (журнал, уведомления,
-// упоминания). Ответы на en и ru и дамп таблиц — байт в байт.
+// Ответы и дамп таблиц байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestSocialCorpus|TestSocialRightsCorpus' (на SQLite и с -tags pg).
 
 var socialTables = []struct{ name, order string }{
@@ -84,7 +83,6 @@ func TestSocialCorpus(t *testing.T) {
 	srv := httptest.NewServer(h)
 	t.Cleanup(func() { srv.Close(); st.Close() })
 
-	// Все записи — по токену агента: права «своё/чужое/владельца» без администратора интерфейса.
 	var out strings.Builder
 	type obj struct {
 		ID int64 `json:"id"`
@@ -194,7 +192,6 @@ func TestSocialCorpus(t *testing.T) {
 		return fmt.Sprintf("/api/tasks/%d/links?type=%s&to=%v&author=claude-dev", id, typ, to)
 	}
 
-	// Задачи: обычные, эпики, подзадача, закрытая и задача архивного проекта.
 	a := mk("infra", "Первая", map[string]any{"assignee": "claude-qa"})
 	b := mk("infra", "Вторая", nil)
 	c := mk("infra", "Третья", nil)
@@ -210,7 +207,6 @@ func TestSocialCorpus(t *testing.T) {
 	oldB := mk("old", "Соседка в архиве", nil)
 	callAuth(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/watch", c), map[string]any{"author": "claude-ba"}, 200)
 
-	// Связи: каждый тип, дубль, обратные имена, отказы.
 	rest("link blocks", "POST", lk(a), with(map[string]any{"type": "blocks", "to": b}), "en")
 	rest("link blocks dup", "POST", lk(a)+"?short=1", with(map[string]any{"type": "blocks", "to": b}), "en")
 	rest("link blocks short", "POST", lk(a)+"?short=1", with(map[string]any{"type": "blocks", "to": c}), "en")
@@ -233,7 +229,6 @@ func TestSocialCorpus(t *testing.T) {
 	both("link mutual duplicated_by", "POST", lk(d), with(map[string]any{"type": "duplicated_by", "to": e}))
 	rest("link duplicated_by", "POST", lk(c), with(map[string]any{"type": "duplicated_by", "to": e}), "en")
 
-	// Иерархия: родитель один, циклы, правила типов.
 	rest("link parent_of", "POST", lk(ep), with(map[string]any{"type": "parent_of", "to": a}), "en")
 	rest("link subtask_of", "POST", lk(b), with(map[string]any{"type": "subtask_of", "to": ep}), "en")
 	both("link second parent", "POST", lk(ep2), with(map[string]any{"type": "parent_of", "to": a}))
@@ -253,14 +248,12 @@ func TestSocialCorpus(t *testing.T) {
 	mcpBoth("mcp link bad type", "link_tasks", map[string]any{"from": g, "to": f, "type": "nope"})
 	mcpBoth("mcp link unknown", "link_tasks", map[string]any{"from": g, "to": 99999, "type": "blocks"})
 
-	// Создание и правка с родителем и блокером идут тем же правилом связей.
 	created := idOf(callAuth(t, srv, "POST", "/api/tasks", with(map[string]any{"title": "С родителем", "project": "infra", "parent": ep2, "blocked_by": []int64{g}}), 201))
 	rest("create dangling parent", "POST", "/api/tasks", with(map[string]any{"title": "Дубль", "project": "infra", "parent": ep, "type": "epic"}), "en")
 	patch(created, map[string]any{"parent": fmt.Sprint(ep)})
 	rest("update parent cycle", "PATCH", fmt.Sprintf("/api/tasks/%d", ep), with(map[string]any{"parent": fmt.Sprint(created)}), "en")
 	patch(created, map[string]any{"parent": ""})
 
-	// Снятие: найденная и ненайденная связь, последний блокер, закрытый блокер.
 	both("unlink bad type", "DELETE", unlk(a, "friends", b), nil)
 	both("unlink absent", "DELETE", unlk(a, "blocks", e), nil)
 	both("unlink unknown to", "DELETE", unlk(a, "blocks", 99999), nil)
@@ -275,7 +268,6 @@ func TestSocialCorpus(t *testing.T) {
 	mcpBoth("mcp unlink absent", "unlink_tasks", map[string]any{"from": f, "to": a, "type": "blocks"})
 	mcp("mcp unlink ok", "unlink_tasks", map[string]any{"from": f, "to": g, "type": "blocks"}, "en")
 
-	// Комментарии: создание, упоминания, правка со своей ревизией, удаление.
 	if _, err := st.Comment(ctx, g, store.Owner(), "слово владельца"); err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +318,6 @@ func TestSocialCorpus(t *testing.T) {
 	mcp("mcp delete own", "delete_comment", map[string]any{"id": mcpc}, "en")
 	mcpBoth("mcp delete twice", "delete_comment", map[string]any{"id": mcpc})
 
-	// Время: формы записи, отказы, остаток явный и от оценки, удаление возвращает ровно списанное.
 	wl := func(id int64) string { return fmt.Sprintf("/api/tasks/%d/worklog", id) }
 	w1 := idOf(rest("worklog time", "POST", wl(f), with(map[string]any{"time": "1h 30m", "comment": "разбор"}), "en"))
 	w2 := idOf(rest("worklog hours", "POST", wl(f), with(map[string]any{"hours": 2.5, "day": "2026-11-30"}), "en"))
@@ -368,7 +359,6 @@ func TestSocialCorpus(t *testing.T) {
 	mcp("mcp delete worklog", "delete_worklog", map[string]any{"id": w2}, "en")
 	mcpBoth("mcp delete worklog unknown", "delete_worklog", map[string]any{"id": 99999})
 
-	// Вложения: загрузка, повтор содержимого, лимиты, права, удаление.
 	png := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 40)...)
 	var first obj
 	json.Unmarshal(upload("attach text", a, "заметка.txt", []byte("привет"), "claude-dev", "en"), &first)
@@ -426,7 +416,6 @@ func TestSocialCorpus(t *testing.T) {
 	uploadBoth("attach without directory", a, "a.txt", []byte("x"), "claude-dev")
 	st.Files = saved
 
-	// Архивный проект: связи, комментарии, время и вложения.
 	own := idOf(rest("archived setup comment", "POST", fmt.Sprintf("/api/tasks/%d/comments", old), with(map[string]any{"text": "до архива"}), "en"))
 	var oldAtt obj
 	json.Unmarshal(upload("archived setup attach", old, "до.txt", []byte("до"), "claude-dev", "en"), &oldAtt)
@@ -452,8 +441,7 @@ func TestSocialCorpus(t *testing.T) {
 	compareSocialGolden(t, "social", stableStamps(stableItemIDs(out.String())))
 }
 
-// Права принципала: автор, чужой, администратор (владелец в интерфейсе), участник и наблюдатель, а также не участник.
-// Только REST: у MCP принципала нет.
+// только REST: у MCP принципала нет
 func TestSocialRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t)
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
@@ -526,7 +514,7 @@ func TestSocialRightsCorpus(t *testing.T) {
 		}
 		return first
 	}
-	// Запись, которой нужны номера: берём ответ первого языка (повтор не меняет данных только у отказов).
+	// повтор не меняет данных только у отказов
 	once := func(name string, s *sess, method, path string, body any, hdr map[string]string) int64 {
 		t.Helper()
 		fmt.Fprintf(&out, "## %s [en]\n", name)
@@ -563,7 +551,6 @@ func TestSocialRightsCorpus(t *testing.T) {
 	}
 	tk := func(id int64, tail string) string { return fmt.Sprintf("/api/tasks/%d%s", id, tail) }
 
-	// Комментарии: свой, чужой, владельца, чужого проекта.
 	ac := once("alice comments", alice, "POST", tk(d1, "/comments"), map[string]any{"text": "от alice @bob @владелец", "author": "alice"}, nil)
 	oc := once("owner comments", owner, "POST", tk(d1, "/comments"), map[string]any{"text": "от владельца @alice", "author": "owner"}, nil)
 	do("viewer comments", bob, "POST", tk(d1, "/comments"), map[string]any{"text": "наблюдатель", "author": "bob"}, nil)
@@ -588,7 +575,6 @@ func TestSocialRightsCorpus(t *testing.T) {
 	do("owner deletes again", owner, "DELETE", fmt.Sprintf("/api/comments/%d?author=owner", ac), nil, nil)
 	do("alice deletes own", alice, "DELETE", fmt.Sprintf("/api/comments/%d?author=alice", once("alice second", alice, "POST", tk(d2, "/comments"), map[string]any{"text": "второй", "author": "alice"}, nil)), nil, nil)
 
-	// Время: своё, чужое, владельца, чужой проект.
 	aw := once("alice logs", alice, "POST", tk(d1, "/worklog"), map[string]any{"time": "1h", "author": "alice"}, nil)
 	ow := once("owner logs", owner, "POST", tk(d1, "/worklog"), map[string]any{"time": "30m", "author": "owner"}, nil)
 	do("viewer logs", bob, "POST", tk(d1, "/worklog"), map[string]any{"time": "1h", "author": "bob"}, nil)
@@ -601,7 +587,6 @@ func TestSocialRightsCorpus(t *testing.T) {
 	do("alice deletes own worklog", alice, "DELETE", fmt.Sprintf("/api/worklog/%d?author=alice", once("alice logs again", alice, "POST", tk(d2, "/worklog"), map[string]any{"time": "20m", "author": "alice"}, nil)), nil, nil)
 	do("owner deletes own worklog", owner, "DELETE", fmt.Sprintf("/api/worklog/%d?author=owner", ow), nil, nil)
 
-	// Вложения.
 	aa := once("alice attaches", alice, "POST", tk(d1, "/attachments?author=alice"), []byte("alice"), file("a.txt"))
 	oa := once("owner attaches", owner, "POST", tk(d1, "/attachments?author=owner"), []byte("owner"), file("o.txt"))
 	do("viewer attaches", bob, "POST", tk(d1, "/attachments?author=bob"), []byte("bob"), file("b.txt"))
@@ -614,7 +599,6 @@ func TestSocialRightsCorpus(t *testing.T) {
 	do("owner deletes own attachment", owner, "DELETE", fmt.Sprintf("/api/attachments/%d?author=owner", oa), nil, nil)
 	do("alice deletes unknown attachment", alice, "DELETE", "/api/attachments/99999?author=alice", nil, nil)
 
-	// Связи: редактор своего проекта, наблюдатель, чужой проект, невидимая задача.
 	do("editor links", alice, "POST", tk(d1, "/links"), map[string]any{"type": "blocks", "to": d2, "author": "alice"}, nil)
 	do("editor links again", alice, "POST", tk(d1, "/links"), map[string]any{"type": "blocks", "to": d2, "author": "alice"}, nil)
 	do("editor links cycle", alice, "POST", tk(d2, "/links"), map[string]any{"type": "blocks", "to": d1, "author": "alice"}, nil)
@@ -654,7 +638,6 @@ func callAuth(t *testing.T, srv *httptest.Server, method, path string, body any,
 	return out
 }
 
-// mcpAuth — вызов MCP с токеном агента.
 func mcpAuth(t *testing.T, srv *httptest.Server, method string, params any) map[string]any {
 	t.Helper()
 	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})

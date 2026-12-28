@@ -6,8 +6,7 @@ import (
 	"fmt"
 )
 
-// Каталог сообщений на язык лежит в <язык>.json рядом с этим файлом. Английский — источник ключей:
-// русский обязан содержать тот же набор (TestI18nCatalogParity).
+// <язык>.json рядом. Английский — источник ключей, русский обязан содержать тот же набор.
 
 const LangEN = "en"
 
@@ -15,7 +14,6 @@ const LangRU = "ru"
 
 const DefaultLng = LangEN
 
-// Langs — поддерживаемые языки в порядке показа.
 var Langs = []string{LangEN, LangRU}
 
 //go:embed en.json ru.json
@@ -41,11 +39,10 @@ func loadCatalogs() map[string]map[string]string {
 
 func ValidLang(l string) bool { return l == LangEN || l == LangRU }
 
-// TrMissing — крючок тестов: зовётся с ключом, которого нет ни в одном каталоге. В работе — nil.
+// крючок тестов; в работе nil
 var TrMissing func(key string)
 
-// Tr — сообщение по ключу с запасными именами статусов: для JSON и текстов вне страниц.
-// Страницы берут trWith с именами своего процесса.
+// с запасными именами статусов, для текстов вне страниц
 func Tr(lang, key string, args ...any) string {
 	var names Names
 	if hasNameToken(RawTr(lang, key)) {
@@ -54,7 +51,7 @@ func Tr(lang, key string, args ...any) string {
 	return TrWith(lang, key, names, args...)
 }
 
-// RawTr — строка каталога как есть, токены имён статусов не раскрыты.
+// токены имён статусов не раскрыты
 func RawTr(lang, key string) string {
 	s, ok := Catalogs[lang][key]
 	if !ok {
@@ -68,10 +65,7 @@ func RawTr(lang, key string) string {
 	return s
 }
 
-// TrWith — сообщение по ключу; names раскрываются в строке каталога ДО подстановки args через fmt.Sprintf
-// (%s, %d): пользовательский аргумент с токеном не раскрывается, имя с «%» не ломает формат.
-// Указатели на числа разыменовываются (nil — 0): шаблон передаёт поле как есть, и *int
-// иначе печатался бы адресом памяти — обычным числом, которое не ловит ни %!, ни глаз.
+// names раскрываются ДО Sprintf: аргумент с токеном не раскрывается, имя с «%» не ломает формат. Указатели на числа разыменовываются (nil — 0), иначе *int печатался бы адресом.
 func TrWith(lang, key string, names Names, args ...any) string {
 	s := RawTr(lang, key)
 	if len(args) == 0 {
@@ -99,7 +93,6 @@ func TrWith(lang, key string, names Names, args ...any) string {
 	return fmt.Sprintf(s, args...)
 }
 
-// pluralForm — категория множественного числа: en one/other, ru one/few/many.
 func pluralForm(lang string, n int) string {
 	if n < 0 {
 		n = -n
@@ -119,7 +112,7 @@ func pluralForm(lang string, n int) string {
 	return "other"
 }
 
-// TrnWith — сообщение по ключу key.<форма>, форма выбирается по n; n подставляется первым аргументом.
+// n подставляется первым аргументом
 func TrnWith(lang, key string, names Names, n any, args ...any) string {
 	var c int
 	switch v := n.(type) {

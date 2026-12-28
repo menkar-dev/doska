@@ -14,26 +14,22 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// taskRepo — чтения задач (карточка, список, связи, исполнители) и их производные поля; пишет не здесь.
 type taskRepo struct {
 	q            Querier
 	d            Dialect
 	now          func() time.Time
-	archiveAfter func() time.Duration // читаются при каждом запросе: часы и срок архива тесты подменяют после сборки
+	archiveAfter func() time.Duration // читаются при каждом запросе: тесты подменяют их после сборки
 }
 
 func (s *Store) taskRepo() taskRepo {
 	return taskRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }, archiveAfter: func() time.Duration { return s.archiveAfter }}
 }
 
-// Репозиторий задач выдаётся и сценариям, и сервису.
 func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
 
-// NextSprintSQL — «следующий спринт»: открытые отмеченные и лежащие в ближайшем запланированном (аргумент — его
-// номер, 0 — такого нет).
+// Аргумент — номер ближайшего запланированного (0 — нет).
 const NextSprintSQL = `((t.next_sprint = 1 AND st.category NOT IN ('done', 'cancelled')) OR COALESCE(t.sprint, 0) = NULLIF(?, 0))`
 
-// taskFrom — задача вместе со своим статусом глазами процесса (task_state).
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
 const taskCols = `t.id, t.title, t.description, st.status_key, COALESCE(t.project, ''), t.priority, t.assignee, t.refs,
@@ -106,15 +102,11 @@ func getTx(ctx context.Context, q Querier, id int64) (*Task, error) {
 	return t, err
 }
 
-// decorate дописывает вычисляемые поля: теги, открытые блокеры, родителя, сводку
-// подзадач, просрочку и score.
 func (r taskRepo) decorate(ctx context.Context, tasks []*Task) error {
 	return r.decorateIn(ctx, r.q, tasks)
 }
 
-// decorateIn — decorate поверх заданного соединения: в dry-run это транзакция,
-// иначе при единственном соединении в пуле запрос завис бы, а сделанные шагами
-// правки не были бы видны.
+// В dry-run q — транзакция: иначе при одном соединении в пуле запрос завис бы, а правки шагов не были бы видны.
 func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) error {
 	if len(tasks) == 0 {
 		return nil
@@ -177,7 +169,7 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 			return err
 		}
 		switch kind {
-		case linkBlocks: // o — блокер src; интересует блокируемая dst
+		case linkBlocks:
 			if t := byID[dst]; t != nil && !workflow.IsClosed(cat) && canSee(ctx, oproject.String) {
 				t.OpenBlockers = append(t.OpenBlockers, src)
 				var sq *int64
@@ -188,7 +180,7 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 				t.BlockerRefs = append(t.BlockerRefs, br)
 				t.BlockedByOpen = append(t.BlockedByOpen, br.Handle())
 			}
-		case "parent": // o — подзадача dst
+		case "parent":
 			// номер невидимого родителя не отдаётся: в карточке он — пустая ссылка hidden
 			if t := byID[dst]; t != nil && canSee(ctx, sproject.String) {
 				t.Parent = src
@@ -217,7 +209,7 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 	return rows.Err()
 }
 
-// Links — связи задачи с обеих сторон, в порядке ранга соседей; видимость соседей решает сервис.
+// Видимость соседей решает сервис.
 func (r taskRepo) Links(ctx context.Context, id int64) ([]issue.TaskLink, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.type, o.seq, ost.project_prefix, o.title, ost.status_key, ost.label, ost.category, ost.color, o.priority, o.points, o.project
 		FROM task_links l JOIN tasks o ON o.id = CASE WHEN l.src = ? THEN l.dst ELSE l.src END
@@ -250,7 +242,6 @@ func (r taskRepo) Links(ctx context.Context, id int64) ([]issue.TaskLink, error)
 	return out, rows.Err()
 }
 
-// ProjectOf — проект задачи; found=false, если задачи нет.
 func (r taskRepo) ProjectOf(ctx context.Context, id int64) (string, bool, error) {
 	var p sql.NullString
 	err := r.q.QueryRowContext(ctx, `SELECT project FROM tasks WHERE id = ?`, id).Scan(&p)
@@ -260,12 +251,12 @@ func (r taskRepo) ProjectOf(ctx context.Context, id int64) (string, bool, error)
 	return p.String, err == nil, err
 }
 
-// ResolveRef — номер задачи по «12», «#12» или ключу «TSK-12» (в том числе прежнему).
+// В том числе прежнему.
 func (r taskRepo) ResolveRef(ctx context.Context, ref string) (int64, error) {
 	return ResolveRef(ctx, r.q, ref)
 }
 
-// Assignees — исполнители видимых задач, в байтовом порядке.
+// В байтовом порядке.
 func (r taskRepo) Assignees(ctx context.Context) ([]string, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+AndVis(ctx, "project")+` GROUP BY assignee ORDER BY `+r.d.ByteOrder("assignee"))
 	if err != nil {
@@ -283,7 +274,6 @@ func (r taskRepo) Assignees(ctx context.Context) ([]string, error) {
 	return out, rows.Err()
 }
 
-// Task — задача с вычисляемыми полями; found=false, если её нет. Видимость решает сервис.
 func (r taskRepo) Task(ctx context.Context, id int64) (*Task, bool, error) {
 	t, err := scanTask(r.q.QueryRowContext(ctx, `SELECT `+taskCols+` FROM `+taskFrom+` WHERE t.id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -382,8 +372,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, NextSprintSQL)
 		args = append(args, id)
 	default:
-		// Состав спринта: текущий по tasks.sprint и замороженный у закрытого
-		// (там и задачи, переоткрытые и вынутые после завершения).
+		// В замороженном составе — и задачи, переоткрытые и вынутые после завершения.
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
 			where = append(where, "(t.sprint = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))")
 			args = append(args, n, n)
@@ -541,8 +530,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	if out == nil {
 		out = []*Task{}
 	}
-	// Список спринта по номеру или имени: задачи из замороженного состава,
-	// которые сейчас не в нём, — переоткрытые и вынутые.
+	// Из замороженного состава берутся те, что сейчас не в нём.
 	if v := strings.TrimSpace(f.Sprint); v != "" && !strings.EqualFold(v, "active") && !strings.EqualFold(v, "none") && !strings.EqualFold(v, "backlog") {
 		n, nerr := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64)
 		for _, t := range out {
@@ -555,8 +543,6 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	return out, r.decorate(ctx, out)
 }
-
-// Разбор ссылки на задачу: правило — issue.ResolveRef, здесь только строки.
 
 func (r taskRepo) TaskBySeq(ctx context.Context, prefix string, seq int64) (int64, bool, error) {
 	if seq > math.MaxInt32 {
@@ -574,7 +560,6 @@ func (r taskRepo) TaskByOldKey(ctx context.Context, key string) (int64, bool, er
 	return id, err == nil, notNoRows(err)
 }
 
-// projectOfTask — проект задачи для проверки доступа; ErrNotFound, если задачи нет.
 func (s *Store) projectOfTask(ctx context.Context, id int64) (string, error) {
 	var p sql.NullString
 	if err := s.DB.QueryRowContext(ctx, `SELECT project FROM tasks WHERE id = ?`, id).Scan(&p); err != nil {
@@ -586,7 +571,6 @@ func (s *Store) projectOfTask(ctx context.Context, id int64) (string, error) {
 	return p.String, nil
 }
 
-// refsTx — короткие ссылки на задачи по условию над t (tasks) и st (task_state).
 func refsTx(ctx context.Context, q Querier, where string, args ...any) ([]Ref, error) {
 	rows, err := q.QueryContext(ctx, `SELECT t.id, t.type, t.seq, st.project_prefix, t.title, st.status_key, st.label, st.category, st.color, t.priority, t.points
 		FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE `+where+` ORDER BY t.id`, args...)
@@ -614,7 +598,6 @@ func refsTx(ctx context.Context, q Querier, where string, args ...any) ([]Ref, e
 	return out, rows.Err()
 }
 
-// TaskInfo — ключ и полное название задачи; ok=false, если задачи нет.
 func TaskInfo(ctx context.Context, q Querier, id int64) (key, title string, ok bool) {
 	var prefix sql.NullString
 	var seq sql.NullInt64
@@ -628,12 +611,11 @@ func TaskInfo(ctx context.Context, q Querier, id int64) (key, title string, ok b
 	return key, title, true
 }
 
-// Info — ключ и полное название задачи (TaskInfo над базой); ok=false, если задачи нет.
 func (s *Store) Info(ctx context.Context, id int64) (key, title string, ok bool) {
 	return TaskInfo(ctx, s.DB, id)
 }
 
-// TaskVisible — задача видна принципалу (для разбора ссылок в запросах над любым Querier).
+// Для любого Querier.
 func TaskVisible(ctx context.Context, q Querier, id int64) bool {
 	if issue.SeesAll(ctx) {
 		return true

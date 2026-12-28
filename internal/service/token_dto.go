@@ -2,7 +2,7 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// TokenDTO — личный токен наружу: без секрета и хэша, только префикс для узнавания.
+// без секрета и хэша, только префикс
 type TokenDTO struct {
 	ID         int64  `json:"id"`
 	UserID     int64  `json:"user_id"`
@@ -14,21 +14,19 @@ type TokenDTO struct {
 	RevokedAt  string `json:"revoked_at,omitempty"`
 }
 
-// IssuedTokenDTO — ответ на выдачу: токен целиком, один раз.
+// токен целиком, один раз
 type IssuedTokenDTO struct {
 	TokenDTO
 	Token string `json:"token"`
-	// NewAgent — агент заведён этой выдачей (-token-for), ролей у него ещё нет.
+	// ролей у него ещё нет
 	NewAgent bool `json:"-"`
 }
 
-// TokenInputDTO — вход выдачи токена.
 type TokenInputDTO struct {
 	Name      string
 	ExpiresAt string
 }
 
-// LegacyUseDTO — запросы по общему токену под одним автором.
 type LegacyUseDTO struct {
 	Author    string `json:"author"`
 	Requests  int64  `json:"requests"`

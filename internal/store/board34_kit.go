@@ -13,8 +13,6 @@ import (
 // «Готова к работе» стоит в категории active (колонка доски), но «в работе» не
 // считается — флаг очереди у статуса.
 
-// WithReady — процессу проекта добавляется статус ready (active) с флагом
-// очереди сразу за бэклогом; переходы в тестовом процессе свободные.
 func WithReady(t *testing.T, s *Store, project string, queue bool) *workflow.Workflow {
 	t.Helper()
 	ctx := context.Background()

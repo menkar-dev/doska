@@ -1,5 +1,4 @@
-// Package service — вход адаптеров (web, mcp, view): запись и чтения доски. Наружу уходит DTO,
-// внутри — модель от репозиториев store и правила internal/issue (docs/service-layer.md).
+// Package service — вход адаптеров (docs/service-layer.md).
 package service
 
 import (
@@ -10,9 +9,9 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Service — единственная точка записи для REST, UI и MCP.
 type Service struct {
 	demo          *DemoService
+	imports       *ImportService
 	st            *store.Store
 	workflows     *WorkflowService
 	versions      *VersionService
@@ -22,6 +21,7 @@ type Service struct {
 	sprints       *SprintService
 	users         *UserService
 	agents        *AgentService
+	runs          *RunService
 	auth          *AuthService
 	tokens        *TokenService
 	permissions   *PermissionService
@@ -36,7 +36,6 @@ type Service struct {
 	suggest       *jql.Suggester
 }
 
-// New — точка сборки доменных сервисов над портами хранилища.
 func New(st *store.Store) *Service {
 	acl := principalAccess{}
 	hasher := st.Hasher()
@@ -48,7 +47,7 @@ func New(st *store.Store) *Service {
 	reports := NewReportService(st.ReportRepo(), st.Statuses(), tasks, sprints, projects, versions, func() time.Time { return st.Now() })
 	comments := NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl)
 	reports.demo, comments.demo = demos, demos
-	return &Service{st: st, demo: demos,
+	return &Service{st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
 		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
@@ -57,6 +56,7 @@ func New(st *store.Store) *Service {
 		sprints:       sprints,
 		users:         NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),
 		agents:        NewAgentService(st.AgentRepo(), st.UserRepo(), st.UserUnits(), acl, func() time.Time { return st.Now() }),
+		runs:          NewRunService(st.RunRepo(), st.UserUnits(), st.UserRepo(), st.SessionRepo(), st.AgentRepo(), st.ProjectRepo(), tasks, acl, func() time.Time { return st.Now() }),
 		auth:          NewAuthService(st.UserRepo(), st.SessionRepo(), st.UserUnits(), hasher, st.PermissionRepo()),
 		tokens:        NewTokenService(st.UserRepo(), st.TokenRepo(), st.UserUnits()),
 		permissions:   NewPermissionService(st.PermissionRepo(), st.PermissionUnits(), st.UserRepo(), acl),
@@ -80,7 +80,7 @@ func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {
 
 func (s *Service) Ref(ctx context.Context, v any) (int64, error) { return s.tasks.ResolveAny(ctx, v) }
 
-// RefRequired — как Ref, но пустая ссылка отказ empty: текст отказа у каждого канала свой.
+// пустая ссылка — отказ empty: его текст у каждого канала свой
 func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (int64, error) {
 	id, err := s.tasks.ResolveAny(ctx, v)
 	if err == nil && id == 0 {

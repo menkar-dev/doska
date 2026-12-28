@@ -37,11 +37,10 @@ func TestStartDateRules(t *testing.T) {
 	if up.Start != "" {
 		t.Fatal("начало не снялось")
 	}
-	// Триггер страхует путь мимо кода.
+	// триггер страхует путь мимо кода
 	if _, err := s.DB.Exec(`UPDATE tasks SET start_date = '2026-06-01' WHERE id = ?`, task.ID); err == nil {
 		t.Fatal("начало позже срока мимо кода")
 	}
-	// JQL: start.
 	s.Update(ctx, task.ID, store.Patch{Start: store.Ptr("2026-05-02"), Author: "test"})
 	if ids := searchIDs(t, s, `start >= "2026-05-01" AND start <= "2026-05-05" ORDER BY start`); len(ids) != 1 || ids[0] != task.ID {
 		t.Fatalf("jql start: %v", ids)

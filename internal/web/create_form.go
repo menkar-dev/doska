@@ -10,15 +10,13 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// createForm — чем заполнены списки диалога новой задачи.
 type createForm struct {
 	Sprints   []createSprint
-	Assignees []string // кому можно назначить: владелец и известные имена
-	States    string   // JSON для скрипта: проект → {"backlog": [...], "sprint": [...]}, первый статус — исходный
+	Assignees []string // the owner first, then known names
+	States    string   // JSON for app.js: project to "backlog"/"sprint" statuses, the landing one first
 }
 
-// createSprint — пункт списка спринтов. Value — то, что уходит в API; Enters — задача сразу встаёт в этот
-// спринт, а не только получает отметку «следующий».
+// Value goes to the API; Enters: the issue lands in the sprint itself, not just the "next" mark.
 type createSprint struct {
 	Value, Name string
 	ID          int64
@@ -28,7 +26,7 @@ type createSprint struct {
 type createState struct {
 	Key     string `json:"key"`
 	Label   string `json:"label"`
-	Initial bool   `json:"initial,omitempty"` // в нём заводят, остальные — переходом сразу после создания
+	Initial bool   `json:"initial,omitempty"` // the create call accepts it; others are reached by a move right after
 }
 
 func (a *app) createForm(ctx context.Context, projects []*service.ProjectDTO, sprints []*service.SprintDTO) createForm {
@@ -49,8 +47,7 @@ func (a *app) assignees(ctx context.Context) []string {
 	return out
 }
 
-// createSprints — «текущий», «следующий» и прочие запланированные. Порядок sprints — sprintOrder, поэтому
-// первый запланированный мимо демо и есть «следующий».
+// Relies on sprintOrder: the first planned sprint past the demo one is "next".
 func createSprints(sprints []*service.SprintDTO) []createSprint {
 	var cur, rest []createSprint
 	next := createSprint{Value: "next"}
@@ -108,7 +105,6 @@ func entryStates(w *workflow.Workflow, inSprint bool) []createState {
 	return out
 }
 
-// markAddable отмечает колонки, где процесс пускает завести задачу. В закрытом спринте — ни одной.
 func (a *app) markAddable(ctx context.Context, cols []*column, project string, sprint *service.SprintDTO) {
 	if sprint != nil && sprint.State == "closed" {
 		return

@@ -12,15 +12,19 @@ import (
 	"testing"
 )
 
-// taskTables — таблицы с данными задач: их чтение обязано пройти через условие видимости.
+// их чтение обязано идти через условие видимости
 var taskTables = regexp.MustCompile(`(?is)\b(FROM|JOIN)\s+(tasks|task_state|task_keys|task_tags|task_links|entries|entry_revisions|attachments|worklogs|notifications|watchers|versions|sprint_tasks|sprint_members|sprint_burndown|flow_daily)\b`)
 
-// visHelpers — помощники видимости из store/access.go; правило у них одно — Principal.VisibleKeys и CanSee.
+// из store/access.go
 var visHelpers = set("VisSQL", "VisLit", "AndVis", "AndTaskVis", "visPart", "canSee", "CanSee", "CanSeeTask", "RedactLog", "TaskVisible", "newHiddenView", "scanSprints")
 
-// unfiltered — чтения таблиц задач без условия видимости: "пакет/файл:функция" -> почему это не утечка.
+// "пакет/файл:функция" -> почему это не утечка
 var unfiltered = reasons(map[string][]string{
 	"счётчик открытых задач агента: только администратору, для чистки справочника": {"store/agent_repo.go:agentRepo.Facts"},
+	"запуск агента: решение и ключ карточки для программы запуска и журнала, читающему не отдаётся": {
+		"store/run_repo.go:runRepo.RunIssueOf",
+		"store/run_repo.go:runRepo.StaleRuns",
+	},
 	"входящие демо владельцу сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",
@@ -86,8 +90,14 @@ var unfiltered = reasons(map[string][]string{
 		"store/link_repo.go:openBlockersTx",
 		"store/notifications_repo.go:notificationTx.TaskExists",
 		"store/notifications_repo.go:notificationTx.RemoveWatcher",
+		"store/notifications_repo.go:notificationTx.RemoveImportWatchers",
+		"store/import_repo.go:importReads.Imported",
+		"store/import_repo.go:importReads.TakenNumbers",
+		"store/import_repo.go:importReads.ImportVersions",
+		"store/import_repo.go:importReads.BlockEdges",
 		"store/notifications_repo.go:notificationTx.Prune",
 		"store/notifications_repo.go:notificationTx.DropEntry",
+		"store/notifications_repo.go:notificationTx.DropEntries",
 		"store/project_repo.go:projectRepo.UsedPrefixes",
 		"store/project_repo.go:projectRepo.OtherLinked",
 		"store/project_repo.go:projectRepo.ProjectTaskCount",
@@ -121,7 +131,7 @@ var unfiltered = reasons(map[string][]string{
 	"условие о видимой задаче внутри запроса List": {"jql/jql.go:jqlLabel", "jql/jql.go:jqlSprint", "jql/jql.go:jqlSprintCount"},
 })
 
-// unfilteredFiles — файлы, где читают всю доску по роли файла.
+// читают всю доску по роли файла
 var unfilteredFiles = map[string]string{
 	"store/schema.go":                 "миграции",
 	"store/sprint_tails_migration.go": "миграции",

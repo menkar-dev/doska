@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -11,10 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Журнал задач и комментарии: весь SQL таблиц entries и entry_revisions и сборка модели. Правил нет — они в
-// internal/issue (comments.go, entry_read.go); событие в журнал пишут обработчики эффектов через entryTx.
-
-// Модели журнала живут в internal/issue; здесь их прежние имена.
 type (
 	Entry          = issue.Entry
 	Revision       = issue.Revision
@@ -25,10 +22,8 @@ type (
 
 const entryCols = `SELECT id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE id = ?`
 
-// entryRepo — чтения журнала: запросы и сборка модели. Записей у него нет по типу: пишет только entryTx.
 type entryRepo struct{ q Querier }
 
-// entryTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type entryTx struct {
 	entryRepo
 	tx    *sql.Tx
@@ -40,12 +35,10 @@ var (
 	_ issue.EntryTx   = entryTx{}
 )
 
-// EntryRepo — чтения журнала для сервисного слоя.
 func (s *Store) EntryRepo() issue.EntryRepo { return entryRepo{q: s.DB} }
 
 func (s *Store) entryTx(tx *sql.Tx) entryTx { return entryTx{entryRepo{q: tx}, tx, s.Stamp} }
 
-// CommentUnits — граница транзакции сценариев комментариев.
 func (s *Store) CommentUnits() issue.CommentUnits { return commentUnits{s} }
 
 func (r entryRepo) Entry(ctx context.Context, id int64) (*issue.Entry, bool, error) {
@@ -123,7 +116,6 @@ func (r entryRepo) TaskEntries(ctx context.Context, task int64) ([]issue.Entry, 
 	return log, nil
 }
 
-// Feed — свежие записи журнала задач сверху; видимость — предикат из принципала запроса.
 func (r entryRepo) Feed(ctx context.Context, f issue.FeedQuery) ([]*issue.Activity, int, error) {
 	var cond []string
 	var args []any
@@ -203,6 +195,49 @@ func (t entryTx) AppendEvent(ctx context.Context, task int64, author string, e i
 		task, author, evPlain(e), t.stamp(), e.Key, marshalArgs(ctx, t.tx, e.Args))
 }
 
+// Номера статусов в аргументах не ищутся: только тексты.
+func (t entryTx) AppendImported(ctx context.Context, author string, events []issue.ImportEvent) error {
+	at := t.stamp()
+	for part := range slices.Chunk(events, batchRows) {
+		args := make([]any, 0, len(part)*6)
+		for _, x := range part {
+			args = append(args, x.Task, author, evPlain(x.Event), at, x.Event.Key, marshalArgs(ctx, t.tx, x.Event.Args))
+		}
+		rows := strings.TrimSuffix(strings.Repeat("(?, 'event', ?, ?, ?, ?, ?),", len(part)), ",")
+		if _, err := t.tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES `+rows, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (t entryTx) AppendReturning(ctx context.Context, author string, events []issue.ImportEvent) ([]int64, error) {
+	ids := make([]int64, 0, len(events))
+	for _, x := range events {
+		id, err := t.AppendEvent(ctx, x.Task, author, x.Event)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// AppendImportedComments — комментарии с временем из источника, пачками в порядке строк.
+func (t entryTx) AppendImportedComments(ctx context.Context, author string, comments []issue.ImportEntry) error {
+	for part := range slices.Chunk(comments, batchRows) {
+		args := make([]any, 0, len(part)*4)
+		for _, c := range part {
+			args = append(args, c.Task, author, c.Text, c.At)
+		}
+		rows := strings.TrimSuffix(strings.Repeat("(?, 'comment', ?, ?, ?),", len(part)), ",")
+		if _, err := t.tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES `+rows, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (t entryTx) AppendComment(ctx context.Context, task int64, author, text string) (int64, error) {
 	return InsertID(ctx, t.tx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (?, 'comment', ?, ?, ?)`,
 		task, author, text, t.stamp())
@@ -238,8 +273,6 @@ func (r commentUnits) Write(ctx context.Context, fn func(issue.CommentUnit) erro
 	return r.s.Write(ctx, func(tx Tx) error { return fn(commentUnit{r.s, tx}) })
 }
 
-// commentUnit — единица работы комментариев: раздаёт репозиторий журнала, пишет updated_at задачи и уведомления,
-// события выпускает через обработчики эффектов.
 type commentUnit struct {
 	s  *Store
 	tx *sql.Tx

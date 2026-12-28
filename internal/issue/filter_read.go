@@ -8,9 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения фильтров: ссылка «номер или имя», отказ «нет такого».
-
-// LoadFilter — фильтр по номеру (можно с «#») или по имени без учёта регистра; нет такого — NotFound со списком имён.
 func LoadFilter(ctx context.Context, r FilterRepo, ref string) (*SavedFilter, error) {
 	ref = strings.TrimSpace(ref)
 	var f *SavedFilter
@@ -34,7 +31,7 @@ func LoadFilter(ctx context.Context, r FilterRepo, ref string) (*SavedFilter, er
 	return f, nil
 }
 
-// FilterNamed — фильтр строго по имени: имя «12» — это имя, а не фильтр №12; found == false — такого нет.
+// Имя «12» — это имя, а не фильтр №12.
 func FilterNamed(ctx context.Context, r FilterRepo, name string) (*SavedFilter, bool, error) {
 	return r.FilterByName(ctx, strings.TrimSpace(name))
 }

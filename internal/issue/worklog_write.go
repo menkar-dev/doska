@@ -7,10 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Сценарии учёта времени: списание и удаление записи. Права на задачу проверяет сервис до них; запись, остаток
-// задачи и событие журнала — одна единица работы.
-
-// LogWork списывает время на задачу и возвращает номер записи; today — «сегодня» хранилища.
 func LogWork(ctx context.Context, units WorklogUnits, id int64, in LogWorkInput, today string) (int64, error) {
 	author := AuthorOr(in.Author)
 	var mins int
@@ -94,7 +90,7 @@ func LogWork(ctx context.Context, units WorklogUnits, id int64, in LogWorkInput,
 	return wid, err
 }
 
-// DeleteWorklog удаляет запись и возвращает в явный остаток ровно то, на что она его уменьшила.
+// Возвращает в остаток ровно то, на что запись его уменьшила.
 func DeleteWorklog(ctx context.Context, units WorklogUnits, wid int64, author string, anyAuthor bool) error {
 	author = AuthorOr(author)
 	return units.Write(ctx, func(u WorklogUnit) error {
