@@ -55,3 +55,6 @@ go | store/pgstore.go | для русского текста бесполезе�
 go | issue/sprint_rules.go | Sprint %d | имя нового спринта пишется в базу — данные, владелец переименовывает
 go | issue/sprint_rules.go | (continued) | имя нового спринта пишется в базу — данные, владелец переименовывает
 go | issue/user_read.go | bad username or password | внутренний признак; страница входа показывает login.bad
+go | intake/columns.go | * | заголовки колонок чужой выгрузки: данные для распознавания
+go | intake/dates.go | * | названия месяцев в датах выгрузки: данные
+go | intake/csv.go | * | таблица windows-1251 и названия кодировок: данные

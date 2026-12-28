@@ -2463,5 +2463,17 @@
   "js.users.delete_title": "Remove agents: %s",
   "js.users.merge_note": "Later writes under a merged name are signed by the chosen agent. History and comments are not rewritten.",
   "js.users.delete_note": "The names stay in history and comments as text; aliases of a removed agent are removed too.",
-  "js.users.cleaned": "Directory updated"
+  "js.users.cleaned": "Directory updated",
+  "err.import.too_large": "the file is larger than %d MB",
+  "err.import.rows": "the file has more than %d issues",
+  "err.import.columns": "the file has more than %d columns",
+  "err.import.cells": "the file has more than %d cells",
+  "err.import.cell": "a cell is longer than %d KB",
+  "err.import.bad_csv": "the file cannot be read as CSV: check the quotes near line %d, or the delimiter",
+  "err.import.unreadable": "the file cannot be read as CSV",
+  "err.import.not_text": "this is not a text file",
+  "err.import.utf16": "UTF-16 files are not supported: save the file as UTF-8",
+  "err.import.encoding": "unknown encoding",
+  "err.import.empty": "the file is empty",
+  "err.import.no_issues": "the file has a header and no issues"
 }
