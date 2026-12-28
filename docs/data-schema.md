@@ -23,6 +23,7 @@
 | project | TEXT | NOT NULL, FK → projects(key) ON DELETE RESTRICT (№32; до неё — триггеры №31); пустого проекта нет, как и в Postgres | 1, 3, 32 |
 | priority | INTEGER | NOT NULL DEFAULT 2, **CHECK 0–3** | 1 |
 | assignee | TEXT | NOT NULL DEFAULT `''` | 1 |
+| assignee_id | INTEGER | FK → users(id) **SET NULL**; set by triggers when the text `assignee` changes and matches `users.author` | 43 |
 | refs | TEXT | ≤ 64 КБ | 1 |
 | due | TEXT | дата или NULL | 1 |
 | points | INTEGER | **CHECK IN (1,2,3,5,8,13)** или NULL | 1 |
@@ -212,6 +213,13 @@ erDiagram
 | orig_key, orig_id | TEXT | NOT NULL DEFAULT `''` — ключ и числовой id в источнике |
 | imported_at | TEXT | NOT NULL |
 | hashes | TEXT | JSON: отпечатки импортированных значений по полям (для будущего обновления) |
+
+### 1.11. Assignee link (SQLite №43, Postgres №22)
+
+`tasks.assignee_id` stands next to the text `assignee`; triggers keep it for every writer. Only a change of the text
+links, so a user created later does not inherit issues that already carry the name (assign again). Names with no user
+are listed in the audit log by the migration. `me`, `mine` and `currentUser()` mean the signed-in user or the holder of
+a personal token (matched by the link); the shared token and a board without logins mean the owner (matched by name).
 
 Уникальный индекс `task_imports_key(project, orig_key) WHERE orig_key <> ''`. Откат — тот же снимок, что в 1.7.
 

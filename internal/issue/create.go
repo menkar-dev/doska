@@ -153,6 +153,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		return 0, err
 	}
 	n.Project = strings.TrimSpace(n.Project)
+	n.Assignee = AssigneeValue(ctx, n.Assignee)
 	if err := tx.ProjectWritable(ctx, n.Project); err != nil {
 		return 0, err
 	}

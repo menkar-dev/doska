@@ -431,9 +431,10 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	switch a := strings.TrimSpace(f.Assignee); a {
 	case "":
-	case "mine":
-		where = append(where, "t.assignee = ?")
-		args = append(args, Owner())
+	case "mine", "me":
+		cond, arg := MineSQL(ctx)
+		where = append(where, cond)
+		args = append(args, arg)
 	case "agents":
 		where = append(where, "t.assignee <> '' AND t.assignee <> ?")
 		args = append(args, Owner())
@@ -625,4 +626,13 @@ func TaskVisible(ctx context.Context, q Querier, id int64) bool {
 		return false
 	}
 	return canSee(ctx, p.String)
+}
+
+// MineSQL is the condition on tasks t for "the caller is the assignee".
+func MineSQL(ctx context.Context) (string, any) {
+	self := issue.Me(ctx)
+	if self.UserID != 0 {
+		return "(t.assignee_id IS NOT NULL AND t.assignee_id = ?)", self.UserID
+	}
+	return "t.assignee = ?", self.Author
 }

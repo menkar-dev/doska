@@ -602,7 +602,7 @@ func suggestFuncs(field string) []SuggestItem {
 	}
 	switch valuesOf(field) {
 	case "assignee":
-		return []SuggestItem{fn("currentUser", "The owner")}
+		return []SuggestItem{fn("currentUser", "You")}
 	case "sprint":
 		return []SuggestItem{fn("openSprints", "The running sprint"), fn("futureSprints", "Planned sprints"), fn("closedSprints", "Finished sprints")}
 	case "version":

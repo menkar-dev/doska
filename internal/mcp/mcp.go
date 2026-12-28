@@ -70,7 +70,7 @@ type listIn struct {
 	Project         string   `json:"project,omitempty" jsonschema:"project key — see list_projects"`
 	Tag             string   `json:"tag,omitempty" jsonschema:"label — see list_labels"`
 	Q               string   `json:"q,omitempty" jsonschema:"text search; #12 also searches by number"`
-	Assignee        string   `json:"assignee,omitempty" jsonschema:"assignee: a name, mine (the owner), agents (any agent), none"`
+	Assignee        string   `json:"assignee,omitempty" jsonschema:"assignee: a name, mine or me (you: the holder of the personal token; with the shared token the owner), agents (anyone but the owner), none"`
 	Priority        string   `json:"priority,omitempty" jsonschema:"{priorities}"`
 	Blocked         bool     `json:"blocked,omitempty" jsonschema:"blocked only: has open blockers via blocked_by links (there is no Blocked status)"`
 	HasOpenBlockers bool     `json:"has_open_blockers,omitempty" jsonschema:"only with open blockers via links"`
@@ -116,7 +116,7 @@ type createIn struct {
 	EstimateHours float64  `json:"estimate_hours,omitempty" jsonschema:"optional estimate in hours"`
 	Value         int      `json:"value,omitempty" jsonschema:"value 1–5"`
 	Status        string   `json:"status,omitempty" jsonschema:"only a status of category backlog in the project's workflow (see get_workflow); the first backlog status by default; further changes — update_task"`
-	Assignee      string   `json:"assignee,omitempty" jsonschema:"assignee: owner or an agent name"`
+	Assignee      string   `json:"assignee,omitempty" jsonschema:"assignee: me, owner or an agent name"`
 	Tags          []string `json:"tags,omitempty" jsonschema:"labels from list_labels"`
 	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"create labels that do not exist (otherwise rejected with a list of existing ones)"`
 	Due           string   `json:"due,omitempty" jsonschema:"due date YYYY-MM-DD"`
@@ -326,7 +326,7 @@ type statusIn struct {
 }
 
 type dashboardIn struct {
-	Assignee string `json:"assignee,omitempty" jsonschema:"for whom: your agent name; empty — the owner"`
+	Assignee string `json:"assignee,omitempty" jsonschema:"for whom: your agent name; empty — you (the holder of the personal token; with the shared token the owner)"`
 }
 
 type reportIn struct {
@@ -1069,7 +1069,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		Description: "Search issues with a query language (a subset of JQL). Fields: " + jql.JqlFieldNames + ". Operators: =, !=, IN (…), NOT IN, ~ (contains; " +
 			"for text/title/description), >, >=, <, <= (dates, priority, estimate), IS [NOT] EMPTY; AND, OR, NOT, parentheses; ORDER BY field [ASC|DESC], … (" +
 			jql.JqlOrderNames + "). Values with spaces go in quotes. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: " +
-			"currentUser() (the owner), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not " +
+			"currentUser() (you: the holder of the personal token; with the shared token the owner), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not " +
 			"hidden — exclude them yourself (status != done or category NOT IN (done, cancelled)). Instead of jql — filter: a saved filter.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
 		if in.Limit <= 0 {
@@ -1415,7 +1415,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "get_dashboard",
 		Annotations: readOnly,
-		Description: "A summary for an assignee (your own name in assignee; empty — the owner): his open issues (in progress, waiting, backlog), " +
+		Description: "A summary for an assignee (your own name in assignee; empty — you with a personal token, else the owner): his open issues (in progress, waiting, backlog), " +
 			"who waits for him (for the owner — the status \"waiting for the owner\"; for anyone — issues held by his open issue), blockers (open issues " +
 			"holding others), running sprints and each project's nearest unreleased release.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in dashboardIn) (*mcp.CallToolResult, any, error) {

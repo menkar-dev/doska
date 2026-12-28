@@ -13,11 +13,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql schema_pg_012_demo.sql schema_pg_013_member_refs.sql schema_pg_014_identities.sql schema_pg_015_agents.sql schema_pg_016_next_sprint.sql schema_pg_017_task_imports.sql
+//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql schema_pg_012_demo.sql schema_pg_013_member_refs.sql schema_pg_014_identities.sql schema_pg_015_agents.sql schema_pg_016_next_sprint.sql schema_pg_017_task_imports.sql schema_pg_018_assignee.sql
 var pgSchemaFS embed.FS
 
 // Номер миграции — позиция + 1. Применённая миграция не правится, новая схема — новый файл в конец; исключение — защиты повторного наката, не меняющие результат первого.
-var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql", pgGoStep + "member-refs", "schema_pg_014_identities.sql", "schema_pg_015_agents.sql", "schema_pg_016_next_sprint.sql", "schema_pg_017_task_imports.sql"}
+var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql", pgGoStep + "member-refs", "schema_pg_014_identities.sql", "schema_pg_015_agents.sql", "schema_pg_016_next_sprint.sql", "schema_pg_017_task_imports.sql", pgGoStep + "assignee-link"}
 
 const pgGoStep = "go:"
 
@@ -28,6 +28,7 @@ var pgGoSteps = map[string]func(context.Context, pgx.Tx) error{
 	pgGoStep + "directory-agents":    seedAgentsPG,
 	pgGoStep + "project-roles":       seedRolesPG,
 	pgGoStep + "member-refs":         migrateMemberRefsPG,
+	pgGoStep + "assignee-link":       migrateAssigneeLinkPG,
 }
 
 // Разные ключи миграций и записи, но одно пространство int8 на базу.

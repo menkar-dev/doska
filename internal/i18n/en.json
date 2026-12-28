@@ -2036,7 +2036,6 @@
   "hint.today": "Today 00:00",
   "hint.monday": "Monday 00:00",
   "hint.first_of_month": "The 1st, 00:00",
-  "hint.the_owner": "The owner",
   "hint.running_sprint": "The running sprint",
   "hint.planned_sprints": "Planned sprints",
   "hint.finished_sprints": "Finished sprints",

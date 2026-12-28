@@ -175,8 +175,8 @@ func (u *upd) fields(ctx context.Context) error {
 			next.Priority = v
 		}
 	}
-	if p.Assignee != nil && NormAssignee(*p.Assignee) != cur.Assignee {
-		v := NormAssignee(*p.Assignee)
+	if p.Assignee != nil && AssigneeValue(ctx, *p.Assignee) != cur.Assignee {
+		v := AssigneeValue(ctx, *p.Assignee)
 		u.change("Assignee", OptStr(cur.Assignee), OptStr(v))
 		next.Assignee = v
 	}

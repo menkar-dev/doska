@@ -61,7 +61,7 @@ func filterJQL(q url.Values) string {
 	case "none":
 		parts = append(parts, "assignee is empty")
 	case "agents":
-		parts = append(parts, "assignee is not empty", "assignee != currentUser()")
+		parts = append(parts, "assignee is not empty", "assignee != owner")
 	default:
 		add("assignee", a)
 	}

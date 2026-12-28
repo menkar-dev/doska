@@ -2067,7 +2067,6 @@
   "hint.today": "Сегодня 00:00",
   "hint.monday": "Понедельник 00:00",
   "hint.first_of_month": "1-е число, 00:00",
-  "hint.the_owner": "Владелец",
   "hint.running_sprint": "Идущий спринт",
   "hint.planned_sprints": "Запланированные спринты",
   "hint.finished_sprints": "Завершённые спринты",

@@ -649,16 +649,17 @@ func jqlAssignee(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 		return emptyCond(op, "t.assignee = ''"), nil, nil
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
-		a := v.s
-		if v.fn {
-			if v.s != "currentuser" {
-				return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s)
-			}
-			a = store.Owner()
-		} else {
+		if v.fn && v.s != "currentuser" {
+			return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s)
+		}
+		if !v.fn {
 			c.note(func(f *store.JQLFacts) { f.Free = true })
 		}
-		return "t.assignee = ?", []any{store.NormAssignee(a)}, nil
+		if v.fn || strings.EqualFold(strings.TrimSpace(v.s), "me") {
+			cond, arg := store.MineSQL(ctx)
+			return cond, []any{arg}, nil
+		}
+		return "t.assignee = ?", []any{store.NormAssignee(v.s)}, nil
 	})
 }
 
