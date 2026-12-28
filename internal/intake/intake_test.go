@@ -32,7 +32,7 @@ func TestReadDelimitersEncodingsQuotes(t *testing.T) {
 }
 
 func TestRead1251(t *testing.T) {
-	// «Тема;Статус» и «Ёж;Открыт» в windows-1251.
+	// «Тема;Статус» и «Ёж;Открыт» в windows-1251
 	raw := []byte("\xd2\xe5\xec\xe0;\xd1\xf2\xe0\xf2\xf3\xf1\r\n\xa8\xe6;\xce\xf2\xea\xf0\xfb\xf2\r\n")
 	tb, err := Read(raw, ReadOptions{})
 	if err != nil {

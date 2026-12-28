@@ -12,15 +12,13 @@ import (
 	"testing"
 )
 
-// sqlCalls — методы database/sql, за которыми стоит запрос. Вызов без аргументов (r.URL.Query(),
-// bufio.Scanner.Scan()) — не SQL: у запроса и у Scan аргументы есть всегда.
+// у SQL-вызова и Scan аргументы есть всегда (в отличие от r.URL.Query())
 var sqlCalls = map[string]bool{
 	"Query": true, "QueryContext": true, "QueryRow": true, "QueryRowContext": true,
 	"Exec": true, "ExecContext": true, "Scan": true, "Prepare": true, "PrepareContext": true,
 }
 
-// registry — места вне internal/store, где ещё ходят в базу или сканируют строки: "файл:функция" (метод — Тип.Метод)
-// от корня internal. Пуст; новое место сюда не добавляют, а пишут в store.
+// "файл:функция" (метод — Тип.Метод) от internal. Пуст; сюда не добавляют, а пишут в store.
 var registry = set()
 
 func set(names ...string) map[string]bool {

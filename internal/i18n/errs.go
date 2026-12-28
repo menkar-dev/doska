@@ -7,8 +7,7 @@ import (
 	"strings"
 )
 
-// Текст на языке запроса собирается при ответе, а не при создании. Class (ErrInvalid, ErrNotFound, ErrConflict,
-// ErrForbidden) задаёт HTTP-класс и префикс; nil — без класса.
+// Переводится при ответе, а не при создании. Class задаёт HTTP-класс и префикс; nil — без класса.
 type MsgError struct {
 	Class error
 	Key   string
@@ -23,15 +22,14 @@ type Localized interface {
 
 type Texter interface{ Text(lang string) string }
 
-// K — ссылка на ключ каталога, передаваемая аргументом другого сообщения. Структура, а не
-// строка: голый литерал на её месте не компилируется, только Key("err.…") — его проверяет AST-тест.
+// Структура, а не строка: голый литерал не компилируется, только Key("err.…"), его проверяет AST-тест.
 type K struct{ Key string }
 
 func Key(s string) K { return K{s} }
 
 func (k K) Text(lang string) string { return Tr(lang, k.Key) }
 
-// M — вложенное сообщение: ключ с аргументами, раскрывается вместе с внешним.
+// раскрывается вместе с внешним
 type M struct {
 	Key  string
 	Args []any
@@ -58,7 +56,7 @@ func Conflict(key string, a ...any) error { return NewMsg(ErrConflict, key, a) }
 
 func Forbidden(key string, a ...any) error { return NewMsg(ErrForbidden, key, a) }
 
-// MsgText — сообщение по ключу; аргументы-texter раскрываются в тот же язык.
+// аргументы-texter раскрываются в тот же язык
 func MsgText(lang, key string, args []any) string {
 	out := make([]any, len(args))
 	for i, a := range args {
@@ -85,14 +83,14 @@ func (e *MsgError) Text(lang string) string {
 	return body
 }
 
-// Code — ключ каталога: клиенты и тесты сверяют его, а не текст.
+// клиенты и тесты сверяют его, а не текст
 func (e *MsgError) Code() string { return e.Key }
 
 func (e *MsgError) Error() string { return e.Text(LangEN) }
 
 func (e *MsgError) Is(target error) bool { return e.Class != nil && target == e.Class }
 
-// Nested — ошибка как аргумент другого сообщения: без второго префикса класса.
+// без второго префикса класса
 func Nested(err error) any {
 	var me *MsgError
 	if errors.As(err, &me) && me.Class == ErrInvalid {
@@ -105,7 +103,7 @@ func Nested(err error) any {
 	return err
 }
 
-// ErrText — текст ошибки на языке запроса; чужие ошибки остаются как есть, кроме внутренних (Internal).
+// чужие остаются как есть, кроме внутренних (Internal)
 func ErrText(lang string, err error) string {
 	var l Localized
 	if errors.As(err, &l) {
@@ -117,15 +115,15 @@ func ErrText(lang string, err error) string {
 	return err.Error()
 }
 
-// Internal — ошибка 500 без сообщения каталога: её текст (SQL, пути) идёт только в журнал.
+// без сообщения каталога: текст (SQL, пути) идёт только в журнал
 func Internal(err error) bool {
 	var l Localized
-	// Превышение размера тела — отказ клиенту, а не сбой: его текст безопасен и нужен.
+	// отказ клиенту, а не сбой: текст безопасен и нужен
 	var big *http.MaxBytesError
 	return ErrCode(err) == http.StatusInternalServerError && !errors.As(err, &l) && !errors.As(err, &big)
 }
 
-// Abandoned — запрос оборвал клиент: это не сбой. Истёкший срок сервера сюда не входит.
+// оборвал клиент; истёкший срок сервера сюда не входит
 func Abandoned(ctx context.Context, err error) bool {
 	return errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled)
 }
@@ -138,8 +136,7 @@ func ErrKey(err error) string {
 	return "err.internal"
 }
 
-// Отказ здесь — половина защиты от CSRF: text/plain браузер шлёт с чужого сайта без preflight,
-// а application/json — нет.
+// Половина защиты от CSRF: text/plain браузер шлёт с чужого сайта без preflight, а application/json — нет.
 var ErrUnsupportedMedia = &MsgError{Key: "err.body.media"}
 
 func ErrCode(err error) int {

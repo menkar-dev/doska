@@ -10,7 +10,7 @@ type Count struct {
 	Count int
 }
 
-// Values — различные значения поля в порядке первого появления (для меток — каждая метка отдельно).
+// в порядке первого появления; метки — каждая отдельно
 func (b *Batch) Values(get func(*Item) []string) []Count {
 	at := map[string]int{}
 	var out []Count
@@ -37,7 +37,7 @@ func DateValues(t *Table, mapping []string) []string {
 			}
 		case FComment:
 			for row := range t.Rows {
-				// Только похожее на дату: один не подошедший под форму комментарий не должен сбивать выбор формата.
+				// Только похожее на дату: комментарий не той формы не должен сбивать выбор формата.
 				if p := strings.SplitN(t.Cell(row, col), ";", 3); len(p) == 3 && readable(p[0]) {
 					out = append(out, p[0])
 				}
@@ -47,7 +47,6 @@ func DateValues(t *Table, mapping []string) []string {
 	return out
 }
 
-// readable — читается ли значение хоть одним форматом.
 func readable(v string) bool {
 	if len(v) > 40 {
 		return false
@@ -70,7 +69,7 @@ func comment(v, format string, loc *time.Location) Comment {
 	return Comment{Text: v, Whole: true}
 }
 
-// Convert отображает колонки в Batch. format пуст — даты не читаются. text — формат описаний и комментариев.
+// format пуст — даты не читаются
 func Convert(t *Table, mapping []string, format string, loc *time.Location, text string) *Batch {
 	b := &Batch{Source: Recognise(t.Header), Items: make([]Item, len(t.Rows)), HasKey: Has(mapping, FKey)}
 	for row := range t.Rows {
@@ -136,7 +135,7 @@ func Convert(t *Table, mapping []string, format string, loc *time.Location, text
 				}
 				switch f {
 				case FDue:
-					// Срок — календарная дата, а не момент: пояс значения не сдвигает её.
+					// календарная дата, а не момент: пояс её не сдвигает
 					it.Due = d.Format("2006-01-02")
 				case FCreated:
 					it.Created = &d
@@ -158,7 +157,6 @@ func markdown(v, format string) string {
 	return Neutralize(v)
 }
 
-// attachName — из «дата;автор;имя;адрес» берётся имя.
 func attachName(v string) string {
 	if p := strings.SplitN(v, ";", 4); len(p) == 4 {
 		return p[2]

@@ -2,7 +2,7 @@ package intake
 
 import "strings"
 
-// Поля, в которые отображаются колонки. Пустое — колонка не переносится.
+// пустое — колонка не переносится
 const (
 	FKey      = "key"
 	FID       = "id"
@@ -30,7 +30,7 @@ const (
 var Fields = []string{FTitle, FDesc, FType, FStatus, FPriority, FEstimate, FAssignee, FReporter, FLabels, FDue,
 	FCreated, FUpdated, FResolved, FParent, FComment, FLink, FVersion, FSprint, FAttach, FKey, FID}
 
-// manyColumns — поле, в которое идут несколько колонок сразу.
+// в него идут несколько колонок сразу
 func manyColumns(f string) bool {
 	switch f {
 	case FLabels, FParent, FComment, FLink, FVersion, FSprint, FAttach:
@@ -39,7 +39,7 @@ func manyColumns(f string) bool {
 	return false
 }
 
-// linkHeader — «Inward issue link (Blocks)»: тип связи и её направление. Иной заголовок — тип из него, наружу.
+// «Inward issue link (Blocks)»; иной заголовок — тип из него, наружу
 func linkHeader(h string) (typ string, outward, ok bool) {
 	low := strings.ToLower(h)
 	for _, p := range []string{"inward issue link (", "outward issue link ("} {
@@ -50,7 +50,7 @@ func linkHeader(h string) (typ string, outward, ok bool) {
 	return h, true, false
 }
 
-// names — заголовки Jira и обычные названия колонок (в нижнем регистре) в порядке предпочтения.
+// в нижнем регистре, в порядке предпочтения
 var names = []struct {
 	field string
 	heads []string
@@ -77,7 +77,7 @@ var names = []struct {
 	{FAttach, []string{"attachment", "attachments", "вложение"}},
 }
 
-// Recognise — выгрузка Jira узнаётся по своим колонкам.
+// по своим колонкам Jira
 func Recognise(header []string) string {
 	have := map[string]bool{}
 	for _, h := range header {
@@ -89,7 +89,7 @@ func Recognise(header []string) string {
 	return SourceCSV
 }
 
-// Guess предлагает поле каждой колонке по заголовку. Повторяющиеся колонки (Labels) получают поле все.
+// повторяющиеся колонки (Labels) получают поле все
 func Guess(header []string) []string {
 	out := make([]string, len(header))
 	for _, n := range names {
@@ -111,7 +111,7 @@ func Guess(header []string) []string {
 	return out
 }
 
-// NormMapping приводит присланное отображение к длине заголовка: неизвестное поле и повтор одиночного — «не переносить».
+// неизвестное поле и повтор одиночного — «не переносить»
 func NormMapping(header, mapping []string) []string {
 	out := make([]string, len(header))
 	seen := map[string]bool{}

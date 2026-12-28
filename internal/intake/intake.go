@@ -1,9 +1,9 @@
-// Package intake — чтение чужих выгрузок задач в общую модель (Batch). Только чистый код: ни базы, ни HTTP, ни правил доски.
+// Package intake — только чистый код: ни базы, ни HTTP, ни правил доски.
 package intake
 
 import "time"
 
-// Пределы файла. Память разбора ограничена ими же: ячеек не больше MaxCells.
+// Память разбора ограничена ими же.
 const (
 	MaxBytes   = 20 << 20
 	MaxItems   = 10000
@@ -18,7 +18,7 @@ const (
 )
 
 type Item struct {
-	Row      int // номер записи в файле, с 1 (без заголовка)
+	Row      int // с 1, без заголовка
 	Key, ID  string
 	Title    string
 	Desc     string
@@ -29,27 +29,27 @@ type Item struct {
 	Assignee string
 	Reporter string
 	Labels   []string
-	// Parents — кандидаты в родители по порядку: ключ или числовой id источника.
+	// по порядку: ключ или числовой id источника
 	Parents                    []string
 	Due                        string // ГГГГ-ММ-ДД или пусто
 	Created, Updated, Resolved *time.Time
 	Comments                   []Comment
 	Links                      []Link
-	Versions                   []string // исправлено в версии; последняя — та, что возьмёт доска
+	Versions                   []string // последняя — та, что возьмёт доска
 	Sprints                    []string
-	Attached                   []string // имена вложений: они не переносятся
-	// BadDates — значения дат, не прочитанные выбранным форматом.
+	Attached                   []string // не переносятся
+	// не прочитанные выбранным форматом
 	BadDates []string
 }
 
-// Comment — ячейка комментария «дата;автор;текст». Не подошедшая под форму остаётся целиком в Text (Whole).
+// не подошедшая под форму остаётся целиком в Text (Whole)
 type Comment struct {
 	Author, Text string
 	At           *time.Time
 	Whole        bool
 }
 
-// Link — связь из колонки «Inward/Outward issue link (Тип)»: Outward — «эта задача тип Key».
+// Outward — «эта задача тип Key»
 type Link struct {
 	Type    string
 	Outward bool
@@ -59,6 +59,6 @@ type Link struct {
 type Batch struct {
 	Source string
 	Items  []Item
-	// HasKey — в файле есть колонка ключа: без неё повторный импорт заведёт дубли.
+	// без колонки ключа повторный импорт заведёт дубли
 	HasKey bool
 }

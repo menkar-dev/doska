@@ -6,9 +6,7 @@ import (
 	"strings"
 )
 
-// Имя статуса в строке каталога — токен {sn:роль}. Его раскрывает функция перевода (trWith,
-// tr/trk/trh шаблонов страницы) до подстановки аргументов и экранирования; пользовательский текст
-// через раскрытие не проходит. Роль без статуса в процессе — запасная подпись cat.*/role.*.
+// Токен {sn:роль} раскрывается до аргументов и экранирования, пользовательский текст через раскрытие не проходит. Роль без статуса — запасная подпись cat.*/role.*.
 
 var snRoles = []struct{ Role, Fallback string }{
 	{"backlog", "cat.backlog"},
@@ -23,14 +21,12 @@ var snRoles = []struct{ Role, Fallback string }{
 
 var snToken = regexp.MustCompile(`\{(sn|place):([a-z]+(?::[a-z]+)?)\}`)
 
-// Токен {place:имя} или {place:имя:форма} — название места («общий бэклог»), а не статуса: значение
-// лежит в ключах place.имя[.форма] каталога языка страницы, переименование — правка этих ключей.
-// Форма — падеж или регистр (gen, acc, prep, mid); нет формы — берётся mid, затем основное имя.
+// {place:имя[:форма]} — название места, а не статуса: ключи place.имя[.форма]; нет формы — mid, затем основное имя.
 func hasNameToken(s string) bool {
 	return strings.Contains(s, "{sn:") || strings.Contains(s, "{place:")
 }
 
-// placeNames — ключи place.* языка (с откатом на английский) как "place:имя[:форма]".
+// с откатом на английский
 func placeNames(lang string, into Names) {
 	for _, l := range []string{DefaultLng, lang} {
 		for k, v := range Catalogs[l] {
@@ -84,12 +80,12 @@ func (n Names) sub(s string, f func(string) string) string {
 
 func (n Names) Expand(s string) string { return n.sub(s, func(v string) string { return v }) }
 
-// ExpandFmt — для строки, которую дальше разберёт Sprintf или i18n.js: «%» в имени удваивается.
+// «%» в имени удваивается: строку дальше разберёт Sprintf или i18n.js
 func (n Names) ExpandFmt(s string) string {
 	return n.sub(s, func(v string) string { return strings.ReplaceAll(v, "%", "%%") })
 }
 
-// ExpandHTML — для каталожной разметки (trh): имя экранируется.
+// имя экранируется
 func (n Names) ExpandHTML(s string) string { return n.sub(s, template.HTMLEscapeString) }
 
 func FallbackNames(lang string) Names { return NamesFromRoles(lang, nil) }

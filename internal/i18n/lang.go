@@ -4,7 +4,7 @@ import (
 	"context"
 )
 
-// joinSeps — ключи, склеивающие вложенные события без шаблона в каталоге.
+// для вложенных событий без шаблона в каталоге
 var joinSeps = map[string]string{EvJoinKey: ", ", EvJoinSemi: "; "}
 
 const (

@@ -6,11 +6,10 @@ import (
 	"testing"
 )
 
-// русский каталог содержит ровно те же ключи, что английский, и с
-// тем же числом подстановок — иначе язык молча теряет строки.
+// иначе язык молча теряет строки
 func TestI18nCatalogParity(t *testing.T) {
 	en, ru := Catalogs[LangEN], Catalogs[LangRU]
-	// Формы множественного числа у языков свои (en one/other, ru one/few/many) — сверяются отдельно.
+	// формы множественного числа у языков свои
 	plural := regexp.MustCompile(`\.(one|few|many|other)$`)
 	verb := regexp.MustCompile(`%[a-zA-Z]`)
 	isPlural := func(m map[string]string, k string) bool {
@@ -66,7 +65,7 @@ func TestI18nCatalogParity(t *testing.T) {
 	}
 }
 
-// Поле-указатель из шаблона (DaysLeft, WIP, N7) печатается числом, а не адресом памяти.
+// указатель печатается числом, а не адресом памяти
 func TestTrDereferencesPointers(t *testing.T) {
 	n := 7
 	var none *int
@@ -78,7 +77,7 @@ func TestTrDereferencesPointers(t *testing.T) {
 	}
 }
 
-// Отказ команды называет пункт создания метки так же, как он подписан в подсказках.
+// так же, как он подписан в подсказках
 func TestUnknownLabelNamesTheMenuItem(t *testing.T) {
 	for lang, m := range Catalogs {
 		item, _, _ := strings.Cut(m["hint.create_label"], " «")

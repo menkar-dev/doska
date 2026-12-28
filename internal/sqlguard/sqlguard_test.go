@@ -1,4 +1,3 @@
-// Пакет сторожит склейку SQL: тест разбирает исходники модуля и проверяет аргумент-запрос каждого вызова.
 package sqlguard
 
 import (
@@ -21,10 +20,9 @@ import (
 
 const modPath = "github.com/menkar-dev/doska"
 
-// exceptions — реестр неконстантных запросов: «файл:функция» → почему значение клиента в них попасть не может.
-// Новая склейка сюда не добавляется «чтобы прошло»: значение клиента идёт плейсхолдером `?`.
+// «файл:функция» → почему значение клиента не попадёт. Новую склейку не добавляют «чтобы прошло»: значение идёт через `?`.
 type exception struct {
-	fp  string // отпечаток динамических выражений функции, см. fingerprint
+	fp  string // отпечаток динамических выражений, см. fingerprint
 	why string
 }
 
@@ -107,7 +105,6 @@ var exceptions = map[string]exception{
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}
 
-// sqlHelpers — обёртки модуля, которым запрос или кусок условия приходит аргументом: имя → номер аргумента.
 var sqlHelpers = map[string]int{
 	"intList": 2, "StringList": 2, "InsertID": 2, "refsTx": 2,
 	"scanAttachments": 2, "scanFilters": 1, "scanSprints": 2,
@@ -117,8 +114,7 @@ var sqlHelpers = map[string]int{
 	"exists": 1, "freeName": 1, "first": 1,
 }
 
-// sqlArg — SQL-аргумент вызова: Query/QueryRow/Exec/Prepare (и их Context-варианты) любого получателя,
-// включая интерфейсы, и обёртки из sqlHelpers.
+// любого получателя, включая интерфейсы, и обёртки из sqlHelpers
 func sqlArg(call *ast.CallExpr, info *types.Info) (ast.Expr, string) {
 	var name string
 	switch f := call.Fun.(type) {
@@ -143,12 +139,11 @@ func sqlArg(call *ast.CallExpr, info *types.Info) (ast.Expr, string) {
 		idx++
 	}
 	if len(call.Args) <= idx {
-		return nil, "" // r.URL.Query() и прочие тёзки без запроса
+		return nil, "" // тёзки без запроса
 	}
 	return call.Args[idx], name
 }
 
-// fragmentVar — переменная, в которой копится SQL или его куски.
 func fragmentVar(e ast.Expr) bool {
 	id, ok := e.(*ast.Ident)
 	if !ok {
@@ -161,7 +156,7 @@ func fragmentVar(e ast.Expr) bool {
 	return false
 }
 
-// ctxFirst — первый аргумент context.Context (pgx: conn.Exec(ctx, sql)), запрос тогда следующий.
+// pgx: conn.Exec(ctx, sql) — запрос следующий
 func ctxFirst(call *ast.CallExpr, info *types.Info) bool {
 	if len(call.Args) == 0 {
 		return false
@@ -219,14 +214,12 @@ func moduleRoot(t *testing.T) string {
 	}
 }
 
-// finding — функция с неконстантным SQL: места (для сообщений), выражения (для отпечатка) и признак «принимает запрос».
 type finding struct {
 	lines, exprs []string
 	takesSQL     bool
 }
 
-// fingerprint — 8 hex sha256 от отсортированных выражений: правка динамического SQL в записанной
-// функции меняет его, даже если число мест прежнее.
+// меняется при правке SQL, даже если число мест прежнее
 func fingerprint(exprs []string) string {
 	u := map[string]bool{}
 	for _, e := range exprs {
@@ -250,9 +243,7 @@ func isString(info *types.Info, e ast.Expr) bool {
 	return ok && b.Info()&types.IsString != 0
 }
 
-// findings — функции с неконстантным SQL: «файл:функция» → находки.
-// В отпечаток такой функции идут все её неконстантные строковые `+`, `+=`, Sprintf, WriteString
-// и append строк — независимо от имени переменной.
+// В отпечаток идут все неконстантные `+`, `+=`, Sprintf, WriteString и append строк, независимо от имени переменной.
 func findings(t *testing.T, tags []string) map[string]*finding {
 	root := moduleRoot(t)
 	l := newLoader(root, tags)
@@ -308,7 +299,7 @@ func findings(t *testing.T, tags []string) map[string]*finding {
 						case sel != nil && sel.Sel.Name == "WriteString" && len(n.Args) == 1 && nonConst(n.Args[0]):
 							extras = append(extras, "WriteString: "+types.ExprString(n))
 						}
-						// where = append(where, X) и им подобные: кусок условия собирают и в слайсе.
+						// кусок условия собирают и в слайсе
 						if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "append" && len(n.Args) > 1 {
 							for _, a := range n.Args[1:] {
 								if nonConst(a) && (isString(info, a) || n.Ellipsis.IsValid()) {
@@ -324,7 +315,7 @@ func findings(t *testing.T, tags []string) map[string]*finding {
 							note(n.Pos(), name, types.ExprString(arg))
 						}
 					case *ast.AssignStmt:
-						// q += X: запрос дописывают кусками.
+						// запрос дописывают кусками
 						if n.Tok == token.ADD_ASSIGN && len(n.Lhs) == 1 && nonConst(n.Rhs[0]) && isString(info, n.Rhs[0]) {
 							expr := types.ExprString(n.Lhs[0]) + " += " + types.ExprString(n.Rhs[0])
 							extras = append(extras, "+=: "+expr)
@@ -365,7 +356,6 @@ func findings(t *testing.T, tags []string) map[string]*finding {
 	return out
 }
 
-// isHelper — имя распознаётся как приёмник SQL: из sqlHelpers или Query/Exec/Prepare.
 func isHelper(name string) bool {
 	_, ok := sqlHelpers[name]
 	return ok || sqlCalls[name] || (strings.HasSuffix(name, "Context") && sqlCalls[strings.TrimSuffix(name, "Context")])
@@ -406,8 +396,7 @@ func TestSQLArgumentsAreConstant(t *testing.T) {
 	}
 }
 
-// fragSQL — вызов SQL() у sqlq.Frag: текст фрагмента по построению состоит из констант и `?`,
-// так что такой аргумент равен константе, а его сборку стережёт тип, а не реестр.
+// SQL() у sqlq.Frag по построению из констант и `?`: сборку стережёт тип, а не реестр
 func fragSQL(info *types.Info, e ast.Expr) bool {
 	call, ok := e.(*ast.CallExpr)
 	if !ok || len(call.Args) != 0 {
@@ -431,18 +420,15 @@ func newLoader(root string, tags []string) *loader {
 
 const sqlqPath = modPath + "/internal/sqlq"
 
-// ctors — все экспортируемые функции и методы sqlq, возвращающие Frag. Новая попадает сюда осознанно:
-// каждая такая функция — ещё один способ собрать запрос, и она обязана принимать только константы и плейсхолдеры.
+// новая функция обязана принимать только константы и плейсхолдеры
 var ctors = map[string]bool{"Const": true, "Arg": true, "In": true, "Cat": true, "Join": true}
 
-// trusted — конструкторы, чей параметр lit обходится дженериком или reflect; им верим только при прямом вызове
-// с константным текстом.
+// lit обходится дженериком или reflect; верим только прямому вызову с константой
 var trusted = map[string]bool{"Const": true, "Join": true}
 
 func isFrag(t types.Type) bool { return t != nil && t.String() == sqlqPath+".Frag" }
 
-// fragViolations — места, где Frag собран в обход типа: Const/Join как значение, вызов с неконстантным текстом,
-// литерал Frag вне sqlq. Строки номеров — для сравнения с фикстурой.
+// Const/Join как значение, вызов с неконстантой, литерал Frag вне sqlq
 func fragViolations(fset *token.FileSet, files []*ast.File, info *types.Info, pkg string) []int {
 	var out []int
 	for _, f := range files {
@@ -489,7 +475,7 @@ func fragViolations(fset *token.FileSet, files []*ast.File, info *types.Info, pk
 	return out
 }
 
-// sqlqSum — отпечаток sqlq.go: любая правка пакета, которому sqlguard доверяет, — осознанная (перепроверить конструкторы и обновить).
+// любая правка пакета, которому sqlguard доверяет, — осознанная
 const sqlqSum = "deb43581f8dd5fee230dfa707fd141a0e4a6f2d673642e9fa41c5cb66b4ff584"
 
 func TestSqlqPinned(t *testing.T) {
@@ -532,7 +518,7 @@ func fragCannotBeForged(t *testing.T, tags []string) {
 		}
 	}
 
-	// Закреплённый список: новый конструктор Frag вносят в ctors осознанно.
+	// новый конструктор вносят в ctors осознанно
 	files, info := l.files[sqlqPath], l.infos[sqlqPath]
 	if len(files) == 0 {
 		t.Fatal("пакет sqlq не загрузился")
@@ -563,7 +549,7 @@ func fragCannotBeForged(t *testing.T, tags []string) {
 	}
 }
 
-// Каждый обход из фикстуры обязан дать находку, иначе правило ничего не стережёт.
+// иначе правило ничего не стережёт
 func TestFragRuleCatchesBypasses(t *testing.T) {
 	l := newLoader(moduleRoot(t), nil)
 	const p = modPath + "/internal/sqlguard/testdata/bypass"
