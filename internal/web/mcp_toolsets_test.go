@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -42,5 +43,7 @@ func TestMCPToolSetDoesNotWidenRights(t *testing.T) {
 	}
 	if all, narrowed := create(""), create("?tools=admin"); all != narrowed {
 		t.Errorf("refusals differ:\nall:   %s\nadmin: %s", all, narrowed)
+	} else if !strings.Contains(all, "administrators only") {
+		t.Errorf("not a refusal for lack of rights: %s", all)
 	}
 }

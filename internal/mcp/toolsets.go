@@ -152,7 +152,7 @@ func refusingServer(reason error) *mcp.Server {
 func newSetServer(st *store.Store, svc *service.Service, set string) *mcp.Server {
 	name, roles := DefaultRoles(svc)
 	s := newMCPServer(st, svc, setInstructions(set, name, roles))
-	s.AddReceivingMiddleware(filterTools(set))
+	s.AddReceivingMiddleware(recoverMCP, filterTools(set))
 	return s
 }
 
@@ -174,7 +174,11 @@ func filterTools(set string) mcp.Middleware {
 				out.Tools = []*mcp.Tool{}
 				for _, t := range list.Tools {
 					if inSet(set, t.Name) {
-						out.Tools = append(out.Tools, compactTool(t))
+						c := compactTool(t)
+						if !inSet(set, "list_tasks") {
+							c.Description = strings.Replace(c.Description, "list_tasks q=…", "search_tasks", 1)
+						}
+						out.Tools = append(out.Tools, c)
 					}
 				}
 				return &out, nil
@@ -187,9 +191,10 @@ func filterTools(set string) mcp.Middleware {
 // compactTool shortens the boilerplate repeated in every schema. Only the advertised copy changes: arguments
 // are still validated against the registered schema.
 func compactTool(t *mcp.Tool) *mcp.Tool {
+	c := *t
 	sch, ok := t.InputSchema.(*jsonschema.Schema)
 	if !ok {
-		return t
+		return &c
 	}
 	sch = sch.CloneSchemas()
 	for name, p := range sch.Properties {
@@ -202,7 +207,6 @@ func compactTool(t *mcp.Tool) *mcp.Tool {
 			p.Description = "full response instead of the short one"
 		}
 	}
-	c := *t
 	c.InputSchema = sch
 	return &c
 }

@@ -112,6 +112,9 @@ func TestToolSetBudgets(t *testing.T) {
 				t.Errorf("%s: instructions mention %s, which is not in the set", set, name)
 			}
 		}
+		if !inSet(set, "list_tasks") && strings.Contains(raw, "First check list_tasks") {
+			t.Errorf("%s: create_task sends the agent to list_tasks, which is not in the set", set)
+		}
 	}
 }
 

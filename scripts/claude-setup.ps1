@@ -3,6 +3,7 @@
 # общий TASKBOARD_TOKEN из .env рядом с compose.yaml; на экран не выводится. Адрес доски — $env:TASKBOARD_URL (по умолчанию http://127.0.0.1:8095).
 # $env:DOSKA_TOOLS — набор инструментов (dev, review, qa, analyst, designer, lead, admin); без неё — все (docs/setup.ru.md).
 $ErrorActionPreference = "Stop"
+if ($env:DOSKA_TOOLS -and $env:DOSKA_TOOLS -notin "dev", "review", "qa", "analyst", "designer", "lead", "admin", "all") { throw "неизвестный набор DOSKA_TOOLS: $env:DOSKA_TOOLS" }
 $Query = if ($env:DOSKA_TOOLS) { "?tools=$($env:DOSKA_TOOLS)" } else { "" }
 $Root = Split-Path $PSScriptRoot -Parent
 $Url = if ($env:TASKBOARD_URL) { $env:TASKBOARD_URL } else { "http://127.0.0.1:8095" }

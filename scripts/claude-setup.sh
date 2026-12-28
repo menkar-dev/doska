@@ -4,6 +4,10 @@
 # общий TASKBOARD_TOKEN из .env рядом с compose.yaml; на экран не выводится. Адрес доски — TASKBOARD_URL (по умолчанию http://127.0.0.1:8095).
 # DOSKA_TOOLS — набор инструментов (dev, review, qa, analyst, designer, lead, admin); без неё — все (docs/setup.ru.md).
 set -euo pipefail
+case "${DOSKA_TOOLS:-all}" in
+  dev|review|qa|analyst|designer|lead|admin|all) ;;
+  *) echo "неизвестный набор DOSKA_TOOLS: $DOSKA_TOOLS" >&2; exit 1 ;;
+esac
 cd "$(dirname "$0")/.."
 url="${TASKBOARD_URL:-http://127.0.0.1:8095}"
 tok="${DOSKA_TOKEN:-}"

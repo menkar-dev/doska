@@ -98,6 +98,8 @@ disallowedTools: mcp__doska
 ---
 ```
 
+If your version of Claude Code does not expand `${…}` in an agent's file, keep the server in `.mcp.json`, where it is expanded.
+
 A subagent inherits the servers of the session, so a full `doska` entry configured next to it stays visible unless
 `disallowedTools` withholds it (or remove that entry). Tool names carry the server name (`mcp__doska-dev__get_task`):
 permission rules and agent `tools` lists written for `mcp__doska__*` need the new name.
