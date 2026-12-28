@@ -200,7 +200,7 @@ func pgExpectedType(col, sqliteType string) string {
 		switch col {
 		case "is_default", "waits_owner", "queue", "approx":
 			return "boolean"
-		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme", "alias_of", "runner_id", "assignee_id", "lease_session":
+		case "id", "src", "dst", "sprint", "fix_version", "size", "task_id", "entry_id", "workflow_id", "sprint_id", "user_id", "status_id", "requests", "scheme_id", "permission_scheme", "alias_of", "runner_id", "assignee_id", "lease_session", "run_id":
 			return "bigint"
 		}
 		return "integer"
@@ -296,6 +296,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_018_runs.sql")
 	pgApplyFile(t, pg, "schema_pg_019_assignee.sql")
 	pgApplyFile(t, pg, "schema_pg_020_agent_tokens.sql")
+	pgApplyFile(t, pg, "schema_pg_021_launch_tokens.sql")
 
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
 	if err != nil {
