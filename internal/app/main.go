@@ -1,4 +1,4 @@
-// Doska — доска задач владельца и агентов. Без токена стартует только на loopback.
+// Doska — доска задач владельца и агентов.
 package app
 
 import (
@@ -77,8 +77,8 @@ func Main() {
 	}
 
 	addr := env("LISTEN_ADDR", ":8080")
-	sharedMode, err := web.ParseSharedTokenMode(os.Getenv("TASKBOARD_SHARED_TOKEN_MODE"))
-	if err != nil {
+	// empty is decided by the database, once it is open
+	if _, err := web.ParseSharedTokenMode(os.Getenv("TASKBOARD_SHARED_TOKEN_MODE")); err != nil {
 		log.Fatal(err)
 	}
 	proxies, err := web.ParseProxies(os.Getenv("TRUSTED_PROXIES"))
@@ -88,22 +88,23 @@ func Main() {
 	cfg := web.Config{
 		TrustedProxies:      proxies,
 		HTTPSOnly:           os.Getenv("HTTPS_ONLY") == "true",
-		SharedMode:          sharedMode,
 		Token:               strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")),
 		AllowedHosts:        web.ParseHosts(env("ALLOWED_HOSTS", defaultHosts)),
 		Limiter:             web.NewLimiter(10, 30*time.Second),
 		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
 	}
-	if cfg.Token == "" && !web.LoopbackOnly(addr) {
-		log.Fatalf("TASKBOARD_TOKEN не задан, а LISTEN_ADDR=%q принимает соединения не только с этой машины. "+
-			"Задайте токен (docs/setup.ru.md) или слушайте 127.0.0.1", addr)
-	}
 	if s := os.Getenv(healthSecretEnv); s != "" && len(s) < 16 {
 		log.Fatalf("%s короче 16 символов — сгенерируйте случайный (docs/setup.ru.md, «Доступ»)", healthSecretEnv)
 	}
 	if cfg.Token != "" && len(cfg.Token) < 16 {
 		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (docs/setup.ru.md)")
+	}
+	if cfg.IssueSecret, err = issueSecret(os.Getenv(issueSecretEnv), cfg.Token, os.Getenv(healthSecretEnv)); err != nil {
+		log.Fatal(err)
+	}
+	if cfg.AgentTokenTTL, err = agentTokenTTL(os.Getenv(agentMinutesEnv)); err != nil {
+		log.Fatal(err)
 	}
 	if *migrate {
 		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
@@ -185,10 +186,8 @@ func Main() {
 	} else if set {
 		log.Print("пароль пользователя owner задан из DOSKA_ADMIN_PASSWORD")
 	}
-	if svc.Users().OwnerWithoutPassword(context.Background()) && cfg.Token != "" && sharedMode == web.SharedOff {
-		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля, а общий токен отключён (TASKBOARD_SHARED_TOKEN_MODE=off) — в браузер владелец не войдёт; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
-	} else if svc.Users().OwnerWithoutPassword(context.Background()) && cfg.Token != "" {
-		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля — в браузер пускает токен сервиса при пустом логине; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
+	if svc.Users().OwnerWithoutPassword(context.Background()) {
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля — в браузер никто не войдёт; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
 	}
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
 	attachMB, err := strconv.Atoi(env("ATTACH_MAX_MB", "10"))
@@ -231,6 +230,23 @@ func Main() {
 		log.Fatalf("запуск агентов: %v", err)
 	} else if restored {
 		log.Print("база восстановлена из копии: незаконченные запуски агентов остановлены, токены программ запуска отозваны, разрешения запускать сняты")
+		if err := svc.Agents().RevokeSessions(ctx, ""); err != nil {
+			log.Fatalf("токены агентов: %v", err)
+		}
+	}
+	// a changed or removed issuing secret ends every token issued under the old one, for good
+	if err := svc.Agents().RevokeSessions(ctx, service.SecretGen(cfg.IssueSecret)); err != nil {
+		log.Fatalf("токены агентов: %v", err)
+	}
+	if cfg.SharedMode, err = sharedMode(ctx, st, os.Getenv("TASKBOARD_SHARED_TOKEN_MODE")); err != nil {
+		log.Fatal(err)
+	}
+	var newKey bool
+	if cfg.SessionKey, newKey, err = sessionKey(dbPath); err != nil {
+		log.Fatalf("ключ подписи входа: %v", err)
+	}
+	if newKey {
+		log.Print("создан новый ключ подписи входа (session.key рядом с базой): прежние входы в браузере недействительны, войдите заново")
 	}
 	if n, err := st.GCFiles(ctx, time.Hour); err != nil {
 		log.Printf("уборка вложений: %v", err)
@@ -297,11 +313,12 @@ func Main() {
 		}
 	}
 	go func() {
-		auth := "токен обязателен"
-		if cfg.Token == "" {
-			auth = "БЕЗ токена (только loopback)"
-		} else if sharedMode != web.SharedOn {
-			auth += ", общий токен: " + string(sharedMode)
+		auth := "общего токена нет"
+		if cfg.Token != "" {
+			auth = "общий токен: " + string(cfg.SharedMode)
+		}
+		if cfg.IssueSecret != "" {
+			auth += ", выдача токенов агентам включена"
 		}
 		log.Printf("doska %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
 			view.Version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))

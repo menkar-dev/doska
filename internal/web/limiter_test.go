@@ -248,7 +248,7 @@ func TestClientIP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := Config{TrustedProxies: trusted}
+	c := Config{noAuth: true, TrustedProxies: trusted}
 	for _, x := range []struct {
 		peer string
 		xff  []string

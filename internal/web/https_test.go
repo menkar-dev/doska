@@ -44,7 +44,7 @@ func postLogin(t *testing.T, srv *httptest.Server, opts ...reqOpt) *http.Respons
 }
 
 func TestHTTPSOnlyCookieAndHSTS(t *testing.T) {
-	srv, _ := behindTLS(t, Config{HTTPSOnly: true})
+	srv, _ := behindTLS(t, Config{noAuth: true, HTTPSOnly: true})
 	ext, tls := hostHdr("board.example"), header("X-Forwarded-Proto", "https")
 	resp := postLogin(t, srv, ext, tls)
 	if resp.StatusCode != 303 || len(resp.Cookies()) != 1 || resp.Header.Get("Strict-Transport-Security") == "" {
@@ -77,7 +77,7 @@ func TestHTTPSOnlyCookieAndHSTS(t *testing.T) {
 }
 
 func TestWithoutHTTPSOnlyNothingChanges(t *testing.T) {
-	srv, _ := behindTLS(t, Config{})
+	srv, _ := behindTLS(t, Config{noAuth: true})
 	resp := postLogin(t, srv, hostHdr("board.example"))
 	if resp.StatusCode != 303 || len(resp.Cookies()) != 1 || resp.Cookies()[0].Name != authCookie || resp.Cookies()[0].Secure ||
 		resp.Header.Get("Strict-Transport-Security") != "" {
@@ -169,7 +169,7 @@ func setSession(t *testing.T, st *store.Store, created, expires time.Time) {
 }
 
 func TestSessionIdleTimeout(t *testing.T) {
-	srv, st := behindTLS(t, Config{})
+	srv, st := behindTLS(t, Config{noAuth: true})
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
 	near := func(what string, got, want time.Time) {
 		t.Helper()

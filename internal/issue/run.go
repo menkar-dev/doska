@@ -567,7 +567,7 @@ func takeName(ctx context.Context, at AgentTx, r *Run, card, now, until string) 
 				return nil, false, err
 			}
 		}
-		ok, err := at.TakeLease(ctx, a.ID, now, until, card)
+		ok, err := at.TakeLease(ctx, a.ID, now, until, card, 0)
 		if err != nil || ok {
 			return a, ok, err
 		}
@@ -601,7 +601,7 @@ func holdName(ctx context.Context, at AgentTx, name, card string, now time.Time)
 		}
 		return true, at.ExtendLease(ctx, a.ID, stampOf(now), until)
 	}
-	return at.TakeLease(ctx, a.ID, stampOf(now), until, card)
+	return at.TakeLease(ctx, a.ID, stampOf(now), until, card, 0)
 }
 
 func mayReturn(ctx context.Context, u UserUnit, r *Run, card string, now time.Time) (bool, error) {

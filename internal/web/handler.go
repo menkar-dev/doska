@@ -1,6 +1,7 @@
 package web
 
 import (
+	"crypto/rand"
 	"fmt"
 	"log"
 	"net"
@@ -43,6 +44,13 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	}
 	cfg.auth, cfg.users, cfg.tokens, cfg.agents = svc.Auth(), svc.Users(), svc.Tokens(), svc.Agents()
 	cfg.forwardedNoted = new(atomic.Int64)
+	if len(cfg.SessionKey) == 0 {
+		cfg.SessionKey = make([]byte, 32)
+		rand.Read(cfg.SessionKey)
+	}
+	if cfg.issueLimiter == nil {
+		cfg.issueLimiter = NewLimiter(issueBurst, issueRefill)
+	}
 	if err := checkProviders(cfg.Providers); err != nil {
 		return nil, err
 	}
@@ -57,6 +65,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	a.routesAPI(rt)
 	a.routesUsers(rt)
 	a.routesAgents(rt)
+	a.routesAgentTokens(rt)
 	a.routesPermissions(rt)
 	a.routesRuns(rt)
 	a.routesUI(mux)
@@ -100,17 +109,20 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	h = ownerAuthor(h)
 	h = oneAuthor(h)
 	h = userAuthor(h)
+	h = cfg.sessionName(h)
 	h = reqLang(h)
 	h = requireJSON(h)
 	// раньше разбора тела: без входа ответ одинаков для любого адреса
 	h = cfg.requireAuth(h)
 	runners := a.runnerRoutes()
 	h = a.runnerGate(cfg, runners, h)
+	issuing := a.issueRoutes(cfg)
+	h = issueGate(issuing, h)
 	h = cfg.healthOnly(h, mux)
 	h = crossOrigin(h)
 	h = hostGuard(cfg.AllowedHosts, h)
 	h = cfg.securityHeaders(h)
-	return routed{h, rt.table, append(mux.patterns, runners.patterns...)}, nil
+	return routed{h, rt.table, append(append(mux.patterns, runners.patterns...), issuing.patterns...)}, nil
 }
 
 // LISTEN_ADDR без хоста, 0.0.0.0 или :: слушает и loopback; с конкретным хостом — только его

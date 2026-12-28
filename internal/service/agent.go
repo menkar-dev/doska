@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log"
+	"strings"
 
 	"time"
 
@@ -60,6 +61,10 @@ func (s *AgentService) Release(ctx context.Context, name string) error {
 		if err := s.requireAdmin(ctx); err != nil {
 			return err
 		}
+	}
+	name = strings.TrimSpace(name)
+	if err := s.sessionMayRelease(ctx, name); err != nil {
+		return err
 	}
 	return issue.ReleaseAgent(ctx, s.units, name, p != nil)
 }

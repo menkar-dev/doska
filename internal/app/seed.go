@@ -164,7 +164,8 @@ func (s *seedClient) do(method, path string, body, out any) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if tok := strings.TrimSpace(os.Getenv("TASKBOARD_TOKEN")); tok != "" {
+	// a personal token first: the shared one is off by default
+	if tok := strings.TrimSpace(env("DOSKA_TOKEN", os.Getenv("TASKBOARD_TOKEN"))); tok != "" {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	resp, err := s.c.Do(req)

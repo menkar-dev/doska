@@ -17,6 +17,8 @@ import (
 
 const testToken = "test-token-0123456789abcdef"
 
+var testSessionKey = []byte("invented-session-signing-key-of-the-tests")
+
 const testHealthSecret = "health-secret-0123456789"
 
 // порт известен до того, как поставлен обработчик
@@ -27,7 +29,7 @@ func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 		t.Fatal(err)
 	}
 	srv := httptest.NewUnstartedServer(nil)
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, HealthSecret: testHealthSecret, AllowedHosts: []string{srv.Listener.Addr().String()}})
+	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, SessionKey: testSessionKey, HealthSecret: testHealthSecret, AllowedHosts: []string{srv.Listener.Addr().String()}})
 	if err != nil {
 		t.Fatal(err)
 	}

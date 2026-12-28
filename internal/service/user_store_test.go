@@ -130,7 +130,6 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	u, err := us.Create(ctx, UserInputDTO{Username: "dana", Password: fakePW})
 	store.Must(t, err)
 
-	token := func(p string) bool { return p == "fake-service-token" }
 	if got, err := auth.Authenticate(ctx, " Dana ", fakePW); err != nil || got.ID != u.ID {
 		t.Errorf("вход по паролю: %+v %v", got, err)
 	}
@@ -157,17 +156,7 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if _, ok := auth.UserForIdentity(ctx, ProviderBuiltin, OwnerUser); !ok {
 		t.Error("встроенный провайдер не назвал владельца")
 	}
-	// с паролем — уже не вход
-	if o := auth.LegacyOwner(ctx, "fake-service-token", token); o == nil || o.Username != OwnerUser {
-		t.Errorf("общий токен: %+v", o)
-	}
-	if auth.LegacyOwner(ctx, "other", token) != nil {
-		t.Error("чужой токен пустил")
-	}
 	store.Must(t, us.SetPasswordOnServer(ctx, OwnerUser, fakePW, true))
-	if auth.LegacyOwner(ctx, "fake-service-token", token) != nil {
-		t.Error("с паролем у owner токен не пускает")
-	}
 
 	now := time.Now()
 	id, err := auth.OpenSession(ctx, u.ID, false, now, now.Add(time.Hour))

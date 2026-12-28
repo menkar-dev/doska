@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -23,6 +24,8 @@ type Actor struct {
 	Principal   *Principal
 	OwnerBearer bool
 	Personal    bool
+	// the other names a session token holds; empty for a personal token
+	Names []string
 }
 
 // пустой author — имя токена, другой — отказ; без личного токена как есть
@@ -49,6 +52,9 @@ func (a Actor) speaks(name string) (who string, foreign bool) {
 		return name, false
 	}
 	t := strings.TrimSpace(name)
+	if slices.Contains(a.Names, t) {
+		return t, false
+	}
 	return a.Name, t != "" && t != a.Name
 }
 

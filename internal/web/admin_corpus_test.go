@@ -203,7 +203,7 @@ func TestAdminCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
-	h0, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h0, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

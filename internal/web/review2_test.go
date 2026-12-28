@@ -50,9 +50,9 @@ func TestSessionExpiryRevocationAndMCP(t *testing.T) {
 	now := time.Now()
 	for name, v := range map[string]string{
 		"старая статичная": strings.Repeat("ab", 32),
-		"чужая подпись":    sessionCookie("другой-токен-0123456789", "x", now, now.Add(time.Hour)),
-		"истекла":          sessionCookie(testToken, "x", now.Add(-48*time.Hour), now.Add(-time.Hour)),
-		"срок дальше TTL":  sessionCookie(testToken, "x", now, now.Add(2*store.SessionTTL)),
+		"чужая подпись":    sessionCookie([]byte("другой ключ подписи"), "x", now, now.Add(time.Hour)),
+		"истекла":          sessionCookie(testSessionKey, "x", now.Add(-48*time.Hour), now.Add(-time.Hour)),
+		"срок дальше TTL":  sessionCookie(testSessionKey, "x", now, now.Add(2*store.SessionTTL)),
 	} {
 		if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", withCk(&http.Cookie{Name: authCookie, Value: v})); resp.StatusCode != 401 {
 			t.Errorf("%s: %d", name, resp.StatusCode)
@@ -60,7 +60,7 @@ func TestSessionExpiryRevocationAndMCP(t *testing.T) {
 	}
 	// подпись верна, но сессии нет в базе
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", withCk(&http.Cookie{Name: authCookie,
-		Value: sessionCookie(testToken, strings.Repeat("0", 32), now, now.Add(time.Hour))})); resp.StatusCode != 401 {
+		Value: sessionCookie(testSessionKey, strings.Repeat("0", 32), now, now.Add(time.Hour))})); resp.StatusCode != 401 {
 		t.Fatalf("неизвестная сессия: %d", resp.StatusCode)
 	}
 }
@@ -210,7 +210,7 @@ func TestHealthzDoesNotLeak(t *testing.T) {
 	// каталог снимков — файл
 	os.WriteFile(filepath.Join(dir, "backups"), []byte("x"), 0o600)
 	bk.Run(context.Background())
-	h, _ := newEnrollingHandler(st, bk, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
+	h, _ := newEnrollingHandler(st, bk, Config{noAuth: true, AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 	if body := string(healthz(t, srv)); body != "degraded\n" {

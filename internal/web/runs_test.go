@@ -204,7 +204,7 @@ func TestLaunchNeedsOwnerPassword(t *testing.T) {
 
 func TestLaunchWithoutTokenBoard(t *testing.T) {
 	e := newRunsEnv(t, 1)
-	h, err := NewHandler(e.st, service.New(e.st), nil, Config{AllowedHosts: []string{"*"}})
+	h, err := NewHandler(e.st, service.New(e.st), nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,7 +35,7 @@ func TestShortAdminPasswordRefusedOnNewBoard(t *testing.T) {
 }
 
 func TestUnbindIdentityClosesSessions(t *testing.T) {
-	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeRedirect{}}})
+	srv, st := providerServer(t, Config{noAuth: true, Providers: []IdentityProvider{fakeRedirect{}}})
 	bindIdentity(t, srv, st, "alice", "fake", "ext-alice")
 	resp, err := noRedirect().Get(srv.URL + "/login/fake/callback?sub=ext-alice")
 	store.Must(t, err)

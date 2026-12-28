@@ -16,7 +16,7 @@ type Identity struct {
 	Name     string
 }
 
-// Форма называет провайдера полем provider; без него — встроенный (пустой логин — общий токен). Ответ один на все отказы. Identity.Provider ставит доска, а не провайдер.
+// Форма называет провайдера полем provider; без него — встроенный. Ответ один на все отказы. Identity.Provider ставит доска, а не провайдер.
 type IdentityProvider interface {
 	Name() string
 	Authenticate(r *http.Request) (*Identity, error)
@@ -42,30 +42,6 @@ func (p builtinProvider) Authenticate(r *http.Request) (*Identity, error) {
 		return nil, errBadLogin
 	}
 	return &Identity{Provider: "builtin", Subject: u.Username, Name: u.Name}, nil
-}
-
-// входит владельцем, пока у него нет пароля
-type legacyProvider struct {
-	auth  *service.AuthService
-	token string
-	off   bool // SharedOff
-}
-
-func (legacyProvider) Name() string { return service.ProviderLegacy }
-
-func (p legacyProvider) Authenticate(r *http.Request) (*Identity, error) {
-	pw := r.PostFormValue("password")
-	if pw == "" {
-		pw = r.PostFormValue("token")
-	}
-	if strings.TrimSpace(r.PostFormValue("username")) != "" || pw == "" || p.off {
-		return nil, errBadLogin
-	}
-	u := p.auth.LegacyOwner(r.Context(), pw, func(s string) bool { return equalSecret(s, p.token) })
-	if u == nil {
-		return nil, errBadLogin
-	}
-	return &Identity{Provider: "legacy", Subject: u.Username, Name: u.Name}, nil
 }
 
 // не встроенные и без повторов
@@ -104,10 +80,7 @@ func openSet(providers []IdentityProvider) (map[string]bool, error) {
 // иначе встроенный
 func (c Config) provider(r *http.Request) IdentityProvider {
 	switch name := r.PostFormValue("provider"); name {
-	case "", service.ProviderBuiltin, service.ProviderLegacy:
-		if strings.TrimSpace(r.PostFormValue("username")) == "" {
-			return legacyProvider{c.auth, c.Token, c.sharedMode() == SharedOff}
-		}
+	case "", service.ProviderBuiltin:
 		return builtinProvider{c.auth}
 	default:
 		for _, p := range c.Providers {

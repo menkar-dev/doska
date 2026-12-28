@@ -41,9 +41,9 @@ func cardKey(ctx context.Context, svc *service.Service, ref string) (string, err
 	return t.Key, nil
 }
 
-// его уже называет токен
+// его уже называет личный токен; токену сессии имена берутся
 func ownName(r *http.Request) error {
-	if tokenUserOf(r) != nil {
+	if tokenUserOf(r) != nil && sessionOf(r) == nil {
 		return i18n.Forbidden("err.agents.personal_token")
 	}
 	return nil

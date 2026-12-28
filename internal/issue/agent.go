@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -104,89 +105,134 @@ func runLease(ctx context.Context, rt RunRepo, a *Agent, card string) (*Lease, e
 
 // Запись условна (TakeLease), поэтому двое одно имя не получат.
 func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card, name string) (*Lease, error) {
-	role, name, card = strings.ToLower(strings.TrimSpace(role)), strings.TrimSpace(name), strings.TrimSpace(card)
-	if !agentRoleRE.MatchString(role) {
-		return nil, i18n.Invalid("err.agents.role")
+	role, name, card, err := claimArgs(role, card, name)
+	if err != nil {
+		return nil, err
 	}
-	if len(card) > maxLeaseCard {
-		return nil, i18n.Invalid("err.agents.card")
-	}
+	session := AgentSessionOf(ctx)
 	var out *Lease
-	err := units.Write(ctx, func(u UserUnit) error {
+	err = units.Write(ctx, func(u UserUnit) error {
 		at := u.AgentTx()
 		minutes, err := at.LeaseMinutes(ctx)
 		if err != nil {
 			return err
 		}
-		pool, err := at.Pool(ctx, role)
-		if err != nil {
-			return err
-		}
-		if len(pool) == 0 {
-			return i18n.Conflict("err.agents.no_role", role)
-		}
-		stamp := now.UTC().Format(TimeLayout)
 		until := now.Add(time.Duration(minutes) * time.Minute).UTC().Format(TimeLayout)
-		var named *Agent
-		for _, a := range pool {
-			if a.Name == name {
-				named = a
-			}
-		}
-		if name != "" && named == nil {
-			return i18n.NotFound("err.agents.not_in_role", name, role)
-		}
-		if named != nil && card != "" {
-			l, err := runLease(ctx, u.RunTx(), named, card)
-			if err != nil || l != nil {
-				out = l
-				return err
-			}
-		}
-		order := pool
-		if named != nil {
-			order = []*Agent{named}
-		} else if card != "" {
-			order = nil
-			for _, a := range pool {
-				if strings.EqualFold(a.LeaseCard, card) {
-					order = append(order, a)
-				}
-			}
-			for _, a := range pool {
-				if !strings.EqualFold(a.LeaseCard, card) {
-					order = append(order, a)
-				}
-			}
-		}
-		for _, a := range order {
-			ok, err := at.TakeLease(ctx, a.ID, stamp, until, card)
+		if session != 0 {
+			// the name lives as long as the token
+			s, found, err := at.AgentSessionByID(ctx, session)
 			if err != nil {
 				return err
 			}
-			if ok {
-				out = &Lease{Name: a.Name, Role: role, Card: card, Until: until}
-				return nil
+			if !found {
+				return i18n.NotFound("err.nf.token", session)
 			}
+			until = s.ExpiresAt
 		}
-		// Имя могли занять после первого чтения.
-		if pool, err = at.Pool(ctx, role); err != nil {
+		_, lease, busy, err := claimName(ctx, u, now, role, card, name, until, session, session != 0)
+		if err != nil {
 			return err
 		}
-		var busy []string
-		for _, a := range pool {
-			if named != nil && a.ID != named.ID {
-				continue
-			}
-			c := a.LeaseCard
-			if c == "" {
-				c = "-"
-			}
-			busy = append(busy, fmt.Sprintf("%s (%s, %s)", a.Name, c, a.LeasedUntil))
+		if lease == nil {
+			return i18n.Conflict("err.agents.all_busy", role, strings.Join(busy, "; "))
 		}
-		return i18n.Conflict("err.agents.all_busy", role, strings.Join(busy, "; "))
+		out = lease
+		return nil
 	})
 	return out, err
+}
+
+// A nil lease with a nil error — every candidate is busy. noAdmin is set for whoever acts through the
+// issuing secret: an administrator agent is never handed to it.
+func claimName(ctx context.Context, u UserUnit, now time.Time, role, card, name, until string, session int64, noAdmin bool) (*Agent, *Lease, []string, error) {
+	at := u.AgentTx()
+	pool, err := at.Pool(ctx, role)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if noAdmin {
+		pool = slices.DeleteFunc(pool, func(a *Agent) bool { return a.Admin })
+	}
+	if len(pool) == 0 {
+		return nil, nil, nil, i18n.Conflict("err.agents.no_role", role)
+	}
+	stamp := now.UTC().Format(TimeLayout)
+	var named *Agent
+	for _, a := range pool {
+		if a.Name == name {
+			named = a
+		}
+	}
+	if name != "" && named == nil {
+		return nil, nil, nil, i18n.NotFound("err.agents.not_in_role", name, role)
+	}
+	if named != nil && session != 0 {
+		held, err := at.SessionAgents(ctx, session, stamp)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for _, a := range held {
+			if a.ID == named.ID {
+				return a, &Lease{Name: a.Name, Role: role, Card: a.LeaseCard, Until: a.LeasedUntil}, nil, nil
+			}
+		}
+	}
+	if named != nil && card != "" {
+		l, err := runLease(ctx, u.RunTx(), named, card)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if l != nil {
+			if session != 0 {
+				bound, err := at.BindLease(ctx, named.ID, session, stamp, until)
+				if err != nil || !bound {
+					return nil, nil, []string{fmt.Sprintf("%s (%s, %s)", named.Name, card, named.LeasedUntil)}, err
+				}
+			}
+			return named, l, nil, nil
+		}
+	}
+	order := pool
+	if named != nil {
+		order = []*Agent{named}
+	} else if card != "" {
+		order = nil
+		for _, a := range pool {
+			if strings.EqualFold(a.LeaseCard, card) {
+				order = append(order, a)
+			}
+		}
+		for _, a := range pool {
+			if !strings.EqualFold(a.LeaseCard, card) {
+				order = append(order, a)
+			}
+		}
+	}
+	for _, a := range order {
+		ok, err := at.TakeLease(ctx, a.ID, stamp, until, card, session)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if ok {
+			return a, &Lease{Name: a.Name, Role: role, Card: card, Until: until}, nil, nil
+		}
+	}
+	// Имя могли занять после первого чтения.
+	if pool, err = at.Pool(ctx, role); err != nil {
+		return nil, nil, nil, err
+	}
+	var busy []string
+	for _, a := range pool {
+		if named != nil && a.ID != named.ID || noAdmin && a.Admin {
+			continue
+		}
+		c := a.LeaseCard
+		if c == "" {
+			c = "-"
+		}
+		busy = append(busy, fmt.Sprintf("%s (%s, %s)", a.Name, c, a.LeasedUntil))
+	}
+	return nil, nil, busy, nil
 }
 
 // audit — освободил администратор: это настройка, а не работа агента.
