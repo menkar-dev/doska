@@ -36,7 +36,9 @@ func xferSource(t *testing.T, tweak ...string) string {
 		s.Close()
 		t.Fatal(err)
 	}
-	id := Mk(t, s, "задача", WithPoints(3), func(n *NewTask) { n.Assignee = "bot-kilo" })
+	id := Mk(t, s, "задача", WithPoints(3))
+	// by SQL: the link without an extra notification
+	MustExec(t, s.DB, `UPDATE tasks SET assignee = 'bot-kilo' WHERE assignee = ''`)
 	if _, err := s.Comment(ctx, id, "claude-a", "комментарий @claude-b"); err != nil {
 		s.Close()
 		t.Fatal(err)
