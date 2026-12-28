@@ -663,8 +663,7 @@ func loginData(r *http.Request, next, bad string) map[string]any {
 		"T": func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
 }
 
-// только свой путь: браузер выбрасывает \t и
-//  из URL, и «/\t/evil» стал бы «//evil»
+// только свой путь: браузер выбрасывает табы и переводы строк из URL, и «/<таб>/evil» стал бы «//evil»
 func safeNext(v string) string {
 	if len(v) == 0 || v[0] != '/' || (len(v) > 1 && (v[1] == '/' || v[1] == '\\')) {
 		return "/"
