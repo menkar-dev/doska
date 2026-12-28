@@ -4,7 +4,7 @@
 
 ## Settings
 
-Settings live in `.env` next to `compose.yaml`; `.env.example` lists them all. The ones you are likely to need:
+Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. The ones you are likely to need:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -14,13 +14,23 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` lists them all. T
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
-| `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy (without `HTTPS_ONLY`) |
 | `TASKBOARD_HEALTH_SECRET` | empty | secret for `/healthz`, only for external monitoring |
 | `DATABASE_URL` | empty | empty: SQLite; set: Postgres |
-| `BACKUP_KEEP` | `14` | how many daily snapshots to keep |
-| `ATTACH_MAX_MB` | `10` | size limit of one attachment |
+| `PG_BACKUP_KEEP` | `14` | Postgres only: how many daily dumps to keep |
 
 Apply changes with `docker compose up -d`.
+
+The board also reads the variables below. `compose.yaml` does not pass them from `.env`: add the ones you need to
+the `environment` of the `doska` service.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DOSKA_ADMIN_PASSWORD` | empty | sets the password of the `owner` account at start, if it has none |
+| `DOSKA_DEMO` | `on` | `off`: a new board gets no demo project |
+| `BACKUP_KEEP` | `14` | how many daily SQLite snapshots to keep |
+| `ATTACH_MAX_MB` | `10` | size limit of one attachment, 1–1024 |
+| `ATTACH_TOTAL_MB` | `2048` | size limit of all attachments, `0`: no limit |
+| `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy (without `HTTPS_ONLY`) |
 
 ## Access
 
