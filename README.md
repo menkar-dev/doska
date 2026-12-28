@@ -12,7 +12,7 @@ and everyone sees the same issues, sprints and history.
 
 ## Quick start
 
-You need Docker with Compose.
+You need Docker with Compose 2.20 or newer.
 
 ```bash
 git clone https://github.com/menkar-dev/doska.git && cd doska

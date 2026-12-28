@@ -12,7 +12,7 @@
 
 ## Быстрый старт
 
-Нужен Docker с Compose.
+Нужен Docker с Compose 2.20 или новее.
 
 ```bash
 git clone https://github.com/menkar-dev/doska.git && cd doska
