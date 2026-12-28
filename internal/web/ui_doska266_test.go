@@ -24,9 +24,7 @@ func TestBrowserAgentAdminDOSKA266(t *testing.T) {
 			}
 		}
 		u.open("/settings/users")
-		pick := func(v string) {
-			u.js(`(() => { const s = document.querySelector('`+sel+`'); s.focus(); s.value = "`+v+`"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`, nil)
-		}
+		pick := func(v string) { u.js(`(() => { const s = document.querySelector('`+sel+`'); s.focus(); s.value = "`+v+`"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`, nil) }
 
 		u.manualDialogs()
 		pick("admin")

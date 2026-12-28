@@ -139,9 +139,7 @@ func refreshScript() string {
   window.setInterval = (f, d, ...a) => si(f, d >= 10000 ? own : d, ...a); })();`, ms)
 }
 
-func (u *U) refreshEvery(ms int) {
-	u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil)
-}
+func (u *U) refreshEvery(ms int) { u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil) }
 
 // реальные 15 с: гонку тика с сохранениями проверяет TestBrowserEditTaskAllFieldsFastRefreshDOSKA252
 func (u *U) slowRefresh() { u.refreshEvery(15000) }
