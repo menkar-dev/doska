@@ -1,19 +1,14 @@
 #!/usr/bin/env bash
-# Проверка восстановления (DOSKA-128): берёт копию Postgres, разворачивает её в одноразовом
-# контейнере postgres:17.6 (рабочая база не затрагивается) и сверяет число строк каждой таблицы
-# со счётчиками, снятыми при самой копии (<копия>.counts, тот же снимок, что у pg_dump). Расхождение,
-# лишняя или недостающая таблица, ошибка pg_restore — код возврата не 0. Контейнер удаляется
-# при любом выходе. Нужен docker.
-#
-#   scripts/pg-restore-check.sh                       # последняя копия из тома <проект>_pgbackups
-#   scripts/pg-restore-check.sh taskboard-20261204-120000.dump   # конкретная копия из тома
-#   scripts/pg-restore-check.sh ./путь/к/копии.dump   # файл на хосте (счётчики — рядом, .counts)
-#   PG_BACKUP_VOLUME=другой_том PG_IMAGE=postgres:17.6 scripts/pg-restore-check.sh
+# Разворачивает копию в одноразовом контейнере (рабочая база не затрагивается) и сверяет строки с .counts.
+#   pg-restore-check.sh                  # последняя копия из тома <проект>_pgbackups
+#   pg-restore-check.sh <имя.dump>       # копия из тома
+#   pg-restore-check.sh ./путь/к.dump    # файл на хосте, .counts рядом
+# PG_BACKUP_VOLUME, PG_IMAGE подменяют.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PG_IMAGE=${PG_IMAGE:-postgres:17.6}
-# Проект compose закреплён в compose.yaml (name: doska) — у рабочего стека том doska_pgbackups.
+# проект закреплён в compose.yaml (name: doska)
 VOL=${PG_BACKUP_VOLUME:-${COMPOSE_PROJECT_NAME:-doska}_pgbackups}
 ARG=${1:-latest}
 NAME="doska-pgrestore-$$-$RANDOM"
@@ -35,7 +30,7 @@ else
 	SRC_HOST=""
 fi
 
-# Тот же образ и параметры initdb, что у рабочей базы: проверяем восстановление в похожий сервер.
+# тот же образ и initdb, что у рабочей базы
 docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD \
 	-e POSTGRES_INITDB_ARGS='--encoding=UTF8 --locale-provider=icu --icu-locale=und' \
 	"${mount[@]}" "$PG_IMAGE" >/dev/null
@@ -53,7 +48,7 @@ if [ -n "$SRC_HOST" ]; then
 	DUMP=/tmp/check.dump
 else
 	if [ "$ARG" = latest ]; then
-		# Имена taskboard-... и predeploy-...: «последняя» — по метке времени в имени, а не по префиксу.
+		# «последняя» — по метке времени в имени, а не по префиксу
 		DUMP=$(docker exec "$NAME" sh -c 'for f in /backups/*.dump; do [ -e "$f" ] && echo "$(basename "$f" .dump | sed "s/^[a-z]*-//") $f"; done | sort | tail -1 | cut -d" " -f2')
 	else
 		DUMP=/backups/$(basename "$ARG")
@@ -62,8 +57,7 @@ else
 fi
 echo "копия: $DUMP"
 
-# Роли нужны заранее: в копии есть права для taskboard_app и ALTER DEFAULT PRIVILEGES владельца. Владельцем объектов
-# остаётся postgres (--no-owner).
+# Роли нужны заранее: в копии есть права для taskboard_app. Владельцем объектов остаётся postgres (--no-owner).
 docker exec "$NAME" bash -c "
 set -euo pipefail
 psql -X -q -v ON_ERROR_STOP=1 -U postgres -c 'CREATE ROLE taskboard_app NOLOGIN' -c 'CREATE ROLE taskboard_owner NOLOGIN' -c 'CREATE DATABASE chk'

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Собирает образ из чистого HEAD и публикует его в Docker Hub: grinevr/doska:<версия>-<коммит> и :latest.
-#   scripts/publish.sh            — собрать и запушить
-#   PUBLISH_LATEST=0 scripts/publish.sh — без перевода latest
-# Нужен docker login в Docker Hub под grinevr. Образ публичный (решение владельца 05.12).
+# Собирает образ из чистого HEAD в grinevr/doska:<версия>-<коммит> и :latest (образ публичный).
+#   PUBLISH_LATEST=0 scripts/publish.sh — без latest
+# Нужен docker login под grinevr.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

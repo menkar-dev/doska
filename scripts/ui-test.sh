@@ -1,17 +1,8 @@
 #!/usr/bin/env bash
-# UI-регрессия доски (DOSKA-42): go test -tags ui в headless Chrome.
-# Сервер поднимается в процессе теста на случайном порту со свежей базой во
-# временном каталоге и одноразовым токеном — рабочий экземпляр (:8095), его
-# том и .env не трогаются. Один Chrome на весь прогон, после — закрывается.
-#
-#   scripts/ui-test.sh                       # весь набор (~1 мин)
+# go test -tags ui в headless Chrome; сервер и база свои, рабочий экземпляр не трогается.
 #   scripts/ui-test.sh -run BOARD35          # один тест: по ключу карточки
 #   scripts/ui-test.sh -run 'TestBrowserHotkeys$' -v
-#
-# Аргументы уходят в go test как есть. Нет браузера — провал, а не пропуск
-# (UI_REQUIRE_CHROME=1): пропущенный целиком набор не должен сойти за
-# зелёный. Остальное окружение — в шапке internal/web/ui_harness_test.go (CHROME,
-# UI_REFRESH_MS, UI_TIMEOUT, UI_ARTIFACTS).
+# Нет браузера — провал, а не пропуск (UI_REQUIRE_CHROME=1). Окружение — в internal/web/ui_harness_test.go.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export UI_REQUIRE_CHROME="${UI_REQUIRE_CHROME:-1}"
