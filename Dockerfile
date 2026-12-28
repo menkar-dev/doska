@@ -1,4 +1,4 @@
-# Статический бинарь в distroless, как menkar-web: в рантайме ни libc, ни shell.
+# Статический бинарь в distroless: в рантайме ни libc, ни shell.
 # Версия Go — здесь и в go.mod (toolchain); как обновлять — docs/setup.ru.md, «Обновление Go и образов».
 FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
@@ -14,7 +14,7 @@ FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c
 COPY --from=build /doska /doska
 # Каталог базы принадлежит nonroot: новый именованный том берёт владельца отсюда.
 COPY --from=build --chown=65532:65532 /data /data
-# Время в журнале и в именах снимков — местное владельца; compose может переопределить.
+# Зона времени в журнале и в именах снимков; compose может переопределить.
 ENV TZ=Asia/Almaty
 USER nonroot:nonroot
 EXPOSE 8080
