@@ -378,6 +378,9 @@ func (t failingImport) AddImportedTags(ctx context.Context, v []issue.ImportTag)
 func (t failingImport) AppendImported(ctx context.Context, a string, v []issue.ImportEvent) error {
 	return t.f.step(t.ImportTx.AppendImported(ctx, a, v))
 }
+func (t failingImport) AppendImportedQuiet(ctx context.Context, a string, v []issue.ImportEvent) error {
+	return t.f.step(t.ImportTx.AppendImportedQuiet(ctx, a, v))
+}
 func (t failingImport) AppendImportedComments(ctx context.Context, a string, v []issue.ImportEntry) error {
 	return t.f.step(t.ImportTx.AppendImportedComments(ctx, a, v))
 }

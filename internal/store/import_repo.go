@@ -156,6 +156,18 @@ func (t importTx) AppendImported(ctx context.Context, author string, events []is
 	return t.s.entryTx(t.tx).AppendImported(ctx, author, events)
 }
 
+func (t importTx) AppendImportedQuiet(ctx context.Context, author string, events []issue.ImportEvent) error {
+	ids, err := t.s.entryTx(t.tx).AppendReturning(ctx, author, events)
+	if err != nil {
+		return err
+	}
+	return t.s.notificationTx(t.tx).DropEntries(ctx, ids)
+}
+
+func (t importTx) TaskLabel(ctx context.Context, id int64) string {
+	return t.tasks().TaskLabel(ctx, id)
+}
+
 func (t importTx) AppendImportedComments(ctx context.Context, author string, comments []issue.ImportEntry) error {
 	return t.s.entryTx(t.tx).AppendImportedComments(ctx, author, comments)
 }

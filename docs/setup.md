@@ -168,8 +168,10 @@ at all.
   date. A comment in another form is kept whole and listed; one over 64 KB is cut and listed.
 - **Links** come from the `Inward issue link (Type)` and `Outward issue link (Type)` columns. Blocks, duplicates and
   relates to are restored; other types become "relates to" or are skipped, as you choose. A link named on both issues
-  is created once. A blocking cycle, mutual duplicates, or an issue that is neither in the file nor imported into this
+  is created once. A link that an issue of an earlier import gains is listed with both keys and written to its history. A blocking cycle, mutual duplicates, or an issue that is neither in the file nor imported into this
   project before is listed.
+- **Keys in text.** `PROJ-12` in descriptions and comments is rewritten to the key the issue gets on the board. A key
+  that would open somebody else's issue is left as plain text. Code blocks and addresses are not touched.
 - **Versions.** An issue has one version: the last `Fix Version/s` is taken, the others are listed. It is matched by
   name in the project; a missing one is created as unreleased; if the matching one is released, the issue gets none.
   Up to 200 new versions per file.

@@ -76,6 +76,7 @@ const (
 	ImpLinkSelf       = "link_self"
 	ImpLinkMutual     = "link_mutual_dup"
 	ImpLinkSkipped    = "link_skipped"
+	ImpLinkEarlier    = "link_earlier"
 	ImpVersionExtra   = "version_extra"
 	ImpVersionDone    = "version_released"
 	ImpVersionBad     = "version_bad"
@@ -565,10 +566,6 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 			}
 			title = strings.TrimSpace(string([]rune(title)[:MaxTitle]))
 		}
-		if len(desc) > MaxText {
-			note(ImpDescCut, "")
-			desc = clip(desc, MaxText)
-		}
 		out.Title, out.Desc, out.Reporter = title, desc, clip(it.Reporter, 200)
 
 		key, ok := spec.Statuses[it.Status]
@@ -665,6 +662,7 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 	numberIssues(p, f, b, spec)
 	placeParents(p, f, b)
 	planLinks(p, f, b, spec)
+	finishTexts(p, f)
 	return p, nil
 }
 
@@ -703,6 +701,50 @@ func setVersion(out *ImportIssue, it *intake.Item, have map[string]ImportVersion
 		added[name] = true
 	}
 	out.Version, out.VersionID = name, v.ID
+}
+
+// finishTexts переводит ключи в текстах на те, что задачи получат на доске, и режет по пределу поля. Ключ, которого
+// импорт не знает, а доска открыла бы как чужую задачу, разрывается.
+func finishTexts(p *ImportPlan, f ImportFacts) {
+	actual := map[string]string{}
+	key := func(seq int64) string { return f.Target.Prefix + "-" + strconv.FormatInt(seq, 10) }
+	for _, r := range f.Imported {
+		if r.Key != "" && r.Project == f.Target.Key {
+			actual[r.Key] = key(r.Seq)
+		}
+	}
+	for i := range p.Issues {
+		if it := &p.Issues[i]; !it.Skip && !it.Failed && it.OrigKey != "" {
+			actual[it.OrigKey] = key(it.Seq)
+		}
+	}
+	rewrite := func(k string) string {
+		if v, ok := actual[k]; ok {
+			return v
+		}
+		if prefix, _, _ := strings.Cut(k, "-"); prefix == f.Target.Prefix || f.Taken[prefix] {
+			return intake.JoinKey(k)
+		}
+		return k
+	}
+	for i := range p.Issues {
+		it := &p.Issues[i]
+		if it.Skip || it.Failed {
+			continue
+		}
+		cut := func(text, kind string) string {
+			text = intake.RewriteKeys(text, rewrite)
+			if len(text) > MaxText {
+				p.Notes = append(p.Notes, ImportNote{kind, it.Row, it.OrigKey, ""})
+				text = clip(text, MaxText)
+			}
+			return text
+		}
+		it.Desc = cut(it.Desc, ImpDescCut)
+		for j := range it.Comments {
+			it.Comments[j].Text = cut(it.Comments[j].Text, ImpCommentCut)
+		}
+	}
 }
 
 // dates переносит даты так, чтобы отчёты не ломались: будущее — момент импорта, решение не раньше создания,

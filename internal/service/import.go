@@ -100,6 +100,11 @@ func parseImport(data []byte, o ImportOptionsDTO) (*parsedImport, error) {
 	default:
 		return nil, i18n.Invalid("err.import.text_format")
 	}
+	for _, v := range o.LinkTypes {
+		if v != issue.LinkSkip && v != "relates_to" {
+			return nil, i18n.Invalid("err.import.form")
+		}
+	}
 	p.batch = intake.Convert(t, p.mapping, p.format, loc, p.text)
 	return p, nil
 }

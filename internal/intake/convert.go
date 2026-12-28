@@ -40,8 +40,8 @@ func DateValues(t *Table, mapping []string) []string {
 		case FComment:
 			for row := range t.Rows {
 				// Только похожее на дату: один не подошедший под форму комментарий не должен сбивать выбор формата.
-				if d, _, ok := strings.Cut(t.Cell(row, col), ";"); ok && readable(d) {
-					out = append(out, d)
+				if p := strings.SplitN(t.Cell(row, col), ";", 3); len(p) == 3 && readable(p[0]) {
+					out = append(out, p[0])
 				}
 			}
 		}

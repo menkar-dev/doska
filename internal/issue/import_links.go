@@ -4,6 +4,7 @@ package issue
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -152,6 +153,7 @@ func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 			p.Links = append(p.Links, ImportEdge{kind, src, dst})
 		}
 	}
+	defer noteEarlier(p, f)
 	if len(blocks) == 0 {
 		return
 	}
@@ -179,6 +181,30 @@ func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 		}
 		adj[s] = append(adj[s], d)
 		p.Links = append(p.Links, x.edge)
+	}
+}
+
+// noteEarlier называет обоими ключами связи, которые получают задачи прежних импортов.
+func noteEarlier(p *ImportPlan, f ImportFacts) {
+	seq := map[int64]int64{}
+	for _, r := range f.Imported {
+		seq[r.Task] = r.Seq
+	}
+	key := func(e ImportEnd) string {
+		n := seq[e.Task]
+		if e.Row >= 0 {
+			n = p.Issues[e.Row].Seq
+		}
+		return f.Target.Prefix + "-" + strconv.FormatInt(n, 10)
+	}
+	words := map[string]string{LinkBlocks: "blocks", linkDuplicates: "duplicates", linkRelates: "relates to"}
+	for _, e := range p.Links {
+		row := max(e.Src.Row, e.Dst.Row)
+		if min(e.Src.Row, e.Dst.Row) >= 0 {
+			continue
+		}
+		p.Notes = append(p.Notes, ImportNote{ImpLinkEarlier, p.Issues[row].Row, p.Issues[row].OrigKey,
+			key(e.Src) + " " + words[e.Kind] + " " + key(e.Dst)})
 	}
 }
 
@@ -304,10 +330,6 @@ func comments(out *ImportIssue, it *intake.Item, source, now string, note func(k
 			note(ImpCommentWhole, "")
 		}
 		text := strings.TrimSpace(head + "\n" + c.Text)
-		if len(text) > MaxText {
-			note(ImpCommentCut, "")
-			text = clip(text, MaxText)
-		}
 		out.Comments = append(out.Comments, ImportComment{Text: text, At: at})
 	}
 }

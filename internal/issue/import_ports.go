@@ -109,6 +109,9 @@ type ImportTx interface {
 	RememberKeys(ctx context.Context, keys []KeyAlias) error
 	RecordImports(ctx context.Context, rows []ImportRecord) error
 	InsertImportedLinks(ctx context.Context, links []ImportLink) error
+	// AppendImportedQuiet пишет события в журналы задач, никого не уведомляя.
+	AppendImportedQuiet(ctx context.Context, author string, events []ImportEvent) error
+	TaskLabel(ctx context.Context, id int64) string
 	// AppendImportedComments пишет комментарии по порядку строк.
 	AppendImportedComments(ctx context.Context, author string, comments []ImportEntry) error
 	SetNextNumber(ctx context.Context, project string, n int64) error

@@ -177,8 +177,18 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 		}
 		return e.Task
 	}
+	// Задачи прежних импортов получают связь с записью в журнале.
+	var gained []ImportEvent
 	for _, e := range p.Links {
 		l := ImportLink{e.Kind, id(e.Src), id(e.Dst)}
+		if e.Src.Row < 0 || e.Dst.Row < 0 {
+			onSrc, onDst := linkPhrases(ctx, tx, l.Kind, l.Src, l.Dst)
+			if e.Src.Row < 0 {
+				gained = append(gained, ImportEvent{l.Src, Ev("ev.link_added", onSrc)})
+			} else {
+				gained = append(gained, ImportEvent{l.Dst, Ev("ev.link_added", onDst)})
+			}
+		}
 		if l.Kind == linkRelates && l.Src > l.Dst {
 			l.Src, l.Dst = l.Dst, l.Src
 		}
@@ -209,6 +219,9 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 		return err
 	}
 	if err := tx.InsertImportedLinks(ctx, links); err != nil {
+		return err
+	}
+	if err := tx.AppendImportedQuiet(ctx, author, gained); err != nil {
 		return err
 	}
 	if err := tx.SetNextNumber(ctx, key, p.NextNumber); err != nil {

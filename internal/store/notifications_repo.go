@@ -197,6 +197,16 @@ func (t notificationTx) RemoveImportWatchers(ctx context.Context, tasks []int64)
 	return nil
 }
 
+// DropEntries убирает уведомления, набранные записями журнала.
+func (t notificationTx) DropEntries(ctx context.Context, entries []int64) error {
+	for part := range slices.Chunk(entries, batchRows) {
+		if _, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id IN (`+marks(len(part))+`)`, int64Args(nil, part)...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (t notificationTx) Prune(ctx context.Context, readDays, unreadDays int, owner string) (int, error) {
 	res, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE (read_at IS NOT NULL AND read_at < ?)
 		OR (read_at IS NULL AND who <> ? AND at < ?)`,

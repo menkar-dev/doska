@@ -2,6 +2,7 @@ package service
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"fmt"
 	"strings"
@@ -313,4 +314,109 @@ func TestImportLinkDirectionAndExistingCycle(t *testing.T) {
 	if r.Links != 1 || notesOf(r.Notes)[issue.ImpLinkCycle] != 1 || count(t, s, "SELECT COUNT(*) FROM task_links") != 2 {
 		t.Errorf("%+v %v", r.ImportCountsDTO, notesOf(r.Notes))
 	}
+}
+
+// Связь, которую получает задача прежнего импорта: названа обоими ключами, записана в её журнал, никого не будит.
+func TestImportLinkToEarlierIsListedAndJournaled(t *testing.T) {
+	s, svc, ctx := importBoard(t)
+	runImport(t, svc, ctx, contentFile(contentRow{title: "A", key: "EE-1"}), newTarget("early"))
+	a := taskByKey(t, s, svc, ctx, "EE-1")
+	_, err := s.DB.Exec(`UPDATE tasks SET assignee = 'watcher.one' WHERE id = ?`, a.id)
+	store.Must(t, err)
+	before := count(t, s, fmt.Sprintf("SELECT COUNT(*) FROM entries WHERE task_id = %d", a.id))
+	for name, rows := range map[string]contentRow{
+		"названа на новой":   {title: "B", key: "EE-2", blocks1: "EE-1"},
+		"названа на прежней": {title: "C", key: "EE-3"},
+	} {
+		list := []contentRow{rows}
+		if rows.key == "EE-3" {
+			list = append(list, contentRow{title: "A", key: "EE-1", blocks1: "EE-3"})
+		}
+		p, r := runImport(t, svc, ctx, contentFile(list...), intoExisting("early"))
+		for _, res := range [][]ImportNoteDTO{p.Notes, r.Notes} {
+			if notesOf(res)[issue.ImpLinkEarlier] != 1 {
+				t.Errorf("%s: %v", name, notesOf(res))
+			}
+		}
+		want := rows.key + " blocks EE-1"
+		if rows.key == "EE-3" {
+			want = "EE-1 blocks EE-3"
+		}
+		if !strings.Contains(r.List, want) || !strings.Contains(p.List, want) {
+			t.Errorf("%s: в списке нет %q: %s", name, want, r.List)
+		}
+	}
+	rows, err := s.DB.Query(`SELECT text FROM entries WHERE task_id = ? AND kind = 'event' ORDER BY id`, a.id)
+	store.Must(t, err)
+	defer rows.Close()
+	var events []string
+	for rows.Next() {
+		var x string
+		store.Must(t, rows.Scan(&x))
+		events = append(events, x)
+	}
+	rows.Close()
+	all := strings.Join(events, "\n")
+	if len(events) != before+2 || !strings.Contains(all, "Link added: blocked by EE-2") || !strings.Contains(all, "Link added: blocks EE-3") {
+		t.Errorf("журнал прежней: %q", events)
+	}
+	if n := count(t, s, "SELECT COUNT(*) FROM notifications"); n != 0 {
+		t.Errorf("уведомлений %d", n)
+	}
+}
+
+// Ключи в тексте ведут на задачи с их нынешними ключами; чужую задачу ключ не открывает.
+func TestImportKeysInText(t *testing.T) {
+	text := "see KK-1, KK-2, KK-9 and `KK-1` https://example.org/browse/KK-1\n{code}KK-1{code}"
+	file := contentFile(
+		contentRow{title: "one", key: "KK-1", desc: text, comments: []string{"02/Jan/26 10:00;ann;after KK-2 and KK-9"}},
+		contentRow{title: "two", key: "KK-2"},
+	)
+	check := func(name string, s *store.Store, svc *Service, ctx context.Context, key, desc, comment string) {
+		t.Helper()
+		got := taskByKey(t, s, svc, ctx, key)
+		if got.desc != desc {
+			t.Errorf("%s: %q, нужно %q", name, got.desc, desc)
+		}
+		if c := comments(t, s, got.id); len(c) != 1 || !strings.HasSuffix(c[0], "\n"+comment) {
+			t.Errorf("%s: %q", name, c)
+		}
+	}
+	const tail = " and `KK-1` https://example.org/browse/KK-1\n```\nKK-1\n```"
+
+	// Номера сохранены — текст не меняется; неизвестный ключ своего префикса разорван.
+	s, svc, ctx := importBoard(t)
+	runImport(t, svc, ctx, file, newTarget("same"))
+	check("номера сохранены", s, svc, ctx, "KK-1", "see KK-1, KK-2, KK-\u20609"+tail, "after KK-2 and KK-\u20609")
+
+	// Префикс занят другим проектом.
+	s, svc, ctx = importBoard(t)
+	name := "Other"
+	_, err := svc.Projects().Create(ctx, ProjectInputDTO{Key: "other", Name: &name, Prefix: &[]string{"KK"}[0]})
+	store.Must(t, err)
+	o := newTarget("taken")
+	o.Target.Prefix = "NEW"
+	runImport(t, svc, ctx, file, o)
+	check("префикс занят", s, svc, ctx, "NEW-1", "see NEW-1, NEW-2, KK-\u20609"+tail, "after NEW-2 and KK-\u20609")
+
+	// Номера не сохраняются.
+	s, svc, ctx = importBoard(t)
+	name = "Plain"
+	_, err = svc.Projects().Create(ctx, ProjectInputDTO{Key: "plain", Name: &name, Prefix: &[]string{"PL"}[0]})
+	store.Must(t, err)
+	_, err = svc.Tasks().Create(ctx, TaskCreateDTO{Project: "plain", Title: "native"})
+	store.Must(t, err)
+	runImport(t, svc, ctx, file, intoExisting("plain"))
+	check("номера не сохраняются", s, svc, ctx, "PL-2", "see PL-2, PL-3, KK-9"+tail, "after PL-3 and KK-9")
+
+	// Одна строка перенумерована: её номер занят.
+	s, svc, ctx = importBoard(t)
+	runImport(t, svc, ctx, contentFile(contentRow{title: "zero", key: "KK-5"}), newTarget("renum"))
+	_, err = svc.Tasks().Create(ctx, TaskCreateDTO{Project: "renum", Title: "native"}) // KK-6
+	store.Must(t, err)
+	runImport(t, svc, ctx, contentFile(
+		contentRow{title: "one", key: "KK-7", desc: "KK-6 KK-5 KK-7", comments: []string{"02/Jan/26 10:00;ann;KK-6"}},
+		contentRow{title: "taken", key: "KK-6"},
+	), intoExisting("renum"))
+	check("перенумерована", s, svc, ctx, "KK-7", "KK-8 KK-5 KK-7", "KK-8")
 }

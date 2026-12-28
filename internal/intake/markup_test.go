@@ -25,6 +25,12 @@ func TestFromJira(t *testing.T) {
 		{"{quote}open", "{quote}open"},
 		{"{panel:title=x}\n??cite?? +u+ -s-", "{panel:title=x}\n??cite?? +u+ -s-"},
 		{"```\nnot a fence", "\u2060```\nnot a fence"},
+		{"{color:blue}https://example.org{color}", "https://example.org"},
+		{"*https://example.org*", "**[https://example.org](https://example.org)**"},
+		{"*see https://example.org*", "**see [https://example.org](https://example.org)**"},
+		{"_https://example.org_ +https://example.org/y+", "https://example.org +https://example.org/y+"},
+		{"https://example.org/a*b_c/{id}+d?x=1_ end", "https://example.org/a*b_c/{id}+d?x=1_ end"},
+		{"__init__ and a**b**", "__init__ and a**b**"},
 		{"||Name||Note||\n|a|[b|https://example.org]|\n|longer name|{{x|y}}|",
 			"```\n| Name        | Note |\n|-------------|-------------------------|\n| a           | b (https://example.org) |\n| longer name | x|y |\n```"},
 	} {
@@ -50,12 +56,40 @@ func TestNeutralize(t *testing.T) {
 	}
 }
 
+func TestRewriteKeys(t *testing.T) {
+	to := func(k string) string {
+		if k == "ABC-1" {
+			return "XYZ-7"
+		}
+		return JoinKey(k)
+	}
+	for _, c := range [][2]string{
+		{"see ABC-1, (ABC-1) and DEF-2.", "see XYZ-7, (XYZ-7) and DEF-\u20602."},
+		{"`ABC-1` [ABC-1](https://example.org/ABC-1) https://example.org/browse/ABC-1", "`ABC-1` [ABC-1](https://example.org/ABC-1) https://example.org/browse/ABC-1"},
+		{"```\nABC-1\n```\nABC-1", "```\nABC-1\n```\nXYZ-7"},
+		{"xABC-1 ABC-1x ABC-1-2 v1.ABC-1 A-1 [ABC-1] ABC-", "xABC-1 ABC-1x ABC-1-2 v1.ABC-1 A-1 [XYZ-7] ABC-"},
+	} {
+		if got := RewriteKeys(c[0], to); got != c[1] {
+			t.Errorf("%q: %q, нужно %q", c[0], got, c[1])
+		}
+	}
+}
+
 // Враждебный текст не должен стоить квадрата: мегабайт каждого вида — за секунды.
 func TestMarkupLinear(t *testing.T) {
-	for _, s := range []string{"[", "]", "[[a|", "{{", "{code", "{code}", "{quote}", "{noformat:", "*", "_a", "*a ", "`", "#1 ", "\\", "|", "||a", "{color:", "h", "http://", "|x|\n", "# ", "> "} {
+	for _, s := range []string{"[", "]", "[[a|", "{{", "{code", "{code}", "{quote}", "{noformat:", "*", "_a", "*a ", "`", "#1 ", "\\", "|", "||a", "{color:", "h", "http://", "|x|\n", "# ", "> ", "[ABC-1](", "AB-1 ", "ABCDEFGH", "[a](http://x "} {
 		text := strings.Repeat(s, MaxCell/len(s))
+		if s == "{{" {
+			// Далёкий «}}» и обратная кавычка внутри: каждое «{{» не должно искать их заново.
+			sub := text + "`}}"
+			start := time.Now()
+			FromJira(sub)
+			if d := time.Since(start); d > 3*time.Second {
+				t.Errorf("«{{…`}}»: %v", d)
+			}
+		}
 		start := time.Now()
-		Neutralize(FromJira(text))
+		RewriteKeys(Neutralize(FromJira(text)), JoinKey)
 		if d := time.Since(start); d > 3*time.Second {
 			t.Errorf("%q: %v", s, d)
 		}

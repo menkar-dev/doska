@@ -220,6 +220,19 @@ func (t entryTx) AppendImported(ctx context.Context, author string, events []iss
 	return nil
 }
 
+// AppendReturning — события журнала поштучно; отдаёт номера записей.
+func (t entryTx) AppendReturning(ctx context.Context, author string, events []issue.ImportEvent) ([]int64, error) {
+	ids := make([]int64, 0, len(events))
+	for _, x := range events {
+		id, err := t.AppendEvent(ctx, x.Task, author, x.Event)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
 // AppendImportedComments — комментарии с временем из источника, пачками в порядке строк.
 func (t entryTx) AppendImportedComments(ctx context.Context, author string, comments []issue.ImportEntry) error {
 	for part := range slices.Chunk(comments, batchRows) {

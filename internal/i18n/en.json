@@ -2522,6 +2522,7 @@
   "import.note.link_cycle": "Link not restored: it would make a blocking cycle",
   "import.note.link_self": "Link not restored: the issue links to itself",
   "import.note.link_mutual_dup": "Link not restored: the two issues would duplicate each other",
+  "import.note.link_earlier": "Link added to an issue imported earlier",
   "import.note.link_skipped": "Link skipped by your choice",
   "import.note.version_extra": "Other versions not kept: an issue has one, the last is taken",
   "import.note.version_released": "No version: the matching one is already released",

@@ -267,8 +267,8 @@ func inlineJira(s string, plain bool) string {
 		pieces = append(pieces, p)
 		last = at + n
 	}
-	nextOpen, nextClose := -1, -1
-	noMono := false
+	nextOpen, nextClose, nextTick, nextMono := -1, -1, -1, -1
+	opened := map[byte]bool{} // был открывающий знак без пары
 	next := func(pos *int, from int, c byte) int {
 		if *pos < from {
 			if j := strings.IndexByte(s[from:], c); j >= 0 {
@@ -284,22 +284,26 @@ func inlineJira(s string, plain bool) string {
 		case c == '\\' && i+1 < len(s) && strings.IndexByte("*_{}[]|-#!+^~?", s[i+1]) >= 0:
 			emit(i, piece{s: s[i+1 : i+2]}, 2)
 			i++
-		case c == '{' && strings.HasPrefix(s[i:], "{{") && !noMono:
-			j := strings.Index(s[i+2:], "}}")
-			if j < 0 {
-				noMono = true
+		case c == '{' && strings.HasPrefix(s[i:], "{{"):
+			// Позиции «}}» и «`» запоминаются: иначе каждое «{{» искало бы их заново.
+			if nextMono < i+2 {
+				if j := strings.Index(s[i+2:], "}}"); j >= 0 {
+					nextMono = i + 2 + j
+				} else {
+					nextMono = len(s)
+				}
+			}
+			j := nextMono - i - 2
+			if nextMono == len(s) || j == 0 || next(&nextTick, i+2, '`') < nextMono {
 				continue
 			}
-			inner := s[i+2 : i+2+j]
-			if inner == "" || strings.Contains(inner, "`") {
-				continue
-			}
+			inner := s[i+2 : nextMono]
 			if !plain {
 				inner = "`" + inner + "`"
 			}
 			emit(i, piece{s: inner}, j+4)
 			i += j + 3
-		case c == '{' && (strings.HasPrefix(s[i:], "{color}") || strings.HasPrefix(s[i:], "{color:")):
+		case c == '{' && colorTag(s[i:]):
 			head := s[i:min(len(s), i+40)]
 			j := strings.IndexByte(head, '}')
 			if j < 0 {
@@ -319,16 +323,36 @@ func inlineJira(s string, plain bool) string {
 		case c == 'h' && (strings.HasPrefix(s[i:], "http://") || strings.HasPrefix(s[i:], "https://")):
 			// Адрес копируется целиком: «_» и «*» в нём не разметка.
 			j := i
-			for j < len(s) && s[j] != ' ' && s[j] != '\t' && s[j] != ']' && s[j] != '|' {
+			for j < len(s) && s[j] != ' ' && s[j] != '\t' && s[j] != ']' && s[j] != '|' && !colorTag(s[j:]) {
 				j++
 			}
-			i = j - 1
+			before := byte(0)
+			if i > 0 {
+				before = s[i-1]
+			}
+			end := j
+			// Знаки разметки в конце — не часть адреса, если перед ним или раньше в строке они открыты.
+			for end > i && strings.IndexByte("*_+-~^?", s[end-1]) >= 0 && (before == s[end-1] || opened[s[end-1]]) {
+				end--
+			}
+			// Голый адрес внутри жирного доска ссылкой не сделает: ему нужна явная ссылка.
+			if u := s[i:end]; !plain && isWeb(u) && (before == '*' && opened['*'] || strings.HasPrefix(s[end:], "*")) {
+				emit(i, piece{s: "[" + u + "](" + strings.ReplaceAll(u, ")", "%29") + ")"}, end-i)
+			}
+			i = end - 1
 		case c == '*' || c == '_':
 			prev, _ := utf8.DecodeLastRuneInString(s[:i])
 			after, _ := utf8.DecodeRuneInString(s[i+1:])
 			p := piece{s: s[i : i+1], mark: c}
-			p.canOpen = (i == 0 || !isWord(prev)) && i+1 < len(s) && !unicode.IsSpace(after) && after != rune(c)
-			p.canClose = i > 0 && !unicode.IsSpace(prev) && prev != rune(c) && (i+1 == len(s) || !isWord(after))
+			// Сдвоенный знак («__init__») — не разметка.
+			single := prev != rune(c) && after != rune(c)
+			p.canOpen = single && (i == 0 || !isWord(prev)) && i+1 < len(s) && !unicode.IsSpace(after)
+			p.canClose = single && i > 0 && !unicode.IsSpace(prev) && (i+1 == len(s) || !isWord(after))
+			if p.canClose {
+				opened[c] = false
+			} else if p.canOpen {
+				opened[c] = true
+			}
 			emit(i, p, 1)
 		}
 	}
@@ -358,6 +382,10 @@ func inlineJira(s string, plain bool) string {
 		}
 	}
 	return b.String()
+}
+
+func colorTag(s string) bool {
+	return strings.HasPrefix(s, "{color}") || strings.HasPrefix(s, "{color:")
 }
 
 func isWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
@@ -451,4 +479,104 @@ func neutralizeLine(b *strings.Builder, line string) {
 		last = i + 1
 	}
 	b.WriteString(line[last:])
+}
+
+// RewriteKeys заменяет в markdown вне кода, ссылок и адресов ключи «ABC-12» на то, что вернёт fn. Ключом считается
+// то же, что доска сделала бы ссылкой.
+func RewriteKeys(s string, fn func(key string) string) string {
+	if !strings.Contains(s, "-") {
+		return s
+	}
+	var b strings.Builder
+	fence := false
+	for i, line := range strings.Split(s, "\n") {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			fence = !fence
+			b.WriteString(line)
+			continue
+		}
+		if fence {
+			b.WriteString(line)
+			continue
+		}
+		rewriteLine(&b, line, fn)
+	}
+	return b.String()
+}
+
+// JoinKey разрывает ключ, чтобы доска не сделала из него ссылку.
+func JoinKey(key string) string { return strings.Replace(key, "-", "-"+joiner, 1) }
+
+func rewriteLine(b *strings.Builder, line string, fn func(string) string) {
+	last := 0
+	noCode, nextClose := false, -1
+	upper := func(c byte) bool { return c >= 'A' && c <= 'Z' }
+	digit := func(c byte) bool { return c >= '0' && c <= '9' }
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch {
+		case c == '`' && !noCode:
+			j := strings.IndexByte(line[i+1:], '`')
+			if j < 0 {
+				noCode = true
+			} else if j > 0 {
+				i += j + 1
+			}
+		case c == '[':
+			// Ссылка «[подпись](адрес)» целиком.
+			if nextClose < i {
+				if j := strings.Index(line[i:], "]("); j >= 0 {
+					nextClose = i + j
+				} else {
+					nextClose = len(line)
+				}
+			}
+			if nextClose < len(line) && webPrefix(line[nextClose+2:]) && strings.IndexByte(line[i+1:nextClose], ']') < 0 {
+				end := nextClose + 2
+				for end < len(line) && line[end] != ')' && line[end] != ' ' {
+					end++
+				}
+				i = end - 1
+			}
+		case c == 'h' && webPrefix(line[i:]):
+			j := i
+			for j < len(line) && line[j] != ' ' && line[j] != ')' && line[j] != '<' {
+				j++
+			}
+			i = j - 1
+		case upper(c):
+			n := 1
+			for i+n < len(line) && (upper(line[i+n]) || digit(line[i+n])) {
+				n++
+			}
+			d := i + n + 1
+			for d < len(line) && digit(line[d]) {
+				d++
+			}
+			if n < 2 || n > 10 || i+n >= len(line) || line[i+n] != '-' || d == i+n+1 {
+				i += n - 1
+				continue
+			}
+			prev, _ := utf8.DecodeLastRuneInString(line[:i])
+			after, _ := utf8.DecodeRuneInString(line[d:])
+			if i > 0 && (isWord(prev) || strings.ContainsRune("_-/.#&", prev)) || d < len(line) && (isWord(after) || strings.ContainsRune("_-/", after)) {
+				i = d - 1
+				continue
+			}
+			if v := fn(line[i:d]); v != line[i:d] {
+				b.WriteString(line[last:i])
+				b.WriteString(v)
+				last = d
+			}
+			i = d - 1
+		}
+	}
+	b.WriteString(line[last:])
+}
+
+func webPrefix(s string) bool {
+	return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
 }

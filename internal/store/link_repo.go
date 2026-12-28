@@ -88,7 +88,7 @@ func (t linkTx) InsertLink(ctx context.Context, kind string, src, dst int64) err
 func (t linkTx) InsertImportedLinks(ctx context.Context, links []issue.ImportLink) error {
 	at := t.stamp()
 	for part := range slices.Chunk(links, batchRows) {
-		args := make([]any, 0, len(part)*3)
+		args := make([]any, 0, len(part)*4)
 		for _, l := range part {
 			args = append(args, l.Kind, l.Src, l.Dst, at)
 		}
