@@ -153,9 +153,19 @@ func (r agentRepo) LeaseMinutes(ctx context.Context) (int, error) {
 	return c.Minutes, nil
 }
 
-func (r agentTx) TakeLease(ctx context.Context, id int64, now, until, card string) (bool, error) {
-	res, err := r.tx.ExecContext(ctx, `UPDATE agent_profiles SET leased_until = ?, lease_card = ?
-		WHERE user_id = ? AND (leased_until IS NULL OR leased_until <= ?)`, until, card, id, now)
+func (r agentTx) TakeLease(ctx context.Context, id int64, now, until, card string, session int64) (bool, error) {
+	res, err := r.tx.ExecContext(ctx, `UPDATE agent_profiles SET leased_until = ?, lease_card = ?, lease_session = ?
+		WHERE user_id = ? AND (leased_until IS NULL OR leased_until <= ?)`, until, card, session, id, now)
+	return oneRow(res, err)
+}
+
+func (r agentTx) BindLease(ctx context.Context, id, session int64, now, until string) (bool, error) {
+	res, err := r.tx.ExecContext(ctx, `UPDATE agent_profiles SET leased_until = ?, lease_session = ?
+		WHERE user_id = ? AND (lease_session IN (0, ?) OR leased_until IS NULL OR leased_until <= ?)`, until, session, id, session, now)
+	return oneRow(res, err)
+}
+
+func oneRow(res sql.Result, err error) (bool, error) {
 	if err != nil {
 		return false, err
 	}
@@ -168,8 +178,14 @@ func (r agentTx) ExtendLease(ctx context.Context, id int64, now, until string) e
 	return err
 }
 
+func (r agentTx) ExtendSessionLease(ctx context.Context, session, id int64, now, until string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE agent_profiles SET leased_until = ?
+		WHERE user_id = ? AND lease_session = ? AND leased_until > ? AND leased_until < ?`, until, id, session, now, until)
+	return err
+}
+
 func (r agentTx) DropLease(ctx context.Context, id int64) error {
-	_, err := r.tx.ExecContext(ctx, `UPDATE agent_profiles SET leased_until = NULL WHERE user_id = ?`, id)
+	_, err := r.tx.ExecContext(ctx, `UPDATE agent_profiles SET leased_until = NULL, lease_session = 0 WHERE user_id = ?`, id)
 	return err
 }
 
@@ -194,7 +210,7 @@ func (r agentTx) MakeAlias(ctx context.Context, id, main int64) error {
 		return err
 	}
 	if _, err := r.tx.ExecContext(ctx, `INSERT INTO agent_profiles(user_id, alias_of) VALUES (?, ?)
-		ON CONFLICT (user_id) DO UPDATE SET alias_of = excluded.alias_of, leased_until = NULL`, id, main); err != nil {
+		ON CONFLICT (user_id) DO UPDATE SET alias_of = excluded.alias_of, leased_until = NULL, lease_session = 0`, id, main); err != nil {
 		return err
 	}
 	return dropUserRoles(ctx, r.tx, id)

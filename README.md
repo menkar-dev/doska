@@ -16,16 +16,26 @@ You need Docker with Compose 2.20 or newer.
 
 ```bash
 git clone https://github.com/menkar-dev/doska.git && cd doska
-echo "TASKBOARD_TOKEN=$(openssl rand -hex 24)" > .env
-echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> .env
+echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" > .env
+echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env
 docker compose up -d --build
 ```
 
 Open <http://127.0.0.1:8095> and sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; you can change the password
-in the browser. `TASKBOARD_TOKEN` is for your agents. A new board starts with a demo project.
+in the browser. Agents exchange `TASKBOARD_ISSUE_SECRET` for short-lived tokens of their own
+([agent tokens](docs/setup.md#agent-tokens)). A new board starts with a demo project.
 
-Connect Claude Code (adds the MCP server and a skill): `scripts/claude-setup.sh`, on Windows `scripts/claude-setup.ps1`.
-Any other MCP client: `http://127.0.0.1:8095/mcp` with the header `Authorization: Bearer <token>`.
+Give an agent a pool role first: Settings → Users → add an agent with the role `dev`. Then connect Claude Code (adds
+the MCP server and a skill):
+
+```bash
+mkdir -p ~/.config/doska && grep ^TASKBOARD_ISSUE_SECRET= .env | cut -d= -f2- > ~/.config/doska/issue.secret
+chmod 600 ~/.config/doska/issue.secret
+DOSKA_ISSUE_SECRET_FILE=~/.config/doska/issue.secret scripts/claude-setup.sh
+```
+
+Scripts take a token with `scripts/agent-token.sh`. Any other MCP client: `http://127.0.0.1:8095/mcp` with the header
+`Authorization: Bearer <token>`.
 Add `?tools=dev` (`review`, `qa`, `lead`, …) to give an agent only the tools of its role: [tool sets](docs/setup.md#tool-sets-for-agents).
 
 The board listens on `127.0.0.1` only. It is meant for your machine or a private network: do not expose it to the

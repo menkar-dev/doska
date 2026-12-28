@@ -181,7 +181,7 @@ func TestListAndSearchFields(t *testing.T) {
 
 func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	f := newReadFixture(t)
-	h, err := newEnrollingHandler(f.m.st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(f.m.st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,6 @@
 # Доска из опубликованного образа, без исходников. Положите файл в пустой каталог, рядом .env с токеном:
-#   echo "TASKBOARD_TOKEN=$(openssl rand -hex 24)" > .env
+#   echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" > .env
+#   echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env
 #   docker compose up -d
 # Слушает 127.0.0.1:8096 — рядом с доской из исходников (8095) не конфликтует.
 # Обновление: docker compose pull && docker compose up -d. Данные — в томе doska-data.
@@ -18,8 +19,12 @@ services:
     environment:
       TZ: ${TZ:-Asia/Almaty}
       ARCHIVE_DAYS: ${ARCHIVE_DAYS:-7}
-      TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml}
-      TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-on}
+      TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:-}
+      DOSKA_ADMIN_PASSWORD: ${DOSKA_ADMIN_PASSWORD:-}
+      TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-}
+      # Lets agents get short-lived tokens; empty: off (docs/setup.md, "Agent tokens").
+      TASKBOARD_ISSUE_SECRET: ${TASKBOARD_ISSUE_SECRET:-}
+      TASKBOARD_AGENT_TOKEN_MINUTES: ${TASKBOARD_AGENT_TOKEN_MINUTES:-}
       # Нужен только внешнему мониторингу /healthz; проверке самого контейнера — нет.
       TASKBOARD_HEALTH_SECRET: ${TASKBOARD_HEALTH_SECRET:-}
       # Адреса прокси перед доской: от них берётся адрес клиента из X-Forwarded-For.

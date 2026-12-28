@@ -92,7 +92,7 @@ func readAll(t *testing.T, srv *httptest.Server) map[string]string {
 func serve(t *testing.T, st *store.Store, day *time.Time) *httptest.Server {
 	t.Helper()
 	st.Now = func() time.Time { return *day }
-	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

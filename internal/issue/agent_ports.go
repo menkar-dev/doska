@@ -11,12 +11,25 @@ type AgentRepo interface {
 	// Кого нет в ответе, у того пусто.
 	Facts(ctx context.Context, now string) (map[int64]AgentFacts, error)
 	LeaseMinutes(ctx context.Context) (int, error)
+	AgentSessionByPrefix(ctx context.Context, prefix string) (s *AgentSession, hash string, found bool, err error)
+	AgentSessionByID(ctx context.Context, id int64) (s *AgentSession, found bool, err error)
+	// Names leased to the session and not expired at now.
+	SessionAgents(ctx context.Context, session int64, now string) ([]*Agent, error)
 }
 
 type AgentTx interface {
 	AgentRepo
-	// false — занято.
-	TakeLease(ctx context.Context, id int64, now, until, card string) (bool, error)
+	// false — занято. session 0 — not held by a session token.
+	TakeLease(ctx context.Context, id int64, now, until, card string, session int64) (bool, error)
+	// false — another live session holds the name.
+	BindLease(ctx context.Context, id, session int64, now, until string) (bool, error)
+	ExtendSessionLease(ctx context.Context, session, id int64, now, until string) error
+	InsertAgentSession(ctx context.Context, s AgentSession, hash string) (int64, error)
+	RenewAgentSession(ctx context.Context, id int64, expires string) error
+	// Also returns the names of the session.
+	RevokeAgentSession(ctx context.Context, id int64, at string) error
+	RevokeAgentSessionsExcept(ctx context.Context, gen, at string) (int64, error)
+	PruneAgentSessions(ctx context.Context, before string) error
 	ExtendLease(ctx context.Context, id int64, now, until string) error
 	DropLease(ctx context.Context, id int64) error
 	PutRole(ctx context.Context, id int64, role string) error

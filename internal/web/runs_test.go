@@ -202,27 +202,25 @@ func TestLaunchNeedsOwnerPassword(t *testing.T) {
 	}
 }
 
-func TestLaunchWithoutTokenBoard(t *testing.T) {
+// A board without the shared token is closed all the same, and its runners work.
+func TestLaunchWithoutSharedToken(t *testing.T) {
 	e := newRunsEnv(t, 1)
 	h, err := NewHandler(e.st, service.New(e.st), nil, Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	open := httptest.NewServer(h)
-	defer open.Close()
+	srv := httptest.NewServer(h)
+	defer srv.Close()
 	id := e.task(t)
-	js := header("Content-Type", "application/json")
-	if resp, out := do(t, "PATCH", fmt.Sprintf("%s/api/v1/issues/%d", open.URL, id), `{"assignee":"bot-dev-1"}`, js, header("Sec-Fetch-Site", "same-origin")); resp.StatusCode != 200 {
-		t.Fatalf("правка без токена: %d %s", resp.StatusCode, out)
+	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/v1/issues/%d/launch", srv.URL, id), `{"agent":"bot-dev-1"}`,
+		header("Content-Type", "application/json"), header("Sec-Fetch-Site", "same-origin")); resp.StatusCode != 401 {
+		t.Errorf("launch without signing in: %d", resp.StatusCode)
 	}
-	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/v1/issues/%d/launch", open.URL, id), `{"agent":"bot-dev-1"}`, js); resp.StatusCode != 403 {
-		t.Errorf("кнопка без токена: %d", resp.StatusCode)
-	}
-	if resp, _ := do(t, "GET", open.URL+"/api/v1/runner/runs", "", bearer(e.token)); resp.StatusCode != 401 {
-		t.Errorf("программа на доске без токена: %d", resp.StatusCode)
+	if resp, out := do(t, "GET", srv.URL+"/api/v1/runner/runs", "", bearer(e.token)); resp.StatusCode != 200 {
+		t.Errorf("runner: %d %s", resp.StatusCode, out)
 	}
 	if n := e.runs(t); n != 0 {
-		t.Fatalf("запусков %d", n)
+		t.Fatalf("runs: %d", n)
 	}
 }
 

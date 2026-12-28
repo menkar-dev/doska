@@ -39,13 +39,10 @@ func (e *runsEnv) tryLaunch(t *testing.T, s *sess) (int, string) {
 func TestSharedTokenCannotGrowLauncher(t *testing.T) {
 	e := newRunsEnv(t, 5)
 	ctx := context.Background()
-	noPassword := func() {
-		t.Helper()
-		if _, err := e.st.DB.Exec(`UPDATE users SET pw_hash = '' WHERE username = 'owner'`); err != nil {
-			t.Fatal(err)
-		}
+	e.admin.want(t, "POST", "/api/v1/users", map[string]any{"username": "eve", "password": "password-of-eve", "role": "admin"}, 201)
+	if _, err := e.st.DB.Exec(`UPDATE users SET pw_hash = '' WHERE username = 'owner'`); err != nil {
+		t.Fatal(err)
 	}
-	noPassword()
 	var ownerID int64
 	e.st.DB.QueryRow(`SELECT id FROM users WHERE kind = 'owner'`).Scan(&ownerID)
 	ownerPath := fmt.Sprintf("/api/v1/users/%d", ownerID)
@@ -70,17 +67,6 @@ func TestSharedTokenCannotGrowLauncher(t *testing.T) {
 			t.Fatal("вход по токену дошёл до запуска")
 		}
 	}
-	owner := mustLogin(t, e.srv, "", usersToken)
-	powerless(owner, "stolen-owner-pass")
-	owner.want(t, "POST", "/api/v1/users", map[string]any{"username": "owner", "password": "stolen-owner-pass", "role": "admin"}, 409)
-	owner.want(t, "POST", "/api/v1/users", map[string]any{"username": "owner2", "password": "stolen-owner-pass", "role": "owner"}, 400)
-	for _, path := range []string{"/settings/users", "/account"} {
-		page := string(owner.want(t, "GET", path, nil, 200))
-		if !strings.Contains(page, "docker exec -i doska /doska -set-password owner") || strings.Contains(page, "data-account-pw") {
-			t.Errorf("%s: нет команды или осталась форма", path)
-		}
-	}
-	owner.want(t, "POST", "/api/v1/users", map[string]any{"username": "eve", "password": "password-of-eve", "role": "admin"}, 201)
 	eve := mustLogin(t, e.srv, "eve", "password-of-eve")
 	if code, out := e.tryLaunch(t, eve); code != 403 || !strings.Contains(out, "err.runs.owner_password") {
 		t.Fatalf("администратор при владельце без пароля: %d %s", code, out)
@@ -92,12 +78,6 @@ func TestSharedTokenCannotGrowLauncher(t *testing.T) {
 	powerless(eve, "stolen-owner-pass")
 	if err := e.st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
-	}
-	if code, _ := owner.do(t, "GET", ownerPath+"/tokens", nil); code != 401 {
-		t.Fatalf("прежний вход по токену: %d", code)
-	}
-	if s, _ := loginAs(t, e.srv, "", usersToken); s != nil {
-		t.Fatal("после пароля токен открыл вход")
 	}
 	eve.want(t, "POST", ownerPath+"/password", map[string]any{"password": "stolen-owner-pass"}, 403)
 	if code, out := e.tryLaunch(t, eve); code != 403 || !strings.Contains(out, "err.runs.not_allowed") {
@@ -114,15 +94,6 @@ func TestSharedTokenCannotGrowLauncher(t *testing.T) {
 	}
 	mustLogin(t, e.srv, "owner", "owner-password-1").want(t, "POST", "/api/v1/account/password", map[string]any{"current": "owner-password-1", "password": "owner-password-2"}, 200)
 	mustLogin(t, e.srv, "owner", "owner-password-2")
-	noPassword()
-	again := mustLogin(t, e.srv, "", usersToken)
-	powerless(again, "stolen-owner-pass")
-	if set, err := e.st.SeedOwnerPassword(ctx, "owner-password-3"); !set || err != nil {
-		t.Fatalf("первый пароль из окружения: %v %v", set, err)
-	}
-	if code, _ := again.do(t, "GET", ownerPath+"/tokens", nil); code != 401 {
-		t.Fatalf("вход по токену пережил пароль: %d", code)
-	}
 }
 
 func TestOwnerChoosesWhoLaunches(t *testing.T) {

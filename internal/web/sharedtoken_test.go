@@ -215,26 +215,6 @@ func TestSharedTokenOff(t *testing.T) {
 	}
 }
 
-// «пустой логин + общий токен» — owner без пароля
-func TestSharedTokenOffClosesLoginBridge(t *testing.T) {
-	for mode, want := range map[SharedTokenMode]bool{"": true, SharedWarn: true, SharedOff: false} {
-		st, err := store.OpenMem(t, 7*24*time.Hour)
-		if err != nil {
-			t.Fatal(err)
-		}
-		h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode})
-		if err != nil {
-			t.Fatal(err)
-		}
-		srv := httptest.NewServer(h)
-		if s, code := loginAs(t, srv, "", usersToken); (s != nil) != want {
-			t.Errorf("режим %q: вход общим токеном %d", mode, code)
-		}
-		srv.Close()
-		st.Close()
-	}
-}
-
 func TestMCPAuthorOptional(t *testing.T) {
 	srv, st := sharedServer(t, "", nil)
 	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Project = "infra" })

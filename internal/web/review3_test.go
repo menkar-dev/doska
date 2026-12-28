@@ -93,7 +93,7 @@ func TestWorklogDeleteByAuthor(t *testing.T) {
 		t.Fatalf("своя запись по токену: %d %s", resp.StatusCode, body)
 	}
 	form := header("Content-Type", "application/x-www-form-urlencoded")
-	resp, _ = do(t, "POST", srv.URL+"/login", "token="+testToken+"&next=%2F", form)
+	resp, _ = do(t, "POST", srv.URL+"/login", ownerLoginForm+"&next=%2F", form)
 	var ck *http.Cookie
 	for _, c := range resp.Cookies() {
 		if c.Name == authCookie {

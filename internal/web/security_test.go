@@ -17,6 +17,13 @@ import (
 
 const testToken = "test-token-0123456789abcdef"
 
+const (
+	testOwnerPassword = "owner-password-1"
+	ownerLoginForm         = "username=owner&password=" + testOwnerPassword
+)
+
+var testSessionKey = []byte("invented-session-signing-key-of-the-tests")
+
 const testHealthSecret = "health-secret-0123456789"
 
 // порт известен до того, как поставлен обработчик
@@ -26,8 +33,11 @@ func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := st.SetPassword(context.Background(), store.OwnerUser, testOwnerPassword); err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewUnstartedServer(nil)
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, HealthSecret: testHealthSecret, AllowedHosts: []string{srv.Listener.Addr().String()}})
+	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, SessionKey: testSessionKey, HealthSecret: testHealthSecret, AllowedHosts: []string{srv.Listener.Addr().String()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +156,13 @@ func TestLoginCookie(t *testing.T) {
 	if resp.StatusCode != 401 || len(resp.Cookies()) != 0 {
 		t.Fatalf("неверный токен: %d, cookies %v", resp.StatusCode, resp.Cookies())
 	}
-	resp, _ = do(t, "POST", srv.URL+"/login", "token="+testToken+"&next=%2F%2Fevil.example", form)
+	// the shared token signs nobody in
+	for _, f := range []string{"token=" + testToken, "password=" + testToken} {
+		if resp, _ = do(t, "POST", srv.URL+"/login", f, form); resp.StatusCode != 401 || len(resp.Cookies()) != 0 {
+			t.Fatalf("shared token at the login form: %d", resp.StatusCode)
+		}
+	}
+	resp, _ = do(t, "POST", srv.URL+"/login", ownerLoginForm+"&next=%2F%2Fevil.example", form)
 	if resp.StatusCode != 303 || resp.Header.Get("Location") != "/" {
 		t.Fatalf("вход: %d → %q (на чужой хост уводить нельзя)", resp.StatusCode, resp.Header.Get("Location"))
 	}
@@ -174,12 +190,6 @@ func TestLoginCookie(t *testing.T) {
 }
 
 func TestListenAndHealthAddr(t *testing.T) {
-	for addr, want := range map[string]bool{":8080": false, "0.0.0.0:8080": false, "127.0.0.1:8095": true,
-		"localhost:8095": true, "[::1]:8095": true, "10.99.1.10:8095": false, "nonsense": false} {
-		if got := LoopbackOnly(addr); got != want {
-			t.Errorf("loopbackOnly(%q) = %v", addr, got)
-		}
-	}
 	for addr, want := range map[string]string{":8080": "http://127.0.0.1:8080/healthz", "0.0.0.0:9000": "http://127.0.0.1:9000/healthz",
 		"10.99.1.10:8095": "http://10.99.1.10:8095/healthz", "[::]:8080": "http://127.0.0.1:8080/healthz"} {
 		if got, err := HealthURL(addr); err != nil || got != want {

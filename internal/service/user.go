@@ -220,14 +220,6 @@ func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*U
 
 var ErrBadLogin = issue.ErrBadLogin
 
-// пока у owner нет пароля, его пускает токен сервиса; tokenOK сверяет введённое с токеном
-func (s *AuthService) LegacyOwner(ctx context.Context, secret string, tokenOK func(string) bool) *UserDTO {
-	if o, err := issue.LoadOwner(ctx, s.users); err == nil && !o.HasPassword && !o.Disabled && tokenOK(secret) {
-		return userDTO(o)
-	}
-	return nil
-}
-
 // только они вправе назвать владельца
 const (
 	ProviderBuiltin = issue.ProviderBuiltin
@@ -272,4 +264,9 @@ func (s *AuthService) SessionUser(ctx context.Context, id string, now time.Time)
 // унесённая cookie после этого мертва
 func (s *AuthService) CloseSession(ctx context.Context, id string) error {
 	return issue.CloseSession(ctx, s.units, id)
+}
+
+// marks a request made with a session token, so that claiming a name binds it to the token
+func WithAgentSession(ctx context.Context, id int64) context.Context {
+	return issue.WithAgentSession(ctx, id)
 }

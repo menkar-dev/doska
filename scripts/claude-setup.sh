@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Подключает Claude Code к доске: MCP-сервер и скилл doska (уровень пользователя). Повторный запуск безопасен. Токен — DOSKA_TOKEN, без него TASKBOARD_TOKEN из .env рядом с compose.yaml; на экран не выводится. Адрес — TASKBOARD_URL (по умолчанию http://127.0.0.1:8095).
-# DOSKA_TOOLS — набор инструментов (dev, review, qa, analyst, designer, lead, admin); без неё — все (docs/setup.ru.md).
+# With DOSKA_ISSUE_SECRET_FILE (and no DOSKA_TOKEN) Claude Code gets a short-lived token at every connection, the same one
+# while it lives (scripts/agent-token.sh), role DOSKA_ROLE (dev). DOSKA_TOOLS — набор инструментов (dev, review, qa, analyst, designer, lead, admin); без неё — все (docs/setup.ru.md).
 set -euo pipefail
 case "${DOSKA_TOOLS:-all}" in
   dev|review|qa|analyst|designer|lead|admin|all) ;;
@@ -9,8 +10,29 @@ esac
 cd "$(dirname "$0")/.."
 url="${TASKBOARD_URL:-http://127.0.0.1:8095}"
 tok="${DOSKA_TOKEN:-}"
+install_skill() {
+	mkdir -p "$HOME/.claude/skills/doska"
+	cp claude/skills/doska/SKILL.md "$HOME/.claude/skills/doska/SKILL.md"
+}
+if [ -z "$tok" ] && [ -n "${DOSKA_ISSUE_SECRET_FILE:-}" ]; then
+	command -v claude >/dev/null || { echo "claude is not in PATH" >&2; exit 1; }
+	[ -r "$DOSKA_ISSUE_SECRET_FILE" ] || { echo "cannot read $DOSKA_ISSUE_SECRET_FILE" >&2; exit 1; }
+	# Git Bash: Claude Code needs Windows paths and this very bash, not the one of WSL
+	win() { command -v cygpath >/dev/null && cygpath -m "$1" || printf '%s' "$1"; }
+	helper="\\\"$(win "$BASH")\\\" \\\"$(win "$PWD/scripts/agent-token.sh")\\\" headers ${DOSKA_ROLE:-dev}"
+	secret_file="$(win "$DOSKA_ISSUE_SECRET_FILE")"
+	if [ "$secret_file" != "$(win "$HOME/.config/doska/issue.secret")" ]; then
+		echo "keep the secret in ~/.config/doska/issue.secret or set DOSKA_ISSUE_SECRET_FILE for Claude Code too" >&2
+	fi
+	claude mcp remove doska --scope user >/dev/null 2>&1 || true
+	claude mcp remove taskboard --scope user >/dev/null 2>&1 || true
+	claude mcp add-json --scope user doska "{\"type\":\"http\",\"url\":\"$url/mcp${DOSKA_TOOLS:+?tools=$DOSKA_TOOLS}\",\"headersHelper\":\"$helper\"}" >/dev/null
+	install_skill
+	echo "MCP doska -> $url/mcp with a short-lived token; check: claude mcp list"
+	exit 0
+fi
 [ -n "$tok" ] || tok="$(grep -E '^TASKBOARD_TOKEN=' .env 2>/dev/null | head -1 | cut -d= -f2- || true)"
-[ -n "$tok" ] || { echo "нет токена: задайте DOSKA_TOKEN (личный токен агента) или TASKBOARD_TOKEN в .env (cp .env.example .env)" >&2; exit 1; }
+[ -n "$tok" ] || { echo "no token: set DOSKA_ISSUE_SECRET_FILE, DOSKA_TOKEN (a personal token) or TASKBOARD_TOKEN in .env (cp .env.example .env)" >&2; exit 1; }
 # Отказ доски по токену — до правки настроек Claude. Не запущена — не помеха.
 code="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -s -o /dev/null -w '%{http_code}' --max-time 10 -K - "$url/api/v1/projects?limit=1" || true)"
 if [ "$code" = 401 ]; then
@@ -21,6 +43,5 @@ command -v claude >/dev/null || { echo "claude не найден в PATH" >&2; e
 claude mcp remove doska --scope user >/dev/null 2>&1 || true
 claude mcp remove taskboard --scope user >/dev/null 2>&1 || true  # прежнее имя сервера
 claude mcp add --transport http --scope user doska "$url/mcp${DOSKA_TOOLS:+?tools=$DOSKA_TOOLS}" --header "Authorization: Bearer $tok" >/dev/null
-mkdir -p "$HOME/.claude/skills/doska"
-cp claude/skills/doska/SKILL.md "$HOME/.claude/skills/doska/SKILL.md"
+install_skill
 echo "MCP doska -> $url/mcp${DOSKA_TOOLS:+?tools=$DOSKA_TOOLS}; скилл doska -> ~/.claude/skills/doska. Проверка: claude mcp list"

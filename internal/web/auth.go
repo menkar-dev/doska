@@ -1,6 +1,6 @@
 package web
 
-// Слои снаружи внутрь собраны в newHandler. Без входа отвечают только openRoutes; /healthz — по секрету, без текстов ошибок.
+// Слои снаружи внутрь собраны в newHandler. Без входа отвечают только openRoutes; /healthz и выдача токенов агентов — по своим секретам.
 
 import (
 	"bytes"
@@ -30,8 +30,17 @@ import (
 )
 
 type Config struct {
-	// Пустой — проверки нет вовсе; main запускается так только на loopback.
+	// The shared token; empty — there is none.
 	Token string
+	// Empty — session tokens of agents are neither issued nor accepted.
+	IssueSecret string
+	// How long a session token lives without use; 0 — an hour.
+	AgentTokenTTL time.Duration
+	// Signs the login cookie; empty — random, so logins die with the process.
+	SessionKey []byte
+	// tests only: no authentication at all
+	noAuth bool
+	issueLimiter *Limiter
 	// пусто — on
 	SharedMode SharedTokenMode
 	// "host:port" — точно, "host" — с любым портом, "*" — без проверки
@@ -75,19 +84,6 @@ func ParseHosts(v string) []string {
 		}
 	}
 	return out
-}
-
-// ":8080" (все интерфейсы) — нет
-func LoopbackOnly(addr string) bool {
-	host, _, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
-	if strings.EqualFold(host, "localhost") {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
 }
 
 func splitHost(v string) (host, port string) {
@@ -158,33 +154,27 @@ func crossOrigin(next http.Handler) http.Handler {
 	return p.Handler(next)
 }
 
-// Cookie «v2.<сессия>.<выдана>.<истекает>.<подпись>», HMAC от токена: смена токена гасит все входы. Выход удаляет строку сессии, и унесённая cookie мертва.
+// Cookie «v2.<сессия>.<выдана>.<истекает>.<подпись>», HMAC ключом Config.SessionKey. Выход удаляет строку сессии, и унесённая cookie мертва.
 const cookieVersion = "v2"
 
-func sessionKey(token string) []byte {
-	m := hmac.New(sha256.New, []byte(token))
-	m.Write([]byte("taskboard ui session v2"))
-	return m.Sum(nil)
-}
-
-func signSession(token, payload string) string {
-	m := hmac.New(sha256.New, sessionKey(token))
+func signSession(key []byte, payload string) string {
+	m := hmac.New(sha256.New, key)
 	m.Write([]byte(payload))
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-func sessionCookie(token, id string, issued, expires time.Time) string {
+func sessionCookie(key []byte, id string, issued, expires time.Time) string {
 	payload := fmt.Sprintf("%s.%s.%d.%d", cookieVersion, id, issued.Unix(), expires.Unix())
-	return payload + "." + signSession(token, payload)
+	return payload + "." + signSession(key, payload)
 }
 
-func parseSession(token, v string, now time.Time) (string, bool) {
+func parseSession(key []byte, v string, now time.Time) (string, bool) {
 	i := strings.LastIndexByte(v, '.')
 	if i < 0 {
 		return "", false
 	}
 	payload, sig := v[:i], v[i+1:]
-	if !equalSecret(sig, signSession(token, payload)) {
+	if !equalSecret(sig, signSession(key, payload)) {
 		return "", false
 	}
 	parts := strings.Split(payload, ".")
@@ -231,32 +221,45 @@ func tokenUserOf(r *http.Request) *service.UserDTO {
 
 func sharedBearer(r *http.Request) bool { return authOf(r) == viaBearer && tokenUserOf(r) == nil }
 
-// bearerBad — неудачная попытка. cookie — только для страниц и /api; personal — личный токен.
-func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, personal, bearerBad bool) {
-	if c.Token == "" {
-		return viaOpen, nil, false, false
+// bearerBad — неудачная попытка. cookie — только для страниц и /api; personal — личный токен;
+// ses — токен сессии агентов (тогда тоже personal, u — его основное имя).
+func (c Config) authorize(r *http.Request) (via authVia, u *service.UserDTO, ses *service.AgentSession, personal, bearerBad bool) {
+	if c.noAuth {
+		return viaOpen, nil, nil, false, false
 	}
 	if v, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 		v = strings.TrimSpace(v)
 		if equalSecret(v, c.Token) && c.sharedMode() != SharedOff {
-			return viaBearer, nil, false, false
+			return viaBearer, nil, nil, false, false
+		}
+		if strings.HasPrefix(v, service.AgentTokenScheme) && c.IssueSecret != "" && c.agents != nil {
+			if s, ok := c.agents.AuthenticateSession(r.Context(), v, service.SecretGen(c.IssueSecret), c.tokenTTL()); ok {
+				return viaBearer, s.Primary, s, true, false
+			}
 		}
 		if c.tokens != nil && service.LooksLikePersonalToken(v) {
 			if u, ok := c.tokens.Authenticate(r.Context(), v); ok {
-				return viaBearer, u, true, false
+				return viaBearer, u, nil, true, false
 			}
 		}
-		return viaNone, nil, false, true
+		return viaNone, nil, nil, false, true
 	}
 	if r.URL.Path == "/mcp" {
-		return viaNone, nil, false, false
+		return viaNone, nil, nil, false, false
 	}
 	if id, ok := c.sessionID(r); ok {
 		if u, ok := c.auth.SessionUser(r.Context(), id, time.Now()); ok {
-			return viaCookie, u, false, false
+			return viaCookie, u, nil, false, false
 		}
 	}
-	return viaNone, nil, false, false
+	return viaNone, nil, nil, false, false
+}
+
+func (c Config) tokenTTL() time.Duration {
+	if c.AgentTokenTTL > 0 {
+		return c.AgentTokenTTL
+	}
+	return time.Hour
 }
 
 func (c Config) sessionID(r *http.Request) (string, bool) {
@@ -265,7 +268,7 @@ func (c Config) sessionID(r *http.Request) (string, bool) {
 	if err != nil || !allowed {
 		return "", false
 	}
-	return parseSession(c.Token, ck.Value, time.Now())
+	return parseSession(c.SessionKey, ck.Value, time.Now())
 }
 
 // только точные пары «МЕТОД путь», остальное закрыто по умолчанию
@@ -294,17 +297,26 @@ func (c Config) healthOnly(next http.Handler, health http.Handler) http.Handler 
 
 func (c Config) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		via, u, personal, bad := c.authorize(r)
+		via, u, ses, personal, bad := c.authorize(r)
 		// Жетон тратит только неверный токен. Отключённый общий токен — не подбор: иначе вместо подсказки агент увидел бы 429.
 		refused := bad && c.sharedRefused(r)
 		if bad && !refused && c.Limiter != nil && !c.Limiter.Acquire(limitKey(c.clientIP(r))) {
 			tooMany(w, r)
 			return
 		}
+		// a session token works on the API and MCP only: no pages, no settings
+		if ses != nil && !strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/mcp" {
+			writeKey(w, r, http.StatusForbidden, "err.auth.session_pages")
+			return
+		}
 		if via != viaNone || c.isOpen(r) {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
 			if personal {
 				ctx = context.WithValue(ctx, tokenUserKey{}, u)
+			}
+			if ses != nil {
+				ctx = context.WithValue(ctx, sessionKey{}, ses)
+				ctx = service.WithAgentSession(ctx, ses.ID)
 			}
 			if via == viaCookie {
 				id, _ := c.sessionID(r)
@@ -369,6 +381,9 @@ func (c Config) actor(r *http.Request) service.Actor {
 	}
 	if u := tokenUserOf(r); u != nil {
 		a.Name, a.Personal = u.Author, true
+	}
+	if s := sessionOf(r); s != nil {
+		a.Names = s.Self().Names
 	}
 	if r.URL.Path == "/mcp" {
 		a.Via = service.ViaMCP
@@ -443,6 +458,9 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		r.Header.Del(mcp.PersonalHeader)
 		r.Header.Del(mcp.SharedHeader)
 		r.Header.Del(mcp.WriterHeader)
+		r.Header.Del(mcp.SessionHeader)
+		r.Header.Del(mcp.NamesHeader)
+		ses := sessionOf(r)
 		if u := tokenUserOf(r); u != nil {
 			// принципал человека до инструментов SDK не доходит, и он увидел бы чужие проекты
 			if u.Kind != service.KindAgent {
@@ -452,6 +470,14 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 			r.Header.Set(mcp.SignedAsHeader, url.QueryEscape(u.Author))
 			r.Header.Set(mcp.PersonalHeader, "1")
 			r.Header.Set(mcp.WriterHeader, strconv.FormatInt(u.ID, 10))
+		}
+		if ses != nil {
+			names := url.Values{}
+			for _, u := range ses.Names {
+				names.Set(u.Author, strconv.FormatInt(u.ID, 10))
+			}
+			r.Header.Set(mcp.SessionHeader, strconv.FormatInt(ses.ID, 10))
+			r.Header.Set(mcp.NamesHeader, names.Encode())
 		}
 		personal := tokenUserOf(r)
 		if r.Method != http.MethodPost || (!sharedBearer(r) && personal == nil) {
@@ -488,8 +514,16 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		if personal != nil {
 			// второй рубеж к заголовку подписи
 			for _, call := range calls {
-				if a := strings.TrimSpace(call.Params.Arguments.Author); mcp.SignedTool(call.Params.Name) && a != "" && a != personal.Author {
+				a := strings.TrimSpace(call.Params.Arguments.Author)
+				if !mcp.SignedTool(call.Params.Name) || a == "" || a == personal.Author {
+					continue
+				}
+				if ses == nil {
 					writeKey(w, r, http.StatusForbidden, "err.auth.token_author", a, personal.Author)
+					return
+				}
+				if ses.Named(a) == nil {
+					writeKey(w, r, http.StatusForbidden, "err.auth.session_name", a)
 					return
 				}
 			}
@@ -688,14 +722,14 @@ func safeNext(v string) string {
 }
 
 // номер входа всегда новый (от фиксации сессии)
-func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, byToken bool, next string) {
+func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string) {
 	name, allowed := c.sessionCookieName(r)
 	if !allowed {
 		barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
 		return
 	}
 	if ck, err := r.Cookie(name); err == nil {
-		if old, ok := parseSession(c.Token, ck.Value, time.Now()); ok {
+		if old, ok := parseSession(c.SessionKey, ck.Value, time.Now()); ok {
 			if err := c.auth.CloseSession(r.Context(), old); err != nil {
 				log.Printf("вход: прежняя сессия не закрыта: %v", err)
 			}
@@ -703,7 +737,7 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 	}
 	now := time.Now()
 	exp := now.Add(service.SessionTTL)
-	id, err := c.auth.OpenSession(r.Context(), u.ID, byToken, now, now.Add(service.SessionIdle))
+	id, err := c.auth.OpenSession(r.Context(), u.ID, false, now, now.Add(service.SessionIdle))
 	if errors.Is(err, service.ErrBadLogin) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -713,7 +747,7 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name: name, Value: sessionCookie(c.Token, id, now, exp), Path: "/",
+		Name: name, Value: sessionCookie(c.SessionKey, id, now, exp), Path: "/",
 		Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: c.secure(r),
 	})
@@ -725,7 +759,7 @@ func (c Config) routesLogin(mux Mux) {
 		if rp, ok := p.(RedirectProvider); ok {
 			rp.Routes(mux, func(w http.ResponseWriter, r *http.Request, id *Identity) {
 				u := c.resolve(r, rp, id)
-				if u == nil || c.Token == "" {
+				if u == nil {
 					w.Header().Set("Content-Type", "text/html; charset=utf-8")
 					w.WriteHeader(http.StatusUnauthorized)
 					if err := loginPage.Execute(w, loginData(r, "/", i18n.Tr(langOf(r), "login.bad"))); err != nil {
@@ -733,7 +767,7 @@ func (c Config) routesLogin(mux Mux) {
 					}
 					return
 				}
-				c.startSession(w, r, u, false, "/")
+				c.startSession(w, r, u, "/")
 			})
 		}
 	}
@@ -743,7 +777,7 @@ func (c Config) routesLogin(mux Mux) {
 			http.Redirect(w, r, "/login?next="+url.QueryEscape(safeNext(r.URL.Query().Get("next"))), http.StatusSeeOther)
 			return
 		}
-		if via, _, _, _ := c.authorize(r); via != viaNone {
+		if via, _, _, _, _ := c.authorize(r); via != viaNone {
 			http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
 			return
 		}
@@ -754,7 +788,7 @@ func (c Config) routesLogin(mux Mux) {
 	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 		next := safeNext(r.PostFormValue("next"))
-		if c.Token == "" {
+		if c.noAuth {
 			http.Redirect(w, r, next, http.StatusSeeOther)
 			return
 		}
@@ -779,13 +813,13 @@ func (c Config) routesLogin(mux Mux) {
 			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
-		c.startSession(w, r, u, login == "", next)
+		c.startSession(w, r, u, next)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// отзыв на сервере: унесённая cookie больше не пускает
 		name, _ := c.sessionCookieName(r)
 		if ck, err := r.Cookie(name); err == nil {
-			if id, ok := parseSession(c.Token, ck.Value, time.Now()); ok {
+			if id, ok := parseSession(c.SessionKey, ck.Value, time.Now()); ok {
 				c.auth.CloseSession(r.Context(), id)
 			}
 		}

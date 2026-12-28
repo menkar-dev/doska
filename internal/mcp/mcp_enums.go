@@ -308,6 +308,9 @@ func writeScope(svc *service.Service) mcp.Middleware {
 			if err != nil {
 				return nil, errors.New("personal token without a user")
 			}
+			if named, ok := ctx.Value(sessionWriterKey{}).(int64); ok {
+				id = named
+			}
 			p, err := svc.Auth().WriterByID(ctx, id)
 			if err != nil {
 				if !i18n.Abandoned(ctx, err) {
@@ -324,6 +327,29 @@ func writeScope(svc *service.Service) mcp.Middleware {
 // подписи отказывается, а не уходит неподписанным.
 const PersonalHeader = "X-Doska-Personal"
 
+// SessionHeader and NamesHeader — a session token: its number and the names it holds (name=user id,
+// url-encoded), set by mcpGuard next to the personal ones.
+const (
+	SessionHeader = "X-Doska-Session"
+	NamesHeader   = "X-Doska-Session-Names"
+)
+
+// the user id of the name a call of a session token signs with
+type sessionWriterKey struct{}
+
+// sessionNames — the names of the token; a header that does not parse gives none.
+func sessionNames(ctx context.Context, h http.Header) (context.Context, url.Values) {
+	id, err := strconv.ParseInt(h.Get(SessionHeader), 10, 64)
+	if err != nil {
+		return ctx, nil
+	}
+	names, err := url.ParseQuery(h.Get(NamesHeader))
+	if err != nil {
+		return ctx, nil
+	}
+	return service.WithAgentSession(ctx, id), names
+}
+
 // signByToken — вызов по личному токену подписан именем токена: пустой author заполняется им, тот же остаётся,
 // чужой — отказ инструмента (service.Actor.TokenAuthor).
 func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
@@ -338,6 +364,10 @@ func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
 			return nil, errors.New("personal token without a signer name")
 		}
 		actor := service.Actor{Via: service.ViaMCP, Name: name, Personal: personal}
+		ctx, names := sessionNames(ctx, call.Extra.Header)
+		for n := range names {
+			actor.Names = append(actor.Names, n)
+		}
 		if personal {
 			ctx = service.WithActor(ctx, actor) // актёр HTTP-запроса до инструментов SDK не доходит
 		}
@@ -355,6 +385,9 @@ func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
 		author, err := actor.TokenAuthor(cur)
 		if err != nil {
 			return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: i18n.ErrText(mcpLang(call), err)}}}, nil
+		}
+		if id, err := strconv.ParseInt(names.Get(author), 10, 64); err == nil {
+			ctx = context.WithValue(ctx, sessionWriterKey{}, id)
 		}
 		if args["author"], err = json.Marshal(author); err != nil {
 			return nil, err

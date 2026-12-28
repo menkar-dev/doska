@@ -149,21 +149,22 @@ func TestLoginFlow(t *testing.T) {
 	}
 }
 
-func TestBootstrapLoginByTokenUntilPasswordSet(t *testing.T) {
-	st, err := store.OpenMem(t, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, _ := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
-	srv := httptest.NewServer(h)
-	defer srv.Close()
-	defer st.Close()
-	mustLogin(t, srv, "", usersToken)
-	if err := st.SetPassword(context.Background(), store.OwnerUser, "owner-password-1"); err != nil {
-		t.Fatal(err)
-	}
-	if s, _ := loginAs(t, srv, "", usersToken); s != nil {
-		t.Error("токен пустил после установки пароля")
+// the shared token signs nobody in, also while the owner has no password
+func TestSharedTokenNeverSignsIn(t *testing.T) {
+	for _, mode := range []SharedTokenMode{"", SharedWarn, SharedOff} {
+		st, err := store.OpenMem(t, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, _ := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode})
+		srv := httptest.NewServer(h)
+		for _, user := range []string{"", "owner"} {
+			if s, code := loginAs(t, srv, user, usersToken); s != nil {
+				t.Errorf("mode %q, user %q: signed in (%d)", mode, user, code)
+			}
+		}
+		srv.Close()
+		st.Close()
 	}
 }
 

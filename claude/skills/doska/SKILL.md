@@ -19,7 +19,9 @@ process, not the board's.
   `claude mcp add --transport http --scope user doska <board>/mcp --header "Authorization: Bearer <token>"`.
 - Only the tools of your role: `<board>/mcp?tools=dev` (`review`, `qa`, `analyst`, `designer`, `lead`, `admin`); a
   tool refused as "not in the tool set" is in the sets the refusal names.
-- The token is **your personal token** (`dsk_…`): a board administrator issues it in Settings → Users → Agents →
+- A token from the issuing secret (`dsa_…`, `scripts/agent-token.sh`) is short-lived: it already names you; more agents of
+  the same session take names with `claim_agent` and sign with `author`. A 401 means ask for a new one.
+- Otherwise the token is **your personal token** (`dsk_…`): a board administrator issues it in Settings → Users → Agents →
   Tokens, or `doska -token-for <agent name>` on the server. It names you and limits you to the projects where you have a
   role; a new agent has none until an administrator gives it one. The board's shared `TASKBOARD_TOKEN` can be switched off: 401 `err.auth.shared_off` means it is switched off —
   ask for a personal one. Keep the token in your client's secret storage. **Never print it**, never put it in a URL, a commit

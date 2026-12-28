@@ -1528,4 +1528,5 @@ ops | ops |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OP | 2 | <nil>
 == fields (key, name, type, config, archived_at)
 cf_dod | Done | checklist | {"projects":{}} | <nil>
 cf_dor | Ready | checklist | {"projects":{}} | <nil>
+shared_default | Shared token default | settings | "off" | <nil>
 == sprint_tasks (sprint_id, task_id, points, category)

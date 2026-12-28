@@ -341,7 +341,7 @@ func TestOpenModeBrowserWriteSignedByOwner(t *testing.T) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "lab", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, _ := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	srv := httptest.NewServer(h)
 	t.Cleanup(func() { srv.Close(); st.Close() })
 	for _, c := range []struct{ site, want string }{{"same-origin", store.Owner()}, {"", "api"}} {

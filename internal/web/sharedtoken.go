@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// cookie интерфейса от режима не зависит: токен нужен сервису и при off
+// without TASKBOARD_TOKEN there is no shared token in any mode
 type SharedTokenMode string
 
 const (

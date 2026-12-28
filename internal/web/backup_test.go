@@ -22,7 +22,7 @@ func TestBackupEndpoint(t *testing.T) {
 	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	st, dir := store.FileStore(t, 3)
 	bk := store.NewBackups(st, dir, 14)
-	h, err := newEnrollingHandler(st, bk, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
+	h, err := newEnrollingHandler(st, bk, Config{noAuth: true, AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestBackupErrorLocalized(t *testing.T) {
 	bk := store.NewBackups(st, dir, 14)
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.Local)
 	bk.Now = func() time.Time { return now }
-	h, err := newEnrollingHandler(st, bk, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
+	h, err := newEnrollingHandler(st, bk, Config{noAuth: true, AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
 	store.Must(t, err)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)

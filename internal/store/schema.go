@@ -699,6 +699,8 @@ var migrations = []migration{
 	{sql: `SELECT 1;`, fn: migrateAssigneeLinkSQLite},
 	// №45
 	{sql: `SELECT 1;`, fn: migrateSplitRightsSQLite},
+	// №46
+	{sql: agentSessionsSQL, fn: addLeaseSession},
 }
 
 func addNextSprint(ctx context.Context, tx *sql.Tx) error {
@@ -1112,6 +1114,9 @@ func (s *Store) migrate() error {
 		}
 	}
 	if v == 0 {
+		if _, err := conn.ExecContext(ctx, freshSharedSQL); err != nil {
+			return err
+		}
 		_, err := conn.ExecContext(ctx, demoPendingSQL, time.Now().UTC().Format(TimeLayout))
 		return err
 	}

@@ -28,7 +28,7 @@ func TestEveryRouteRequiresAuth(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 	srv := httptest.NewUnstartedServer(nil)
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, HealthSecret: testHealthSecret,
+	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, HealthSecret: testHealthSecret, IssueSecret: testIssueSecret,
 		AllowedHosts: []string{srv.Listener.Addr().String()}})
 	if err != nil {
 		t.Fatal(err)
@@ -45,6 +45,9 @@ func TestEveryRouteRequiresAuth(t *testing.T) {
 		}
 		return err
 	})
+	if !slices.Contains(patterns, "POST "+issuePath) {
+		t.Fatalf("the walk misses the issuing route")
+	}
 	param := regexp.MustCompile(`\{[a-zA-Z]+(\.\.\.)?\}`)
 	targets := map[string]bool{"GET /nosuch": true, "POST /nosuch": true, "GET /api/v1/nosuch": true, "GET /login/nosuch": true}
 	for _, p := range patterns {

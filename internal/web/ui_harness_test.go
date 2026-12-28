@@ -213,6 +213,10 @@ func newU(t *testing.T, b *browser) *U {
 		st.Close()
 		t.Fatal(err)
 	}
+	if err := st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
+		st.Close()
+		t.Fatal(err)
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		st.Close()
@@ -592,14 +596,7 @@ func (u *U) markNavSafe() string {
 	return tok
 }
 
-func (u *U) login() {
-	u.open("/login")
-	u.fill(`input[name=password]`, u.token)
-	u.nav(func() { u.click(`main.login form button`) })
-	if strings.HasPrefix(u.url(), "/login") {
-		u.Fatalf("вход не удался: %s", u.url())
-	}
-}
+func (u *U) login() { u.loginUser("owner", "owner-password-1") }
 
 func (u *U) viewport(w, h int) {
 	err := u.p.call(u.ctx, "Emulation.setDeviceMetricsOverride", map[string]any{

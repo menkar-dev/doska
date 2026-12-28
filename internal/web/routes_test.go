@@ -27,14 +27,14 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	a := h.(interface{ appRoutes() []route }).appRoutes()
-	if len(a) != 139 {
+	if len(a) != 141 {
 		t.Fatalf("в таблице %d маршрутов", len(a))
 	}
 

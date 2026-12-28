@@ -60,7 +60,7 @@ func (a *app) runnerGate(c Config, mux http.Handler, next http.Handler) http.Han
 		w.Header().Set("Cache-Control", "no-store")
 		var x *service.Runner
 		raw, err := bearerOf(r), service.ErrRunnerToken
-		if c.Token != "" && raw != "" {
+		if raw != "" {
 			x, err = a.svc.Runs().RunnerByToken(r.Context(), raw)
 		}
 		if err != nil && !errors.Is(err, service.ErrRunnerToken) {
