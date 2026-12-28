@@ -27,7 +27,6 @@ const (
 	FAttach   = "attachment"
 )
 
-// Fields — поля в порядке списка выбора.
 var Fields = []string{FTitle, FDesc, FType, FStatus, FPriority, FEstimate, FAssignee, FReporter, FLabels, FDue,
 	FCreated, FUpdated, FResolved, FParent, FComment, FLink, FVersion, FSprint, FAttach, FKey, FID}
 
@@ -129,7 +128,6 @@ func NormMapping(header, mapping []string) []string {
 	return out
 }
 
-// Has — отображено ли поле.
 func Has(mapping []string, field string) bool {
 	for _, f := range mapping {
 		if f == field {

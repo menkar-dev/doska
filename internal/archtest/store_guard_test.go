@@ -86,7 +86,6 @@ func recvTypeName(fn *ast.FuncDecl) string {
 	return ""
 }
 
-// storeFindings — нарушения в одном файле store: запрос вне файла репозитория и метод единицы работы с запросом.
 func storeFindings(t *testing.T, name string, src any) []string {
 	t.Helper()
 	f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.ParseComments)

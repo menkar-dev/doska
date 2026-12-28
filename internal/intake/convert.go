@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// Count — значение колонки и сколько раз оно встретилось.
 type Count struct {
 	Value string
 	Count int
@@ -28,7 +27,6 @@ func (b *Batch) Values(get func(*Item) []string) []Count {
 	return out
 }
 
-// DateValues — все значения колонок дат и даты комментариев, какими бы форматом их ни прочитать.
 func DateValues(t *Table, mapping []string) []string {
 	var out []string
 	for col, f := range mapping {

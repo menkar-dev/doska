@@ -30,7 +30,6 @@ var dateFormats = []dateFormat{
 	{name: "yy/MM/dd", layout: "06/1/2", fallback: true},
 }
 
-// DateFormats — названия форматов для списка выбора.
 func DateFormats() []string {
 	out := make([]string, len(dateFormats))
 	for i, f := range dateFormats {
@@ -39,7 +38,6 @@ func DateFormats() []string {
 	return out
 }
 
-// reTime отделяет время (и пояс) от даты.
 var reTime = regexp.MustCompile(`^(.*?)(?:[ T]+(\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*([AaPp][Mm])?\s*(Z|[+-]\d{2}:?\d{2})?)?$`)
 
 var ruMonths = strings.NewReplacer("янв", "Jan", "фев", "Feb", "мар", "Mar", "апр", "Apr", "мая", "May", "май", "May",
@@ -89,7 +87,6 @@ func parseWith(value, layout string, loc *time.Location) (time.Time, bool) {
 	return t, true
 }
 
-// DateGuess — что показывают все значения дат файла.
 type DateGuess struct {
 	// Format — единственный подходящий ко всем значениям; пусто — выбрать должен человек (или дат нет).
 	Format string

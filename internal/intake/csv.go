@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Table — прочитанный CSV.
 type Table struct {
 	Header    []string
 	Rows      [][]string
@@ -35,7 +34,6 @@ type ReadOptions struct {
 
 var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
-// Read разбирает файл. Ошибки не цитируют содержимое файла.
 func Read(data []byte, opt ReadOptions) (*Table, error) {
 	if len(data) > MaxBytes {
 		return nil, ErrTooLarge()
@@ -106,7 +104,6 @@ func Read(data []byte, opt ReadOptions) (*Table, error) {
 	return t, nil
 }
 
-// ErrTooLarge — отказ по размеру файла.
 func ErrTooLarge() error { return i18n.Invalid("err.import.too_large", MaxBytes>>20) }
 
 // Cell — ячейка; за концом короткой строки пусто.

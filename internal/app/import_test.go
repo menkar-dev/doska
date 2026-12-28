@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Отказ переноса — код 1 и ни одного обращения к базе: нет URL, оба режима разом, нет файла.
+// Отказ переноса — код 1 и ни одного обращения к базе.
 func TestRunImportRefusals(t *testing.T) {
 	t.Setenv("MIGRATE_DATABASE_URL", "")
 	t.Setenv("DATABASE_URL", "")

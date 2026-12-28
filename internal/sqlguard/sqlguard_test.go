@@ -140,7 +140,7 @@ func sqlArg(call *ast.CallExpr, info *types.Info) (ast.Expr, string) {
 		return nil, ""
 	}
 	if ctxFirst(call, info) && !strings.HasSuffix(name, "Context") && !ok {
-		idx++ // pgx: conn.Exec(ctx, sql, …)
+		idx++
 	}
 	if len(call.Args) <= idx {
 		return nil, "" // r.URL.Query() и прочие тёзки без запроса

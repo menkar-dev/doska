@@ -128,7 +128,6 @@ type (
 	}
 )
 
-// Виды записей истории задачи.
 const (
 	EvCreated = "created"
 	EvStatus  = "status" // From → To: ключи статусов
@@ -239,10 +238,8 @@ type builder struct {
 	cats  map[string]Status
 }
 
-// day — дата через offset дней от сегодня.
 func (b *builder) day(offset int) time.Time { return b.today.AddDate(0, 0, offset) }
 
-// sprintStart — первый день спринта n (с 1); идущий — последний в файле.
 func (b *builder) sprintStart(n int) time.Time {
 	return b.day(-currentDay - (len(b.f.Sprints)-n)*sprintDays)
 }
@@ -260,7 +257,6 @@ func (b *builder) inSprint(n, day, hour, minute int) time.Time {
 	return b.at(b.sprintStart(n).AddDate(0, 0, day), hour, minute)
 }
 
-// Build разворачивает demo.json так, что день now — день currentDay идущего спринта.
 func Build(now time.Time) (*Set, error) {
 	f, err := load()
 	if err != nil {
@@ -476,7 +472,6 @@ func (b *builder) task(i int, src taskSrc) (Task, error) {
 	return t, nil
 }
 
-// statusAt — статус задачи на момент at; "" — ещё не заведена.
 func statusAt(t Task, at time.Time) string {
 	s := ""
 	for _, e := range t.Entries {

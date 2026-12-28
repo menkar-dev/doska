@@ -1,7 +1,5 @@
-// Doska — маленькая доска задач владельца и агентов: веб-интерфейс, REST под /api и
-// MCP на /mcp. Данные — Postgres (DATABASE_URL) или файл SQLite. Люди входят логином и
-// паролем, агенты — общим токеном (auth.go, issue/user_*.go); проверяются Host и Origin. Без токена сервис
-// стартует только на loopback.
+// Doska — маленькая доска задач владельца и агентов: веб, REST под /api и MCP на /mcp, база — Postgres или SQLite.
+// Без токена стартует только на loopback.
 package app
 
 import (
@@ -306,7 +304,6 @@ func Main() {
 	log.Print("остановлен")
 }
 
-// readPassword читает пароль со стандартного ввода: одна строка, без перевода строки.
 func readPassword(in io.Reader) (string, error) {
 	b, err := io.ReadAll(io.LimitReader(in, 1<<10))
 	if err != nil {

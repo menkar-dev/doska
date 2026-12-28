@@ -41,10 +41,8 @@ func placeNames(lang string, into Names) {
 	}
 }
 
-// Names — имена статусов по ролям одного процесса.
 type Names map[string]string
 
-// NamesFromRoles — имена по ролям из got; роль без имени берёт запасную подпись каталога.
 func NamesFromRoles(lang string, got map[string]string) Names {
 	n := Names{}
 	placeNames(lang, n)
@@ -84,7 +82,6 @@ func (n Names) sub(s string, f func(string) string) string {
 	})
 }
 
-// Expand — имена вместо токенов, как есть.
 func (n Names) Expand(s string) string { return n.sub(s, func(v string) string { return v }) }
 
 // ExpandFmt — для строки, которую дальше разберёт Sprintf или i18n.js: «%» в имени удваивается.
@@ -95,5 +92,4 @@ func (n Names) ExpandFmt(s string) string {
 // ExpandHTML — для каталожной разметки (trh): имя экранируется.
 func (n Names) ExpandHTML(s string) string { return n.sub(s, template.HTMLEscapeString) }
 
-// FallbackNames — имена без процесса: подписи категорий из каталога.
 func FallbackNames(lang string) Names { return NamesFromRoles(lang, nil) }

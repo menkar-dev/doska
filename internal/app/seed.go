@@ -22,7 +22,6 @@ import (
 
 const seedAuthor = "seed"
 
-// seedItem — запись плана из seed_plan.json (рядом с этим файлом).
 type seedItem struct {
 	Title    string     `json:"title"`
 	Project  string     `json:"project"`
@@ -41,7 +40,6 @@ type seedLink struct {
 	To   string `json:"to"`
 }
 
-// seedPlanFile — план импорта: порядок и записи по ключам.
 type seedPlanFile struct {
 	Order []string            `json:"order"`
 	Items map[string]seedItem `json:"items"`
@@ -50,8 +48,6 @@ type seedPlanFile struct {
 //go:embed seed_plan.json
 var seedPlanJSON []byte
 
-// loadSeedPlan разбирает встроенный план строго: неизвестное поле, ключ порядка
-// без записи и связь на несуществующий ключ — ошибка, а не молчаливый пропуск.
 func loadSeedPlan(raw []byte) (seedPlanFile, error) {
 	var p seedPlanFile
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -96,7 +92,6 @@ type seedRow struct {
 	Refs   string
 }
 
-// parseStatusDoc разбирает три таблицы файла в строки по ключам.
 func parseStatusDoc(r io.Reader, source string) (map[string]seedRow, error) {
 	out := map[string]seedRow{}
 	section := ""

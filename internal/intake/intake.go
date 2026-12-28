@@ -1,5 +1,4 @@
-// Package intake — чтение чужих выгрузок задач в одну промежуточную модель (Batch). Только чистый код: ни базы, ни
-// HTTP, ни правил доски. Новый источник — новый читатель, дающий тот же Batch.
+// Package intake — чтение чужих выгрузок задач в общую модель (Batch). Только чистый код: ни базы, ни HTTP, ни правил доски.
 package intake
 
 import "time"
@@ -13,13 +12,11 @@ const (
 	MaxCells   = 3_000_000
 )
 
-// Источники.
 const (
 	SourceJira = "jira"
 	SourceCSV  = "csv"
 )
 
-// Item — одна задача выгрузки: значения как в файле, даты уже разобраны.
 type Item struct {
 	Row      int // номер записи в файле, с 1 (без заголовка)
 	Key, ID  string
@@ -59,7 +56,6 @@ type Link struct {
 	Key     string
 }
 
-// Batch — задачи выгрузки в порядке файла.
 type Batch struct {
 	Source string
 	Items  []Item

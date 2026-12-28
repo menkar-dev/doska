@@ -51,7 +51,6 @@ func funcName(fn *ast.FuncDecl) string {
 	return fn.Name.Name
 }
 
-// places — "файл:функция" всех мест с запросом или Scan в исходнике src.
 func places(t *testing.T, name string, src any) map[string]bool {
 	t.Helper()
 	f, err := parser.ParseFile(token.NewFileSet(), name, src, 0)
@@ -86,7 +85,6 @@ func places(t *testing.T, name string, src any) map[string]bool {
 	return out
 }
 
-// isSQLCall — запрос/Scan или обращение к полю DB (так адаптер отдаёт базу хелперам store с Querier).
 func isSQLCall(n ast.Node) bool {
 	if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "DB" {
 		return true
@@ -99,7 +97,6 @@ func isSQLCall(n ast.Node) bool {
 	return ok && sqlCalls[sel.Sel.Name]
 }
 
-// check возвращает сообщения о новых местах и об устаревших записях реестра.
 func check(found, reg map[string]bool) []string {
 	var out []string
 	for p := range found {

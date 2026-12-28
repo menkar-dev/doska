@@ -526,7 +526,6 @@ func rewriteLine(b *strings.Builder, line string, fn func(string) string) {
 				i += j + 1
 			}
 		case c == '[':
-			// Ссылка «[подпись](адрес)» целиком.
 			if nextClose < i {
 				if j := strings.Index(line[i:], "]("); j >= 0 {
 					nextClose = i + j

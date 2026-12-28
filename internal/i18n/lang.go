@@ -14,7 +14,6 @@ const (
 
 type langKey struct{}
 
-// WithLang — язык, на котором читатель получит записи журнала.
 func WithLang(ctx context.Context, lang string) context.Context {
 	return context.WithValue(ctx, langKey{}, lang)
 }

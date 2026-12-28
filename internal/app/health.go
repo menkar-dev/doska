@@ -37,7 +37,6 @@ func writeSecret(path, secret string) error {
 	return errors.Join(err, f.Close())
 }
 
-// runHealth — doska -health: секрет из окружения или из файла работающего сервиса.
 func runHealth() int {
 	secret := os.Getenv(healthSecretEnv)
 	if secret == "" {
