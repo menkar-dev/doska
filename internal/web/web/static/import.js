@@ -91,6 +91,17 @@
     footer();
   }
 
+  // Ключ из названия выходит только латиницей: без неё его вводит человек.
+  function keyHint() {
+    const why = $("[data-key-why]");
+    why.textContent = isNew() && field("name").value.trim() && !field("key").value.trim() ? T("js.import.need_key") : "";
+  }
+
+  // Шаг сменился: фокус на нём, иначе он упал бы на начало страницы.
+  function focusStep() {
+    steps[step - 1].focus();
+  }
+
   const targetReady = () => (isNew() ? field("key").value.trim() !== "" : field("project").value !== "");
 
   // Что мешает предпросмотру: пустая строка — ничего.
@@ -103,6 +114,7 @@
   }
 
   function footer() {
+    keyHint();
     back.hidden = step === 1 || step === 4;
     cancel.hidden = step === 4;
     next.hidden = step === 4;
@@ -174,6 +186,7 @@
     box.textContent = "";
     if (!info) return;
     const fieldOptions = [["", T("js.import.f_none")], ...info.fields.map((f) => [f, T("js.import.f_" + f)])];
+    const empty = [];
     const cols = info.columns.map((c, i) => {
       const s = select({ name: "col" + i, "aria-label": T("js.import.col_aria", c.name) }, fieldOptions, c.field);
       s.addEventListener("change", () => {
@@ -184,11 +197,16 @@
         preview = null;
         analyze();
       });
-      return el("tr", {}, el("th", { scope: "row", text: c.name }),
+      const row = el("tr", {}, el("th", { scope: "row", text: c.name }),
         el("td", { class: "muted small", text: c.samples.join(" · ") }), el("td", {}, s));
-    });
+      if (c.samples.length || c.field) return row;
+      empty.push(row);
+      return null;
+    }).filter(Boolean);
     box.append(el("h3", { text: T("js.import.columns") }), el("div", { class: "im-scroll" },
       el("table", { class: "set-table im-map" }, el("tbody", {}, ...cols))));
+    if (empty.length) box.append(el("details", {}, el("summary", { text: Tn("js.import.empty_columns", empty.length) }),
+      el("div", { class: "im-scroll" }, el("table", { class: "set-table im-map" }, el("tbody", {}, ...empty)))));
 
     const d = info.dates;
     if (d.total > 0) {
@@ -203,7 +221,8 @@
         const day = new Date(d.example_as + "T00:00:00Z").toLocaleDateString(document.documentElement.lang || "en", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
         example = "“" + d.example + "” = " + day;
       } else if (d.format) example = T("js.import.date_unread", d.example);
-      else example = T("js.import.date_ambiguous", d.example, d.candidates ? d.candidates.join(", ") : "");
+      else if (!d.candidates || !d.candidates.length) example = T("js.import.date_mixed", d.example);
+      else example = T("js.import.date_ambiguous", d.example, d.candidates.join(", "));
       box.append(el("h3", { text: T("js.import.dates") }), el("p", { class: "im-row" },
         el("label", {}, T("js.import.format") + " ", fmt), el("label", {}, T("js.import.zone") + " ", tz),
         el("span", { class: d.format ? "muted" : "im-flag-text", text: example })));
@@ -338,12 +357,14 @@
     showError("");
     step -= 1;
     render();
+    focusStep();
   });
   next.addEventListener("click", async () => {
     showError("");
     if (step === 1) {
       step = 2;
       render();
+      focusStep();
       return;
     }
     const running = step === 3;
@@ -360,6 +381,8 @@
         step = 3;
         setBusy("");
         renderPreview();
+        footer();
+        focusStep();
       }
     } catch (e) {
       setBusy("");
@@ -368,6 +391,8 @@
       if (running && e.status === 409) {
         preview = null;
         step = 2;
+        footer();
+        focusStep();
         analyze();
       }
     }

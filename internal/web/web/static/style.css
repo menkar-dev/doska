@@ -1615,7 +1615,8 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .im-row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin: var(--s2) 0 var(--s3); }
 .im-row[hidden] { display: none; }
 .im-target { border: 1px solid var(--line); border-radius: var(--r-ctl); margin: var(--s3) 0; padding: var(--s3); min-width: 0; }
-.im-map th { text-align: left; font-weight: 500; overflow-wrap: anywhere; }
+[data-import] [data-step]:focus { outline: none; }
+.im-map th { min-width: 110px; text-align: left; font-weight: 500; overflow-wrap: anywhere; }
 .im-map td { overflow-wrap: anywhere; }
 .im-map select { max-width: 220px; }
 .im-scroll { overflow-x: auto; }

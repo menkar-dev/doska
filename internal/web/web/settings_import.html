@@ -26,7 +26,7 @@
     </ol>
     <p class="im-error" role="alert" data-error hidden></p>
 
-    <div data-step="1">
+    <div data-step="1" tabindex="-1">
       <label class="im-drop" data-drop>
         <span class="im-drop-t">{{tr "import.choose"}}</span>
         <input type="file" name="file" accept=".csv,.txt,text/csv">
@@ -48,6 +48,7 @@
           <label>{{tr "set.dlg_key"}} <input name="key" maxlength="60" autocomplete="off"></label>
           <label>{{tr "set.prefix"}} <input name="prefix" size="8" maxlength="10" autocomplete="off"></label>
           <label>{{tr "set.workflow"}} <select name="workflow">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+          <span class="im-flag-text" data-key-why aria-live="polite"></span>
         </div>
         <label><input type="radio" name="target" value="existing" {{if not .Projects}}disabled{{end}}> {{tr "import.existing"}}</label>
         <div class="im-row" data-existing-fields hidden>
@@ -57,8 +58,8 @@
       <p><label><input type="checkbox" name="keep" checked> {{tr "import.keep"}}</label> <span class="muted small" data-keep-why aria-live="polite"></span></p>
     </div>
 
-    <div data-step="2" hidden></div>
-    <div data-step="3" hidden></div>
+    <div data-step="2" tabindex="-1" hidden></div>
+    <div data-step="3" tabindex="-1" hidden></div>
     <div data-step="4" hidden></div>
   </div>
   <footer>

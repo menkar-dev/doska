@@ -322,6 +322,7 @@
   // refresh перечитывает текущую страницу и подменяет #main. auto — не по действию человека: если он за время
   // запроса что-то открыл или начал набирать, ответ выбрасываем и перечитаем, когда закончит.
   async function refresh(auto) {
+    if (selfKept()) return;
     let r, html;
     for (;;) {
       const seen = writes;
@@ -757,6 +758,8 @@
   // stale — пометка «страница не обновляется»: автообновление пропускает тики,
   // пока есть несохранённый ввод, и без пометки доска молча застывала.
   let skipped = 0;
+  // Мастер импорта весь живёт в странице: с сервера перечитывать нечего, а подмена стёрла бы файл и выбор.
+  const selfKept = () => !!main.querySelector("[data-import]");
   function stale(on) {
     let b = document.getElementById("stale");
     if (!on) {
@@ -799,7 +802,7 @@
     return dirtyFields().length > 0; // в какой-то форме набрано и не сохранено
   }
   setInterval(() => {
-    if (document.hidden || inDrag()) return;
+    if (document.hidden || inDrag() || selfKept()) return;
     if (held()) {
       owed = true;
       if (++skipped >= 2) stale(true);
