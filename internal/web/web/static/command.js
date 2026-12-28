@@ -24,7 +24,7 @@
     ["f_parent", "parent", null],
   ];
 
-  let dlg = null; // состояние открытого окна
+  let dlg = null;
   let seq = 0;
 
   const toRunes = (s, u) => Array.from(s.slice(0, u)).length;

@@ -3,7 +3,7 @@
 // в localStorage и накладывается заново после каждой подмены #main (хук refresh).
 (function () {
   "use strict";
-  const T = window.t; // сообщения каталога (i18n.js)
+  const T = window.t;
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-board]")) return;

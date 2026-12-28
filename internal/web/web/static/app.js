@@ -848,7 +848,6 @@
     new FormData(form).forEach((v, k) => { d[k] = String(v).trim(); });
     return d;
   }
-  // Правка и удаление комментариев.
   main.addEventListener("click", async (e) => {
     const ed = e.target.closest("button[data-comment-edit]");
     if (ed) {
@@ -910,7 +909,6 @@
     }
   }, true);
 
-  // Наблюдение и входящие.
   main.addEventListener("click", (e) => {
     const w = e.target.closest("button[data-watch]");
     if (w) {
@@ -931,7 +929,6 @@
       run(api("POST", "/api/v1/notifications/read", { ids: [Number(one.dataset.read)] }), T("js.app.read"));
       return;
     }
-    // Переход из входящих к задаче отмечает уведомление прочитанным.
     const go = e.target.closest("a[data-notif]");
     if (go && go.closest(".notif.unread")) {
       fetch("/api/v1/notifications/read", {

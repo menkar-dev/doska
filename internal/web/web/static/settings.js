@@ -4,7 +4,7 @@
 // переезда карточек, архива, удаления и структурных правок меток.
 (function () {
   "use strict";
-  const T = window.t, Tn = window.tn; // сообщения каталога (i18n.js)
+  const T = window.t, Tn = window.tn;
   const { yes, askText, openDialog } = window.TB;
   const root = document.querySelector("[data-settings]");
   if (!root) return;

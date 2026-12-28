@@ -3,7 +3,7 @@
 // только показывает, фильтрует и отправляет значение.
 (() => {
   "use strict";
-  const T = window.t; // сообщения каталога (i18n.js)
+  const T = window.t;
   const TB = window.TB;
   const { yes, askText } = TB || {};
   const main = document.getElementById("main");

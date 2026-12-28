@@ -3,7 +3,7 @@
 // перечитывается с сервера. Пока стоит галка input.pick, автообновление не идёт.
 (function () {
   "use strict";
-  const T = window.t, Tn = window.tn; // сообщения каталога (i18n.js)
+  const T = window.t, Tn = window.tn;
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-plan]")) return;

@@ -2,7 +2,7 @@
 // Shift-диапазон, «выбрать все») и действия панели выбора. Сортировка — ссылки заголовков.
 (() => {
   "use strict";
-  const T = window.t; // сообщения каталога (i18n.js)
+  const T = window.t;
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector(".search-page")) return;

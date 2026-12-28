@@ -6,7 +6,6 @@
    Светлая и тёмная тема — по системной настройке. */
 
 :root {
-  /* бумага и графит */
   --bg: #f1f2f4;          /* поле доски */
   --panel: #ffffff;       /* лист: карточка, панель */
   --sunk: #e8eaee;        /* утопленное: колонка, код, полоса прогресса */
@@ -21,7 +20,6 @@
   --on-ink: #ffffff;
   --hl: #fff6d6;          /* подсветка якоря и выбранного */
 
-  /* смысловые */
   --ok: #2b7a3b; --warn: #a24b06; --bad: #c0362c;
   --bad-bg: #fdecea; --warn-bg: #fff3e0; --ok-bg: #e8f5ea;
 
@@ -39,7 +37,6 @@
   /* текст на цвете процесса: цвет смешивается с чернилами, иначе жёлтый и серый не читаются */
   --tint-mix: #000;  --tint-k: 62%;  --tint-bg: 13%;
 
-  /* шкала: 12 / 13 / 14 / 16 / 20 / 24 */
   --fs-xs: 12px; --fs-s: 13px; --fs-m: 14px; --fs-l: 16px; --fs-xl: 20px; --fs-xxl: 24px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --r-tape: 3px; --r-ctl: 6px; --r-card: 6px; --r-panel: 8px;
@@ -80,7 +77,6 @@ h4 { font-size: var(--fs-s); color: var(--muted); margin: var(--s3) 0 var(--s1);
 code { background: var(--chip); padding: 0 4px; border-radius: var(--r-tape); font: .9em ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
 small { font-size: var(--fs-s); }
 
-/* ---------- поля и кнопки ---------- */
 button, input, select, textarea { font: inherit; color: inherit; }
 input, select, textarea {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl);
@@ -135,7 +131,6 @@ button.link.bad { color: var(--bad); }
 .x { border: none; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; min-height: 0; border-radius: var(--r-tape); }
 .x:hover { color: var(--bad); background: var(--bad-bg); }
 
-/* ---------- шапка ---------- */
 .top {
   display: flex; align-items: center; gap: var(--s1) var(--s3); padding: 0 var(--s4);
   min-height: var(--top-h); background: var(--panel); border-bottom: 1px solid var(--line);
@@ -173,7 +168,6 @@ main { padding: var(--s4); max-width: 1560px; margin: 0 auto; }
 .foot { max-width: 1560px; margin: 0 auto; padding: var(--s2) var(--s4) var(--s5); }
 .foot .bad { color: var(--bad); font-weight: 600; }
 
-/* ---------- плашки: статус, приоритет, оценка, метки ---------- */
 .prio, .sp, .val, .score, .pill, .tag, .proj, .who, .due, .chip, .ver {
   display: inline-flex; align-items: center; gap: 3px; border-radius: var(--r-tape); padding: 0 6px;
   font-size: var(--fs-xs); line-height: 18px; min-height: 18px; background: var(--chip); color: var(--ink-2);
@@ -256,7 +250,6 @@ progress::-webkit-progress-bar { background: var(--sunk); border-radius: 3px; }
 progress::-webkit-progress-value { background: var(--c-done); border-radius: 3px; }
 progress::-moz-progress-bar { background: var(--c-done); border-radius: 3px; }
 
-/* ---------- сообщения: подсказка, баннер, ошибка, тост, пусто ---------- */
 .hint { background: transparent; padding: 0; color: var(--muted); margin: 0 0 var(--s3); }
 p.hint:not(.small) { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--muted); padding: 8px 12px; border-radius: var(--r-ctl); color: var(--ink-2); }
 .banner { background: var(--warn-bg); color: var(--ink); border-left: 3px solid var(--warn); padding: 10px 14px; border-radius: var(--r-ctl); margin: 0 0 var(--s4); }
@@ -272,7 +265,6 @@ p.muted:only-child { margin: var(--s2) 0; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.bad { background: var(--p0); color: #fff; }
 
-/* ---------- фильтры и формы над списками ---------- */
 .bar-row { display: flex; gap: var(--s2) var(--s3); align-items: center; flex-wrap: wrap; margin-bottom: var(--s3); }
 .bar-row h2 { margin: 0; font-size: var(--fs-xl); }
 .filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -294,10 +286,8 @@ p.muted:only-child { margin: var(--s2) 0; }
 /* Форма «завести новое» под списком — своя панель, чтобы не путалась с последней записью. */
 .new-item { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--r-panel); padding: var(--s3); margin: 0 0 var(--s5); }
 
-/* ---------- доска: компоненты из макета board.html ---------- */
-/* Экран доски: шапка, слева панель бэклога, справа сетка «колонки × дорожки».
-   Сетка — свой контейнер прокрутки (вбок и вниз): страница вбок не едет никогда,
-   заголовки колонок липнут к верху сетки, полоса прокрутки — у нижнего края окна. */
+/* Сетка — свой контейнер прокрутки (вбок и вниз): страница вбок не едет никогда, заголовки колонок
+   липнут к верху сетки, полоса прокрутки — у нижнего края окна. */
 .yt-query {
   display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl);
   padding: 4px 8px; min-height: 34px; font: 14px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; position: relative; margin: 0;
@@ -370,7 +360,7 @@ form.filters.yt-bform { display: contents; }
 .colh.over { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
 .colh.over .n { color: var(--bad); font-weight: 700; }
 /* Свёрнутая колонка — одна сплошная полоса: вертикальная подпись длиннее шапки и уходит в тело колонки,
-   поэтому у шапки фон тела и нет шва снизу, а превышение показывает только цвет подписи (владелец 04.12). */
+   поэтому у шапки фон тела и нет шва снизу, а превышение показывает только цвет подписи. */
 .colh.collapsed, .colh.collapsed.over { background: var(--sunk); box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2); border-radius: var(--r-ctl) var(--r-ctl) 0 0; }
 .col.collapsed { box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2), inset 0 -1px 0 var(--line-2); }
 .colh.collapsed.over .vt { color: var(--bad); }
@@ -460,7 +450,6 @@ form.filters.yt-bform { display: contents; }
   .yt-wrap:not(.nobacklog):has(> .yt-backlog.collapsed) { grid-template-columns: 34px minmax(0, 1fr); }
 }
 
-/* ---------- бэклог и поиск: строки ---------- */
 .summary {
   display: flex; gap: var(--s2) var(--s5); flex-wrap: wrap; align-items: center; background: var(--panel);
   border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px 14px; margin-bottom: var(--s3);
@@ -518,10 +507,8 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
   .row .row-body > .blockers, .row .row-body > .progress { order: 11; flex-basis: 100%; margin: 2px 0 0 78px; }
 }
 
-/* ---------- страница задачи ----------
-   Слева — шапка (крошки, заголовок, «создана…»), описание, связи, подзадачи,
-   вложения и лента; справа — липкая панель полей. На узком экране панель встаёт
-   под заголовок (сетка с областями: head / side / body). */
+/* Слева шапка, описание, связи и лента, справа липкая панель полей; на узком экране панель встаёт
+   под заголовок (области head / side / body). */
 .yt-issue {
   max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 24px; align-items: start;
   grid-template-areas: "banner banner" "head side" "body side";
@@ -725,7 +712,6 @@ details.history ol { margin: 4px 0; padding-left: 1.4em; }
 details.history .was { border-left: 2px solid var(--line); padding-left: 10px; margin: 2px 0 8px; color: var(--ink-2); }
 .task > p.muted.small:last-child, .task-side > p.muted.small { margin-top: var(--s2); }
 
-/* Вход. */
 .login { max-width: 360px; margin: 12vh auto; padding: var(--s5); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
 .login h1 { margin: 0 0 var(--s4); font-size: var(--fs-xl); }
 .login form { display: flex; flex-direction: column; gap: var(--s3); }
@@ -734,7 +720,6 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .login .bad { color: var(--ink); background: var(--bad-bg); border-left: 3px solid var(--bad); padding: 8px 10px; border-radius: var(--r-ctl); margin: 0; }
 .login button { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
 
-/* ---------- настройки: проекты, процессы, метки ---------- */
 .settings .set-block { margin: var(--s4) 0 var(--s6); }
 .settings h2 { font-size: var(--fs-xl); margin: 0 0 var(--s2); }
 .set-table, .tbl { border-collapse: collapse; width: 100%; font-size: var(--fs-m); margin-bottom: var(--s2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
@@ -764,7 +749,6 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .plan { margin-top: var(--s2); }
 .plan-row td { background: var(--sunk); }
 
-/* ---------- релизы и спринты ---------- */
 .release, .sprint, .sprint-backlog {
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s3) var(--s4); margin-bottom: var(--s3);
 }
@@ -814,7 +798,6 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
   .hist-nav select { max-width: 100%; flex: 1 1 100%; }
 }
 
-/* ---------- графики: burndown, velocity, cumulative flow, релизы ---------- */
 svg.burndown { width: 100%; max-width: 760px; height: auto; display: block; margin: var(--s2) 0 var(--s1); }
 svg.burndown .grid, svg.chart .grid { stroke: var(--line); stroke-width: 1; }
 svg.burndown .ax, svg.chart .ax { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
@@ -860,7 +843,6 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 .report { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s3) var(--s4); min-width: 0; }
 .report h2 { font-size: var(--fs-l); margin: 0 0 var(--s1); display: flex; align-items: baseline; gap: 8px; }
 
-/* ---------- дашборд ---------- */
 .dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--s4); align-items: start; }
 .dash .count { color: var(--muted); font-weight: 500; font-size: var(--fs-s); }
 .dash-list {
@@ -882,7 +864,6 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 .dash-plan > a { font-weight: 600; }
 .dash-row progress { flex-basis: 100%; grid-column: 1 / -1; }
 
-/* ---------- входящие и активность ---------- */
 .notifs, .activity { list-style: none; padding: 0; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); }
 .notif, .activity li { padding: 9px 14px; border-bottom: 1px solid var(--line-2); display: grid; gap: 3px; }
 .notif:last-child, .activity li:last-child { border-bottom: 0; }
@@ -896,7 +877,6 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 .activity .entry-text { overflow-wrap: anywhere; }
 .activity .entry-text p { margin: 2px 0; }
 
-/* ---------- поиск ---------- */
 .saved-filters, .jql-help { margin-top: var(--s4); }
 .saved-filters > summary, .jql-help > summary { font-weight: 600; color: var(--ink-2); padding: 4px 0; }
 .saved-filters .tbl { margin-top: var(--s2); }
@@ -904,7 +884,6 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 .jql-help { font-size: var(--fs-m); max-width: 90ch; }
 .jql-help li { margin: 3px 0; }
 
-/* ---------- роадмап ---------- */
 .roadmap { width: 100%; overflow-x: auto; }
 .roadmap.report { padding: var(--s3) var(--s4); }
 .roadmap .rm { display: grid; grid-template-columns: minmax(200px, 30%) 1fr; gap: 0 12px; min-width: 720px; }
@@ -925,7 +904,6 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 .rm-table th, .rm-table td { padding: 6px 12px; border-bottom: 1px solid var(--line-2); }
 .rm-table tbody tr:last-child td { border-bottom: 0; }
 
-/* ---------- горячие клавиши ---------- */
 #keys-help { position: fixed; inset: 0; background: rgba(10, 13, 18, .55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: var(--s4); }
 #keys-help .box { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s4) var(--s5); max-width: 560px; max-height: 90vh; overflow: auto; box-shadow: var(--shadow-pop); }
 #keys-help h3 { margin: 0 0 var(--s3); }
@@ -942,7 +920,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 /* hidden сильнее любого display: иначе скрытые формы видны. */
 [hidden] { display: none !important; }
 
-/* ---------- узкие экраны ---------- */
 @media (max-width: 1100px) {
   .yt-issue { grid-template-columns: minmax(0, 1fr) 280px; gap: 0 var(--s4); }
   .yt-fields .fr { grid-template-columns: 100px minmax(0, 1fr); padding: 4px 10px; }
@@ -1006,7 +983,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .top nav a { padding: 0 7px; }
 }
 
-/* ---------- спринт задачи: «→ Sprint N», «Add to sprint…» ---------- */
 .sprint-pick { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .row-body > .sprint-pick, .srow > .sprint-pick { margin-top: 4px; }
 .srow > .sprint-pick { margin-top: 0; margin-left: auto; }
@@ -1052,7 +1028,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-add-refs { margin: 2px 0 0 -4px; color: var(--muted); }
 @media (max-width: 640px) { .yt-editing .bar .tip, .yt-editing .acts .muted { display: none; } }
 
-/* ---------- планирование спринта: компоненты из макета ---------- */
 .yt-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; background: var(--panel); }
 .yt-seg > span, .yt-seg > a { padding: 3px 10px; font-size: var(--fs-s); color: var(--ink-2); border-left: 1px solid var(--line); line-height: 22px; }
 .yt-seg > :first-child { border-left: 0; }
@@ -1074,7 +1049,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-selbar .yt-btn { background: transparent; color: var(--on-ink); border-color: color-mix(in srgb, var(--on-ink) 35%, transparent); }
 .yt-selbar .yt-kbd { color: color-mix(in srgb, var(--on-ink) 70%, transparent); border-color: color-mix(in srgb, var(--on-ink) 35%, transparent); }
 
-/* ---------- планирование спринта ---------- */
 .yt-query.sm { min-height: 28px; font-size: 12px; padding: 2px 8px; }
 .sp-head h1 { font-size: var(--fs-xl); margin: 0; }
 .sp-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -1172,7 +1146,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-bhead .yt-filters-box select { width: auto; flex: 1 1 140px; }
 }
 
-/* ---------- список задач: компоненты из макета issues.html ---------- */
 .search-page .yt-qrow { position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
 .search-page .yt-qrow .yt-query { flex: 1 1 360px; }
 .search-page .yt-qrow .check { font-size: var(--fs-s); color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
@@ -1263,7 +1236,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-ltools .yt-tools { margin-left: 0; width: 100%; }
 }
 
-/* ---------- сохранённые поиски слева от списка ---------- */
 .search-page:has(> .ss-side) { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 16px; align-items: start; }
 .search-page:has(> .ss-side) > * { grid-column: 2; min-width: 0; }
 .search-page > .ss-side { grid-column: 1; grid-row: 1 / span 40; max-height: calc(100vh - var(--top-offset) - 24px); overflow-y: auto; }
@@ -1284,7 +1256,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .search-page > .ss-side { display: none; }
 }
 
-/* ---------- доска: сенсорные экраны и фокус ---------- */
 .yt-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-ctl); }
 @media (hover: none) {
   /* нет наведения — статус и флажок карточки видны всегда, иначе на телефоне их не достать */
@@ -1296,7 +1267,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .card-head .csel { width: 24px; height: 24px; }
 }
 
-/* Экран статуса */
 .st-counters{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:12px 0}
 .st-card{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line,#444);border-left:4px solid var(--st,#868e96);border-radius:6px;color:inherit;text-decoration:none;background:var(--panel,transparent)}
 .st-card.marker{border-left-color:#c0362c}
@@ -1316,7 +1286,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .st-matrix thead th{border-bottom:2px solid var(--st,transparent)}
 @media (max-width:600px){.st-grid{grid-template-columns:1fr}.st-counters{grid-template-columns:repeat(2,1fr)}}
 
-/* ---------- подсказка JQL: combobox над строкой запроса ---------- */
 .jql-pop { left: 0; right: auto; top: calc(100% + 2px); width: max(100%, 320px); max-width: min(560px, calc(100vw - 16px)); }
 /* Поле бэклога лежит в прокручиваемой панели: шире панели список не делаем, иначе он режется. */
 .yt-backlog .jql-pop { width: auto; right: 0; max-width: none; }
@@ -1351,7 +1320,6 @@ form.filters .yt-query > button.ico { flex: 0 0 auto; width: auto; }
   .jql-pop .pf { display: none; }
 }
 
-/* ---------- окно команды ---------- */
 .yt-dim { position: fixed; inset: 0; background: rgba(10, 13, 18, .5); z-index: 40; }
 .yt-cmd {
   position: fixed; z-index: 41; left: 50%; top: 96px; transform: translateX(-50%); width: min(720px, calc(100vw - 24px));
@@ -1415,7 +1383,6 @@ dialog.modal.dlg-issue { width: min(760px, calc(100vw - 32px)); }
 .move-rows { display: grid; gap: var(--s3); }
 .move-rows p { margin: 0; }
 .move-rows select { width: 100%; }
-/* ---------- чеклисты DoR/DoD ---------- */
 .yt-cl { border-top: 1px solid var(--line-2); padding: 6px 14px 8px; }
 .yt-checklists { margin-top: 12px; }
 .yt-checklists .yt-cl { padding: 6px 0 8px; }
@@ -1462,7 +1429,6 @@ form[data-form=link] { position: relative; }
 body.ro [data-new], body.ro .cmd-open { display: none; }
 a.who { align-self: center; font-size: 12px; color: inherit; opacity: .8; margin-right: 6px; }
 
-/* группировка списков */
 .grp-tools { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; margin: 0 0 var(--s3); }
 .grp-fold { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; min-width: 156px; padding: 0 10px 0 8px; font-size: var(--fs-s); color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
 [data-fold-state]:empty { margin-left: calc(-1 * var(--s4)); }
@@ -1490,7 +1456,6 @@ tbody.grp { background: var(--panel); }
 tbody.grp .grp-row > td { padding: 0; border-bottom: 1px solid var(--line); }
 tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
 
-/* Настройки: страница проекта и Workspace (DOSKA-171) */
 .ps-page { max-width: 1160px; margin: 0 auto; }
 .ps-bar { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin: 0 0 var(--s4); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
 .ps-bar .grow { flex: 1; }
@@ -1579,7 +1544,6 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
   .ps-sec > footer { flex-wrap: wrap; }
 }
 
-/* Пользователи, токены, участники, роли и права */
 .users-table .acts button + button { margin-left: 4px; }
 .token-once { display: block; padding: var(--s3); border: 1px dashed var(--line); border-radius: var(--r-ctl); background: var(--sunk); overflow-wrap: anywhere; user-select: all; }
 dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; }
@@ -1606,7 +1570,6 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 :is(.users-table, .roles-table) td:first-child code { display: inline-block; width: max-content; max-width: 32ch; }
 :is(.users-table, .people-table, .roles-table) .acts { white-space: nowrap; }
 
-/* Импорт из CSV (/settings/import) */
 .im-steps { display: flex; flex-wrap: wrap; gap: var(--s3); margin: 0 0 var(--s4); padding: 0; list-style-position: inside; color: var(--muted); }
 .im-steps li[aria-current] { color: var(--ink); font-weight: 600; }
 .im-drop { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); padding: var(--s4); border: 2px dashed var(--line); border-radius: var(--r-panel); }

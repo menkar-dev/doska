@@ -179,7 +179,6 @@
         return;
       }
       case "e": {
-        // Страница задачи: заголовок правится на месте.
         const t = document.querySelector("#main [data-inline=title]:not([data-editing])");
         if (t) { e.preventDefault(); t.click(); return; }
         const d = document.querySelector("details.edit");
