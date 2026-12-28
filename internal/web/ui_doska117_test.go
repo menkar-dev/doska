@@ -15,8 +15,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Пользователи, токены, роли и участники в браузере. Все имена выдуманные.
-
 // asToken — запрос с личным токеном; ответ — код.
 func (u *U) asToken(tok, method, path, body string) int {
 	req, _ := http.NewRequestWithContext(u.ctx, method, u.base+path, strings.NewReader(body))

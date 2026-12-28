@@ -161,7 +161,6 @@ func TestIssueParentCandidates(t *testing.T) {
 // составное событие спринта со статусом разбирается на два поля, «Списано» — во
 // вкладке Time записью журнала работ, а не в истории.
 func TestIssueActivity(t *testing.T) {
-	// Разбор событий журнала.
 	got := store.ParseEvent("Спринт: — → Sprint 4, Статус: Backlog → To Do")
 	if len(got) != 2 || got[0].Field != "Sprint" || got[0].From != "—" || got[0].To != "Sprint 4" ||
 		got[1].Field != "State" || got[1].From != "Backlog" || got[1].To != "To Do" {

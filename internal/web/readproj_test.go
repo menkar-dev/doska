@@ -16,7 +16,7 @@ type readFixture struct {
 	m   *adminMCP
 	id  int64
 	key string
-	rt  []string // тексты комментариев по порядку
+	rt  []string
 }
 
 func newReadFixture(t *testing.T) *readFixture {

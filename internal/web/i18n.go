@@ -76,10 +76,8 @@ func (c common) OtherLang() string {
 	return i18n.LangEN
 }
 
-// OtherLangUpper — подпись кнопки: «RU» на английском интерфейсе и «EN» на русском.
 func (c common) OtherLangUpper() string { return strings.ToUpper(c.OtherLang()) }
 
-// JSON — каталог для скриптов (см. jsMessages).
 func (c common) JSON() string { return jsMessages(c.Lang, c.Scripts, c.names()) }
 
 // Date — календарная дата (ГГГГ-ММ-ДД) в формате языка: «Jan 2, 2006» / «02.01.2006».

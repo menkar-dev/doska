@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// DOSKA-245: что участник без доступа к проекту узнаёт о нём из JQL, фильтров и списка задач. Мир с чужим проектом
+// Что участник без доступа к проекту узнаёт о нём из JQL, фильтров и списка задач. Мир с чужим проектом
 // против мира без него, данные — zqSeed.
 
 // zqLabelTwin — второй чужой проект: подпись его статуса та же, что у in_progress, а ключ свой.
@@ -51,7 +51,7 @@ func zqStatusID(t *testing.T, w zqWorld, key string) int64 {
 	return 0
 }
 
-// То, о чём карточка: подсказки отказа и ссылки «PREFIX-N» чужого не называют (закрыто в DOSKA-207).
+// Подсказки отказа и ссылки «PREFIX-N» не называют чужого.
 func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
 	w := zqSeed(t, true)
 	for _, jql := range []string{"project+%3D+nope", "status+%3D+nope", "status+%3D+%22no+such%22"} {

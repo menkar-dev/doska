@@ -121,7 +121,6 @@ func TestUsersCorpus(t *testing.T) {
 		fmt.Fprintf(&h.out, "## authenticate %s: %v\n", label, err == nil)
 	}
 
-	// Создание.
 	u := func(extra map[string]any) map[string]any {
 		b := map[string]any{"password": corpusPasswords[0]}
 		for k, v := range extra {
@@ -194,7 +193,6 @@ func TestUsersCorpus(t *testing.T) {
 	canLogin("alice new password", "alice", corpusPasswords[3])
 	h.both("own password no principal", "POST", "/api/account/password", map[string]any{"current": corpusPasswords[3], "password": corpusPasswords[4]})
 
-	// Участники проектов.
 	mp := func(key string) string { return "/api/projects/" + key + "/members" }
 	h.both("members unknown project", "GET", mp("ghost"), nil)
 	h.both("members empty", "GET", mp("infra"), nil)

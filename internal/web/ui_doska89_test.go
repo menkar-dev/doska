@@ -336,7 +336,6 @@ func TestBrowserChecklistWarnDialogDOSKA155(t *testing.T) {
 		if u.get(a.ID).Status != "done" {
 			u.Errorf("после Confirm статус %q", u.get(a.ID).Status)
 		}
-		// select
 		u.setValue(fmt.Sprintf(`select[data-status-of="%d"]`, b.ID), "done")
 		u.ackDialog()
 		u.clickJS(`#ack-dialog [data-ack-no]`)
@@ -389,7 +388,6 @@ func TestBrowserChecklistWarnDialogDOSKA155(t *testing.T) {
 			u.Errorf("пакет не применился после Confirm")
 		}
 
-		// планирование
 		u.open(fmt.Sprintf("/sprints/plan?sprint=%d&project=wn", sp.ID))
 		u.wait("план", fmt.Sprintf(`!!document.querySelector('button[data-plan-add="%d"]')`, f.ID))
 		u.clickJS(fmt.Sprintf(`button[data-plan-add="%d"]`, f.ID))

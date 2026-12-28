@@ -17,7 +17,7 @@ var sprintBacklogStatuses = []workflow.WStatus{
 	{Key: "done", Label: "Done", Category: "done", Color: "#2b8a3e"},
 }
 
-// DOSKA-183: общий бэклог — без задач открытого спринта и под именем «Backlog»/«Бэклог», а не статуса.
+// Общий бэклог — без задач открытого спринта и под именем «Backlog»/«Бэклог», а не статуса.
 func TestBrowserSharedBacklogExcludesSprintDOSKA183(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Свой", sprintBacklogStatuses, nil)
@@ -81,7 +81,7 @@ func renamePlace(t *testing.T, en, ru map[string]string) {
 	}
 }
 
-// DOSKA-183: правка одного ключа place.backlog меняет название на панели, странице и в подсказках сразу.
+// Правка одного ключа place.backlog меняет название на панели, странице и в подсказках сразу.
 func TestBrowserPlaceNameFromOneKeyDOSKA183(t *testing.T) {
 	renamePlace(t, map[string]string{"": "Stockpile"}, nil)
 	uiTest(t, func(u *U) {

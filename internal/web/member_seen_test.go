@@ -36,7 +36,7 @@ func TestMemberSeenDOSKA272(t *testing.T) {
 				}
 				return ""
 			}
-			put("viewer", "", 200) // добавление
+			put("viewer", "", 200)
 			put("developer", "viewer", 200)
 			put("", nil, 200)
 			refused(t, put("administrator", "developer", 409), who.label, "removed")

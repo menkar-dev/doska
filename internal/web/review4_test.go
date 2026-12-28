@@ -17,8 +17,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Правки по проверке Э2 (Fable, 659b095..f4eb0a3).
-
 func TestJQLDepthAndClauseCaps(t *testing.T) {
 	s, _ := jqlStore(t)
 	ctx := context.Background()

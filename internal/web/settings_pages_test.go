@@ -26,7 +26,7 @@ func getNoFollow(t *testing.T, srv *httptest.Server, tok, path string, cookies .
 	return resp, string(b)
 }
 
-// DOSKA-171: старый /settings ведёт на страницу проекта (последнего, иначе первого неархивного),
+// Старый /settings ведёт на страницу проекта (последнего, иначе первого неархивного),
 // ?wf= — на Workspace; страницы отдают секции в устойчивом порядке.
 func TestSettingsRoutesDOSKA171(t *testing.T) {
 	srv, tok := i18nServer(t)

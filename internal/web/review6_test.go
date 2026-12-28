@@ -39,7 +39,7 @@ func raw(t *testing.T, url, method, path string, body any) (int, string) {
 	return resp.StatusCode, string(out)
 }
 
-// Ошибка #93: неизвестные поля молча пропускались, а PATCH отвечал 200.
+// Неизвестные поля — отказ, а не молча пропущенные с ответом 200.
 func TestUnknownFieldsRefused(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x"}, 201)
@@ -160,8 +160,7 @@ func TestUIPayloadsKnown(t *testing.T) {
 	send("PATCH", "/api/comments/1", map[string]any{"text": "x"})
 }
 
-// Ревью: автор из тела и из адреса — один; расходятся — 400; DELETE берёт
-// автора из тела так же, как из адреса.
+// Автор из тела и из адреса — один; расходятся — 400; DELETE берёт автора из тела так же, как из адреса.
 func TestOneAuthor(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -195,8 +194,7 @@ func TestOneAuthor(t *testing.T) {
 	}
 }
 
-// Ревью: квота — по строкам. Файл без строк (его держат старые снимки) не
-// даёт обойти её повторной загрузкой того же содержимого.
+// Квота — по строкам: файл без строк (его держат старые снимки) не даёт обойти её повторной загрузкой.
 func TestQuotaByRowsNotDisk(t *testing.T) {
 	s, _ := filesStore(t, 4096)
 	s.Files.Total = 1000
@@ -213,8 +211,7 @@ func TestQuotaByRowsNotDisk(t *testing.T) {
 	}
 }
 
-// Ревью: откат одной загрузки не удаляет файл, на который ссылается
-// параллельная загрузка того же содержимого.
+// Откат одной загрузки не удаляет файл, на который ссылается параллельная загрузка того же содержимого.
 func TestConcurrentSameContentRollback(t *testing.T) {
 	s, _ := filesStore(t, 4096)
 	ctx := context.Background()
@@ -240,8 +237,7 @@ func TestConcurrentSameContentRollback(t *testing.T) {
 	}
 }
 
-// Ревью: снимок базы цел, а вложения к нему не легли — ротация идёт,
-// last_ok ставится, ошибка видна в статусе.
+// Снимок базы цел, а вложения к нему не легли: ротация идёт, last_ok ставится, ошибка видна в статусе.
 func TestBackupAttachFailureStillRotates(t *testing.T) {
 	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	s, _ := filesStore(t, 1024)

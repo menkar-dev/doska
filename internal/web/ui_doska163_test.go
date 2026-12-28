@@ -38,7 +38,7 @@ func (u *U) visibleText(root string) string {
   return p.filter(Boolean).join("\n"); })()`)
 }
 
-// DOSKA-163: имена статусов — из процесса проекта; ни одного зашитого по умолчанию, в en и ru.
+// Имена статусов — из процесса проекта; ни одного зашитого по умолчанию, в en и ru.
 func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 	// Название места «общий бэклог» подменяем: любое «Backlog»/«Бэклог» на странице — зашитое.
 	renamePlace(t, map[string]string{"": "Stockpile", "mid": "Stockpile", "gen": "Stockpile", "acc": "Stockpile", "prep": "Stockpile"}, map[string]string{"": "Резерв", "mid": "резерв", "gen": "резерва", "acc": "резерв", "prep": "резерве"})

@@ -446,7 +446,7 @@ func (m *adminMCP) refused(name string, args map[string]any, want string) string
 	return txt
 }
 
-// DOSKA-259: удаление статуса с карточками через MCP — предпросмотр отдаёт план (и для последнего
+// Удаление статуса с карточками через MCP — предпросмотр отдаёт план (и для последнего
 // backlog-статуса, с need_backlog), применение без цели — отказ с числом карточек, карточки на месте.
 func TestMCPDeleteStatusWithCardsDOSKA259(t *testing.T) {
 	m := newAdminMCP(t)

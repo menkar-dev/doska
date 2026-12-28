@@ -90,7 +90,6 @@ func TestAttachmentsOverREST(t *testing.T) {
 	if n := filesIn(t, s.Files.Dir); n != 2 {
 		t.Fatalf("файлов в каталоге: %d, ждали 2 (дубль хранится один раз)", n)
 	}
-	// Отказы.
 	upload(t, srv, id, "", []byte("x"), "владелец", 400)
 	upload(t, srv, id, "big.bin", bytes.Repeat([]byte("a"), 1025), "владелец", 400)
 	upload(t, srv, id, "empty.txt", nil, "владелец", 400)

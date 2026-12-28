@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// DOSKA-211: пакетная правка меток меняет только названные: add — объединение, remove — вычитание.
+// Пакетная правка меток меняет только названные: add — объединение, remove — вычитание.
 func TestBulkLabelsAreMergedNotReplaced(t *testing.T) {
 	srv, s, id := bulkServer(t)
 	ctx := context.Background()

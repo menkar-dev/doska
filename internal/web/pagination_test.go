@@ -14,7 +14,6 @@ import (
 	"testing"
 )
 
-// pageResp — конверт коллекции v1.
 type pageResp struct {
 	Items      []map[string]any `json:"items"`
 	NextCursor *string          `json:"next_cursor"`

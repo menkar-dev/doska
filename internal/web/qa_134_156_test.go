@@ -29,7 +29,7 @@ func qaWF(t *testing.T, s *store.Store, project, name, key, label string) {
 	}
 }
 
-// DOSKA-134: ключ in_progress есть в двух процессах с разными подписями (стандартный из
+// Ключ in_progress есть в двух процессах с разными подписями (стандартный из
 // newTestStore, id меньше, — «In Progress»; процесс проекта pa — «В работе»). В запросе
 // project = pa подсказка обязана предложить подпись процесса pa, а не первого по id.
 func TestQA134SuggestStatusLabelOfQueryProject(t *testing.T) {
@@ -61,7 +61,7 @@ func TestQA134InsertedLabelFindsOtherWorkflowTasks(t *testing.T) {
 	}
 }
 
-// DOSKA-134: из каких процессов подсказка берёт подпись статуса. pa — «В работе»,
+// Из каких процессов подсказка берёт подпись статуса. pa — «В работе»,
 // pb — «Doing», стандартный процесс — «In Progress».
 func TestSuggestStatusesByQueryProjects(t *testing.T) {
 	s := store.NewTestStore(t)
@@ -94,7 +94,7 @@ func TestSuggestStatusesByQueryProjects(t *testing.T) {
 	}
 }
 
-// DOSKA-156: у двух процессов одна подпись «Testing» при разных ключах. Число у ключа
+// У двух процессов одна подпись «Testing» при разных ключах. Число у ключа
 // считается по ключу, ссылка ищет по подписи (а jqlStatus берёт и ключи с той же подписью).
 func TestQA156StatusNumbersMatchTheirSearchEqualLabels(t *testing.T) {
 	s := store.NewTestStore(t)

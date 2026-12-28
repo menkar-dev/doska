@@ -51,7 +51,6 @@ func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 		if m.Color == "" || m.Bg == "rgba(0, 0, 0, 0)" || !m.Fits {
 			u.Errorf("вид маркера: %+v", m)
 		}
-		// Фильтр Blocked на доске.
 		u.open("/?project=mk&blocked=1")
 		u.wait("фильтр Blocked", `!!document.querySelector(`+jsq(cardSel(held.ID))+`)`)
 		if u.count(cardSel(free.ID)) != 0 || u.count(cardSel(single.ID)) != 1 {
@@ -65,19 +64,16 @@ func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 		if n := u.count(".backlog .row"); n != 1 || u.count(".backlog .row .blockers a.blk") != 1 {
 			u.Errorf("бэклог с фильтром Blocked: строк %d", n)
 		}
-		// Поиск и JQL is: blocked.
 		u.open("/search?jql=" + "is%3A+blocked")
 		u.wait("результаты поиска", `document.querySelector(".search-results") !== null`)
 		if n := u.count(".search-results tr.yt-row .blockers a.blk"); n != 3 { // held, single и loose
 			u.Errorf("поиск is: blocked: маркеров %d", n)
 		}
-		// Планирование.
 		u.open("/sprints/plan?sprint=" + id(sp.ID))
 		u.wait("планирование", `document.querySelector("[data-plan]") !== null`)
 		if n := u.count(`.sp-list[data-plan-list="sprint"] .sp-row .t a.blk`); n != 2 {
 			u.Errorf("планирование: маркеров в спринте %d", n)
 		}
-		// Страница задачи.
 		u.open("/browse/" + held.Handle())
 		u.wait("страница задачи", `!!document.querySelector(".yt-ihead .blockers a.blk")`)
 		if got := u.text(".yt-ihead .blockers a.blk"); got != want {

@@ -11,8 +11,8 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Плюс: Apply применяет показанное, а не заново прочитанное, и окно — настоящий диалог
-// (aria-modal, ловушка фокуса, Esc, возврат фокуса).
+// Apply применяет показанное, а не заново прочитанное; окно — настоящий диалог (aria-modal,
+// ловушка фокуса, Esc, возврат фокуса).
 
 func init() {
 	keyDefs["Ctrl+Alt+J"] = struct {
@@ -323,7 +323,7 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 	})
 }
 
-// Ревью: у задачи с родителем предпросмотр не рисует «Parent → none» (dry-run отдаёт задачи без decorate),
+// У задачи с родителем предпросмотр не рисует «Parent → none» (dry-run отдаёт задачи без decorate),
 // показывает только названное в команде; Ctrl+Alt+K работает и внутри окна.
 func TestBrowserCommandPreviewShowsOnlyNamedFields(t *testing.T) {
 	uiTest(t, func(u *U) {

@@ -247,7 +247,6 @@ func TestAdminUsersAPIAndSecrets(t *testing.T) {
 		t.Error("старый пароль работает")
 	}
 	mustLogin(t, w.adm.srv, "erin", "new-Pass-word-123")
-	// Сброс администратором.
 	w.adm.want(t, "POST", fmt.Sprintf("/api/users/%d/password", u.ID), map[string]any{"password": "reset-Pass-word-9"}, 200)
 	mustLogin(t, w.adm.srv, "erin", "reset-Pass-word-9")
 	// Пароли и хэши не видны ни в одном ответе и ни в журнале.

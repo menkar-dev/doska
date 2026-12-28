@@ -36,7 +36,6 @@ func TestTransitionsOnEveryPath(t *testing.T) {
 		t.Fatalf("новая задача в %q, ждали первый статус бэклога new", st)
 	}
 
-	// Хранилище.
 	bad := "shipped"
 	_, err := s.Update(ctx, id, store.Patch{Status: &bad, Author: "test"})
 	if !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "Делаем") || !strings.Contains(err.Error(), "Брошено") {
@@ -232,7 +231,6 @@ func TestProjectArchive(t *testing.T) {
 		t.Fatalf("list_projects include_archived: %s", txt)
 	}
 
-	// Возврат.
 	if _, err := s.UnarchiveProject(ctx, "strict", "test"); err != nil {
 		t.Fatal(err)
 	}

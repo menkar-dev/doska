@@ -21,12 +21,12 @@ import (
 // boardLane — строка доски: эпик, исполнитель или «всё остальное». Ячейки идут
 // в порядке колонок, а колонки одни на всю доску.
 type boardLane struct {
-	Kind       string      // none | epic | assignee | uncat
-	Key        string      // для data-lane
-	Epic       *store.Task // дорожка эпика
-	Name       string      // имя исполнителя
-	Parent     int64       // родитель для «+ Add card» (эпик)
-	Assignee   string      // исполнитель для «+ Add card»
+	Kind       string // none | epic | assignee | uncat
+	Key        string // для data-lane
+	Epic       *store.Task
+	Name       string
+	Parent     int64  // родитель для «+ Add card» (эпик)
+	Assignee   string // исполнитель для «+ Add card»
 	Cells      [][]card
 	Cards      int
 	Points     int
@@ -186,7 +186,6 @@ func boardPref(r *http.Request, name string) string {
 	return ""
 }
 
-// boardLanesMode — режим дорожек из адреса.
 func boardLanesMode(v string) string {
 	switch v {
 	case "epic", "assignee":
@@ -195,7 +194,6 @@ func boardLanesMode(v string) string {
 	return "none"
 }
 
-// backlogPanel — левая панель доски: ранжированный бэклог с запросом.
 type backlogPanel struct {
 	Tasks   []*store.Task
 	Total   int
@@ -235,7 +233,6 @@ func (a *app) boardBacklog(r *http.Request, f store.Filter, q string) backlogPan
 	return p
 }
 
-// boardPage — данные шаблона доски.
 type boardPage struct {
 	common
 	Columns     []*column
@@ -267,7 +264,6 @@ func (p boardPage) LaneURL(mode string) string {
 	return "/?" + q.Encode()
 }
 
-// ClearJQL — адрес доски без запроса JQL.
 func (p boardPage) ClearJQL() string {
 	q := url.Values{}
 	for k, v := range p.Query {

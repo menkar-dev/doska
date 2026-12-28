@@ -51,7 +51,6 @@ func TestBrowserSavedSearchSidebarDOSKA69(t *testing.T) {
 			u.Errorf("aria-label панели")
 		}
 
-		// Стрелки по пунктам панели.
 		u.js(`document.querySelector("aside.ss-side [data-ss-item]").focus()`, nil)
 		u.key("ArrowDown")
 		if got := u.jsStr(`document.activeElement.querySelector(".nm").textContent`); got != "Everything" {

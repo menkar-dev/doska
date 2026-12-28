@@ -142,7 +142,6 @@ func keysOf(t *testing.T, s *store.Store, jql string) string {
 func TestJQLParityTable(t *testing.T) {
 	lite, pg := parityStores(t, seedParity)
 	queries := []string{
-		// сравнения и перечисления
 		"project = infra ORDER BY key",
 		"project = WEB ORDER BY key",
 		`project = "Веб-сайт" ORDER BY key`,
@@ -188,7 +187,6 @@ func TestJQLParityTable(t *testing.T) {
 		"parent IS EMPTY ORDER BY key",
 		"blocked = true ORDER BY key",
 		"blocked = false AND project = infra ORDER BY key",
-		// даты: абсолютные, относительные, функции
 		"created >= 2026-12-02 ORDER BY key",
 		"created < 2026-12-02 ORDER BY key",
 		"created = 2026-12-02 ORDER BY key",
@@ -214,11 +212,9 @@ func TestJQLParityTable(t *testing.T) {
 		"due <= startOfDay() ORDER BY key",
 		"start >= -5d ORDER BY key",
 		"start IS NOT EMPTY ORDER BY key",
-		// булева логика
 		"NOT (type = bug OR project = web) ORDER BY key",
 		"type = task OR type = bug AND priority = P0 ORDER BY key",
 		"(type = task OR type = bug) AND priority = P0 ORDER BY key",
-		// текст: регистр, кириллица, метасимволы LIKE
 		`text ~ "вход" ORDER BY key`,
 		`text ~ "ВХОДА" ORDER BY key`,
 		`text ~ "ёжик" ORDER BY key`,
@@ -266,7 +262,6 @@ func TestJQLParityTable(t *testing.T) {
 		"ORDER BY rank",
 		"ORDER BY key DESC",
 		"project = infra AND status != done ORDER BY due, priority, created DESC",
-		// ошибки одинаковы
 		"nofield = 1",
 		"created >= вчера",
 		"priority ~ x",

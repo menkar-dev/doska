@@ -207,7 +207,6 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 		u.setValue(row+` [data-member-role]`, "developer")
 		u.wait("список перечитан", reread)
 
-		// Схема проекта.
 		u.open("/settings/projects/alpha")
 		def := u.jsStr(`fetch("/api/v1/permission-schemes").then((r) => r.json()).then((d) => String(d.items[0].id))`)
 		if got := u.send("POST", "/api/v1/permission-schemes", `{"name":"Strict","grants":{"browse":["developer"]}}`); got != "201" {
@@ -224,7 +223,6 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 			u.Fatalf("схема проекта затёрта: %s", got)
 		}
 
-		// Схема по умолчанию.
 		if got := u.send("POST", "/api/v1/permission-schemes", `{"name":"Docs","grants":{"browse":["developer"]}}`); got != "201" {
 			u.Fatalf("схема: %s", got)
 		}

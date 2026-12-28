@@ -42,8 +42,7 @@ func TestBrowserBoardDensityCollapseDOSKA64(t *testing.T) {
 		u.open("/?project=den&sprint=")
 		u.wait("размер L после перезагрузки", `document.querySelector(".board").classList.contains("l")`)
 
-		// Нажатие на сам заголовок колонку не сворачивает: сворачивает только кнопка «‹» (владелец 04.12 — Testing
-		// с четырьмя карточками свернулась от случайного клика по названию).
+		// Сворачивает только кнопка «‹»: от случайного клика по названию колонка не сворачивается.
 		u.clickJS(`.colh[data-col="review"] .colh-t`)
 		var title bool
 		u.js(`document.querySelector('.colh[data-col="review"]').classList.contains("collapsed")`, &title)

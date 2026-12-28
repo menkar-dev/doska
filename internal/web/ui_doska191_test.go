@@ -87,7 +87,6 @@ func TestBrowserClosedSprintsDOSKA191(t *testing.T) {
 		}
 		u.wait("отобранное", `document.querySelectorAll("details[data-hist=done] li.srow").length === 1`)
 
-		// Фильтр проекта и сброс.
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.setValue(`select[name=project]`, "beta")
 		u.wait("проект", `document.querySelectorAll("li.srow").length === 1`)

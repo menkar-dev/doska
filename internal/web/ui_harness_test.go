@@ -276,13 +276,11 @@ func caller() string {
 	return "?"
 }
 
-// Fatalf — провал и выход из теста (горутина теста завершается).
 func (u *U) Fatalf(format string, args ...any) {
 	u.record(caller() + ": " + fmt.Sprintf(format, args...))
 	runtime.Goexit()
 }
 
-// Errorf — провал, тест идёт дальше.
 func (u *U) Errorf(format string, args ...any) {
 	u.record(caller() + ": " + fmt.Sprintf(format, args...))
 }
@@ -383,7 +381,6 @@ func (u *U) project(key, name string) {
 	u.api("POST", "/api/projects", map[string]any{"key": key, "name": name}, nil)
 }
 
-// workflow заводит процесс и возвращает его номер.
 func (u *U) workflow(name string, statuses []workflow.WStatus, tr []workflow.Transition) int64 {
 	var wf struct {
 		ID int64 `json:"id"`
@@ -453,7 +450,6 @@ func jsq(s string) string {
 	return string(b)
 }
 
-// evalErr — выражение JS; результат по значению в out.
 func (u *U) evalErr(expr string, out any) error {
 	ctx, cancel := context.WithTimeout(u.ctx, waitTimeout())
 	defer cancel()
@@ -827,7 +823,6 @@ func (u *U) attach(sel string, files ...string) {
 	}
 }
 
-// count — число элементов по селектору.
 func (u *U) count(sel string) int {
 	return u.jsInt(fmt.Sprintf("document.querySelectorAll(%s).length", jsq(sel)))
 }
@@ -837,7 +832,6 @@ func (u *U) text(sel string) string {
 	return u.jsStr(fmt.Sprintf(`(() => { const el = document.querySelector(%s); return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; })()`, jsq(sel)))
 }
 
-// card — селектор карточки задачи на доске.
 func cardSel(id int64) string { return fmt.Sprintf(`.board article.card[data-id="%d"]`, id) }
 
 // inCol — условие JS: карточка задачи в колонке статуса.

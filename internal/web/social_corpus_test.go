@@ -601,7 +601,6 @@ func TestSocialRightsCorpus(t *testing.T) {
 	do("alice deletes own worklog", alice, "DELETE", fmt.Sprintf("/api/worklog/%d?author=alice", once("alice logs again", alice, "POST", tk(d2, "/worklog"), map[string]any{"time": "20m", "author": "alice"}, nil)), nil, nil)
 	do("owner deletes own worklog", owner, "DELETE", fmt.Sprintf("/api/worklog/%d?author=owner", ow), nil, nil)
 
-	// Вложения.
 	aa := once("alice attaches", alice, "POST", tk(d1, "/attachments?author=alice"), []byte("alice"), file("a.txt"))
 	oa := once("owner attaches", owner, "POST", tk(d1, "/attachments?author=owner"), []byte("owner"), file("o.txt"))
 	do("viewer attaches", bob, "POST", tk(d1, "/attachments?author=bob"), []byte("bob"), file("b.txt"))

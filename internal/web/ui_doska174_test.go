@@ -21,7 +21,7 @@ func (u *U) loginUser(name, pw string) {
 	}
 }
 
-// DOSKA-174: вход логином и паролем, видимость проектов и read-only у viewer в браузере.
+// Вход логином и паролем, видимость проектов и read-only у viewer в браузере.
 func TestBrowserUsersDOSKA174(t *testing.T) {
 	uiTest(t, func(u *U) {
 		ctx := context.Background()

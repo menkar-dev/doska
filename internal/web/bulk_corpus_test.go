@@ -206,7 +206,6 @@ func TestBulkCorpus(t *testing.T) {
 	restBoth("one bad: category unknown", "POST", "/api/tasks/bulk", bulk([]int64{t4}, map[string]any{"category": "weird"}))
 	restBoth("category waiting", "POST", "/api/tasks/bulk", bulk([]int64{t4, t5}, map[string]any{"category": "waiting"}))
 
-	// Все плохие.
 	restBoth("all bad", "POST", "/api/tasks/bulk", bulk([]int64{t7, ghost, inArchive, inClosed}, map[string]any{"status": "done"}))
 	restBoth("all bad parent", "POST", "/api/tasks/bulk", bulk([]int64{t7, t8}, map[string]any{"parent": "99999"}))
 
@@ -284,7 +283,6 @@ func TestBulkCorpus(t *testing.T) {
 	rest("effects assignee change notifies", "POST", "/api/tasks/bulk", bulk([]int64{dep1, dep2}, map[string]any{"assignee": "claude-ba", "comment": "переназначены @claude-qa"}), "en")
 	rest("effects refused batch leaves no events", "POST", "/api/tasks/bulk", bulk([]int64{dep1, ghost}, map[string]any{"assignee": "claude-qa", "comment": "не должно остаться @claude-review"}), "en")
 
-	// MCP.
 	mcpBoth("mcp bulk good", "bulk_update", map[string]any{"ids": []any{t1, t2}, "priority": "P2", "add_labels": []string{"known"}, "comment": "из MCP"})
 	mcp("mcp bulk good verbose", "bulk_update", map[string]any{"ids": []any{t1, t2}, "assignee": "claude-qa", "verbose": true}, "en")
 	mcp("mcp bulk good keys", "bulk_update", map[string]any{"ids": []any{"INF-5", fmt.Sprint(t5)}, "priority": "P1"}, "en")

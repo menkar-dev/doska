@@ -69,7 +69,6 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	}
 }
 
-// jqlStore — два проекта и набор задач с разными полями.
 func jqlStore(t *testing.T) (*store.Store, map[string]int64) {
 	t.Helper()
 	s := store.NewTestStore(t)

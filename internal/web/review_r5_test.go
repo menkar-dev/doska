@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Ревью r5, S5: get_roadmap объявляет project обязательным — handler без него падает.
+// get_roadmap объявляет project обязательным — handler без него падает.
 func TestMCPRoadmapProjectIsRequiredR5S5(t *testing.T) {
 	srv := newTestServer(t)
 	mcpCall(t, srv, "initialize", map[string]any{
@@ -38,7 +38,7 @@ func TestMCPRoadmapProjectIsRequiredR5S5(t *testing.T) {
 	t.Fatal("нет инструмента get_roadmap")
 }
 
-// S3: разделитель токенов в названии не открывает атрибуты ссылки; в заголовок его не принимают.
+// Разделитель токенов в названии не открывает атрибуты ссылки; в заголовок его не принимают.
 func TestMarkdownTitleCannotInjectAttributesR5S3(t *testing.T) {
 	refs := &mdRefs{
 		key: func(id int64) (string, string, bool) {
@@ -64,7 +64,7 @@ func TestMarkdownTitleCannotInjectAttributesR5S3(t *testing.T) {
 	}
 }
 
-// S4: ключ рядом с кавычками-ёлочками, тире, многоточием и неразрывным пробелом — ссылка;
+// Ключ рядом с кавычками-ёлочками, тире, многоточием и неразрывным пробелом — ссылка;
 // рядом с буквой любого алфавита — нет.
 func TestMarkdownKeysNextToNonASCIIR5S4(t *testing.T) {
 	refs := &mdRefs{prefix: func(p string) bool { return p == "DOSKA" }}
@@ -81,7 +81,7 @@ func TestMarkdownKeysNextToNonASCIIR5S4(t *testing.T) {
 	}
 }
 
-// S1+S2: if_updated_at по ключу действует, чужой ключ — 400, устаревшая версия — 409.
+// if_updated_at по ключу действует, чужой ключ — 400, устаревшая версия — 409.
 func TestPlanIfUpdatedAtByKeyAndConflictR5(t *testing.T) {
 	s, cur, _, _ := store.D46Store(t)
 	ctx := context.Background()
@@ -123,7 +123,7 @@ func TestPlanIfUpdatedAtByKeyAndConflictR5(t *testing.T) {
 	}
 }
 
-// S7: отмена начатой задачи, только что добавленной в спринт, проходит одним вызовом и
+// Отмена начатой задачи, только что добавленной в спринт, проходит одним вызовом и
 // не меняет статус; без if_updated_at и после чужой правки — отказ, и ничего не пишется.
 func TestPlanUndoStartedTaskR5S7(t *testing.T) {
 	s, cur, _, _ := store.D46Store(t)
@@ -163,7 +163,7 @@ func TestPlanUndoStartedTaskR5S7(t *testing.T) {
 	call(t, srv, "POST", url, map[string]any{"remove": []any{again}, "author": "claude-test"}, 400)
 }
 
-// S6: отчёты по спринтам не требуют проекта; поле «Sprint» задачи без проекта правится.
+// Отчёты по спринтам не требуют проекта; поле «Sprint» задачи без проекта правится.
 func TestSprintReportsAndPickerWithoutProjectR5S6(t *testing.T) {
 	srv, st := browseEnv(t)
 	free := store.Mk(t, st, "Без проекта")

@@ -199,7 +199,6 @@ func TestPlanCorpus(t *testing.T) {
 	rest("add if_updated_at ok", pp, plan([]int64{started}, nil, map[string]any{"if_updated_at": map[string]string{fmt.Sprint(started): seen}}), "en")
 	both("add if_updated_at stale", pp, plan([]int64{e}, nil, map[string]any{"if_updated_at": map[string]string{fmt.Sprint(e): stale}}))
 
-	// MCP.
 	mcpBoth("mcp add", map[string]any{"sprint": "Sprint P", "add": []any{c}})
 	mcp("mcp add keys", map[string]any{"sprint": fmt.Sprint(planned.ID), "add": []any{"INF-5"}}, "en")
 	mcp("mcp remove", map[string]any{"sprint": "next", "remove": []any{c}}, "en")

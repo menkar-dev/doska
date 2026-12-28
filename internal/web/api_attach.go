@@ -13,7 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// uploadTimeout — сколько ждать тело одной загрузки.
 const uploadTimeout = 10 * time.Minute
 
 // Вложения по REST:

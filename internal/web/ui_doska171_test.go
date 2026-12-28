@@ -38,7 +38,7 @@ func settingsState(u *U, sec string) string {
 	return u.jsStr(`document.querySelector("` + sec + ` [data-state]").textContent.trim()`)
 }
 
-// DOSKA-171: /settings ведёт на страницу проекта, проект выбирается один раз в шапке.
+// /settings ведёт на страницу проекта, проект выбирается один раз в шапке.
 func TestBrowserSettingsProjectPickerDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("aaa", "Aaa")
@@ -143,7 +143,6 @@ func TestBrowserSettingsGeneralDOSKA171(t *testing.T) {
 		if p.Name != "Gen two" {
 			t.Fatalf("имя %q", p.Name)
 		}
-		// Клавиатура: поле → Ctrl+S.
 		u.fill("#g-name", "Gen three")
 		u.key("Ctrl+S")
 		u.wait("сохранено с клавиатуры", `/^Saved \d/.test(document.querySelector("#general [data-state]").textContent.trim()) && document.querySelector("#g-name").value === "Gen three"`)
@@ -253,7 +252,6 @@ func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 		if u.count("[data-project-pick]") != 0 {
 			t.Fatal("в Workspace есть выбор проекта")
 		}
-		// Метка.
 		u.fill(`tr[data-label=bug] input[name=name]`, "Bug fix")
 		u.wait("несохранённое", `document.querySelector("#labels [data-state]").classList.contains("dirty")`)
 		u.click(`tr[data-label=bug] button[data-act=save-label]`)

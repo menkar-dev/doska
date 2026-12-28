@@ -203,7 +203,6 @@ func loadPages(st *store.Store) (map[string]*pages, error) {
 	return out, nil
 }
 
-// pg — набор шаблонов на языке запроса.
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
 
 func loadPagesLang(st *store.Store, lang string) (*pages, error) {
@@ -403,7 +402,6 @@ func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
 	}{c, d})
 }
 
-// pageStatus — экран статуса.
 func (a *app) pageStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	rep, err := a.svc.Reports().Status(r.Context(), q.Get("project"), q.Get("label"))
@@ -610,7 +608,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 type common struct {
 	Nav          string
 	Title        string // готовый заголовок страницы; пусто — берётся TitleKey
-	TitleKey     string // ключ каталога заголовка
+	TitleKey     string
 	Query        url.Values
 	Projects     []*service.ProjectDTO // для фильтров и выбора: без архивных, если их не показывают
 	Labels       []*service.LabelDTO
@@ -619,17 +617,17 @@ type common struct {
 	Types        []store.TaskType
 	Owner        string
 	Backup       *store.BackupStatus
-	ShowArchived bool // «показать архивные» проекты
+	ShowArchived bool
 	Scripts      []string
 	Versions     []*service.VersionDTO // версии выбранного проекта — для фильтра
 	Sprints      []*service.SprintDTO  // открытые спринты доски — для фильтра
 	Unread       int                   // непрочитанные уведомления владельца — значок «Входящие»
 	Quick        *service.SprintDTO    // спринт кнопки «→ Sprint N»: идущий, иначе ближайший запланированный
-	Lang         string                // язык интерфейса (i18n.go)
-	URI          string                // адрес страницы — куда вернуться после смены языка
-	Me           string                // вошедший пользователь; пусто — вход без учёток (токен, loopback)
-	IsAdmin      bool                  // видны настройки и пользователи
-	OwnerNoPw    bool                  // у owner нет пароля: админу — баннер «задайте пароль»
+	Lang         string
+	URI          string // адрес страницы — куда вернуться после смены языка
+	Me           string // вошедший пользователь; пусто — вход без учёток (токен, loopback)
+	IsAdmin      bool   // видны настройки и пользователи
+	OwnerNoPw    bool   // у owner нет пароля: админу — баннер «задайте пароль»
 	ctx          context.Context
 	ReadOnly     bool       // нигде нет права писать: интерфейс прячет кнопки изменения
 	SN           i18n.Names // имена статусов по ролям в процессе страницы (statusnames.go)
@@ -637,7 +635,6 @@ type common struct {
 	GroupsCollapsed bool
 }
 
-// names — имена статусов страницы; без процесса — запасные из каталога.
 func (c common) language() string { return c.Lang }
 
 func (c common) reqCtx() context.Context {
@@ -1111,7 +1108,7 @@ func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string)
 			if r.URL.RawQuery != "" {
 				to += "?" + r.URL.RawQuery
 			}
-			w.Header().Set("Cache-Control", "no-cache") // 301 без этого браузер помнит вечно: ключ мог уехать и вернуться (ревью r5, N9)
+			w.Header().Set("Cache-Control", "no-cache") // 301 без этого браузер помнит вечно: ключ мог уехать и вернуться
 			http.Redirect(w, r, to, http.StatusMovedPermanently)
 			return
 		}

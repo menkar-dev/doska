@@ -17,7 +17,7 @@ func cookieAdmin(r *http.Request) error {
 	return service.RequireAdmin(r.Context())
 }
 
-// REST пользователей и участников проектов (DOSKA-174). Всё, кроме смены своего пароля,
+// REST пользователей и участников проектов. Всё, кроме смены своего пароля,
 // — администратору; ни пароль, ни хэш в ответы не попадают (User хэша не содержит).
 func (a *app) routesUsers(mux *router) {
 	mux.api("GET /users", a.apiUsers)
@@ -50,16 +50,14 @@ func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 type userReq struct {
-	Kind     string `json:"kind"`
-	Username string `json:"username"`
-	Name     string `json:"name"`
-	Password string `json:"password"`
-	Role     string `json:"role"`
-	// AgentRole — роль агента в пуле.
+	Kind      string `json:"kind"`
+	Username  string `json:"username"`
+	Name      string `json:"name"`
+	Password  string `json:"password"`
+	Role      string `json:"role"`
 	AgentRole string `json:"agent_role"`
 }
 
-// identityTarget — администратор в интерфейсе и номер пользователя из пути.
 func identityTarget(r *http.Request) (int64, error) {
 	if err := cookieAdmin(r); err != nil {
 		return 0, err

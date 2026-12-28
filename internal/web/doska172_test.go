@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// DOSKA-172: нативных окон браузера в скриптах нет — всё через общие диалоги.
+// Нативных окон браузера в скриптах нет — всё через общие диалоги.
 func TestNoNativeDialogsInScriptsDOSKA172(t *testing.T) {
 	re := regexp.MustCompile(`(^|[^\w.])(window\.)?(prompt|confirm|alert)\(`)
 	files, _ := webFS.ReadDir("web/static")

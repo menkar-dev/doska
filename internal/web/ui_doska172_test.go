@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// DOSKA-172 (8): общий диалог ввода — фокус в поле, Esc ничего не меняет, Enter отправляет.
+// Общий диалог ввода — фокус в поле, Esc ничего не меняет, Enter отправляет.
 // Диалог ввода (askText): фокус в поле, Esc — без запроса, Enter — подтверждение.
 // Вызывается подтверждением удаления проекта с задачами (число задач).
 func TestBrowserAskDialogDOSKA172(t *testing.T) {
@@ -60,7 +60,7 @@ func sprintNames(u *U) map[string]*store.Sprint {
 	return m
 }
 
-// DOSKA-172 (1, 2, 7): один диалог «New sprint» на /sprints, при завершении «new», в пикере и в подсказке бэклога.
+// Один диалог «New sprint» на /sprints, при завершении «new», в пикере и в подсказке бэклога.
 func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -140,7 +140,7 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 	})
 }
 
-// DOSKA-172 (4, 5, 6): один диалог «New issue»: фокус на имени, Esc ничего не создаёт, Enter отправляет;
+// Один диалог «New issue»: фокус на имени, Esc ничего не создаёт, Enter отправляет;
 // с карточки родитель и тип предзаданы и скрыты.
 func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -193,7 +193,7 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 	})
 }
 
-// DOSKA-172 (12): «+ New release» в шапке /releases, диалог с выбором проекта; без проекта страница тоже даёт создать.
+// «+ New release» в шапке /releases, диалог с выбором проекта; без проекта страница тоже даёт создать.
 func TestBrowserReleaseDialogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -219,7 +219,7 @@ func TestBrowserReleaseDialogDOSKA172(t *testing.T) {
 	})
 }
 
-// DOSKA-172 (13): «Save filter…» с бэклога, диалог, без перехода.
+// «Save filter…» с бэклога, диалог, без перехода.
 func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -245,7 +245,7 @@ func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
 	})
 }
 
-// DOSKA-172 (3, 9, 10, 11): проект, метка, процесс и статус создаются диалогами с видимыми подписями,
+// Проект, метка, процесс и статус создаются диалогами с видимыми подписями,
 // имя обязательно и идёт первым, ключ выводится из имени; Esc ничего не создаёт.
 func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -253,7 +253,6 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		u.login()
 		u.open("/settings/projects/alpha")
 
-		// Проект.
 		u.clickUntil("[data-new=project]", "диалог проекта", `document.querySelector("#dlg-project").open`)
 		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-project input[name=name]")`)
 		u.key("Escape")
@@ -287,7 +286,6 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		u.key("Enter")
 		u.waitToast("Label created", false)
 
-		// Процесс.
 		u.open("/settings/workspace")
 		u.clickUntil("[data-new=workflow]", "диалог процесса", `document.querySelector("#dlg-workflow").open`)
 		u.key("Escape")

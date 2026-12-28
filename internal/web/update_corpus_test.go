@@ -202,7 +202,6 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("checklist off", a, map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"add": []map[string]any{{"text": "x"}}}}})
 	patch("unknown field", a, map[string]any{"colour": "red"})
 
-	// Переходы строгого процесса Standard.
 	patch("transition refused", a, map[string]any{"status": "done"})
 	patch("transition unknown status", a, map[string]any{"status": "nope"})
 	patch("transition ok", a, map[string]any{"status": "ready"})
@@ -215,7 +214,6 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("blockers closed", a, map[string]any{"status": "cancelled"})
 	patch("reopen", a, map[string]any{"status": "todo"})
 
-	// Спринт ⇔ статус.
 	s1 := mk("infra", "Для спринта", nil)
 	patch("sprint enter sets To Do", s1, map[string]any{"sprint": fmt.Sprint(plan.ID)})
 	patch("sprint leave back to Backlog", s1, map[string]any{"sprint": "backlog"})
@@ -244,14 +242,12 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("done stays in active sprint", s2, map[string]any{"sprint": "backlog"})
 	patch("done moves to other sprint", s2, map[string]any{"sprint": fmt.Sprint(closed.ID)})
 
-	// Закрытый спринт: история.
 	patch("closed sprint move refused", inClosed, map[string]any{"sprint": fmt.Sprint(plan.ID)})
 	patch("closed sprint estimate refused", inClosed, map[string]any{"estimate": 8})
 	patch("closed sprint project move refused", inClosed, map[string]any{"project": "fre"})
 	patch("closed sprint title ok", inClosed, map[string]any{"title": "Правка заголовка"})
 	patch("closed sprint reopen detaches", inClosed, map[string]any{"status": "ready"})
 
-	// Смена процесса проекта.
 	m1 := mk("infra", "Переезд без статуса", nil)
 	setup(m1, map[string]any{"status": "ready"})
 	setup(m1, map[string]any{"status": "in_progress"})

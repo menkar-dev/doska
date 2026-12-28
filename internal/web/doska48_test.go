@@ -50,7 +50,6 @@ func TestPlanRESTAndMCP(t *testing.T) {
 	call(t, srv, "POST", path, map[string]any{}, 400)
 	call(t, srv, "POST", "/api/sprints/999/plan", map[string]any{"add": []any{a}}, 404)
 
-	// MCP отдаёт тот же JSON.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "plan_sprint", "arguments": map[string]any{
 		"sprint": "current", "add": []any{a}, "dry_run": true, "author": "claude-test"}}))
 	if isErr || !strings.Contains(txt, `"dry_run": true`) || !strings.Contains(txt, `"after"`) || !strings.Contains(txt, `"velocity"`) {

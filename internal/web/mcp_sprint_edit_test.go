@@ -35,7 +35,6 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 		t.Fatal(txt)
 	}
 
-	// Успех: имя, цель, даты.
 	txt, bad := tool("update_sprint", map[string]any{"sprint": "Альфа", "name": "Альфа 2", "goal": "цель",
 		"start_date": "2026-12-01", "end_date": "2026-12-14", "author": "claude-test"})
 	if bad || !strings.Contains(txt, `"name": "Альфа 2"`) || !strings.Contains(txt, `"goal": "цель"`) || !strings.Contains(txt, "2026-12-14") {

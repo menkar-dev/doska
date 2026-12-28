@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// S3: повторная загрузка того же содержимого не пишет файл заново, но
+// Повторная загрузка того же содержимого не пишет файл заново, но
 // освежает его время — уборка считает срок от него.
 func TestRepublishTouchesExistingFile(t *testing.T) {
 	s, srv := filesStore(t, 1<<20)

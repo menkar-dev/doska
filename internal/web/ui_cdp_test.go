@@ -598,7 +598,6 @@ func (p *page) close() {
 	}
 }
 
-// evalResult — Runtime.evaluate с returnByValue.
 type evalResult struct {
 	Result struct {
 		Type        string          `json:"type"`

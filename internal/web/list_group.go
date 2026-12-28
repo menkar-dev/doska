@@ -15,7 +15,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// listGroup — одна группа списка.
 type listGroup struct {
 	Kind   string // epic | assignee | status | none (последняя группа «без эпика» / «не назначены»)
 	Key    string // стабильный ключ для свёрнутого состояния

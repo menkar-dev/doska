@@ -254,7 +254,6 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 	call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"NOPE-1"}, "command": "priority P1", "author": "владелец"}, 404)
 	call(t, srv, "POST", "/api/command", map[string]any{"ids": make([]int, store.BulkMax+1), "command": "priority P1", "author": "владелец"}, 400)
 
-	// MCP.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "apply_command", "arguments": map[string]any{
 		"ids": []any{"INF-2"}, "command": "for me priority P0", "dry_run": true, "author": "claude-test"}}))
 	if isErr || !strings.Contains(txt, `"dry_run": true`) || !strings.Contains(txt, `"steps"`) || !strings.Contains(txt, "claude-test") {

@@ -36,7 +36,6 @@ type RedirectProvider interface {
 
 var errBadLogin = errors.New("bad login")
 
-// builtinProvider — логин и пароль из справочника доски.
 type builtinProvider struct{ auth *service.AuthService }
 
 func (builtinProvider) Name() string { return service.ProviderBuiltin }

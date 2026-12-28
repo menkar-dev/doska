@@ -43,7 +43,6 @@ func TestBrowserGroupFoldButtonDOSKA216(t *testing.T) {
 			u.Errorf("aria-keyshortcuts/aria-controls")
 		}
 
-		// смешанное состояние
 		u.click("[data-group] .grp-toggle")
 		u.wait("смешанное состояние", `document.querySelector('[data-fold-state]').textContent === "1 of `+fmt.Sprint(total)+` collapsed"`)
 		if u.foldLabel() != "Collapse all" || u.jsStr(`document.querySelector('[data-fold-state]').getAttribute("role")`) != "status" {
@@ -61,7 +60,6 @@ func TestBrowserGroupFoldButtonDOSKA216(t *testing.T) {
 		u.click(foldBtn)
 		u.wait("все развёрнуты", `document.querySelectorAll('[data-group].collapsed').length === 0 && document.querySelector('`+foldBtn+` [data-fold-label]').textContent === "Collapse all"`)
 
-		// клавиша Z
 		u.js(`document.activeElement && document.activeElement.blur()`, nil)
 		u.key("z")
 		u.wait("Z сворачивает", fmt.Sprintf(`document.querySelectorAll('[data-group].collapsed').length === %d`, total))
@@ -80,7 +78,6 @@ func TestBrowserGroupFoldButtonDOSKA216(t *testing.T) {
 		u.open("/backlog?group=epic")
 		u.wait("свёрнуто после перезагрузки", fmt.Sprintf(`document.querySelectorAll('[data-group].collapsed').length === %d && document.querySelector('`+foldBtn+` [data-fold-label]').textContent === "Expand all"`, total))
 
-		// русский
 		u.js(`document.cookie = "tb_lang=ru; path=/"`, nil)
 		u.open("/backlog?group=epic")
 		u.click("[data-group] .grp-toggle")

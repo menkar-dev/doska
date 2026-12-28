@@ -100,7 +100,6 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 			u.Errorf("после снятия: %d", n())
 		}
 
-		// Выбрать все — шапкой.
 		u.click(`[data-pick-all]`)
 		u.wait("все", `document.querySelectorAll("table.yt-tbl input.pick:checked").length === 5 && document.querySelector("[data-bulk-count]").textContent === "5 selected · 11 SP"`)
 		u.click(`[data-pick-all]`)

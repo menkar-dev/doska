@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// (Y2): подсказка JQL — combobox над строкой запроса.
+// Подсказка JQL — combobox над строкой запроса.
 
 func (u *U) jqlSeed() {
 	wf := u.ytWorkflow()

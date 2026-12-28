@@ -215,7 +215,6 @@ func TestAdminCorpus(t *testing.T) {
 	h := &adm{t: t, srv: httptest.NewServer(h0), st: st}
 	t.Cleanup(func() { h.srv.Close(); st.Close() })
 
-	// Процессы: создание, отказы валидации, копия, правка и удаление.
 	wfBody := func(name string, sts []map[string]any, tr []map[string]string) map[string]any {
 		return map[string]any{"name": name, "statuses": sts, "transitions": tr, "author": "claude-dev"}
 	}
@@ -245,7 +244,6 @@ func TestAdminCorpus(t *testing.T) {
 		{"key": "new", "label": "New", "category": "backlog"}}})
 	h.both("wf get", "GET", fmt.Sprintf("/api/workflows/%d", flow), nil)
 
-	// Проекты: создание, отказы, правка, префикс.
 	proj := func(key string, extra map[string]any) map[string]any {
 		b := map[string]any{"key": key, "author": "claude-dev"}
 		for k, v := range extra {
@@ -315,7 +313,6 @@ func TestAdminCorpus(t *testing.T) {
 	h.both("archive needs confirm", "POST", ap("old", "/archive"), map[string]any{"author": "claude-dev"})
 	h.one("archive confirmed", "POST", ap("old", "/archive"), map[string]any{"confirm": true, "author": "claude-dev"})
 
-	// Версии.
 	vp := "/api/projects/infra/versions"
 	ver := func(extra map[string]any) map[string]any {
 		b := map[string]any{"author": "claude-dev"}
@@ -393,7 +390,6 @@ func TestAdminCorpus(t *testing.T) {
 	h.one("version delete empty", "DELETE", vpath(h.id(h.one("version create 6", "POST", vp, ver(map[string]any{"name": "6.0"}))), "?author=claude-dev"), nil)
 	h.both("version delete unknown", "DELETE", vpath(999, "?author=claude-dev"), nil)
 
-	// Фильтры.
 	fb := func(extra map[string]any) map[string]any {
 		b := map[string]any{"author": "claude-dev"}
 		for k, v := range extra {
@@ -426,7 +422,6 @@ func TestAdminCorpus(t *testing.T) {
 	h.one("filter delete", "DELETE", fp(f1)+"?author=claude-dev", nil)
 	h.both("filter delete unknown", "DELETE", fp(999)+"?author=claude-dev", nil)
 
-	// Метки.
 	lb := func(extra map[string]any) map[string]any {
 		b := map[string]any{"author": "claude-dev"}
 		for k, v := range extra {
@@ -463,7 +458,6 @@ func TestAdminCorpus(t *testing.T) {
 	h.both("label delete unknown", "DELETE", "/api/labels/none?author=claude-dev", nil)
 	h.one("label delete confirmed", "DELETE", "/api/labels/ui?confirm=3&author=claude-dev", nil)
 
-	// Настройки доски и чеклисты.
 	h.one("board hide", "PUT", "/api/projects/infra/board", map[string]any{"show_backlog": false, "author": "claude-dev"})
 	h.one("board show", "PUT", "/api/projects/infra/board", map[string]any{"show_backlog": true, "author": "claude-dev"})
 	h.both("board unknown project", "PUT", "/api/projects/ghost/board", map[string]any{"show_backlog": false, "author": "claude-dev"})
@@ -482,7 +476,6 @@ func TestAdminCorpus(t *testing.T) {
 	call(t, h.srv, "PATCH", fmt.Sprintf("/api/tasks/%d", t1), map[string]any{"author": "claude-dev",
 		"fields": map[string]any{"cf_dor": map[string]any{"add": []map[string]any{{"text": "Спека", "required": true}}}}}, 200)
 
-	// Правка процесса: пробные прогоны, отказы, применение с переездом.
 	save := func(id int64, name string, sts []map[string]any, tr []map[string]string, extra map[string]any) map[string]any {
 		b := map[string]any{"name": name, "statuses": sts, "transitions": tr, "author": "claude-dev"}
 		for k, v := range extra {
@@ -532,7 +525,6 @@ func TestAdminCorpus(t *testing.T) {
 		"mapping": map[string]string{}})
 	h.mcpBoth("mcp wf unknown", "save_workflow", map[string]any{"id": 999, "name": "x", "statuses": []map[string]any{{"key": "a", "label": "A", "category": "backlog"}}})
 
-	// Смена процесса проекта.
 	pw := func(key string) string { return "/api/projects/" + key + "/workflow" }
 	h.both("pwf dry plan", "POST", pw("dev"), map[string]any{"workflow_id": 1, "dry_run": true, "author": "claude-dev"})
 	h.both("pwf dry mapped", "POST", pw("dev"), map[string]any{"workflow_id": 1, "dry_run": true, "mapping": map[string]string{"doing": "in_progress", "blocked": "waiting_owner"}, "author": "claude-dev"})
@@ -552,12 +544,10 @@ func TestAdminCorpus(t *testing.T) {
 	h.mcpBoth("mcp pwf apply with moves", "set_project_workflow", map[string]any{"project": "infra", "workflow_id": flow2, "dry_run": false})
 	h.mcpBoth("mcp pwf unknown", "set_project_workflow", map[string]any{"project": "ghost", "workflow_id": 1})
 
-	// Удаление процесса.
 	h.both("wf delete default", "DELETE", wp(1)+"?author=claude-dev", nil)
 	h.both("wf delete in use", "DELETE", wp(flow)+"?author=claude-dev", nil)
 	h.both("wf delete unknown", "DELETE", wp(999)+"?author=claude-dev", nil)
 
-	// Архив проекта.
 	h.both("archive unknown", "POST", ap("ghost", "/archive"), map[string]any{"confirm": true, "author": "claude-dev"})
 	h.one("archive again", "POST", ap("old", "/archive"), map[string]any{"confirm": true, "author": "claude-dev"})
 	h.both("archived prefix change", "PATCH", ap("old", ""), map[string]any{"prefix": "OL", "author": "claude-dev"})

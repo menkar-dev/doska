@@ -77,8 +77,6 @@ func listPage[T any](w http.ResponseWriter, r *http.Request, ss *sortSet[T], id 
 	writeJSON(w, 200, env)
 }
 
-// Ключи сортировки по типам ресурсов.
-
 func taskSorts() *sortSet[*store.Task] {
 	pri := func(t *store.Task) []string { return []string{kn(int64(t.Priority)), ksd(t.UpdatedAt)} }
 	score := func(desc bool) func(*store.Task) []string {

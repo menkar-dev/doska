@@ -543,7 +543,7 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 	})
 }
 
-// Ревью r4, S6: «убрать из спринта» на странице задачи решает процесс, а не флаг
+// «убрать из спринта» на странице задачи решает процесс, а не флаг
 // очереди: в процессе без флага To Do всё равно снимается, начатая — нет.
 func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -576,7 +576,7 @@ func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 	})
 }
 
-// Ревью r4, S5: Undo после ухода из спринта из Blocked — обратный переход
+// Undo после ухода из спринта из Blocked — обратный переход
 // Backlog → Blocked матрица не знает, но спринт возвращается.
 func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -605,7 +605,7 @@ func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 	})
 }
 
-// Ревью r4, S7: своя загрузка картинки и свой комментарий не дают ложного 409
+// Своя загрузка картинки и свой комментарий не дают ложного 409
 // при сохранении описания, открытого до них.
 func TestBrowserIssueOwnWritesNoFalse409R4S7(t *testing.T) {
 	uiTest(t, func(u *U) {

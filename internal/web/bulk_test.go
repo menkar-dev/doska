@@ -244,7 +244,6 @@ func TestBulkEditTypeEstimateParent(t *testing.T) {
 	if len(fe.Failures) != 2 {
 		t.Fatalf("REST failures: %s", out)
 	}
-	// MCP.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "bulk_update", "arguments": map[string]any{
 		"ids": []any{"INF-2"}, "type": "bug", "estimate": 2, "parent": ek.Handle(), "dry_run": true, "author": "claude-test"}}))
 	if isErr || !strings.Contains(txt, `"dry_run": true`) {

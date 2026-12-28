@@ -52,7 +52,6 @@ func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 			u.Errorf("выбор не запомнен: %q", v)
 		}
 
-		// Сворачивание дорожки.
 		u.clickJS(fmt.Sprintf(`[data-lane-toggle="e%d"]`, epic.ID))
 		u.wait("дорожка свёрнута", fmt.Sprintf(`document.querySelector('%s').offsetParent === null`, lane))
 		u.clickJS(fmt.Sprintf(`[data-lane-toggle="e%d"]`, epic.ID))

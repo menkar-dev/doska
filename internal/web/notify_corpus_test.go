@@ -54,7 +54,6 @@ func TestNotifyCorpus(t *testing.T) {
 	h.both("list unread limit", "GET", "/api/notifications?who=claude-ba&unread=1&limit=2", nil)
 	h.both("list nobody", "GET", "/api/notifications?who=claude-zz", nil)
 
-	// Отметка прочитанным.
 	rd := "/api/notifications/read"
 	h.both("read no author", "POST", rd, map[string]any{"ids": []int64{1}})
 	h.both("read blank author", "POST", rd, map[string]any{"author": "  ", "ids": []int64{1}})
@@ -71,7 +70,6 @@ func TestNotifyCorpus(t *testing.T) {
 	h.one("read all", "POST", rd, map[string]any{"author": "claude-ba", "all": true})
 	h.both("list ba after", "GET", "/api/notifications?who=claude-ba&unread=1", nil)
 
-	// Подписка.
 	wp := func(id int64) string { return fmt.Sprintf("/api/tasks/%d/watch", id) }
 	h.both("watch no author", "POST", wp(t1), map[string]any{})
 	h.both("watch service name", "POST", wp(t1), map[string]any{"author": "api"})
@@ -88,7 +86,6 @@ func TestNotifyCorpus(t *testing.T) {
 	h.one("unwatch", "POST", wp(t1), map[string]any{"author": "claude-qa", "watch": false})
 	h.one("unwatch absent", "POST", wp(t1), map[string]any{"author": "claude-qa", "watch": false})
 
-	// MCP.
 	h.mcpBoth("mcp inbox", "my_notifications", map[string]any{"author": "claude-ba", "all": true})
 	h.mcpBoth("mcp inbox no author", "my_notifications", map[string]any{"author": ""})
 	h.mcpOne("mcp inbox mark", "my_notifications", map[string]any{"author": "claude-qa", "mark_read": true})

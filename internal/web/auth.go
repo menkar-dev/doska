@@ -703,7 +703,6 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
 <p class="muted small">{{call .T "login.note"}}</p>
 </main></body></html>`))
 
-// loginData — данные страницы входа: язык, перевод и переключатель языка.
 func loginData(r *http.Request, next, bad string) map[string]any {
 	lang := langOf(r)
 	other := i18n.LangRU
