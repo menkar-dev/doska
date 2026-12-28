@@ -260,7 +260,7 @@ func TestImportSpeedWithComments(t *testing.T) {
 	}
 	s, svc, ctx := importBoard(t)
 	rows := make([]contentRow, 5000)
-	text := strings.Repeat("comment *text* with [a|https://example.org] ", 8)
+	text := strings.Repeat("comment *text* on BIG-7 with [a|https://example.org] ", 8)
 	for i := range rows {
 		rows[i] = contentRow{title: fmt.Sprintf("Task %d", i+1), key: fmt.Sprintf("BIG-%d", i+1), desc: "h1. Head\n* item\n",
 			comments: []string{"02/Jan/26 10:00;ann;" + text, "03/Jan/26 10:00;bob;" + text, "04/Jan/26 10:00;ann;" + text},
