@@ -81,6 +81,8 @@ func TestPgUpgradeResetsOldLaunch(t *testing.T) {
 			Must(t, err)
 			defer conn.Close()
 			pgApplyFile(t, conn, "schema_pg_018_runs.sql")
+			// the seeding reads tasks with the current code
+			pgApplyFile(t, conn, "schema_pg_019_assignee.sql")
 			s, err := OpenPG(url, time.Hour)
 			Must(t, err)
 			var task int64
