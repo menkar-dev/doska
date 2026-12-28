@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -86,15 +85,14 @@ func (t linkTx) InsertLink(ctx context.Context, kind string, src, dst int64) err
 	return err
 }
 
-func (t linkTx) InsertParents(ctx context.Context, links []issue.ImportLink) error {
+func (t linkTx) InsertImportedLinks(ctx context.Context, links []issue.ImportLink) error {
 	at := t.stamp()
 	for part := range slices.Chunk(links, batchRows) {
-		args := make([]any, 0, len(part)*3)
+		args := make([]any, 0, len(part)*4)
 		for _, l := range part {
-			args = append(args, l.Parent, l.Child, at)
+			args = append(args, l.Kind, l.Src, l.Dst, at)
 		}
-		rows := strings.TrimSuffix(strings.Repeat("('parent', ?, ?, ?),", len(part)), ",")
-		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_links(kind, src, dst, created_at) VALUES `+rows, args...); err != nil {
+		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_links(kind, src, dst, created_at) VALUES `+valuesRows(len(part), 4), args...); err != nil {
 			return err
 		}
 	}

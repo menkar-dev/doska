@@ -26,6 +26,9 @@ type ImportOptionsDTO struct {
 	Priorities   map[string]string `json:"priorities"`
 	Estimates    map[string]string `json:"estimates"`
 	People       map[string]string `json:"people"`
+	TextFormat   string            `json:"text_format"` // "jira" или "plain"; пусто — по источнику
+	LinkTypes    map[string]string `json:"link_types"`  // прочий тип связи → "skip" или "relates_to"
+	SprintLabel  bool              `json:"sprint_label"`
 	Fingerprint  string            `json:"fingerprint"` // из предпросмотра; нужен импорту
 }
 
@@ -74,6 +77,9 @@ type ImportAnalysisDTO struct {
 	Estimates    []ImportValueDTO  `json:"estimates"`
 	People       []ImportValueDTO  `json:"people"`
 	NewLabels    int               `json:"new_labels"`
+	TextFormat   string            `json:"text_format"`
+	LinkTypes    []ImportValueDTO  `json:"link_types"` // типы связей, для которых нужно решение
+	HasSprints   bool              `json:"has_sprints"`
 	StatusList   []ImportOptionDTO `json:"status_options"`
 	TypeList     []ImportOptionDTO `json:"type_options"`
 	PointList    []ImportOptionDTO `json:"point_options"`
@@ -110,8 +116,18 @@ type ImportSampleDTO struct {
 	Assignee string `json:"assignee"`
 }
 
+// ImportCountsDTO — что переносится вместе с задачами; вложения остаются в источнике.
+type ImportCountsDTO struct {
+	Comments    int `json:"comments"`
+	Links       int `json:"links"`
+	Versions    int `json:"versions"`
+	NewVersions int `json:"new_versions"`
+	Attachments int `json:"attachments"`
+}
+
 // ImportPreviewDTO — что сделает импорт; ничего ещё не записано.
 type ImportPreviewDTO struct {
+	ImportCountsDTO
 	Create      int               `json:"create"`
 	Skip        int               `json:"skip"`
 	Fail        int               `json:"fail"`
@@ -126,6 +142,7 @@ type ImportPreviewDTO struct {
 
 // ImportResultDTO — что импорт сделал.
 type ImportResultDTO struct {
+	ImportCountsDTO
 	Imported int             `json:"imported"`
 	Skipped  int             `json:"skipped"`
 	Failed   int             `json:"failed"`

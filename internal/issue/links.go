@@ -56,7 +56,9 @@ type LinkUnits interface {
 }
 
 // linkPhrases — подписи события на каждой из сторон.
-func linkPhrases(ctx context.Context, tx LinkScope, kind string, src, dst int64) (onSrc, onDst i18n.M) {
+func linkPhrases(ctx context.Context, tx interface {
+	TaskLabel(context.Context, int64) string
+}, kind string, src, dst int64) (onSrc, onDst i18n.M) {
 	ls, ld := tx.TaskLabel(ctx, src), tx.TaskLabel(ctx, dst)
 	switch kind {
 	case LinkBlocks:

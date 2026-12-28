@@ -20,14 +20,36 @@ const (
 	FUpdated  = "updated"
 	FResolved = "resolved"
 	FParent   = "parent"
+	FComment  = "comment"
+	FLink     = "link"
+	FVersion  = "version"
+	FSprint   = "sprint"
+	FAttach   = "attachment"
 )
 
 // Fields — поля в порядке списка выбора.
 var Fields = []string{FTitle, FDesc, FType, FStatus, FPriority, FEstimate, FAssignee, FReporter, FLabels, FDue,
-	FCreated, FUpdated, FResolved, FParent, FKey, FID}
+	FCreated, FUpdated, FResolved, FParent, FComment, FLink, FVersion, FSprint, FAttach, FKey, FID}
 
 // manyColumns — поле, в которое идут несколько колонок сразу.
-func manyColumns(f string) bool { return f == FLabels || f == FParent }
+func manyColumns(f string) bool {
+	switch f {
+	case FLabels, FParent, FComment, FLink, FVersion, FSprint, FAttach:
+		return true
+	}
+	return false
+}
+
+// linkHeader — «Inward issue link (Blocks)»: тип связи и её направление. Иной заголовок — тип из него, наружу.
+func linkHeader(h string) (typ string, outward, ok bool) {
+	low := strings.ToLower(h)
+	for _, p := range []string{"inward issue link (", "outward issue link ("} {
+		if strings.HasPrefix(low, p) && strings.HasSuffix(low, ")") {
+			return strings.TrimSpace(h[len(p) : len(h)-1]), p[0] == 'o', true
+		}
+	}
+	return h, true, false
+}
 
 // names — заголовки Jira и обычные названия колонок (в нижнем регистре) в порядке предпочтения.
 var names = []struct {
@@ -50,6 +72,10 @@ var names = []struct {
 	{FUpdated, []string{"updated", "обновлено"}},
 	{FResolved, []string{"resolved", "closed", "решено"}},
 	{FParent, []string{"parent id", "parent", "parent key", "custom field (epic link)", "epic link", "custom field (parent link)"}},
+	{FComment, []string{"comment", "comments", "комментарий"}},
+	{FVersion, []string{"fix version/s", "fix versions", "fix version"}},
+	{FSprint, []string{"sprint", "custom field (sprint)", "спринт"}},
+	{FAttach, []string{"attachment", "attachments", "вложение"}},
 }
 
 // Recognise — выгрузка Jira узнаётся по своим колонкам.
@@ -76,6 +102,11 @@ func Guess(header []string) []string {
 				}
 				out[i], taken = n.field, true
 			}
+		}
+	}
+	for i, h := range header {
+		if _, _, ok := linkHeader(h); ok && out[i] == "" {
+			out[i] = FLink
 		}
 	}
 	return out

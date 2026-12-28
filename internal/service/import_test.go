@@ -340,6 +340,19 @@ func (t failingTx) Audit(ctx context.Context, a, b string, m i18n.M) error {
 }
 func (t failingTx) ImportTx() issue.ImportTx { return failingImport{t.AdminTx.ImportTx(), t.f} }
 func (t failingTx) LabelTx() issue.LabelTx   { return failingLabels{t.AdminTx.LabelTx(), t.f} }
+func (t failingTx) VersionTx() issue.VersionTx {
+	return failingVersions{t.AdminTx.VersionTx(), t.f}
+}
+
+type failingVersions struct {
+	issue.VersionTx
+	f failingUnits
+}
+
+func (t failingVersions) InsertVersion(ctx context.Context, p, n, d, a, b string) (int64, error) {
+	id, err := t.VersionTx.InsertVersion(ctx, p, n, d, a, b)
+	return id, t.f.step(err)
+}
 
 type failingLabels struct {
 	issue.LabelTx
@@ -365,6 +378,12 @@ func (t failingImport) AddImportedTags(ctx context.Context, v []issue.ImportTag)
 func (t failingImport) AppendImported(ctx context.Context, a string, v []issue.ImportEvent) error {
 	return t.f.step(t.ImportTx.AppendImported(ctx, a, v))
 }
+func (t failingImport) AppendImportedQuiet(ctx context.Context, a string, v []issue.ImportEvent) error {
+	return t.f.step(t.ImportTx.AppendImportedQuiet(ctx, a, v))
+}
+func (t failingImport) AppendImportedComments(ctx context.Context, a string, v []issue.ImportEntry) error {
+	return t.f.step(t.ImportTx.AppendImportedComments(ctx, a, v))
+}
 func (t failingImport) RemoveImportWatchers(ctx context.Context, v []int64) error {
 	return t.f.step(t.ImportTx.RemoveImportWatchers(ctx, v))
 }
@@ -377,15 +396,15 @@ func (t failingImport) RecordImports(ctx context.Context, v []issue.ImportRecord
 func (t failingImport) RememberKeys(ctx context.Context, v []issue.KeyAlias) error {
 	return t.f.step(t.ImportTx.RememberKeys(ctx, v))
 }
-func (t failingImport) InsertParents(ctx context.Context, v []issue.ImportLink) error {
-	return t.f.step(t.ImportTx.InsertParents(ctx, v))
+func (t failingImport) InsertImportedLinks(ctx context.Context, v []issue.ImportLink) error {
+	return t.f.step(t.ImportTx.InsertImportedLinks(ctx, v))
 }
 func (t failingImport) SetNextNumber(ctx context.Context, p string, n int64) error {
 	return t.f.step(t.ImportTx.SetNextNumber(ctx, p, n))
 }
 
 var importTables = []string{"projects", "project_members", "tasks", "task_tags", "task_keys", "task_links", "task_imports",
-	"labels", "entries", "watchers", "notifications", "audit"}
+	"labels", "versions", "entries", "watchers", "notifications", "audit"}
 
 func importState(t *testing.T, s *store.Store) string {
 	t.Helper()
@@ -397,31 +416,37 @@ func importState(t *testing.T, s *store.Store) string {
 }
 
 func TestImportAllOrNothing(t *testing.T) {
-	s, svc, ctx := importBoard(t)
-	data := jiraFile(t)
-	o := newTarget("acme")
-	o.Target.Prefix = "NEW"
-	p, err := svc.Import().Preview(ctx, data, o)
-	store.Must(t, err)
-	o.Fingerprint = p.Fingerprint
-	before := importState(t, s)
-	for at := 1; ; at++ {
-		n := 0
-		broken := NewImportService(s.ImportReads(), failingUnits{s.AdminRepo(), &at, &n})
-		_, err := broken.Run(ctx, data, o)
-		if err == nil {
-			// Сбоить больше нечему: все виды записей пройдены.
-			if at < 13 {
-				t.Errorf("шагов записи всего %d", at-1)
+	for name, c := range map[string]struct {
+		data  []byte
+		steps int
+	}{"jira": {jiraFile(t), 13}, "content": {content(), 11}} {
+		t.Run(name, func(t *testing.T) {
+			s, svc, ctx := importBoard(t)
+			o := newTarget("acme")
+			o.Target.Prefix = "NEW"
+			p, err := svc.Import().Preview(ctx, c.data, o)
+			store.Must(t, err)
+			o.Fingerprint = p.Fingerprint
+			before := importState(t, s)
+			for at := 1; ; at++ {
+				n := 0
+				broken := NewImportService(s.ImportReads(), failingUnits{s.AdminRepo(), &at, &n})
+				_, err := broken.Run(ctx, c.data, o)
+				if err == nil {
+					// Сбоить больше нечему: все виды записей пройдены.
+					if at < c.steps {
+						t.Errorf("шагов записи всего %d", at-1)
+					}
+					return
+				}
+				if !errors.Is(err, errBoom) {
+					t.Fatal(err)
+				}
+				if after := importState(t, s); after != before {
+					t.Fatalf("сбой на шаге %d оставил следы:\n%s\n%s", at, before, after)
+				}
 			}
-			return
-		}
-		if !errors.Is(err, errBoom) {
-			t.Fatal(err)
-		}
-		if after := importState(t, s); after != before {
-			t.Fatalf("сбой на шаге %d оставил следы:\n%s\n%s", at, before, after)
-		}
+		})
 	}
 }
 
