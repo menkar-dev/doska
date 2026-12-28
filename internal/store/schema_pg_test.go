@@ -315,6 +315,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_014_identities.sql")  // №18: привязки личностей, как SQLite №38
 	pgApplyFile(t, pg, "schema_pg_015_agents.sql")      // №19: пул агентов, как SQLite №39
 	pgApplyFile(t, pg, "schema_pg_016_next_sprint.sql") // №20: отметка «следующий спринт», как SQLite №41
+	pgApplyFile(t, pg, "schema_pg_017_task_imports.sql") // №21: след импорта, как SQLite №42
 
 	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
@@ -440,7 +441,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 				}
 			}
 			// INTEGER PRIMARY KEY (кроме flow_rev с id = 1) — идентичность BY DEFAULT.
-			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" && tb != "agent_profiles" {
+			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" && tb != "agent_profiles" && tb != "task_imports" {
 				if p[2] != "YES:BY DEFAULT" {
 					t.Errorf("%s.%s: ждали identity BY DEFAULT, в Postgres %q", tb, c.name, p[2])
 				}

@@ -43,6 +43,11 @@ func xferSource(t *testing.T, tweak ...string) string {
 		s.Close()
 		t.Fatal(err)
 	}
+	if _, err := s.DB.Exec(`INSERT INTO task_imports(task_id, project, source, orig_key, imported_at, hashes)
+		VALUES (?, 'infra', 'csv', 'OLD-1', '2026-05-01T12:00:00.000Z', '{}')`, id); err != nil {
+		s.Close()
+		t.Fatal(err)
+	}
 	s.Close()
 	if len(tweak) > 0 {
 		db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(0)&_pragma=ignore_check_constraints(1)")
@@ -141,6 +146,10 @@ func TestImportDryRunAndSourceUntouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Уведомление одно — перенесённое: триггер notify_watchers при вставке журнала молчал.
+	var imported int
+	if err := db.QueryRow(`SELECT count(*) FROM task_imports WHERE orig_key = 'OLD-1'`).Scan(&imported); err != nil || imported != 1 {
+		t.Fatalf("след импорта не перенесён: %d %v", imported, err)
+	}
 	if tasks != 1 || notes != 1 {
 		t.Fatalf("задач %d, уведомлений %d; ждали 1 и 1", tasks, notes)
 	}
