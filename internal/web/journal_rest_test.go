@@ -55,7 +55,6 @@ func heads(p journalPage) string {
 	return strings.Join(r, ",")
 }
 
-// walk листает ресурс по курсору, отдавая тексты в порядке выдачи; between вызывается после каждой страницы.
 func walk(t *testing.T, ts *httptest.Server, base string, limit int, between func()) (texts []string, pages int) {
 	t.Helper()
 	cursor := ""
@@ -111,7 +110,7 @@ func TestRESTJournalCursorPaging(t *testing.T) {
 			seen[x] = true
 		}
 	}
-	// Дописывание между страницами: при created новые записи доезжают в хвосте, при -created не мешают.
+	// при created новые записи доезжают в хвосте, при -created не мешают
 	n := 0
 	add := func() {
 		n++
@@ -142,7 +141,7 @@ func TestRESTJournalCursorAndParamErrors(t *testing.T) {
 	cur := *getJournal(t, ts, base+"?limit=1").NextCursor
 	call(t, ts, "GET", base+"?limit=1&cursor="+cur, nil, 200)
 	for _, bad := range []string{
-		"cursor=" + cur + "&sort=created", // другой sort
+		"cursor=" + cur + "&sort=created",
 		"cursor=" + cur + "&author=claude-dev",
 		"cursor=" + cur + "&role=dev",
 		"cursor=!!!", "cursor=" + cur[:len(cur)-3], "cursor=" + base64.RawURLEncoding.EncodeToString([]byte("x|y")),
@@ -152,7 +151,6 @@ func TestRESTJournalCursorAndParamErrors(t *testing.T) {
 			t.Fatalf("%s: %s", bad, out)
 		}
 	}
-	// Курсор с фильтром работает только с тем же фильтром.
 	pf := getJournal(t, ts, base+"?role=dev&limit=1")
 	if pf.NextCursor == nil {
 		t.Fatal("нет курсора")

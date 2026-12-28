@@ -10,10 +10,10 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// lang переключает язык страницы; действует со следующего открытия.
+// действует со следующего открытия
 func (u *U) lang(l string) { u.js(`document.cookie = "tb_lang=`+l+`; path=/"`, nil) }
 
-// shotDir — каталог снимков из окружения (DOSKA265_SHOTS); пусто — снимки не нужны.
+// DOSKA265_SHOTS; пусто — снимки не нужны
 func shotDir() string {
 	dir := os.Getenv("DOSKA265_SHOTS")
 	if dir != "" {
@@ -22,7 +22,6 @@ func shotDir() string {
 	return dir
 }
 
-// Участнику поле меток предлагает любую метку доски и создание новой; поле без создания при пустом поиске это говорит.
 func TestBrowserLabelNoMatchDOSKA263(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")

@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// размер карточек S/M/L и свёрнутые колонки; всё — в localStorage и
-// переживает перезагрузку и автообновление.
 func TestBrowserBoardDensityCollapseDOSKA64(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Плотность", laneStatuses, nil)
@@ -42,14 +40,13 @@ func TestBrowserBoardDensityCollapseDOSKA64(t *testing.T) {
 		u.open("/?project=den&sprint=")
 		u.wait("размер L после перезагрузки", `document.querySelector(".board").classList.contains("l")`)
 
-		// Сворачивает только кнопка «‹»: от случайного клика по названию колонка не сворачивается.
+		// от случайного клика по названию не сворачивается
 		u.clickJS(`.colh[data-col="review"] .colh-t`)
 		var title bool
 		u.js(`document.querySelector('.colh[data-col="review"]').classList.contains("collapsed")`, &title)
 		if title {
 			u.Errorf("клик по названию свернул колонку")
 		}
-		// Свёрнутая колонка: узкая полоса с вертикальной подписью и числом.
 		u.clickJS(`.colh[data-col="review"] .cc`)
 		u.wait("колонка свёрнута", `document.querySelector('.colh[data-col="review"]').classList.contains("collapsed")`)
 		var m struct {
@@ -63,7 +60,6 @@ func TestBrowserBoardDensityCollapseDOSKA64(t *testing.T) {
 		if m.W > 40 || !strings.HasPrefix(m.Mode, "vertical") || m.Vt != "Code Review · 1" || !m.Hidden {
 			u.Errorf("свёрнутая колонка: ширина %v, writing-mode %q, подпись %q, карточки скрыты: %v", m.W, m.Mode, m.Vt, m.Hidden)
 		}
-		// Переживает автообновление и перезагрузку.
 		u.refreshMark()
 		u.waitRefreshed("свёрнутая колонка")
 		if !u.jsBool(`document.querySelector('.colh[data-col="review"]').classList.contains("collapsed")`) {

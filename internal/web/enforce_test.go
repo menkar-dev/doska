@@ -13,11 +13,9 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Права записи по схемам: агент по личному токену пишет по своей роли в проекте и в REST, и в MCP. Ожидание
-// выводится из схемы посева: право есть — запись проходит, роли в проекте нет — 404, права нет — 403.
-// Имена и пароли выдуманные.
+// Ожидание выводится из схемы посева: право есть — проходит, роли в проекте нет — 404, права нет — 403. Имена и пароли выдуманные.
 
-// agentWithRole — агент с личным токеном и ролью role в infra ("" — не участник).
+// "" — не участник
 func agentWithRole(t *testing.T, srv *httptest.Server, admin *sess, name, role string) (token string, id int64) {
 	t.Helper()
 	if code, out := asAgent(t, srv, "POST", "/api/tasks", map[string]any{"title": "seed " + name, "project": "infra", "author": name}); code != 201 {
@@ -42,7 +40,6 @@ func seededGrants(t *testing.T, admin *sess) map[string][]string {
 	return nil
 }
 
-// mcpTool — вызов инструмента по токену: ok, текст результата.
 func mcpTool(t *testing.T, srv *httptest.Server, token, name string, args map[string]any) (bool, string) {
 	t.Helper()
 	code, out := withToken(t, srv, token, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
@@ -176,7 +173,7 @@ func TestWriteMatrixByRole(t *testing.T) {
 	}
 }
 
-// boardState — отпечаток данных доски: любая удавшаяся запись его меняет.
+// любая удавшаяся запись его меняет
 func boardState(t *testing.T, st *store.Store) string {
 	t.Helper()
 	var out []string
@@ -195,7 +192,6 @@ func boardState(t *testing.T, st *store.Store) string {
 	return strings.Join(out, "|")
 }
 
-// Читатель ничего не меняет ни одним пишущим инструментом из tools/list.
 func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 	srv, st := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -227,7 +223,7 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 		}
 	}
 	store.Must(t, json.Unmarshal(out, &list))
-	// Правдоподобные аргументы по схеме инструмента: чужие или пустые отсеялись бы проверкой схемы, а не правами.
+	// чужие или пустые аргументы отсеялись бы проверкой схемы, а не правами
 	common := map[string]any{"id": a.ID, "issue": a.ID, "task": a.ID, "from": a.ID, "to": b.ID, "before": b.ID, "blocked_by": []int64{b.ID},
 		"project": "infra", "key": "infra", "title": "x", "text": "x", "name": "x", "status": "in_progress",
 		"type": "blocked_by", "hours": 1, "version": "1.0", "sprint": "S1", "ids": []int64{a.ID, b.ID},
@@ -262,14 +258,12 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 		delete(args, "lang")
 		return args
 	}
-	// Спринт и релиз есть: инструменты над ними доходят до прав, а не до «не найдено».
 	asAgent(t, srv, "POST", "/api/sprints", map[string]any{"name": "S1", "author": "lead"})
 	asAgent(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "author": "lead"})
-	// Работа с номером 1 есть: удаление доходит до прав.
 	if code, out := asAgent(t, srv, "POST", fmt.Sprintf("/api/v1/issues/%d/worklog", a.ID), map[string]any{"hours": 1, "author": "lead"}); code != 201 {
 		t.Fatalf("списание: %d %s", code, out)
 	}
-	// Своё, а не данные проектов: фильтры и отметки уведомлений читателю доступны.
+	// своё, а не данные проектов
 	personal := map[string]bool{"save_filter": true, "delete_filter": true, "mark_notifications_read": true, "my_notifications": true}
 	before := boardState(t, st)
 	writes := 0
@@ -279,8 +273,7 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 		}
 		writes++
 		ok, text := mcpTool(t, srv, tok, tool.Name, argsFor(tool.InputSchema.Properties, tool.InputSchema.Required))
-		// Отказ — по правам, а не по разбору аргументов: иначе проверка ничего бы не доказала.
-		// Вложений в тестовом сервере нет (каталог не задан): удалять нечего.
+		// отказ должен быть по правам, а не по разбору аргументов; вложений в тестовом сервере нет
 		refused := strings.HasPrefix(text, "forbidden") || tool.Name == "delete_attachment" && strings.HasPrefix(text, "not found")
 		if ok || !refused {
 			t.Errorf("%s: ждали отказ по правам: ok=%v %s", tool.Name, ok, text)
@@ -294,7 +287,6 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 	}
 }
 
-// Общий токен — прежние права: настройки проекта, спринты, релизы, чужая подпись агента.
 func TestSharedTokenKeepsRights(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	for _, c := range []struct {
@@ -312,7 +304,6 @@ func TestSharedTokenKeepsRights(t *testing.T) {
 	}
 }
 
-// Проект, заведённый после переноса прав, и агент, заведённый после него, пишут как раньше.
 func TestNewProjectAndAgentKeepRights(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -338,7 +329,6 @@ func TestNewProjectAndAgentKeepRights(t *testing.T) {
 			}
 		}
 	}
-	// чтения агента с ролями везде — те же, что по общему токену, вместе с общим числом
 	for _, path := range []string{"/api/v1/issues", "/api/v1/projects", "/api/v1/activity?with_total=true", "/api/v1/summary", "/api/v1/labels"} {
 		_, shared := asAgent(t, srv, "GET", path, nil)
 		for name, tok := range map[string]string{"старый агент": old, "новый агент": fresh} {
@@ -358,14 +348,12 @@ func TestNewProjectAndAgentKeepRights(t *testing.T) {
 	}
 }
 
-// setRole — роль пользователя в проекте ("" — снять участие).
 func setRole(t *testing.T, admin *sess, project string, id int64, role string) {
 	t.Helper()
 	admin.want(t, "PUT", "/api/v1/projects/"+project+"/access/members",
 		map[string]any{"subject_kind": "user", "subject": fmt.Sprint(id), "role": role}, 200)
 }
 
-// writtenID — номер из ответа записи.
 func writtenID(t *testing.T, out []byte) int64 {
 	t.Helper()
 	var v struct{ ID int64 }
@@ -375,7 +363,6 @@ func writtenID(t *testing.T, out []byte) int64 {
 	return v.ID
 }
 
-// Спринты, пакет, связи и перенос между проектами, удаление чужого — по правам всех затронутых проектов.
 func TestCrossProjectWrites(t *testing.T) {
 	srv, st := usersServer(t, "infra", "docs", "hidden")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -398,7 +385,7 @@ func TestCrossProjectWrites(t *testing.T) {
 			t.Errorf("%s: %d, ждали %d: %s", what, code, want, out)
 		}
 	}
-	// Спринт: новый — manage_sprints хоть где-то; с задачами — во всех их проектах.
+	// новый — manage_sprints хоть где-то; с задачами — во всех их проектах
 	c, out := withToken(t, srv, dev, "POST", "/api/sprints", map[string]any{"name": "S-dev"})
 	expect("спринт без manage_sprints", c, 403, out)
 	c, out = withToken(t, srv, lead, "POST", "/api/sprints", map[string]any{"name": "S1"})
@@ -415,7 +402,7 @@ func TestCrossProjectWrites(t *testing.T) {
 		t.Errorf("отказ не называет проекты: %s", out)
 	}
 
-	// Пакет — всё или ничего: невидимая — 404, видимая без права — 403, ничего не записано.
+	// всё или ничего: невидимая — 404, видимая без права — 403
 	before := boardState(t, st)
 	c, out = withToken(t, srv, dev, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{doc, hid}, "priority": "P1"})
 	expect("пакет с невидимой", c, 404, out)
@@ -429,7 +416,7 @@ func TestCrossProjectWrites(t *testing.T) {
 		t.Errorf("пакет записал часть: %s → %s", before, after)
 	}
 
-	// Связь — правка на обоих концах; перенос — create в проекте назначения.
+	// связь — правка на обоих концах; перенос — create в проекте назначения
 	c, out = withToken(t, srv, dev, "POST", fmt.Sprintf("/api/tasks/%d/links", in), map[string]any{"type": "blocked_by", "to": doc})
 	expect("связь с задачей читателя", c, 403, out)
 	c, out = withToken(t, srv, dev, "POST", fmt.Sprintf("/api/tasks/%d/links", in), map[string]any{"type": "blocked_by", "to": hid})
@@ -442,8 +429,6 @@ func TestCrossProjectWrites(t *testing.T) {
 	expect("перенос разработчиком в docs", c, 200, out)
 }
 
-// Человек, администратор проекта без глобального admin: настройки и чужие комментарии своего проекта — да,
-// чужого проекта — нет; разработчик чужой комментарий не удаляет.
 func TestProjectAdministratorByCookie(t *testing.T) {
 	srv, st := usersServer(t, "infra", "docs")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -472,7 +457,6 @@ func TestProjectAdministratorByCookie(t *testing.T) {
 	d.want(t, "POST", "/api/projects/infra/versions", map[string]any{"name": "2.0"}, 403)
 }
 
-// Схема, где у роли есть смена статуса, но нет правки: пакет со статусом и метками — отказ по edit.
 func TestBulkLabelsNeedEdit(t *testing.T) {
 	srv, st := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -487,7 +471,6 @@ func TestBulkLabelsNeedEdit(t *testing.T) {
 	if c, out := withToken(t, srv, tok, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{tk.ID}, "status": "in_progress"}); c != 200 {
 		t.Errorf("только статус: %d %s", c, out)
 	}
-	// Категория — смена статуса: того же права довольно в REST и MCP.
 	if c, out := withToken(t, srv, tok, "POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{tk.ID}, "category": "backlog"}); c != 200 {
 		t.Errorf("только категория: %d %s", c, out)
 	}

@@ -1,10 +1,9 @@
-// «Участники» в настройках проекта: роль, добавление, снятие, схема прав. После правки перечитывается
-// только эта секция: в остальных может быть несохранённое.
+// перечитывается только эта секция: в остальных может быть несохранённое
 (function () {
   "use strict";
   const T = window.t;
   const { yes, api, say } = window.TB;
-  // refresh подменяет содержимое #main: секцию ищем каждый раз, слушатели — на main.
+  // слушатели — на main
   const section = () => document.querySelector("[data-people]");
   if (!section()) return;
   const main = document.getElementById("main");
@@ -17,13 +16,13 @@
     const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-people]");
     if (fresh && section()) section().innerHTML = fresh.innerHTML;
   }
-  // Записи — строго по очереди: следующая сверяется с тем, что поставила предыдущая.
+  // строго по очереди: следующая сверяется с тем, что поставила предыдущая
   let last = Promise.resolve();
   const save = (path, body) => last = last.then(() => api("PUT", base + path, body))
     .then(() => say(T("js.people.saved"))).catch((e) => say(e.message, true)).then(reload).catch((e) => say(e.message, true));
-  // seen — роль на странице (пустая — в проекте не был). Снятие идёт без неё: лишнего доступа оно не даёт.
+  // seen — роль на странице; снятие идёт без неё: лишнего доступа не даёт
   const setRole = (kind, subject, role, seen) => save("members", Object.assign({ subject_kind: kind, subject, role }, seen === undefined ? {} : { if_seen: { role: seen } }));
-  // was — что было выбрано до правки; выбранное становится прежним сразу: стрелками роль меняют быстрее, чем придёт ответ.
+  // выбранное становится прежним сразу: стрелками роль меняют быстрее, чем приходит ответ
   function was(sel) {
     const old = [...sel.options].find((o) => o.defaultSelected), now = sel.selectedOptions[0];
     old.defaultSelected = false;

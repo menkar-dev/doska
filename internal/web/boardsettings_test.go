@@ -9,8 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Настройка панели Backlog: по умолчанию включена, сохраняется, архив и чужой ключ отказываются,
-// удаление проекта её снимает; правило «All projects» — включена хотя бы у одного видимого.
+// «All projects» — включена хотя бы у одного видимого
 func TestBoardSettings(t *testing.T) {
 	st, srv := checklistBoard(t)
 	ctx := context.Background()
@@ -59,7 +58,6 @@ func TestBoardSettings(t *testing.T) {
 	}
 }
 
-// «Группы по умолчанию»: по умолчанию развёрнуты, PUT меняет только присланные поля, отказ без обоих.
 func TestBoardSettingsCollapseGroups(t *testing.T) {
 	st, srv := checklistBoard(t)
 	if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, `"collapse_groups":false`) {
@@ -93,7 +91,7 @@ func TestBoardSettingsCollapseGroups(t *testing.T) {
 	}
 }
 
-// Параллельные частичные записи разных полей не затирают друг друга: слияние идёт внутри транзакции.
+// слияние идёт внутри транзакции
 func TestBoardSettingsPartialWritesDoNotClobber(t *testing.T) {
 	st, _ := checklistBoard(t)
 	ctx := context.Background()

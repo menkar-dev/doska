@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Уведомления и наблюдатели по REST и MCP: отметка прочитанным, подписка, отказы по каждому решению на en и ru
-// и дамп таблиц — байт в байт.
+// дамп таблиц байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestNotifyCorpus|TestNotifyRightsCorpus' (на SQLite и с -tags pg).
 
 var notifyTables = []struct{ name, order string }{
@@ -105,7 +104,6 @@ func TestNotifyCorpus(t *testing.T) {
 	compareAdminGolden(t, "notify", stableStamps(res))
 }
 
-// Права: участник видит и подписывается только на свои проекты, читатель не подписывается.
 func TestNotifyRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t, "doska", "tracker")
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
@@ -126,13 +124,12 @@ func TestNotifyRightsCorpus(t *testing.T) {
 	alice := mustLogin(t, srv, "alice", corpusPasswords[0])
 	bob := mustLogin(t, srv, "bob", corpusPasswords[1])
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
-	// Упоминание будит только тех, кто уже был на доске: alice и bob пишут по комментарию.
+	// упоминание будит только тех, кто уже был на доске
 	for _, who := range []string{"alice", "bob"} {
 		if _, err := st.Comment(ctx, d1, who, "привет"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// Упоминания рождают уведомления участникам и владельцу; задачи другого проекта — вне видимости alice.
 	for _, c := range []struct {
 		id   int64
 		text string

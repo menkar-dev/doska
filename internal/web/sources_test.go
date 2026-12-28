@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// goSources — исходники всех пакетов доски без тестов и их вспомогательных _kit.go: охранные тесты читают код целиком, а не один каталог.
+// охранные тесты читают код всех пакетов; без тестов и _kit.go
 func goSources() []string {
 	var out []string
 	for _, dir := range []string{".", "../store", "../workflow", "../i18n", "../jql", "../view", "../service", "../mcp", "../app", "../issue", "../intake"} {
@@ -22,12 +22,11 @@ func goSources() []string {
 	return out
 }
 
-// srcKey — имя файла в allow-листе: «x.go» для web, «store/x.go» для остальных пакетов.
+// «x.go» для web, «store/x.go» для остальных
 func srcKey(p string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(p, "./"), "../")
 }
 
-// pkgDirOf — каталог пакета (под internal/) для пути из goSources.
 func pkgDirOf(p string) string {
 	if d := filepath.Dir(p); d != "." {
 		return filepath.Base(d)

@@ -8,8 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Пароль владельца, заданный при прежнем минимуме, пускает дальше, а DOSKA_ADMIN_PASSWORD доске, где пароль уже
-// есть, не мешает, какой бы длины он ни был.
+// пароль, заданный при прежнем минимуме, пускает дальше
 func TestShorterOwnerPasswordKeepsWorking(t *testing.T) {
 	srv, st := usersServer(t)
 	hash, err := st.Hasher().Hash("eight-ch")
@@ -22,7 +21,6 @@ func TestShorterOwnerPasswordKeepsWorking(t *testing.T) {
 	}
 }
 
-// На новой доске короткий DOSKA_ADMIN_PASSWORD — отказ.
 func TestShortAdminPasswordRefusedOnNewBoard(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)
@@ -36,7 +34,6 @@ func TestShortAdminPasswordRefusedOnNewBoard(t *testing.T) {
 	}
 }
 
-// Отвязка личности закрывает входы пользователя, в том числе открытые через неё.
 func TestUnbindIdentityClosesSessions(t *testing.T) {
 	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeRedirect{}}})
 	bindIdentity(t, srv, st, "alice", "fake", "ext-alice")

@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Выпуск с move_to "0" / 0 — отказ, а не разыменование nil; процесс жив.
+// отказ, а не разыменование nil
 func TestReleaseMoveToZero(t *testing.T) {
 	srv := newTestServer(t)
 	var v store.Version
@@ -30,14 +30,13 @@ func TestReleaseMoveToZero(t *testing.T) {
 	if !isErr || !strings.Contains(txt, "not a version") {
 		t.Fatalf("MCP move_unfinished_to=0: %s", txt)
 	}
-	// Сервер жив и версия не выпущена.
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "list_versions", "arguments": map[string]any{"project": "infra"}}))
 	if isErr || !strings.Contains(txt, `"unreleased"`) {
 		t.Fatalf("после отказа: %s", txt)
 	}
 }
 
-// Оценка и остаток ограничены сверху: бесконечность ломала бы JSON.
+// бесконечность ломала бы JSON
 func TestHoursCapped(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -73,7 +72,6 @@ func TestHoursCapped(t *testing.T) {
 	call(t, srv, "GET", "/api/tasks/INF-1", nil, 200)
 }
 
-// Чужую запись журнала работ по токену не удалить; владелец в интерфейсе — может.
 func TestWorklogDeleteByAuthor(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -94,7 +92,6 @@ func TestWorklogDeleteByAuthor(t *testing.T) {
 	if resp, body := do(t, "DELETE", srv.URL+"/api/worklog/"+store.Itoa(w1.ID)+"?author=claude-a", "", bearer(testToken), json); resp.StatusCode != 200 {
 		t.Fatalf("своя запись по токену: %d %s", resp.StatusCode, body)
 	}
-	// Владелец в интерфейсе — cookie после входа.
 	form := header("Content-Type", "application/x-www-form-urlencoded")
 	resp, _ = do(t, "POST", srv.URL+"/login", "token="+testToken+"&next=%2F", form)
 	var ck *http.Cookie

@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Ключ статуса правится прямо в редакторе процесса: предпросмотр показывает переименование без переезда
-// карточек, после сохранения карточка стоит в том же статусе под новым ключом.
 func TestBrowserSettingsStatusKeyRenameDOSKA248(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Rename248", laneStatuses, []workflow.Transition(nil))

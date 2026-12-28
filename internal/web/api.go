@@ -19,7 +19,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 )
 
-// REST под /api/v1 (старые /api/... — алиасы, см. routes.go). Ответы — JSON; ошибки — {"error": "..."} с 400/404/500.
+// Старые /api/... — алиасы, см. routes.go.
 
 func (a *app) routesAPI(mux *router) {
 	mux.api("GET /issues", a.apiList)
@@ -99,14 +99,12 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	writeJSON(w, code, body)
 }
 
-// isJSON — Content-Type запроса application/json (параметры вроде charset не мешают).
 func isJSON(r *http.Request) bool {
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	return err == nil && mt == "application/json"
 }
 
-// requireJSON отклоняет запись под /api с телом не-JSON (415) — даже если
-// обработчик тела не читает, как POST /api/v1/admin/backup.
+// даже если обработчик тела не читает, как POST /api/v1/admin/backup
 func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -120,8 +118,7 @@ func requireJSON(next http.Handler) http.Handler {
 	})
 }
 
-// isUpload — загрузка вложения: тело — сам файл. От подделки с чужого сайта защищает
-// обязательный X-Filename (нестандартный заголовок требует preflight) и Origin для cookie.
+// От подделки с чужого сайта защищают X-Filename (нестандартный заголовок требует preflight) и Origin для cookie.
 func isUpload(r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		return false
@@ -132,13 +129,11 @@ func isUpload(r *http.Request) bool {
 	return p != path && i > 0 && p[i:] == "/attachments"
 }
 
-// maxJSONBody — потолок тела JSON-запроса под /api.
 const maxJSONBody = 1 << 20
 
 func readJSON(r *http.Request, v any) error { return readJSONMax(r, v, maxJSONBody) }
 
-// readJSONMax — то же с потолком тела: больше — отказ с понятной причиной,
-// а не обрезанный JSON.
+// отказ, а не обрезанный JSON
 func readJSONMax(r *http.Request, v any, max int64) error {
 	if !isJSON(r) {
 		return i18n.ErrUnsupportedMedia
@@ -153,8 +148,7 @@ func readJSONMax(r *http.Request, v any, max int64) error {
 	return decodeBody(body, v, r.URL.Query().Get("author"))
 }
 
-// decodeBody — строгий разбор тела: неизвестное поле — отказ, а не молча пропущенная
-// правка. author вынимается из тела и ставится в поле Author, если оно есть.
+// неизвестное поле — отказ; author из тела ставится в поле Author
 func decodeBody(body []byte, v any, author string) error {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(body, &obj) == nil && obj != nil {
@@ -190,7 +184,6 @@ func truthy(v string) bool {
 	return false
 }
 
-// filterFromQuery — общий разбор фильтров для REST и страниц интерфейса.
 func filterFromQuery(q url.Values) (store.Filter, error) {
 	f := store.Filter{
 		Project:         q.Get("project"),
@@ -240,7 +233,7 @@ func filterFromQuery(q url.Values) (store.Filter, error) {
 	if v := q.Get("parent"); v != "" {
 		n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64)
 		if err != nil {
-			f.ParentRef = v // ключ: разрешит List
+			f.ParentRef = v
 		}
 		f.Parent = n
 	}
@@ -252,9 +245,7 @@ var (
 	taskCategories = []string{"backlog", "active", "waiting", "done", "cancelled"}
 )
 
-// taskPage — общая часть списка и поиска: порядок (без явного sort с JQL — порядок самого
-// запроса), срез по курсору и проекция полей. Вне постраничности хранилищу sort и limit не
-// передаются.
+// без явного sort с JQL — порядок самого запроса; вне постраничности sort и limit хранилищу не передаются
 func taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, load func() ([]*store.Task, error), wrap func(pageOf, []*store.Task) any) {
 	if err := firstErr(enumParam(q, "type", taskTypes...), enumParam(q, "category", taskCategories...)); err != nil {
 		writeErr(w, r, err)
@@ -266,7 +257,7 @@ func taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, 
 		case byJQL:
 			ss.names = append([]string{"jql"}, ss.names...)
 		case truthy(q.Get("backlog")):
-			ss.names = append([]string{"rank"}, ss.names...) // бэклог — в порядке ранга, как отдаёт хранилище
+			ss.names = append([]string{"rank"}, ss.names...) // бэклог — в порядке ранга
 		}
 	}
 	pr, err := parsePage(q, ss.spec(), queryKey(r))
@@ -319,14 +310,12 @@ func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 	taskPage(w, r, q, f.JQL != "", func() ([]*store.Task, error) { return a.svc.Tasks().List(r.Context(), f) }, nil)
 }
 
-// createRequest — NewTask (вместе со связями, которые удобно задать сразу)
-// с терпимым разбором полей из форм.
 type createRequest struct {
 	service.TaskCreateDTO
-	parentKey string // parent ключом (TSK-12): разрешается в apiCreate
+	parentKey string
 }
 
-// UnmarshalJSON терпит priority числом и estimate/value строкой из форм.
+// priority числом и estimate/value строкой из форм
 func (c *createRequest) UnmarshalJSON(b []byte) error {
 	type plain createRequest
 	var raw map[string]json.RawMessage
@@ -496,7 +485,6 @@ func (a *app) apiLink(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, service.NewTaskDetailDTO(d))
 }
 
-// DELETE /api/v1/issues/{id}/links?type=blocks&to=5&author=...
 func (a *app) apiUnlink(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
@@ -544,8 +532,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, service.NewTaskDTO(t))
 }
 
-// POST /api/v1/issues/bulk {"ids":[…], "status"|"category":…, поля…}. Всё или ничего: при отказе
-// хоть одной задачи не меняется ни одна, ответ (400) перечисляет failures.
+// всё или ничего: ответ (400) перечисляет failures
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		service.TaskBulkDTO
@@ -555,7 +542,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	// Потолок — до разбора ключей: 10 000 ключей не должны стоить 10 000 запросов.
+	// до разбора ключей: 10 000 ключей не должны стоить 10 000 запросов
 	if len(req.IDs) > store.BulkMax {
 		writeErr(w, r, i18n.Invalid("err.bulk.too_many", len(req.IDs), store.BulkMax))
 		return
@@ -597,8 +584,7 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 	}{service.NewSummaryDTO(s), a.backups.Status().In(apiLang(r))})
 }
 
-// POST /api/v1/admin/backup — снимок базы сейчас, не дожидаясь суточного.
-// Отвечает статусом снимка: 200 — записан и проверен, 500 — нет (причина в error).
+// 200 — записан и проверен, 500 — нет
 func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 	if err := service.RequireAdmin(r.Context()); err != nil {
 		writeErr(w, r, err)
@@ -616,8 +602,6 @@ func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, s.In(apiLang(r)))
 }
 
-// GET /api/meta — словари для клиентов: процессы, категории, типы связей,
-// шкала оценок, проекты и метки.
 func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
 	m, err := view.Meta(r.Context(), a.store, a.svc, truthy(r.URL.Query().Get("include_archived")), langOf(r))
 	reply(w, r, http.StatusOK, m, err)

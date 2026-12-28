@@ -9,10 +9,7 @@ import (
 	"testing"
 )
 
-// На доске с дорожками по эпикам свёрнутая колонка (вертикальная подпись .vt,
-// выходящая из шапки вниз) не должна ложиться на строки заголовков дорожек.
-// Подпись — absolute в sticky-шапке (z-index 3), заголовок дорожки лежит ниже (z-index 1) и
-// растянут на всю ширину сетки, значит проходит под свёрнутой колонкой.
+// Подпись — absolute в sticky-шапке (z-index 3), заголовок дорожки ниже (z-index 1) и растянут на всю сетку — проходит под свёрнутой колонкой.
 func TestBrowserBoardCollapsedColsOverLanesDOSKA250(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Дорожки250", laneStatuses, nil)
@@ -33,7 +30,6 @@ func TestBrowserBoardCollapsedColsOverLanesDOSKA250(t *testing.T) {
 				u.shot(filepath.Join(d, name+".png"), 1920)
 			}
 		}
-		// Пересечение прямоугольников: подпись/шапка свёрнутой колонки с текстом (b, мета, счётчик) заголовка дорожки.
 		const probe = `(() => { const hit = [];
   const r = (e) => e.getBoundingClientRect();
   const x = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

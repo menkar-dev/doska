@@ -1,40 +1,35 @@
-/* taskboard — доска владельца.
-   Принцип: цвет принадлежит процессу. Оболочка — графит и бумага; насыщенный цвет
-   появляется только там, где он что-то значит: статус (цвета процесса из базы),
-   приоритет P0/P1, тип задачи, просрочка и блокер. Основная кнопка — чернилами,
-   а не синим, чтобы не путаться со статусом «В работе».
-   Светлая и тёмная тема — по системной настройке. */
+/* Цвет принадлежит процессу: насыщенный только там, где значит (статус, приоритет P0/P1, тип, просрочка, блокер). Основная кнопка — чернилами, чтобы не путать со статусом «В работе». */
 
 :root {
-  --bg: #f1f2f4;          /* поле доски */
-  --panel: #ffffff;       /* лист: карточка, панель */
-  --sunk: #e8eaee;        /* утопленное: колонка, код, полоса прогресса */
-  --ink: #1b2130;         /* текст и основная кнопка */
-  --ink-2: #3a4252;       /* вторичный текст, ключи задач */
-  --muted: #5a6371;       /* подписи; AA на --panel и --bg */
-  --line: #d9dde3;        /* рамки */
-  --line-2: #e6e8ec;      /* внутренние разделители */
-  --chip: #e9ecf0;        /* нейтральная плашка */
+  --bg: #f1f2f4;
+  --panel: #ffffff;
+  --sunk: #e8eaee;
+  --ink: #1b2130;
+  --ink-2: #3a4252;
+  --muted: #5a6371;       /* AA на --panel и --bg */
+  --line: #d9dde3;
+  --line-2: #e6e8ec;
+  --chip: #e9ecf0;
   --link: #2a4fc9;
   --focus: #2a63e0;
   --on-ink: #ffffff;
-  --hl: #fff6d6;          /* подсветка якоря и выбранного */
+  --hl: #fff6d6;
 
   --ok: #2b7a3b; --warn: #a24b06; --bad: #c0362c;
   --bad-bg: #fdecea; --warn-bg: #fff3e0; --ok-bg: #e8f5ea;
 
-  /* статусы процесса по умолчанию — те же цвета, что в базе у «Стандартного» */
+  /* те же цвета, что в базе у «Стандартного» */
   --st-todo: #868e96; --st-in_progress: #3b5bdb; --st-blocked: #c0362c; --st-waiting_owner: #b54708;
   --st-waiting_device: #7048e8; --st-done: #2b8a3e; --st-cancelled: #adb5bd;
 
-  /* категории статусов — для графиков; совпадают с цветами статусов процесса */
+  /* совпадают с цветами статусов процесса */
   --c-backlog: #aab1ba; --c-queue: #9db4f5; --c-active: #3b5bdb; --c-waiting: #d9730d; --c-done: #2b8a3e; --c-cancelled: #6e7681;
   --c-scope: #c98a00; --c-committed: #b4bac3;
 
-  /* приоритеты: заливка с белым текстом, контраст ≥ 4.5 в обеих темах */
+  /* контраст ≥ 4.5 в обеих темах */
   --p0: #c4262e; --p1: #b45309;
 
-  /* текст на цвете процесса: цвет смешивается с чернилами, иначе жёлтый и серый не читаются */
+  /* иначе жёлтый и серый не читаются */
   --tint-mix: #000;  --tint-k: 62%;  --tint-bg: 13%;
 
   --fs-xs: 12px; --fs-s: 13px; --fs-m: 14px; --fs-l: 16px; --fs-xl: 20px; --fs-xxl: 24px;
@@ -42,7 +37,7 @@
   --r-tape: 3px; --r-ctl: 6px; --r-card: 6px; --r-panel: 8px;
   --ctl-h: 32px;
   --top-h: 48px;
-  --top-offset: 48px;    /* высота липкой шапки; app.js уточняет её, когда меню переносится */
+  --top-offset: 48px;    /* app.js уточняет, когда меню переносится */
   --shadow-pop: 0 10px 30px rgba(15, 20, 30, .18), 0 2px 6px rgba(15, 20, 30, .12);
   --radius: var(--r-panel); /* прежнее имя, на него ссылаются */
 
@@ -96,7 +91,7 @@ button {
 }
 button:hover { border-color: var(--ink-2); }
 button:active { transform: translateY(1px); }
-/* Основная кнопка формы — та, что её отправляет. Кнопки type=button (удалить, отмена) — не основные. */
+/* type=button не основные */
 main form button:not([type=button]):not(.x):not(.link):not(.danger),
 button.primary, .bulk button[data-bulk-status] {
   background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600;
@@ -106,13 +101,11 @@ button.primary:hover, .bulk button[data-bulk-status]:hover { background: var(--i
 button.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); background: var(--panel); }
 button.danger:hover { background: var(--bad-bg); border-color: var(--bad); }
 button:disabled:not(.current), input:disabled, select:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; transform: none; }
-/* Идёт запрос: кнопка недоступна и крутит индикатор. */
 [aria-busy="true"] { position: relative; color: transparent !important; }
 [aria-busy="true"]::after {
   content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border-radius: 50%;
   border: 2px solid var(--muted); border-right-color: transparent; animation: spin .7s linear infinite;
 }
-/* На основной кнопке (залита чернилами) индикатор светлый, на остальных — приглушённый. */
 main form button:not([type=button]):not(.x):not(.link):not(.danger)[aria-busy="true"]::after,
 button.primary[aria-busy="true"]::after, .bulk button[data-bulk-status][aria-busy="true"]::after { border-color: var(--on-ink); border-right-color: transparent; }
 button.danger[aria-busy="true"]::after { border-color: var(--bad); border-right-color: transparent; }
@@ -181,7 +174,6 @@ main { padding: var(--s4); max-width: 1560px; margin: 0 auto; }
 .sp.none { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 60%, transparent); color: var(--warn); }
 .sp.tm { background: transparent; color: var(--muted); }
 .score, .val { background: transparent; color: var(--muted); padding: 0 2px; }
-/* Статус — лента цвета процесса: тонированный фон, текст того же цвета, смешанный с чернилами. */
 .pill {
   --st-c: var(--st, var(--muted));
   background: color-mix(in srgb, var(--st-c) var(--tint-bg), transparent);
@@ -189,7 +181,6 @@ main { padding: var(--s4); max-width: 1560px; margin: 0 auto; }
   box-shadow: inset 2px 0 0 var(--st-c); padding-left: 7px; font-weight: 600;
 }
 .chip.st { box-shadow: inset 3px 0 0 var(--st, var(--line)); padding-left: 8px; }
-/* Правка спринта на месте: карандаш превращает заголовок в форму (имя, даты, цель), «Отмена»/Esc — обратно. */
 .sprint header details.rel-edit > summary { display: none; }
 .sprint header:has(> details.rel-edit[open]) > h2,
 .sprint header:has(> details.rel-edit[open]) > .goal,
@@ -218,11 +209,9 @@ main { padding: var(--s4); max-width: 1560px; margin: 0 auto; }
 .meta .ver.left { opacity: .8; font-style: italic; }
 h1 .chip, h2 .chip, h2 .pill { font-weight: 600; vertical-align: 3px; margin-left: 4px; }
 
-/* Ключ задачи: цифры ровные, вес как у метки. */
 .tid { color: var(--ink-2); font-weight: 600; font-size: var(--fs-s); white-space: nowrap; letter-spacing: .01em; }
 a.tid:hover { color: var(--link); }
 
-/* Типы задач: иконка перед ключом. Форма глифа различает тип и без цвета. */
 .ti { display: inline-flex; width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; flex: none; }
 .ti svg { width: 14px; height: 14px; }
 .ti svg > rect:first-child { fill: var(--ti); }
@@ -232,7 +221,6 @@ h1 .ti svg { width: 20px; height: 20px; }
 .meta { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
 .blockers { color: var(--bad); font-size: var(--fs-s); margin-top: 4px; font-weight: 600; }
 .blockers a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--bad) 40%, transparent); }
-/* Маркер «Blocked by KEY Title»: красная плашка, ссылка на блокер; «+N» — остальные. */
 .blk { display: inline-block; max-width: 100%; box-sizing: border-box; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: 1px 7px; border-radius: 10px; font-size: var(--fs-xs); font-weight: 600; text-decoration: none;
   color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
@@ -283,11 +271,9 @@ p.muted:only-child { margin: var(--s2) 0; }
 .inline-form > .conflict { flex-basis: 100%; }
 .inline-form > .conflict, .comment-form > .conflict, .perm-item form > .conflict, .ps-sec > .conflict { margin: 0; padding: 6px 10px; background: var(--warn-bg); border-left: 3px solid var(--warn); font-size: var(--fs-s); }
 .inline-form label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-s); }
-/* Форма «завести новое» под списком — своя панель, чтобы не путалась с последней записью. */
 .new-item { background: var(--panel); border: 1px dashed var(--line); border-radius: var(--r-panel); padding: var(--s3); margin: 0 0 var(--s5); }
 
-/* Сетка — свой контейнер прокрутки (вбок и вниз): страница вбок не едет никогда, заголовки колонок
-   липнут к верху сетки, полоса прокрутки — у нижнего края окна. */
+/* сетка — свой контейнер прокрутки: страница вбок не едет, заголовки липнут к верху сетки */
 .yt-query {
   display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl);
   padding: 4px 8px; min-height: 34px; font: 14px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; position: relative; margin: 0;
@@ -328,7 +314,7 @@ form.filters.yt-bform { display: contents; }
 .yt-wrap { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 12px; align-items: start; }
 .yt-wrap.nobacklog { grid-template-columns: minmax(0, 1fr); }
 .yt-wrap.nobacklog > .yt-backlog { display: none; }
-/* Без padding у прокручиваемого контейнера: иначе липкая шапка стоит ниже его края и над ней видна щель. */
+/* без padding у прокручиваемого контейнера: иначе над липкой шапкой щель */
 .yt-backlog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); padding: 0 0 8px; min-width: 0; }
 .yt-backlog > .colh { margin-bottom: 8px; }
 .yt-backlog > :not(.colh) { margin-left: 8px; margin-right: 8px; }
@@ -355,16 +341,14 @@ form.filters.yt-bform { display: contents; }
 .colh button { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 0; box-shadow: none; cursor: pointer; text-align: left; }
 .colh .colh-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .colh .n { margin-left: auto; font-weight: 500; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
-/* Сверх WIP: красный счётчик и подкрашенная шапка; рамкой не обводим — она налезала на полосу статуса и косо
-   вставала у свёрнутой колонки. */
+/* рамкой не обводим: налезала на полосу статуса и косо вставала у свёрнутой колонки */
 .colh.over { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
 .colh.over .n { color: var(--bad); font-weight: 700; }
-/* Свёрнутая колонка — одна сплошная полоса: вертикальная подпись длиннее шапки и уходит в тело колонки,
-   поэтому у шапки фон тела и нет шва снизу, а превышение показывает только цвет подписи. */
+/* вертикальная подпись длиннее шапки и уходит в тело колонки: у шапки фон тела и нет шва */
 .colh.collapsed, .colh.collapsed.over { background: var(--sunk); box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2); border-radius: var(--r-ctl) var(--r-ctl) 0 0; }
 .col.collapsed { box-shadow: inset 1px 0 0 var(--line-2), inset -1px 0 0 var(--line-2), inset 0 -1px 0 var(--line-2); }
 .colh.collapsed.over .vt { color: var(--bad); }
-/* Свернуть — отдельная маленькая кнопка: заголовок-кнопка сворачивал колонку от случайного нажатия. */
+/* заголовок-кнопка сворачивал колонку от случайного нажатия */
 .colh .cc { flex: none; width: 18px; height: 18px; line-height: 16px; text-align: center; border-radius: 4px; color: var(--muted); font-weight: 700; opacity: .55; }
 .colh:hover .cc, .colh .cc:focus-visible { opacity: 1; }
 .colh .cc:hover { background: var(--line); color: var(--ink); }
@@ -373,7 +357,7 @@ form.filters.yt-bform { display: contents; }
 .colh.collapsed { padding: 6px 0; justify-content: center; }
 .colh.collapsed .colh-t, .colh.collapsed .n { display: none; }
 .colh.collapsed .vt { display: block; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); writing-mode: vertical-rl; white-space: nowrap; z-index: 2; font-weight: 700; }
-/* С дорожками подпись остаётся в потоке шапки: строка шапок вырастает под неё, и она не ложится на заголовки дорожек. */
+/* подпись в потоке шапки: не ложится на заголовки дорожек */
 .board:not([data-lanes="none"]) .colh.collapsed .vt { position: static; transform: none; }
 .col { background: var(--sunk); border-radius: 0 0 var(--r-ctl) var(--r-ctl); padding: 6px; min-height: 64px; min-width: 0; box-shadow: inset 0 0 0 1px var(--line-2); }
 .col.collapsed { padding: 0; }
@@ -417,13 +401,12 @@ form.filters.yt-bform { display: contents; }
 .card .bot .sp { margin-left: auto; }
 .card .bot .yt-ava { margin-left: 2px; }
 .card .blockers { margin-top: 4px; font-size: var(--fs-xs); }
-/* Ключ блокера на карточке виден целиком: узкая колонка переносит плашку, обрезается только название. */
+/* узкая колонка переносит плашку, обрезается только название */
 .card .blk { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; width: fit-content; white-space: normal; overflow-wrap: anywhere; }
 .blk-key { white-space: nowrap; }
 .board.s .card .bot, .board.s .card .blockers { display: none; }
 .board.s .card .title { -webkit-line-clamp: 1; margin-bottom: 0; }
 .board.l .card .title { -webkit-line-clamp: 3; }
-/* Смена статуса без перетаскивания: список виден по наведению и фокусу. */
 .card .move {
   position: absolute; right: 24px; top: 3px; width: auto; max-width: 110px; margin: 0; font-size: var(--fs-xs); min-height: 22px; padding: 0 4px;
   opacity: 0; pointer-events: none;
@@ -490,8 +473,6 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 .row.drop-before { box-shadow: inset 0 3px 0 var(--ink); }
 .row.drop-after { box-shadow: inset 0 -3px 0 var(--ink); }
 
-/* Широкий экран: строка читается слева направо — ключ, заголовок, справа статус и оценка;
-   второй строкой проект, спринт, метки, исполнитель. Разметка та же, что у карточки. */
 @media (min-width: 900px) {
   .row .row-body { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
   .row .row-body > .card-head { display: contents; }
@@ -507,8 +488,6 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
   .row .row-body > .blockers, .row .row-body > .progress { order: 11; flex-basis: 100%; margin: 2px 0 0 78px; }
 }
 
-/* Слева шапка, описание, связи и лента, справа липкая панель полей; на узком экране панель встаёт
-   под заголовок (области head / side / body). */
 .yt-issue {
   max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 24px; align-items: start;
   grid-template-areas: "banner banner" "head side" "body side";
@@ -585,7 +564,6 @@ details.yt-add > form { margin-top: 6px; background: var(--panel); border: 1px d
 details.yt-add > .quick-form { padding: var(--s3); }
 .yt-body > details.edit { margin: 14px 0 0; }
 
-/* Панель полей: строка — подпись и значение; щелчок или Enter открывает выбор. */
 .yt-fields {
   position: sticky; top: calc(var(--top-offset) + 16px); background: var(--panel); border: 1px solid var(--line);
   border-radius: var(--r-panel); padding: 6px 0; font-size: var(--fs-s); align-self: start;
@@ -616,7 +594,6 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-ava.lg { width: 28px; height: 28px; font-size: 11px; }
 .yt-ava.agent { border-radius: 6px; }
 
-/* Всплывающий выбор поля: список (listbox) с поиском или маленькая форма. */
 .yt-pop {
   position: absolute; z-index: 30; left: 120px; right: 8px; top: calc(100% - 2px); background: var(--panel); border: 1px solid var(--line);
   border-radius: var(--r-panel); box-shadow: var(--shadow-pop); padding: 4px; font-size: var(--fs-m); cursor: default; font-weight: 400;
@@ -647,7 +624,6 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-wl-list li { padding: 4px 0; border-top: 1px solid var(--line-2); display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .yt-wl-list li .x { margin-left: auto; }
 
-/* Лента активности: вкладки и порядок — атрибуты секции. */
 .yt-body > .log { margin-top: 24px; }
 .yt-acthead { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 6px; }
 .yt-acthead h3 { margin: 0; }
@@ -690,7 +666,6 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .grid-form label > * { color: var(--ink); font-size: var(--fs-m); }
 .grid-form .wide { grid-column: 1 / -1; }
 
-/* Журнал: комментарии — текст для чтения; события — одна тихая строка. */
 .comment-form { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; margin-bottom: var(--s3); }
 .entries { list-style: none; padding: 0; margin: 0; }
 .entry { padding: 10px 0; border-top: 1px solid var(--line-2); }
@@ -847,7 +822,7 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 .dash .count { color: var(--muted); font-weight: 500; font-size: var(--fs-s); }
 .dash-list {
   list-style: none; padding: 0; margin: 0;
-  /* Колонка ключа — по самому длинному ключу списка (PRILAVOK-11 длиннее DOSKA-9), строки делят её через subgrid. */
+  /* ширина колонки ключа общая через subgrid */
   display: grid; grid-template-columns: minmax(66px, max-content) minmax(0, 1fr) auto; column-gap: 8px;
 }
 .dash-row {
@@ -911,13 +886,12 @@ svg.relbar rect + rect { stroke: var(--panel); stroke-width: .4; }
 #keys-help td { padding: 4px 14px 4px 0; vertical-align: top; }
 #keys-help td:first-child { white-space: nowrap; color: var(--muted); }
 kbd { display: inline-block; min-width: 20px; text-align: center; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 12px/18px ui-monospace, Consolas, monospace; color: var(--ink); background: var(--bg); }
-/* j/k и якоря: выбранное не прячется под липкой шапкой. scroll-padding, а не scroll-margin:
-   scrollIntoView({block: "nearest"}) не двигает видимую в окне карточку, даже если её закрыла шапка. */
+/* scroll-padding, а не scroll-margin: scrollIntoView({block: "nearest"}) не двигает видимую в окне карточку, даже под шапкой */
 html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-bottom: var(--s2); }
 .kb-cur { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-card); background: var(--hl); }
 .card.kb-cur { outline-offset: 1px; }
 
-/* hidden сильнее любого display: иначе скрытые формы видны. */
+/* иначе скрытые формы видны */
 [hidden] { display: none !important; }
 
 @media (max-width: 1100px) {
@@ -926,7 +900,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-pop { left: 8px; }
 }
 @media (max-width: 760px) {
-  /* Одна колонка: панель полей — сразу под заголовком, потом описание и лента. */
   .yt-issue { grid-template-columns: minmax(0, 1fr); grid-template-areas: "banner" "head" "side" "body"; }
   .yt-fields { position: static; margin-bottom: var(--s3); }
   .yt-fields .fr { grid-template-columns: 120px minmax(0, 1fr); min-height: 40px; }
@@ -934,7 +907,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 }
 @media (max-width: 760px) {
   :root { --top-h: 44px; }
-  /* Шапка не липнет: на телефоне она съела бы треть экрана. Меню — лентой с прокруткой. */
+  /* шапка не липнет: на телефоне съела бы треть экрана */
   .top { position: static; padding: 6px 12px 0; gap: 6px 8px; }
   .top nav { order: 5; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px; padding: 0 6px; scrollbar-width: none; border-top: 1px solid var(--line-2); }
   .top nav::-webkit-scrollbar { display: none; }
@@ -1010,7 +983,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 @keyframes just-created { 0%, 60% { box-shadow: inset 0 0 0 2px var(--focus); background: color-mix(in srgb, var(--focus) 16%, var(--panel)); } 100% { box-shadow: none; } }
 #toast .toast-undo { margin-left: 8px; min-height: 0; padding: 1px 10px; background: transparent; color: inherit; border-color: currentColor; }
 
-/* Правка на месте: заголовок, описание, ссылки. */
 .yt-editing { background: var(--panel); border: 1px solid var(--focus); border-radius: var(--r-panel); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 20%, transparent); font-size: var(--fs-m); font-weight: 400; letter-spacing: 0; }
 .yt-editing .bar { display: flex; gap: 4px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line-2); font-size: var(--fs-xs); color: var(--muted); flex-wrap: wrap; }
 .yt-editing .bar .mk { min-height: 24px; padding: 0 6px; border-color: transparent; background: transparent; font-size: var(--fs-xs); color: var(--ink-2); }
@@ -1186,7 +1158,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-tbl .c-id .ti { margin-right: 6px; vertical-align: -3px; }
 .yt-tbl[data-dens=compact] td.sum .meta, .yt-tbl[data-dens=compact] td.sum .progress { display: none; }
 .yt-tbl.hc-id .c-id, .yt-tbl.hc-state .c-state, .yt-tbl.hc-priority .c-priority, .yt-tbl.hc-assignee .c-assignee, .yt-tbl.hc-sp .c-sp, .yt-tbl.hc-updated .c-updated { display: none; }
-/* «List» — строка-карточка: ключ, состояние и поля в первой строке, название на всю ширину во второй. */
 .yt-tbl[data-view=list], .yt-tbl[data-view=list] tbody { display: block; }
 .yt-tbl[data-view=list] thead { display: none; }
 .yt-tbl[data-view=list] tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 7px 10px; border-bottom: 1px solid var(--line-2); }
@@ -1215,7 +1186,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-tbl[data-view=list] .hide-s { display: none; }
 }
 @media (max-width: 640px) {
-  /* на телефоне таблица всегда строка-карточка: колонки в 390 px не помещаются */
+  /* колонки в 390px не помещаются */
   .yt-tbl, .yt-tbl tbody { display: block; }
   .yt-tbl thead { display: none; }
   .yt-tbl tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 7px 10px; border-bottom: 1px solid var(--line-2); }
@@ -1258,7 +1229,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 
 .yt-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-ctl); }
 @media (hover: none) {
-  /* нет наведения — статус и флажок карточки видны всегда, иначе на телефоне их не достать */
+  /* нет наведения: на телефоне иначе не достать */
   .card .move { position: static; opacity: 1; pointer-events: auto; max-width: none; }
   .card .csel { opacity: 1; }
 }
@@ -1287,7 +1258,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 @media (max-width:600px){.st-grid{grid-template-columns:1fr}.st-counters{grid-template-columns:repeat(2,1fr)}}
 
 .jql-pop { left: 0; right: auto; top: calc(100% + 2px); width: max(100%, 320px); max-width: min(560px, calc(100vw - 16px)); }
-/* Поле бэклога лежит в прокручиваемой панели: шире панели список не делаем, иначе он режется. */
+/* шире прокручиваемой панели список режется */
 .yt-backlog .jql-pop { width: auto; right: 0; max-width: none; }
 .jql-pop .opt .ot { color: var(--ink); }
 .jql-pop .opt .oh { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
@@ -1304,7 +1275,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .jql-pop:not([hidden]) ~ .jql-err { display: none; }
 .jql-err.pinned { font-size: var(--fs-s); padding: 8px 10px; flex-direction: column; align-items: stretch; gap: 6px; box-shadow: var(--shadow-pop); z-index: 30; }
 .jql-err.static { position: static; margin: 0 0 var(--s2); box-shadow: none; grid-column: 1 / -1; }
-/* на узком экране общая ширина кнопок фильтра не должна съедать поле запроса */
 form.filters .yt-query > button.ico { flex: 0 0 auto; width: auto; }
 .jql-fixes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--ink-2); margin: 0; }
 .jql-fixes .yt-btn { font: 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; max-width: 100%; height: auto; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; text-decoration: none; }
@@ -1358,7 +1328,6 @@ form.filters .yt-query > button.ico { flex: 0 0 auto; width: auto; }
 @media (max-width: 760px) { .yt-cmd { top: 12px; max-height: calc(100vh - 24px); } .yt-cmd footer .help { display: none; } }
 #keys-help td.sec { padding-top: var(--s3); color: var(--ink); font-weight: 600; }
 
-/* Модальный диалог (планировщик: новый спринт); поля общие с формой на /sprints. */
 dialog.modal { width: min(540px, calc(100vw - 32px)); padding: 0; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow-pop); }
 dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
 .modal-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); padding: var(--s5); }
@@ -1371,7 +1340,7 @@ dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
 .modal-form input, .modal-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
 .modal-form textarea { resize: vertical; }
 dialog.modal.dlg-issue { width: min(760px, calc(100vw - 32px)); }
-/* Высота от окна: на низком экране кнопки формы остаются рядом. */
+/* на низком экране кнопки формы остаются рядом */
 .dlg-issue textarea[name="description"] { field-sizing: content; min-height: clamp(110px, 28vh, 320px); max-height: 55vh; }
 .dlg-issue .modal-acts { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--s5)) calc(-1 * var(--s5)); padding: var(--s3) var(--s5); background: var(--panel); border-top: 1px solid var(--line); }
 .modal-form .f-cap input { width: 8em; }
@@ -1421,11 +1390,10 @@ dialog.modal.dlg-issue { width: min(760px, calc(100vw - 32px)); }
 #ack-dialog .ack-items { margin: 0; padding-left: 20px; }
 #ack-dialog .ack-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: var(--s4); }
 
-/* «Add link»: кнопка выбора задачи */
 form[data-form=link] { position: relative; }
 .link-pick { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Без права писать (viewer): кнопки создания и командное окно не нужны; сервер всё равно ответит 403. */
+/* сервер всё равно ответит 403 */
 body.ro [data-new], body.ro .cmd-open { display: none; }
 a.who { align-self: center; font-size: 12px; color: inherit; opacity: .8; margin-right: 6px; }
 
@@ -1566,7 +1534,7 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .perm-matrix thead th { writing-mode: horizontal-tb; transform: none; padding: 6px 10px; }
 .perm-matrix td { min-width: 84px; }
 .perm-matrix input { margin: 0 auto; }
-/* Логин и ключ роли целиком в строке; длиннее 32 знаков — с переносом. */
+/* длиннее 32 знаков — с переносом */
 :is(.users-table, .roles-table) td:first-child code { display: inline-block; width: max-content; max-width: 32ch; }
 :is(.users-table, .people-table, .roles-table) .acts { white-space: nowrap; }
 

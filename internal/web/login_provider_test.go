@@ -16,7 +16,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// fakeTicket — второй провайдер формы: пропуск «ticket-<логин>» в поле ticket.
 type fakeTicket struct{}
 
 func (fakeTicket) Name() string { return "ticket" }
@@ -30,7 +29,6 @@ func (fakeTicket) Authenticate(r *http.Request) (*Identity, error) {
 	return &Identity{Provider: "ticket", Subject: sub}, nil
 }
 
-// fakeRedirect — провайдер с внешней страницей: возврат на /login/fake/callback?sub=<логин>.
 type fakeRedirect struct{ fakeTicket }
 
 func (fakeRedirect) Name() string { return "fake" }
@@ -88,7 +86,6 @@ func authCookieOf(resp *http.Response) *http.Cookie {
 	return nil
 }
 
-// Интерфейс автора не шлёт: подпись каждой записи — от сессии своего браузера.
 func TestTwoBrowsersEditsAttributedToEach(t *testing.T) {
 	srv, st := providerServer(t, Config{})
 	ctx := context.Background()
@@ -119,7 +116,6 @@ func TestTwoBrowsersEditsAttributedToEach(t *testing.T) {
 
 func jsonID(id int64) string { b, _ := json.Marshal(id); return string(b) }
 
-// Вход открывает новую сессию и закрывает прежнюю cookie этого браузера.
 func TestLoginRotatesSession(t *testing.T) {
 	srv, _ := providerServer(t, Config{})
 	first := mustLogin(t, srv, "alice", "alice-password-1")
@@ -142,7 +138,7 @@ func TestLoginRotatesSession(t *testing.T) {
 	(&sess{srv, ck}).want(t, "GET", "/api/meta", nil, 200)
 }
 
-// Неизвестный логин и неверный пароль неотличимы; неудачи тратят лимит: дальше 429 на неверный пароль, верный проходит.
+// неудачи тратят лимит: дальше 429 на неверный пароль, верный проходит
 func TestLoginUniformErrorAndLimiter(t *testing.T) {
 	srv, _ := providerServer(t, Config{Limiter: NewLimiter(3, time.Hour)})
 	post := func(user, pw string) (int, string) {
@@ -179,7 +175,6 @@ func TestEqualSecretConstantTimeShape(t *testing.T) {
 	}
 }
 
-// CSRF как прежде: чужой сайт не отправляет форму входа и не пишет cookie вошедшего.
 func TestLoginCSRFUnchanged(t *testing.T) {
 	srv, _ := providerServer(t, Config{})
 	alice := mustLogin(t, srv, "alice", "alice-password-1")
@@ -218,7 +213,7 @@ func bindIdentity(t *testing.T, srv *httptest.Server, st *store.Store, login, pr
 		map[string]any{"provider": provider, "subject": subject}, 200)
 }
 
-// Провайдер, назвавший логин администратора, не входит; после явной привязки входит своим subject.
+// после явной привязки входит своим subject
 func TestAdminLoginNeedsBinding(t *testing.T) {
 	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeRedirect{}}})
 	ctx := context.Background()
@@ -242,7 +237,6 @@ func TestAdminLoginNeedsBinding(t *testing.T) {
 	}
 	path := fmt.Sprintf("/api/v1/users/%d/identities", root.ID)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
-	// общий токен и участник привязок не видят и не заводят
 	body := map[string]any{"provider": "fake", "subject": "ext-1"}
 	if code, b := withToken(t, srv, usersToken, "POST", path, body); code != 403 {
 		t.Errorf("привязка по токену: %d %s", code, b)
@@ -271,10 +265,8 @@ func TestAdminLoginNeedsBinding(t *testing.T) {
 	}
 }
 
-// Второй провайдер подключается конфигурацией: обработчики не меняются, сессию открывает доска.
 func TestFakeProvidersPlugIn(t *testing.T) {
 	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeTicket{}, fakeRedirect{}}})
-	// Без привязки чужой провайдер не входит, даже назвав существующий логин.
 	for _, path := range []string{"/login/fake/callback?sub=alice", "/login/fake/callback?sub=erin"} {
 		resp, _ := noRedirect().Get(srv.URL + path)
 		resp.Body.Close()
@@ -313,7 +305,6 @@ func TestFakeProvidersPlugIn(t *testing.T) {
 	}
 	(&sess{srv, ck}).want(t, "GET", "/api/meta", nil, 200)
 
-	// Отключённого провайдер не впускает, и его живая сессия гаснет.
 	a, _ := st.UserByName(context.Background(), "alice")
 	yes := true
 	if _, err := st.UpdateUser(context.Background(), a.ID, store.UserPatch{Disabled: &yes}); err != nil {
@@ -325,7 +316,6 @@ func TestFakeProvidersPlugIn(t *testing.T) {
 	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
 		t.Errorf("отключённый вошёл через провайдер: %d", resp.StatusCode)
 	}
-	// Чужой провайдер не называет владельца, ни возвратом, ни формой.
 	resp, _ = noRedirect().Get(srv.URL + "/login/fake/callback?sub=owner")
 	resp.Body.Close()
 	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
@@ -336,7 +326,6 @@ func TestFakeProvidersPlugIn(t *testing.T) {
 	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
 		t.Errorf("владелец через пропуск: %d", resp.StatusCode)
 	}
-	// Логина нет в справочнике — входа нет.
 	resp, _ = noRedirect().Get(srv.URL + "/login/fake/callback?sub=nobody")
 	resp.Body.Close()
 	if resp.StatusCode != 401 {
@@ -344,7 +333,6 @@ func TestFakeProvidersPlugIn(t *testing.T) {
 	}
 }
 
-// Без токена (loopback) запись браузера без подписи — владелец, а скрипта — по-прежнему «api».
 func TestOpenModeBrowserWriteSignedByOwner(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -379,7 +367,6 @@ func TestOpenModeBrowserWriteSignedByOwner(t *testing.T) {
 	}
 }
 
-// fakeLDAP — второй провайдер логина и пароля: свои пароли, логины из справочника доски.
 type fakeLDAP struct{}
 
 func (fakeLDAP) Name() string { return "ldap" }
@@ -392,7 +379,6 @@ func (fakeLDAP) Authenticate(r *http.Request) (*Identity, error) {
 	return &Identity{Subject: u}, nil
 }
 
-// Два провайдера логина и пароля: форма называет провайдера, без имени — встроенный.
 func TestTwoPasswordProviders(t *testing.T) {
 	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeLDAP{}}})
 	bindIdentity(t, srv, st, "alice", "ldap", "alice")
@@ -442,7 +428,6 @@ type namedProvider string
 func (n namedProvider) Name() string                                { return string(n) }
 func (namedProvider) Authenticate(*http.Request) (*Identity, error) { return nil, errBadLogin }
 
-// Перебор одного логина с многих адресов упирается в ведро логина, хотя ведро каждого адреса полно.
 func TestLoginLimitAcrossAddresses(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {

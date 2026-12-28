@@ -9,10 +9,7 @@ import (
 	"testing"
 )
 
-// Свёрнутая группа не должна разворачиваться при автообновлении.
-// refresh() подменяет main.innerHTML, а groups.js применяет сохранённую свёртку
-// один раз при загрузке страницы — новая разметка приходит развёрнутой.
-// Снимки до/после — при QA_SHOTS=каталог.
+// refresh() подменяет main.innerHTML, а groups.js применяет свёртку один раз при загрузке. QA_SHOTS=каталог.
 func TestBrowserCollapsedGroupSurvivesRefreshDOSKA215(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
@@ -29,7 +26,7 @@ func TestBrowserCollapsedGroupSurvivesRefreshDOSKA215(t *testing.T) {
 		}
 		for _, c := range []struct{ name, path, group string }{
 			{"sprint", "/sprints?project=grp&group=epic", `section.grp[data-group="s` + fmt.Sprint(sp.ID) + `:e` + fmt.Sprint(e1.ID) + `"]`},
-			{"backlog", "/backlog?group=epic", `section.grp[data-group]`}, // дети в спринте: в бэклоге остались только эпики
+			{"backlog", "/backlog?group=epic", `section.grp[data-group]`}, // дети в спринте: в бэклоге только эпики
 		} {
 			u.open(c.path)
 			u.click(c.group + " .grp-toggle")

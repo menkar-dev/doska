@@ -57,7 +57,6 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 		t.Fatalf("сначала в работе, потом готовые: %d, %d", d.Mine[0].ID, d.Mine[1].ID)
 	}
 
-	// Cumulative flow: очередь — своей полосой, «в работе» — только начатое.
 	f, err := service.New(s).Reports().Flow(ctx, "infra", 1, "")
 	if err != nil || len(f.Days) != 1 {
 		t.Fatalf("flow: %v %+v", err, f)
@@ -69,7 +68,6 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	if !strings.Contains(svg, `class="c-queue"`) || !strings.Contains(svg, `class="c-active"`) {
 		t.Fatalf("CFD: %s", svg)
 	}
-	// Прогресс релиза — тоже.
 	rps, err := service.New(s).Reports().Releases(ctx, "infra")
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +85,6 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 		}
 	}
 
-	// Флаг сняли — срез пересчитан той же записью: обе снова «в работе».
 	store.WithReady(t, s, "infra", false)
 	if got := flowAt(t, s, "infra", 1)[0].Values; got["active"] != 3 || got["queue"] != 0 {
 		t.Fatalf("без флага: %+v", got)

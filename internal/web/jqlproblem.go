@@ -7,13 +7,11 @@ import (
 	"unicode"
 )
 
-// jqlProblem — запрос не разобрался: что показывает обычная страница (доска, бэклог, поиск).
 type jqlProblem struct {
-	Param   string // имя параметра и поля: jql или bq
-	Query   string
-	Pos     int // с единицы; 0 — позиции нет
-	Message string
-	// Before, Mark, After — место ошибки в запросе.
+	Param               string // имя параметра и поля: jql или bq
+	Query               string
+	Pos                 int // с единицы; 0 — позиции нет
+	Message             string
 	Before, Mark, After string
 	Fixes               []jqlFixLink
 }
@@ -22,7 +20,7 @@ type jqlFixLink struct{ Text, URL string }
 
 const jqlContext = 24
 
-// jqlProblem — nil, если запрос разбирается: тогда отказ страницы не из-за него.
+// nil — запрос разбирается: отказ не из-за него
 func (a *app) jqlProblem(r *http.Request, param, query string) *jqlProblem {
 	se, err := a.svc.Suggest().Explain(r.Context(), query)
 	if err != nil {

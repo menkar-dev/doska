@@ -13,8 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Функции шаблонов, зависящие от языка. Имена прежних функций сохранены (typeEn,
-// durEn, whenEn…): они переопределяют одноимённые из funcs.
+// переопределяют одноимённые из funcs
 func langFuncs(lang string, names i18n.Names) template.FuncMap {
 	tl := func(key string, args ...any) string { return i18n.TrWith(lang, key, names, args...) }
 	tn := func(key string, n any, args ...any) string { return i18n.TrnWith(lang, key, names, n, args...) }
@@ -93,7 +92,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 	return template.FuncMap{
 		"tr":  tl,
 		"trn": tn,
-		// tickLabel — подпись деления роадмапа: «02.01» по понедельникам, иначе «Dec 2026» / «дек 2026».
+		// «02.01» по понедельникам, иначе «Dec 2026» / «дек 2026»
 		"tickLabel": func(tk service.RoadmapTickDTO) string {
 			if tk.Week {
 				return tk.At.Format("02.01")
@@ -105,7 +104,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 			return l
 		},
 		"relbar": func(rp service.ReleaseProgressDTO) template.HTML { return view.RelBarSVGLang(lang, rp, names) },
-		// ageOf — «<1 h», «3 h», «2 d» по часам в статусе.
+		// «<1 h», «3 h», «2 d» по часам в статусе
 		"ageOf": func(h int) string {
 			switch {
 			case h < 1:
@@ -115,9 +114,8 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 			}
 			return tl("age.d", h/24)
 		},
-		// trh — то же, что tr, но каталожная строка содержит разметку (<code>): каталог доверенный.
+		// каталожная строка с разметкой: каталог доверенный
 		"trh": func(key string) template.HTML { return template.HTML(names.ExpandHTML(i18n.RawTr(lang, key))) },
-		// trk — сообщение по ключу prefix+name; нет такого — fallback (если дан), иначе само name.
 		"trk": func(prefix, name string, fallback ...string) string {
 			if v, ok := i18n.Catalogs[lang][prefix+name]; ok {
 				return names.Expand(v)
@@ -130,7 +128,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 			}
 			return name
 		},
-		// grpName — имя группы отчёта статуса: «без проекта»/«без эпика» по языку, остальное как есть.
+		// «без проекта»/«без эпика» по языку
 		"grpName": func(handle, name string) string {
 			if handle != "" {
 				return name
@@ -168,7 +166,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 		"dateEn":  date,
 		"date":    date,
 		"agoEn":   ago,
-		"ago": func(stamp string) string { // столбец Updated: «4 min ago», «yesterday», «Dec 2»
+		"ago": func(stamp string) string { // «4 min ago», «yesterday», «Dec 2»
 			t, err := time.Parse(store.TimeLayout, stamp)
 			if err != nil {
 				return stamp
@@ -201,7 +199,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 	}
 }
 
-// whenLang — «Dec 4, 08:51» (с годом, если не текущий) / «04.12.2026 08:51».
+// «Dec 4, 08:51» (с годом, если не текущий) / «04.12.2026 08:51»
 func whenLang(lang string, t time.Time) string {
 	if lang == i18n.LangRU {
 		return t.Format("02.01.2006 15:04")

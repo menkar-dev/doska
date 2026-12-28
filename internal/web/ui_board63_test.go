@@ -4,8 +4,6 @@ package web
 
 import "testing"
 
-// «n / лимит» в заголовке, превышение — рамкой и числом, у колонки
-// без лимита просто «n».
 func TestBrowserBoardWIPOverDOSKA63(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("WIP", laneStatuses, nil)
@@ -29,11 +27,11 @@ func TestBrowserBoardWIPOverDOSKA63(t *testing.T) {
 		if col := u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="doing"] .n')).color`); bad == "" || col == u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="ready"] .n')).color`) {
 			u.Errorf("число превышения не выделено цветом: %q (--bad %q)", col, bad)
 		}
-		// Только фон и число, без красной рамки: она налезала на полосу статуса в шапке.
+		// красная рамка налезала на полосу статуса в шапке
 		if sh := u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="doing"]')).boxShadow`); sh != u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="ready"]')).boxShadow`) {
 			u.Errorf("у шапки сверх лимита своя обводка: %q", sh)
 		}
-		// Лимит не запрет: карточку можно положить сверх него.
+		// лимит не запрет
 		c := u.task("wip", "Four", map[string]any{"status": "ready"})
 		u.refreshMark()
 		u.api("PATCH", "/api/tasks/"+id(c.ID), map[string]any{"status": "doing"}, nil)

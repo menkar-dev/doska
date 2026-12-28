@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// getNoFollow — GET без перехода по редиректу: смотрим сам ответ.
 func getNoFollow(t *testing.T, srv *httptest.Server, tok, path string, cookies ...*http.Cookie) (*http.Response, string) {
 	t.Helper()
 	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -26,8 +25,7 @@ func getNoFollow(t *testing.T, srv *httptest.Server, tok, path string, cookies .
 	return resp, string(b)
 }
 
-// Старый /settings ведёт на страницу проекта (последнего, иначе первого неархивного),
-// ?wf= — на Workspace; страницы отдают секции в устойчивом порядке.
+// последнего, иначе первого неархивного; ?wf= — на Workspace
 func TestSettingsRoutesDOSKA171(t *testing.T) {
 	srv, tok := i18nServer(t)
 

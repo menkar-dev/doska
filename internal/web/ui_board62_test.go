@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// дорожки по эпику и исполнителю.
 func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Дорожки", laneStatuses, nil)
@@ -26,7 +25,6 @@ func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 			u.Errorf("без дорожек заголовков быть не должно: %d", n)
 		}
 
-		// None → Epic: режим в адресе, дорожки на месте.
 		u.nav(func() { u.click(`.yt-seg a[data-lanes="epic"]`) })
 		if !strings.Contains(u.url(), "lanes=epic") {
 			u.Errorf("режим не в адресе: %s", u.url())
@@ -57,7 +55,6 @@ func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 		u.clickJS(fmt.Sprintf(`[data-lane-toggle="e%d"]`, epic.ID))
 		u.wait("дорожка развёрнута", fmt.Sprintf(`document.querySelector('%s').offsetParent !== null`, lane))
 
-		// «+ Add card» — родитель эпик.
 		u.clickJS(fmt.Sprintf(`.yt-lane[data-lane="e%d"] [data-add-card]`, epic.ID))
 		u.wait("диалог открыт", `document.querySelector("#dlg-issue").open`)
 		if v := u.jsStr(`document.querySelector("#dlg-issue input[name=parent]").value`); v != id(epic.ID) {
@@ -78,8 +75,7 @@ func TestBrowserBoardSwimlanesEpicDOSKA62(t *testing.T) {
 			u.Errorf("«Card from the lane» не стала дочерней эпика")
 		}
 
-		// Assignee: дорожка исполнителя, «Unassigned» внизу; выбор помнится (кука, её читает сервер)
-		// при открытии доски без параметра.
+		// выбор помнится кукой, её читает сервер
 		u.nav(func() { u.click(`.yt-seg a[data-lanes="assignee"]`) })
 		if !strings.Contains(u.text(".yt-lane"), "claude") || !strings.Contains(u.text(`.yt-lane[data-lane="uncat"]`), "Unassigned") {
 			u.Errorf("дорожки исполнителей: %q … %q", u.text(".yt-lane"), u.text(`.yt-lane[data-lane="uncat"]`))

@@ -33,7 +33,6 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("выпуск без выбора: %s", body)
 	}
 
-	// MCP: список, заведение, смена версии задачи по имени, выпуск с переносом.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "list_versions", "arguments": map[string]any{"project": "infra"}}))
 	if isErr || !strings.Contains(txt, `"name": "1.1"`) || !strings.Contains(txt, `"tasks": 2`) {
 		t.Fatalf("list_versions: %s", txt)
@@ -59,7 +58,6 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("release_version: %s", txt)
 	}
 
-	// Интерфейс: страница релизов и поле на задаче.
 	page := string(call(t, srv, "GET", "/releases?project=infra", nil, 200))
 	for _, want := range []string{"released", "data-release=\"" + store.Itoa(v2.ID) + "\"", "Create release", "to &#34;2.0&#34;"} {
 		if !strings.Contains(page, want) {

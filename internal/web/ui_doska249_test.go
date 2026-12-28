@@ -7,12 +7,11 @@ import (
 	"testing"
 )
 
-// Группировка по эпикам на /sprints делит и панель бэклога: заголовки эпиков и «без эпика».
 func TestBrowserSprintsGroupingCoversBacklogDOSKA249(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
 		sp := u.sprint("grp", "Спринт", nil)
-		// «в первом А» и «во втором» — в спринте, остальные (включая «вне эпиков») остаются в бэклоге.
+		// остальные, включая «вне эпиков», остаются в бэклоге
 		u.patch(kids[0].ID, map[string]any{"sprint": sp.Name})
 		u.patch(kids[2].ID, map[string]any{"sprint": sp.Name})
 		u.login()

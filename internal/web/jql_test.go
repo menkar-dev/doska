@@ -54,7 +54,6 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 		t.Fatalf("search_tasks по фильтру: %s", txt)
 	}
 
-	// Страница: результаты, экранирование, ошибка с позицией.
 	page := string(call(t, srv, "GET", "/search?jql="+url.QueryEscape("type = bug"), nil, 200))
 	if !strings.Contains(page, "1 issues") || !strings.Contains(page, "баг &lt;b&gt;жирный&lt;/b&gt;") || strings.Contains(page, "<b>жирный") {
 		t.Fatal("страница поиска: результат или экранирование")

@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Разбор ссылок: на задачу («12», «#12», ключ, прежний ключ, JSON-значение) и на спринт («active», «next», номер,
-// имя) через REST и MCP — каждый отказ на en и ru; дамп таблиц — байт в байт.
+// Дамп таблиц байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestRefsCorpus (на SQLite и с -tags pg).
 func TestRefsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -128,7 +127,7 @@ func TestRefsCorpus(t *testing.T) {
 	compareAdminGolden(t, "refs", stableStamps(h.out.String()))
 }
 
-// mcpRead — вызов инструмента чтения: у него нет поля author.
+// у инструмента чтения нет поля author
 func (h *adm) mcpRead(name, tool string, args map[string]any) {
 	h.t.Helper()
 	for _, lang := range []string{"en", "ru"} {

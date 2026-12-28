@@ -27,7 +27,6 @@ func TestCommentsOverHTTP(t *testing.T) {
 	if resp, out := do(t, "PATCH", fmt.Sprintf("%s/api/comments/%d", srv.URL, agent.ID), `{"author":"claude-a","text":"агент, исправлено"}`, tok, js); resp.StatusCode != 200 {
 		t.Fatalf("своя правка по токену: %d %s", resp.StatusCode, out)
 	}
-	// Владелец по cookie удаляет чужое.
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
 	if resp, out := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d?author=владелец", srv.URL, agent.ID), "", withCk(ck), org); resp.StatusCode != 200 {
@@ -42,7 +41,6 @@ func TestCommentsOverHTTP(t *testing.T) {
 	if resp.StatusCode != 200 || len(h.Revisions) != 2 || h.Entry.DeletedAt == "" {
 		t.Fatalf("история: %d %s", resp.StatusCode, out)
 	}
-	// Страница задачи: пометка, история, кнопки, экранирование.
 	_, page := do(t, "GET", fmt.Sprintf("%s/browse/%d", srv.URL, id), "", withCk(ck))
 	for _, want := range []string{"Comment deleted", "history: 2", `data-comment-edit="` + fmt.Sprint(own.ID), "&lt;script&gt;"} {
 		if !strings.Contains(page, want) {
@@ -52,7 +50,7 @@ func TestCommentsOverHTTP(t *testing.T) {
 	if strings.Contains(page, "<script>alert") || strings.Contains(page, `data-comment-edit="`+fmt.Sprint(agent.ID)) {
 		t.Fatal("страница задачи: скрипт или кнопка правки чужого")
 	}
-	// Лента: удалённый текст не показывается, архивные проекты — только явно.
+	// удалённый текст не показывается, архивные проекты — только явно
 	_, out = do(t, "GET", srv.URL+"/api/activity?kind=comment", "", tok)
 	if strings.Contains(out, "исправлено") || !strings.Contains(out, "deleted_at") {
 		t.Fatalf("лента: %s", out)
@@ -85,7 +83,6 @@ func TestCommentsOverMCP(t *testing.T) {
 	}
 }
 
-// пустой и пробельный комментарий — 400 с понятным английским текстом и по REST, и по MCP.
 func TestEmptyCommentRefusedDOSKA35(t *testing.T) {
 	srv := newTestServer(t)
 	var tk service.TaskDTO

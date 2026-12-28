@@ -1,5 +1,3 @@
-// Список задач (/search): переключатели вида, плотности и столбцов, выбор строк (флажок,
-// Shift-диапазон, «выбрать все») и действия панели выбора. Сортировка — ссылки заголовков.
 (() => {
   "use strict";
   const T = window.t;
@@ -31,7 +29,6 @@
   apply();
   TB.hooks.push({ save() { return null; }, restore: apply });
 
-  // syncAll — флажок «выбрать все» в шапке повторяет состояние строк.
   function syncAll() {
     const all = main.querySelector("[data-pick-all]");
     if (!all) return;
@@ -39,7 +36,7 @@
     all.checked = total > 0 && n === total;
     all.indeterminate = n > 0 && n < total;
   }
-  // changed — сообщить app.js, что выбор изменился (он пересчитывает панель).
+  // app.js пересчитывает панель
   function changed() {
     const any = main.querySelector(".yt-tbl input.pick");
     if (any) any.dispatchEvent(new Event("change", { bubbles: true }));
@@ -62,7 +59,6 @@
     if (e.target.closest("[data-bulk-assign]")) { assignToMe(); return; }
     const c = e.target.closest(".yt-tbl input.pick");
     if (!c) return;
-    // Shift+щелчок — диапазон от прошлой отметки: все строки между получают то же состояние.
     if (e.shiftKey && lastBox && lastBox !== c && lastBox.isConnected) {
       const all = boxes();
       const a = all.indexOf(lastBox), b = all.indexOf(c);
@@ -96,7 +92,6 @@
     }), T("js.app.assigned", ids.length));
   }
 
-  // Esc снимает выбор, если фокус не в поле, а выбор спринта и подсказка закрыты.
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".combo, #keys-help")) return;
     const a = document.activeElement;

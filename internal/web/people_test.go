@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Страницы пользователей, прав и участников. Имена и пароли выдуманные.
+// Имена и пароли выдуманные.
 
 func newUser(t *testing.T, admin *sess, name string) (service.UserDTO, *sess) {
 	t.Helper()
@@ -36,13 +36,11 @@ func TestAgentAccountREST(t *testing.T) {
 	if bot.Kind != service.KindAgent || bot.Author != "bot-docs" || bot.Role != service.RoleMember || bot.HasPassword {
 		t.Fatalf("агент: %+v", bot)
 	}
-	// В уже заведённых проектах у нового агента роли нет.
 	for _, p := range []string{"infra", "docs"} {
 		if got := memberRole(t, admin, p, bot.ID); got != "" {
 			t.Errorf("новый агент уже участник %s: %s", p, got)
 		}
 	}
-	// Проект, заведённый позже агента, сразу даёт ему Developer, как и остальным агентам.
 	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "later", "name": "Later"}, 201)
 	if got := memberRole(t, admin, "later", bot.ID); got != "developer" {
 		t.Errorf("роль агента в новом проекте: %q, ждали developer", got)
@@ -71,7 +69,6 @@ func TestAgentAccountREST(t *testing.T) {
 	}
 }
 
-// Токен виден один раз: ни страницы, ни ответы, ни журнал его больше не показывают.
 func TestTokenShownOnce(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -88,7 +85,6 @@ func TestTokenShownOnce(t *testing.T) {
 			t.Errorf("%s: токен виден", path)
 		}
 	}
-	// Последняя активность агента и вошедшего владельца — на странице.
 	page := string(admin.want(t, "GET", "/settings/users", nil, 200))
 	for _, id := range []int64{bot.ID, 1} {
 		row := regexp.MustCompile(fmt.Sprintf(`(?s)<tr data-user="%d".*?</tr>`, id)).FindString(page)
@@ -98,7 +94,6 @@ func TestTokenShownOnce(t *testing.T) {
 	}
 }
 
-// Учётку владельца меняет только он сам, и только пароль: роль и блокировка неизменны.
 func TestOwnerAccountIsGuarded(t *testing.T) {
 	srv, _ := usersServer(t)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
@@ -113,7 +108,7 @@ func TestOwnerAccountIsGuarded(t *testing.T) {
 	if s, _ := loginAs(t, srv, "owner", "taken-over-pass-1"); s != nil {
 		t.Fatal("чужой администратор сменил пароль владельца")
 	}
-	owner.want(t, "GET", "/settings/users", nil, 200) // вход владельца жив
+	owner.want(t, "GET", "/settings/users", nil, 200)
 
 	reset := regexp.MustCompile(`(?s)<tr data-user="1".*?</tr>`)
 	if row := reset.FindString(string(ms.want(t, "GET", "/settings/users", nil, 200))); row == "" || strings.Contains(row, "data-act=") {
@@ -126,7 +121,7 @@ func TestOwnerAccountIsGuarded(t *testing.T) {
 	mustLogin(t, srv, "owner", "owner-password-2")
 }
 
-// Агент становится глобальным администратором только рукой владельца; пароля у него не бывает.
+// пароля у агента не бывает
 func TestAgentAccountIsGuarded(t *testing.T) {
 	srv, _ := usersServer(t)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
@@ -143,14 +138,12 @@ func TestAgentAccountIsGuarded(t *testing.T) {
 	ms.want(t, "PATCH", path, map[string]any{"disabled": true}, 200)
 	ms.want(t, "PATCH", path, map[string]any{"disabled": false}, 200)
 	owner.want(t, "PATCH", path, map[string]any{"role": "admin"}, 200)
-	// Вернуть права отключённому агенту-администратору — то же назначение; снять их может любой администратор.
 	ms.want(t, "PATCH", path, map[string]any{"disabled": true}, 200)
 	ms.want(t, "PATCH", path, map[string]any{"disabled": false}, 403)
 	ms.want(t, "PATCH", path, map[string]any{"role": "member", "disabled": false}, 200)
 }
 
-// Владелец отключён (такая строка могла остаться от прежних версий), последний действующий администратор — mia:
-// понизить или отключить её нельзя, пока не появится второй; администратор-агент за второго не считается.
+// отключённый владелец мог остаться от прежних версий; администратор-агент за второго не считается
 func TestLastAdministratorStays(t *testing.T) {
 	srv, st := usersServer(t)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
@@ -173,7 +166,6 @@ func TestLastAdministratorStays(t *testing.T) {
 	ms.want(t, "GET", "/settings/users", nil, 403)
 }
 
-// Администратор проекта: свой проект настраивает, чужой, схемы, роли и пользователи закрыты.
 func TestProjectAdministratorPages(t *testing.T) {
 	srv, _ := usersServer(t, "infra", "docs", "secret")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -217,12 +209,10 @@ func TestProjectAdministratorPages(t *testing.T) {
 	ls.want(t, "PATCH", fmt.Sprintf("/api/v1/users/%d", lena.ID), map[string]any{"role": "admin"}, 403)
 	ls.want(t, "POST", fmt.Sprintf("/api/v1/users/%d/tokens", mia.ID), map[string]any{"name": "x"}, 403)
 
-	// Снял роль с себя — страница закрылась.
 	setRole(t, ls, "infra", lena.ID, "")
 	ls.want(t, "GET", "/settings/projects/infra", nil, 404)
 }
 
-// Viewer: страницы без кнопок правки, прямые запросы отклонены; чужой Origin не проходит и у администратора.
 func TestViewerIsReadOnly(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -276,7 +266,6 @@ func TestViewerIsReadOnly(t *testing.T) {
 	}
 }
 
-// Имена из данных экранируются.
 func TestAccessPagesEscapeNames(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

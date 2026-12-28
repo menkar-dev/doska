@@ -2,8 +2,6 @@
 
 package web
 
-// UI чеклистов DoR/DoD — блоки на карточке, значки, настройки проекта, диалог warn.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -15,8 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// clList — список для clSet: режим и тексты пунктов, которые получит каждая задача проекта (id i1, i2…,
-// первые два обязательные).
+// первые два пункта обязательные, id i1, i2…
 type clList struct {
 	mode  string
 	texts []string
@@ -24,15 +21,13 @@ type clList struct {
 
 func clOn(mode string, texts ...string) *clList { return &clList{mode, texts} }
 
-// clProject — проект с процессом доски; списки задаются, незаданный остаётся выключенным.
 func clProject(u *U, key string, dor, dod *clList) {
 	wf := u.workflow("DoRDoD "+key, laneStatuses, nil)
 	u.projectWithWorkflow(key, strings.ToUpper(key), wf)
 	clSet(u, key, dor, dod)
 }
 
-// clSet включает списки и кладёт их пункты в уже созданные задачи проекта — прямо в tasks.custom,
-// чтобы id были предсказуемы.
+// прямо в tasks.custom, чтобы id были предсказуемы
 func clSet(u *U, key string, dor, dod *clList) {
 	body := map[string]any{}
 	lists := map[string]*clList{}
@@ -83,7 +78,6 @@ func (u *U) openIssue(id int64) {
 	u.wait("панель полей", `!!document.querySelector(".yt-fields .fr[data-field=status]")`)
 }
 
-// ackDialog ждёт диалог warn и возвращает его текст.
 func (u *U) ackDialog() string {
 	u.wait("диалог DoR/DoD", `!!document.querySelector("#ack-dialog")`)
 	return u.text("#ack-dialog")
@@ -93,7 +87,6 @@ func (u *U) noDialog(desc string) {
 	u.never(desc+": диалог не должен открываться", `!!document.querySelector("#ack-dialog")`, 600*1e6)
 }
 
-// Оба списка выключены: ни блоков, ни значков, переходы без диалога, настройки показывают выключенные.
 func TestBrowserChecklistsOffDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "off", nil, nil)
@@ -130,7 +123,6 @@ func TestBrowserChecklistsOffDOSKA155(t *testing.T) {
 	})
 }
 
-// Включён только DoD: блок Done и значок DoD есть, выход из Backlog без диалога.
 func TestBrowserChecklistsOnlyDoDDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "dod", nil, nil)
@@ -157,7 +149,6 @@ func TestBrowserChecklistsOnlyDoDDOSKA155(t *testing.T) {
 	})
 }
 
-// Включён только DoR: зеркало — блок Ready, значок DoR, закрытие без диалога.
 func TestBrowserChecklistsOnlyDoRDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "dor", nil, nil)
@@ -182,7 +173,6 @@ func TestBrowserChecklistsOnlyDoRDOSKA155(t *testing.T) {
 	})
 }
 
-// Отметка и снятие на карточке: без перезагрузки, переживает её, n / m и значок обновляются, история пишет.
 func TestBrowserChecklistTickDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "tk", nil, nil)
@@ -223,7 +213,6 @@ func TestBrowserChecklistTickDOSKA155(t *testing.T) {
 				u.Errorf("в истории нет %q", want)
 			}
 		}
-		// Значок на доске обновляется автообновлением, без перезагрузки.
 		u.open("/?project=tk&sprint=")
 		u.wait("значок", `document.querySelector(".cl-badge[data-cl-badge=cf_dod]") && document.querySelector(".cl-badge[data-cl-badge=cf_dod]").textContent === "DoD 1/3"`)
 		u.api("PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"check": []string{"i1"}}}}, nil)
@@ -237,7 +226,6 @@ func (u *U) clGet(key string) map[string]store.ChecklistView {
 	return v
 }
 
-// Настройки: только переключатель и режим; выключение прячет блок, пункты задачи остаются.
 func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "cfg", nil, nil)
@@ -267,7 +255,6 @@ func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 			u.js(`document.querySelector("[data-checklists]").scrollIntoView()`, nil)
 			u.shot(filepath.Join(dir, "settings-light.png"), 1440)
 		}
-		// Пустой список задачи: блок есть, значка нет.
 		u.openIssue(a.ID)
 		if u.count(`.yt-cl[data-checklist=cf_dor] .cl-empty`) != 1 {
 			u.Errorf("нет подсказки пустого списка")
@@ -291,8 +278,6 @@ func TestBrowserChecklistSettingsDOSKA155(t *testing.T) {
 	})
 }
 
-// warn: диалог со списком, Cancel оставляет задачу, Confirm переводит — на доске
-// (drag и select), странице задачи, панели списка и планировании.
 func TestBrowserChecklistWarnDialogDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "wn", nil, nil)
@@ -345,7 +330,7 @@ func TestBrowserChecklistWarnDialogDOSKA155(t *testing.T) {
 		u.clickJS(`#ack-dialog [data-ack-yes]`)
 		u.wait("закрыта", u.inCol(b.ID, "done"))
 
-		// страница задачи: не «задачу поменяли»
+		// не «задачу поменяли»
 		u.openIssue(c.ID)
 		u.js(`void TBIssue.patch({status: "ready"}, "ok", "status")`, nil)
 		if dlg := u.ackDialog(); !strings.Contains(dlg, "AC written") {
@@ -364,7 +349,6 @@ func TestBrowserChecklistWarnDialogDOSKA155(t *testing.T) {
 		u.clickJS(`#ack-dialog [data-ack-yes]`)
 		u.wait("статус сменился", `document.querySelector(".yt-fields .fr[data-field=status] .pill").textContent.trim() === "To Do"`)
 
-		// пакетная панель списка: обе задачи в одном диалоге
 		u.open("/search?jql=" + "project%20%3D%20wn%20AND%20summary%20~%20Bulk")
 		u.wait("список", `document.querySelectorAll("tr.yt-row").length === 2`)
 		u.clickJS(fmt.Sprintf(`tr.yt-row[data-id="%d"] input.pick`, d.ID))
@@ -404,7 +388,6 @@ func TestBrowserChecklistWarnDialogDOSKA155(t *testing.T) {
 	})
 }
 
-// block: отказ с пунктами в тосте, ничего не двигается и диалога нет — доска, select, пакет.
 func TestBrowserChecklistBlockDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "bl", nil, nil)
@@ -438,7 +421,6 @@ func TestBrowserChecklistBlockDOSKA155(t *testing.T) {
 	})
 }
 
-// Без кириллицы в английском интерфейсе: блоки, значки, настройки и диалог.
 func TestBrowserChecklistEnglishOnlyDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "en", nil, nil)
@@ -476,7 +458,7 @@ func TestBrowserChecklistEnglishOnlyDOSKA155(t *testing.T) {
 	})
 }
 
-// Снимки: страница задачи с блоками и настройки проекта, 1440, светлая тема. Только с DOSKA155_SHOTS=каталог.
+// DOSKA155_SHOTS=каталог
 func TestBrowserChecklistShotsDOSKA155(t *testing.T) {
 	dir := os.Getenv("DOSKA155_SHOTS")
 	if dir == "" {
@@ -504,8 +486,6 @@ func TestBrowserChecklistShotsDOSKA155(t *testing.T) {
 	})
 }
 
-// Пункты пишутся на странице задачи: новая задача пуста, добавить (Enter, обязательный), переименовать,
-// сделать обязательным, переставить, удалить; значок появляется только с пунктами; история пишет.
 func TestBrowserChecklistPerIssueEdit(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "pi", nil, nil)
@@ -563,7 +543,6 @@ func TestBrowserChecklistPerIssueEdit(t *testing.T) {
 				u.Errorf("в истории нет %q", want)
 			}
 		}
-		// Чужая задача не задета; warn требует обязательный пункт этой задачи.
 		if v := u.get(b.ID).Fields["cf_dod"]; v == nil || len(v.Items) != 0 {
 			u.Errorf("пункты утекли в другую задачу: %+v", v)
 		}
@@ -578,7 +557,6 @@ func TestBrowserChecklistPerIssueEdit(t *testing.T) {
 	})
 }
 
-// Палитра команд в режиме warn: предпросмотр проходит, Apply спрашивает и переводит; отказ оставляет задачу.
 func TestBrowserChecklistCommandPaletteDOSKA155(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "cp", nil, nil)

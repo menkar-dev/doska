@@ -11,12 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Комментарии и лента по REST:
-//
-//	PATCH  /api/comments/{id}           — {"author", "text"}: правка своего; прежний текст — в историю
-//	DELETE /api/comments/{id}?author=   — удалить (по токену — только свой; владелец — любой)
-//	GET    /api/comments/{id}/history   — запись и её прежние тексты
-//	GET    /api/v1/activity?project=&author=&kind=&limit=&sort=&cursor=  — лента, свежее сверху
 func (a *app) routesComments(mux *router) {
 	mux.api("PATCH /comments/{id}", a.apiCommentEdit)
 	mux.api("DELETE /comments/{id}", a.apiCommentDelete)
@@ -26,7 +20,6 @@ func (a *app) routesComments(mux *router) {
 	mux.api("GET /roadmap", a.apiRoadmap)
 }
 
-// apiRoadmap — GET /api/roadmap?project=&closed=1 — эпики проекта на шкале времени.
 func (a *app) apiRoadmap(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	if q.Get("project") == "" {
@@ -84,9 +77,7 @@ func (a *app) apiCommentHistory(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, h, err)
 }
 
-// apiCommentPurge — DELETE /api/comments/{id}/history: стереть прежние
-// тексты навсегда. Только в интерфейсе и по праву administer (сервис): по токену — никогда, даже
-// с TASKBOARD_OWNER_BEARER.
+// стирает прежние тексты навсегда; по токену — никогда, даже с TASKBOARD_OWNER_BEARER
 func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
 	id, err := entryID(r)
 	if err != nil {
@@ -124,15 +115,11 @@ func (a *app) apiActivity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, pr.EnvelopeTotal(p.Items, p.More, tp, p.LastID))
 }
 
-// idPaging — коллекции, растущие по id и листаемые в SQL: свежие сверху или от старых.
 var idPaging = stdPaging("-created", "created")
 
 var journalPaging = pageSpec{DefaultLimit: 50, MaxLimit: 500, Sorts: []string{"-created", "created"}}
 
-// apiJournal — GET /api/v1/issues/{id}/comments и /events
-// ?limit=&sort=-created|created&cursor=&author=&role=&max_text=.
-// next_cursor из ответа отдаётся обратно как cursor с теми же sort и фильтрами.
-// Удалённые комментарии — как в журнале карточки.
+// next_cursor отдаётся обратно с теми же sort и фильтрами
 func (a *app) apiJournal(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

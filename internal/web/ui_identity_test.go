@@ -4,8 +4,7 @@ package web
 
 import "testing"
 
-// Привязка внешнего входа из строки пользователя: пробелы по краям обрезаются, отвязка — через подтверждение
-// (на него отвечает стенд).
+// на подтверждение отвечает стенд
 func TestBrowserIdentityLink(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.person("erin")

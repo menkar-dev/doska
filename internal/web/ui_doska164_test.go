@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Отказ сервера в переходе показывается тостом на языке интерфейса: под ru — по-русски, с кодом ключа в ответе.
 func TestBrowserRefusedMoveIsRussianDOSKA164(t *testing.T) {
 	uiTest(t, func(u *U) {
 		tr := []workflow.Transition{{From: "todo", To: "ready"}, {From: "ready", To: "doing"}, {From: "doing", To: "review"}, {From: "review", To: "done"}}

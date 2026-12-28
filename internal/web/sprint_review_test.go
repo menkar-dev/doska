@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// спринт общий.
 func TestBoardSharedSprintFilter(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -20,7 +19,6 @@ func TestBoardSharedSprintFilter(t *testing.T) {
 	store.SetStatus(t, st, work, "in_progress")
 	ck := login(t, srv)
 
-	// Идущего спринта нет — вся доска, без пояснения; sprint=active — с пояснением.
 	_, page := do(t, "GET", srv.URL+"/", "", withCk(ck))
 	if strings.Contains(page, "no active sprint") || !strings.Contains(page, "работа в web") {
 		t.Fatal("без идущего спринта доска должна быть целиком и без пояснения")
@@ -38,7 +36,6 @@ func TestBoardSharedSprintFilter(t *testing.T) {
 	_, err = st.Update(ctx, work, store.Patch{Sprint: store.Ptr(store.Itoa(sp.ID)), Author: "test"})
 	store.Must(t, err)
 
-	// Спринт общий: шапка и задачи по любому проекту, по умолчанию — идущий.
 	for _, path := range []string{"/", "/?project=web", "/?sprint=active", fmt.Sprintf("/?sprint=%d", sp.ID)} {
 		_, page = do(t, "GET", srv.URL+path, "", withCk(ck))
 		if !strings.Contains(page, ` sprint-head"`) || !strings.Contains(page, "Релизный") || !strings.Contains(page, "работа в web") ||
@@ -56,7 +53,6 @@ func TestBoardSharedSprintFilter(t *testing.T) {
 	}
 }
 
-// имя спринта правится из заголовка; приоритет — в шапке задачи.
 func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -78,7 +74,6 @@ func TestSprintRenameButtonAndPriorityChip(t *testing.T) {
 	tk, err := st.Get(ctx, id)
 	store.Must(t, err)
 	_, page = do(t, "GET", srv.URL+tk.URL(), "", withCk(ck))
-	// Приоритет — поле панели справа: значение и выбор на месте.
 	head := page[strings.Index(page, `data-field="priority"`):]
 	head = head[:strings.Index(head, `data-field="assignee"`)]
 	if !strings.Contains(head, `<span class="prio p1">P1</span> High`) || !strings.Contains(head, `data-value="P1" data-label="P1" aria-selected="true"`) {

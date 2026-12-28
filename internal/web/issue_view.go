@@ -1,8 +1,5 @@
 package web
 
-// Страница задачи: основная колонка и панель полей. Правка идёт обычным PATCH со всеми его
-// проверками: сервер здесь только готовит списки для выбора.
-
 import (
 	"context"
 	"hash/fnv"
@@ -19,24 +16,23 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// issuePage — данные шаблона task.html.
 type issuePage struct {
 	common
 	T            *store.TaskDetail
-	Workflow     string                // имя процесса: подпись над разрешёнными переходами
-	Assignees    []string              // кому можно назначить: владелец и известные имена
-	TaskVersions []*service.VersionDTO // невыпущенные версии проекта и текущая задачи
-	TaskSprints  []*service.SprintDTO  // открытые спринты проекта: идущий, затем запланированные по дате начала
-	Parents      []*store.Task         // кандидаты в родители: эпики проекта или задачи для подзадачи
-	Reporter     string                // кто завёл: автор первой записи журнала
+	Workflow     string
+	Assignees    []string              // владелец и известные имена
+	TaskVersions []*service.VersionDTO // невыпущенные и текущая задачи
+	TaskSprints  []*service.SprintDTO  // идущий, затем запланированные по дате начала
+	Parents      []*store.Task
+	Reporter     string
 	ReporterAt   string
-	LastAuthor   string                 // автор последней записи журнала
-	AttachMax    int64                  // 0 — вложения выключены
-	Activity     store.ActivityView     // лента: комментарии, история, время
-	Workflows    []service.WorkflowView // для диалога «New project» из выбора проекта
+	LastAuthor   string
+	AttachMax    int64 // 0 — вложения выключены
+	Activity     store.ActivityView
+	Workflows    []service.WorkflowView
 }
 
-// SprintPast — задача прошла спринт, кроме нынешнего: есть что показать сверх поля «Спринт».
+// прошла спринт кроме нынешнего
 func (p *issuePage) SprintPast() bool {
 	for _, s := range p.T.Sprints {
 		if p.T.SprintID == nil || s.ID != *p.T.SprintID {
@@ -73,15 +69,13 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 			}
 		}
 	}
-	// Закрытых нет: в закрытый спринт задачу не кладут. Порядок — sprintOrder:
-	// идущий, затем запланированные по дате начала (без даты — в конце).
+	// в закрытый спринт задачу не кладут
 	p.TaskSprints, _ = a.svc.Sprints().List(ctx, false)
 	p.Parents = a.parentCandidates(ctx, d)
 	return p
 }
 
-// parentCandidates — кого предложить в родители. У эпика родителя нет; подзадаче —
-// открытые задачи, истории и баги проекта; остальным — открытые эпики проекта.
+// у эпика родителя нет; подзадаче — открытые задачи, истории и баги; остальным — эпики
 func (a *app) parentCandidates(ctx context.Context, d *store.TaskDetail) []*store.Task {
 	if d.Type == "epic" {
 		return nil
@@ -108,7 +102,6 @@ func typeEn(t string) string { return store.TypeLabel(t) }
 
 func catEn(c string) string { return workflow.CategoryLabel(c) }
 
-// fileKind — «png» из имени файла или типа содержимого.
 func fileKind(name, mime string) string {
 	if i := strings.LastIndexByte(name, '.'); i >= 0 && i < len(name)-1 && len(name)-i <= 6 {
 		return strings.ToLower(name[i+1:])
@@ -119,7 +112,7 @@ func fileKind(name, mime string) string {
 	return "file"
 }
 
-// initials — две буквы для аватара: «claude-design» → «CD», «owner» → «OW».
+// «claude-design» → «CD», «owner» → «OW»
 func initials(name string) string {
 	parts := strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' || r == '.' || unicode.IsSpace(r) })
 	var b []rune
@@ -141,7 +134,7 @@ func initials(name string) string {
 	return strings.ToUpper(string(b))
 }
 
-// avaColors — цвета аватаров; владелец всегда синий, агенты — по хэшу имени.
+// владелец всегда синий, агенты — по хэшу имени
 var avaColors = []string{"#8146d8", "#b54708", "#0c8599", "#2b8a3e", "#c2255c", "#5f3dc4", "#e8590c", "#1971c2"}
 
 func avaColor(name string) string {
@@ -153,8 +146,7 @@ func avaColor(name string) string {
 	return avaColors[h.Sum32()%uint32(len(avaColors))]
 }
 
-// avatar — кружок с инициалами; у агента — скруглённый квадрат (форма, а не
-// только цвет, отличает агента от человека).
+// агента отличает форма, а не только цвет
 func avatar(lang, name string, large bool) template.HTML {
 	if name == "" {
 		return ""
@@ -184,7 +176,6 @@ func init() {
 	}
 }
 
-// LinkCount — сколько связей в блоке «Links» (подзадачи — своим блоком).
 func (p *issuePage) LinkCount() int {
 	r := p.T.Relations
 	n := len(r.Blocks) + len(r.BlockedBy) + len(r.RelatesTo) + len(r.Duplicates) + len(r.DuplicatedBy)

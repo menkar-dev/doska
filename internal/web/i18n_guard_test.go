@@ -17,13 +17,12 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Охранный тест: новый текст для пользователя не должен появляться литералом в Go, шаблонах
-// и скриптах. Исключения — в i18n_allow.txt, у каждого записана причина.
+// Исключения — в i18n_allow.txt, у каждого записана причина.
 
 type guardAllow struct {
 	files map[string]bool // «область файл» целиком
 	lits  map[string]bool // «область файл литерал»
-	used  map[string]bool // литералы, которые что-то реально погасили
+	used  map[string]bool // что-то реально погасили
 }
 
 func loadGuardAllow(t *testing.T) guardAllow {
@@ -61,8 +60,7 @@ var (
 	reSQLStart   = regexp.MustCompile(`(?i)^\s*(select|insert|update|delete|create|alter|drop|with|pragma|begin|commit)\b`)
 )
 
-// isProse — литерал похож на текст для человека: кириллица, «Заглавное слово …» или три слова подряд.
-// Одиночные слова («Saved», «Unassigned») не ловятся: это известное ограничение эвристики.
+// одиночные слова («Saved») не ловятся — ограничение эвристики
 func isProse(s string) bool {
 	if reSQLStart.MatchString(s) {
 		return false
@@ -76,7 +74,7 @@ func isProse(s string) bool {
 	return reProseCap.MatchString(s) || reProseParen.MatchString(s) || reProseLower.MatchString(s)
 }
 
-// quietCalls — вызовы, чьи строковые аргументы не видит пользователь или сами являются ключом.
+// строки не видит пользователь или они сами ключ
 var quietCalls = map[string]bool{"log.Printf": true, "log.Println": true, "log.Fatalf": true, "log.Fatal": true,
 	"panic": true, "Fld": true, "change": true, "u.change": true, "flag.Bool": true, "flag.String": true}
 
@@ -92,7 +90,7 @@ func calleeName(c *ast.CallExpr) string {
 	return ""
 }
 
-// goHardcoded — литералы-тексты в исходнике Go; case-метки и ключи отображений (ввод, а не вывод) не в счёт.
+// case-метки и ключи отображений (ввод, а не вывод) не в счёт
 func goHardcoded(src, name string) []string {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, name, src, 0)
@@ -145,9 +143,7 @@ func goHardcoded(src, name string) []string {
 	return out
 }
 
-// tplHardcoded — текст узлов и title/aria-label/placeholder/alt шаблона вне {{…}}. Технические
-// обозначения (SP, Ctrl, Esc, имена полей JQL) не слова: нужен хотя бы один токен из ≥3 букв
-// вне списка обозначений.
+// технические обозначения (SP, Ctrl, имена полей JQL) не слова: нужен токен из ≥3 букв вне списка
 var (
 	reTplDrop  = regexp.MustCompile(`(?s)\{\{/\*.*?\*/\}\}|<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->`)
 	reTplAct   = regexp.MustCompile(`(?s)\{\{.*?\}\}`)
@@ -187,8 +183,7 @@ func tplHardcoded(src string) []string {
 	return out
 }
 
-// jsHardcoded — строковые литералы, которые скрипт показывает (textContent, title, placeholder,
-// innerHTML, append, say…), но не через T(...): в литерале есть слово из ≥3 букв.
+// показываемые скриптом, но не через T(...)
 var (
 	jsSink = regexp.MustCompile("(?:\\.(?:textContent|innerText|title|placeholder|innerHTML|label)\\s*\\+?=|\\.append\\(|\\.createTextNode\\(|\\bsay\\(|\\bsayUndo\\(|setAttribute\\(\\s*[\"'](?:title|aria-label|placeholder)[\"']\\s*,|\\btext:)\\s*")
 	jsStr  = regexp.MustCompile("^(?:\"((?:[^\"\\\\]|\\\\.)*)\"|'((?:[^'\\\\]|\\\\.)*)'|`((?:[^`\\\\]|\\\\.)*)`)")
@@ -244,7 +239,7 @@ func TestNoHardcodedUserText(t *testing.T) {
 	for _, f := range webSources(t, "web/static/*.js") {
 		guardReport(t, "js", filepath.Base(f.name), jsHardcoded(f.src), a)
 	}
-	// Запись allow-листа, у которой нет файла или которая больше ничего не гасит, — мусор.
+	// без файла или ничего не гасящая — мусор
 	var stale, dead []string
 	for k := range a.lits {
 		if !a.used[k] {
@@ -285,7 +280,6 @@ func webSources(t *testing.T, pattern string) []webSrc {
 	return out
 }
 
-// guardPath — путь файла из ключа «область файл».
 func guardPath(key string) string {
 	scope, file, _ := strings.Cut(key, " ")
 	switch scope {
@@ -300,8 +294,6 @@ func guardPath(key string) string {
 	return file
 }
 
-// Сам охранный тест ловит новый текст: на заведомо плохих заготовках он находит литерал,
-// на заведомо хороших — молчит.
 func TestHardcodedGuardCatchesFixtures(t *testing.T) {
 	badGo := `package p
 func f() string { return "Nothing found here" }
@@ -343,7 +335,6 @@ var (
 	reLatinWord  = regexp.MustCompile(`[A-Za-z][A-Za-z']{2,}`)
 )
 
-// visibleText — текст страницы, как его видит пользователь: узлы и подписи атрибутов.
 func visibleText(body string) string {
 	body = reDropBlocks.ReplaceAllString(body, " ")
 	var attrs []string
@@ -353,22 +344,18 @@ func visibleText(body string) string {
 	return html.UnescapeString(reHTMLTag.ReplaceAllString(body, " ") + " " + strings.Join(attrs, " "))
 }
 
-// ruPageData — латиница, которая на русской странице законна: имена статусов и процесса из сида
-// (данные, их не переводит каталог), данные тестового стенда, клавиши и поля JQL.
+// латиница, законная на русской странице: данные, клавиши, поля JQL
 var ruPageData = strings.Fields(`Doska Backlog Code review Device Owner Progress Review Testing Waiting Won't for Standard
 	Child Hello Seeded Epic Done Blocked old cur next test work infra INF claude epic
 	Default Administrator Developer Viewer administrator developer viewer
 	Del dod dor estimate fixVersion key label migration type schema`)
 
-// На русской странице нет английского текста интерфейса: любое латинское слово — из каталога
-// ru (термины вроде Burndown) или из данных (ruPageData). Зеркало проверки «нет кириллицы» в английских.
 func TestI18nNoEnglishInRussianPages(t *testing.T) {
 	known := map[string]bool{}
 	for _, w := range ruPageData {
 		known[w] = true
 	}
-	// Слово законно, если оно стоит и в en-, и в ru-значении того же ключа (Burndown, JQL);
-	// «Delete» в переводе «Delete — удалить» не оправдывает «Delete» литералом.
+	// слово законно, если стоит и в en-, и в ru-значении того же ключа
 	for k, v := range i18n.Catalogs[i18n.LangRU] {
 		inEN := map[string]bool{}
 		for _, w := range reLatinWord.FindAllString(i18n.Catalogs[i18n.LangEN][k], -1) {

@@ -1,8 +1,5 @@
 package web
 
-// REST настроек: проекты, процессы, метки, статусы и журнал настроек.
-// Права те же, что у остального /api: токен.
-
 import (
 	"encoding/json"
 	"net/http"
@@ -49,7 +46,6 @@ func (a *app) routesSettings(mux *router) {
 	mux.api("GET /audit", a.apiAudit)
 }
 
-// reply — общий хвост обработчиков: ошибка или JSON.
 func reply(w http.ResponseWriter, r *http.Request, code int, v any, err error) {
 	if err != nil {
 		writeErr(w, r, err)
@@ -95,7 +91,7 @@ func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, p, err)
 }
 
-// Демо-проект — только администратору и только по REST: в MCP его нет, как и удаления проектов.
+// только администратору и только по REST
 func (a *app) apiDemo(w http.ResponseWriter, r *http.Request) {
 	d, err := a.svc.Demo().State(r.Context())
 	reply(w, r, http.StatusOK, d, err)
@@ -112,8 +108,7 @@ func (a *app) apiDemoRemove(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, service.DemoDTO{}, err)
 }
 
-// DELETE /api/projects/{key}?delete_tasks=N&author= — с задачами только при
-// N, равном их числу (иначе 409 с перечнем). Перед удалением — снимок базы.
+// с задачами только при delete_tasks, равном их числу (иначе 409); перед удалением — снимок базы
 func (a *app) apiProjectDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("delete_tasks"))
@@ -159,8 +154,6 @@ func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, wf)
 }
 
-// POST /api/projects/{key}/workflow {"workflow_id", "mapping", "dry_run"} —
-// dry_run: предпросмотр, сколько карточек куда поедет; иначе применить.
 func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 	var in service.ProjectWorkflowInputDTO
 	if err := readJSON(r, &in); err != nil {
@@ -171,7 +164,7 @@ func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 	replyPlan(w, r, plan, err)
 }
 
-// replyPlan — план и при отказе: клиенту нужен и текст ошибки, и что предлагалось.
+// план и при отказе: клиенту нужно и что предлагалось
 func replyPlan(w http.ResponseWriter, r *http.Request, plan *service.WorkflowPlanDTO, err error) {
 	if err != nil && plan != nil {
 		logFailure(r, i18n.ErrCode(err), err)
@@ -223,8 +216,7 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// PUT /api/workflows/{id} — процесс целиком (name, statuses, transitions);
-// mapping — куда карточки удаляемых статусов; dry_run — только предпросмотр; if_seen — процесс, каким его открыли.
+// mapping — куда карточки удаляемых статусов; if_seen — процесс, каким его открыли
 func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
 	id, err := wfID(r)
 	if err != nil {
@@ -250,8 +242,7 @@ func (a *app) apiWorkflowDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// GET /api/statuses?project= — статусы процесса проекта; без проекта — все
-// статусы всех процессов.
+// без project — статусы всех процессов
 func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 	if p, ok := r.URL.Query()["project"]; ok {
 		wf, err := a.svc.Workflows().ForProject(r.Context(), strings.Join(p, ""))
@@ -311,8 +302,7 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, l, err)
 }
 
-// DELETE /api/labels/{key}?confirm=N&author= — с задач метка снимается
-// только при N, равном их числу (иначе 409 и count).
+// с задач метка снимается только при confirm, равном их числу (иначе 409 и count)
 func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
@@ -346,14 +336,12 @@ func (a *app) apiAudit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, pr.EnvelopeTotal(p.Entries, p.More, &p.Total, last))
 }
 
-// GET /api/projects/{key}/checklists — настройка DoR/DoD проекта: переключатель и режим. Пункты — в задачах.
 func (a *app) apiChecklists(w http.ResponseWriter, r *http.Request) {
 	v, err := a.svc.Projects().Checklists(r.Context(), r.PathValue("key"))
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// PUT /api/projects/{key}/checklists {"cf_dor": {...}, "cf_dod": {...}, "author"} — заменяет
-// перечисленные списки; неупомянутые не трогает.
+// неупомянутые списки не трогает
 func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	var raw map[string]json.RawMessage
 	if err := readJSON(r, &raw); err != nil {
@@ -381,13 +369,12 @@ func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// GET /api/projects/{key}/board — настройка доски проекта: {"show_backlog": bool, "collapse_groups": bool}; по умолчанию true и false.
 func (a *app) apiBoardSettings(w http.ResponseWriter, r *http.Request) {
 	v, err := a.svc.Projects().BoardSettings(r.Context(), r.PathValue("key"))
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// PUT /api/projects/{key}/board {"show_backlog"?, "collapse_groups"?, "author"}: заданные поля меняются, остальные как были.
+// заданные поля меняются, остальные как были
 func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ShowBacklog    *bool  `json:"show_backlog"`
@@ -402,8 +389,7 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// GET /api/fields — реестр полей (пока только системные), в порядке объявления в реестре.
-// preliminary: форма изменится с кастомными полями.
+// preliminary: форма изменится с кастомными полями
 func (a *app) apiFields(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts[jql.ApiField]("order", nil).
 		add("key", func(x jql.ApiField) []string { return []string{ks(x.JQL)} }).

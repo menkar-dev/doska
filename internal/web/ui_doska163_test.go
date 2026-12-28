@@ -29,8 +29,7 @@ var (
 	dorDod         = regexp.MustCompile(`Definition of (Done|Ready)`)
 )
 
-// visibleText — текст внутри root вместе с подсказками и подписями, в том числе скрытыми панелями.
-// Подсказка значка статуса (.pill) называет категорию, а не статус: категории — словарь движка (JQL category=…).
+// подсказка значка статуса (.pill) называет категорию — словарь движка
 func (u *U) visibleText(root string) string {
 	return u.jsStr(`(() => { const r = document.querySelector(` + jsq(root) + `), p = [r.innerText];
   r.querySelectorAll("[title],[aria-label],[placeholder]").forEach(e => p.push(e.classList.contains("pill") ? "" : e.title, e.getAttribute("aria-label"), e.getAttribute("placeholder")));
@@ -38,9 +37,8 @@ func (u *U) visibleText(root string) string {
   return p.filter(Boolean).join("\n"); })()`)
 }
 
-// Имена статусов — из процесса проекта; ни одного зашитого по умолчанию, в en и ru.
 func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
-	// Название места «общий бэклог» подменяем: любое «Backlog»/«Бэклог» на странице — зашитое.
+	// любое «Backlog»/«Бэклог» на странице — зашитое
 	renamePlace(t, map[string]string{"": "Stockpile", "mid": "Stockpile", "gen": "Stockpile", "acc": "Stockpile", "prep": "Stockpile"}, map[string]string{"": "Резерв", "mid": "резерв", "gen": "резерва", "acc": "резерв", "prep": "резерве"})
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Renamed", renamedStatuses, nil)
@@ -57,7 +55,6 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 		u.login()
 		u.viewport(1440, 900)
 
-		// Пользовательский текст с токеном — как есть: редактор берёт исходник со страницы, Save его не портит.
 		u.open("/t/" + id(lit.ID))
 		u.key("e")
 		u.wait("заголовок в правке", `document.activeElement && document.activeElement.matches("h1 [data-inline-input=title]")`)
@@ -118,12 +115,10 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 					u.viewport(1440, 900)
 				}
 			}
-			// Настройки: блок «показывать на доске» зовёт бэклог именем из процесса проекта.
 			u.open("/settings/projects/ren")
 			if b := u.text("[data-board-settings] .board-opt"); !strings.Contains(strings.ToLower(b), strings.ToLower(i18n.Tr(lang, "place.backlog"))) || ban.MatchString(b) {
 				u.Errorf("%s: настройки доски: %q", lang, b)
 			}
-			// Палитра команд: пример команды.
 			u.open("/search?project=ren&jql=project+%3D+ren+ORDER+BY+title")
 			u.wait("список", `document.querySelectorAll("table.yt-tbl tbody tr.yt-row").length > 0`)
 			u.cmdPick(started.ID)
@@ -135,7 +130,6 @@ func TestBrowserStatusNamesFromWorkflowDOSKA163(t *testing.T) {
 			u.key("Escape")
 		}
 
-		// Тосты: возврат из спринта на планировании и со страницы задачи.
 		u.nav(func() { u.click("form.lang button") }) // обратно на en
 		u.open("/sprints/plan?project=ren")
 		u.click(u.planRow(inSprint.ID) + " button[data-plan-remove]")

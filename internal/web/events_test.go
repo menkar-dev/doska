@@ -15,8 +15,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// События пишутся ключом каталога: ev(...) принимает литерал ev.*/au.* и никаких фраз в аргументах;
-// каждый ключ есть в en и ru, и каждый ev.*/au.* каталога где-то используется.
 func TestEventWritersTakeCatalogKeys(t *testing.T) {
 	files := goSources()
 	used := map[string]bool{}
@@ -80,7 +78,6 @@ func TestEventWritersTakeCatalogKeys(t *testing.T) {
 	}
 }
 
-// Страница задачи и REST отдают одну историю на языке читателя: кука tb_lang в интерфейсе, Accept-Language с токеном.
 func TestEventHistoryOverHTTPInBothLanguages(t *testing.T) {
 	srv, st := browseEnv(t)
 	ctx := context.Background()

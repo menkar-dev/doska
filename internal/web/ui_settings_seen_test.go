@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Форма настроек открыта у одного, а другой сохранил своё: отказ говорит, что изменилось, набранное остаётся,
-// повторное сохранение отозванный доступ не возвращает.
 func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
 	put := func(u *U, method, path, body string) {
 		if got := u.send(method, path, body); got != "200" {
@@ -52,7 +50,6 @@ func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
 			}
 			u.wait("пометки нет", `!document.querySelector(".conflict")`)
 
-			// «Отмена» оставляет чужое; своё название не мешает чужому составу.
 			u.setValue(form+` input[name=name]`, "Mine")
 			put(u, "PATCH", "/api/v1/groups/ops", `{"name":"Theirs"}`)
 			u.click(form + ` button.primary`)
@@ -124,7 +121,6 @@ func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
 				u.Fatalf("чужая правка затёрта: %s", got)
 			}
 			u.wait("своё на месте", `document.querySelector('[data-tr="work>end"]').checked && !document.querySelector('[data-tr="idea>check"]')`)
-			// Третий успел ещё раз: повторное сохранение — тоже отказ, уже про новое.
 			other([]workflow.WStatus{base[0], base[1], st("check", "active"), base[3]})
 			u.click(save)
 			u.wait("новая пометка", note(sec, "St idea → St check")+" && !"+note(sec, "St old"))
@@ -135,7 +131,6 @@ func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
 			}
 			u.wait("пометки нет", `!document.querySelector(".conflict")`)
 
-			// Чужую версию можно взять вместо своей.
 			u.click(`[data-tr="old>end"]`)
 			other(base)
 			u.click(save)
@@ -146,7 +141,6 @@ func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
 	})
 }
 
-// Страница участников открыта у одного, а другой тем временем убрал участника или сменил схему.
 func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -157,7 +151,7 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 		access := func() string {
 			return u.jsStr(fmt.Sprintf(`fetch("/api/v1/projects/alpha/access").then((r) => r.json()).then((d) => { const of = (id) => (d.members.find((m) => m.subject === String(id)) || {role: "-"}).role; return of(%d) + "/" + of(%d) + "/" + d.permission_scheme; })`, mia.ID, noa.ID))
 		}
-		// Секцию перерисовывают уже после ответа: метка на старой разметке пропадает вместе с ней.
+		// метка на старой разметке пропадает вместе с ней
 		mark := func() { u.js(`document.querySelector("[data-member-add]").dataset.qaOld = "1"`, nil) }
 		const reread = `!document.querySelector("[data-qa-old]")`
 		const row = `#people tr[data-label="mia"]`
@@ -181,7 +175,7 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 		}
 		add(mia.ID, "viewer")
 		u.wait("mia в проекте", `!!document.querySelector('`+row+`')`)
-		// Две смены подряд, ответа на первую ещё нет: своя же правка — не чужая.
+		// своя же правка — не чужая
 		mark()
 		u.js(`for (const v of ["administrator", "developer"]) { const s = document.querySelector('`+row+` [data-member-role]'); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }`, nil)
 		u.wait("список перечитан", reread)
@@ -193,7 +187,6 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 			u.Fatalf("после добавления: %s", got)
 		}
 
-		// Страница перечитана целиком: секция новая, роль и «Удалить» по-прежнему работают.
 		u.open("/settings/projects/alpha")
 		u.js(`TB.refresh().then(() => { document.body.dataset.fresh = "1"; })`, nil)
 		u.wait("страница перечитана", `document.body.dataset.fresh === "1"`)
@@ -238,7 +231,6 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 	})
 }
 
-// Автообновление при отмеченных галочках: чужой набор подставлен — рядом сказано, что изменилось.
 func TestBrowserSetRefreshNoteDOSKA272(t *testing.T) {
 	uiTest(t, func(u *U) {
 		mia, noa, zed := u.person("mia"), u.person("noa"), u.person("zed")
@@ -273,7 +265,6 @@ func TestBrowserSetRefreshNoteDOSKA272(t *testing.T) {
 		if got := u.jsStr(note); !strings.Contains(got, "removed: mia, noa") {
 			u.Fatalf("пометка после второй правки: %q", got)
 		}
-		// Вернули как было — говорить не о чем.
 		put(fmt.Sprintf("%d,%d", mia.ID, noa.ID))
 		refresh()
 		if got := u.jsStr(note); got != "" {

@@ -2,8 +2,6 @@
 
 package web
 
-// перетаскивание между панелями экрана планирования.
-
 import (
 	"fmt"
 	"sort"
@@ -12,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// dnd — HTML5 DnD событиями с общим DataTransfer (как dragJS доски): тянет src,
-// роняет на dst.
+// HTML5 DnD событиями с общим DataTransfer (как dragJS доски)
 const planDragJS = `((src, dst, frac) => {
   const s = document.querySelector(src), d = document.querySelector(dst);
   if (!s) return {err: "нет " + src};
@@ -46,18 +43,15 @@ func (u *U) planDrag(src, dst string, frac float64) planDragRes {
 	return r
 }
 
-// plan_drag_to_sprint / plan_drag_back / plan_drag_rank / группа.
 func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
 		u.login()
 		u.open("/sprints/plan")
 		back, spr := `.sp-panel[data-plan-side=backlog] `, `.sp-panel[data-plan-side=sprint] `
-		// Зона «Drop here…» скрыта, пока не тянут.
 		if !u.jsBool(`document.querySelector("[data-plan-drop]").hidden`) {
 			u.Errorf("зона видна без перетаскивания")
 		}
-		// Бэклог → спринт: To Do, зона была видна.
 		r := u.planDrag(back+u.planRow(w.b1.ID), spr+".sp-rule", 0.5)
 		if !r.Accepted || !r.ZoneShown {
 			u.Errorf("бросок в спринт: %+v", r)
@@ -66,7 +60,6 @@ func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 		if got := u.get(w.b1.ID); got.SprintID == nil || got.Status != "ready" {
 			u.Errorf("b1: %v %s", got.SprintID, got.Status)
 		}
-		// Спринт → бэклог: To Do → Backlog.
 		u.wait("b1 в правой панели", `!!document.querySelector(`+jsq(spr+u.planRow(w.b1.ID))+`)`)
 		r = u.planDrag(spr+u.planRow(w.todo.ID), back+".sp-list", 0.5)
 		if !r.Accepted {
@@ -76,11 +69,9 @@ func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 		if got := u.get(w.todo.ID); got.SprintID != nil || got.Status != "backlog" {
 			u.Errorf("todo: %v %s", got.SprintID, got.Status)
 		}
-		// Начатая не перетаскивается.
 		if u.jsBool(`document.querySelector(` + jsq(spr+u.planRow(w.wip.ID)) + `).getAttribute("draggable") === "true"`) {
 			u.Errorf("начатая задача перетаскивается")
 		}
-		// Внутри бэклога: b3 перед b2 — ранг меняется.
 		u.wait("b3 в бэклоге", `!!document.querySelector(`+jsq(back+u.planRow(w.b3.ID))+`)`)
 		r = u.planDrag(back+u.planRow(w.b3.ID), back+u.planRow(w.b2.ID), 0.1)
 		if !r.Accepted {
@@ -103,7 +94,6 @@ func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 		if pos[w.b3.ID] >= pos[w.b2.ID] {
 			u.Errorf("b3 должна стоять перед b2: %v", order)
 		}
-		// Бросок на сам бэклог из бэклога (не на строку) не принимается.
 		r = u.planDrag(back+u.planRow(w.b2.ID), back+"h2", 0.5)
 		if r.Accepted {
 			u.Errorf("бросок бэклога на заголовок бэклога принят")
@@ -111,7 +101,6 @@ func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 	})
 }
 
-// plan_drag_group: отмеченные строки тянутся вместе, одним пакетом.
 func TestBrowserPlanDragGroupDOSKA51(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)

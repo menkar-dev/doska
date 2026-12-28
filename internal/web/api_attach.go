@@ -15,13 +15,6 @@ import (
 
 const uploadTimeout = 10 * time.Minute
 
-// Вложения по REST:
-//
-//	GET    /api/v1/issues/{id}/attachments         — список
-//	POST   /api/v1/issues/{id}/attachments?author=  — тело — сам файл, имя в X-Filename (URL-кодированное)
-//	GET    /api/v1/attachments/{id}                — описание
-//	GET    /api/v1/attachments/{id}/raw            — содержимое (картинки — inline, остальное — скачать)
-//	DELETE /api/v1/attachments/{id}?author=        — по токену только своё
 func (a *app) routesAttach(mux *router) {
 	mux.api("GET /issues/{id}/attachments", a.apiAttachList)
 	mux.api("POST /issues/{id}/attachments", a.apiAttachPut)
@@ -46,7 +39,7 @@ func (a *app) apiAttachList(w http.ResponseWriter, r *http.Request) {
 		func() ([]*service.AttachmentDTO, error) { return a.svc.Attachments().List(r.Context(), id) }, nil)
 }
 
-// apiAttachPut — тело запроса — файл как есть; X-Filename обязателен (см. isUpload).
+// тело — файл как есть; X-Filename обязателен (см. isUpload)
 func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
@@ -66,8 +59,7 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	if max, ok := a.svc.Attachments().Limits(); ok {
 		r.Body = http.MaxBytesReader(w, r.Body, max+1)
 	}
-	// Общий ReadTimeout сервера (30 с) рассчитан на JSON; файл на медленном
-	// канале идёт дольше — только этому запросу граница отодвигается.
+	// Общий ReadTimeout сервера (30 с) рассчитан на JSON; файл идёт дольше.
 	rc := http.NewResponseController(w)
 	rc.SetReadDeadline(time.Now().Add(uploadTimeout))
 	rc.SetWriteDeadline(time.Now().Add(uploadTimeout + time.Minute))
@@ -93,8 +85,7 @@ func (a *app) apiAttachGet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, at, err)
 }
 
-// apiAttachRaw — содержимое. Inline отдаются только безопасные растровые картинки, остальное —
-// octet-stream и «скачать»; песочница CSP не даёт ничему исполниться.
+// Inline только безопасные растровые картинки; песочница CSP не даёт ничему исполниться.
 func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 	id, err := attachID(r)
 	if err != nil {

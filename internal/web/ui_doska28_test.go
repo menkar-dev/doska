@@ -4,9 +4,6 @@ package web
 
 import "testing"
 
-// нет открытых спринтов — в бэклоге и на странице спринтов не должно
-// быть немых строк без кнопок: показывается подсказка, как завести спринт;
-// появился спринт — подсказка уходит, у задач есть «→ Sprint» и «Add to sprint…».
 func TestBrowserNoSprintHintDOSKA28(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("ns", "NoSprint")
@@ -35,7 +32,6 @@ func TestBrowserNoSprintHintDOSKA28(t *testing.T) {
 	})
 }
 
-// пустой бэклог без открытого спринта — подсказки нет: добавлять нечего.
 func TestBrowserNoSprintHintEmptyBacklogDOSKA28(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("em", "Empty")

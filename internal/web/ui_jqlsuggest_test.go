@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// Подсказка JQL — combobox над строкой запроса.
-
 func (u *U) jqlSeed() {
 	wf := u.ytWorkflow()
 	u.projectWithWorkflow("ys", "Suggest", wf)
@@ -28,7 +26,6 @@ func TestBrowserJqlSuggestStatusValues(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
 		u.open("/search")
-		// Роли и состояния для вспомогательных технологий.
 		if got := u.jsStr(`(() => { const i = document.querySelector("#jql"); return [i.getAttribute("role"), i.getAttribute("aria-expanded"), i.getAttribute("aria-autocomplete"), document.getElementById(i.getAttribute("aria-controls")).getAttribute("role")].join(",") })()`); got != "combobox,false,list,listbox" {
 			u.Errorf("роли до набора: %s", got)
 		}
@@ -40,7 +37,6 @@ func TestBrowserJqlSuggestStatusValues(t *testing.T) {
 				u.Errorf("в подсказке нет %q: %q", want, txt)
 			}
 		}
-		// Число задач рядом с категорией: на ревью одна задача.
 		if got := u.jsStr(`[...document.querySelectorAll("` + jqlPop + ` .opt")].find((o) => o.textContent.includes("Code Review")).querySelector(".oh").textContent`); got != "active · 1" {
 			u.Errorf("подпись Code Review: %q", got)
 		}
@@ -50,14 +46,11 @@ func TestBrowserJqlSuggestStatusValues(t *testing.T) {
 		if u.jsStr(`document.querySelector("#jql").getAttribute("aria-expanded")`) != "true" {
 			u.Errorf("aria-expanded не true")
 		}
-		// aria-activedescendant указывает на подсвеченный пункт.
 		if !u.jsBool(`(() => { const i = document.querySelector("#jql"); const o = document.getElementById(i.getAttribute("aria-activedescendant")); return !!o && o.classList.contains("cur") })()`) {
 			u.Errorf("aria-activedescendant не ведёт на подсвеченный пункт")
 		}
-		// Щелчок вставляет значение; пробел в имени — в кавычках, строка не теряется.
 		u.js(`(() => { const o = [...document.querySelectorAll("`+jqlPop+` .opt")].find((x) => x.textContent.includes("Code Review")); o.click(); })()`, nil)
 		u.wait("вставка", `document.querySelector("#jql").value === 'status = "Code Review" '`)
-		// Дальше по грамматике: после значения предлагаются AND/OR/ORDER BY.
 		u.wait("продолжение", `!!document.querySelector("`+jqlPop+`") && document.querySelector("`+jqlPop+`").textContent.includes("ORDER BY")`)
 	})
 }
@@ -66,7 +59,7 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
 		u.open("/search")
-		// Счётчик запросов подсказки: набор подряд не должен слать запрос на каждую букву.
+		// набор подряд не должен слать запрос на каждую букву
 		u.js(`(() => { window.__sg = 0; const f = window.fetch; window.fetch = (...a) => { if (String(a[0]).includes("/api/v1/jql/suggest")) window.__sg++; return f(...a); }; })()`, nil)
 		u.click("#jql")
 		for _, c := range []string{"s", "t", "a", "t"} {
@@ -79,14 +72,12 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 		if v := u.jsStr(`document.querySelector("#jql").value`); v != "stat" {
 			u.Fatalf("набрано %q", v)
 		}
-		// Tab вставляет подсвеченный пункт и не уводит фокус; следом — операторы.
 		u.key("Tab")
 		u.wait("Tab вставил поле", `document.querySelector("#jql").value.startsWith("status ")`)
 		if !u.jsBool(`document.activeElement.id === "jql"`) {
 			u.Errorf("фокус ушёл из поля после Tab")
 		}
 		u.wait("операторы", `!!document.querySelector("`+jqlPop+`") && document.querySelector("`+jqlPop+`").textContent.includes("Operators")`)
-		// Esc закрывает подсказку, а не сбрасывает ввод; повторный Esc не мешает странице.
 		u.key("Escape")
 		u.wait("закрыто", `!document.querySelector("`+jqlPop+`")`)
 		if u.jsStr(`document.querySelector("#jql").getAttribute("aria-expanded")`) != "false" {
@@ -95,10 +86,8 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 		if v := u.jsStr(`document.querySelector("#jql").value`); !strings.HasPrefix(v, "status ") {
 			u.Errorf("Esc стёр ввод: %q", v)
 		}
-		// Ctrl+Space открывает снова.
 		u.key("Ctrl+Space")
 		u.wait("Ctrl+Space", `!!document.querySelector("`+jqlPop+` [role=option]")`)
-		// Стрелки двигают подсветку (и aria-activedescendant); Enter на выбранном вставляет, а не ищет.
 		before := u.jsStr(`document.querySelector("#jql").getAttribute("aria-activedescendant")`)
 		u.key("ArrowDown")
 		after := u.jsStr(`document.querySelector("#jql").getAttribute("aria-activedescendant")`)
@@ -116,7 +105,6 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 		}
 		u.wait("вставка Enter-ом", `document.querySelector("#jql").value.length > "status ".length`)
 
-		// Без выбора стрелкой Enter — обычный поиск; подсказка закрывается.
 		u.fill("#jql", "type = bug ")
 		u.wait("продолжения", `!!document.querySelector("`+jqlPop+` [role=option]")`)
 		u.nav(func() { u.key("Enter") })
@@ -127,7 +115,6 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 			u.Errorf("подсказка осталась после отправки")
 		}
 
-		// Ошибка разбора: подсвечивается позиция, поле помечено aria-invalid; уйдя из поля, видно.
 		u.fill("#jql", "nosuchfield = 1")
 		u.wait("ошибка", `!!document.querySelector(".search-page .jql-err:not([hidden]) mark")`)
 		if u.jsStr(`document.querySelector("#jql").getAttribute("aria-invalid")`) != "true" {
@@ -136,14 +123,11 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 		if m := u.text(".search-page .jql-err mark"); !strings.Contains(m, "nosuchfield") {
 			u.Errorf("подсвечено %q", m)
 		}
-		// Исправили — ошибка уходит.
 		u.fill("#jql", "status != done")
 		u.wait("ошибка ушла", `document.querySelector(".search-page .jql-err").hidden`)
 	})
 }
 
-// Тема и узкий экран: подсказка в обеих темах читаема (фон — панель, а не белый), на 390 px
-// не вылезает за окно и страница не едет вбок; то же на доске (фильтр доски и панель бэклога).
 func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
@@ -171,7 +155,6 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 
 		u.viewport(1280, 800)
 		for _, sel := range []string{`input[name=jql]`, `input[name=bq]`} {
-			// Свежая страница на поле: смена значения и уход фокуса отправляют форму фильтров доски.
 			u.open("/?project=ys")
 			if u.count(sel+"[data-jql-suggest]") != 1 {
 				u.Errorf("%s без подсказки", sel)
@@ -179,7 +162,6 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 			}
 			u.fill(sel, "pri")
 			u.wait("подсказка на доске "+sel, `!!document.querySelector(".jql-pop:not([hidden]) [role=option]")`)
-			// Список не режется прокручиваемым предком (панель бэклога) и не выходит за окно.
 			if bad := u.jsStr(`(() => { const p = document.querySelector(".jql-pop:not([hidden])"), r = p.getBoundingClientRect();
 				if (r.left < 0 || r.right > innerWidth + 1) return "за окном";
 				for (let a = p.parentElement; a && a !== document.documentElement; a = a.parentElement) {
@@ -196,7 +178,7 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 	})
 }
 
-// Задержка ответов подсказки: window.__delay мс на каждый запрос, __sg — число запросов.
+// __delay мс на каждый запрос, __sg — число запросов
 const jqlDelayJS = `(() => { window.__sg = 0; window.__delay = 0; const f = window.fetch; window.fetch = (...a) => {
 	if (!String(a[0]).includes("/api/v1/jql/suggest")) return f(...a);
 	window.__sg++;
@@ -213,8 +195,7 @@ func (u *U) jqlOpen(prefix string) {
 	}
 }
 
-// Набрали букву и сразу Tab, пока ответ на новую строку не пришёл: вставка по
-// старому списку превратила бы «stat» в «status t».
+// вставка по старому списку превратила бы «stat» в «status t»
 func TestBrowserJqlSuggestStaleAccept(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
@@ -236,7 +217,6 @@ func TestBrowserJqlSuggestStaleAccept(t *testing.T) {
 	})
 }
 
-// Esc при запросе в полёте отменяет его: ответ не открывает список заново.
 func TestBrowserJqlSuggestEscCancelsInflight(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
@@ -253,7 +233,6 @@ func TestBrowserJqlSuggestEscCancelsInflight(t *testing.T) {
 	})
 }
 
-// Ушли из поля, не дождавшись ответа: ошибка прошлой строки не висит.
 func TestBrowserJqlSuggestBlurDropsStaleError(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
@@ -274,7 +253,6 @@ func TestBrowserJqlSuggestBlurDropsStaleError(t *testing.T) {
 	})
 }
 
-// Сдвиг каретки закрывает список (он был под прежнее место) и запрашивает новый.
 func TestBrowserJqlSuggestCaretShift(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
@@ -289,7 +267,7 @@ func TestBrowserJqlSuggestCaretShift(t *testing.T) {
 	})
 }
 
-// Наведение мыши меняет подсветку, но Enter остаётся «искать»; Ctrl+Space снимает ожидающий таймер.
+// Ctrl+Space снимает ожидающий таймер
 func TestBrowserJqlSuggestHoverAndCtrlSpace(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()

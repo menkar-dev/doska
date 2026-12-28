@@ -61,13 +61,11 @@ func TestSprintHistoryPage(t *testing.T) {
 		if lang == "en" && !strings.Contains(body, "Not completed") {
 			t.Error("en: нет подписей групп")
 		}
-		// Хвост ведёт на спринт, куда уехал; задача — на свою страницу.
 		if !strings.Contains(body, "Спринт 1 (continued)") {
 			t.Errorf("%s: нет места хвоста", lang)
 		}
 	}
 
-	// Адрес хранит отбор; соседние ссылки его сохраняют, выбор спринта переадресует с ним же.
 	body, _ := histGet(t, srv, base+"?iq=%D0%BA%D0%B8%D1%80%D0%B8%D0%BB%D0%BB%D0%B8%D1%86%D1%83&project=infra", "ru", 200)
 	if !strings.Contains(body, "Починить Кириллицу") || strings.Contains(body, "Хвост спринта") || strings.Contains(body, "Вторая сделанная") {
 		t.Error("отбор по запросу не применился")
@@ -79,12 +77,11 @@ func TestSprintHistoryPage(t *testing.T) {
 	if loc := resp.Header.Get("Location"); loc != "/sprints/999?iq=x" {
 		t.Errorf("переход по выбору: %q", loc)
 	}
-	// ?sprint=plan не уводит на /sprints/plan: только число.
+	// только число, не уводит на /sprints/plan
 	body, _ = histGet(t, srv, base+"?sprint=plan", "ru", 200)
 	histGet(t, srv, "/sprints/999", "ru", 404)
 	histGet(t, srv, "/sprints/abc", "ru", 404)
 
-	// Незакрытый — на страницу спринтов.
 	open := store.MkSprint(t, w.S, "infra", "Открытый", 0)
 	_, resp = histGet(t, srv, "/sprints/"+store.Itoa(open.ID), "", 303)
 	if resp.Header.Get("Location") != "/sprints" {
@@ -139,7 +136,7 @@ func handleOf(t *testing.T, w *store.HistWorld, id int64) string {
 	return tk.Handle()
 }
 
-// «Раньше / Позже» несут отбор целиком: кириллица и несколько параметров, ссылка закодирована один раз.
+// кириллица и несколько параметров: ссылка закодирована один раз
 func TestSprintHistoryNeighbourLinksKeepFilter(t *testing.T) {
 	w := store.HistSetup(t)
 	ctx := context.Background()

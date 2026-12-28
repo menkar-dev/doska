@@ -12,35 +12,29 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Маленький markdown: заголовки, списки, блоки кода, цитаты, `код`, **жирный**,
-// [ссылки](http…), голые URL, картинки вложений ![…](/api/attachments/N/raw) и #123
-// как ссылка на задачу. Всё прочее — текст. Вход экранируется целиком до разметки, поэтому
-// HTML из описания не проходит.
+// Вход экранируется целиком до разметки, поэтому HTML из описания не проходит.
 
 var (
 	reCode = regexp.MustCompile("`([^`]+)`")
 	reBold = regexp.MustCompile(`\*\*([^*]+)\*\*`)
 	reLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^\s)]+)\)`)
-	// ![подпись](/api/v1/attachments/N/raw) — картинка из вложений задачи; старый путь без v1 — в уже
-	// сохранённых описаниях. Только эти пути: чужие адреса картинками не грузим.
+	// старый путь без v1 остался в сохранённых описаниях; чужие адреса картинками не грузим
 	reImg    = regexp.MustCompile(`!\[([^\]]*)\]\((/api/(?:v1/)?attachments/[0-9]+/raw)\)`)
 	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)]+)`)
 	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
-	// Ключ в тексте: границы (что до и после) проверяет код — в RE2 нет lookaround.
+	// границы проверяет код: в RE2 нет lookaround
 	rePlainKey = regexp.MustCompile(`[A-Z][A-Z0-9]{1,9}-[0-9]+`)
 	reOL       = regexp.MustCompile(`^\d+[.)]\s+`)
 	reTok      = regexp.MustCompile("\uE000[0-9]+\uE000")
 )
 
-// mdRefs — справочник для ссылок на задачи в тексте. nil-поля и сам nil
-// допустимы: тогда #id ссылается по номеру, а голые ключи не размечаются.
+// nil-поля и сам nil допустимы: тогда #id по номеру, голые ключи не размечаются
 type mdRefs struct {
-	key    func(id int64) (key, title string, exists bool) // ключ и название задачи по номеру
-	prefix func(p string) bool                             // есть ли такой префикс проекта
+	key    func(id int64) (key, title string, exists bool)
+	prefix func(p string) bool
 }
 
-// inline размечает строку. Код, ссылки и URL вырезаются в токены сразу: иначе #12 внутри href
-// стал бы вложенной <a>.
+// код, ссылки и URL вырезаются в токены сразу: иначе #12 внутри href стал бы вложенной <a>
 func inline(s string) string { return inlineRefs(s, nil) }
 
 func inlineRefs(s string, refs *mdRefs) string {
@@ -67,8 +61,7 @@ func inlineRefs(s string, refs *mdRefs) string {
 		return sm[1] + hold(`<a href="`+sm[2]+`" rel="noopener noreferrer" target="_blank">`+sm[2]+`</a>`)
 	})
 	s = reBold.ReplaceAllString(s, `<strong>$1</strong>`)
-	// Голые ключи KEY-123: только существующие префиксы, и до #id, чтобы
-	// ключ в тексте уже готовой ссылки не размечался второй раз.
+	// до #id, чтобы ключ в тексте готовой ссылки не размечался второй раз
 	if refs != nil && refs.prefix != nil {
 		s = linkPlainKeys(s, refs, hold)
 	}
@@ -79,7 +72,7 @@ func inlineRefs(s string, refs *mdRefs) string {
 		if refs != nil && refs.key != nil {
 			k, t, ok := refs.key(id)
 			if !ok {
-				return m // такой задачи нет — остаётся текстом
+				return m // остаётся текстом
 			}
 			// Название из базы: разделитель токенов в нём подсунул бы чужой токен в title="…" и
 			// открыл бы атрибуты ссылки.
@@ -91,14 +84,13 @@ func inlineRefs(s string, refs *mdRefs) string {
 		}
 		attr := ""
 		if title != "" {
-			// Название уже экранировано вместе со всей строкой? Нет — оно из базы, экранируем здесь.
+			// название из базы, экранируем здесь
 			text += " " + html.EscapeString(store.ShortTitle(title))
 			attr = ` title="` + html.EscapeString(strings.TrimSpace(title)) + `"`
 		}
 		return sm[1] + hold(`<a href="`+store.TaskHref(id, key)+`"`+attr+`>`+text+`</a>`)
 	})
-	// Токены могут лежать один в другом (код в подписи ссылки): раскрываем,
-	// пока есть что раскрывать; глубже числа токенов вложенность не бывает.
+	// токены вкладываются (код в подписи ссылки); глубже их числа не бывает
 	for i := 0; i <= len(toks) && strings.Contains(s, "\uE000"); i++ {
 		s = reTok.ReplaceAllStringFunc(s, func(m string) string {
 			n, _ := strconv.Atoi(strings.Trim(m, ""))
@@ -108,9 +100,7 @@ func inlineRefs(s string, refs *mdRefs) string {
 	return s
 }
 
-// linkPlainKeys заменяет KEY-123 на ссылку-токен. Слева и справа от ключа не
-// должно быть буквы, цифры, «_», «-», «/», «.» и «#»: так не трогаются куски
-// слов, путей и версий.
+// слева и справа не буква, цифра, «_», «-», «/», «.» и «#»: не трогаются пути и версии
 func linkPlainKeys(s string, refs *mdRefs, hold func(string) string) string {
 	var b strings.Builder
 	last := 0
@@ -152,7 +142,7 @@ func renderMarkdownRefs(src string, refs *mdRefs) template.HTML {
 	var b strings.Builder
 	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
 	var para []string
-	list := "" // "ul" | "ol" | ""
+	list := ""
 	flush := func() {
 		if len(para) > 0 {
 			b.WriteString("<p>" + strings.Join(para, "<br>") + "</p>")
@@ -187,7 +177,7 @@ func renderMarkdownRefs(src string, refs *mdRefs) template.HTML {
 			if level > 3 {
 				level = 3
 			}
-			h := string(rune('3' + level - 1)) // # → h3, ## → h4, ### → h5: внутри страницы задачи
+			h := string(rune('3' + level - 1)) // # → h3: внутри страницы задачи
 			b.WriteString("<h" + h + ">" + inlineRefs(strings.TrimSpace(strings.TrimLeft(t, "#")), refs) + "</h" + h + ">")
 		case strings.HasPrefix(t, "- ") || strings.HasPrefix(t, "* ") || reOL.MatchString(t):
 			flush()

@@ -9,8 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// «New sprint» в планировщике должен спросить название и цель до создания спринта.
-// Снимки: DOSKA159_SHOTS=<каталог>.
+// DOSKA159_SHOTS=<каталог>
 func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
@@ -38,13 +37,11 @@ func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 		shot("1-planner-before")
 		before := count()
 		u.click("[data-plan-new]")
-		// Ждём либо поле названия (диалог/форма), либо уход на созданный спринт.
 		u.waitFor("форма или переход", `!!document.querySelector("dialog[open] input[name=name]") || location.search.includes("sprint=")`, waitTimeout())
 		shot("2-after-new-sprint")
 		if !u.jsBool(`!!document.querySelector("dialog[open] input[name=name]")`) {
 			l := list()
 			u.Errorf("нет формы названия/цели; спринт создан сразу (было %d, стало %d): %+v", before, len(l), l)
-			// Сравнение: форма на /sprints спрашивает название и цель.
 			u.open("/sprints")
 			u.wait("форма на /sprints", `!!document.querySelector("form[data-sprint-create] textarea[name=goal]")`)
 			shot("3-sprints-page-create-form")
@@ -53,7 +50,6 @@ func TestBrowserPlanNewSprintAsksNameGoalDOSKA159(t *testing.T) {
 		if n := count(); n != before {
 			u.Errorf("спринт создан до отправки формы: %d -> %d", before, n)
 		}
-		// Esc — отмена: ничего не создаётся, диалог закрыт.
 		u.key("Escape")
 		u.wait("диалог закрыт", `!document.querySelector("dialog[open]")`)
 		if n := count(); n != before {

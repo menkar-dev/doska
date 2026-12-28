@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Список задач, включая давно закрытые, кодируется в JSON через DTO (модель задачи сама не кодируется).
+// модель задачи сама не кодируется
 func TestTaskListEncodesViaDTO(t *testing.T) {
 	_, s, _ := bulkServer(t)
 	ts, err := service.New(s).Tasks().List(context.Background(), store.Filter{IncludeArchived: true})

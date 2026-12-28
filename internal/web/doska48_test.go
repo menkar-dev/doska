@@ -40,7 +40,6 @@ func TestPlanRESTAndMCP(t *testing.T) {
 		t.Fatalf("REST: %s", out)
 	}
 	out = call(t, srv, "POST", path, map[string]any{"remove": []any{a}}, 200)
-	// Отказ: 400 и failures по задаче.
 	out = call(t, srv, "POST", path, map[string]any{"remove": []any{a}}, 400)
 	var e struct{ Failures []store.BulkFailure }
 	store.Must(t, json.Unmarshal(out, &e))
@@ -66,7 +65,6 @@ func TestPlanRESTAndMCP(t *testing.T) {
 	}
 }
 
-// без поля sprint задача идёт в общий Backlog (REST и MCP); спринт — только явным выбором, и тогда To Do.
 func TestCreateDefaultsToBacklog(t *testing.T) {
 	s, cur, _, _ := store.D46Store(t)
 	srv := d48Server(t, s)

@@ -25,8 +25,7 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	// Задача со всеми полями блока meta: на пустой базе страницы списков не рисуют ни одной строки,
-	// и проверка «нет кириллицы» прошла бы вхолостую.
+	// на пустой базе проверка «нет кириллицы» прошла бы вхолостую
 	if _, err := st.CreateVersion(context.Background(), "infra", store.VersionInput{Name: store.Ptr("1.0")}); err != nil {
 		t.Fatal(err)
 	}
@@ -34,8 +33,7 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 		Assignee: "claude", Tags: []string{"ui"}, CreateLabels: true, Due: "2030-01-01", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	// Остальные блоки страниц: спринт (идущий и закрытый), эпик с подзадачей, блокер, комментарий с
-	// упоминанием владельца, списание времени — без них списки и отчёты рисуют только пустые состояния.
+	// без них списки и отчёты рисуют только пустые состояния
 	ctx := context.Background()
 	sp := func(name string, days int) *store.Sprint {
 		capacity := 10
@@ -112,13 +110,10 @@ func i18nGet(t *testing.T, srv *httptest.Server, tok, path, lang string) (int, s
 	return resp.StatusCode, string(b)
 }
 
-// i18nTranslated — страницы, целиком переведённые на каталог: при английском языке
-// в них нет кириллицы.
 var i18nTranslated = []string{"/login", "/", "/backlog", "/dashboard", "/status", "/search", "/search?jql=project%3Dinfra",
 	"/sprints", "/sprints/plan", "/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/settings/projects/infra", "/settings/workspace", "/browse/INF-1", "/browse/INF-2", "/browse/INF-3", "/browse/INF-4", "/browse/INF-5", "/inbox?all=1", "/dashboard?assignee=claude",
 	"/settings/users", "/settings/permissions", "/account", "/roadmap?project=infra&closed=1", "/status?project=infra", "/reports?project=infra", "/releases?project=infra"}
 
-// i18nAllPages — все страницы интерфейса: у каждой шапка и подвал (layout) переведены.
 var i18nAllPages = []string{"/", "/backlog", "/dashboard", "/status", "/search", "/sprints", "/sprints/plan",
 	"/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/settings/projects/infra", "/settings/workspace"}
 
@@ -137,16 +132,14 @@ func TestI18nLayoutChromeInEnglish(t *testing.T) {
 	}
 }
 
-// eventRu — тексты журнала и журнала настроек, которые сервер пишет в базу по-русски: это
-// данные, а не интерфейс. Убираем только содержимое .entry-text и .text (тело уведомления).
+// это данные, а не интерфейс: убираем только содержимое .entry-text и .text
 var eventRu = regexp.MustCompile(`<(div|span) class="(entry-)?text">(<span class="muted">)?[^<]*(</span>)?</(div|span)>`)
 
-// stripDataCyrillic убирает из страницы данные, а не подписи интерфейса, перед проверкой
-// «нет кириллицы»: имя владельца и русские тексты событий (eventRu). Исключение точечное.
+// убирает данные, а не подписи; исключение точечное
 func stripDataCyrillic(body string) string {
 	body = strings.ReplaceAll(body, "<b>миграция</b>", "<b>MIGRATION</b>") // автор записей миграции схемы
 	body = strings.ReplaceAll(body, store.Owner(), "OWNER")
-	body = strings.ReplaceAll(body, initials(store.Owner()), "OW") // аватар владельца — инициалы его имени
+	body = strings.ReplaceAll(body, initials(store.Owner()), "OW")
 	return eventRu.ReplaceAllString(body, "")
 }
 
@@ -157,7 +150,7 @@ func TestI18nNoCyrillicInEnglishPages(t *testing.T) {
 		if p == "/login" {
 			auth = ""
 		}
-		for _, lang := range []string{"", "en"} { // без куки — тоже английский
+		for _, lang := range []string{"", "en"} {
 			code, body := i18nGet(t, srv, auth, p, lang)
 			if code != 200 {
 				t.Fatalf("%s: код %d", p, code)
@@ -186,7 +179,6 @@ func TestI18nRussianCatalogIsUsed(t *testing.T) {
 	if !strings.Contains(login, "Логин") {
 		t.Errorf("ru: страница входа не переведена")
 	}
-	// Каталог для скриптов едет в data-атрибуте тега body (HTML-экранированный JSON).
 	if !strings.Contains(body, `data-i18n="{`) || !strings.Contains(body, "js.help.help") {
 		t.Errorf("нет каталога для JS в странице")
 	}
@@ -215,7 +207,6 @@ func TestI18nSwitchCookie(t *testing.T) {
 	if got == nil || got.Value != "ru" {
 		t.Fatalf("кука языка: %+v", got)
 	}
-	// Чужой язык и чужой адрес не принимаются.
 	resp = post(url.Values{"lang": {"xx"}, "next": {"//evil.example"}})
 	if len(resp.Cookies()) != 0 || resp.Header.Get("Location") != "/" {
 		t.Errorf("мусор принят: куки %v, адрес %q", resp.Cookies(), resp.Header.Get("Location"))
@@ -238,15 +229,13 @@ func TestI18nFormatsByLocale(t *testing.T) {
 
 var rawKeyLike = regexp.MustCompile(`[>"']([a-z]{2,8}\.[a-z0-9_]+(?:\.[a-z0-9_]+)*)[<"']`)
 
-// На обоих языках ни одна страница не показывает голый ключ каталога (нет ключа — tr отдаёт сам ключ),
-// а русская версия каждой страницы отвечает 200 и содержит русский текст.
 func TestI18nPagesRenderInBothLanguages(t *testing.T) {
 	var mu sync.Mutex
 	missing := map[string]bool{}
 	i18n.TrMissing = func(k string) { mu.Lock(); missing[k] = true; mu.Unlock() }
 	t.Cleanup(func() { i18n.TrMissing = nil })
 	t.Cleanup(func() {
-		// Ключа нет ни в одном каталоге — tr отдал бы его как есть; ловит и составные (cat.+…, prio.%d).
+		// ловит и составные ключи (cat.+…, prio.%d)
 		for k := range missing {
 			t.Errorf("на странице запрошен ключ без перевода: %q", k)
 		}

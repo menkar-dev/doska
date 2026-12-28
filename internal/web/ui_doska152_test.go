@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// панель бэклога сворачивается кнопкой ‹ шапки, как колонка статуса:
-// во всех режимах дорожек и в тёмной теме, состояние помнится, колонки и дорожки не задеты.
 func TestBrowserBacklogCollapseLikeColumnDOSKA152(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Свёртка", laneStatuses, nil)
@@ -80,7 +78,6 @@ func TestBrowserBacklogCollapseLikeColumnDOSKA152(t *testing.T) {
 			}
 		}
 
-		// Колонка и бэклог независимы в обе стороны.
 		u.open("/?project=fold&sprint=&lanes=epic")
 		u.wait("доска", u.inCol(a.ID, "ready"))
 		u.clickJS(`.board .colh[data-col="ready"] .cc`)
@@ -96,7 +93,6 @@ func TestBrowserBacklogCollapseLikeColumnDOSKA152(t *testing.T) {
 			u.Errorf("разворот бэклога развернул колонку")
 		}
 
-		// Дорожка не задевает бэклог.
 		u.clickJS(fmt.Sprintf(`[data-lane-toggle="e%d"]`, epic.ID))
 		u.wait("дорожка свёрнута", `document.querySelector(".yt-lane.collapsed") !== null`)
 		if u.jsBool(isOff) {

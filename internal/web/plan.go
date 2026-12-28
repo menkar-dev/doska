@@ -1,7 +1,6 @@
 package web
 
-// Экран планирования спринта. Страница только показывает решённое сервером: правила
-// «спринт ⇔ статус» живут в sprintMoveStatus.
+// Правила «спринт ⇔ статус» живут в sprintMoveStatus: страница только показывает.
 
 import (
 	"math"
@@ -17,35 +16,30 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// planRow — строка спринта: задача и можно ли её вынуть в бэклог.
 type planRow struct {
 	T       *store.Task
 	NoLeave bool   // сервер не пустит в бэклог: сделанная или начатая
-	Why     string // почему; подсказка кнопки
+	Why     string // подсказка кнопки
 }
 
-// planRowGroup — группа строк спринта при группировке; G.Tasks — те же задачи, что в Rows.
 type planRowGroup struct {
 	G    *listGroup
 	Rows []planRow
 }
 
-// planCap — полоса ёмкости; проценты — доля шкалы (см. capScale).
 type planCap struct {
-	Done, Open       int     // SP: сделано и открыто в спринте
-	Capacity         *int    // ёмкость спринта; нет — нет и красной риски
-	Velocity         float64 // среднее «сделано» трёх последних закрытых; 0 — закрытых нет
-	History          []int   // «сделано» по тем трём спринтам, старые слева
+	Done, Open       int     // SP
+	Capacity         *int    // нет — нет и красной риски
+	Velocity         float64 // среднее трёх последних закрытых; 0 — закрытых нет
+	History          []int   // старые слева
 	Scale            float64
 	DonePct, OpenPct string
 	VelPct, LimPct   string
 }
 
-// planBacklogLimit — сколько строк бэклога показывать сразу; остальное — «Show all».
 const planBacklogLimit = 50
 
-// capScale — шкала полосы: самое большое из объёма, ёмкости и velocity с запасом 15%,
-// чтобы риски не прилипали к правому краю. Та же формула в plan.js.
+// с запасом 15%; та же формула в plan.js
 func capScale(vals ...float64) float64 {
 	m := 0.0
 	for _, v := range vals {
@@ -66,7 +60,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	c := a.common(r, "sprints", "title.plan")
 	c.Scripts = []string{"/static/groups.js", "/static/plan.js"}
-	open, err := a.svc.Sprints().List(ctx, false) // идущий, затем запланированные по дате
+	open, err := a.svc.Sprints().List(ctx, false)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -88,7 +82,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		Project       string
 		Cap           planCap
 	}{common: c, Tabs: open, Project: q.Get("project"), Group: listGroupMode(q.Get("group")), ShowAll: truthy(q.Get("all"))}
-	// Без параметра — идущий, если его нет — ближайший запланированный (первый в порядке).
+	// без параметра — идущий, иначе ближайший запланированный
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
 	for _, sp := range open {
 		if sp.ID == want {
@@ -119,7 +113,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 				}
 				wfs[t.WorkflowID] = wf
 			}
-			// Причина — словами процесса самой задачи: в спринте их несколько.
+			// словами процесса самой задачи: в спринте их несколько
 			why := func(key string, args ...any) string {
 				return i18n.TrWith(lang, key, workflow.NamesOfWorkflow(wf, lang), args...)
 			}
@@ -164,7 +158,6 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		cp.VelPct, cp.LimPct = pctOf(cp.Velocity, cp.Scale), pctOf(limit, cp.Scale)
 		data.Cap = cp
 	}
-	// Бэклог — открытые задачи вне спринтов в порядке ранга; проект — фильтр.
 	bf := store.Filter{Sprint: "none", Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Project: data.Project}
 	all, err := a.svc.Tasks().List(ctx, bf)
 	if err != nil {
@@ -191,7 +184,6 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, a.pg(r).plan, data)
 }
 
-// shortDate — «Dec 1» для шапки спринта (интерфейс английский).
 func shortDate(d string) string {
 	t, err := time.Parse(store.DateLayout, d)
 	if err != nil {

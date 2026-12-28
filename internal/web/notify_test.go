@@ -49,7 +49,6 @@ func TestNotificationsByBearer(t *testing.T) {
 	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Author = store.Owner() })
 	st.Comment(context.Background(), id, "claude-a", "@владелец")
 	tok := bearer(testToken)
-	// Агент не отмечает за владельца и не подписывает владельца.
 	if resp, _ := do(t, "POST", srv.URL+"/api/notifications/read", `{"author":"владелец","all":true}`, tok, header("Content-Type", "application/json")); resp.StatusCode != 403 {
 		t.Fatalf("прочитано за владельца по токену: %d", resp.StatusCode)
 	}

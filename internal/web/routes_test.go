@@ -17,9 +17,7 @@ import (
 
 var clock = regexp.MustCompile(`"at":"[^"]*"`)
 
-// Каждый маршрут таблицы отвечает под /api/v1 и под старым /api одинаково:
-// код, тело и ключевые заголовки. Несуществующие id дают отказ без побочных
-// эффектов, поэтому повтор запроса возвращает то же тело.
+// несуществующие id дают отказ без побочных эффектов, поэтому повтор возвращает то же тело
 func TestRoutesV1MatchLegacy(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -88,7 +86,6 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 		same(r.Method, p, body)
 	}
 
-	// Живые данные: созданная карточка, список, журнал с курсором.
 	var made struct {
 		ID  int64  `json:"id"`
 		Key string `json:"key"`
@@ -107,7 +104,6 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 			t.Errorf("GET %s: %d", p, c)
 		}
 	}
-	// Курсор, выданный старым путём, принимается v1, и наоборот.
 	var pg journalPage
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks/"+made.Key+"/comments?limit=1", nil, 200), &pg)
 	if pg.NextCursor == nil {
@@ -117,7 +113,6 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	call(t, srv, "GET", "/api/v1/issues/"+made.Key+"/comments?limit=1&cursor="+*pg.NextCursor, nil, 200)
 }
 
-// Охрана по токену и автору одинакова на обоих путях: без токена, bearer с автором-владельцем, admin.
 func TestRoutesV1GuardsMatchLegacy(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {

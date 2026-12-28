@@ -1,5 +1,4 @@
-// Общие отказы вызовов из скриптов: нет связи, вход истёк, ответ без JSON. Страница и набранное
-// остаются, сообщение — на языке интерфейса.
+// Страница и набранное остаются.
 (() => {
   "use strict";
   const T = window.t;
@@ -11,7 +10,7 @@
     if (box && (!only || kind === only)) { box.remove(); box = null; kind = ""; }
   }
 
-  // banner — постоянное сообщение: тост исчез бы раньше, чем человек вернётся из вкладки входа.
+  // тост исчез бы раньше, чем человек вернётся из вкладки входа
   function banner(k, text) {
     if (box && kind === k) return;
     hide();
@@ -51,13 +50,13 @@
       if (r.ok && !r.redirected) hide("session");
       return r;
     } catch (e) {
-      if (opt && opt.signal && opt.signal.aborted || leaving) throw e; // отменили или истёк срок сами — это не потеря связи
+      if (opt && opt.signal && opt.signal.aborted || leaving) throw e; // отменили или истёк срок сами — не потеря связи
       banner("offline", T("js.app.err_offline"));
       throw failure(T("js.app.err_offline"), 0);
     }
   }
 
-  // text — что сказать об отказе: текст сервера на языке страницы, иначе по коду.
+  // текст сервера на языке страницы, иначе по коду
   function text(res, data) {
     if (data && data.error) return data.error;
     const key = "js.app.err_" + (res.status >= 500 ? 500 : res.status);
@@ -70,7 +69,7 @@
     return failure(T("js.app.err_session"), 401);
   }
 
-  // Ни один отказ не проходит молча, даже без своего catch.
+  // ни один отказ не молчит, даже без своего catch
   window.addEventListener("unhandledrejection", (ev) => {
     const e = ev.reason;
     if (!e || e.cancelled || typeof e.status !== "number" || e.status === 0 || e.status === 401) return;

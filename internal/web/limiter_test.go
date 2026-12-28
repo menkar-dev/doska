@@ -84,7 +84,6 @@ func TestCorrectCredentialsPassEmptyBucket(t *testing.T) {
 	}
 }
 
-// Верные запросы не расходуют ведро.
 func TestCorrectCredentialsCostNothing(t *testing.T) {
 	l := newLimited(t, 2, "")
 	for range 10 {
@@ -129,7 +128,6 @@ func TestParallelBearerGuessesStayLimited(t *testing.T) {
 	}
 }
 
-// При пустом ведре пароли проверяются по одному и не чаще раза в slow; очередь ограничена.
 func TestSlowLane(t *testing.T) {
 	l := NewLimiter(1, time.Hour)
 	l.slow = 50 * time.Millisecond
@@ -186,7 +184,6 @@ func canceled() context.Context {
 
 func TestForwardedForOnlyFromTrustedProxy(t *testing.T) {
 	l := newLimited(t, 2, "10.9.0.1, 10.8.0.0/16")
-	// Доверенный прокси: у каждого клиента своё ведро.
 	l.bearer("10.9.0.1", "nope", "203.0.113.1")
 	l.bearer("10.9.0.1", "nope", "203.0.113.1")
 	if c := l.bearer("10.9.0.1", "nope", "203.0.113.1"); c != 429 {
@@ -195,11 +192,10 @@ func TestForwardedForOnlyFromTrustedProxy(t *testing.T) {
 	if c := l.bearer("10.9.0.1", "nope", "203.0.113.2"); c != 401 {
 		t.Errorf("другой клиент: %d", c)
 	}
-	// Дописанное клиентом слева не считается.
+	// дописанное клиентом слева не считается
 	if c := l.bearer("10.9.0.1", "nope", "198.51.100.7, 203.0.113.1"); c != 429 {
 		t.Errorf("подставной левый адрес: %d", c)
 	}
-	// От недоверенного источника заголовок не читается.
 	l.bearer("192.0.2.5", "nope", "203.0.113.10")
 	l.bearer("192.0.2.5", "nope", "203.0.113.11")
 	if c := l.bearer("192.0.2.5", "nope", "203.0.113.12"); c != 429 {
@@ -207,7 +203,6 @@ func TestForwardedForOnlyFromTrustedProxy(t *testing.T) {
 	}
 }
 
-// Вся сеть /64 — один ключ, IPv4 в записи IPv6 — тот же, что обычный.
 func TestLimitKey(t *testing.T) {
 	for ip, want := range map[string]string{"203.0.113.1": "203.0.113.1", "::ffff:203.0.113.1": "203.0.113.1",
 		"2001:db8:1:2::1": "2001:db8:1:2::/64", "2001:db8:1:2:ffff:ffff:ffff:ffff": "2001:db8:1:2::/64",

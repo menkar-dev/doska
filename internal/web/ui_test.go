@@ -2,9 +2,7 @@
 
 package web
 
-// UI-регрессия доски: сценарии владельца в headless Chrome и тесты на каждый найденный баг.
-// Запуск: scripts/ui-test.sh. Тест на баг называется по ключу карточки (…BOARD35), чтобы
-// звать его одного: scripts/ui-test.sh -run BOARD35.
+// Тест на баг называется по ключу карточки: scripts/ui-test.sh -run BOARD35.
 
 import (
 	"context"
@@ -22,8 +20,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// strictStatuses — процесс с ограниченными переходами:
-// new → doing → review → shipped, review → doing, new/doing → dropped.
+// new → doing → review → shipped, review → doing, new/doing → dropped
 var strictStatuses = []workflow.WStatus{
 	{Key: "new", Label: "Новая", Category: "backlog", Color: "#868e96"},
 	{Key: "doing", Label: "Делаем", Category: "active", Color: "#3b5bdb"},
@@ -37,7 +34,7 @@ var strictTransitions = []workflow.Transition{
 	{From: "new", To: "dropped"}, {From: "doing", To: "dropped"},
 }
 
-// wideStatuses — восемь колонок на доске проекта: на 1440 они не влезают.
+// на 1440 не влезают
 var wideStatuses = []workflow.WStatus{
 	{Key: "todo", Label: "Бэклог", Category: "backlog", Color: "#868e96"},
 	{Key: "ready", Label: "Готова", Category: "active", Color: "#1971c2"},
@@ -53,7 +50,6 @@ var wideStatuses = []workflow.WStatus{
 
 func id(v int64) string { return strconv.FormatInt(v, 10) }
 
-// rgb — #rrggbb в виде, в каком его отдаёт getComputedStyle.
 func rgb(hex string) string {
 	v, _ := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 32)
 	return fmt.Sprintf("rgb(%d, %d, %d)", v>>16, v>>8&0xff, v&0xff)
@@ -73,8 +69,6 @@ func (u *U) comments(taskID int64) []string {
 	return out
 }
 
-// Создание из «+ Новая задача» на доске: задача в бэклоге с заданными
-// полями, форма очищена.
 func TestBrowserCreateTask(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -111,11 +105,8 @@ func TestBrowserCreateTask(t *testing.T) {
 	})
 }
 
-// Правка всех полей формы задачи: незнакомое или потерянное поле не должно молча не сохраниться.
 func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) { editTaskAllFields(t, false) }
 
-// То же при частом и запаздывающем автообновлении: тик между подряд идущими сохранениями
-// не должен давать ложный 409.
 func TestBrowserEditTaskAllFieldsFastRefreshDOSKA252(t *testing.T) { editTaskAllFields(t, true) }
 
 func editTaskAllFields(t *testing.T, fastRefresh bool) {
@@ -127,7 +118,6 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 			if refreshMS() == 0 {
 				u.t.Skip("UI_REFRESH_MS=0: автообновление выключено, гонку DOSKA-252 не воспроизвести")
 			}
-			// Ответ автообновления запаздывает: его снимок старше сохранений, что идут за это время.
 			u.refreshEvery(100)
 			if err := u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `(() => { const f = window.fetch.bind(window);
   window.fetch = async (url, o) => { const r = await f(url, o);
@@ -139,8 +129,6 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 			u.slowRefresh()
 		}
 		u.open("/browse/" + id(tk.ID))
-		// Форма «Изменить» ушла: поля правятся в панели справа,
-		// заголовок, описание и ссылки — на месте.
 		u.clickUntil("h1.yt-summary", "заголовок в правке", `document.querySelector("[data-inline-input=title]")`)
 		u.js(`document.querySelector("[data-inline-input=title]").select()`, nil)
 		u.typeText("Новое имя")
@@ -154,8 +142,7 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.typeText("qa/ui-suite")
 		u.ctrlEnter()
 		u.waitToast("References saved", false)
-		// Перечитанная страница короче, прокрутка сдвигает строки: щелчок, нацеленный до подмены, попадал в соседнее
-		// поле. Открытие поля до подмены проверяет TestBrowserRefreshKeepsOpenPickerDOSKA261.
+		// страница короче после подмены: щелчок, нацеленный раньше, попадал в соседнее поле
 		settled := func() {
 			if !fastRefresh {
 				u.wait("сохранённое на странице", `!document.querySelector(".fr.saving")`)
@@ -184,7 +171,6 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.key("Enter")
 		u.waitToast("Assignee: claude-dev", false)
 		settled()
-		// Новая метка — только явным «+ create label»: набранное имя без выбора не заводится.
 		u.click(".fr[data-field=tags]")
 		u.fill(".fr[data-field=tags] .yt-pop .q", "ui-qa")
 		u.wait("пункт новой метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt.free")`)
@@ -227,7 +213,6 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 			}
 		}
 
-		// Подзадача из страницы задачи: родитель — эта задача.
 		u.clickUntil("#main [data-new=issue][data-parent]", "диалог подзадачи", `document.querySelector("#dlg-issue").open`)
 		u.wait("фокус на имени", `document.activeElement === document.querySelector("#dlg-issue input[name=title]")`)
 		u.fill("#dlg-issue input[name=title]", "Подзадача из интерфейса")
@@ -253,8 +238,6 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 	})
 }
 
-// Смена статуса списком на карточке: карточка уходит в колонку, а
-// «+ Новая задача» после действия не раскрывается.
 func TestBrowserStatusSelect(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -271,8 +254,6 @@ func TestBrowserStatusSelect(t *testing.T) {
 	})
 }
 
-// dragJS — перетаскивание карточки в колонку событиями HTML5 DnD с общим
-// DataTransfer, как у браузера.
 const dragJS = `((src, dst) => {
   const c = document.querySelector(src), col = document.querySelector(dst);
   if (!c || !col) return {err: "нет " + (c ? dst : src)};
@@ -306,10 +287,6 @@ func (u *U) drag(taskID int64, col string) dragResult {
 	return r
 }
 
-// Перетаскивание по матрице переходов: подсвечены только разрешённые
-// колонки, в запрещённую карточка не падает и запроса нет; если процесс
-// сменился под открытой страницей, отказ сервера виден тостом, карточка
-// остаётся где была.
 func TestBrowserStatusDragDrop(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Строгий", strictStatuses, strictTransitions)
@@ -340,8 +317,6 @@ func TestBrowserStatusDragDrop(t *testing.T) {
 		u.waitToast("State changed", false)
 		u.wait("карточка в «Ревью»", u.inCol(tk.ID, "review"))
 
-		// Агент вернул задачу в «Делаем», пока владелец держит страницу (фокус в
-		// поиске — автообновление ждёт).
 		u.click("header form.search input")
 		u.patch(tk.ID, map[string]any{"status": "doing"})
 		r = u.drag(tk.ID, "shipped")
@@ -356,8 +331,6 @@ func TestBrowserStatusDragDrop(t *testing.T) {
 	})
 }
 
-// после отправки поле очищено (и не возвращается автообновлением), пустой и
-// пробельный комментарий не уходят, двойной щелчок — один комментарий.
 func TestBrowserCommentBOARD35(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -367,7 +340,7 @@ func TestBrowserCommentBOARD35(t *testing.T) {
 		ta := "form[data-form=comment] textarea"
 		btn := "form[data-form=comment] button"
 
-		u.click(btn) // пустое поле: required не даёт отправить
+		u.click(btn) // required не даёт отправить
 		u.never("тост после пустого комментария", `document.getElementById("toast").classList.contains("show")`, 500*time.Millisecond)
 		u.fill(ta, "   ")
 		u.click(btn)
@@ -380,8 +353,6 @@ func TestBrowserCommentBOARD35(t *testing.T) {
 		u.click(btn)
 		u.waitToast("Comment added", false)
 		u.wait("комментарий в журнале", `[...document.querySelectorAll("ol.entries .entry-text")].some((e) => e.textContent.includes("Первый комментарий из интерфейса"))`)
-		// Перечитывание после отправки закончилось (кнопка снова доступна), а
-		// отправленный текст в поле не вернулся.
 		u.wait("перечитано после отправки", `!document.querySelector(`+jsq(btn)+`).hasAttribute("aria-busy")`)
 		if v := u.jsStr(`document.querySelector(` + jsq(ta) + `).value`); v != "" {
 			u.Errorf("после отправки текст остался или вернулся в поле: %q", v)
@@ -404,8 +375,6 @@ func TestBrowserCommentBOARD35(t *testing.T) {
 	})
 }
 
-// Спринт целиком: создать с именем, взять задачу, переименовать, начать,
-// переименовать идущий, завершить — и имя везде новое.
 func TestBrowserSprintLifecycle(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -431,7 +400,6 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 		}
 		sp := sps[0].ID
 
-		// «→ Sprint N» в строке бэклога спринтов вместо списка.
 		u.click(`.sprint-backlog [data-sprint-quick="` + id(tk.ID) + `"]`)
 		u.waitToast("→ Альфа-1", false)
 		u.wait("задача в спринте", `!!document.querySelector('article.sprint[data-sprint="`+id(sp)+`"] li.srow[data-id="`+id(tk.ID)+`"]')`)
@@ -463,8 +431,6 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 	})
 }
 
-// имя из формы создания сохраняется (а не «Спринт N»); у идущего спринта есть
-// правка имени; у запланированного с датой конца — одно поле «конец».
 func TestBrowserSprintNameBOARD21(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -511,10 +477,6 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 	})
 }
 
-// спринт один на все проекты. Доска без параметра sprint открывается
-// на идущем спринте, фильтр в форме это показывает; при смене проекта шапка
-// спринта остаётся (имя то же), а карточки — только выбранного проекта;
-// «все спринты» показывает всю доску.
 func TestBrowserSharedSprintBoardDOSKA31(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -553,9 +515,6 @@ func TestBrowserSharedSprintBoardDOSKA31(t *testing.T) {
 	})
 }
 
-// общая доска — колонки по статусам, а не по категориям; процессы
-// делят ключи статусов, поэтому колонка одна на ключ, у каждой цвет статуса,
-// а карточки обоих проектов лежат вместе.
 func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
 	uiTest(t, func(u *U) {
 		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
@@ -618,7 +577,6 @@ func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
 				u.Errorf("колонка %s: цвет %q, ждали %s", k, colors[k], rgb(want))
 			}
 		}
-		// qa встала после review — рядом со своим соседом из процесса беты.
 		idx := func(k string) int {
 			for i, x := range keys {
 				if x == k {
@@ -633,8 +591,7 @@ func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
 	})
 }
 
-// завершение спринта с длинным именем «в новый спринт» не падает (имя продолжения
-// укладывается в 60), у закрытого — «сделано из объёма».
+// имя продолжения укладывается в 60
 func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -672,9 +629,6 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 	})
 }
 
-// имя спринта правится ✎ из заголовка — у идущего и у запланированного; «Отмена»
-// ничего не шлёт; раскрытая «Изменить» другого спринта после действия остаётся
-// раскрытой, а не прыгает к первой.
 func TestBrowserSprintRenameFromHeaderBOARD33(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -703,9 +657,6 @@ func TestBrowserSprintRenameFromHeaderBOARD33(t *testing.T) {
 	})
 }
 
-// переименованный спринт — новое имя везде после смены проекта:
-// в списке фильтра, в шапке доски спринта, на карточках, в бэклоге, в форме
-// задачи и в заголовке вкладки; и после «Назад» в браузере.
 func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -717,7 +668,6 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 		u.startSprint(sa.ID)
 		u.login()
 
-		// Страницы открыты до переименования: доска спринта альфы.
 		u.open("/?project=alpha&sprint=active")
 		u.wait("шапка со старым именем", `(document.querySelector(".sprint-head") || {textContent: ""}).textContent.includes("Старое имя")`)
 
@@ -731,12 +681,10 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 				u.Errorf("%s: старое имя на странице: …%s…", where, txt[max(0, i-120):min(len(txt), i+60)])
 			}
 		}
-		// Спринты: в бету и обратно списком проекта.
 		u.nav(func() { u.setValue("form.filters select[name=project]", "beta") })
 		u.nav(func() { u.setValue("form.filters select[name=project]", "alpha") })
 		noOld("спринты после смены проекта")
 
-		// Доска спринта беты → альфа (фильтр active едет с формой).
 		u.open("/?project=beta&sprint=active")
 		u.nav(func() { u.setValue("form.filters select[name=project]", "alpha") })
 		noOld("доска спринта после смены проекта")
@@ -747,25 +695,20 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 		u.nav(func() { u.js("history.forward()", nil) })
 		noOld("доска спринта после «Назад» и «Вперёд»")
 
-		// Доска беты → альфа без фильтра спринта; список спринтов в фильтре.
 		u.open("/?project=beta")
 		u.nav(func() { u.setValue("form.filters select[name=project]", "alpha") })
 		noOld("доска альфы после смены проекта")
 		if opts := u.jsStr(`[...document.querySelectorAll("form.filters select[name=sprint] option")].map((o) => o.textContent).join("|")`); !strings.Contains(opts, "Новое имя") {
 			u.Errorf("в фильтре спринта нет нового имени: %q", opts)
 		}
-		// Бэклог беты → альфа.
 		u.open("/backlog?project=beta")
 		u.nav(func() { u.setValue("form.filters select[name=project]", "alpha") })
 		noOld("бэклог альфы после смены проекта")
-		// Общая доска и страница задачи.
 		u.open("/")
 		noOld("общая доска")
 		u.open("/browse/" + id(ta.ID))
 		noOld("страница задачи")
 
-		// Страница открыта, спринт переименовали в другом месте (вкладка, агент):
-		// доска спринта и бэклог подхватывают имя автообновлением.
 		for _, path := range []string{"/?project=alpha&sprint=" + id(sa.ID), "/backlog?project=alpha"} {
 			u.open(path)
 			u.wait(path+": имя до переименования", `document.body.textContent.includes("Новое имя")`)
@@ -776,13 +719,10 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 	})
 }
 
-// каждая страница со списками перечитывается сама, пока владелец ничего не
-// набирает: данные, изменённые через API, появляются без перехода.
 func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
 	type pageCase struct {
 		name, path string
-		// change меняет данные через API; возвращает условие JS «изменение видно».
-		change func(u *U, base *service.TaskDTO) string
+		change     func(u *U, base *service.TaskDTO) string
 	}
 	cases := []pageCase{
 		{"board", "/?project=alpha", func(u *U, _ *service.TaskDTO) string {
@@ -824,9 +764,7 @@ func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
 	}
 }
 
-// набранное в форме не стирается автообновлением; два пропущенных тика — пометка
-// «не обновляется»; её кнопка перечитывает страницу, сохраняя ввод; после отправки
-// форма пустая и пустой остаётся.
+// два пропущенных тика — пометка «не обновляется»
 func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -865,8 +803,6 @@ func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 	})
 }
 
-// после действия и после отправки «+ Новая задача» форма пустая, раскрывашка не
-// открывается сама, а автообновление идёт дальше.
 func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -875,8 +811,7 @@ func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
 		u.open("/?project=alpha")
 		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "waiting_owner")
 		u.waitToast("State changed", false)
-		// Щелчок мимо: фокус на списке после действия держит автообновление —
-		// это отдельный баг, его стережёт TestBrowserAutoRefreshAfterSelectFocus.
+		// фокус на списке после действия держит автообновление — отдельный баг, TestBrowserAutoRefreshAfterSelectFocus
 		u.wait("перечитано после действия", `!document.querySelector("select[data-status-of]").hasAttribute("aria-busy")`)
 		u.click("footer.foot")
 		u.refreshMark()
@@ -896,9 +831,6 @@ func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
 	})
 }
 
-// После смены статуса списком на карточке фокус остаётся на списке (его
-// возвращает перечитывание): доска всё равно должна обновляться сама и не
-// показывать «unsaved input» — в списке ничего не набрано.
 func TestBrowserAutoRefreshAfterSelectFocus(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -916,8 +848,6 @@ func TestBrowserAutoRefreshAfterSelectFocus(t *testing.T) {
 	})
 }
 
-// приоритет — в шапке задачи списком, смена сразу; на 390 тоже виден; у задачи
-// архивного проекта — просто значок.
 func TestBrowserPriorityChipBOARD32(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -927,7 +857,6 @@ func TestBrowserPriorityChipBOARD32(t *testing.T) {
 		u.api("POST", "/api/projects/old/archive", map[string]any{"confirm": true}, nil)
 		u.login()
 		u.open("/browse/" + id(tk.ID))
-		// Приоритет — строка панели полей, выбор сразу пишет.
 		row := ".yt-fields .fr[data-field=priority]"
 		if v := u.text(row + " .prio"); v != "P2" {
 			u.Fatalf("приоритет в панели: %q", v)
@@ -953,15 +882,12 @@ func TestBrowserPriorityChipBOARD32(t *testing.T) {
 	})
 }
 
-// Вложения: два файла одним выбором, картинка с превью, файл скачивается,
-// удаление по подтверждению.
 func TestBrowserAttachmentUpload(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "С файлами", nil)
 		dir := u.t.TempDir()
 		png := filepath.Join(dir, "shot.png")
-		// PNG 1×1, красная точка.
 		os.WriteFile(png, []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\xc9\xfe\x92\xef\x00\x00\x00\x00IEND\xaeB`\x82"), 0o644)
 		txt := filepath.Join(dir, "notes.txt")
 		os.WriteFile(txt, []byte("заметки"), 0o644)
@@ -987,8 +913,6 @@ func TestBrowserAttachmentUpload(t *testing.T) {
 	})
 }
 
-// Массовая правка: поля всем выбранным одним подтверждением, затем статус
-// пакетом; выбор снимается.
 func TestBrowserBulkEdit(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -1023,7 +947,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 
 		u.click(pick(t1.ID))
 		u.click(pick(t3.ID))
-		// Такой же тост от прошлой правки ещё на экране — без очистки ожидание сработает на нём.
+		// тост прошлой правки ещё на экране: без очистки ожидание сработает на нём
 		u.js(`document.getElementById("toast").textContent = ""`, nil)
 		u.setValue("[data-bulk-select]", "status:in_progress")
 		u.click("[data-bulk-apply]")
@@ -1036,8 +960,6 @@ func TestBrowserBulkEdit(t *testing.T) {
 	})
 }
 
-// Поиск: JQL находит, ошибка видна, запрос сохраняется фильтром; поиск в
-// шапке фильтрует доску.
 func TestBrowserSearchJQL(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -1088,9 +1010,6 @@ func (u *U) keyRaw(key, code string, vk int) {
 	}
 }
 
-// ? — подсказка, / — поиск, j/k — по задачам (и на русской раскладке),
-// Enter — открыть, g+буква — переход (с проектом из адреса); в поле ввода
-// клавиши — просто буквы.
 func TestBrowserHotkeys(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -1151,9 +1070,6 @@ func TestBrowserHotkeys(t *testing.T) {
 	})
 }
 
-// 1440×900: колонок больше, чем влезает, — доска прокручивается сама, вбок и вниз, а страница
-// вбок не едет; заголовки колонок липнут к верху доски, автообновление не сбрасывает прокрутку.
-// Колонки цветные: на доске проекта цветом статуса, на общей — цветом категории.
 func TestBrowserBoardLayout1440(t *testing.T) {
 	uiTest(t, func(u *U) {
 		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
@@ -1162,11 +1078,11 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 		for _, st := range []string{"ready", "review", "verify", "done"} {
 			u.task("wide", "Карточка "+st, map[string]any{"status": st})
 		}
-		for i := 1; i <= 20; i++ { // длинная колонка — доске есть куда листаться вниз
+		for i := 1; i <= 20; i++ { // чтобы доске было куда листаться вниз
 			u.task("wide", fmt.Sprintf("В работе %d", i), map[string]any{"status": "doing"})
 		}
 		u.login()
-		u.viewport(1100, 900) // колонки теперь сжимаются до 112 px: чтобы доске было куда листаться, окно уже
+		u.viewport(1100, 900) // колонки сжимаются до 112px: окно уже, чтобы доске было куда листаться
 		u.open("/?project=wide")
 		var m struct {
 			Cols, InnerW, InnerH, DocW, DocH, BoardScrollW, BoardClientW, BoardScrollH, BoardClientH int
@@ -1207,7 +1123,6 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 			u.Errorf("заголовок колонки не липнет к верху доски: смещение %v после прокрутки вниз", m.HeadOffset)
 		}
 
-		// Автообновление не сбрасывает прокрутку доски.
 		u.js(`(() => { const b = document.querySelector(".board"); b.scrollLeft = 200; b.scrollTop = 150; })()`, nil)
 		before := u.jsStr(`(() => { const b = document.querySelector(".board"); return b.scrollLeft + "," + b.scrollTop; })()`)
 		u.refreshMark()
@@ -1235,7 +1150,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 
 		u.open("/")
 		got = colColors()
-		for _, s := range wideStatuses { // общая доска — колонки по статусам, цвет статуса
+		for _, s := range wideStatuses {
 			if s.Category == "backlog" || s.Category == "cancelled" {
 				continue
 			}
@@ -1251,8 +1166,6 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 	})
 }
 
-// 390: доска листается сама колонками со снапом, страница вбок не едет;
-// свайп переводит к следующей колонке.
 func TestBrowserBoardMobile390(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Широкий", wideStatuses, nil)
@@ -1281,12 +1194,10 @@ func TestBrowserBoardMobile390(t *testing.T) {
 		if r := m.ColW / float64(m.InnerW); r < 0.75 || r > 0.95 {
 			u.Errorf("колонка на телефоне %v px из %d (%.0f%%), ждали около 86%%", m.ColW, m.InnerW, r*100)
 		}
-		// Свайп справа налево по доске.
 		var pt struct{ X, Y float64 }
 		u.js(`(() => { const r = document.querySelector(".board .colh").getBoundingClientRect(); return {X: r.left + r.width * 0.8, Y: r.top + r.height / 2}; })()`, &pt)
 		u.swipe(pt.X, pt.Y, -250)
 		u.wait("доска пролистана", `document.querySelector(".board").scrollLeft > 0`)
-		// Снап: после остановки колонка встаёт к краю доски (с учётом scroll-padding).
 		u.wait("встала на колонку", `(() => { const b = document.querySelector(".board"); const edge = b.getBoundingClientRect().left + (parseFloat(getComputedStyle(b).scrollPaddingLeft) || 0);
   return [...b.querySelectorAll(".col")].some((c) => Math.abs(c.getBoundingClientRect().left - edge) < 3); })()`)
 		if u.jsInt("scrollX") != 0 {
@@ -1295,10 +1206,6 @@ func TestBrowserBoardMobile390(t *testing.T) {
 	})
 }
 
-// «Add to sprint…» — один combobox: поиск по имени, группы Active
-// и Planned, закрытых нет, стрелки/Enter/Esc, фокус обратно на кнопку;
-// «→ Sprint N» одним щелчком; Undo; начатую из спринта не вынуть (400);
-// у проекта без открытых спринтов кнопок нет.
 func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
@@ -1322,7 +1229,6 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 		if got := u.text(row + ".quick-sprint"); !strings.Contains(got, "→ Sprint 4") {
 			u.Errorf("кнопка в один щелчок: %q", got)
 		}
-		// спринт общий — у задачи другого проекта та же кнопка.
 		if got := u.text(`li.row[data-id="` + id(lone.ID) + `"] .quick-sprint`); !strings.Contains(got, "→ Sprint 4") {
 			u.Errorf("кнопка у задачи другого проекта: %q", got)
 		}
@@ -1334,14 +1240,12 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 		if g := u.jsStr(`[...document.querySelectorAll(".combo .combo-group")].map((g) => g.textContent).join(",")`); g != "Active,Planned" {
 			u.Errorf("группы: %q", g)
 		}
-		// Пустой запрос: идущий, затем запланированные по дате начала; закрытого нет.
 		if n := u.jsStr(`[...document.querySelectorAll(".combo [role=option] > span")].map((o) => o.textContent).join(",")`); n != "Sprint 4,Sprint 5,Sprint 6,Next sprint" {
 			u.Errorf("варианты: %q", n)
 		}
 		u.key("Escape")
 		u.wait("Esc: закрыт, фокус на кнопке", `!document.querySelector(".combo") && document.activeElement.matches(`+jsq(row+"[data-sprint-pick]")+`)`)
 
-		// picker_by_name: «spr» → стрелка вниз → Sprint 5 → Enter.
 		open()
 		if err := u.p.call(u.ctx, "Input.insertText", map[string]any{"text": "spr"}, nil); err != nil {
 			u.Fatalf("ввод: %v", err)
@@ -1360,15 +1264,12 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 			u.Errorf("после Undo: %v %s", got.SprintID, got.Status)
 		}
 
-		// Один щелчок — в идущий.
 		u.click(row + ".quick-sprint")
 		u.waitToast("→ Sprint 4", false)
 		if got := u.get(tk.ID); got.SprintName != "Sprint 4" || got.Status != "ready" {
 			u.Errorf("один щелчок: %s %s", got.SprintName, got.Status)
 		}
 
-		// Начатую не вынуть: сервер отказывает (400), а крестик на странице задачи отключён
-		// (см. TestBrowserSprintRemoveStartedDOSKA58); задача на месте.
 		if code, body := u.apiStatus("PATCH", "/api/tasks/"+id(wip.ID), map[string]any{"sprint": ""}); code != 400 || !strings.Contains(string(body), "move it to To Do first") {
 			u.Errorf("снятие начатой: %d %s", code, body)
 		}
@@ -1378,8 +1279,6 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 	})
 }
 
-// Крестик «убрать из спринта» на странице задачи: у начатой (In Progress, Code Review,
-// Testing) отключён с подсказкой «Move it to To Do first», у To Do работает.
 func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
@@ -1409,8 +1308,6 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 				}
 			}
 			u.open("/browse/" + id(tk.ID))
-			// Страница задачи: вместо крестика — пункт выбора спринта в панели;
-			// у начатой его нет, вместо него подсказка.
 			openSprint()
 			if !u.jsBool(`(() => { const p = document.querySelector(` + jsq(row+" .yt-pop") + `); const n = p.querySelector(".note[data-blocked]"); return !p.querySelector('.opt[data-value=""]') && !!n && n.textContent.includes("Move it to To Do first"); })()`) {
 				u.Errorf("%s: «убрать из спринта» не отключено или без подсказки", st)
@@ -1430,8 +1327,6 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 	})
 }
 
-// щелчок по карточке открывает /browse/KEY, а старая закладка /t/id
-// приводит на тот же адрес.
 func TestBrowserBrowseURLsDOSKA47(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")

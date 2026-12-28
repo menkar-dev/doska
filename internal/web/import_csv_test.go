@@ -14,8 +14,6 @@ import (
 	"github.com/menkar-dev/doska/internal/intake"
 )
 
-// Импорт по HTTP: кто может, формат запроса, предел размера и то, что чужой текст не исполняется.
-
 type importCall struct {
 	path, bearer, filename string
 	cookie                 *http.Cookie

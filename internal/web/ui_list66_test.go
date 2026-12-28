@@ -18,7 +18,6 @@ func init() {
 	}{"X", "KeyX", "X", 88, 8}
 }
 
-// list_select_range: список задач — таблица.
 func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("ls", "Lists")
@@ -38,7 +37,6 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 		if got := titles(); got != "Alpha,Bravo,Charlie,Delta,Echo" {
 			u.Errorf("порядок по названию: %s", got)
 		}
-		// Столбцы §4.3: флажок, ID, Summary, State, Priority, Assignee, SP, Updated.
 		if got := u.jsStr(`[...document.querySelectorAll("table.yt-tbl thead th")].map((th) => th.textContent.trim()).join("|")`); got != "|ID|Summary ↑|State|Priority|Assignee|SP|Updated" {
 			u.Errorf("заголовки: %q", got)
 		}
@@ -46,7 +44,6 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 			u.Errorf("сортированный столбец: %q", got)
 		}
 
-		// Сортировка по заголовку: Priority — возрастание (P0 первым), второй щелчок — убывание.
 		u.nav(func() { u.click(`th.c-priority a`) })
 		u.wait("по приоритету", `document.querySelector("th.c-priority.sorted") !== null`)
 		if got := titles(); !strings.HasPrefix(got, "Bravo,") || !strings.HasSuffix(got, ",Delta") {
@@ -70,7 +67,6 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 			u.Errorf("панель выбора видна без выбора")
 		}
 
-		// Флажок и Shift-диапазон: Alpha … Delta — четыре, 3+5+2 SP.
 		u.click(box(a.ID))
 		u.wait("панель", `!`+bar+`.hidden && document.querySelector("[data-bulk-count]").textContent === "1 selected · 3 SP"`)
 		u.shiftClick(box(d.ID))
@@ -78,11 +74,9 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 		if got := u.jsBool(`document.querySelector("[data-pick-all]").indeterminate`); !got {
 			u.Errorf("«выбрать все» не показывает частичный выбор")
 		}
-		// Esc снимает выбор и прячет панель.
 		u.key("Escape")
 		u.wait("Esc", `document.querySelectorAll("table.yt-tbl input.pick:checked").length === 0 && `+bar+`.hidden`)
 
-		// Клавиши: j j — курсор на Bravo, x отмечает; ещё j j, Shift+X — диапазон до Delta.
 		u.key("j")
 		u.key("j")
 		u.key("x")
@@ -105,7 +99,6 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 		u.click(`[data-pick-all]`)
 		u.wait("никого", `document.querySelectorAll("table.yt-tbl input.pick:checked").length === 0`)
 
-		// Панель действует на выбранных: двоих назначаем на владельца.
 		u.click(box(c.ID))
 		u.click(box(e.ID))
 		u.click(`[data-bulk-assign]`)
@@ -119,7 +112,6 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 			u.Errorf("невыбранная Alpha изменилась: %q", got)
 		}
 
-		// Вид List переживает автообновление; сервер при этом ничего о виде не знает.
 		u.wait("выбор снят после обновления", `document.querySelectorAll("table.yt-tbl input.pick:checked").length === 0`)
 		u.click(`[data-list-view=list]`)
 		u.wait("List", `document.querySelector("table.yt-tbl").dataset.view === "list"`)
@@ -131,14 +123,12 @@ func TestBrowserListSelectRangeDOSKA66(t *testing.T) {
 		if got := u.jsStr(`document.querySelector("table.yt-tbl").dataset.view + "/" + document.querySelector("table.yt-tbl").dataset.dens`); got != "list/detailed" {
 			u.Errorf("вид после автообновления: %q", got)
 		}
-		// Columns: скрыть SP.
 		u.click(`.yt-cols > summary`)
 		u.click(`[data-list-col=sp]`)
 		u.wait("SP скрыт", `getComputedStyle(document.querySelector("td.c-sp")).display === "none"`)
 		u.open("/search?jql=project+%3D+ls")
 		u.wait("после перезагрузки", `document.querySelector("table.yt-tbl").dataset.view === "list" && getComputedStyle(document.querySelector("td.c-sp")).display === "none"`)
 
-		// Телефон: таблица не ломает страницу вбок.
 		u.viewport(390, 800)
 		u.open("/search?jql=project+%3D+ls")
 		u.wait("телефон", `document.querySelector("table.yt-tbl") !== null`)

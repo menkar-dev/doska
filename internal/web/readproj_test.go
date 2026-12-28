@@ -93,7 +93,6 @@ func TestGetTaskCommentsN(t *testing.T) {
 	if out["log_total"] == nil {
 		t.Fatal("нет log_total при урезанном журнале")
 	}
-	// События — только по log_kinds.
 	all := logOf(f.get(map[string]any{"comments": 100, "log_kinds": []string{"all"}}))
 	onlyC := logOf(f.get(map[string]any{"comments": 100}))
 	if len(onlyC) != 4 || len(all) <= 4 {
@@ -114,7 +113,6 @@ func TestGetTaskMaxText(t *testing.T) {
 	if len([]rune(e["text"].(string))) != 20 || e["truncated"] != true {
 		t.Fatalf("комментарий не обрезан: %v", e)
 	}
-	// Короткий текст не помечается.
 	out = f.get(map[string]any{"comments": 1, "max_text": 100000})
 	if out["truncated"] != nil || logOf(out)[0].(map[string]any)["truncated"] != nil {
 		t.Fatal("целый текст помечен как обрезанный")
@@ -133,12 +131,10 @@ func TestGetTaskFields(t *testing.T) {
 	if _, ok := out["description"]; ok {
 		t.Fatal("description просочилось")
 	}
-	// "log" в fields без comments — хвост из пяти.
 	out = f.get(map[string]any{"fields": []string{"log"}})
 	if len(logOf(out)) != 4 { // комментариев всего четыре
 		t.Fatalf("log: %v", out)
 	}
-	// Вложенное поле из Task и из TaskDetail допустимо.
 	f.get(map[string]any{"fields": []string{"relations", "allowed_statuses", "worklog"}})
 }
 
@@ -183,7 +179,6 @@ func TestListAndSearchFields(t *testing.T) {
 	f.m.refused("search_tasks", map[string]any{"jql": "project = infra", "fields": []string{"zzz"}}, "allowed:")
 }
 
-// REST без параметров — прежние ответы; параметры работают только по запросу.
 func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	f := newReadFixture(t)
 	h, err := newEnrollingHandler(f.m.st, nil, Config{AllowedHosts: []string{"*"}})
@@ -223,7 +218,7 @@ func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	call(t, ts, "GET", "/api/tasks?view=dev", nil, 400)
 }
 
-// Права: проекция не обходит скрытие чужих проектов.
+// проекция не обходит скрытие чужих проектов
 func TestRESTReadProjectionRespectsAccess(t *testing.T) {
 	w, _ := accessSetup(t)
 	tKey, dKey := fmt.Sprint(w.tID), fmt.Sprint(w.dID)

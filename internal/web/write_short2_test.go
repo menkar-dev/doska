@@ -23,7 +23,7 @@ func shortTool(t *testing.T, m func(string, map[string]any) (string, bool), name
 	return out
 }
 
-// Спринт двигает статус задачи из Backlog: статус попадает в changed, хотя его не просили.
+// статус в changed, хотя его не просили
 func TestShortSprintMovesStatus(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": "infra", "author": "claude-test"}, 201)
@@ -35,7 +35,6 @@ func TestShortSprintMovesStatus(t *testing.T) {
 	}
 }
 
-// Чеклист в warn: повторная отметка — ignored; ack_warnings даёт warnings в коротком ответе.
 func TestShortChecklistAndWarnings(t *testing.T) {
 	_, srv := checklistBoard(t)
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn"}}, 200)
@@ -61,7 +60,6 @@ func TestShortChecklistAndWarnings(t *testing.T) {
 	}
 }
 
-// Повторная связь — ignored; REST parent попадает в changed, повтор — в ignored; пробельный comment не changed.
 func TestShortLinkParentComment(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Э", "project": "infra", "type": "epic", "author": "claude-test"}, 201)

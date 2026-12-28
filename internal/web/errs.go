@@ -8,9 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// apiLang — язык ответа API: как у страниц (кука tb_lang, иначе en), а запросы с токеном
-// (REST) могут выбрать язык заголовком Accept-Language: браузер шлёт его сам и без куки
-// получил бы русские тосты на английской странице.
+// Кука tb_lang, иначе en; с токеном можно Accept-Language: у интерфейса браузер слал бы его сам и без куки давал русские тосты на английской странице.
 func apiLang(r *http.Request) string {
 	if ck, err := r.Cookie(langCookie); err == nil && i18n.ValidLang(ck.Value) {
 		return ck.Value
@@ -30,7 +28,7 @@ func apiLang(r *http.Request) string {
 	return i18n.DefaultLng
 }
 
-// logFailure пишет в журнал внутреннюю ошибку; запрос, брошенный клиентом, — не сбой.
+// запрос, брошенный клиентом, — не сбой
 func logFailure(r *http.Request, code int, err error) {
 	if code != http.StatusInternalServerError || i18n.Abandoned(r.Context(), err) {
 		return
@@ -38,14 +36,12 @@ func logFailure(r *http.Request, code int, err error) {
 	log.Printf("ошибка: %v", err)
 }
 
-// logAccessFailure — сбой сбора прав вошедшего.
 func logAccessFailure(r *http.Request, username string, err error) {
 	if !i18n.Abandoned(r.Context(), err) {
 		log.Printf("доступ пользователя %s: %v", username, err)
 	}
 }
 
-// writeKey — JSON-отказ без типизированной ошибки: статус, текст по ключу и сам ключ.
 func writeKey(w http.ResponseWriter, r *http.Request, status int, key string, a ...any) {
 	if browserPath(r.URL.Path) {
 		barePage(w, r, status, i18n.MsgText(langOf(r), key, a))

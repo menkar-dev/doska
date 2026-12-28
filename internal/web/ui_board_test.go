@@ -2,8 +2,6 @@
 
 package web
 
-// Общее для UI-тестов доски в духе YouTrack; сами тесты — ui_board62_test.go … ui_board65_test.go.
-
 import (
 	"fmt"
 
@@ -21,8 +19,7 @@ var laneStatuses = []workflow.WStatus{
 	{Key: "cancelled", Label: "Won't Do", Category: "cancelled", Color: "#adb5bd"},
 }
 
-// clickJS — щелчок по элементу событием из страницы: карточки и кнопки дорожек
-// могут быть за краем прокрутки доски, а настоящий щелчок мышью их не достанет.
+// карточки и кнопки дорожек могут быть за краем прокрутки: настоящий щелчок мышью их не достанет
 func (u *U) clickJS(sel string) {
 	var ok bool
 	u.js(fmt.Sprintf(`(() => { const el = document.querySelector(%s); if (!el) return false; el.scrollIntoView({block: "center", inline: "center"}); el.click(); return true; })()`, jsq(sel)), &ok)

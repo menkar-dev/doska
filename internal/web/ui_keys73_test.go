@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// Справка «?» перечисляет клавиши, которые слушает код (а не спека §4.5), и AltGr не перехватывается:
-// синтетические события с AltGraph не открывают окно команды и не работают клавишами страницы (j, ?, g).
+// (а не спека §4.5)
 
 func TestBrowserKeysHelpListsAll(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -43,7 +42,7 @@ func TestBrowserKeysAltgrIgnored(t *testing.T) {
 		u.login()
 		u.open("/?project=alpha")
 		u.js("document.activeElement && document.activeElement.blur()", nil)
-		// Ctrl+Alt+J как AltGr+J; «?» и «j» без ctrl/alt, но с AltGraph (Linux); «g» тоже.
+		// Ctrl+Alt+J как AltGr+J; «?», «j», «g» с AltGraph без ctrl/alt (Linux)
 		res := u.jsStr(`(() => {
 			const fire = (init) => { const e = new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true, modifierAltGraph: true }, init)); document.body.dispatchEvent(e); return e.defaultPrevented; };
 			return [
@@ -59,7 +58,6 @@ func TestBrowserKeysAltgrIgnored(t *testing.T) {
 		if u.jsBool(`!!document.getElementById("cmd-root") || !!document.getElementById("keys-help") || !!document.querySelector(".kb-cur")`) {
 			u.Errorf("AltGr открыл окно/справку или сдвинул курсор")
 		}
-		// Контроль: без AltGraph те же клавиши работают.
 		u.key("?")
 		u.wait("справка по ?", `!!document.getElementById("keys-help")`)
 	})

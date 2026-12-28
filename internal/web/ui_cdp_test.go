@@ -2,9 +2,7 @@
 
 package web
 
-// Минимальный клиент Chrome DevTools Protocol для UI-тестов: WebSocket по RFC 6455 (клиентская
-// сторона), запуск headless Chrome, сессии страниц в плоском режиме. Внешних модулей нет
-// намеренно: go.mod общий с образом.
+// Внешних модулей нет намеренно: go.mod общий с образом.
 
 import (
 	"bufio"
@@ -170,7 +168,7 @@ type cdpConn struct {
 	mu       sync.Mutex
 	seq      int64
 	pending  map[int64]chan cdpMsg
-	handlers map[string]func(cdpMsg) // события по sessionId
+	handlers map[string]func(cdpMsg) // по sessionId
 	closed   chan struct{}
 }
 
@@ -216,9 +214,7 @@ func (c *cdpConn) loop() {
 	}
 }
 
-// call — команда CDP; session "" — сам браузер. Обработчики событий
-// вызываются из читающей горутины: из них call звать нельзя (взаимная
-// блокировка), только из отдельной горутины.
+// session "" — сам браузер. Обработчики событий зовутся из читающей горутины: call из них — взаимная блокировка, только из отдельной.
 func (c *cdpConn) call(ctx context.Context, session, method string, params, out any) error {
 	c.mu.Lock()
 	if c.pending == nil {
@@ -264,7 +260,6 @@ func (c *cdpConn) call(ctx context.Context, session, method string, params, out 
 
 var errNoChrome = errors.New("не найден Chrome, Chromium или Edge")
 
-// findChrome — CHROME из окружения, иначе стандартные места установки.
 func findChrome() string {
 	if p := os.Getenv("CHROME"); p != "" {
 		return p
@@ -303,7 +298,7 @@ type browser struct {
 	cmd    *exec.Cmd
 	dir    string
 	cdp    *cdpConn
-	guard  io.Closer // убивает Chrome вместе с тестом, даже если тест упал (job object / pdeathsig)
+	guard  io.Closer // убивает Chrome вместе с тестом, даже упавшим (job object / pdeathsig)
 	stderr *bytes.Buffer
 	exited chan struct{}
 }
@@ -327,7 +322,7 @@ func launchBrowser() (*browser, error) {
 	}
 	if runtime.GOOS == "linux" {
 		args = append(args, "--disable-dev-shm-usage")
-		if os.Geteuid() == 0 { // в контейнере CI под root песочница Chrome не стартует
+		if os.Geteuid() == 0 { // в CI под root песочница Chrome не стартует
 			args = append(args, "--no-sandbox")
 		}
 	}
@@ -344,7 +339,7 @@ func launchBrowser() (*browser, error) {
 	b.exited = make(chan struct{})
 	go func() { cmd.Wait(); close(b.exited) }()
 
-	// Порт отладки Chrome пишет в DevToolsActivePort (порт 0 — свободный выбирает сам).
+	// порт Chrome пишет в DevToolsActivePort (0 — выбирает сам)
 	var wsURL string
 	deadline := time.Now().Add(30 * time.Second)
 	for wsURL == "" {
@@ -377,8 +372,6 @@ func launchBrowser() (*browser, error) {
 	return b, nil
 }
 
-// close закрывает Chrome: вежливо (Browser.close), затем силой, затем
-// удаляет профиль. Вызывается из TestMain — браузер не переживает прогон.
 func (b *browser) close() {
 	if b.cdp != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -397,7 +390,7 @@ func (b *browser) close() {
 
 func (b *browser) cleanup() {
 	if b.guard != nil {
-		b.guard.Close() // job object: закрытие добивает дочерние процессы Chrome
+		b.guard.Close() // job object добивает дочерние процессы Chrome
 	}
 	for i := 0; i < 20; i++ { // Windows держит файлы профиля, пока не умрут дочерние процессы
 		if os.RemoveAll(b.dir) == nil {
@@ -426,8 +419,7 @@ func (w *limitedWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// page — вкладка в своём контексте браузера (свои cookie): тесты не
-// делят вход и хранилище.
+// своя вкладка в своём контексте: тесты не делят вход и хранилище
 type page struct {
 	b     *browser
 	ctxID string
@@ -477,9 +469,8 @@ func (b *browser) newPage(ctx context.Context, initScript string) (*page, error)
 		{"DOM.enable", nil},
 		{"Log.enable", nil},
 		{"Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true}},
-		// Светлая тема явно: у системы (и CI) своя, а цвета сверяются точно.
+		// у системы и CI своя тема, а цвета сверяются точно
 		{"Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{{"name": "prefers-color-scheme", "value": "light"}}}},
-		// Светлая тема явно: у системы (и CI) своя, а цвета сверяются точно.
 		{"Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{{"name": "prefers-color-scheme", "value": "light"}}}},
 	} {
 		if err := p.call(ctx, c.m, c.p, nil); err != nil {
@@ -546,8 +537,7 @@ func (p *page) event(m cdpMsg) {
 		p.console = append(p.console, e.Type+": "+strings.Join(parts, " "))
 		p.mu.Unlock()
 	case "Log.entryAdded":
-		// Нарушение CSP — тоже баг страницы: заблокированный скрипт или стиль
-		// молча ломает интерфейс.
+		// заблокированный CSP скрипт или стиль молча ломает интерфейс
 		var e struct {
 			Entry struct {
 				Source string `json:"source"`
@@ -572,7 +562,7 @@ func (p *page) event(m cdpMsg) {
 		accept, text := !p.dismiss, p.promptText
 		p.dismiss = false
 		p.mu.Unlock()
-		// Ответ — из отдельной горутины: здесь читающая горутина CDP.
+		// из отдельной горутины: здесь читающая горутина CDP
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()

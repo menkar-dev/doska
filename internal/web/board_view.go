@@ -1,8 +1,5 @@
 package web
 
-// Данные экрана доски: дорожки по эпику и исполнителю, размер карточек, панель бэклога.
-// Считается на сервере, клиент только рисует.
-
 import (
 	"context"
 	"log"
@@ -18,15 +15,13 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// boardLane — строка доски: эпик, исполнитель или «всё остальное». Ячейки идут
-// в порядке колонок, а колонки одни на всю доску.
 type boardLane struct {
 	Kind       string // none | epic | assignee | uncat
-	Key        string // для data-lane
+	Key        string
 	Epic       *store.Task
 	Name       string
-	Parent     int64  // родитель для «+ Add card» (эпик)
-	Assignee   string // исполнитель для «+ Add card»
+	Parent     int64 // родитель для «+ Add card» (эпик)
+	Assignee   string
 	Cells      [][]card
 	Cards      int
 	Points     int
@@ -34,10 +29,9 @@ type boardLane struct {
 	DoneCards  int
 }
 
-// Header — у единственной дорожки без группировки заголовка нет.
 func (l *boardLane) Header() bool { return l.Kind != "none" }
 
-// Pct — прогресс дорожки: по очкам, а без оценок — по числу карточек.
+// по очкам, а без оценок — по числу карточек
 func (l *boardLane) Pct() int {
 	if l.Points > 0 {
 		return l.DonePoints * 100 / l.Points
@@ -48,8 +42,6 @@ func (l *boardLane) Pct() int {
 	return 0
 }
 
-// boardLanes раскладывает карточки колонок по дорожкам. lanes — none, epic или
-// assignee; незнакомое значение — none.
 func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*boardLane {
 	newLane := func(kind, key string) *boardLane {
 		return &boardLane{Kind: kind, Key: key, Cells: make([][]card, len(cols))}
@@ -65,8 +57,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 		return []*boardLane{l}
 	}
 	byKey := map[string]*boardLane{}
-	// Родители карточек одним запросом. Дорожку заводит только прямой родитель-эпик; подзадача
-	// под эпиком попадает в «Uncategorized».
+	// только прямой родитель-эпик; подзадача под эпиком — в «Uncategorized»
 	epics := map[int64]*store.Task{}
 	if lanes == "epic" {
 		var ids []int64
@@ -136,7 +127,6 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 			l.add(cd)
 		}
 	}
-	// Эпики — по номеру, исполнители — по алфавиту имени, «остальное» — внизу.
 	sort.SliceStable(order, func(i, j int) bool {
 		x, y := order[i], order[j]
 		if (x.Kind == "uncat") != (y.Kind == "uncat") {
@@ -166,7 +156,6 @@ func (l *boardLane) add(cd card) {
 	}
 }
 
-// boardSize — размер карточек: s, m или l; по умолчанию m.
 func boardSize(v string) string {
 	switch v {
 	case "s", "l":
@@ -175,7 +164,6 @@ func boardSize(v string) string {
 	return "m"
 }
 
-// boardPref — настройка вида: параметр адреса, иначе кука tb_lanes / tb_size.
 func boardPref(r *http.Request, name string) string {
 	if v := r.URL.Query().Get(name); v != "" {
 		return v
@@ -203,8 +191,7 @@ type backlogPanel struct {
 	Problem *jqlProblem
 }
 
-// boardBacklog читает бэклог для панели. Ошибка разбора запроса показывается в
-// панели, а не роняет доску.
+// ошибка разбора показывается в панели, а не роняет доску
 func (a *app) boardBacklog(r *http.Request, f store.Filter, q string) backlogPanel {
 	p := backlogPanel{Query: q}
 	bf := store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
@@ -241,7 +228,7 @@ type boardPage struct {
 	Size        string
 	Panel       backlogPanel
 	Workflow    *workflow.Workflow
-	ShowPanel   bool // настройка проекта «Show the Backlog on the board»
+	ShowPanel   bool // настройка «Show the Backlog on the board»
 	Archived    bool
 	Sprint      *service.SprintDTO
 	SprintNote  string
@@ -249,8 +236,6 @@ type boardPage struct {
 	Problem     *jqlProblem // jql доски не разобрался и не применён
 }
 
-// LaneURL — адрес этой же доски с другим режимом дорожек; остальной выбор
-// (проект, спринт, запрос, размер) сохраняется.
 func (p boardPage) LaneURL(mode string) string {
 	q := url.Values{}
 	for k, v := range p.Query {
@@ -274,7 +259,6 @@ func (p boardPage) ClearJQL() string {
 	return "/?" + q.Encode()
 }
 
-// NextSprint — ближайший запланированный спринт: цель «Move to Sprint N» панели выбора.
 func (p boardPage) NextSprint() *service.SprintDTO {
 	var best *service.SprintDTO
 	for _, sp := range p.Sprints {

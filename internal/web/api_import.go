@@ -1,7 +1,6 @@
 package web
 
-// REST импорта из CSV. Тело — multipart: часть options (JSON) и часть file. Файл читается в память и нигде не
-// сохраняется.
+// Файл читается в память и нигде не сохраняется.
 
 import (
 	"encoding/json"
@@ -17,7 +16,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// importHeader — нестандартный заголовок требует preflight: подделать запрос с чужого сайта нельзя.
+// нестандартный заголовок требует preflight: запрос с чужого сайта не подделать
 const importHeader = "X-Doska-Import"
 
 const (
@@ -38,7 +37,7 @@ func isImport(r *http.Request) bool {
 		(path == "/api/imports" || strings.HasPrefix(path, "/api/imports/"))
 }
 
-// readImport проверяет право раньше, чем читает тело.
+// право проверяется раньше, чем читается тело
 func (a *app) readImport(w http.ResponseWriter, r *http.Request) (data []byte, o service.ImportOptionsDTO, err error) {
 	if err = a.svc.Import().Allowed(r.Context()); err != nil {
 		return
@@ -47,7 +46,7 @@ func (a *app) readImport(w http.ResponseWriter, r *http.Request) (data []byte, o
 		err = i18n.ErrUnsupportedMedia
 		return
 	}
-	// Общий ReadTimeout сервера рассчитан на JSON.
+	// общий ReadTimeout сервера рассчитан на JSON
 	rc := http.NewResponseController(w)
 	rc.SetReadDeadline(time.Now().Add(importTimeout))
 	rc.SetWriteDeadline(time.Now().Add(importTimeout))

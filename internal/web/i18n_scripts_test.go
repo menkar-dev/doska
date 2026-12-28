@@ -10,10 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// тексты скриптов и шаблонов живут в каталоге.
-
-// stripJSComments убирает комментарии // и /* */, не трогая строки в '…', "…" и `…`:
-// «//» внутри кавычек — не комментарий, а русский текст в строке — как раз то, что ищет тест.
+// «//» внутри кавычек — не комментарий
 func stripJSComments(src string) string {
 	var b strings.Builder
 	rs := []rune(src)
@@ -71,7 +68,6 @@ func staticScripts(t *testing.T) map[string]string {
 	return out
 }
 
-// Все скрипты не содержат русских строк вне комментариев: тексты — в каталоге (ru.json).
 func TestI18nScriptsHaveNoCyrillicStrings(t *testing.T) {
 	for f, src := range staticScripts(t) {
 		for i, line := range strings.Split(stripJSComments(src), "\n") {
@@ -94,8 +90,6 @@ func TestStripJSComments(t *testing.T) {
 
 var jsKeyUse = regexp.MustCompile(`\b([Tt]n?)\("(js\.[A-Za-z0-9_.]+)"\s*[,)]`)
 
-// Каждый ключ, который зовёт скрипт, есть в каталоге и едет на страницу со скриптом:
-// общие js.app.* и js.<имя скрипта>.*; иначе t() вернул бы голый ключ.
 func TestI18nScriptKeysExistAndShip(t *testing.T) {
 	for f, src := range staticScripts(t) {
 		name := strings.TrimSuffix(f, ".js")
@@ -117,7 +111,7 @@ func TestI18nScriptKeysExistAndShip(t *testing.T) {
 	}
 }
 
-// jsCountNoun — число вплотную к существительному: без форм вышло бы «1 issues» и «1 задач».
+// без форм вышло бы «1 issues» и «1 задач»
 var (
 	jsCountNoun = regexp.MustCompile(`(?i)%[sd] (issues?|tasks?|items?|cards?|entries|files?|задач|карточ|пункт|запис|файл)`)
 	pluralKey   = regexp.MustCompile(`\.(one|few|many|other)$`)
@@ -133,7 +127,6 @@ func TestI18nScriptCountsHaveForms(t *testing.T) {
 	}
 }
 
-// keyUseErr — что не так с вызовом ключа k: его нет, или форма числа выбирается (plural) не у того ключа.
 func keyUseErr(k string, plural bool) string {
 	_, ok := i18n.Catalogs[i18n.LangEN][k]
 	_, forms := i18n.Catalogs[i18n.LangEN][k+".one"]
@@ -164,7 +157,6 @@ var (
 	goKeyUse  = regexp.MustCompile(`\btr\((?:lang|c\.Lang|langOf\(r\)|defaultLng), "([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"|\.Tr\("([a-z][A-Za-z0-9_]*\.[A-Za-z0-9_.]+)"`)
 )
 
-// Ключи шаблонов и Go-кода есть в каталоге: опечатка в ключе показала бы пользователю «nav.boad».
 func TestI18nTemplateAndGoKeysExist(t *testing.T) {
 	check := func(file, k string, plain bool) {
 		if why := keyUseErr(k, !plain); why != "" {

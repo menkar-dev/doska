@@ -17,9 +17,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Версии, сохранённые фильтры, процессы, проекты, метки и настройки доски по REST и MCP: удачи и отказы
-// по каждому решению, пробный прогон плана переезда, эффекты (журнал задач, журнал настроек). Ответы на en и ru
-// и дамп таблиц — байт в байт.
+// Ответы на en и ru и дамп таблиц — байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestAdminCorpus|TestAdminRightsCorpus' (на SQLite и с -tags pg).
 
 var adminTables = []struct{ name, order string }{
@@ -48,7 +46,6 @@ func dumpAdmin(t *testing.T, st *store.Store, out *strings.Builder) {
 	}
 }
 
-// adm — запись админских сценариев: ответы пишутся в out как есть.
 type adm struct {
 	t   *testing.T
 	srv *httptest.Server
@@ -83,13 +80,12 @@ func (h *adm) rest(name, method, path string, body any, lang string) []byte {
 	return raw
 }
 
-// one — запись, повтор которой изменил бы данные: только en.
+// повтор изменил бы данные: только en
 func (h *adm) one(name, method, path string, body any) []byte {
 	h.t.Helper()
 	return h.rest(name, method, path, body, "en")
 }
 
-// both — отказ или чтение на обоих языках.
 func (h *adm) both(name, method, path string, body any) {
 	h.t.Helper()
 	h.rest(name, method, path, body, "en")
@@ -191,7 +187,6 @@ func without(sts []map[string]any, key string) []map[string]any {
 	return out
 }
 
-// trWithout — переходы без тех, что упоминают статус key.
 func trWithout(key string) []map[string]string {
 	var out []map[string]string
 	for _, tr := range flowTransitions() {
@@ -280,7 +275,6 @@ func TestAdminCorpus(t *testing.T) {
 	h.mcpOne("mcp project update", "update_project", map[string]any{"key": "mcpp", "name": "Mcp два", "color": "#8146d8"})
 	h.mcpBoth("mcp project update unknown", "update_project", map[string]any{"key": "ghost", "name": "x"})
 
-	// Задачи процесса Flow: статусы, блокировка, чтобы переезд будил зависимых.
 	d1 := h.task("dev", "Дев раз", map[string]any{"estimate": 2})
 	d2 := h.task("dev", "Дев два", nil)
 	d3 := h.task("dev", "Дев три", nil)
@@ -359,7 +353,6 @@ func TestAdminCorpus(t *testing.T) {
 	h.move(t3, "qa")
 	h.move(t3, "done")
 
-	// Выпуск: отказы и пути переноса хвоста.
 	h.both("release no choice", "POST", vpath(v1, "/release"), ver(nil))
 	h.both("release bad move_to", "POST", vpath(v1, "/release"), ver(map[string]any{"move_to": "9.9"}))
 	h.both("release stay", "POST", vpath(v1, "/release"), ver(map[string]any{"move_to": v1}))
@@ -378,12 +371,10 @@ func TestAdminCorpus(t *testing.T) {
 	h.mcpOne("mcp unrelease", "unrelease_version", map[string]any{"project": "infra", "version": "2.0"})
 	h.mcpBoth("mcp unrelease again", "unrelease_version", map[string]any{"project": "infra", "version": "2.0"})
 	h.mcpBoth("mcp release unknown version", "release_version", map[string]any{"project": "infra", "version": "9.9"})
-	// Единственная невыпущенная: «next» некуда.
 	v5 := h.id(h.one("version create 5", "POST", "/api/projects/dev/versions", ver(map[string]any{"name": "solo"})))
 	call(t, h.srv, "PATCH", fmt.Sprintf("/api/tasks/%d", d1), map[string]any{"fix_version": fmt.Sprint(v5), "author": "claude-dev"}, 200)
 	h.both("release next none left", "POST", vpath(v5, "/release"), ver(map[string]any{"move_to": "next"}))
 
-	// Удаление версии: подтверждение числом задач.
 	h.both("version delete need confirm", "DELETE", vpath(v1, "?author=claude-dev"), nil)
 	h.both("version delete wrong confirm", "DELETE", vpath(v1, "?confirm=5&author=claude-dev"), nil)
 	h.one("version delete ok", "DELETE", vpath(v1, "?confirm=1&author=claude-dev"), nil)
@@ -557,7 +548,6 @@ func TestAdminCorpus(t *testing.T) {
 	h.mcpBoth("mcp archive unknown", "archive_project", map[string]any{"key": "ghost", "confirm": true})
 	h.mcpOne("mcp unarchive", "unarchive_project", map[string]any{"key": "mcpp"})
 	h.mcpBoth("mcp unarchive unknown", "unarchive_project", map[string]any{"key": "ghost"})
-	// Метка проектов-задач и удаление проекта: связи с чужими задачами снимаются, им пишется событие.
 	h.both("project delete need confirm", "DELETE", "/api/projects/old?author=claude-dev", nil)
 	h.both("project delete wrong confirm", "DELETE", "/api/projects/old?delete_tasks=5&author=claude-dev", nil)
 	h.both("project delete unknown", "DELETE", "/api/projects/ghost?author=claude-dev", nil)
@@ -576,7 +566,6 @@ func TestAdminCorpus(t *testing.T) {
 	compareAdminGolden(t, "admin", stableItemIDs(stableStamps(h.out.String())))
 }
 
-// usersAdm — те же записи, но от имён: владелец, редактор, наблюдатель и токен агента.
 type usersAdm struct {
 	t   *testing.T
 	srv *httptest.Server
@@ -616,7 +605,7 @@ func (u *usersAdm) do(name string, s *sess, method, path string, body any) []byt
 	return first
 }
 
-// once — запись, которой нужен номер: только en.
+// нужен номер: только en
 func (u *usersAdm) once(name string, s *sess, method, path string, body any) int64 {
 	u.t.Helper()
 	fmt.Fprintf(&u.out, "## %s [en]\n", name)
@@ -691,7 +680,6 @@ func TestAdminRightsCorpus(t *testing.T) {
 	d1 := task("doska", "Доска раз")
 	task("tracker", "Трекер")
 
-	// Записи настроек доступны только администратору: редактор и наблюдатель получают 403.
 	for _, who := range []struct {
 		n string
 		s *sess
@@ -718,7 +706,6 @@ func TestAdminRightsCorpus(t *testing.T) {
 		u.do(who.n+" deletes version", who.s, "DELETE", "/api/versions/1?author="+who.n, nil)
 		u.do(who.n+" reads audit", who.s, "GET", "/api/audit", nil)
 	}
-	// Владелец пишет всё; чужие проекты ему видны.
 	proj := u.once("owner creates project", owner, "POST", "/api/projects", map[string]any{"key": "ops", "name": "Ops"})
 	_ = proj
 	v := u.once("owner creates version", owner, "POST", "/api/projects/doska/versions", map[string]any{"name": "1.0"})
@@ -726,7 +713,6 @@ func TestAdminRightsCorpus(t *testing.T) {
 	u.do("owner releases version", owner, "POST", fmt.Sprintf("/api/versions/%d/release", v), map[string]any{"move_to": "none"})
 	u.do("owner unreleases version", owner, "POST", fmt.Sprintf("/api/versions/%d/unrelease", v), map[string]any{})
 
-	// Фильтры: чужой, владельца, свой — по токену агента и из интерфейса.
 	af := u.once("agent saves filter", nil, "POST", "/api/filters?author=claude-a", map[string]any{"name": "Агентский", "jql": "project = doska", "author": "claude-a"})
 	of := u.once("owner saves filter", owner, "POST", "/api/filters", map[string]any{"name": "Владельца", "jql": "project = tracker"})
 	uf := u.once("editor saves filter", alice, "POST", "/api/filters", map[string]any{"name": "Алисин", "jql": "project = doska", "author": "alice"})
@@ -748,7 +734,7 @@ func TestAdminRightsCorpus(t *testing.T) {
 	u.mcpBoth("mcp other agent deletes", "delete_filter", map[string]any{"author": "claude-b", "filter": "Агент mcp"})
 	u.mcpTool("mcp agent deletes own", "delete_filter", map[string]any{"author": "claude-a", "filter": "Агент mcp"}, "en")
 
-	// Агентский токен — не администратор интерфейса, но настройки пишет (RequireAdmin пускает токен).
+	// не администратор интерфейса, но настройки пишет (RequireAdmin пускает токен)
 	u.mcpTool("mcp agent creates label", "create_label", map[string]any{"author": "claude-a", "key": "mcp-l"}, "en")
 	u.mcpBoth("mcp agent label exists", "create_label", map[string]any{"author": "claude-a", "key": "mcp-l"})
 

@@ -6,12 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Наблюдатели и уведомления по REST:
-//
-//	GET  /api/notifications?who=&unread=1&limit=  — уведомления (пусто — владелец, по личному токену — только свои) и сколько непрочитанных
-//	POST /api/notifications/read                  — {"author", "ids": [..]} или {"author", "all": true}; только свои
-//	GET  /api/v1/issues/{id}/watchers                 — кто следит
-//	POST /api/v1/issues/{id}/watch                    — {"author", "watch": true|false}; подписывают только себя
+// who пуст — владелец, по личному токену — только свои; помечать прочитанными и подписывать можно только себя
 func (a *app) routesNotify(mux *router) {
 	mux.api("GET /notifications", a.apiNotifications)
 	mux.api("POST /notifications/read", a.apiNotifyRead)
@@ -19,8 +14,7 @@ func (a *app) routesNotify(mux *router) {
 	mux.api("POST /issues/{id}/watch", a.apiWatch)
 }
 
-// apiNotifications — GET /api/v1/notifications?who=&unread=1&limit=&sort=-created|created&cursor=;
-// помимо конверта — unread (сколько непрочитанных вообще, не только на странице).
+// unread — всего, не только на странице
 func (a *app) apiNotifications(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	pr, err := parsePage(q, idPaging, queryKey(r))

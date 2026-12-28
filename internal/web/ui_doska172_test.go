@@ -13,9 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Общий диалог ввода — фокус в поле, Esc ничего не меняет, Enter отправляет.
-// Диалог ввода (askText): фокус в поле, Esc — без запроса, Enter — подтверждение.
-// Вызывается подтверждением удаления проекта с задачами (число задач).
 func TestBrowserAskDialogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("beta", "Бета")
@@ -60,14 +57,12 @@ func sprintNames(u *U) map[string]*store.Sprint {
 	return m
 }
 
-// Один диалог «New sprint» на /sprints, при завершении «new», в пикере и в подсказке бэклога.
 func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Задача", map[string]any{"estimate": 2})
 		u.login()
 
-		// Бэклог без спринтов: подсказка открывает диалог, имя предзаполнено и обязательно.
 		u.open("/backlog?project=alpha")
 		u.click("[data-no-sprint-hint] [data-new=sprint]")
 		u.wait("диалог", `document.querySelector("#dlg-sprint").open`)
@@ -95,7 +90,6 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 			t.Fatal("спринт не создан")
 		}
 
-		// Пикер: «+ New sprint…» создаёт спринт и кладёт в него задачу.
 		u.open("/backlog?project=alpha")
 		u.click(`button[data-sprint-pick="` + id(tk.ID) + `"]`)
 		u.click(".combo .combo-new")
@@ -111,7 +105,6 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 			time.Sleep(100 * time.Millisecond)
 		}
 
-		// Завершение с «new»: диалог с предзаполненным «X (continued)», не создаётся молча.
 		sp := sprintNames(u)["Первый"]
 		u.task("alpha", "Хвост", map[string]any{"sprint": sp.ID})
 		u.startSprint(sp.ID)
@@ -140,8 +133,6 @@ func TestBrowserSprintDialogEverywhereDOSKA172(t *testing.T) {
 	})
 }
 
-// Один диалог «New issue»: фокус на имени, Esc ничего не создаёт, Enter отправляет;
-// с карточки родитель и тип предзаданы и скрыты.
 func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -193,7 +184,6 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 	})
 }
 
-// «+ New release» в шапке /releases, диалог с выбором проекта; без проекта страница тоже даёт создать.
 func TestBrowserReleaseDialogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -219,7 +209,6 @@ func TestBrowserReleaseDialogDOSKA172(t *testing.T) {
 	})
 }
 
-// «Save filter…» с бэклога, диалог, без перехода.
 func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -245,8 +234,6 @@ func TestBrowserSaveFilterFromBacklogDOSKA172(t *testing.T) {
 	})
 }
 
-// Проект, метка, процесс и статус создаются диалогами с видимыми подписями,
-// имя обязательно и идёт первым, ключ выводится из имени; Esc ничего не создаёт.
 func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -277,7 +264,6 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 			t.Fatalf("проект не создан: %+v", pr.Projects)
 		}
 
-		// Метка: имя обязательно.
 		u.open("/settings/workspace")
 		u.clickUntil("[data-new=label]", "диалог метки", `document.querySelector("#dlg-label").open`)
 		u.key("Enter")
@@ -295,7 +281,6 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 		u.nav(func() { u.key("Enter") })
 		u.wait("открыт новый процесс", `location.search.includes("wf=")`)
 
-		// Статус: мини-форма, строка с ключом из названия, пустых строк нет.
 		u.wait("редактор", `document.querySelectorAll("[data-statuses] tr").length > 0`)
 		n := u.jsInt(`document.querySelectorAll("[data-statuses] tr").length`)
 		u.clickUntil("[data-new=status]", "диалог статуса", `document.querySelector("#dlg-status").open`)
@@ -314,7 +299,6 @@ func TestBrowserSettingsDialogsDOSKA172(t *testing.T) {
 	})
 }
 
-// Подтверждение DoR/DoD открывается поверх модального «New issue» и нажимается настоящим щелчком.
 func TestBrowserAckOverIssueDialogDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -331,7 +315,6 @@ TB.ack((x) => x.ack_warnings ? Promise.resolve("ok") : Promise.reject(Object.ass
 	})
 }
 
-// «Save filter…» с доски: сохраняется весь фильтр панели (проект, тип, JQL), без ухода со страницы.
 func TestBrowserSaveFilterFromBoardDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -355,7 +338,6 @@ func TestBrowserSaveFilterFromBoardDOSKA172(t *testing.T) {
 	})
 }
 
-// Автообновление под открытым диалогом не теряет набранное и не закрывает его.
 func TestBrowserDialogSurvivesRefreshDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -373,7 +355,6 @@ func TestBrowserDialogSurvivesRefreshDOSKA172(t *testing.T) {
 	})
 }
 
-// Обязательное имя из одних пробелов не создаёт сущность: ошибка остаётся в диалоге.
 func TestBrowserDialogRejectsBlankNameDOSKA172(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
@@ -389,7 +370,7 @@ func TestBrowserDialogRejectsBlankNameDOSKA172(t *testing.T) {
 	})
 }
 
-// Снимки диалогов 1440, светлая и тёмная тема (DOSKA172_SHOTS=каталог).
+// DOSKA172_SHOTS=каталог
 func TestBrowserDialogShotsDOSKA172(t *testing.T) {
 	dir := os.Getenv("DOSKA172_SHOTS")
 	if dir == "" {

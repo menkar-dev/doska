@@ -17,8 +17,6 @@ const foldBtn = `button[data-group-fold]`
 func (u *U) foldLabel() string { return u.text(foldBtn + " [data-fold-label]") }
 func (u *U) collapsedN() int   { return u.count("[data-group].collapsed") }
 
-// Одна кнопка «свернуть/развернуть все»: подпись — следующее действие, «N of M» в смешанном состоянии,
-// клавиша Z по e.code, в поле ввода не срабатывает, фокус остаётся на кнопке.
 func TestBrowserGroupFoldButtonDOSKA216(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.epicFixture()
@@ -72,7 +70,6 @@ func TestBrowserGroupFoldButtonDOSKA216(t *testing.T) {
 			u.Errorf("в поле ввода Z не напечаталась")
 		}
 
-		// сохранённое переживает перезагрузку
 		u.js(`document.getElementById("zz").remove(); document.activeElement.blur()`, nil)
 		u.key("z")
 		u.open("/backlog?group=epic")
@@ -87,19 +84,17 @@ func TestBrowserGroupFoldButtonDOSKA216(t *testing.T) {
 		}
 		u.click(foldBtn)
 		u.wait("ru: развернуть", `document.querySelector('`+foldBtn+` [data-fold-label]').textContent === "Развернуть все"`)
-		// Z на русской раскладке — та же клавиша: KeyZ
+		// русская раскладка — та же KeyZ
 		u.key("z")
 		u.wait("ru: Z разворачивает", `document.querySelectorAll('[data-group].collapsed').length === 0`)
 	})
 }
 
-// Настройка доски «группы по умолчанию»: действует на группы без своего состояния, ручное состояние
-// (в том числе явно развёрнутое при умолчании «свёрнуты») запоминается и переживает refresh и перезагрузку.
 func TestBrowserGroupDefaultsDOSKA216(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
 		sp := u.sprint("grp", "Спринт", nil)
-		for _, tk := range []*service.TaskDTO{kids[0], kids[1], kids[3]} { // «во втором» остаётся в бэклоге: там тоже две группы
+		for _, tk := range []*service.TaskDTO{kids[0], kids[1], kids[3]} { // в бэклоге тоже должно быть две группы
 			u.patch(tk.ID, map[string]any{"sprint": sp.Name})
 		}
 		u.login()
@@ -114,7 +109,6 @@ func TestBrowserGroupDefaultsDOSKA216(t *testing.T) {
 			{"/backlog?project=grp&group=epic", `section.grp[data-group]`},
 		}
 
-		// по умолчанию развёрнуты
 		for _, p := range pages {
 			u.open(p.path)
 			if u.collapsedN() != 0 {
@@ -122,7 +116,6 @@ func TestBrowserGroupDefaultsDOSKA216(t *testing.T) {
 			}
 		}
 
-		// настройка в интерфейсе: селект в /settings
 		u.open("/settings/projects/grp")
 		u.wait("селект настройки", `document.querySelector('select[data-board-groups]') && document.querySelector('select[data-board-groups]').value === "open"`)
 		u.setValue(`select[data-board-groups]`, "shut")
@@ -148,7 +141,6 @@ func TestBrowserGroupDefaultsDOSKA216(t *testing.T) {
 			u.dark(true)
 			shot(fmt.Sprintf("216-%d-collapsed-dark", pi))
 			u.dark(false)
-			// явно развёрнутая группа запоминается и переживает refresh и перезагрузку
 			u.click(p.group + " .grp-toggle")
 			u.wait("группа развёрнута", `!document.querySelector('`+p.group+`').classList.contains("collapsed")`)
 			u.refreshMark()
@@ -163,9 +155,9 @@ func TestBrowserGroupDefaultsDOSKA216(t *testing.T) {
 			if u.text("[data-fold-state]") != fmt.Sprintf("%d of %d collapsed", total-1, total) {
 				u.Errorf("%s: смешанное состояние: %q", p.path, u.text("[data-fold-state]"))
 			}
-			// «все» тоже запоминается
-			u.click(foldBtn) // часть свёрнута -> «Collapse all»
-			u.click(foldBtn) // все свёрнуты -> «Expand all»
+			// часть свёрнута — «Collapse all»
+			u.click(foldBtn)
+			u.click(foldBtn)
 			u.wait("все развёрнуты", `document.querySelectorAll('[data-group].collapsed').length === 0`)
 			u.open(p.path)
 			if u.collapsedN() != 0 {
@@ -173,7 +165,7 @@ func TestBrowserGroupDefaultsDOSKA216(t *testing.T) {
 			}
 		}
 
-		// старый формат ключа: свёрнутые id массивом — читается как раньше при любом умолчании
+		// старый формат ключа — свёрнутые id массивом
 		u.api("PUT", "/api/projects/grp/board", map[string]any{"collapse_groups": false, "author": "t"}, nil)
 		u.open("/backlog?project=grp&group=epic")
 		u.js(`localStorage.setItem("tb.groups.backlog", JSON.stringify(["epic/" + document.querySelector("[data-group]").dataset.group])); localStorage.removeItem("tb.groups.backlog.open")`, nil)

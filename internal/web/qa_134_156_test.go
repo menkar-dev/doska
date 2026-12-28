@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// qaWF — процесс с заданными подписью и ключом «рабочего» статуса.
 func qaWF(t *testing.T, s *store.Store, project, name, key, label string) {
 	t.Helper()
 	ctx := context.Background()
@@ -29,9 +28,7 @@ func qaWF(t *testing.T, s *store.Store, project, name, key, label string) {
 	}
 }
 
-// Ключ in_progress есть в двух процессах с разными подписями (стандартный из
-// newTestStore, id меньше, — «In Progress»; процесс проекта pa — «В работе»). В запросе
-// project = pa подсказка обязана предложить подпись процесса pa, а не первого по id.
+// стандартный процесс (id меньше) — «In Progress», pa — «В работе»
 func TestQA134SuggestStatusLabelOfQueryProject(t *testing.T) {
 	s := store.NewTestStore(t)
 	qaWF(t, s, "pa", "QA A", "in_progress", "В работе")
@@ -44,8 +41,7 @@ func TestQA134SuggestStatusLabelOfQueryProject(t *testing.T) {
 	}
 }
 
-// DOSKA-134, «ещё проверить»: вставленная подпись находит задачи и другого процесса.
-// Это поведение, а не дефект (jqlStatus сопоставляет и по ключу): тест фиксирует его.
+// это поведение, а не дефект: jqlStatus сопоставляет и по ключу
 func TestQA134InsertedLabelFindsOtherWorkflowTasks(t *testing.T) {
 	s := store.NewTestStore(t)
 	qaWF(t, s, "pa", "QA A", "in_progress", "В работе")
@@ -61,8 +57,6 @@ func TestQA134InsertedLabelFindsOtherWorkflowTasks(t *testing.T) {
 	}
 }
 
-// Из каких процессов подсказка берёт подпись статуса. pa — «В работе»,
-// pb — «Doing», стандартный процесс — «In Progress».
 func TestSuggestStatusesByQueryProjects(t *testing.T) {
 	s := store.NewTestStore(t)
 	qaWF(t, s, "pa", "QA A", "in_progress", "В работе")
@@ -94,8 +88,7 @@ func TestSuggestStatusesByQueryProjects(t *testing.T) {
 	}
 }
 
-// У двух процессов одна подпись «Testing» при разных ключах. Число у ключа
-// считается по ключу, ссылка ищет по подписи (а jqlStatus берёт и ключи с той же подписью).
+// одна подпись «Testing» при разных ключах; число считается по ключу, а ссылка ищет по подписи
 func TestQA156StatusNumbersMatchTheirSearchEqualLabels(t *testing.T) {
 	s := store.NewTestStore(t)
 	qaWF(t, s, "pa", "QA A", "testing", "Testing")

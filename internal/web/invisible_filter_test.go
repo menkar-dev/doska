@@ -10,10 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Что участник без доступа к проекту узнаёт о нём из JQL, фильтров и списка задач. Мир с чужим проектом
-// против мира без него, данные — zqSeed.
-
-// zqLabelTwin — второй чужой проект: подпись его статуса та же, что у in_progress, а ключ свой.
+// подпись статуса та же, что у in_progress, а ключ свой
 func zqLabelTwin(t *testing.T, w zqWorld) {
 	t.Helper()
 	var wf struct{ ID int64 }
@@ -51,7 +48,6 @@ func zqStatusID(t *testing.T, w zqWorld, key string) int64 {
 	return 0
 }
 
-// Подсказки отказа и ссылки «PREFIX-N» не называют чужого.
 func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
 	w := zqSeed(t, true)
 	for _, jql := range []string{"project+%3D+nope", "status+%3D+nope", "status+%3D+%22no+such%22"} {
@@ -71,8 +67,7 @@ func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
 	}
 }
 
-// Фильтр держит номера статусов на день сохранения: участнику проекта с более поздним процессом он виден и считает
-// задачи статуса с тем же ключом, хотя сам номер ему чужой. Чужой номер, набранный руками, этого не даёт.
+// виден участнику проекта с более поздним процессом по тому же ключу; чужой номер, набранный руками, этого не даёт
 func TestFilterCoversVisibleWorkflowWithSameKeyDOSKA245(t *testing.T) {
 	srv, st := usersServer(t, "infra", "aside")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

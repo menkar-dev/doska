@@ -8,10 +8,6 @@ import (
 	"testing"
 )
 
-// статуса Blocked нет, блокировку показывает красный маркер
-// «Blocked by KEY Title» — на карточке доски, в бэклоге, в поиске, в
-// планировании и на странице задачи; несколько блокеров — первый и «+N»;
-// закрытый блокер маркер гасит, переоткрытый возвращает; статус не меняется.
 func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 	uiTest(t, func(u *U) {
 		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
@@ -41,7 +37,6 @@ func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 		if u.count(cardSel(single.ID)+" .blk-more") != 0 || u.count(cardSel(free.ID)+" .blockers") != 0 {
 			u.Errorf("лишний «+N» у одиночной или маркер у свободной карточки")
 		}
-		// Цвет — красный токена --bad, плашка не шире карточки.
 		var m struct {
 			Color, Bg string
 			Fits      bool
@@ -56,8 +51,7 @@ func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 		if u.count(cardSel(free.ID)) != 0 || u.count(cardSel(single.ID)) != 1 {
 			u.Errorf("фильтр Blocked на доске: свободная %d, заблокированная %d", u.count(cardSel(free.ID)), u.count(cardSel(single.ID)))
 		}
-		// Бэклог — без задач открытого спринта: заблокированные из спринта в него не попадают;
-		// вне спринта задача с блокером видна с маркером, а сами блокеры (без маркера) отфильтрованы.
+		// заблокированные из спринта в бэклог не попадают
 		u.task("mk", "Loose held", map[string]any{"blocked_by": []int64{b1.ID}})
 		u.open("/backlog?project=mk&blocked=1&sprint=")
 		u.wait("бэклог", `document.querySelector(".backlog") !== null`)
@@ -79,7 +73,6 @@ func TestBrowserBlockedMarkerDOSKA60(t *testing.T) {
 		if got := u.text(".yt-ihead .blockers a.blk"); got != want {
 			u.Errorf("маркер на странице: %q", got)
 		}
-		// Блокеры закрыты — маркер гаснет сам при автообновлении, статус тот же.
 		before := u.get(single.ID).Status
 		u.open("/?project=mk")
 		u.wait("доска", `!!document.querySelector(`+jsq(sel)+`)`)

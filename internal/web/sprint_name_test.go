@@ -11,8 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// имя спринта сохраняется при создании и правке — и у запланированного, и у
-// идущего; у запланированного одно поле «конец».
+// у запланированного одно поле «конец»
 func TestSprintNameAndSingleEndField(t *testing.T) {
 	srv, st := newSecureServer(t)
 	store.Must(t, store.ErrOnly(st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"})))

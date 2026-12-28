@@ -6,14 +6,11 @@ import (
 	"time"
 )
 
-// Limiter считает неудачные попытки: ведро жетонов на ключ (адрес, логин), жетоны возвращаются по одному в
-// refill. Верные учётные данные жетонов не тратят и пустым ведром не отклоняются; для пароля пустое ведро —
-// это очередь (Slow): по одной проверке за паузу, чтобы подбор оставался медленным.
+// Жетоны возвращаются по одному в refill. Верные данные жетонов не тратят; для пароля пустое ведро — очередь (Slow), чтобы подбор оставался медленным.
 type Limiter struct {
-	mu     sync.Mutex
-	burst  float64
-	refill time.Duration
-	// slow и slowLogin — пауза между проверками пароля с одного адреса и под одним логином.
+	mu        sync.Mutex
+	burst     float64
+	refill    time.Duration
 	slow      time.Duration
 	slowLogin time.Duration
 	now       func() time.Time
@@ -28,16 +25,16 @@ type bucket struct {
 
 type gate struct {
 	turn  chan struct{}
-	users int // ждущие и проверяющийся; под Limiter.mu
+	users int // под Limiter.mu
 	last  time.Time
 }
 
 const (
 	slowDelay      = 2 * time.Second
 	slowLoginDelay = 10 * time.Second
-	// slowQueue — сколько попыток ждут своей очереди по одному ключу; следующая получает отказ.
+	// следующая получает отказ
 	slowQueue = 8
-	// maxKeys — предел записей: переполнение забывает случайные, а не растит память.
+	// переполнение забывает случайные, а не растит память
 	maxKeys = 4096
 )
 
@@ -50,13 +47,13 @@ func (l *Limiter) get(key string) *bucket {
 	now := l.now()
 	b := l.keys[key]
 	if b == nil {
-		if len(l.keys) >= maxKeys { // уборка: полные вёдра ничего не помнят
+		if len(l.keys) >= maxKeys { // полные вёдра ничего не помнят
 			for k, v := range l.keys {
 				if v.left+float64(now.Sub(v.at))/float64(l.refill) >= l.burst {
 					delete(l.keys, k)
 				}
 			}
-			// Затем те, где ещё есть жетоны, и только потом любые: пустые вёдра помнятся дольше.
+			// пустые вёдра помнятся дольше
 			for _, floor := range []float64{1, 0} {
 				for k, v := range l.keys {
 					if len(l.keys) < maxKeys*3/4 {
@@ -76,8 +73,7 @@ func (l *Limiter) get(key string) *bucket {
 	return b
 }
 
-// Acquire списывает жетон сразу и атомарно: параллельная пачка попыток не проходит мимо burst.
-// Успешная проверка возвращает жетон (Refund).
+// списывает атомарно: параллельная пачка не проходит мимо burst; успех возвращает жетон (Refund)
 func (l *Limiter) Acquire(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -96,8 +92,7 @@ func (l *Limiter) Refund(key string) {
 	b.left = min(l.burst, b.left+1)
 }
 
-// Slow пропускает по одной попытке на ключ, не чаще раза в every. false — очередь полна или клиент ушёл;
-// иначе после проверки надо вызвать done.
+// false — очередь полна или клиент ушёл; иначе после проверки вызвать done
 func (l *Limiter) Slow(ctx context.Context, key string, every time.Duration) (done func(), ok bool) {
 	l.mu.Lock()
 	g := l.gates[key]

@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// Администратором агента делает владелец, подтвердив, что это значит; другой администратор может только снять права.
 func TestBrowserAgentAdminDOSKA266(t *testing.T) {
 	uiTest(t, func(u *U) {
 		const row = `tr[data-login="bot-docs"]`
@@ -25,7 +24,9 @@ func TestBrowserAgentAdminDOSKA266(t *testing.T) {
 			}
 		}
 		u.open("/settings/users")
-		pick := func(v string) { u.js(`(() => { const s = document.querySelector('`+sel+`'); s.focus(); s.value = "`+v+`"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`, nil) }
+		pick := func(v string) {
+			u.js(`(() => { const s = document.querySelector('`+sel+`'); s.focus(); s.value = "`+v+`"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`, nil)
+		}
 
 		u.manualDialogs()
 		pick("admin")
@@ -62,7 +63,6 @@ func TestBrowserAgentAdminDOSKA266(t *testing.T) {
 			}
 		}
 		grant()
-		// Снимает владелец без вопросов: вернуть он может сам.
 		pick("member")
 		u.wait("снято", `fetch("/api/v1/users").then((r) => r.json()).then((d) => d.items.find((x) => x.author === "bot-docs").role === "member")`)
 		u.open("/settings/users")

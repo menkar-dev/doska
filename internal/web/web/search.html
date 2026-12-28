@@ -105,7 +105,6 @@
 </section>
 {{end}}
 
-{{/* Сохранённые поиски слева от списка: фильтры со счётчиками и последние запросы. */}}
 {{define "ss-side"}}<aside class="ss-side" aria-label="{{tr "srch.ss_aria"}}" data-ss-side{{if and .Result (not .Err) (not .Filter)}} data-ss-jql="{{.JQL}}"{{end}}>
   <h3 id="ss-h">{{tr "srch.ss_title"}}</h3>
   {{if .Filters}}<ul class="ss-list" aria-labelledby="ss-h">

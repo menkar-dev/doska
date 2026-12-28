@@ -37,7 +37,6 @@ func idOf(m map[string]any) string {
 	return fmt.Sprint(m)
 }
 
-// paginationFixture — доска с коллекциями больше страницы; возвращает сессию администратора.
 func paginationFixture(t *testing.T) (*sess, map[string]string) {
 	t.Helper()
 	srv, st := usersServer(t, "infra")
@@ -95,8 +94,6 @@ func paginationFixture(t *testing.T) (*sess, map[string]string) {
 	return adm, map[string]string{"key": key}
 }
 
-// TestCollectionsPaginate — каждая коллекция v1: конверт, листание до конца в каждой
-// сортировке без пропусков и дублей, подмена курсора и границы limit.
 func TestCollectionsPaginate(t *testing.T) {
 	adm, fx := paginationFixture(t)
 	k := fx["key"]
@@ -193,7 +190,6 @@ func TestCollectionsPaginate(t *testing.T) {
 				}
 			}
 
-			// Курсор с другим sort или фильтром, мусор и подмена тела — отказ.
 			first := get(join(c.path, "limit=2"))
 			if first.NextCursor == nil {
 				t.Fatal("нет next_cursor")
@@ -210,7 +206,6 @@ func TestCollectionsPaginate(t *testing.T) {
 				adm.want(t, "GET", join(c.path, "limit=2&sort="+url.QueryEscape(other)+"&cursor="+cur), nil, 400)
 			}
 
-			// Границы limit и посторонние параметры постраничности.
 			for _, bad := range []string{"limit=0", "limit=501", "limit=-1", "limit=abc", "sort=nope"} {
 				adm.want(t, "GET", join(c.path, bad), nil, 400)
 			}
@@ -223,7 +218,6 @@ func TestCollectionsPaginate(t *testing.T) {
 					t.Fatalf("%s: код %q", name, e.Code)
 				}
 			}
-			// Те же ответы у старого пути.
 			if strings.HasPrefix(c.path, "/api/v1/") {
 				old := "/api/" + strings.TrimPrefix(c.path, "/api/v1/")
 				old = strings.Replace(old, "/api/issues", "/api/tasks", 1)
@@ -237,7 +231,6 @@ func TestCollectionsPaginate(t *testing.T) {
 	}
 }
 
-// Неизвестное значение перечислимого фильтра — 400 с ключом, а не пустой список.
 func TestCollectionEnumFiltersRejectUnknown(t *testing.T) {
 	adm, _ := paginationFixture(t)
 	for _, p := range []string{
@@ -253,7 +246,6 @@ func TestCollectionEnumFiltersRejectUnknown(t *testing.T) {
 	adm.want(t, "GET", "/api/v1/issues?type=bug,task&category=active", nil, 200)
 }
 
-// Бэклог без sort — в порядке ранга; страницы сохраняют его.
 func TestBacklogDefaultsToRankOrder(t *testing.T) {
 	adm, _ := paginationFixture(t)
 	ids := func(path string) []string {
@@ -295,8 +287,7 @@ func TestBacklogDefaultsToRankOrder(t *testing.T) {
 	}
 }
 
-// Позиционный курсор переживает удаление записей между страницами: опора по id, а при её
-// пропаже — пустая последняя страница, не ошибка.
+// опора по id, а при её пропаже — пустая последняя страница, не ошибка
 func TestPositionalCursorSurvivesDeletes(t *testing.T) {
 	adm, _ := paginationFixture(t)
 	var p pageResp

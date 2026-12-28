@@ -2,9 +2,7 @@
 
 package web
 
-// Обвязка UI-тестов: сервер в процессе теста на случайном порту со свежей базой и одноразовым
-// токеном, данные — через REST, один headless Chrome на весь прогон. Ждём состояния DOM, а не
-// время: sleep только в опросе условий.
+// Ждём состояния DOM, а не время: sleep только в опросе условий.
 
 import (
 	"bytes"
@@ -71,10 +69,10 @@ func envInt(key string, def int) int {
 	return def
 }
 
-// refreshMS — период автообновления в тесте (0 — настоящий).
+// 0 — настоящий
 func refreshMS() int { return envInt("UI_REFRESH_MS", 1000) }
 
-// refreshWait — сколько ждать, пока страница перечитается сама: два тика и запас.
+// два тика и запас
 func refreshWait() time.Duration {
 	tick := refreshMS()
 	if tick == 0 {
@@ -85,10 +83,7 @@ func refreshWait() time.Duration {
 
 func waitTimeout() time.Duration { return time.Duration(envInt("UI_TIMEOUT", 10)) * time.Second }
 
-// dialogScript — отвечает на общие диалоги доски (data-ask) так же, как раньше CDP на
-// нативные confirm/prompt: подтверждает, в prompt вводит u.answerDialogs, а
-// dismissNextDialog нажимает «Cancel». Журнал — в sessionStorage, переживает навигацию.
-// __dlgManual=1 — не отвечать (тест сам работает с диалогом).
+// Отвечает на диалоги data-ask: подтверждает, prompt берёт u.answerDialogs. Журнал в sessionStorage переживает навигацию. __dlgManual=1 — не отвечать.
 const dialogScript = `(() => {
   const S = sessionStorage;
   const answer = (d) => {
@@ -107,8 +102,7 @@ const dialogScript = `(() => {
   });
 })();`
 
-// toastScript — журнал показов #toast: say() гасит тост через 2,5 с, и опрос текущего
-// состояния под нагрузкой его не застаёт. Запись на каждый показ; журнал — на документ.
+// say() гасит тост через 2,5 с, и опрос его не застаёт: пишем каждый показ
 const toastScript = `(() => {
   window.__toasts = []; window.__toastDoc = Math.random().toString(36).slice(2);
   document.addEventListener("DOMContentLoaded", () => {
@@ -125,7 +119,6 @@ type toastRec struct {
 	At   int64  `json:"at"`
 }
 
-// toastLog — документ и журнал тостов его страницы.
 func (u *U) toastLog() (string, []toastRec, error) {
 	var r struct {
 		Doc  string     `json:"doc"`
@@ -135,8 +128,7 @@ func (u *U) toastLog() (string, []toastRec, error) {
 	return r.Doc, r.Recs, err
 }
 
-// refreshScript — подмена периода автообновления: app.js ставит setInterval
-// на 15 с; всё, что не короче 10 с, в тесте тикает быстрее.
+// app.js тикает раз в 15 с; всё от 10 с в тесте тикает быстрее
 func refreshScript() string {
 	ms := refreshMS()
 	if ms == 0 {
@@ -147,20 +139,17 @@ func refreshScript() string {
   window.setInterval = (f, d, ...a) => si(f, d >= 10000 ? own : d, ...a); })();`, ms)
 }
 
-// refreshEvery — период автообновления на следующих страницах этого теста.
-func (u *U) refreshEvery(ms int) { u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil) }
-
-// slowRefresh — реальные 15 с: тест про сами поля, гонку тика с сохранениями проверяет
-// TestBrowserEditTaskAllFieldsFastRefreshDOSKA252.
-func (u *U) slowRefresh() { u.refreshEvery(15000) }
-
-// knownBugs — тесты на ещё не исправленные баги: провал — пропуск с ключом карточки, а
-// прохождение — провал с просьбой убрать строку отсюда.
-var knownBugs = map[string]string{
+func (u *U) refreshEvery(ms int) {
+	u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil)
 }
 
-// U — один UI-тест: свой сервер, своя база, своя вкладка. Fatalf/Errorf
-// копят сообщения: uiTest решает, провал это или ожидаемый отказ.
+// реальные 15 с: гонку тика с сохранениями проверяет TestBrowserEditTaskAllFieldsFastRefreshDOSKA252
+func (u *U) slowRefresh() { u.refreshEvery(15000) }
+
+// провал — пропуск с ключом карточки, прохождение — провал с просьбой убрать строку
+var knownBugs = map[string]string{}
+
+// Fatalf/Errorf копят сообщения: uiTest решает, провал это или ожидаемый отказ
 type U struct {
 	t     *testing.T
 	ctx   context.Context
@@ -171,8 +160,8 @@ type U struct {
 	p     *page
 
 	toastDoc string // документ, на котором toastIdx действителен
-	toastIdx int    // записи журнала тостов до этого номера уже «съедены» ожиданиями
-	actAt    int64  // мс Unix последнего щелчка/клавиши: never ищет тосты не раньше
+	toastIdx int    // записи до этого номера «съедены» ожиданиями
+	actAt    int64  // мс Unix последнего щелчка: never ищет тосты не раньше
 
 	mu     sync.Mutex
 	failed bool
@@ -287,8 +276,6 @@ func (u *U) Errorf(format string, args ...any) {
 
 func (u *U) Logf(format string, args ...any) { u.t.Logf(format, args...) }
 
-// checkPage — исключения JS и нарушения CSP за тест: это баги, даже если
-// сценарий дошёл до конца.
 func (u *U) checkPage() {
 	u.p.mu.Lock()
 	exc := append([]string(nil), u.p.exceptions...)
@@ -298,7 +285,6 @@ func (u *U) checkPage() {
 	}
 }
 
-// artifacts — снимок экрана и HTML упавшей страницы.
 func (u *U) artifacts() {
 	dir := os.Getenv("UI_ARTIFACTS")
 	if dir == "" {
@@ -331,7 +317,7 @@ func (u *U) artifacts() {
 	u.mu.Unlock()
 }
 
-// apiStatus — запрос по токену; автор подставляется (qa-bot), если не задан.
+// автор по умолчанию qa-bot
 func (u *U) apiStatus(method, path string, body any) (int, []byte) {
 	var rd io.Reader
 	if m, ok := body.(map[string]any); ok && method != http.MethodGet {
@@ -364,7 +350,6 @@ func (u *U) apiStatus(method, path string, body any) (int, []byte) {
 	return resp.StatusCode, out
 }
 
-// api — запрос, который обязан пройти (2xx); ответ — в out.
 func (u *U) api(method, path string, body, out any) {
 	code, b := u.apiStatus(method, path, body)
 	if code/100 != 2 {
@@ -393,7 +378,7 @@ func (u *U) projectWithWorkflow(key, name string, wf int64) {
 	u.api("POST", "/api/projects", map[string]any{"key": key, "name": name, "workflow_id": wf}, nil)
 }
 
-// task создаёт задачу (в бэклог, как и UI); status в extra — следом PATCH.
+// в бэклог, как UI; status в extra — следом PATCH
 func (u *U) task(project, title string, extra map[string]any) *service.TaskDTO {
 	body := map[string]any{"title": title, "project": project}
 	status := ""
@@ -487,7 +472,6 @@ func (u *U) jsInt(expr string) int {
 	return int(f)
 }
 
-// wait ждёт, пока выражение JS станет истинным.
 func (u *U) wait(desc, expr string) { u.waitFor(desc, expr, waitTimeout()) }
 
 func (u *U) waitFor(desc, expr string, timeout time.Duration) {
@@ -507,7 +491,6 @@ func (u *U) waitFor(desc, expr string, timeout time.Duration) {
 	}
 }
 
-// never — условие не становится истинным за d (например, «запроса не было»).
 func (u *U) never(desc, expr string, d time.Duration) {
 	deadline := time.Now().Add(d)
 	for time.Now().Before(deadline) {
@@ -531,8 +514,7 @@ func (u *U) toast() string {
 	return s
 }
 
-// waitToast ждёт тост с подстрокой; bad — красный (ошибка). Ищет по журналу показов,
-// а не по текущему состоянию, и каждая запись засчитывается одному ожиданию.
+// bad — красный; каждая запись засчитывается одному ожиданию
 func (u *U) waitToast(sub string, bad bool) {
 	deadline := time.Now().Add(waitTimeout())
 	var recs []toastRec
@@ -559,7 +541,6 @@ func (u *U) waitToast(sub string, bad bool) {
 	}
 }
 
-// neverToast — после последнего щелчка или клавиши за d не показано ни одного тоста.
 func (u *U) neverToast(desc string, d time.Duration) {
 	deadline := time.Now().Add(d)
 	for {
@@ -578,7 +559,6 @@ func (u *U) neverToast(desc string, d time.Duration) {
 	}
 }
 
-// markNav помечает текущий документ: после перехода метки не будет.
 func (u *U) markNav() string {
 	tok := strconv.FormatInt(time.Now().UnixNano(), 36)
 	u.js("window.__qaDoc = "+jsq(tok), nil)
@@ -590,7 +570,6 @@ func (u *U) waitNav(tok string) {
 		fmt.Sprintf(`window.__qaDoc !== %s && document.readyState === "complete"`, jsq(tok)))
 }
 
-// nav — действие, которое уводит на другую страницу; ждём её загрузки.
 func (u *U) nav(action func()) {
 	tok := u.markNav()
 	action()
@@ -608,14 +587,13 @@ func (u *U) open(path string) {
 	u.waitNav(tok)
 }
 
-// markNavSafe — как markNav, но и на about:blank, где своего окна ещё нет.
+// и на about:blank, где своего окна ещё нет
 func (u *U) markNavSafe() string {
 	tok := strconv.FormatInt(time.Now().UnixNano(), 36)
 	u.evalErr("window.__qaDoc = "+jsq(tok), nil)
 	return tok
 }
 
-// login — вход через форму, как владелец.
 func (u *U) login() {
 	u.open("/login")
 	u.fill(`input[name=password]`, u.token)
@@ -634,8 +612,7 @@ func (u *U) viewport(w, h int) {
 	}
 }
 
-// point — центр элемента в окне, после прокрутки к нему; ошибка, если его
-// нет, он невидим или его перекрывает другой элемент.
+// ошибка, если нет, невидим или перекрыт
 const pointJS = `((sel) => {
   const el = document.querySelector(sel);
   if (!el) return {err: "нет элемента " + sel};
@@ -668,7 +645,6 @@ func (u *U) point(sel string) (float64, float64) {
 	}
 }
 
-// click — настоящий щелчок мышью по центру элемента.
 func (u *U) click(sel string) {
 	x, y := u.point(sel)
 	u.actAt = time.Now().UnixMilli()
@@ -684,11 +660,7 @@ func (u *U) click(sel string) {
 	}
 }
 
-// clickUntil — щелчок, после которого ждём expr (открылся редактор, диалог, список).
-// Под нагрузкой щелчок изредка пропадает (раньше привязки обработчиков, сдвиг вёрстки);
-// если за lostClickGrace ожидаемого нет, щелчок повторяется. Только для открытий, что
-// происходят в самом обработчике: открытие после запроса (спринт — nextSprintName, пикеры
-// спринтов) запаздывает на нагрузке, и повтор дал бы второй обработчик и дубль — там click+wait.
+// Под нагрузкой щелчок изредка пропадает, через lostClickGrace повторяется. Только для открытий в самом обработчике: открытие после запроса (nextSprintName, пикеры) дало бы второй обработчик и дубль — там click+wait.
 func (u *U) clickUntil(sel, desc, expr string) {
 	for i := 0; i < 3; i++ {
 		u.click(sel)
@@ -706,7 +678,6 @@ func (u *U) clickUntil(sel, desc, expr string) {
 
 const lostClickGrace = 1500 * time.Millisecond
 
-// fill — щелчок в поле, выделить всё и набрать текст (настоящие события ввода).
 func (u *U) fill(sel, text string) {
 	u.click(sel)
 	u.js(fmt.Sprintf(`(() => { const el = document.querySelector(%s); el.focus(); if (el.select) el.select(); })()`, jsq(sel)), nil)
@@ -719,7 +690,6 @@ func (u *U) fill(sel, text string) {
 	}
 }
 
-// setValue — значение списка, даты и т. п.: input и change, как от человека.
 func (u *U) setValue(sel, v string) {
 	var res string
 	u.js(fmt.Sprintf(`(() => { const el = document.querySelector(%s); if (!el) return "нет элемента";
@@ -751,7 +721,7 @@ var keyDefs = map[string]struct {
 	"Ctrl+Space": {" ", "Space", "", 32, 2},
 }
 
-// key — нажатие клавиши с физическим кодом (e.code), как от клавиатуры.
+// с физическим кодом (e.code)
 func (u *U) key(name string) {
 	d, ok := keyDefs[name]
 	if !ok {
@@ -775,8 +745,7 @@ func (u *U) key(name string) {
 	}
 }
 
-// swipe — палец ведёт от (x, y) на dx по горизонтали: настоящие касания
-// (Input.synthesizeScrollGesture с touch в headless не прокручивает).
+// настоящие касания: Input.synthesizeScrollGesture с touch в headless не прокручивает
 func (u *U) swipe(x, y, dx float64) {
 	touch := func(typ string, pts []map[string]any) {
 		if err := u.p.call(u.ctx, "Input.dispatchTouchEvent", map[string]any{"type": typ, "touchPoints": pts}, nil); err != nil {
@@ -791,15 +760,13 @@ func (u *U) swipe(x, y, dx float64) {
 	touch("touchEnd", []map[string]any{})
 }
 
-// answerDialogs — чем отвечать на prompt (confirm принимается всегда).
+// confirm принимается всегда
 func (u *U) answerDialogs(promptText string) {
 	u.js(`sessionStorage.setItem("__dlgText", `+jsq(promptText)+`)`, nil)
 }
 
-// manualDialogs — общие диалоги не отвечаются сами: тест нажимает кнопки.
 func (u *U) manualDialogs() { u.js(`sessionStorage.setItem("__dlgManual", "1")`, nil) }
 
-// dismissNextDialog — следующий confirm/prompt — «Отмена».
 func (u *U) dismissNextDialog() { u.js(`sessionStorage.setItem("__dlgDismiss", "1")`, nil) }
 
 func (u *U) dialogs() []string {
@@ -810,7 +777,6 @@ func (u *U) dialogs() []string {
 	return append(append([]string(nil), u.p.dialogs...), in...)
 }
 
-// attach — файлы в <input type=file>, как выбранные в диалоге (событие change).
 func (u *U) attach(sel string, files ...string) {
 	ctx, cancel := context.WithTimeout(u.ctx, waitTimeout())
 	defer cancel()
@@ -827,26 +793,24 @@ func (u *U) count(sel string) int {
 	return u.jsInt(fmt.Sprintf("document.querySelectorAll(%s).length", jsq(sel)))
 }
 
-// text — textContent элемента без лишних пробелов ("" — нет элемента).
+// "" — нет элемента
 func (u *U) text(sel string) string {
 	return u.jsStr(fmt.Sprintf(`(() => { const el = document.querySelector(%s); return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; })()`, jsq(sel)))
 }
 
 func cardSel(id int64) string { return fmt.Sprintf(`.board article.card[data-id="%d"]`, id) }
 
-// inCol — условие JS: карточка задачи в колонке статуса.
 func (u *U) inCol(taskID int64, status string) string {
 	return fmt.Sprintf(`!!document.querySelector('.board .col[data-drop-status="%s"] article.card[data-id="%d"]')`, status, taskID)
 }
 
-// colOf — в какой колонке доски карточка (data-drop-status или data-drop-cat).
+// data-drop-status или data-drop-cat
 func (u *U) colOf(id int64) string {
 	return u.jsStr(fmt.Sprintf(`(() => { const c = document.querySelector(%s); const col = c && c.closest(".col");
   return col ? (col.dataset.dropStatus || col.dataset.dropCat) : ""; })()`, jsq(cardSel(id))))
 }
 
-// refreshMark ставит метку на #main: после перечитывания (refresh подменяет
-// innerHTML) её не будет, а документ останется тем же.
+// refresh подменяет innerHTML: метки не будет, документ тот же
 func (u *U) refreshMark() {
 	u.js(`document.getElementById("main").firstElementChild.dataset.qaStale = "1"; window.__qaSame = 1`, nil)
 }

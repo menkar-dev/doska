@@ -8,12 +8,9 @@ import (
 	"testing"
 )
 
-// интерфейс по умолчанию английский; переключатель в шапке меняет
-// язык шапки, справки по клавишам (строки из JS-каталога) и страницы входа.
 func TestBrowserLanguageSwitchDOSKA37(t *testing.T) {
 	uiTest(t, func(u *U) {
 		cyr := regexp.MustCompile(`[\x{0400}-\x{04FF}]`)
-		// Вход: английский по умолчанию, без кириллицы.
 		u.open("/login")
 		if txt := u.text("main.login"); cyr.MatchString(txt) || !strings.Contains(txt, "Username") {
 			u.Errorf("страница входа по умолчанию: %q", txt)
@@ -35,7 +32,6 @@ func TestBrowserLanguageSwitchDOSKA37(t *testing.T) {
 		u.key("Escape")
 		u.wait("справка закрыта", `!document.querySelector("#keys-help")`)
 
-		// На русский: страница остаётся той же, шапка и справка переведены.
 		u.nav(func() { u.click("form.lang button") })
 		if !strings.HasSuffix(u.url(), "/search") && !strings.Contains(u.url(), "/search") {
 			u.Errorf("после смены языка адрес: %s", u.url())
@@ -50,7 +46,6 @@ func TestBrowserLanguageSwitchDOSKA37(t *testing.T) {
 		}
 		u.key("Escape")
 
-		// Выбор помнится между страницами; назад на английский.
 		u.open("/")
 		if got := u.text("header.top nav"); !strings.Contains(got, "Доска") {
 			u.Errorf("язык не запомнился: %q", got)

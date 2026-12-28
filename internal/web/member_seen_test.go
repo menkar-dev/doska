@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Участника убрали, пока у другого он ещё в списке: смена роли его не возвращает.
+// смена роли его не возвращает
 func TestMemberSeenDOSKA272(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -43,17 +43,16 @@ func TestMemberSeenDOSKA272(t *testing.T) {
 			if got := now(); got != "" {
 				t.Fatalf("убранный участник вернулся: %s", got)
 			}
-			put("", "developer", 200) // уже убран — делать нечего
+			put("", "developer", 200)
 
-			put("viewer", nil, 200) // без if_seen — как прежде
+			put("viewer", nil, 200)
 			refused(t, put("administrator", "", 409), who.label, "already", "Viewer")
 			refused(t, put("administrator", "developer", 409), who.label, "Developer", "Viewer")
 			if got := now(); got != "viewer" {
 				t.Fatalf("чужая роль затёрта: %s", got)
 			}
-			put("viewer", "developer", 200) // другой уже поставил то же самое
+			put("viewer", "developer", 200)
 
-			// Снятие и смена роли разом: в каком бы порядке ни прошли, участника нет.
 			var wg sync.WaitGroup
 			wg.Add(2)
 			go func() {
@@ -72,7 +71,6 @@ func TestMemberSeenDOSKA272(t *testing.T) {
 	}
 }
 
-// Проекту и доске назначили схему строже: выбор со старой страницы её не снимает.
 func TestSchemeChoiceSeenDOSKA272(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -119,7 +117,7 @@ func TestSchemeChoiceSeenDOSKA272(t *testing.T) {
 		if len(r.Changes) != 1 || def() != strict {
 			t.Fatalf("схема по умолчанию %d, отказ %v", def(), r.Changes)
 		}
-		patch(strict, first, 200) // уже она
+		patch(strict, first, 200)
 		patch(docs, strict, 200)
 		admin.want(t, "PATCH", fmt.Sprintf("/api/v1/permission-schemes/%d", first), map[string]any{"is_default": true}, 200)
 		if def() != first {
@@ -128,7 +126,6 @@ func TestSchemeChoiceSeenDOSKA272(t *testing.T) {
 	})
 }
 
-// if_seen без прежнего значения изменяемого поля — ошибка запроса, а не запись без сверки.
 func TestSeenIncompleteDOSKA272(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -166,7 +163,6 @@ func TestSeenIncompleteDOSKA272(t *testing.T) {
 	}
 }
 
-// Отказ называет не больше десяти имён, неизвестных — номерами.
 func TestGroupSeenManyNamesDOSKA272(t *testing.T) {
 	srv, _ := usersServer(t)
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

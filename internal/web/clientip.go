@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// ParseProxies — TRUSTED_PROXIES: адреса и сети (CIDR) через запятую.
+// адреса и сети (CIDR) через запятую
 func ParseProxies(v string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
 	for _, s := range strings.Split(v, ",") {
@@ -48,8 +48,7 @@ func (c Config) trustedProxy(a netip.Addr) bool {
 	return false
 }
 
-// limitKey — под каким ключом считать адрес: IPv6 — вся сеть /64 (один узел владеет ею целиком),
-// IPv4, в том числе записанный как IPv6, — сам адрес.
+// IPv6 — вся сеть /64 (один узел владеет ею целиком); IPv4, записанный как IPv6, — сам адрес
 func limitKey(ip string) string {
 	a, err := netip.ParseAddr(ip)
 	if err != nil {
@@ -62,11 +61,9 @@ func limitKey(ip string) string {
 	return p.String()
 }
 
-// untrustedForwardedEvery — как часто напоминать о X-Forwarded-For от недоверенного соседа.
 const untrustedForwardedEvery = time.Hour
 
-// noteForwarded пишет в лог, что X-Forwarded-For пришёл не от доверенного прокси: иначе все клиенты молча
-// делят один адрес.
+// иначе все клиенты молча делят один адрес
 func (c Config) noteForwarded(r *http.Request) {
 	if c.forwardedNoted == nil || r.Header.Get("X-Forwarded-For") == "" {
 		return
@@ -83,8 +80,7 @@ func (c Config) noteForwarded(r *http.Request) {
 	log.Printf("X-Forwarded-For от %s не читается: адреса нет в TRUSTED_PROXIES (docs/setup.ru.md, «За TLS-прокси»)", peer)
 }
 
-// clientIP — адрес соединения. X-Forwarded-For читается только от доверенного прокси: берётся самый правый
-// адрес, который сам не доверенный, — всё левее мог написать клиент.
+// X-Forwarded-For читается только от доверенного прокси: самый правый недоверенный адрес — всё левее мог написать клиент.
 func (c Config) clientIP(r *http.Request) string {
 	peer, ok := parseHop(r.RemoteAddr)
 	if !ok {

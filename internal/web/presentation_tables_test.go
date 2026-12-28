@@ -13,8 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// таблицы представления — категории и иконки типов — живут в одном месте.
-
 func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
 	srv := newTestServer(t)
 	var meta struct {
@@ -37,7 +35,7 @@ func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
 	}
 }
 
-// Прежний вид иконки — снимок вывода старого шаблона (цепочка eq): форма SVG не должна измениться.
+// снимок вывода старого шаблона: форма SVG не должна измениться
 func TestTypeIconSnapshotDOSKA141(t *testing.T) {
 	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs((*app)(nil).rightFuncs(context.Background())).Funcs(langFuncs("en", i18n.FallbackNames("en"))).ParseFS(webFS, "web/layout.html")
 	if err != nil {

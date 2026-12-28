@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// Экран планирования группируется по эпикам в обеих панелях, а перетаскивание и
-// сворачивание работают внутри групп; без group= разметка прежняя.
 func TestBrowserPlanGroupByEpicDOSKA249(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
@@ -37,20 +35,17 @@ func TestBrowserPlanGroupByEpicDOSKA249(t *testing.T) {
 			u.Errorf("форма проекта теряет group")
 		}
 
-		// Перетаскивание из группы бэклога в спринт: «в первом Б» встаёт в группу первого эпика.
 		row := func(id int64) string { return fmt.Sprintf(`li.sp-row[data-id="%d"]`, id) }
 		if r := u.planDrag(bl+row(kids[1].ID), sr, 0.5); !r.Accepted {
 			u.Fatalf("сброс на спринт не принят")
 		}
 		u.wait("в спринте две строки первого эпика", fmt.Sprintf(`document.querySelectorAll('%ssection.grp[data-group="s:e%d"] li.sp-row').length === 2`, sr, e1.ID))
 
-		// Ранжирование: строка бэклога из одной группы на строку другой.
 		if r := u.planDrag(bl+row(kids[3].ID), bl+row(e1.ID), 0.1); !r.Accepted {
 			u.Fatalf("ранжирование в группах не принято")
 		}
 		u.waitToast("", false)
 
-		// Сворачивание помнится после перезагрузки.
 		u.click(bl + `.grp-toggle`)
 		u.open("/sprints/plan?group=epic")
 		if n := u.count(bl + `section.grp.collapsed`); n != 1 {

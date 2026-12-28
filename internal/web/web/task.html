@@ -1,11 +1,9 @@
-{{/* Строка связи: вид, задача, статус и «×». */}}
 {{define "link-row"}}<li class="rel">
   <span class="kind">{{.Kind}}</span>{{template "tid" .R}}<span class="t">{{.R.Title}}</span>
   {{if .R.Points}}<span class="sp">{{pts .R.Points}} SP</span>{{end}}{{template "status-pill" .R}}
   {{if not .RO}}<button type="button" class="x" data-unlink="{{.Type}}" data-to="{{.R.ID}}" title="{{tr "iss.link_remove"}}" aria-label="{{tr "iss.link_remove_aria" .R.Handle}}">×</button>{{end}}
 </li>{{end}}
 
-{{/* Пункт выбора: значение и отметка текущего. */}}
 {{define "opt-mark"}}{{if .}} aria-selected="true"{{end}}{{end}}
 
 {{define "main"}}
@@ -41,7 +39,7 @@
     {{else if not $ro}}<section class="yt-block yt-refs-wrap" hidden data-refs-empty><h3>{{tr "iss.references"}}</h3><div class="yt-refs md" data-inline="refs" tabindex="0"></div></section>
     <button type="button" class="link small yt-add-refs" data-add-refs>{{tr "iss.add_refs"}}</button>{{end}}
     <section class="yt-checklists">{{template "checklists" .}}</section>
-    {{/* Исходный текст для правки на месте: markdown как есть, экранирован шаблоном. */}}
+    {{/* markdown как есть, экранирован шаблоном */}}
     {{if not $ro}}<template data-raw="title">{{$t.Title}}</template><template data-raw="description">{{$t.Description}}</template><template data-raw="refs">{{$t.Refs}}</template>{{end}}
 
     {{with $t.Relations}}
@@ -97,8 +95,7 @@
       </div>{{end}}
     </section>
 
-    {{/* Лента активности: вкладки и порядок — атрибуты секции,
-         их ставит issue.js из localStorage; без скрипта видно всё по порядку. */}}
+    {{/* ставит issue.js из localStorage; без скрипта видно всё по порядку */}}
     {{$act := .Activity}}
     <section class="log yt-activity" data-activity data-show="all" data-order="oldest" aria-label="{{tr "iss.activity"}}">
       <div class="yt-acthead">
@@ -161,8 +158,7 @@
 </article>
 {{end}}
 
-{{/* Чеклисты DoR/DoD: блок есть, только если список включён в проекте; пункты у каждой задачи свои.
-     Раскрыт тот, что соответствует стадии: Ready — пока задача в Backlog/To Do, Done — дальше. */}}
+{{/* Раскрыт тот, что по стадии: Ready — Backlog/To Do, Done — дальше. */}}
 {{define "checklists"}}{{$t := .T}}{{$ready := or (eq $t.Category "backlog") (and (eq $t.Category "active") $t.Queue)}}
 {{template "checklist" (dict "T" $t "Key" "cf_dor" "Title" (tr "cl.dor") "Open" $ready "RO" (or $t.ProjectArchived $t.ReadOnly))}}
 {{template "checklist" (dict "T" $t "Key" "cf_dod" "Title" (tr "cl.dod") "Open" (not $ready) "RO" (or $t.ProjectArchived $t.ReadOnly))}}
@@ -191,9 +187,7 @@
 
 {{define "dialogs"}}{{if .IsAdmin}}{{template "dlg-project" .}}{{end}}{{end}}
 
-{{/* Панель полей: каждое поле правится на месте обычным PATCH (issue.js).
-     Пункты выбора лежат в <template> строки: сервер отрисовал их и экранировал,
-     скрипт только показывает. data-field — имя поля в PATCH. */}}
+{{/* data-field — имя поля в PATCH; пункты выбора отрисовал и экранировал сервер */}}
 {{define "fields"}}{{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}
 {{$ed := not $ro}}{{$tr := and (not $t.ProjectArchived) (can "transition" $t.Project)}}{{$com := can "comment" $t.Project}}{{$del := can "delete" $t.Project}}
 <div class="fr" data-field="project" data-kind="list" data-search{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>

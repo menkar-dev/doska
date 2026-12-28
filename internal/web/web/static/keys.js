@@ -1,15 +1,10 @@
-// Горячие клавиши. В полях ввода не срабатывают; ? — подсказка.
 (() => {
-  // Названия и описания — ключи каталога (js.go.*, js.help.*), см. i18n.js.
+  // ключи js.go.*, js.help.*
   const GO = {
     d: "/dashboard", b: "/", l: "/backlog", s: "/sprints", r: "/releases", f: "/search", o: "/reports",
     m: "/roadmap", a: "/activity", t: "/status", n: "/sprints/plan", i: "/inbox", p: "/settings",
   };
-  // Справка собрана по коду, а не по спеке §4.5: каждая строка — клавиша, которую реально слушает
-  // один из файлов. Расхождения со спекой: планирование — `g n`; `a`/`Shift+A` только в планировании;
-  // диапазон Shift+x — в списках и планировании; Esc снимает выбор на доске, в планировании и в списке.
-  // В «клавишах» " / " — запятая между равноправными клавишами, " | " — слово «или» (js.keys.or).
-  // Раздел — [ключ заголовка js.keys.sec.*, [[клавиши, ключ js.help.*], ...]].
+  // Справка по коду, а не по спеке §4.5: расхождения — планирование `g n`, a/Shift+A только там, Shift+x в списках и планировании. " / " — равноправные клавиши, " | " — «или».
   const HELP = [
     ["general", [
       ["?", "help"], ["/", "search"], ["Esc", "close"],
@@ -30,7 +25,7 @@
       ["Enter", "jql_enter"], ["Esc", "jql_esc"],
     ]],
   ];
-  // Без права писать клавиши правки не работают, и в справке их нет; раздел настроек — только у кого он есть.
+  // без права писать клавиши правки и их справка скрыты
   const RO = document.body.classList.contains("ro");
   const WRITES = new Set(["cmd_open", "cmd_last", "undo", "new", "edit", "comment", "watch", "sprint", "sprint_pick",
     "select", "select_range", "plan_add", "plan_remove", "assign_me"]);
@@ -38,9 +33,7 @@
   let pendingG = 0;
   let cur = -1;
 
-  // keyOf — клавиша по физическому месту (e.code): на русской раскладке «о»
-  // — это та же клавиша, что «j», и сочетания работают без переключения.
-  // Синтетические события без code — по e.key.
+  // по e.code: на русской раскладке «о» — та же клавиша, что «j»
   function keyOf(e) {
     const m = /^Key([A-Z])$/.exec(e.code || "");
     if (m) return m[1].toLowerCase();
@@ -49,14 +42,13 @@
   }
 
   const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-  // Проект из адреса сохраняется при переходе: g r на странице проекта — его релизы.
   const withProject = (path) => {
     const p = new URLSearchParams(location.search).get("project");
     return p && /^\/(sprints|releases|reports|roadmap|activity|status)$/.test(path) ? path + "?project=" + encodeURIComponent(p) : path;
   };
 
   function items() {
-    // На доске курсор ходит по карточкам, а не по ключам панели бэклога и дорожек.
+    // не по ключам панели бэклога и дорожек
     const sel = document.querySelector("#main .board") ? "#main .board .card a.tid" : "#main a.tid";
     return [...document.querySelectorAll(sel)].filter((a) => a.offsetParent !== null);
   }
@@ -125,8 +117,7 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-    // AltGr: на части раскладок (и ОС) он приходит без ctrlKey/altKey, только как AltGraph, и набирает символ
-    // — клавишей страницы это не считаем (то же в command.js).
+    // AltGr бывает без ctrlKey/altKey, только AltGraph
     if (e.getModifierState && e.getModifierState("AltGraph")) return;
     if (e.key === "Escape") {
       help(false);
@@ -136,8 +127,7 @@
       return;
     }
     if (typing(e.target)) return;
-    // На ссылке, кнопке или раскрывашке Enter и пробел — их собственные:
-    // не перехватываем ничего, пока фокус на них.
+    // на ссылке, кнопке и раскрывашке Enter и пробел — их собственные
     if (e.target.closest && e.target.closest("a, button, summary")) return;
     const key = keyOf(e);
     if (pendingG && Date.now() - pendingG < 1500) {
@@ -167,7 +157,7 @@
         const b = document.querySelector("#main [data-new=issue]:not([data-parent])");
         if (RO) return;
         if (b) { e.preventDefault(); b.click(); return; }
-        // Страница задачи: «Add subtask» / «Add to epic» с уже заданным родителем; у подзадачи — ещё одна в том же родителе.
+        // у подзадачи — ещё одна в том же родителе
         const a = document.querySelector("#main article.yt-issue");
         if (!a) return;
         const add = a.querySelector(".yt-add-btn[data-new=issue]");
@@ -191,8 +181,6 @@
         return;
       }
       case "s": {
-        // s — «→ Sprint N» выбранной строки, Shift+S — выбор спринта; на странице задачи —
-        // её собственные кнопки.
         const row = cur >= 0 ? document.querySelector(".kb-cur") : document.querySelector("#main .card-head.big, #main .yt-ihead");
         if (!row || RO) return;
         e.preventDefault();
@@ -200,8 +188,7 @@
         return;
       }
       case "x": {
-        // Список задач: отметить строку под курсором, Shift — диапазон от прошлой. На доске
-        // и в планировании у x свои обработчики (board.js, plan.js).
+        // на доске и в планировании у x свои обработчики
         const box = cur >= 0 ? document.querySelector("#main .yt-tbl tr.kb-cur input.pick:not(:disabled)") : null;
         if (box) { e.preventDefault(); box.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: e.shiftKey })); }
         return;

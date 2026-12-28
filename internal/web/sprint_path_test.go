@@ -17,7 +17,6 @@ func keyOf(t *testing.T, w *store.HistWorld, id int64) string {
 	return x.Key
 }
 
-// Спринты задачи на карточке, в REST и MCP; списки и представления по ролям от них не растут.
 func TestSprintPathOnIssue(t *testing.T) {
 	w := store.HistSetup(t)
 	srv := histServer(t, w)
@@ -36,7 +35,7 @@ func TestSprintPathOnIssue(t *testing.T) {
 			}
 		}
 	}
-	// Сделанная не покидала свой спринт: хватает поля «Спринт».
+	// сделанная не покидала свой спринт: хватает поля «Спринт»
 	if body, _ := histGet(t, srv, "/browse/"+keyOf(t, w, w.A), "en", 200); strings.Contains(body, `data-field="sprints"`) {
 		t.Error("лишний блок у задачи одного спринта")
 	}

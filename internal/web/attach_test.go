@@ -22,7 +22,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// pngBytes — заголовок PNG: DetectContentType узнаёт его по сигнатуре.
 var pngBytes = append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 40)...)
 
 func filesStore(t *testing.T, max int64) (*store.Store, *httptest.Server) {
@@ -85,7 +84,6 @@ func TestAttachmentsOverREST(t *testing.T) {
 	if html.Name != "x.html" || html.Image {
 		t.Fatalf("html: %+v", html)
 	}
-	// Тот же PNG ещё раз — строка новая, файл один.
 	upload(t, srv, id, "again.png", pngBytes, "владелец", 201)
 	if n := filesIn(t, s.Files.Dir); n != 2 {
 		t.Fatalf("файлов в каталоге: %d, ждали 2 (дубль хранится один раз)", n)
@@ -99,7 +97,6 @@ func TestAttachmentsOverREST(t *testing.T) {
 		t.Fatalf("после отказов в каталоге %d файлов", n)
 	}
 
-	// Отдача: картинка inline, HTML — только скачать, всё в песочнице.
 	resp, err := http.Get(srv.URL + png.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -135,13 +132,11 @@ func TestAttachmentsOverREST(t *testing.T) {
 		t.Fatal("нет события о вложении")
 	}
 
-	// Удаление владельцем (интерфейс) — любое.
 	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=владелец", html.ID), nil, 200)
 	if !store.LogHas(t, s, id, "Attachment removed: «x.html»") {
 		t.Fatal("нет события об удалении")
 	}
 
-	// Архив — только чтение.
 	store.Must(t, store.ErrOnly(s.ArchiveProject(context.Background(), "infra", true, "test")))
 	upload(t, srv, id, "late.txt", []byte("x"), "владелец", 400)
 	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=владелец", png.ID), nil, 400)
@@ -163,7 +158,6 @@ func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 		t.Fatalf("владельца по токену: %v", err)
 	}
 	store.Must(t, s.DeleteAttachment(ctx, mine.ID, "claude-a", false))
-	// Файл удалённого живёт срок копий; потом уходит.
 	if n, _ := s.GCFiles(context.Background(), 0); n != 0 || filesIn(t, s.Files.Dir) != 2 {
 		t.Fatalf("файл удалённого убран раньше срока: %d", n)
 	}
@@ -171,7 +165,7 @@ func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 	if n, _ := s.GCFiles(context.Background(), 0); n != 1 || filesIn(t, s.Files.Dir) != 1 {
 		t.Fatalf("после срока: убрано %d, осталось %d", n, filesIn(t, s.Files.Dir))
 	}
-	// Сирота упавшей загрузки (строки не было) — после grace.
+	// сирота упавшей загрузки — после grace
 	os.WriteFile(filepath.Join(s.Files.Dir, strings.Repeat("ab", 32)), []byte("z"), 0o600)
 	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 0 {
 		t.Fatal("свежая сирота убрана")
@@ -179,7 +173,6 @@ func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 	if n, _ := s.GCFiles(context.Background(), 0); n != 1 {
 		t.Fatal("сирота не убрана")
 	}
-	// Без каталога — понятный отказ.
 	s.Files = nil
 	if _, err := s.Attach(ctx, id, "b.txt", "claude-a", strings.NewReader("b")); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "ATTACH_DIR") {
 		t.Fatalf("без каталога: %v", err)
@@ -204,7 +197,6 @@ func TestAttachmentsByBearerOverHTTP(t *testing.T) {
 	if resp, _ := do(t, "DELETE", fmt.Sprintf("%s/api/attachments/%d?author=claude-a", srv.URL, own.ID), "", tok); resp.StatusCode != 403 {
 		t.Fatalf("удаление вложения владельца по токену: %d", resp.StatusCode)
 	}
-	// Вход по cookie с чужого сайта — отказ (проверка источника).
 	ck := login(t, srv)
 	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=владелец", srv.URL, id), "x", withCk(ck), fname,
 		header("Origin", "http://evil.example"), header("Sec-Fetch-Site", "cross-site")); resp.StatusCode != 403 {

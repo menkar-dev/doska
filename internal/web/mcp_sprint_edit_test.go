@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// update_sprint и delete_sprint в MCP — те же правила, что у REST/UI.
 func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -40,11 +39,9 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 	if bad || !strings.Contains(txt, `"name": "Альфа 2"`) || !strings.Contains(txt, `"goal": "цель"`) || !strings.Contains(txt, "2026-12-14") {
 		t.Fatalf("update_sprint: %s", txt)
 	}
-	// Дубль имени отклоняется.
 	if txt, bad = tool("update_sprint", map[string]any{"sprint": "Альфа 2", "name": "Бета", "author": "claude-test"}); !bad {
 		t.Fatalf("дубль имени принят: %s", txt)
 	}
-	// author обязателен и не owner.
 	for _, a := range []string{"", "owner", "владелец"} {
 		if txt, bad = tool("update_sprint", map[string]any{"sprint": "Альфа 2", "goal": "x", "author": a}); !bad {
 			t.Errorf("update_sprint с author %q принят: %s", a, txt)
@@ -53,13 +50,12 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 			t.Errorf("delete_sprint с author %q принят: %s", a, txt)
 		}
 	}
-	// state — не параметр: обхода запуска через update_sprint нет.
+	// обхода запуска через update_sprint нет
 	tool("update_sprint", map[string]any{"sprint": "Альфа 2", "state": "active", "author": "claude-test"})
 	if txt, _ = tool("get_sprint", map[string]any{"sprint": "Альфа 2"}); !strings.Contains(txt, `"state": "planned"`) {
 		t.Fatalf("update_sprint запустил спринт: %s", txt)
 	}
 
-	// Задачи не теряются при удалении.
 	if txt, bad = tool("create_task", map[string]any{"project": "infra", "title": "Задача", "sprint": "Бета", "author": "claude-test"}); bad {
 		t.Fatal(txt)
 	}
@@ -67,14 +63,13 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 	if !bad || !strings.Contains(txt, "confirm=1") {
 		t.Fatalf("удаление без confirm: %v %s", bad, txt)
 	}
-	// Неверный confirm — отказ, ничего не удалено.
 	if txt, bad = tool("delete_sprint", map[string]any{"sprint": "Бета", "confirm": 2, "author": "claude-test"}); !bad {
 		t.Fatalf("неверный confirm принят: %s", txt)
 	}
 	if txt, bad = tool("get_sprint", map[string]any{"sprint": "Бета"}); bad {
 		t.Fatalf("спринт удалён при неверном confirm: %s", txt)
 	}
-	// Слова-ссылки не годятся для удаления, спринт цел.
+	// слова-ссылки не годятся для удаления
 	for _, w := range []string{"next", "Next", "active", "current"} {
 		if txt, bad = tool("delete_sprint", map[string]any{"sprint": w, "confirm": 1, "author": "claude-test"}); !bad {
 			t.Fatalf("delete_sprint принял слово %q: %s", w, txt)
@@ -87,7 +82,6 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 		!strings.Contains(txt, `"name": "Бета"`) || !strings.Contains(txt, `"tasks_to_backlog": 1`) {
 		t.Fatalf("delete_sprint: %s", txt)
 	}
-	// Журнал: событие на задаче и запись audit — от author.
 	if txt, _ = tool("get_task", map[string]any{"id": "1", "verbose": true}); !strings.Contains(txt, "sprint deleted") || !strings.Contains(txt, `"author": "claude-test"`) {
 		t.Fatalf("нет события в журнале задачи: %s", txt)
 	}
@@ -103,7 +97,6 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 		t.Fatalf("спринт остался: %s", txt)
 	}
 
-	// Активный и закрытый — отказ.
 	if txt, bad = tool("start_sprint", map[string]any{"sprint": "Альфа 2", "author": "claude-test"}); bad {
 		t.Fatal(txt)
 	}

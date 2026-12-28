@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// say() гасит тост через 2500 мс: ожидание, начатое позже, не должно его терять.
+// say() гасит тост через 2500 мс
 func TestToastSeenAfterExpiryDOSKA251(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -28,7 +28,6 @@ func TestToastSeenAfterExpiryDOSKA251(t *testing.T) {
 		save("Имя два")
 		time.Sleep(3 * time.Second)
 		u.waitToast("Summary saved", false)
-		// Запись засчитана ожиданием: прежний тост второй раз не подходит.
 		_, recs, _ := u.toastLog()
 		if len(recs) != 2 || u.toastIdx != 2 {
 			t.Fatalf("журнал тостов: %+v, съедено %d", recs, u.toastIdx)
@@ -36,7 +35,7 @@ func TestToastSeenAfterExpiryDOSKA251(t *testing.T) {
 	})
 }
 
-// Потерянный щелчок (первый не доходит до страницы) повторяется; лишнего третьего нет.
+// первый щелчок не доходит
 func TestClickUntilRetriesLostClickDOSKA251(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
@@ -51,7 +50,6 @@ func TestClickUntilRetriesLostClickDOSKA251(t *testing.T) {
 	})
 }
 
-// Диалог открылся в пределах паузы — второго щелчка нет.
 func TestClickUntilSingleClickWhenOpensDOSKA251(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()

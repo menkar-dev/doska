@@ -13,10 +13,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Ошибка в браузере — всегда обычная страница с тем же кодом: внутри раскладки с меню, а где данных
-// для неё брать нельзя (до входа, отказ самой раскладки) — простая, без единого обращения к базе.
+// Внутри раскладки с меню, а где данных для неё брать нельзя — простая страница без обращения к базе.
 
-// browserPath — адрес, который открывает браузер: REST, MCP и проверка живости отвечают по-своему.
+// REST, MCP и проверка живости отвечают по-своему
 func browserPath(p string) bool {
 	return p != "/api" && !strings.HasPrefix(p, "/api/") && p != "/mcp" && p != "/healthz"
 }
@@ -37,7 +36,7 @@ func errorText(lang string, code int) string {
 	return i18n.Tr(lang, key)
 }
 
-// backURL — откуда пришли, если это наш же адрес и не тот, что не открылся.
+// только наш адрес и не тот, что не открылся
 func backURL(r *http.Request) string {
 	u, err := url.Parse(r.Referer())
 	if err != nil || u.Host != r.Host || u.RequestURI() == r.URL.RequestURI() {
@@ -77,7 +76,7 @@ type errorView struct {
 	Heading, Message, Back string
 }
 
-// errorPage — страница ошибки в раскладке; не собралась (в том числе паникой) — простая.
+// не собралась (в том числе паникой) — простая
 func (a *app) errorPage(w http.ResponseWriter, r *http.Request, code int, message string) {
 	body := func() (out []byte) {
 		if authOf(r) == viaNone { // без входа меню показало бы чужие данные
@@ -105,7 +104,7 @@ func (a *app) errorPage(w http.ResponseWriter, r *http.Request, code int, messag
 	writeHTML(w, code, body)
 }
 
-// browserWriter перехватывает текстовые отказы (uiErr, 404 и 405 маршрутизатора, статика) и отдаёт страницу.
+// uiErr, 404 и 405 маршрутизатора, статика
 type browserWriter struct {
 	http.ResponseWriter
 	a     *app
@@ -141,7 +140,7 @@ func (w *browserWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// browserErrors стоит вплотную к маршрутам: к этому месту вход и язык уже разобраны.
+// вплотную к маршрутам: вход и язык уже разобраны
 func (a *app) browserErrors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !browserPath(r.URL.Path) {

@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Нативных окон браузера в скриптах нет — всё через общие диалоги.
 func TestNoNativeDialogsInScriptsDOSKA172(t *testing.T) {
 	re := regexp.MustCompile(`(^|[^\w.])(window\.)?(prompt|confirm|alert)\(`)
 	files, _ := webFS.ReadDir("web/static")
@@ -25,7 +24,6 @@ func TestNoNativeDialogsInScriptsDOSKA172(t *testing.T) {
 	}
 }
 
-// Одна форма задачи — один набор ключей ic.*: прежние brd.*/bl.*/iss.* создания убраны из каталога.
 func TestIssueCreateKeysUnifiedDOSKA172(t *testing.T) {
 	old := []string{"brd.new", "brd.new_hint", "brd.title_ph", "brd.create", "brd.labels_ph", "bl.new", "bl.title", "bl.to_end", "bl.labels", "iss.create", "iss.summary", "iss.labels_ph", "iss.estimation"}
 	for _, lang := range []string{"en", "ru"} {

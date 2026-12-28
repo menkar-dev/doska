@@ -8,8 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// cookieAdmin — управление пользователями только администратору в интерфейсе: общий токен
-// агентов им не пользуется (иначе он сбросил бы пароль человека и вошёл им).
+// общий токен агентов им не пользуется: иначе сбросил бы пароль человека и вошёл им
 func cookieAdmin(r *http.Request) error {
 	if authOf(r) == viaBearer {
 		return i18n.Forbidden("err.users.admin_only_ui")
@@ -17,8 +16,6 @@ func cookieAdmin(r *http.Request) error {
 	return service.RequireAdmin(r.Context())
 }
 
-// REST пользователей и участников проектов. Всё, кроме смены своего пароля,
-// — администратору; ни пароль, ни хэш в ответы не попадают (User хэша не содержит).
 func (a *app) routesUsers(mux *router) {
 	mux.api("GET /users", a.apiUsers)
 	mux.api("POST /users", a.apiUserCreate)
@@ -79,7 +76,7 @@ func (a *app) apiIdentities(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, out, err)
 }
 
-// POST /api/users/{id}/identities {"provider","subject"} — первая привязка внешнего входа.
+// первая привязка внешнего входа
 func (a *app) apiIdentityBind(w http.ResponseWriter, r *http.Request) {
 	id, err := identityTarget(r)
 	if err != nil {
@@ -97,7 +94,6 @@ func (a *app) apiIdentityBind(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, okReply, a.svc.Users().BindIdentity(r.Context(), id, in.Provider, in.Subject))
 }
 
-// DELETE /api/users/{id}/identities?provider=&subject=
 func (a *app) apiIdentityUnbind(w http.ResponseWriter, r *http.Request) {
 	id, err := identityTarget(r)
 	if err != nil {
@@ -108,7 +104,6 @@ func (a *app) apiIdentityUnbind(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, okReply, a.svc.Users().UnbindIdentity(r.Context(), id, q.Get("provider"), q.Get("subject")))
 }
 
-// POST /api/users {"username","name","password","role"} — человек; {"kind":"agent","name"} — сервисная учётка агента.
 func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
 		writeErr(w, r, err)
@@ -197,7 +192,7 @@ func (a *app) apiMembers(w http.ResponseWriter, r *http.Request) {
 		func() ([]*service.MemberDTO, error) { return a.svc.Users().Members(r.Context(), r.PathValue("key")) }, nil)
 }
 
-// PUT /api/projects/{key}/members {"user_id", "role": "editor"|"viewer"|""} — пустая роль снимает доступ.
+// пустая роль снимает доступ
 func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
 		writeErr(w, r, err)
@@ -215,10 +210,10 @@ func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
-// revokeByDefault — смена пароля отзывает личные токены, пока клиент не отказался явно.
+// смена пароля отзывает личные токены, пока клиент не отказался явно
 func revokeByDefault(v *bool) bool { return v == nil || *v }
 
-// POST /api/account/password {"current","password","revoke_tokens"} — свой пароль; входы пользователя отзываются.
+// входы пользователя отзываются
 func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	p := service.PrincipalOf(r.Context())
 	if p == nil {
@@ -250,8 +245,7 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
-// tokenOwner — номер пользователя из пути; токенами распоряжаются только из интерфейса: токен не выпускает
-// и не отзывает токены (утёкший не продлил бы себя).
+// только из интерфейса: утёкший токен не продлил бы себя
 func tokenOwner(r *http.Request) (int64, error) {
 	if authOf(r) == viaBearer {
 		return 0, i18n.Forbidden("err.tokens.ui_only")
@@ -273,7 +267,7 @@ func (a *app) apiTokens(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"items": ts}, err)
 }
 
-// POST /api/users/{id}/tokens {"name", "expires_at"} — ответ несёт токен целиком, один раз.
+// ответ несёт токен целиком, один раз
 func (a *app) apiTokenIssue(w http.ResponseWriter, r *http.Request) {
 	id, err := tokenOwner(r)
 	if err != nil {
@@ -307,7 +301,6 @@ func (a *app) apiTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, a.svc.Tokens().Revoke(r.Context(), id, tid))
 }
 
-// GET /api/admin/legacy-usage — кто ещё ходит с общим токеном: по автору, с последним запросом.
 func (a *app) apiLegacyUsage(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
 		writeErr(w, r, err)

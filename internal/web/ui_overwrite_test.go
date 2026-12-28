@@ -12,8 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Открытая правка сохраняется относительно значения, которое человек видел: чужую правку того же поля она не
-// затирает молча, чужая правка другого поля и свои записи ей не мешают.
 func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 	const title, desc = `[data-inline-input=title]`, `textarea[data-inline-input=description]`
 	start := func(u *U) int64 {
@@ -59,7 +57,7 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 		}
 		return js + ")((document.querySelector(" + jsq(form+" > .conflict") + ") || {}).textContent)"
 	}
-	// slowPatch придерживает ответы PATCH, пока тест не вызовет __go(): запись уже на сервере, страница о ней не знает.
+	// запись уже на сервере, страница о ней не знает
 	slowPatch := func(u *U) {
 		u.js(`(() => { const f = window.fetch.bind(window); let go; const gate = new Promise((ok) => { go = ok; }); window.__sent = 0;
   window.__go = () => { window.fetch = f; go(); };
@@ -111,7 +109,6 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			}
 		})
 	})
-	// Другое поле и свои записи всех видов отказа не дают.
 	t.Run("без ложного отказа", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			tk := start(u)
@@ -173,7 +170,7 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			if got := item(u, tk); got != "Чужой пункт" {
 				u.Fatalf("чужой пункт затёрт: %q", got)
 			}
-			// Уход из поля — не согласие перезаписать, а своя запись набранное не стирает.
+			// уход из поля — не согласие перезаписать
 			comment(u)
 			u.wait("набранное пережило перечитывание", value(in, "Мой пункт"))
 			if got := item(u, tk); got != "Чужой пункт" {
@@ -181,7 +178,6 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			}
 			enter(u, in)
 			u.wait("записано осознанно", `!document.querySelector(".cl-edit-in") && document.querySelector("li[data-cl-id=i1] .cl-text").textContent === "Мой пункт"`)
-			// Чужая правка соседнего пункта и поля не мешает.
 			open("Мой второй")
 			u.patch(tk, clEdit("i2", "Чужой сосед"))
 			u.patch(tk, other(map[string]any{"priority": "P0"}))
@@ -199,7 +195,7 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			enter(u, in)
 			u.waitToast("Not saved", true)
 			u.wait("сказано, что пункт удалён", note("li[data-cl-id=i1]", "removed", "new item"))
-			comment(u) // перечитывание: пункта на сервере нет, набранное остаётся
+			comment(u) // пункта на сервере нет, набранное остаётся
 			u.wait("набранное на месте", value(in, "Мой пункт")+" && "+note("li[data-cl-id=i1]", "removed"))
 			enter(u, in)
 			u.wait("добавлен новым пунктом", `!document.querySelector(".cl-edit-in") && document.querySelector(".cl-text")?.textContent === "Мой пункт"`)
@@ -275,7 +271,6 @@ func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
 			if got := u.getSprint(sp.ID); got.Name != "Мой спринт" || got.EndDate != "2027-02-20" {
 				u.Fatalf("после перезаписи: %q, конец %q", got.Name, got.EndDate)
 			}
-			// «Отмена» после отказа отбрасывает набранное: повторное открытие показывает чужое.
 			long := "<b>" + strings.Repeat("я", 50) + "</b>"
 			pen := `button[data-sprint-edit-open="` + id(sp.ID) + `"]`
 			u.wait("форма закрыта", `!document.querySelector("details.rel-edit[open]") && document.querySelector(`+jsq(name)+`).value === "Мой спринт"`)

@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// filterJQL — запрос JQL, равный фильтру страницы (доска, бэклог): параметры адреса целиком,
-// чтобы «Save filter…» сохраняло то, что видит человек, а не одно поле.
+// чтобы «Save filter…» сохраняло то, что видит человек
 func filterJQL(q url.Values) string {
 	var parts []string
 	quote := func(v string) string {
