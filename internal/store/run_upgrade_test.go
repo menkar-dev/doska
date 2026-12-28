@@ -52,3 +52,32 @@ func TestUpgradeToLaunch(t *testing.T) {
 		}
 	}
 }
+
+func TestUpgradeResetsOldLaunch(t *testing.T) {
+	for _, used := range []bool{true, false} {
+		t.Run(fmt.Sprintf("used=%v", used), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "board.db")
+			s, err := OpenStore(path, time.Hour)
+			Must(t, err)
+			var task int64
+			if used {
+				task = seedOldLaunch(t, s)
+			} else {
+				settle(t, s, false)
+			}
+			MustExec(t, s.DB, `PRAGMA user_version = 42`)
+			Must(t, s.Close())
+
+			for start := range 2 {
+				s, err = OpenStore(path, time.Hour)
+				Must(t, err)
+				if used && start == 0 {
+					checkLaunchReset(t, s, task)
+				} else {
+					settle(t, s, false)
+				}
+				Must(t, s.Close())
+			}
+		})
+	}
+}
