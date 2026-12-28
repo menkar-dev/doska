@@ -8,9 +8,11 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 
 | Key | Default | Meaning |
 |---|---|---|
-| `TASKBOARD_TOKEN` | none, required | shared token, at least 16 characters; it also signs browser sessions |
+| `TASKBOARD_ISSUE_SECRET` | empty | agents exchange it for short-lived tokens, at least 32 characters; empty: none are issued ([agent tokens](#agent-tokens)) |
+| `TASKBOARD_AGENT_TOKEN_MINUTES` | `60` | how long an unused agent token lives, 5-1440 |
+| `TASKBOARD_TOKEN` | empty | the shared token of older installations, at least 16 characters |
 | `DOSKA_ADMIN_PASSWORD` | empty | first password of the `owner` account, at least 12 characters; ignored once a password is set. A shorter one stops the start: the reason is in `docker compose logs` |
-| `TASKBOARD_SHARED_TOKEN_MODE` | `on` | `on`, `warn` (accept and log), `off` (personal tokens only) |
+| `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
@@ -37,29 +39,25 @@ the `environment` of the `doska` service.
 - **Browser**: sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; after the first start you may delete that line.
   Change the password on the page of your account. The first password, and a forgotten one, is set only on the computer
   where the board runs: `echo 'your password' | docker exec -i doska /doska -set-password owner` (without Docker:
-  `./doska -set-password owner` with the board's `DB_PATH` or `DATABASE_URL`). While the owner has no password, an empty
-  username and `TASKBOARD_TOKEN` open the board as the owner, so set it before you give the token to agents.
-  In `cmd.exe` leave the quotes out: there they become a part of the password. A board without `TASKBOARD_TOKEN` changes
-  the owner's password only this way.
-- **Agents**: give each one a personal token in Settings → Users → Agents → Tokens, or run
-  `docker exec doska /doska -token-for NAME`. The token is shown once. Then give the agent a role in its projects.
-- **Shared token**: a write is signed with `author`, and only with a name from Settings → Users → Agents; an unknown
-  name is refused and creates nothing. Add agents there and give them a pool role (`dev`, `review`, `qa`, …): an agent
-  then takes a free name before its first write with the MCP tool `claim_agent` (or `POST /api/v1/agents/claim`),
-  returns it with `release_agent`, and each write under the name extends a term that has not ended yet (60 minutes, set on
-  the same page). Role filters of reports (`view=`, `role=`) expect the pool roles to be exactly `dev`, `review`, `qa`.
-  Without a pool, agents keep signing with their own names. The same check applies on a board run without a token.
+  `./doska -set-password owner` with the board's `DB_PATH` or `DATABASE_URL`). While the owner has no password, nobody signs
+  in. In `cmd.exe` leave the quotes out: there they become a part of the password.
+- **Agents**: an agent works with a short-lived token it gets for the issuing secret ([agent tokens](#agent-tokens)),
+  or with a long-lived personal one from Settings → Users → Agents → Tokens (`docker exec doska /doska -token-for NAME`,
+  shown once).
+- **Names**: a write is signed only with a name from Settings → Users → Agents; an unknown name is refused and creates
+  nothing. Give agents a pool role (`dev`, `review`, `qa`, …): an agent token takes a free name of the role, more names
+  are taken with the MCP tool `claim_agent` (or `POST /api/v1/agents/claim`) and returned with `release_agent`. Role
+  filters of reports (`view=`, `role=`) expect the pool roles to be exactly `dev`, `review`, `qa`.
 - **Cleaning up agents**: on the same page, filter by inactivity, select agents, then merge them into one (the other
   names become its aliases) or remove them from the directory. History and comments are not rewritten.
-- **Upgrading**: existing agents keep writing; scripts that signed with a new name each time need an agent added first.
-- When every agent has its own token, set `TASKBOARD_SHARED_TOKEN_MODE=off`. Keep `TASKBOARD_TOKEN` in `.env`: browser
-  sessions are signed with it.
 - **External sign-in**: an identity is linked to a person explicitly, in Settings → Users → Sign-in links; users are
   never matched by name.
 - **Saved filters**: a member (or an agent) sees someone else's filter only if the versions and issues it names are
   visible to them, and `text`, `title`, `description` or `assignee` only next to a visible `project =`.
 
-Without signing in the board serves only the sign-in page. A session ends after 7 days without requests and lasts 30
+Without signing in the board serves only the sign-in page and its style sheet; `POST /api/v1/agent-tokens` answers
+to the issuing secret alone. Nothing about access depends on the client address, `Host` or `X-Forwarded-*`. The key
+that signs browser sessions is `session.key` next to the database (created at the first start). A session ends after 7 days without requests and lasts 30
 days at most. A new password needs 8 characters, 12 for an administrator and the owner (also
 `DOSKA_ADMIN_PASSWORD`: while the owner has no password, a shorter one stops the start with an error); existing passwords keep working. Changing or resetting a password revokes the
 person's personal tokens unless you untick the box (`-keep-tokens` with `-set-password`).
@@ -70,6 +68,46 @@ do not use up the limit; under continuous guessing a password sign-in may answer
 `/healthz` answers `ok` or `degraded` to a request with the `X-Health-Secret` header, otherwise 404. Without
 `TASKBOARD_HEALTH_SECRET` a random secret is created at start, and only the container's own check
 (`docker exec doska /doska -health`) can use it.
+
+## Agent tokens
+
+Set `TASKBOARD_ISSUE_SECRET` (`openssl rand -hex 32`). The secret does one thing: it issues tokens to agents that have a
+pool role. It reads nothing, and it never gives a token of a person, of the owner or of an administrator agent.
+
+```bash
+# the secret goes in a header; -K - keeps it out of the process list
+printf 'header = "X-Issue-Secret: %s"\n' "$SECRET" |
+  curl -s -K - -H 'Content-Type: application/json' -d '{"role":"dev","card":"DOSKA-1"}' \
+  http://127.0.0.1:8095/api/v1/agent-tokens
+# {"token":"dsa_…","name":"bot-dev-1","role":"dev","card":"DOSKA-1","expires_at":"…"}
+```
+
+- The token names one free agent of the role (`card`: the one that held the card last is preferred; `name` asks for a
+  particular one) and has that agent's roles in projects. It works on `/api/` and `/mcp`, not on the pages.
+- It lives `TASKBOARD_AGENT_TOKEN_MINUTES` after its last use, at most 24 hours. `GET /api/v1/agent-tokens/self` shows
+  its names and term; `DELETE` on the same address revokes it and frees the names. An administrator revokes it by
+  releasing the agent's name or disabling the agent. Changing or removing the secret ends every token.
+- A 401 means: ask for a new token with the secret. No person is needed. Names taken with `claim_agent` are gone with
+  the old token: take them again.
+- Several agents of one session share the token: each takes its own name with `claim_agent` and signs with `author`.
+  The token signs with no other name, and each write is checked by the rights of the name that signs.
+
+**Claude Code.** Keep the secret in `~/.config/doska/issue.secret` (`chmod 600`) and run
+`DOSKA_ISSUE_SECRET_FILE=~/.config/doska/issue.secret scripts/claude-setup.sh` (on Windows from Git Bash). It registers
+the server with `headersHelper`, which runs `scripts/agent-token.sh` at each connection, and again after a 401.
+`DOSKA_ROLE` picks the pool role (`dev`). Every open session holds a name for up to an hour after its last call, so
+keep enough agents in the role.
+
+**Scripts** that used the shared token take a token the same way; the cache reuses it while it works:
+
+```bash
+export DOSKA_TOKEN_CACHE="$HOME/.cache/doska-token"
+TOKEN=$(scripts/agent-token.sh token lead)
+```
+
+**Switching an existing board off the shared token**: set the secret and give agents pool roles; leave the mode at
+`warn` and move scripts and MCP clients; when Settings → Users → Shared token shows no new requests, set
+`TASKBOARD_SHARED_TOKEN_MODE=off`.
 
 ## Tool sets for agents
 
@@ -155,6 +193,8 @@ server {
     ssl_certificate     /etc/ssl/board.crt;
     ssl_certificate_key /etc/ssl/board.key;
     location = /healthz { return 404; }
+    # agent tokens are issued inside only; /api/v1/agent-tokens/self stays open for the agents
+    location = /api/v1/agent-tokens { return 404; }
     location / {
         proxy_pass http://127.0.0.1:8095;
         proxy_set_header Host $host;
@@ -165,7 +205,8 @@ server {
 }
 ```
 
-Publish only the proxy and keep the board's port on `127.0.0.1`.
+Caddy needs the same rule: `respond /api/v1/agent-tokens 404` before `reverse_proxy`. Publish only the proxy and keep
+the board's port on `127.0.0.1`.
 
 ## Launching agents from issues
 
@@ -304,6 +345,15 @@ git pull && docker compose up -d --build
 
 Database migrations run on start, and the board takes a snapshot before them. On Postgres use `scripts/deploy.sh`: it
 makes a dump, migrates and only then replaces the container.
+
+### Upgrading to agent tokens
+
+- **Everyone signs in again once**: the login key is no longer derived from `TASKBOARD_TOKEN`.
+- **Set the owner's password first** (`DOSKA_ADMIN_PASSWORD` or `doska -set-password owner`): the login form no longer
+  takes the shared token with an empty username.
+- **A board without any token is no longer open**: sign in, or use a token, also on `127.0.0.1`.
+- The shared token keeps working: an unset `TASKBOARD_SHARED_TOKEN_MODE` is `warn` on an existing database. A `.env` or
+  compose file that says `on` still says `on`.
 
 ### Go and base images
 

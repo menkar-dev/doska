@@ -15,7 +15,7 @@ import (
 
 func login(t *testing.T, srv *httptest.Server) *http.Cookie {
 	t.Helper()
-	resp, _ := do(t, "POST", srv.URL+"/login", "token="+testToken+"&next=%2F",
+	resp, _ := do(t, "POST", srv.URL+"/login", ownerLoginForm+"&next=%2F",
 		header("Content-Type", "application/x-www-form-urlencoded"))
 	for _, c := range resp.Cookies() {
 		if c.Name == authCookie {

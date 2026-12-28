@@ -17,6 +17,11 @@ import (
 
 const testToken = "test-token-0123456789abcdef"
 
+const (
+	testOwnerPassword = "owner-password-1"
+	ownerLoginForm         = "username=owner&password=" + testOwnerPassword
+)
+
 var testSessionKey = []byte("invented-session-signing-key-of-the-tests")
 
 const testHealthSecret = "health-secret-0123456789"
@@ -26,6 +31,9 @@ func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 	t.Helper()
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetPassword(context.Background(), store.OwnerUser, testOwnerPassword); err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewUnstartedServer(nil)
@@ -148,7 +156,13 @@ func TestLoginCookie(t *testing.T) {
 	if resp.StatusCode != 401 || len(resp.Cookies()) != 0 {
 		t.Fatalf("неверный токен: %d, cookies %v", resp.StatusCode, resp.Cookies())
 	}
-	resp, _ = do(t, "POST", srv.URL+"/login", "token="+testToken+"&next=%2F%2Fevil.example", form)
+	// the shared token signs nobody in
+	for _, f := range []string{"token=" + testToken, "password=" + testToken} {
+		if resp, _ = do(t, "POST", srv.URL+"/login", f, form); resp.StatusCode != 401 || len(resp.Cookies()) != 0 {
+			t.Fatalf("shared token at the login form: %d", resp.StatusCode)
+		}
+	}
+	resp, _ = do(t, "POST", srv.URL+"/login", ownerLoginForm+"&next=%2F%2Fevil.example", form)
 	if resp.StatusCode != 303 || resp.Header.Get("Location") != "/" {
 		t.Fatalf("вход: %d → %q (на чужой хост уводить нельзя)", resp.StatusCode, resp.Header.Get("Location"))
 	}

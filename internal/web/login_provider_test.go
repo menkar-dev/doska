@@ -87,7 +87,7 @@ func authCookieOf(resp *http.Response) *http.Cookie {
 }
 
 func TestTwoBrowsersEditsAttributedToEach(t *testing.T) {
-	srv, st := providerServer(t, Config{noAuth: true})
+	srv, st := providerServer(t, Config{})
 	ctx := context.Background()
 	alice := mustLogin(t, srv, "alice", "alice-password-1")
 	erin := mustLogin(t, srv, "erin", "erin-password-1")
@@ -117,7 +117,7 @@ func TestTwoBrowsersEditsAttributedToEach(t *testing.T) {
 func jsonID(id int64) string { b, _ := json.Marshal(id); return string(b) }
 
 func TestLoginRotatesSession(t *testing.T) {
-	srv, _ := providerServer(t, Config{noAuth: true})
+	srv, _ := providerServer(t, Config{})
 	first := mustLogin(t, srv, "alice", "alice-password-1")
 	req, _ := http.NewRequest("POST", srv.URL+"/login", strings.NewReader(url.Values{"username": {"alice"}, "password": {"alice-password-1"}}.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -140,7 +140,7 @@ func TestLoginRotatesSession(t *testing.T) {
 
 // неудачи тратят лимит: дальше 429 на неверный пароль, верный проходит
 func TestLoginUniformErrorAndLimiter(t *testing.T) {
-	srv, _ := providerServer(t, Config{noAuth: true, Limiter: NewLimiter(3, time.Hour)})
+	srv, _ := providerServer(t, Config{Limiter: NewLimiter(3, time.Hour)})
 	post := func(user, pw string) (int, string) {
 		resp, err := noRedirect().PostForm(srv.URL+"/login", url.Values{"username": {user}, "password": {pw}})
 		if err != nil {
@@ -176,7 +176,7 @@ func TestEqualSecretConstantTimeShape(t *testing.T) {
 }
 
 func TestLoginCSRFUnchanged(t *testing.T) {
-	srv, _ := providerServer(t, Config{noAuth: true})
+	srv, _ := providerServer(t, Config{})
 	alice := mustLogin(t, srv, "alice", "alice-password-1")
 	req, _ := http.NewRequest("POST", srv.URL+"/login", strings.NewReader("username=alice&password=alice-password-1"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -215,7 +215,7 @@ func bindIdentity(t *testing.T, srv *httptest.Server, st *store.Store, login, pr
 
 // после явной привязки входит своим subject
 func TestAdminLoginNeedsBinding(t *testing.T) {
-	srv, st := providerServer(t, Config{noAuth: true, Providers: []IdentityProvider{fakeRedirect{}}})
+	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeRedirect{}}})
 	ctx := context.Background()
 	root, err := st.CreateUser(ctx, store.UserInput{Username: "root", Password: "root-password-1", Role: service.RoleAdmin})
 	if err != nil {
@@ -266,7 +266,7 @@ func TestAdminLoginNeedsBinding(t *testing.T) {
 }
 
 func TestFakeProvidersPlugIn(t *testing.T) {
-	srv, st := providerServer(t, Config{noAuth: true, Providers: []IdentityProvider{fakeTicket{}, fakeRedirect{}}})
+	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeTicket{}, fakeRedirect{}}})
 	for _, path := range []string{"/login/fake/callback?sub=alice", "/login/fake/callback?sub=erin"} {
 		resp, _ := noRedirect().Get(srv.URL + path)
 		resp.Body.Close()
@@ -380,7 +380,7 @@ func (fakeLDAP) Authenticate(r *http.Request) (*Identity, error) {
 }
 
 func TestTwoPasswordProviders(t *testing.T) {
-	srv, st := providerServer(t, Config{noAuth: true, Providers: []IdentityProvider{fakeLDAP{}}})
+	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeLDAP{}}})
 	bindIdentity(t, srv, st, "alice", "ldap", "alice")
 	try := func(v url.Values) bool {
 		resp, err := noRedirect().PostForm(srv.URL+"/login", v)

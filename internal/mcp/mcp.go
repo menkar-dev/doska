@@ -525,7 +525,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "claim_agent",
 		Annotations: closedW,
-		Description: "Take a free agent name before your first write with the shared token (not needed with a personal token). " +
+		Description: "Take a free agent name before your first write with the shared token, or for one more agent of your session with a session token (dsa_…); not with a personal token. " +
 			"role is the role you work in (dev, review, qa, …); card is the issue you work on, if any: the name that held it last is preferred, " +
 			"and name asks for a particular one. The answer: name (sign writes with it in author, and use it as assignee), role, card, until. " +
 			"Writing under the name extends the term; if every name of the role is busy the refusal says who holds which card until when.",

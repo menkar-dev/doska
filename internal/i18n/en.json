@@ -2040,7 +2040,7 @@
   "err.mcp.tool_set_conflict": "conflicting tool sets requested (%s): give ?tools= and X-Doska-Tools once, with the same name",
   "err.mcp.unknown_tool_set": "unknown tool set \"%s\"; sets: %s",
   "err.auth.need_token_mcp": "a token is required: header Authorization: Bearer <token> — a session token of an agent (dsa_…, POST /api/v1/agent-tokens with the issuing secret) or a personal one (dsk_…, Settings → Users → Agents → Tokens) (the UI cookie is not valid for /mcp). An expired or revoked token is replaced the same way",
-  "err.auth.shared_off": "the shared TASKBOARD_TOKEN is no longer accepted: use a session token of an agent (dsa_…, POST /api/v1/agent-tokens with the issuing secret) or a personal one (dsk_…, Settings → Users → Agents → Tokens). Send it in the same header, Authorization: Bearer <token>; author is not needed any more",
+  "err.auth.shared_off": "the shared TASKBOARD_TOKEN is no longer accepted: use a session token of an agent (dsa_…, POST /api/v1/agent-tokens with the issuing secret) or a personal one (dsk_…, Settings → Users → Agents → Tokens). Send it in the same header, Authorization: Bearer <token>; author is not needed any more. A long-lived one: doska -token-for <agent name>",
   "err.auth.too_many_logins": "too many failed login attempts — wait",
   "err.auth.issue_secret": "the issuing secret is required: header X-Issue-Secret",
   "err.auth.session_name": "this token does not hold the name %q: take it with claim_agent first, or drop author",

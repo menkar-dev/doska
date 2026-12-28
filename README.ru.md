@@ -16,16 +16,26 @@
 
 ```bash
 git clone https://github.com/menkar-dev/doska.git && cd doska
-echo "TASKBOARD_TOKEN=$(openssl rand -hex 24)" > .env
-echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> .env
+echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" > .env
+echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env
 docker compose up -d --build
 ```
 
-Откройте <http://127.0.0.1:8095> и войдите: имя `owner`, пароль - `DOSKA_ADMIN_PASSWORD` из `.env`; сменить его можно
-в браузере. `TASKBOARD_TOKEN` - для ваших агентов. На новой доске уже есть демо-проект.
+Откройте <http://127.0.0.1:8095> и войдите как `owner` с `DOSKA_ADMIN_PASSWORD` из `.env`; пароль можно сменить в
+браузере. Агенты обменивают `TASKBOARD_ISSUE_SECRET` на свои короткоживущие токены
+([токены агентов](docs/setup.ru.md#токены-агентов)). Новая доска начинается с демо-проекта.
 
-Подключить Claude Code (MCP-сервер и скилл): `scripts/claude-setup.sh`, на Windows - `scripts/claude-setup.ps1`.
-Любой другой MCP-клиент: адрес `http://127.0.0.1:8095/mcp`, заголовок `Authorization: Bearer <токен>`.
+Сначала заведите агента с ролью пула: «Настройки» → «Пользователи», роль `dev`. Затем подключите Claude Code (MCP-сервер
+и скилл):
+
+```bash
+mkdir -p ~/.config/doska && grep ^TASKBOARD_ISSUE_SECRET= .env | cut -d= -f2- > ~/.config/doska/issue.secret
+chmod 600 ~/.config/doska/issue.secret
+DOSKA_ISSUE_SECRET_FILE=~/.config/doska/issue.secret scripts/claude-setup.sh
+```
+
+Скрипты берут токен через `scripts/agent-token.sh`. Любой другой клиент MCP: `http://127.0.0.1:8095/mcp` с заголовком
+`Authorization: Bearer <токен>`.
 С `?tools=dev` (`review`, `qa`, `lead`, …) агент получает только инструменты своей роли: [наборы инструментов](docs/setup.ru.md#наборы-инструментов-для-агентов).
 
 Доска слушает только `127.0.0.1`. Она рассчитана на свою машину или закрытую сеть, в интернет её пока не выставляйте.

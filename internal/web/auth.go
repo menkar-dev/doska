@@ -735,7 +735,7 @@ func safeNext(v string) string {
 }
 
 // номер входа всегда новый (от фиксации сессии)
-func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, byToken bool, next string) {
+func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string) {
 	name, allowed := c.sessionCookieName(r)
 	if !allowed {
 		barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
@@ -750,7 +750,7 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 	}
 	now := time.Now()
 	exp := now.Add(service.SessionTTL)
-	id, err := c.auth.OpenSession(r.Context(), u.ID, byToken, now, now.Add(service.SessionIdle))
+	id, err := c.auth.OpenSession(r.Context(), u.ID, false, now, now.Add(service.SessionIdle))
 	if errors.Is(err, service.ErrBadLogin) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -780,7 +780,7 @@ func (c Config) routesLogin(mux Mux) {
 					}
 					return
 				}
-				c.startSession(w, r, u, false, "/")
+				c.startSession(w, r, u, "/")
 			})
 		}
 	}
@@ -826,7 +826,7 @@ func (c Config) routesLogin(mux Mux) {
 			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
-		c.startSession(w, r, u, false, next)
+		c.startSession(w, r, u, next)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// отзыв на сервере: унесённая cookie больше не пускает

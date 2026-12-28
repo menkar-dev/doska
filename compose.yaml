@@ -1,5 +1,4 @@
-# Доска задач для людей и агентов. Доступ — токен TASKBOARD_TOKEN из .env рядом
-# (в git не попадает); без него compose не стартует. Порт пока опубликован
+# Доска задач для людей и агентов. Секреты — в .env рядом (в git не попадает). Порт пока опубликован
 # только на 127.0.0.1; для локальной сети поменяйте публикацию и ALLOWED_HOSTS.
 #
 # Postgres — профиль `pg`: сервисы postgres и pgbackup поднимаются только при
@@ -25,9 +24,13 @@ services:
       DB_PATH: /data/taskboard.db
       ARCHIVE_DAYS: "7"
       TZ: Asia/Almaty
-      TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:?задайте TASKBOARD_TOKEN в .env рядом с compose.yaml (docs/setup.ru.md)}
+      # The shared token of older installations; a new board does without it.
+      TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:-}
       DOSKA_ADMIN_PASSWORD: ${DOSKA_ADMIN_PASSWORD:-}
-      TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-on}
+      TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-}
+      # Lets agents get short-lived tokens; empty: off (docs/setup.md, "Agent tokens").
+      TASKBOARD_ISSUE_SECRET: ${TASKBOARD_ISSUE_SECRET:-}
+      TASKBOARD_AGENT_TOKEN_MINUTES: ${TASKBOARD_AGENT_TOKEN_MINUTES:-}
       # Нужен только внешнему мониторингу /healthz; проверке самого контейнера — нет.
       TASKBOARD_HEALTH_SECRET: ${TASKBOARD_HEALTH_SECRET:-}
       # Адреса прокси перед доской: от них берётся адрес клиента из X-Forwarded-For.

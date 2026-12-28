@@ -23,7 +23,7 @@ go | provider.go | провайдер входа %q: имя пустое, вст
 go | provider.go | провайдер входа %q: открытый адрес %q вне /login/%s/ | ошибка запуска в журнал оператора, язык оператора — русский
 go | clientip.go | TRUSTED_PROXIES: %q — не адрес и не сеть | ошибка запуска в журнал оператора, язык оператора — русский
 go | sharedtoken.go | TASKBOARD_SHARED_TOKEN_MODE=%q: ожидается on, warn или off | ошибка запуска в журнал оператора, язык оператора — русский
-go | auth.go | taskboard ui session v2 | метка подписи cookie, не текст
+go | service/agent_session.go | doska agent session tokens v1 | label of the secret fingerprint, not text
 go | service/reports_status.go | No project | имя группы в данных отчёта (JSON, MCP); страница подменяет его через grpName
 go | service/reports_status.go | No epic | то же
 go | issue/helpers.go | владелец | имя владельца — данные: так он записан в базе
