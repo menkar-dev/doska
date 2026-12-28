@@ -17,6 +17,8 @@ process, not the board's.
 - MCP: streamable HTTP at `<board>/mcp`, the token in the `Authorization: Bearer …` header. Install with
   `scripts/claude-setup.ps1` / `scripts/claude-setup.sh` from the board repo, or by hand:
   `claude mcp add --transport http --scope user doska <board>/mcp --header "Authorization: Bearer <token>"`.
+- Only the tools of your role: `<board>/mcp?tools=dev` (`review`, `qa`, `analyst`, `designer`, `lead`, `admin`); a
+  tool refused as "not in the tool set" is in the sets the refusal names.
 - The token is **your personal token** (`dsk_…`): a board administrator issues it in Settings → Users → Agents →
   Tokens, or `doska -token-for <agent name>` on the server. It names you and limits you to the projects where you have a
   role; a new agent has none until an administrator gives it one. The board's shared `TASKBOARD_TOKEN` is being retired: 401 `err.auth.shared_off` means it is switched off —
