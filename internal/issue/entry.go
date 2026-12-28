@@ -6,10 +6,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Журнал задачи: запись — комментарий автора или событие (статус, поля, связи). Модели без JSON-тегов,
-// наружу уходят service.EntryDTO и service.ActivityDTO.
+// Модели без JSON-тегов, наружу уходят service.EntryDTO и service.ActivityDTO.
 
-// Entry — запись журнала задачи.
 type Entry struct {
 	ID     int64
 	Task   int64  // номер задачи: заполняют чтения одной записи
@@ -46,7 +44,6 @@ type EntryChange struct {
 	Added bool // описание или ссылки появились впервые
 }
 
-// Revision — прежний текст комментария.
 type Revision struct {
 	Text   string
 	Author string // кто правил или удалил
@@ -56,7 +53,6 @@ type Revision struct {
 	PurgedAt string
 }
 
-// Activity — запись журнала вместе с задачей.
 type Activity struct {
 	Entry
 	TaskID    int64
@@ -65,10 +61,8 @@ type Activity struct {
 	Project   string
 }
 
-// ActivityMax — потолок страницы ленты вне постраничного режима.
 const ActivityMax = 200
 
-// ActivityFilter — отбор ленты активности.
 type ActivityFilter struct {
 	Project string // ключ; пусто — все неархивные проекты (и задачи без проекта)
 	Author  string

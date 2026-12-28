@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// ProjectSubject — адресат записи журнала настроек о проекте.
 func ProjectSubject(key string) string { return "project:" + key }
 
 // pickPrefix — префикс для проекта key: заданный (проверенный и свободный) или выведенный из ключа. Занятым
@@ -111,7 +110,6 @@ func NormPrefix(v string) (string, error) {
 	return v, nil
 }
 
-// CreateProject заводит проект и возвращает его ключ; проект перечитывает вызывающий.
 func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, error) {
 	key := strings.TrimSpace(in.Key)
 	if !reProjectKey.MatchString(key) {
@@ -270,7 +268,6 @@ func ArchiveProject(ctx context.Context, r AdminRepo, key string, confirm bool, 
 	})
 }
 
-// UnarchiveProject возвращает проект из архива.
 func UnarchiveProject(ctx context.Context, r AdminRepo, key, author string) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.ProjectTx()
@@ -346,8 +343,6 @@ func purgeProject(ctx context.Context, atx AdminTx, key string, tasks []Ref, aut
 	}
 	return nil
 }
-
-// Настройки проекта: панель Backlog на доске и списки DoR/DoD. Права проверяет сервис.
 
 func requireProject(ctx context.Context, q ProjectRepo, key string) error {
 	ok, err := q.ProjectExists(ctx, key)

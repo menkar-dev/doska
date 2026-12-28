@@ -221,7 +221,6 @@ type fakeProjExists struct {
 
 func (p fakeProjExists) ProjectExists(context.Context, string) (bool, error) { return p.exists, nil }
 
-// redactFail — чтение видимости не прошло.
 type redactFail struct{}
 
 var errRedact = errors.New("read failed")

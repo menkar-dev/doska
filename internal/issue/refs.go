@@ -10,21 +10,13 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Разбор ссылок на задачи и спринты: что считается ссылкой и какой отказ за какой ввод. Строки читает
-// хранилище через RefReads и SprintRefReads.
-
-// KeyRe — ключ задачи «TSK-12».
 var KeyRe = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+)$`)
 
-// RefReads — чтения разбора ссылки на задачу.
 type RefReads interface {
-	// TaskBySeq — задача по префиксу проекта и номеру в нём.
 	TaskBySeq(ctx context.Context, prefix string, seq int64) (id int64, found bool, err error)
-	// TaskByOldKey — задача по прежнему ключу (до переноса или смены префикса).
 	TaskByOldKey(ctx context.Context, key string) (id int64, found bool, err error)
 }
 
-// TrimRef — ссылка без пробелов и «#» в начале.
 func TrimRef(ref string) string {
 	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ref), "#"))
 }
@@ -104,7 +96,6 @@ func ResolveAny(v any, resolve func(ref string) (int64, error)) (int64, error) {
 
 // SprintRefReads — чтения разбора ссылки на спринт.
 type SprintRefReads interface {
-	// ActiveSprint — идущий спринт.
 	ActiveSprint(ctx context.Context) (id int64, state string, found bool, err error)
 	// NextSprint — ближайший запланированный: по дате начала, без даты — в конце, затем по номеру.
 	NextSprint(ctx context.Context) (id int64, state string, found bool, err error)

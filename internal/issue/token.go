@@ -25,7 +25,6 @@ const (
 	TokenTouchEvery = time.Minute
 )
 
-// APIToken — личный токен без секрета и хэша.
 type APIToken struct {
 	ID         int64
 	UserID     int64
@@ -43,7 +42,6 @@ type IssuedToken struct {
 	Secret string
 }
 
-// LegacyUse — запросы по общему токену под одним автором.
 type LegacyUse struct {
 	Author    string
 	Requests  int64
@@ -54,7 +52,6 @@ type LegacyUse struct {
 // LooksLikePersonalToken — строка в форме личного токена: общий токен так не проверяется.
 func LooksLikePersonalToken(v string) bool { return strings.HasPrefix(v, TokenScheme) }
 
-// parseToken разбирает «dsk_<prefix>_<secret>».
 func parseToken(v string) (prefix, secret string, ok bool) {
 	rest, ok := strings.CutPrefix(v, TokenScheme)
 	if !ok {

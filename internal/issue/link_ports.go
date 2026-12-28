@@ -2,7 +2,6 @@ package issue
 
 import "context"
 
-// LinkTarget — задача глазами правила связей: проект и признак архива.
 type LinkTarget struct {
 	Project  string
 	Archived bool
@@ -16,10 +15,8 @@ type TypeFacts struct {
 	Kids       map[string][]int64
 }
 
-// LinkRepo — чтения таблицы связей; правил нет.
 type LinkRepo interface {
 	LinkExists(ctx context.Context, kind string, src, dst int64) (bool, error)
-	// LinkedFrom — концы рёбер kind, исходящих из src.
 	LinkedFrom(ctx context.Context, kind string, src int64) ([]int64, error)
 	TypeFacts(ctx context.Context, id int64) (TypeFacts, error)
 }
@@ -28,7 +25,6 @@ type LinkRepo interface {
 type LinkTx interface {
 	LinkRepo
 	InsertLink(ctx context.Context, kind string, src, dst int64) error
-	// DeleteLink удаляет ребро; false — такого не было.
 	DeleteLink(ctx context.Context, kind string, src, dst int64) (bool, error)
 }
 
@@ -39,7 +35,6 @@ type LinkTaskReads interface {
 	ParentOf(ctx context.Context, id int64) (int64, error)
 	// LinkTarget — задача есть (иначе NotFound) и в каком она проекте.
 	LinkTarget(ctx context.Context, id int64) (LinkTarget, error)
-	// Category — категория статуса задачи.
 	Category(ctx context.Context, id int64) (string, error)
 	OpenBlockers(ctx context.Context, id int64) ([]int64, error)
 }

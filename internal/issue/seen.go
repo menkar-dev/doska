@@ -35,7 +35,6 @@ type SeenError struct {
 	Now     *workflow.Workflow // нынешний процесс: редактор повторяет правку относительно него
 }
 
-// Code — тот же, что у отказа по одному полю: клиенту разбирать один случай.
 func (e *SeenError) Code() string { return "err.conflict.seen" }
 
 func seenErr(changes []i18n.M, now *workflow.Workflow) error {
@@ -58,7 +57,6 @@ type permTitle string
 
 func (p permTitle) Text(lang string) string { return i18n.Tr(lang, "perm."+string(p)) }
 
-// seenMost — сколько имён называет отказ.
 const seenMost = 10
 
 // seenList — перечень для отказа: длинный обрывается числом остальных.
@@ -321,7 +319,7 @@ func workflowChanges(was, now *workflow.Workflow, ren []StatusRename) []i18n.M {
 		if old == nil {
 			continue
 		}
-		if old.ID != 0 && old.ID != st.ID { // удалили и завели заново под тем же ключом
+		if old.ID != 0 && old.ID != st.ID {
 			ch = append(ch, Ev("au.wf_status_removed", st.Key, old.Label), Ev("au.wf_status_added", st.Key, st.Label, Cat(st.Category)))
 		}
 		if old.WaitsOwner != st.WaitsOwner {

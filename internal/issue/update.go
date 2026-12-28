@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// State — задача, как её видит правка: то, что решения читают и что хранилище записывает целиком.
 type State struct {
 	ID                                     int64
 	Key, Type, Title, Description          string
@@ -33,7 +32,6 @@ type State struct {
 	Tags                                   []string // только то, что заполнил RunBatch
 }
 
-// Handle — ключ задачи, а без проекта — #номер.
 func (s *State) Handle() string {
 	if s.Key != "" {
 		return s.Key
@@ -41,7 +39,6 @@ func (s *State) Handle() string {
 	return "#" + strconv.FormatInt(s.ID, 10)
 }
 
-// Placed — состояние для правила «спринт ⇔ статус».
 func (s *State) Placed() Placed {
 	return Placed{Status: s.Status, StatusLabel: s.StatusLabel, Category: s.Category, SprintState: s.SprintState, Handle: s.Handle()}
 }
@@ -79,12 +76,10 @@ func Apply(ctx context.Context, tx Tx, id int64, p Patch, warned *[]string) erro
 	return d.write(ctx, tx, id)
 }
 
-// effect — действие после записи, которое решение только называет.
 type effect struct {
 	blockers *bool // закрытая/открытая задача сдвинула блокеры; true — закрыта
 }
 
-// decision — итог решения: что записать и что залогировать; сам по себе ничего не меняет.
 type decision struct {
 	noop        bool
 	author      string
@@ -437,7 +432,7 @@ func (u *upd) status(ctx context.Context) error {
 		if nextWF.Status(target) == nil {
 			return nextWF.UnknownStatusErr(target)
 		}
-		// S3: явный статус не обходит замки спринта. Незавершённую задачу нельзя
+		// Явный статус не обходит замки спринта. Незавершённую задачу нельзя
 		// «закрыть и выйти» из идущего спринта, а Backlog-задача не живёт в спринте.
 		if statusGiven && p.Sprint != nil && OptID(next.SprintID) != OptID(cur.SprintID) {
 			tc := nextWF.Status(target).Category
@@ -603,7 +598,6 @@ func (u *upd) checks(ctx context.Context) error {
 	return nil
 }
 
-// finish — комментарий и «ничего не поменялось»; правка архивного проекта — отказ.
 func (u *upd) finish() error {
 	d := u.d
 	d.comment = strings.TrimSpace(u.p.Comment)
@@ -611,7 +605,7 @@ func (u *upd) finish() error {
 		return err
 	}
 	if len(d.events) == 0 && d.comment == "" && !d.parent.changed {
-		d.noop = true // ничего не поменялось — и в журнал писать нечего
+		d.noop = true
 		return nil
 	}
 	if (len(d.events) > 0 || d.parent.changed) && d.cur.ProjectArchived {

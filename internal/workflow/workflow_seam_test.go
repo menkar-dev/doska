@@ -4,7 +4,6 @@ import (
 	"testing"
 )
 
-// Порядок выбора — как в sprintMoveStatus до выноса (f5e5e84).
 func TestWorkflowSprintSeamOrder(t *testing.T) {
 	// hint: сначала из active, даже если waiting стоит в списке раньше.
 	hintActive := SeamFlow([]Transition{{"x", "a"}, {"w", "b"}, {"a", "b"}},

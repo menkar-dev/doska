@@ -12,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Fix — вариант исправления запроса: что показать и запрос целиком.
 type Fix struct {
 	Text  string `json:"text"`
 	Query string `json:"query"`
@@ -45,7 +44,6 @@ func (g *Suggester) Explain(ctx context.Context, q string) (*SuggestError, error
 	return se, nil
 }
 
-// fixer копит варианты: каждый разбирается целиком, не разобравшийся выбрасывается.
 type fixer struct {
 	g     *Suggester
 	ctx   context.Context
@@ -66,7 +64,6 @@ func (f *fixer) try(candidate string) {
 	}
 }
 
-// replace — вариант с text на месте рун [from, to).
 func (f *fixer) replace(from, to int, text string) {
 	f.try(string(f.rs[:from]) + text + string(f.rs[to:]))
 }
@@ -151,7 +148,6 @@ func isKeyword(t sTok, kws ...string) bool {
 	return slices.ContainsFunc(kws, t.is)
 }
 
-// fixes — варианты по виду ошибки, от уверенных к сомнительным.
 func (g *Suggester) fixes(ctx context.Context, q string, se *SuggestError) []Fix {
 	f := &fixer{g: g, ctx: ctx, q: q, rs: []rune(q), tried: map[string]bool{}}
 	toks := scanSuggest(f.rs)

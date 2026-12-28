@@ -6,7 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// TaskRefs — разбор ссылки на задачу (число или ключ) в номер; его делает домен задач.
 type TaskRefs interface {
 	ResolveAny(ctx context.Context, v any) (int64, error)
 }

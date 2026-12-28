@@ -32,7 +32,6 @@ func ForbiddenPerm(perm, project string) error {
 	return i18n.Forbidden("err.forbidden.perm", perm, project)
 }
 
-// ForbiddenTaskPerm — то же для задачи: пакет называет отказавшую.
 func ForbiddenTaskPerm(perm string, id int64, project string) error {
 	return i18n.Forbidden("err.forbidden.task_perm", perm, id, project)
 }

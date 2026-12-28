@@ -14,14 +14,13 @@ import (
 // оценке минус потрачено (не ниже нуля). Запись помнит delta_min: удаление возвращает ровно её,
 // без дрейфа округлений.
 
-// EvWorkLogged — ключ записи о списанном времени: лента задачи прячет её, время видно вкладкой Time.
+// Ключ записи о списанном времени: лента задачи прячет её, время видно вкладкой Time.
 const EvWorkLogged = "ev.work_logged"
 
-// LogWorkInput — списание времени; JSON-форма входа — service.LogWorkInputDTO.
 type LogWorkInput struct {
-	Time      string  // «1h 30m»; или Hours
-	Hours     float64 // часы числом
-	Day       string  // YYYY-MM-DD, по умолчанию сегодня
+	Time      string
+	Hours     float64
+	Day       string
 	Comment   string
 	Remaining *float64 // явный остаток после списания; nil — уменьшить на списанное
 	Author    string
@@ -67,7 +66,7 @@ func ParseDuration(s string) (int, error) {
 			total += num * 8 * 60
 		case "m", "м", "мин", "min":
 			total += num
-		default: // часы, и число без единицы — тоже часы
+		default:
 			total += num * 60
 		}
 		rest = strings.Replace(rest, s[m[0]:m[1]], "", 1)
@@ -88,7 +87,6 @@ func ParseDuration(s string) (int, error) {
 	return mins, nil
 }
 
-// Dur — минуты, подписанные на языке читателя.
 type Dur int
 
 func (d Dur) Text(lang string) string {
@@ -102,7 +100,6 @@ func (d Dur) Text(lang string) string {
 	return i18n.Tr(lang, "ev.dur_hm", h, m)
 }
 
-// RemainingMin — остаток задачи в минутах: явный или оценка минус потрачено.
 func RemainingMin(explicit *int, hours *float64, spent int) *int {
 	if explicit != nil {
 		return explicit

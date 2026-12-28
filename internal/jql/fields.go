@@ -10,10 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Реестр системных полей. Добавить поле — значит добавить дескриптор сюда и вызвать
-// rebuildFieldTables.
+// Добавить поле — значит добавить дескриптор сюда и вызвать rebuildFieldTables.
 
-// FieldType — вид значения поля; согласован с Class (TestFieldTypeMatchesClass).
 type FieldType string
 
 const (
@@ -26,20 +24,19 @@ const (
 	FieldBool   FieldType = "bool"
 )
 
-// FieldDesc описывает одно поле.
 type FieldDesc struct {
 	Key    string   // имя поля в сообщениях и подсказках (fixVersion); в API — key
 	Names  []string // имена и синонимы в условии JQL, строчными; пусто — по полю не фильтруют
 	Type   FieldType
 	Class  fieldClass
 	Filter jqlFieldFn // условие JQL; nil — по полю не фильтруют
-	Hint   string     // подсказка в списке полей
-	Values string     // источник значений для подсказок: status, project, label, assignee, sprint, version, type, category, epic, issue
-	Sort   []string   // имена в ORDER BY, строчными
+	Hint   string
+	Values string // источник значений для подсказок: status, project, label, assignee, sprint, version, type, category, epic, issue
+	Sort   []string
 	Order  []jqlOrderTerm
-	Col    *ListCol    // столбец списка задач
-	Cmd    []CmdWord   // слова командного окна
-	Bulk   []BulkParam // параметры пакетной правки (POST /api/tasks/bulk)
+	Col    *ListCol
+	Cmd    []CmdWord
+	Bulk   []BulkParam
 	Rest   []RestField // приведение типов в теле REST
 	Pos    FieldPos
 	System bool
@@ -55,27 +52,25 @@ type BulkParam struct {
 	Panel *BulkPanel
 }
 
-// BulkPanel — как параметр рисуется в панели пакетной правки. Тексты — ключи словаря интерфейса.
 type BulkPanel struct {
 	Select []string // непусто — выпадающий список с этими значениями; пусто — строка ввода
-	Size   int      // ширина строки ввода
-	List   string   // id datalist подсказок
-	Ph     string   // подпись (placeholder или первый пункт списка)
-	Aria   string   // aria-label
-	Hint   string   // title; пусто — без подсказки
-	What   string   // ключ скрипта: «что меняем» в подтверждении; пусто — список через запятую
-	Sign   string   // знак перед списком в подтверждении (для What == "")
-	Clear  bool     // «-» или «—» означает снять значение
+	Size   int
+	List   string
+	Ph     string // подпись (placeholder или первый пункт списка)
+	Aria   string
+	Hint   string // title; пусто — без подсказки
+	What   string // ключ скрипта: «что меняем» в подтверждении; пусто — список через запятую
+	Sign   string // знак перед списком в подтверждении (для What == "")
+	Clear  bool   // «-» или «—» означает снять значение
 }
 
-// RestKind — как приводится значение поля в теле REST.
 type RestKind int
 
 const (
 	RestString RestKind = iota + 1 // число принимается как строка: priority, fix_version, sprint
 	RestNumber                     // строка принимается как число: estimate, value, estimate_hours
 	RestRef                        // номер или ключ задачи: parent
-	RestHours                      // часы с запятой; пусто — снять (-1): remaining_hours
+	RestHours
 )
 
 // RestField — имя ключа тела REST и вид приведения.
@@ -84,7 +79,6 @@ type RestField struct {
 	Kind RestKind
 }
 
-// FieldPos — место поля в каждом из упорядоченных списков; 0 — в список не входит.
 type FieldPos struct {
 	Names   int // перечень в тексте ошибки и описании search_tasks
 	Suggest int // подсказки полей
@@ -92,11 +86,8 @@ type FieldPos struct {
 	Col     int // столбцы списка
 }
 
-// FieldRegistry — системные поля; заполняется в init, потому что условия ссылаются на функции,
-// которые читают таблицы реестра (иначе — цикл инициализации).
 var FieldRegistry []FieldDesc
 
-// Таблицы, построенные из реестра.
 var (
 	fieldByName   map[string]*FieldDesc // по любому имени фильтра
 	fieldBySort   map[string]*FieldDesc // по любому имени сортировки
@@ -291,7 +282,6 @@ func RebuildFieldTables() {
 	sort.SliceStable(BulkParams, func(a, b int) bool { return BulkParams[a].Pos < BulkParams[b].Pos })
 }
 
-// BulkNothingMsg — текст отказа пакетной правки, когда не задано ни одного изменения. Перечень параметров — из реестра.
 func BulkNothingMsg() string {
 	e := bulkNothingErr().(*i18n.MsgError)
 	return i18n.MsgText(i18n.LangEN, e.Key, e.Args)
@@ -306,7 +296,6 @@ func bulkNothingErr() error {
 	return i18n.Invalid("err.bulk.nothing", strings.Join(names[:n-1], ", "), names[n-1])
 }
 
-// bulkPanelField — поле панели пакетной правки для шаблона.
 type bulkPanelField struct {
 	Name string
 	BulkPanel
@@ -416,7 +405,6 @@ func classOf(field string) fieldClass {
 	return fcUnknown
 }
 
-// valuesOf — источник значений подсказок поля («» — нет).
 func valuesOf(field string) string {
 	if f := fieldByName[field]; f != nil {
 		return f.Values

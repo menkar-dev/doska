@@ -240,7 +240,6 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 	return atx.Audit(ctx, author, ProjectSubject(key), what)
 }
 
-// ImportSourceName — как источник называется в тексте.
 func ImportSourceName(s string) string {
 	if s == intake.SourceJira {
 		return "Jira"
@@ -265,7 +264,6 @@ func importedEvent(source string, it *ImportIssue) i18n.M {
 	return Ev("ev.imported", source, part("ev.imported_key", it.OrigKey), part("ev.imported_reporter", it.Reporter))
 }
 
-// importHashes — отпечатки записанных значений по полям.
 func importHashes(it *ImportIssue) string {
 	h := func(v string) string {
 		sum := sha256.Sum256([]byte(v))

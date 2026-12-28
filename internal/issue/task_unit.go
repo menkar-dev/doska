@@ -51,7 +51,6 @@ type TaskTx interface {
 	// Чтения для правил связей.
 	LinkTaskReads
 
-	// Записи по просьбе других доменов: процессы, версии, проекты, метки, учёт времени, спринты.
 	MoveOps
 	VersionTaskOps
 	ProjectTaskOps
@@ -65,10 +64,8 @@ type TaskTx interface {
 type SprintTaskTx interface {
 	// TaskProject — проект задачи для события журнала; нет задачи — ошибка чтения.
 	TaskProject(ctx context.Context, task int64) (string, error)
-	// MoveTask переносит задачу в спринт (nil — в бэклог) и сдвигает updated_at.
 	MoveTask(ctx context.Context, task int64, to *int64) error
 	SetSprintStatus(ctx context.Context, task int64, status string) error
-	// DetachAll выводит все задачи из спринта.
 	DetachAll(ctx context.Context, sprint int64) error
 }
 
@@ -81,7 +78,6 @@ type ProjectNumbers interface {
 	KeyOf(ctx context.Context, project string, seq *int64) (string, error)
 }
 
-// VersionNames — версии: разбор ссылки и имя для журнала.
 type VersionNames interface {
 	VersionReader
 	// VersionName — имя версии для журнала; «—», если версии не прочитать.
@@ -101,7 +97,6 @@ type TaskSprints interface {
 // TaskUnit — единица работы записи задач: раздаёт репозитории доменов над одной транзакцией, как EntityManager.
 // Своих запросов и решений у неё нет.
 type TaskUnit interface {
-	// Sink — события записи (журнал, упоминания, блокеры, уведомления) в той же транзакции.
 	Sink
 	Tasks() TaskTx
 	Workflows() WorkflowReader
@@ -115,7 +110,6 @@ type TaskUnit interface {
 	Stamp() string
 }
 
-// TaskUnits — граница транзакции записи задач.
 type TaskUnits interface {
 	Write(ctx context.Context, fn func(TaskUnit) error) error
 }
@@ -219,7 +213,6 @@ func (s scope) SprintHead(ctx context.Context, id int64) (SprintHead, error) {
 	return s.u.Sprints().SprintHead(ctx, id)
 }
 
-// TaskAccess — права на запись в задачи: правила над проектами и видимостью; решает принципал через ProjectRights.
 type TaskAccess struct {
 	Tasks  TaskProjects
 	Rights ProjectRights
@@ -245,7 +238,7 @@ func (a TaskAccess) CheckWrite(ctx context.Context, project string, parent int64
 	return a.CheckIDs(ctx, []string{PermEdit}, blockedBy...)
 }
 
-// CheckIDs — права perms на все перечисленные задачи; первая невидимая или без права отклоняет всё.
+// CheckIDs — первая невидимая или без права задача отклоняет всё.
 func (a TaskAccess) CheckIDs(ctx context.Context, perms []string, ids ...int64) error {
 	for _, id := range ids {
 		if id == 0 {
@@ -307,7 +300,6 @@ func PatchPerms(p Patch) []string {
 	return out
 }
 
-// taskWriter — Repo сценариев: права из TaskAccess, транзакция из единиц работы.
 type taskWriter struct {
 	TaskAccess
 	units TaskUnits
@@ -324,7 +316,6 @@ func (w taskWriter) Write(ctx context.Context, fn func(Tx) error) error {
 type PlanReads interface {
 	// TaskRef — номер задачи по номеру или ключу из запроса.
 	TaskRef(ctx context.Context, ref string) (int64, error)
-	// Velocity — среднее «сделано» трёх последних закрытых спринтов.
 	Velocity(ctx context.Context) (float64, error)
 }
 

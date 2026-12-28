@@ -65,7 +65,6 @@ func ValidCategory(c string) bool {
 // done_at у неё проставлен, через ARCHIVE_DAYS она уходит в архив.
 func IsClosed(cat string) bool { return cat == "done" || cat == "cancelled" }
 
-// WStatus — статус процесса.
 type WStatus struct {
 	// ID — номер статуса: по нему во входе правки процесса смена ключа отличается от «удалить и добавить».
 	ID int64 `json:"-"`
@@ -82,7 +81,6 @@ type WStatus struct {
 	Queue bool `json:"queue,omitempty"`
 }
 
-// Transition — разрешённый переход.
 type Transition struct {
 	From string `json:"from"`
 	To   string `json:"to"`
@@ -108,7 +106,6 @@ func (w *Workflow) Status(key string) *WStatus {
 	return nil
 }
 
-// Free — переходы не ограничены.
 func (w *Workflow) Free() bool { return len(w.Transitions) == 0 }
 
 func (w *Workflow) CanMove(from, to string) bool {
@@ -274,7 +271,6 @@ func (w *Workflow) UnknownStatusErr(key string) error {
 	return i18n.Invalid("err.wf.status_unknown", key, w.Name, StatusNames(w.Statuses))
 }
 
-// Роли статусов процесса.
 const (
 	RoleProgress    = "progress"     // active, не очередь, не ревью
 	roleQueue       = "queue"        // active с флагом очереди
@@ -311,7 +307,6 @@ func StatusRole(key, category string, queue, waitsOwner bool) string {
 // StatusRoles — ключи статусов процесса по ролям, в порядке процесса.
 type StatusRoles map[string][]string
 
-// Roles раскладывает статусы процесса по ролям.
 func (w *Workflow) Roles() StatusRoles {
 	r := StatusRoles{}
 	for _, st := range w.Statuses {

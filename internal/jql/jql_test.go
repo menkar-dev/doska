@@ -13,7 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// jqlStore — два проекта и набор задач с разными полями.
 func jqlStore(t *testing.T) (*store.Store, map[string]int64) {
 	t.Helper()
 	s := store.NewTestStore(t)

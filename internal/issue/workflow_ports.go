@@ -6,17 +6,14 @@ import "github.com/menkar-dev/doska/internal/workflow"
 
 // WorkflowReader — чтения процессов, на которых решают сценарии задач и спринтов.
 type WorkflowReader interface {
-	// Workflow — процесс по id; found == false — такого нет.
 	Workflow(ctx context.Context, id int64) (w *workflow.Workflow, found bool, err error)
 	DefaultWorkflowID(ctx context.Context) (int64, error)
-	// ProjectWorkflowID — процесс проекта; found == false — проекта нет.
 	ProjectWorkflowID(ctx context.Context, project string) (id int64, found bool, err error)
 }
 
 // WorkflowRepo — порт хранения процессов: запросы и сборка модели, без правил.
 type WorkflowRepo interface {
 	WorkflowReader
-	// WorkflowIDs — все процессы: процесс по умолчанию первым, дальше по имени.
 	WorkflowIDs(ctx context.Context) ([]int64, error)
 	// StatusCounts — карточек в каждом статусе процесса: archived=false — в живых проектах, true — в архивных.
 	StatusCounts(ctx context.Context, wid int64, archived bool) (map[string]int, error)
@@ -44,14 +41,12 @@ type WorkflowTx interface {
 	RemoveWorkflow(ctx context.Context, id int64) error
 }
 
-// MoveScope — какие карточки переезжают: все процесса или все проекта.
 type MoveScope struct {
 	Workflow int64
 	Project  string
-	Archived bool // вместе с карточками архивных проектов
+	Archived bool
 }
 
-// MovableTask — карточка к переезду и её прежняя метка закрытия (nil — не стояла).
 type MovableTask struct {
 	ID     int64
 	DoneAt *string

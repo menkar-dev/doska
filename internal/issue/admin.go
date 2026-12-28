@@ -16,7 +16,6 @@ import (
 // (сохранённые фильтры — исключение, их правила — в filter_write.go).
 type AdminRepo interface {
 	RequireAdmin(ctx context.Context) error
-	// Reads — чтения вне единицы работы: план до записи, подготовка отказов.
 	Reads() AdminReads
 	// HasBackup — настроен ли снимок базы перед рискованной правкой; Backup его делает.
 	HasBackup() bool
@@ -24,7 +23,6 @@ type AdminRepo interface {
 	Write(ctx context.Context, fn func(AdminTx) error) error
 }
 
-// AdminReads — чтения сценариев настроек; в единице работы они видят её записи.
 type AdminReads interface {
 	ProjectReader
 	Today() string
@@ -48,7 +46,6 @@ type AdminTx interface {
 	Step(name string) error
 	LabelTx() LabelTx
 	LabelTaskOps
-	// Audit — запись журнала настроек: адресат и событие.
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 

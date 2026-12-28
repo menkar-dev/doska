@@ -7,7 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Сценарии меток. Права не проверяют: администратора требует сервис.
+// Права не проверяют: администратора требует сервис.
 
 func labelNameTaken(ctx context.Context, q LabelRepo, name, exceptKey string) (bool, error) {
 	rows, err := q.LabelNames(ctx)
@@ -62,7 +62,6 @@ func EnsureLabels(ctx context.Context, tx interface {
 	return nil
 }
 
-// CreateLabel заводит метку и возвращает её ключ; метку перечитывает вызывающий.
 func CreateLabel(ctx context.Context, r AdminRepo, in LabelInput) (string, error) {
 	keys := NormTags([]string{in.Key})
 	if len(keys) != 1 {
@@ -108,7 +107,6 @@ func CreateLabel(ctx context.Context, r AdminRepo, in LabelInput) (string, error
 	return key, err
 }
 
-// UpdateLabel — имя, цвет, описание.
 func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		lt := tx.LabelTx()

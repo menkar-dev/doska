@@ -9,17 +9,13 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Побочные эффекты записи — журнал, упоминания, блокеры, уведомления — выпускаются сценариями
-// событиями; обработчики пишут их в той же единице работы и в том порядке, в каком они выпущены.
-// Хранилище только пишет записи (Ports) и не решает, какие они; Sink — шов, за которым позже
-// встанет журнал task_events.
-
 // Sink принимает события внутри единицы работы; отказ обработчика откатывает её целиком.
+// Хранилище только пишет записи (Ports) и не решает, какие они.
+
 type Sink interface {
 	Emit(ctx context.Context, e Event) error
 }
 
-// Event — событие-эффект.
 type Event interface{ event() }
 
 // EntryAppended — запись в журнал задачи: событие Event или комментарий Comment (непустой текст).
@@ -49,7 +45,6 @@ type BlockerStateChanged struct {
 	Author  string
 }
 
-// WatchNotify — уведомить исполнителя задачи о её последней записи журнала.
 type WatchNotify struct {
 	Task   int64
 	Author string
@@ -67,9 +62,7 @@ type Dependent struct {
 	Archived bool
 }
 
-// Ports — записи и чтения, которыми обработчики пользуются; решений в них нет.
 type Ports interface {
-	// Журнал.
 	AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error)
 	AppendComment(ctx context.Context, task int64, author, text string) (int64, error)
 	TouchTask(ctx context.Context, task int64) error
@@ -93,7 +86,6 @@ type BlockerFacts interface {
 	Labels(ctx context.Context, ids []int64) string
 }
 
-// Effects — обработчики событий над Ports.
 type Effects struct{ p Ports }
 
 func NewEffects(p Ports) *Effects { return &Effects{p} }
@@ -225,7 +217,6 @@ func BlockerEntry(ctx context.Context, closed bool, open []int64, f BlockerFacts
 // serviceNames — служебные подписи, не адресаты и не наблюдатели.
 var serviceNames = map[string]bool{"api": true, "неизвестно": true}
 
-// IsServiceName — служебная подпись: её не будят и за задачей она не следит.
 func IsServiceName(who string) bool { return serviceNames[who] }
 
 // WakesAssignee — стоит ли уведомлять исполнителя о записи entry автора author: не себя, не служебное
@@ -240,8 +231,6 @@ var mentionRe = regexp.MustCompile(`(?:^|[^\pL\pN_.@/-])@([\pL\pN][\pL\pN._-]{0,
 
 const mentionMax = 20
 
-// Mentions — упомянутые в тексте имена (нормализованные, без повторов).
-// Блоки кода и `код` не считаются.
 func Mentions(text string) []string {
 	text = stripCode(text)
 	seen := map[string]bool{}
@@ -260,7 +249,6 @@ func Mentions(text string) []string {
 	return out
 }
 
-// stripCode убирает ```блоки``` и `код`: @ внутри них — не упоминание.
 func stripCode(s string) string {
 	var b strings.Builder
 	inFence := false

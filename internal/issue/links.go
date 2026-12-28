@@ -12,10 +12,8 @@ import (
 // Связи хранятся один раз, в каноническом виде (kind, src, dst): blocks, parent, relates_to (src < dst),
 // duplicates. Обратные имена (blocked_by, subtask_of, duplicated_by) CanonLink приводит к хранимому.
 
-// LinkBlocks — вид связи «src блокирует dst».
 const LinkBlocks = "blocks"
 
-// LinkTypes — что принимают REST и MCP, с подписями для интерфейса.
 var LinkTypes = []struct{ Type, Label string }{
 	{LinkBlocks, "blocks"},
 	{"blocked_by", "is blocked by"},
@@ -26,7 +24,6 @@ var LinkTypes = []struct{ Type, Label string }{
 	{"duplicated_by", "is duplicated by"},
 }
 
-// CanonLink приводит связь «from <typ> to» к хранимому виду.
 func CanonLink(from int64, typ string, to int64) (kind string, src, dst int64, err error) {
 	switch strings.ToLower(strings.TrimSpace(typ)) {
 	case "blocks":
@@ -50,12 +47,10 @@ func CanonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 	return "", 0, 0, i18n.Invalid("err.link.type", typ)
 }
 
-// LinkUnits — граница транзакции сценариев связей.
 type LinkUnits interface {
 	Write(ctx context.Context, fn func(LinkScope) error) error
 }
 
-// linkPhrases — подписи события на каждой из сторон.
 func linkPhrases(ctx context.Context, tx interface {
 	TaskLabel(context.Context, int64) string
 }, kind string, src, dst int64) (onSrc, onDst i18n.M) {
@@ -254,7 +249,6 @@ func RemoveParent(ctx context.Context, tx LinkScope, parent, id int64, author st
 	return tx.Emit(ctx, &EntryAppended{Task: id, Author: author, Event: Ev("ev.link_removed", onDst), Touch: true})
 }
 
-// Link ставит связь; added говорит, была ли она вставлена (false — такая уже стояла).
 func Link(ctx context.Context, u LinkUnits, from int64, typ string, to int64, author string) (added bool, err error) {
 	author = AuthorOr(author)
 	err = u.Write(ctx, func(tx LinkScope) error {

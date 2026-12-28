@@ -10,25 +10,18 @@ import (
 // видимым принципалу из ctx; «сегодня» (DaysLeft) репозиторий не знает.
 type SprintRepo interface {
 	SprintNames
-	// Sprint — спринт с числами по составу; found == false — такого нет.
 	Sprint(ctx context.Context, id int64) (sp *Sprint, found bool, err error)
-	// Sprints — открытые спринты в порядке доски; closed — и закрытые.
 	Sprints(ctx context.Context, closed bool) ([]*Sprint, error)
-	// ClosedSprints — закрытые спринты, свежие сверху.
 	ClosedSprints(ctx context.Context) ([]*Sprint, error)
-	// ActiveSprint — идущий спринт; found == false, если идущего нет.
 	ActiveSprint(ctx context.Context) (sp *Sprint, found bool, err error)
 	// NextPlanned — ближайший запланированный спринт, кроме except; found == false — его нет.
 	NextPlanned(ctx context.Context, except int64) (sp *Sprint, found bool, err error)
-	// SprintByName — номер спринта с таким именем.
 	SprintByName(ctx context.Context, name string) (id int64, found bool, err error)
 	// SprintTasks — задачи спринта по номеру; openOnly — только незакрытые.
 	SprintTasks(ctx context.Context, id int64, openOnly bool) ([]Ref, error)
 	// NextMarked — задачи с отметкой «следующий спринт» по номеру; visibleOnly — только видимые читающему.
 	NextMarked(ctx context.Context, visibleOnly bool) ([]Ref, error)
-	// SprintProjects — проекты задач спринта, видимость не учитывается.
 	SprintProjects(ctx context.Context, id int64) ([]string, error)
-	// BurndownPoints — снятые точки burndown по дням.
 	BurndownPoints(ctx context.Context, id int64) ([]BurnPoint, error)
 	// BurndownTasks — видимые читающему задачи состава без отменённых: из них burndown собирают тому, кто видит не всё.
 	BurndownTasks(ctx context.Context, id int64) ([]BurnTask, error)
@@ -51,7 +44,6 @@ type SprintTx interface {
 	SaveSprint(ctx context.Context, id int64, sp *Sprint) error
 	// Activate запускает спринт: даты, цель, ёмкость и обещанные SP берутся из sp.
 	Activate(ctx context.Context, id int64, sp *Sprint) error
-	// Freeze замораживает состав спринта (задача, SP и категория на этот момент).
 	Freeze(ctx context.Context, id int64) error
 	Close(ctx context.Context, id int64, scope int) error
 	Remove(ctx context.Context, id int64) error
@@ -65,7 +57,6 @@ type SprintTaskOps interface {
 	// MoveTask переносит задачу в спринт (nil — в бэклог) и сдвигает updated_at.
 	MoveTask(ctx context.Context, task int64, to *int64) error
 	SetStatus(ctx context.Context, task int64, status string) error
-	// DetachAll выводит все задачи из спринта.
 	DetachAll(ctx context.Context, sprint int64) error
 }
 

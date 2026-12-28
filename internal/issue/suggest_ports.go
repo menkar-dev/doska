@@ -46,7 +46,6 @@ type SuggestRepo interface {
 	TaskCounts(ctx context.Context, by string) (map[string]int, error)
 	// Statuses — статусы процессов по порядку; projects (ключ, префикс или имя) сужает до их процессов, пусто — все.
 	Statuses(ctx context.Context, projects []string) ([]SuggestStatus, error)
-	// Projects — видимые проекты: живые раньше архивных, по числу задач.
 	Projects(ctx context.Context) ([]SuggestProject, error)
 	// Labels — метки по числу видимых задач; byteOrder — побайтовый порядок равных.
 	Labels(ctx context.Context, byteOrder bool) ([]SuggestLabel, error)
@@ -54,7 +53,6 @@ type SuggestRepo interface {
 	Assignees(ctx context.Context, byteOrder bool) ([]SuggestAssignee, error)
 	// Sprints — до 60 спринтов с числом видимых задач: идущий, плановые, закрытые.
 	Sprints(ctx context.Context) ([]SuggestSprint, error)
-	// SprintNames — все спринты в том же порядке, без счётчиков.
 	SprintNames(ctx context.Context) ([]SuggestSprint, error)
 	// Versions — до 60 релизов по имени с проектами и числом видимых задач.
 	Versions(ctx context.Context) ([]SuggestVersion, error)

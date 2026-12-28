@@ -18,10 +18,8 @@ import (
 // грамматики, что предложить; клиент ничего не угадывает, а подставляет Insert на место [From, To).
 // Позиции — в рунах, с нуля; исключение — error.pos, он с единицы, как у компилятора.
 
-// SuggestMax — потолок выдачи; последний пункт у статуса — «category = active».
 const SuggestMax = 20
 
-// SuggestItem — один вариант.
 type SuggestItem struct {
 	Text     string `json:"text"`               // что показать
 	Insert   string `json:"insert"`             // чем заменить [from, to): с кавычками, пробелами
@@ -36,9 +34,8 @@ type SuggestItem struct {
 	Named bool `json:"-"` // Hint — имя из данных (проект, процесс): не переводится
 }
 
-// SuggestError — ошибка разбора всего запроса.
 type SuggestError struct {
-	Pos     int    `json:"pos"` // с единицы; 0 — позиции нет
+	Pos     int    `json:"pos"`
 	Message string `json:"message"`
 	Fixes   []Fix  `json:"fixes,omitempty"` // разбираются все; нет уверенного варианта — поля нет
 	Key     string `json:"-"`
@@ -58,7 +55,6 @@ var HintKeys = func() map[string]string {
 	return m
 }()
 
-// localHint — подсказка на языке запроса; «имя (archived)» переводится по частям.
 func localHint(lang, h string) string {
 	if k, ok := HintKeys[h]; ok {
 		return i18n.Tr(lang, k)
@@ -66,7 +62,6 @@ func localHint(lang, h string) string {
 	return h
 }
 
-// Localize — подсказки и ошибка разбора на языке запроса; заголовки задач остаются как есть.
 func (s *Suggestion) Localize(lang string) {
 	if s == nil {
 		return
@@ -90,7 +85,6 @@ func (s *Suggestion) Localize(lang string) {
 	s.Error.Localize(lang)
 }
 
-// Localize — текст на языке запроса, если у ошибки есть ключ каталога.
 func (e *SuggestError) Localize(lang string) {
 	switch {
 	case e == nil:
@@ -101,7 +95,6 @@ func (e *SuggestError) Localize(lang string) {
 	}
 }
 
-// suggestErr — SuggestError из ошибки: ключ и аргументы без префикса класса.
 func suggestErr(pos int, err error) *SuggestError {
 	var me *i18n.MsgError
 	if errors.As(err, &me) {
@@ -114,7 +107,6 @@ func suggestErr(pos int, err error) *SuggestError {
 	return &SuggestError{Pos: pos, Message: err.Error()}
 }
 
-// Suggestion — ответ подсказки.
 type Suggestion struct {
 	Query   string        `json:"q"`
 	Pos     int           `json:"pos"`
@@ -125,7 +117,6 @@ type Suggestion struct {
 	Error   *SuggestError `json:"error,omitempty"`
 }
 
-// sTok — токен терпимого сканера; start/end — символы, [start, end).
 type sTok struct {
 	kind  jqlKind
 	s     string
@@ -186,39 +177,37 @@ func scanSuggest(rs []rune) []sTok {
 	return out
 }
 
-// Состояния грамматики на месте курсора.
 type sState int
 
 const (
-	sField      sState = iota // начало условия
-	sOp                       // после поля
-	sNotKw                    // поле NOT …
-	sIsKw                     // поле IS …
-	sIsNot                    // поле IS NOT …
-	sIsFlag                   // is: …
-	sIn                       // поле IN …
-	sFnOpen                   // имя функции, ждём «(»
-	sFnClose                  // «(» функции, ждём «)»
-	sValue                    // после оператора
-	sList                     // в списке IN: после «(» или «,»
-	sListAfter                // в списке IN: после значения
-	sAfter                    // условие закончено
-	sOrderBy                  // после ORDER
-	sOrderField               // после ORDER BY или «,»
-	sOrderDir                 // после поля сортировки
+	sField   sState = iota // начало условия
+	sOp                    // после поля
+	sNotKw                 // поле NOT …
+	sIsKw                  // поле IS …
+	sIsNot                 // поле IS NOT …
+	sIsFlag                // is: …
+	sIn                    // поле IN …
+	sFnOpen                // имя функции, ждём «(»
+	sFnClose               // «(» функции, ждём «)»
+	sValue                 // после оператора
+	sList
+	sListAfter  // в списке IN: после значения
+	sAfter      // условие закончено
+	sOrderBy    // после ORDER
+	sOrderField // после ORDER BY или «,»
+	sOrderDir   // после поля сортировки
 )
 
 // sPos — где курсор: состояние, поле и оператор текущего условия.
 type sPos struct {
 	state      sState
-	field      string // имя поля в нижнем регистре
-	fieldStart int    // с какого символа начинается условие (для «category = active»)
+	field      string
+	fieldStart int // с какого символа начинается условие (для «category = active»)
 	op         string
 	depth      int // открытых групповых скобок
 	afterFn    sState
 }
 
-// suggestWalk проходит токены до курсора и возвращает состояние грамматики.
 func suggestWalk(toks []sTok) sPos {
 	p := sPos{state: sField}
 	for i := 0; i < len(toks); i++ {
@@ -400,7 +389,6 @@ func QuoteJQL(s string) string {
 
 func PtrCount(n int) *int { return &n }
 
-// JQLSuggest — подсказки к запросу q на позиции pos (в символах; <0 — в конце).
 func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > JqlMaxLen {
 		return nil, i18n.Invalid("err.jql.too_long", JqlMaxLen)
@@ -635,7 +623,6 @@ func suggestFuncs(field string) []SuggestItem {
 	return nil
 }
 
-// suggestValues — значения поля из справочников. sep — что дописать после значения.
 func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, projects []string) ([]SuggestItem, error) {
 	val := func(text string, cat string, n int) SuggestItem {
 		return SuggestItem{Text: text, Insert: QuoteJQL(text) + sep, Kind: "value", Category: cat, Count: PtrCount(n)}
@@ -760,7 +747,7 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		}
 		return out, nil
 	case "epic", "issue":
-		// Эпики (для parent) или последние тронутые задачи (для key): ключ и название.
+		// Эпики (для parent) или последние тронутые задачи (для key).
 		is, err := g.repo.Issues(ctx, valuesOf(st.field) == "epic")
 		if err != nil {
 			return nil, err
@@ -797,7 +784,7 @@ func queryProjects(toks []sTok) []string {
 // suggestStatuses — статусы процессов по подписи (jqlStatus читает и подпись, и ключ),
 // с категорией и числом задач. Если в запросе есть project, берутся процессы этих проектов,
 // иначе все: общий ключ в двух процессах иначе показал бы подпись первого по id.
-// fallback — проект в запросе не найден: подпись общего ключа одна (DOSKA-134); без проекта — каждая подпись (DOSKA-132).
+// fallback — проект в запросе не найден: подпись общего ключа одна; без проекта — каждая подпись.
 func (g *Suggester) suggestStatuses(ctx context.Context, st sPos, sep string, projects []string, fallback bool) ([]SuggestItem, error) {
 	counts, err := g.repo.TaskCounts(ctx, issue.CountByStatus)
 	if err != nil {

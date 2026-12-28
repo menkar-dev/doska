@@ -23,7 +23,6 @@ func permName(name string) (string, error) {
 	return name, nil
 }
 
-// listOrDash — список для журнала; пустой — «—».
 func listOrDash(xs []string) string {
 	if len(xs) == 0 {
 		return "—"
@@ -446,7 +445,6 @@ func loadProjectScheme(ctx context.Context, r PermissionRepo, project string) (i
 	return id, err
 }
 
-// schemeLabel — имя схемы для журнала; 0 — схема по умолчанию.
 func schemeLabel(ctx context.Context, r PermissionRepo, id int64) (string, error) {
 	if id == 0 {
 		return "(default)", nil
@@ -458,7 +456,6 @@ func schemeLabel(ctx context.Context, r PermissionRepo, id int64) (string, error
 	return s.Name, nil
 }
 
-// SetProjectScheme назначает проекту схему; 0 — схема по умолчанию.
 func SetProjectScheme(ctx context.Context, units PermissionUnits, project string, id int64, seen *ProjectSchemeSeen) error {
 	if err := seenPair(seen != nil, seen != nil && seen.Scheme != nil, "scheme"); err != nil {
 		return err

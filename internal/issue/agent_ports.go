@@ -2,9 +2,7 @@ package issue
 
 import "context"
 
-// AgentRepo — порт хранения пула агентов: строки users вида agent с их agent_profiles.
 type AgentRepo interface {
-	// Agents — все агенты по имени.
 	Agents(ctx context.Context) ([]*Agent, error)
 	AgentByName(ctx context.Context, name string) (a *Agent, found bool, err error)
 	AgentByID(ctx context.Context, id int64) (a *Agent, found bool, err error)
@@ -16,7 +14,6 @@ type AgentRepo interface {
 	LeaseMinutes(ctx context.Context) (int, error)
 }
 
-// AgentTx — репозиторий над единицей работы.
 type AgentTx interface {
 	AgentRepo
 	// TakeLease выдаёт имя, только если оно свободно на now; false — занято.

@@ -6,8 +6,8 @@ import (
 	"strconv"
 )
 
-// Права в проектах — данные доски, а не провайдера входа: роли, группы, схемы прав и участники проектов.
-// Словарь прав фиксирован (код проверяет их по имени), а какая роль что может — строки scheme_grants.
+// Права в проектах — данные доски, а не провайдера входа. Словарь прав фиксирован (код проверяет их по имени),
+// а какая роль что может — строки scheme_grants.
 
 const (
 	PermBrowse        = "browse"
@@ -25,13 +25,11 @@ var Permissions = []string{PermBrowse, PermCreate, PermEdit, PermTransition, Per
 
 func ValidPermission(p string) bool { return slices.Contains(Permissions, p) }
 
-// Вид участника проекта.
 const (
 	SubjectUser  = "user"
 	SubjectGroup = "group"
 )
 
-// Роли первого посева; дальше это обычные строки.
 const (
 	RoleKeyAdministrator = "administrator"
 	RoleKeyDeveloper     = "developer"
@@ -57,7 +55,6 @@ type Group struct {
 	Members []int64
 }
 
-// PermissionScheme — схема прав: право -> роли, у которых оно есть.
 type PermissionScheme struct {
 	ID      int64
 	Name    string
@@ -65,7 +62,6 @@ type PermissionScheme struct {
 	Grants  map[string][]string
 }
 
-// ProjectMember — участник проекта: пользователь (Subject — номер) или группа (Subject — ключ).
 type ProjectMember struct {
 	Project     string
 	SubjectKind string
@@ -86,7 +82,6 @@ type RightsFacts struct {
 	Grants map[int64]map[string][]string
 }
 
-// Rights — права пользователя, посчитанные один раз; дальше только чтения.
 type Rights struct {
 	admin    bool
 	disabled bool
@@ -149,7 +144,6 @@ func (r *Rights) VisibleProjects() map[string]bool {
 	return out
 }
 
-// SeesAll — browse есть в каждом проекте доски.
 func (r *Rights) SeesAll() bool {
 	if r == nil || r.disabled {
 		return false
@@ -162,7 +156,6 @@ func (r *Rights) SeesAll() bool {
 	return true
 }
 
-// Anywhere — право perm есть хотя бы в одном проекте (заводить общий спринт).
 func (r *Rights) Anywhere(perm string) bool {
 	if r.Admin() {
 		return true
@@ -175,7 +168,6 @@ func (r *Rights) Anywhere(perm string) bool {
 	return false
 }
 
-// Admin — глобальный администратор: проходит любую проверку.
 func (r *Rights) Admin() bool { return r != nil && r.admin }
 
 // ProjectViewer — кто видит проект и чем это дано: глобальный администратор или роли с browse.

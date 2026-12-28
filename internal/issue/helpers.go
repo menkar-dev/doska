@@ -38,10 +38,8 @@ func NormAssignee(a string) string {
 	return a
 }
 
-// HoursToMin — часы в целые минуты.
 func HoursToMin(h float64) int { return int(math.Round(h * 60)) }
 
-// MinToHours — минуты в часы с точностью до сотой.
 func MinToHours(m int) float64 { return math.Round(float64(m)/60*100) / 100 }
 
 // AuthorOr — подпись записи: пустая — «api», «owner» — владелец.

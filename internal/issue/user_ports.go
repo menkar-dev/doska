@@ -11,7 +11,6 @@ import (
 // Репозитории хэш только хранят.
 type PasswordHasher interface {
 	Hash(pw string) (string, error)
-	// Verify — пароль подходит к хэшу.
 	Verify(hash, pw string) bool
 	// Burn тратит столько же времени, сколько Verify, когда проверять нечего: «нет такого» и «пароль не тот»
 	// неотличимы по времени ответа.
@@ -21,16 +20,12 @@ type PasswordHasher interface {
 // UserRepo — порт хранения пользователей и участников проектов: запросы и сборка модели, без правил и прав.
 type UserRepo interface {
 	Users(ctx context.Context) ([]*User, error)
-	// UserByName — пользователь по каноническому имени; found == false — такого нет.
 	UserByName(ctx context.Context, username string) (u *User, found bool, err error)
 	UserByID(ctx context.Context, id int64) (u *User, found bool, err error)
 	// UserByAuthor — строка справочника по имени подписи в данных.
 	UserByAuthor(ctx context.Context, author string) (u *User, found bool, err error)
-	// OwnerRow — единственная строка kind = owner.
 	OwnerRow(ctx context.Context) (u *User, found bool, err error)
-	// CredentialsOf — пользователь и хэш пароля по каноническому имени.
 	CredentialsOf(ctx context.Context, username string) (c Credentials, found bool, err error)
-	// Memberships — роли пользователя по проектам.
 	Memberships(ctx context.Context, userID int64) (map[string]string, error)
 	// Members — участники проекта; существование проекта проверяет сервис.
 	Members(ctx context.Context, project string) ([]*Member, error)
@@ -59,7 +54,6 @@ type UserTx interface {
 	SetUserDisabled(ctx context.Context, id int64, disabled bool) error
 	SetPasswordHash(ctx context.Context, id int64, hash string) error
 	InsertIdentity(ctx context.Context, userID int64, provider, subject string) error
-	// DeleteIdentity убирает привязку пользователя; removed == false — такой не было.
 	DeleteIdentity(ctx context.Context, userID int64, provider, subject string) (removed bool, err error)
 	// ReplaceMember задаёт роль в проекте; пустая снимает доступ.
 	ReplaceMember(ctx context.Context, project string, user int64, role string) error
@@ -75,7 +69,6 @@ type SessionRepo interface {
 type SessionTx interface {
 	SessionRepo
 	InsertSession(ctx context.Context, s Session) error
-	// DeleteExpired убирает входы, истёкшие к before.
 	DeleteExpired(ctx context.Context, before time.Time) error
 	DeleteSession(ctx context.Context, id string) error
 	SetSessionExpiry(ctx context.Context, id string, expires time.Time) error

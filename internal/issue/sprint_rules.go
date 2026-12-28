@@ -11,15 +11,10 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила спринта без базы: имя, поля правки, даты старта, имя хвостового спринта, выбор места для хвоста.
-
-// SprintNameMax — предел имени спринта, как в CHECK таблицы sprints.
 const SprintNameMax = 60
 
-// sprintGoalMax — предел цели спринта в байтах строки.
 const sprintGoalMax = 2000
 
-// sprintDefaultDays — длина спринта, если конец не задан.
 const sprintDefaultDays = 14
 
 // continuedSuffix — самый длинный суффикс имени хвостового спринта; основа укорачивается под него.
@@ -192,14 +187,13 @@ func ContinuedName(name string, taken func(string) (bool, error)) (string, error
 type TailChoice int
 
 const (
-	TailAsk      TailChoice = iota // выбора нет: отказ со списком
-	TailBacklog                    // вне спринта
-	TailNext                       // ближайший запланированный
-	TailNew                        // новый спринт
-	TailExplicit                   // номер или имя запланированного
+	TailAsk TailChoice = iota
+	TailBacklog
+	TailNext
+	TailNew
+	TailExplicit
 )
 
-// ParseTailChoice разбирает move_to.
 func ParseTailChoice(moveTo string) TailChoice {
 	switch strings.ToLower(strings.TrimSpace(moveTo)) {
 	case "":

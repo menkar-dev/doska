@@ -116,5 +116,4 @@ func SpacedRanks(n int) []string {
 	return out
 }
 
-// RankOverflow — ключ вышел за предел длины: ранги всей доски пора пересчитать.
 func RankOverflow(rank string) bool { return len(rank) > RankMaxLen }

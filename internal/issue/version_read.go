@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения версий: отказ «нет такой», видимость, поиск по номеру или имени, куда уносить хвост.
-
 // LoadVersion — версия с прогрессом; нет такой — NotFound.
 func LoadVersion(ctx context.Context, r VersionRepo, id int64) (*Version, error) {
 	v, found, err := r.Version(ctx, id)

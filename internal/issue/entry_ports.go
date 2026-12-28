@@ -6,14 +6,10 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// EntryRepo — порт хранения журнала задач и комментариев: чтения, без правил. Видимость и права проверяет сервис.
 type EntryRepo interface {
-	// Entry — запись по номеру (без числа ревизий); found == false — такой нет.
 	Entry(ctx context.Context, id int64) (e *Entry, found bool, err error)
 	RevisionCount(ctx context.Context, id int64) (int, error)
-	// Revisions — прежние тексты комментария, старые первыми.
 	Revisions(ctx context.Context, id int64) ([]Revision, error)
-	// TaskEntries — журнал задачи по возрастанию id, события на языке читателя; у правленых и удалённых — история.
 	TaskEntries(ctx context.Context, task int64) ([]Entry, error)
 	// Feed — записи ленты вместе с задачей, не больше q.Limit; total — сколько записей подходит фильтру без курсора
 	// (-1, если q.Total не просили).
@@ -39,9 +35,7 @@ type CommentTaskOps interface {
 	TouchAt(ctx context.Context, task int64, at string) (found bool, err error)
 }
 
-// CommentUnit — единица работы комментариев: репозиторий журнала, запись задачи, уведомления и события.
 type CommentUnit interface {
-	// Sink — запись комментария, события о стирании истории и упоминания.
 	Sink
 	CommentTaskOps
 	Stamp() string
@@ -50,7 +44,6 @@ type CommentUnit interface {
 	DropNotifications(ctx context.Context, entry int64) error
 }
 
-// CommentUnits — граница транзакции сценариев комментариев.
 type CommentUnits interface {
 	Write(ctx context.Context, fn func(CommentUnit) error) error
 }
@@ -61,7 +54,6 @@ type LogRedactor interface {
 	RedactLog(ctx context.Context, entries []Entry) ([]Entry, error)
 }
 
-// ActivityRights — права читающего ленту.
 type ActivityRights interface {
 	ProjectRights
 	SeesAll(ctx context.Context) bool

@@ -4,9 +4,7 @@ import "context"
 
 // WorklogRepo — порт хранения учёта времени: чтения журнала работ, без правил. Видимость и права проверяет сервис.
 type WorklogRepo interface {
-	// Worklog — запись по номеру; found == false — такой нет.
 	Worklog(ctx context.Context, id int64) (w *Worklog, found bool, err error)
-	// TaskWorklogs — журнал работ задачи, свежие сверху.
 	TaskWorklogs(ctx context.Context, task int64) ([]*Worklog, error)
 }
 

@@ -10,9 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения спринтов: нет такого, ссылка, куда класть «одним щелчком», burndown и история закрытого.
-
-// LoadSprint — спринт по номеру; нет такого — NotFound.
 func LoadSprint(ctx context.Context, r SprintRepo, id int64) (*Sprint, error) {
 	sp, found, err := r.Sprint(ctx, id)
 	if err != nil {
@@ -69,13 +66,11 @@ func QuickSprint(open []*Sprint) *Sprint {
 	return nil
 }
 
-// BurnPoint — снятая точка burndown: объём и остаток SP на день.
 type BurnPoint struct {
 	Day              string
 	Scope, Remaining int
 }
 
-// BurnDay — день спринта: объём и остаток (nil — день ещё не наступил) и идеальная линия.
 type BurnDay struct {
 	Day       string
 	Scope     *int
@@ -196,7 +191,6 @@ func Burndown(sp *Sprint, pts []BurnPoint, today string) []BurnDay {
 	return out
 }
 
-// HistMember — задача закрытого спринта на момент закрытия.
 type HistMember struct {
 	SprintID, TaskID int64
 	Points           *int
@@ -231,7 +225,6 @@ func ApplyHist(sp *Sprint, ms []HistMember) {
 	}
 }
 
-// Исход задачи в закрытом спринте.
 const (
 	SprintDone      = "done"
 	SprintCarried   = "carried_over" // не закончена: ушла в другой спринт или в бэклог
@@ -249,7 +242,6 @@ func (m HistMember) Outcome() string {
 	return SprintCarried
 }
 
-// TaskSprint — спринт в истории задачи; Outcome и Points (SP при завершении) есть только у закрытых.
 type TaskSprint struct {
 	ID          int64
 	Name, State string

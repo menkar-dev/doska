@@ -12,10 +12,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Процессы: создание, правка с планом переезда карточек, смена процесса проекта, удаление. Статус имеет
-// неизменный ключ и категорию; вся логика доски идёт по категории, а не по ключу.
+// Статус имеет неизменный ключ и категорию; вся логика доски идёт по категории, а не по ключу.
 
-// WorkflowInput — процесс целиком, как его присылает редактор.
 type WorkflowInput struct {
 	Name        string                `json:"name"`
 	Statuses    []workflow.WStatus    `json:"statuses"`
@@ -40,7 +38,6 @@ type ProjectWorkflowInput struct {
 	NoMoves    bool              `json:"-"` // как у WorkflowInput
 }
 
-// Move — сколько карточек переедет из статуса в статус.
 type Move struct {
 	From      string             `json:"from"`
 	FromLabel string             `json:"from_label"`
@@ -91,7 +88,6 @@ type WorkflowPlan struct {
 	NeedBacklog bool `json:"need_backlog,omitempty"`
 }
 
-// Render — Changes текстом на языке читателя; nil остаётся nil.
 func (p *WorkflowPlan) Render(lang string) *WorkflowPlan {
 	if p == nil {
 		return nil
@@ -184,8 +180,6 @@ func checkWorkflow(in *WorkflowInput) (backlog bool, err error) {
 	return backlog, nil
 }
 
-// planMoves — куда поедут карточки из статусов from (с их числом) в процесс to. mapping задаёт явно; без
-// него — то же имя или та же категория. required — статусы, для которых явный выбор обязателен при применении.
 func planMoves(fromWF int64, from []workflow.WStatus, counts, archived map[string]int, to *workflow.Workflow, mapping map[string]string, required func(workflow.WStatus) bool) ([]Move, error) {
 	var moves []Move
 	for _, st := range from {
@@ -348,7 +342,6 @@ func describeStatuses(ss []workflow.WStatus) string {
 	return strings.Join(parts, ", ")
 }
 
-// diffWorkflow — человеческое описание правки процесса для журнала и предпросмотра.
 func diffWorkflow(cur *workflow.Workflow, in *WorkflowInput) []i18n.M {
 	var ch []i18n.M
 	if cur.Name != in.Name {
@@ -456,7 +449,7 @@ func planWorkflow(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Work
 	}
 	for k := range in.Mapping {
 		if next.Status(k) != nil {
-			delete(in.Mapping, k) // статус остаётся — его карточки никуда не едут
+			delete(in.Mapping, k)
 		}
 	}
 	moves, err := planMoves(cur.ID, removed, counts, archived, next, in.Mapping, func(workflow.WStatus) bool { return true })
@@ -751,7 +744,6 @@ func setProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key
 	return plan, nil
 }
 
-// StatusRename — смена ключа статуса: номер, прежний и новый ключ.
 type StatusRename struct {
 	ID       int64
 	From, To string

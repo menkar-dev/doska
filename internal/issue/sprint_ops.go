@@ -10,11 +10,9 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Сценарии спринта: создание, правка, старт, завершение, удаление. Решения — здесь, хранилище
-// за SprintUnit только читает и пишет строки; события журнала задач идут через Sink, журнал настроек — через Audit.
-// Права (администратор) проверяет вызывающий — service.SprintService.
+// Решения — здесь, хранилище за SprintUnit только читает и пишет строки. Права (администратор) проверяет
+// вызывающий — service.SprintService.
 
-// SprintSubject — адресат записи журнала настроек о спринте.
 func SprintSubject(id int64) string { return "sprint:" + strconv.FormatInt(id, 10) }
 
 func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author string) (int64, error) {
@@ -121,7 +119,6 @@ func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64,
 	return id, adopted, err
 }
 
-// writableSprint — спринт есть и не закрыт.
 func writableSprint(ctx context.Context, tx SprintRepo, id int64) (*Sprint, error) {
 	sp, err := LoadSprint(ctx, tx, id)
 	if err != nil {
@@ -130,7 +127,6 @@ func writableSprint(ctx context.Context, tx SprintRepo, id int64) (*Sprint, erro
 	return sp, CheckSprintWritable(sp)
 }
 
-// UpdateSprint правит имя, цель, даты и ёмкость запланированного или идущего спринта.
 func UpdateSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) error {
 	return r.Write(ctx, func(u SprintUnit) error {
 		tx := u.SprintTx()
@@ -238,7 +234,6 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 			return nil, err
 		}
 		if !found {
-			// За спринтом демо свой спринт не встаёт, а отметка ушла бы именно в него.
 			if sp.Demo {
 				return nil, i18n.Invalid("err.sprint.no_planned")
 			}
@@ -340,7 +335,6 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 				return err
 			}
 		}
-		// Состав замораживается целиком, до переноса хвоста.
 		if err := tx.Freeze(ctx, id); err != nil {
 			return err
 		}

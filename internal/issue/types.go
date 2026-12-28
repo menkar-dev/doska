@@ -6,7 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// TaskType — тип задачи с подписью для интерфейса.
 type TaskType struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
@@ -23,7 +22,6 @@ var TaskTypes = func() []TaskType {
 	return out
 }()
 
-// TypeName — подпись типа на языке lang; незнакомый ключ возвращается как есть.
 func TypeName(lang, t string) string {
 	if !validType(t) {
 		return t

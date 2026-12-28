@@ -12,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// sg — подсказка к запросу, где «|» — курсор.
 func sg(t *testing.T, s *store.Store, q string) *Suggestion {
 	t.Helper()
 	rs := []rune(q)
@@ -206,7 +205,6 @@ func TestSuggestPositions(t *testing.T) {
 	if it := find(r, "In Progress"); it.From != 9 || it.To != 14 {
 		t.Errorf("незакрытая кавычка, span: %+v", it)
 	}
-	// Курсор сразу за закрытой строкой — дальше AND/OR, а не значения.
 	r = sg(t, s, `status = "Backlog"|`)
 	if r.Context != "keyword" || find(r, "AND") == nil {
 		t.Errorf("за закрытой строкой: %s %v", r.Context, texts(r))
@@ -269,7 +267,6 @@ func TestSuggestValuesByField(t *testing.T) {
 	if r = sg(t, s, "project = веб|"); find(r, "web") == nil || find(r, "infra") != nil {
 		t.Errorf("проект по названию: %v", texts(r))
 	}
-	// Метки с числом.
 	r = sg(t, s, "label IN (|")
 	ui, api := find(r, "ui"), find(r, "api")
 	if ui == nil || api == nil || *ui.Count != 2 || *api.Count != 1 || ui.Category != "label" || ui.Insert != "ui" {
@@ -292,7 +289,6 @@ func TestSuggestValuesByField(t *testing.T) {
 	if sp == nil || sp.Hint != "active" || *sp.Count != 1 || sp.Insert != `"Спринт 1" ` || find(r, "openSprints()") == nil {
 		t.Errorf("спринты: %+v %v", sp, texts(r))
 	}
-	// Релизы.
 	r = sg(t, s, "fixVersion = |")
 	if it := find(r, "1.0"); it == nil || it.Category != "release" || *it.Count != 1 || !strings.HasPrefix(it.Hint, "unreleased") || find(r, "releasedVersions()") == nil {
 		t.Errorf("релизы: %+v %v", it, texts(r))

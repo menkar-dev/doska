@@ -36,17 +36,14 @@ type BulkFailure struct {
 	Unmet    []UnmetList `json:"unmet,omitempty"`
 }
 
-// FailureOf — отказ одной задачи пакета: текст по-английски для логов, ошибка и код — для ответа.
 func FailureOf(id int64, err error) BulkFailure {
 	return BulkFailure{ID: id, Error: err.Error(), Code: i18n.ErrKey(err), Err: err}
 }
 
-// BulkError — пакет не применён целиком; Failures — все задачи, которые не прошли.
 type BulkError struct{ Failures []BulkFailure }
 
 func (e *BulkError) Error() string { return e.Text(i18n.LangEN) }
 
-// Text — сводка отказов на языке запроса.
 func (e *BulkError) Text(lang string) string {
 	fs := e.LocalFailures(lang)
 	parts := make([]string, len(fs))
@@ -58,7 +55,6 @@ func (e *BulkError) Text(lang string) string {
 
 func (e *BulkError) Code() string { return "err.bulk.failed" }
 
-// LocalFailures — копия отказов с текстами на языке запроса.
 func (e *BulkError) LocalFailures(lang string) []BulkFailure {
 	out := make([]BulkFailure, len(e.Failures))
 	copy(out, e.Failures)
@@ -145,7 +141,6 @@ type TaskWarnings struct {
 	Warnings []string `json:"warnings"`
 }
 
-// SprintDelta — спринт, чей состав изменился: SP до и после, ёмкость, velocity.
 type SprintDelta struct {
 	ID          int64   `json:"id"`
 	Name        string  `json:"name"`
@@ -161,34 +156,29 @@ type SprintDelta struct {
 // Load — объём незакрытого спринта: SP и число задач.
 type Load struct{ Points, Tasks int }
 
-// SprintHead — шапка спринта для итога пакета.
 type SprintHead struct {
 	Name, State string
 	Capacity    *int
 	Velocity    float64
 }
 
-// Batch — пакет: одна правка на каждую задачу списка в одной единице работы, точка сохранения на задачу.
 type Batch struct {
 	IDs      []int64
 	Category string // вместо статуса: первая достижимая категория
 	Ack, Dry bool
 	// Before — проверка до задач (метки, «вынуть можно только своё»): отказы списком идут в пакет.
 	Before func(Tx) ([]BulkFailure, error)
-	// Patch — правка для задачи по её текущему состоянию.
-	Patch func(cur *State) Patch
+	Patch  func(cur *State) Patch
 	// Perms — права, нужные на каждую задачу пакета; пусто — edit.
 	Perms []string
 }
 
-// BatchOut — итог пакета без задач: Preview — задачи «после» пробного прогона.
 type BatchOut struct {
 	Warnings []TaskWarnings
 	Sprints  []SprintDelta
 	Preview  []*Task
 }
 
-// errDryRun — откат пробного прогона: единица работы откатывает всё, что сделала.
 var errDryRun = errors.New("dry run")
 
 // Bulk разбирает массовую правку и гонит её через пакет. Порядок отказов: взаимоисключение, метки,

@@ -1,7 +1,7 @@
 package issue
 
-// Проверки переходов по чеклистам DoR/DoD — один вызов в правке и в создании, чтобы UI, REST, MCP,
-// пакетная правка, план спринта и команды получали её без отдельных путей.
+// Проверки переходов по DoR/DoD — один вызов в правке и в создании: UI, REST, MCP, пакет, план спринта и команды
+// получают их без отдельных путей.
 
 import (
 	"context"
@@ -39,7 +39,6 @@ const (
 	FieldDoD = "cf_dod"
 )
 
-// transitionRule — какой список проверяется и на какой смене категории.
 type transitionRule struct {
 	field, label, validator string
 	applies                 func(from, to string) bool
@@ -56,7 +55,6 @@ var transitionRules = []transitionRule{
 	}},
 }
 
-// ruleHit — список с неотмеченными обязательными пунктами.
 type ruleHit struct {
 	field, label string
 	unmet        []string
@@ -80,7 +78,6 @@ type WarnError struct {
 
 func (e *WarnError) Error() string { return e.Text(i18n.LangEN) }
 
-// Text — предупреждения и что делать на языке запроса.
 func (e *WarnError) Text(lang string) string {
 	return i18n.Tr(lang, "err.rules.warn", strings.Join(e.Warnings, " | "))
 }
@@ -95,7 +92,7 @@ func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to
 	if from == to {
 		return nil, nil, nil
 	}
-	var fs map[string]ChecklistView // читается один раз на переход, когда он нужен любому правилу
+	var fs map[string]ChecklistView
 	for _, r := range transitionRules {
 		if !r.applies(from, to) {
 			continue
@@ -162,7 +159,6 @@ func CheckTransition(ctx context.Context, l Lists, ack bool, warned *[]string, p
 	return events, nil
 }
 
-// UnmetOf — то же структурой, из ошибки задачи пакета.
 func UnmetOf(err error) []UnmetList {
 	var we *WarnError
 	if errors.As(err, &we) {
@@ -171,7 +167,6 @@ func UnmetOf(err error) []UnmetList {
 	return nil
 }
 
-// WarnsOf достаёт предупреждения из ошибки задачи пакета.
 func WarnsOf(err error) []string {
 	var we *WarnError
 	if errors.As(err, &we) {

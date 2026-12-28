@@ -22,7 +22,6 @@ const (
 
 var agentRoleRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
-// Agent — строка агента со сведениями пула. LeasedUntil пуст — имя не выдано (не выдавалось или возвращено).
 type Agent struct {
 	ID          int64
 	Name        string
@@ -34,7 +33,6 @@ type Agent struct {
 	LeaseCard   string
 }
 
-// Busy — имя выдано и срок не вышел.
 func (a *Agent) Busy(now time.Time) bool {
 	return a.LeasedUntil != "" && a.LeasedUntil > now.UTC().Format(TimeLayout)
 }
@@ -43,7 +41,7 @@ func (a *Agent) Busy(now time.Time) bool {
 type AgentFacts struct {
 	Entries   int
 	OpenTasks int
-	Tokens    int // действующие
+	Tokens    int
 	Groups    int
 	Projects  []string // проекты с ролью
 }
@@ -59,7 +57,6 @@ func OpenTasksOf(id int64, all []*Agent, facts map[int64]AgentFacts) int {
 	return n
 }
 
-// Lease — выданное имя.
 type Lease struct {
 	Name, Role, Card, Until string
 }
@@ -220,7 +217,6 @@ func TouchLease(ctx context.Context, units UserUnits, r AgentRepo, now time.Time
 	})
 }
 
-// SetLeaseMinutes — срок выдачи имени (настройка доски).
 func SetLeaseMinutes(ctx context.Context, units UserUnits, minutes int) error {
 	if minutes < 1 || minutes > maxLeaseMinutes {
 		return i18n.Invalid("err.agents.lease_minutes", maxLeaseMinutes)
@@ -233,7 +229,6 @@ func SetLeaseMinutes(ctx context.Context, units UserUnits, minutes int) error {
 	})
 }
 
-// SetAgentRole задаёт роль агента в пуле; пустая — вывести из пула (выдача снимается).
 func SetAgentRole(ctx context.Context, units UserUnits, id int64, role string) error {
 	role = strings.ToLower(strings.TrimSpace(role))
 	if role != "" && !agentRoleRE.MatchString(role) {
@@ -277,7 +272,6 @@ type CleanupInput struct {
 	DryRun bool
 }
 
-// CleanupItem — что изменится с одним агентом. Blocked не пуст — действие над ним невозможно.
 type CleanupItem struct {
 	ID      int64
 	Name    string
@@ -286,7 +280,6 @@ type CleanupItem struct {
 	Blocked []i18n.M
 }
 
-// CleanupPlan — предпросмотр; он же итог выполненного действия.
 type CleanupPlan struct {
 	Action string
 	Into   string

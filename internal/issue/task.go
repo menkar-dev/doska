@@ -8,8 +8,8 @@ import (
 // Task — модель задачи: без JSON-тегов, наружу уходит service.TaskDTO. Поля после Rank вычисляются при чтении и в базе не лежат.
 type Task struct {
 	ID          int64
-	Key         string // TSK-12; у задачи без проекта ключа нет
-	Type        string // task | bug | story | epic | subtask
+	Key         string
+	Type        string
 	Title       string
 	Description string
 	Status      string
@@ -18,11 +18,11 @@ type Task struct {
 	Assignee    string
 	Refs        string // ветки, коммиты, пути к докам — свободный текст
 	Tags        []string
-	Due         string   // YYYY-MM-DD
-	Start       string   // YYYY-MM-DD, начало (роадмап)
-	Points      *int     // story points
-	Hours       *float64 // необязательная оценка в часах
-	Value       *int     // ценность 1–5
+	Due         string
+	Start       string // YYYY-MM-DD, начало (роадмап)
+	Points      *int
+	Hours       *float64
+	Value       *int
 	Rank        string
 	CreatedAt   string
 	UpdatedAt   string
@@ -31,9 +31,8 @@ type Task struct {
 	// NextSprint — ждёт следующий спринт, пока его не завели; тогда SprintID нет.
 	NextSprint bool
 
-	// Статус глазами процесса проекта.
 	StatusLabel string
-	Category    string // backlog | active | waiting | done | cancelled
+	Category    string
 	// Queue — статус с флагом «очередь»: взята, но не начата.
 	Queue bool
 	// NoLeave — страница задачи: из спринта в бэклог процесс не пускает.
@@ -61,7 +60,7 @@ type Task struct {
 	RemainingHours *float64
 
 	PriorityLabel string
-	Score         *float64 // value / estimate — подсказка, не порядок
+	Score         *float64
 	Overdue       bool
 	OpenBlockers  []int64
 	// BlockedByOpen — ключи открытых блокеров (у задачи без проекта — #номер).
@@ -70,7 +69,7 @@ type Task struct {
 	BlockerRefs []BlockerRef
 	Parent      int64
 	Subtasks    *Rollup
-	LabelInfo   []*Label // метки с именами и цветами (для интерфейса)
+	LabelInfo   []*Label
 	// LeftSprint — в списке закрытого спринта: задача была в нём при
 	// завершении, потом переоткрыта и вынута (его состав заморожен).
 	LeftSprint bool
@@ -87,7 +86,6 @@ func (Task) MarshalJSON() ([]byte, error) {
 	return nil, errors.New("issue.Task:not-encodable:use-service.TaskDTO")
 }
 
-// Handle — как задачу называть людям: ключ, а без проекта — #номер.
 func (t *Task) Handle() string {
 	if t.Key != "" {
 		return t.Key
@@ -95,10 +93,8 @@ func (t *Task) Handle() string {
 	return "#" + strconv.FormatInt(t.ID, 10)
 }
 
-// URL — адрес страницы задачи: единственное место, где он собирается.
 func (t *Task) URL() string { return TaskHref(t.ID, t.Key) }
 
-// State — задача глазами правок.
 func (t *Task) State() *State {
 	return &State{
 		ID: t.ID, Key: t.Key, Type: t.Type, Title: t.Title, Description: t.Description,
@@ -112,7 +108,6 @@ func (t *Task) State() *State {
 	}
 }
 
-// Placed — статус и спринт задачи для правила «спринт ⇔ статус».
 func (t *Task) Placed() Placed {
 	return Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, SprintState: t.SprintState, Handle: t.Handle()}
 }
@@ -135,7 +130,6 @@ func (t *Task) TimePct() int {
 // TimeOver — потрачено больше оценки.
 func (t *Task) TimeOver() bool { return t.Hours != nil && t.SpentMin > HoursToMin(*t.Hours) }
 
-// ExplicitRemaining — явно заданный остаток в часах (для формы правки).
 func (t *Task) ExplicitRemaining() *float64 {
 	if t.ExplicitMin == nil {
 		return nil
@@ -149,14 +143,12 @@ type Rollup struct {
 	Total, Done, Points, DonePoints, Unestimated int
 }
 
-// BlockerRef — открытый блокер задачи: для маркера на карточке.
 type BlockerRef struct {
 	ID    int64
 	Key   string
 	Title string
 }
 
-// Handle — ключ блокера, а без проекта — #номер.
 func (b BlockerRef) Handle() string {
 	if b.Key != "" {
 		return b.Key
@@ -164,10 +156,8 @@ func (b BlockerRef) Handle() string {
 	return "#" + strconv.FormatInt(b.ID, 10)
 }
 
-// URL — адрес страницы блокера (/browse/KEY).
 func (b BlockerRef) URL() string { return TaskHref(b.ID, b.Key) }
 
-// Relations — связи задачи, показанные с её стороны.
 type Relations struct {
 	Blocks, BlockedBy, RelatesTo []Ref
 	Parent                       *Ref
@@ -175,7 +165,6 @@ type Relations struct {
 	DuplicatedBy                 []Ref
 }
 
-// ChecklistBlock — значение поля checklist в задаче.
 type ChecklistBlock struct {
 	Items    []ChecklistItemState
 	Progress ChecklistProgress

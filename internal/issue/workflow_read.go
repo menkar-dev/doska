@@ -6,8 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Правила чтения процессов: процесс задачи без проекта, отказ «нет такого», видимость проектов.
-
 // LoadWorkflow — процесс с проектами; нет такого — NotFound.
 func LoadWorkflow(ctx context.Context, r WorkflowReader, id int64) (*workflow.Workflow, error) {
 	w, found, err := r.Workflow(ctx, id)

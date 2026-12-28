@@ -16,7 +16,6 @@ type Fld string
 
 func (f Fld) Text(lang string) string { return i18n.Tr(lang, "fld.h."+string(f)) }
 
-// Typ — ключ типа задачи; текст по языку читателя.
 type Typ string
 
 func (t Typ) Text(lang string) string { return TypeName(lang, string(t)) }
@@ -39,7 +38,6 @@ type StKey struct {
 
 func (s StKey) Text(string) string { return s.Key }
 
-// Cat — ключ категории статуса; текст по языку читателя.
 type Cat string
 
 func (c Cat) Text(lang string) string { return i18n.Tr(lang, "cat."+string(c)) }
@@ -47,7 +45,6 @@ func (c Cat) Text(lang string) string { return i18n.Tr(lang, "cat."+string(c)) }
 // Paren — пояснения в скобках после значения; пустые пропускаются.
 type Paren []any
 
-// Items — непустые пояснения текстом.
 func (p Paren) Items(lang string) []string {
 	var out []string
 	for _, a := range p {
@@ -73,10 +70,8 @@ func (p Paren) Text(lang string) string {
 	return b.String()
 }
 
-// Ev — событие: ключ каталога и позиционные аргументы.
 func Ev(key string, a ...any) i18n.M { return i18n.M{Key: key, Args: a} }
 
-// Join — несколько событий одной записью: «часть, часть».
 func Join(parts ...i18n.M) i18n.M {
 	a := make([]any, len(parts))
 	for i, p := range parts {
@@ -85,7 +80,6 @@ func Join(parts ...i18n.M) i18n.M {
 	return i18n.M{Key: i18n.EvJoinKey, Args: a}
 }
 
-// StOf — статус процесса w для записи в журнал.
 func StOf(w *workflow.Workflow, st *workflow.WStatus) St {
 	return St{WF: w.ID, Key: st.Key, Lab: st.Label}
 }
@@ -123,7 +117,6 @@ func TextChange(field Fld, old string, reason Paren) i18n.M {
 	return Ev("ev.text_changed", field, reason, old)
 }
 
-// joinWith — то же, что Join, но через «; ».
 func joinWith(sep string, parts ...i18n.M) i18n.M {
 	m := Join(parts...)
 	if sep == "; " {

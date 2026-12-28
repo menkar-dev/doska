@@ -67,7 +67,7 @@ type JournalPage struct {
 
 // JournalReq — параметры страницы: порядок, id записи, после которой продолжать (HasAfter), limit, max_text.
 type JournalReq struct {
-	Desc     bool // новые сначала
+	Desc     bool
 	After    int64
 	HasAfter bool
 	Limit    int

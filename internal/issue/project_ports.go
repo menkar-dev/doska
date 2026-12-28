@@ -5,7 +5,7 @@ import "context"
 // Project — проект: модель домена. JSON-тегов нет, форма наружу — DTO сервиса.
 type Project struct {
 	Key        string
-	Prefix     string // префикс ключей задач: TSK → TSK-12
+	Prefix     string
 	Name       string
 	Color      string
 	WorkflowID int64
@@ -16,23 +16,20 @@ type Project struct {
 	Total      int
 }
 
-// ProjectDetail — строка проекта, нужная правке.
 type ProjectDetail struct {
 	Name, Color, Prefix string
 	Archived            bool
 }
 
-// ProjectInput — создание и правка проекта; nil-поля не трогаются.
 type ProjectInput struct {
 	Key        string
-	Prefix     *string // пусто при создании — выводится из ключа
+	Prefix     *string
 	Name       *string
 	Color      *string
 	WorkflowID int64
 	Author     string
 }
 
-// BoardCfg — настройка доски одного проекта.
 type BoardCfg struct {
 	ShowBacklog    bool
 	CollapseGroups bool
@@ -52,9 +49,7 @@ type ChecklistView struct {
 
 // ProjectReader — чтения, на которых решается, можно ли писать в проект.
 type ProjectReader interface {
-	// ProjectState — проект в архиве; found == false, если проекта нет.
 	ProjectState(ctx context.Context, key string) (archived, found bool, err error)
-	// OpenProjectKeys — ключи проектов не в архиве по возрастанию.
 	OpenProjectKeys(ctx context.Context) ([]string, error)
 }
 
@@ -63,9 +58,7 @@ type ProjectRepo interface {
 	ProjectReader
 	// Projects — проекты с числом задач: живые по ключу, потом архивные; видимость решает сервис.
 	Projects(ctx context.Context, includeArchived bool) ([]*Project, error)
-	// Project — проект по ключу; found == false — такого нет.
 	Project(ctx context.Context, key string) (p *Project, found bool, err error)
-	// ProjectDetail — строка проекта; found == false, если проекта нет.
 	ProjectDetail(ctx context.Context, key string) (d ProjectDetail, found bool, err error)
 	ProjectExists(ctx context.Context, key string) (bool, error)
 	// UsedPrefixes — префиксы других проектов и прежние префиксы, которые нельзя занимать (история ключей).
@@ -78,13 +71,11 @@ type ProjectRepo interface {
 	TaskLabels(ctx context.Context, ids []int64) string
 	// OtherLinked — задачи за пределами проекта, связанные с task.
 	OtherLinked(ctx context.Context, task int64, project string) ([]int64, error)
-	// ProjectTaskCount — сколько задач в проекте; ошибка чтения — 0.
 	ProjectTaskCount(ctx context.Context, project string) int
 	// BoardRecs — настройки доски по проектам; проекта нет в карте — запись не задана.
 	BoardRecs(ctx context.Context) (map[string]BoardRec, error)
 	// ChecklistFieldKeys — ключи полей-чеклистов по возрастанию.
 	ChecklistFieldKeys(ctx context.Context) ([]string, error)
-	// ChecklistViews — настройка обоих списков проекта.
 	ChecklistViews(ctx context.Context, project string) (map[string]ChecklistView, error)
 }
 

@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// SprintLoad — объём спринта: SP и число задач.
 type SprintLoad struct{ Points, Tasks int }
 
 // PlanRepo — порт планирования: пакет правок спринта плюс чтения вне единицы работы.
@@ -17,7 +16,6 @@ type PlanRepo interface {
 	PlanReads
 }
 
-// PlanRun — прогон планирования: спринт до правки, номера задач пакета и итог пакета.
 type PlanRun struct {
 	Sprint *Sprint
 	IDs    []int64
@@ -98,7 +96,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 				return nil, err
 			}
 			if !found {
-				continue // «нет задачи» назовёт сам пакет
+				continue
 			}
 			if cur == nil || *cur != sprintID {
 				fails = append(fails, FailureOf(id, i18n.Invalid("err.sprint.task_not_in", before.Name)))

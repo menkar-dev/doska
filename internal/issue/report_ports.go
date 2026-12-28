@@ -2,7 +2,6 @@ package issue
 
 import "context"
 
-// CatTotals — число задач и очков одной категории потока.
 type CatTotals struct {
 	Category      string
 	Tasks, Points int
@@ -29,7 +28,6 @@ type ReportRepo interface {
 	FlowDays(ctx context.Context, since string) (map[string]bool, error)
 	// FlowSums — день → категория → сумма задач (или очков) с since; project "" — все неархивные.
 	FlowSums(ctx context.Context, since, project string, points bool) (map[string]map[string]int, error)
-	// VersionCategories — задачи версии по категориям потока.
 	VersionCategories(ctx context.Context, version int64) ([]CatTotals, error)
 	// EpicTotals — своды подзадач эпиков из ids (видимых проектов).
 	EpicTotals(ctx context.Context, ids []int64) ([]EpicTotals, error)

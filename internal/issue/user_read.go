@@ -15,7 +15,6 @@ import (
 // неотличимы для вызывающего.
 var ErrBadLogin = errors.New("bad username or password")
 
-// LoadUserByName — пользователь по имени (имя приводится к каноническому виду); нет такого — NotFound.
 func LoadUserByName(ctx context.Context, r UserRepo, name string) (*User, error) {
 	u, found, err := r.UserByName(ctx, NormUsername(name))
 	if err != nil {
@@ -39,7 +38,6 @@ func LoadOwner(ctx context.Context, r UserRepo) (*User, error) {
 	return u, nil
 }
 
-// LoadUser — пользователь по номеру; нет такого — NotFound.
 func LoadUser(ctx context.Context, r UserRepo, id int64) (*User, error) {
 	u, found, err := r.UserByID(ctx, id)
 	if err != nil {
@@ -75,7 +73,6 @@ func PrincipalFor(ctx context.Context, perms PermissionRepo, u *User) (*Principa
 		Rights: rights}, nil
 }
 
-// RightsFor — права пользователя по схемам; неизвестный — без прав.
 func RightsFor(ctx context.Context, perms PermissionRepo, userID int64) (*Rights, error) {
 	f, found, err := perms.RightsFacts(ctx, userID)
 	if err != nil {

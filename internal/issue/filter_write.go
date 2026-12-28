@@ -13,7 +13,6 @@ import (
 // по токену — только свой (тот же author) и никогда — фильтр владельца. Имена агентов под одним токеном
 // не проверяются: это защита от ошибки, не от умысла. Сами права сценарии не проверяют: anyAuthor приходит параметром.
 
-// FilterSubject — адресат записи журнала настроек о фильтре.
 func FilterSubject(id int64) string { return "filter:" + strconv.FormatInt(id, 10) }
 
 func CheckFilterName(v string) (string, error) {
@@ -77,7 +76,6 @@ func FilterWritable(f *SavedFilter, author string, anyAuthor bool) error {
 	return nil
 }
 
-// CreateFilter сохраняет запрос под именем; номер фильтра перечитывает вызывающий.
 func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, error) {
 	if in.Name == nil || in.JQL == nil {
 		return 0, i18n.Invalid("err.filter.need_name_jql")
@@ -108,7 +106,6 @@ func CreateFilter(ctx context.Context, r AdminRepo, in FilterInput) (int64, erro
 	return id, err
 }
 
-// UpdateFilter правит имя и запрос; anyAuthor — вправе ли правящий трогать чужой фильтр.
 func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, anyAuthor bool) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FilterTx()
@@ -157,7 +154,6 @@ func UpdateFilter(ctx context.Context, r AdminRepo, id int64, in FilterInput, an
 	})
 }
 
-// DeleteFilter удаляет фильтр.
 func DeleteFilter(ctx context.Context, r AdminRepo, id int64, author string, anyAuthor bool) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FilterTx()

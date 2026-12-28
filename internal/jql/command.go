@@ -11,21 +11,17 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Команда над задачами: «sprint next state in progress tag ui» — пары «слово значение».
-// Разбор идёт по справочникам и отдаёт BulkInput пакетной правке: её правила, «всё или ничего»
-// и пробный прогон — те же. Позиции в ошибках — в рунах, с нуля.
+// Правила пакетной правки, «всё или ничего» и пробный прогон — те же. Позиции в ошибках — в рунах, с нуля.
 
-// CmdMax — потолок длины команды в байтах.
 const CmdMax = 2000
 
 // cmdValueWords — сколько слов подряд берёт значение с пробелами («in progress», имя спринта).
 const cmdValueWords = 6
 
-// CommandError — ошибка разбора: где и что ждали.
 type CommandError struct {
-	Offset   int      `json:"offset"`  // с нуля, в символах
-	Length   int      `json:"length"`  // сколько символов виновато (0 — конец строки)
-	Message  string   `json:"message"` // по-английски; на языке запроса — MessageIn
+	Offset   int      `json:"offset"` // с нуля, в символах
+	Length   int      `json:"length"`
+	Message  string   `json:"message"`
 	Expected []string `json:"expected,omitempty"`
 	Key      string   `json:"-"`
 	Args     []any    `json:"-"`
@@ -43,7 +39,6 @@ func (e *CommandError) MessageIn(lang string) string { return i18n.MsgText(lang,
 
 func (e *CommandError) Error() string { return e.Text(i18n.LangEN) }
 
-// Text — позиция, причина и ожидаемое на языке запроса.
 func (e *CommandError) Text(lang string) string {
 	s := i18n.Tr(lang, "err.cmd.pos", e.Offset+1, e.MessageIn(lang))
 	if len(e.Expected) > 0 {
@@ -62,7 +57,7 @@ type cmdTok struct {
 	start  int
 	end    int
 	quoted bool
-	open   bool // кавычка не закрыта
+	open   bool
 }
 
 func scanCommand(rs []rune) []cmdTok {
@@ -101,9 +96,9 @@ func scanCommand(rs []rune) []cmdTok {
 
 // cmdVal — одно допустимое значение слова: что показать, как пишется, во что превращается.
 type cmdVal struct {
-	text     string   // что показать и вставить
+	text     string
 	accept   []string // допустимые написания (без учёта регистра), включая text
-	value    string   // что уходит в пакетную правку
+	value    string
 	category string
 	hint     string
 	color    string
@@ -116,9 +111,9 @@ type CmdWord struct {
 	Name    string `json:"-"`
 	Field   string `json:"-"` // поле пакетной правки
 	Hint    string `json:"-"`
-	free    bool   // значение вне справочника принимается одним словом (метка, исполнитель)
-	numeric bool   // число принимается как есть (номер спринта, релиза)
-	Pos     int    `json:"-"` // место слова в списке подсказок
+	free    bool
+	numeric bool // число принимается как есть (номер спринта, релиза)
+	Pos     int  `json:"-"` // место слова в списке подсказок
 }
 
 func CmdWordOf(s string) *CmdWord {
@@ -146,7 +141,6 @@ func (w *CmdWord) isNumber(s string) bool {
 	return err == nil
 }
 
-// cmdRefs — справочники, по которым разбираются значения.
 type cmdRefs struct {
 	statuses  []cmdVal
 	sprints   []cmdVal
@@ -224,7 +218,6 @@ func staticVal(text, value, hint string, accept ...string) cmdVal {
 	return cmdVal{text: text, value: value, hint: hint, accept: append([]string{text}, accept...)}
 }
 
-// values — допустимые значения слова.
 func (r *cmdRefs) values(w *CmdWord) []cmdVal {
 	switch w.Name {
 	case "state":
@@ -296,7 +289,6 @@ func matchValue(toks []cmdTok, i int, vals []cmdVal) (int, *cmdVal) {
 	return 0, nil
 }
 
-// CommandStep — одно «слово значение» разобранной команды.
 type CommandStep struct {
 	Word   string `json:"word"`
 	Value  string `json:"value"`
@@ -453,7 +445,6 @@ type CommandResult struct {
 	Steps []CommandStep `json:"steps"`
 }
 
-// ApplyCommand разбирает команду и отдаёт пакетной правке bulk — со всеми её правилами.
 func (g *Suggester) ApplyCommand(ctx context.Context, in CommandInput, bulk func(context.Context, store.BulkInput) (*store.BulkResult, error)) (*CommandResult, error) {
 	pc, err := g.ParseCommand(ctx, in.Command, in.Author)
 	if err != nil {

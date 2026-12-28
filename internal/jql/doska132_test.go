@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// DOSKA-132: общий ключ статуса в двух процессах — подсказка показывает подпись только первого.
+// Общий ключ статуса в двух процессах — подсказка должна показывать обе подписи.
 func TestDoska132SharedStatusKeyLabels(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

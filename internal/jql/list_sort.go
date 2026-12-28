@@ -15,7 +15,7 @@ import (
 
 // ListCol — столбец таблицы списка: что показывать и по какому ключу JQL его сортировать.
 type ListCol struct {
-	Key   string // data-col и имя в localStorage
+	Key   string
 	Label string
 	Order string // ключ ORDER BY; пусто — столбец не сортируется
 	Desc  bool   // первый щелчок сортирует по убыванию (даты — свежие сверху)
@@ -47,7 +47,6 @@ func jqlOrderSplit(src string) (head, field string, desc, ok bool) {
 	return src, "", false, false
 }
 
-// ListHead — заголовок столбца: ссылка сортировки и текущее состояние.
 type ListHead struct {
 	ListCol
 	URL    string // пусто — столбец не сортируется или запрос не разобрался

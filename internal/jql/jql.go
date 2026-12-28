@@ -23,8 +23,6 @@ import (
 
 const JqlMaxLen = 2000
 
-// Пределы формы запроса: SQLite откажет на глубине выражения ~1000 уже при
-// выполнении, а сохранённый фильтр так и лежал бы сломанным.
 const (
 	jqlMaxDepth   = 50
 	jqlMaxClauses = 100
@@ -153,7 +151,6 @@ func (p *jqlParser) next() jqlTok { t := p.toks[p.i]; p.i++; return t }
 
 func init() { store.CompileJQL = CompileJQL }
 
-// CompileJQL — запрос в условие и порядок SQL.
 func CompileJQL(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time) (*store.JQLQuery, error) {
 	return compileJQL(ctx, q, d, src, now, nil)
 }
@@ -433,7 +430,6 @@ type jqlCompiler struct {
 	op jqlTok
 }
 
-// note — сведения о значениях запроса; собираются только при разборе ради перезаписи.
 func (c *jqlCompiler) note(fn func(*store.JQLFacts)) {
 	if c.rw != nil {
 		fn(&c.rw.facts)

@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения спринтов без базы: репозиторий в памяти.
-
 type fakeSprintRepoRead struct {
 	SprintRepo
 	byID     map[int64]*Sprint

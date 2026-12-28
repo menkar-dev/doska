@@ -9,7 +9,6 @@ import (
 
 // Правила чтения журнала и комментариев: запись видна и доступна по проекту её задачи; лента — по видимым проектам.
 
-// LoadEntry — запись журнала; нет такой — отказ по номеру записи.
 func LoadEntry(ctx context.Context, r EntryRepo, id int64) (*Entry, error) {
 	e, found, err := r.Entry(ctx, id)
 	if err != nil {
@@ -21,7 +20,6 @@ func LoadEntry(ctx context.Context, r EntryRepo, id int64) (*Entry, error) {
 	return e, nil
 }
 
-// EntryWithRevisions — запись с числом ревизий: так её видит вызывающий после правки.
 func EntryWithRevisions(ctx context.Context, r EntryRepo, id int64) (*Entry, error) {
 	e, err := LoadEntry(ctx, r, id)
 	if err != nil {
@@ -31,7 +29,6 @@ func EntryWithRevisions(ctx context.Context, r EntryRepo, id int64) (*Entry, err
 	return e, err
 }
 
-// taskOfEntry — задача записи; нет такой записи — отказ по номеру.
 func taskOfEntry(ctx context.Context, r EntryRepo, id int64) (int64, error) {
 	e, found, err := r.Entry(ctx, id)
 	if err != nil {
@@ -58,7 +55,6 @@ func CheckEntryWrite(ctx context.Context, r EntryRepo, tasks TaskProjects, right
 	return checkItem(ctx, tasks, rights, e.Task, id, e.Author, author, del, ui)
 }
 
-// CheckEntryAdmin — запись, доступная по праву perm проекта задачи комментария (стирание истории).
 func CheckEntryAdmin(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, id int64, perm string) error {
 	w := checked(ctx, rights)
 	if w == nil {
@@ -114,8 +110,6 @@ func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights
 	return e, revs, nil
 }
 
-// ReadActivity — журнал задач проекта (или всех), свежее сверху. Архивный проект — только если назван явно.
-// Текст удалённых комментариев не показывается; события с названной невидимой задачей читающему не отдаются.
 func ReadActivity(ctx context.Context, r EntryRepo, projects ProjectRepo, rights ActivityRights, red LogRedactor, f ActivityFilter) (*ActivityPage, error) {
 	lim := f.Limit
 	if !f.Page && (lim <= 0 || lim > ActivityMax) {

@@ -7,7 +7,6 @@ import (
 	"io"
 )
 
-// Attachment — вложение: строка метаданных; содержимое лежит в каталоге файлов под именем SHA256.
 type Attachment struct {
 	ID        int64
 	Task      int64
@@ -30,14 +29,11 @@ var inlineImages = map[string]bool{"image/png": true, "image/jpeg": true, "image
 // Image — безопасная растровая картинка: на странице у неё превью, остальное (и SVG, и HTML) только скачивается.
 func (a Attachment) Image() bool { return inlineImages[a.Mime] }
 
-// URL — где лежит содержимое (для страницы задачи и ответов API).
 func (a Attachment) URL() string { return fmt.Sprintf("/api/v1/attachments/%d/raw", a.ID) }
 
 // AttachRepo — чтения строк вложений; правил нет.
 type AttachRepo interface {
-	// Attachment — вложение по номеру; found == false — такого нет.
 	Attachment(ctx context.Context, id int64) (a *Attachment, found bool, err error)
-	// TaskAttachments — вложения задачи по возрастанию номера.
 	TaskAttachments(ctx context.Context, task int64) ([]*Attachment, error)
 }
 
@@ -59,7 +55,6 @@ type AttachScope interface {
 	// Sink — запись журнала о добавленном и удалённом вложении.
 	Sink
 	AttachTx
-	// ProjectOfTask — проект задачи; found == false — задачи нет.
 	ProjectOfTask(ctx context.Context, task int64) (project string, found bool, err error)
 	ProjectWritable(ctx context.Context, project string) error
 	// KeptNote — пояснение к отказу по квоте: сколько ещё лежит файлов без строк.
@@ -70,7 +65,6 @@ type AttachScope interface {
 // AttachUnits — граница транзакции сценариев вложений.
 type AttachUnits interface {
 	Write(ctx context.Context, fn func(AttachScope) error) error
-	// CheckProjectWritable — задача есть и её проект не в архиве.
 	CheckProjectWritable(ctx context.Context, task int64) error
 }
 
@@ -85,11 +79,9 @@ type Upload struct {
 
 // AttachFiles — каталог файлов содержимого: он не SQL-репозиторий, а ввод-вывод.
 type AttachFiles interface {
-	// Limits — пределы каталога файлов; ok == false — каталога нет.
 	Limits() (l AttachLimits, ok bool)
 	// Stage читает содержимое во временный файл не больше Max+1 байт.
 	Stage(r io.Reader) (*Upload, error)
-	// Discard убирает временный файл отклонённой загрузки.
 	Discard(u *Upload)
 	// Publish ставит содержимое под его имя; release снимает блокировку публикации — её держат до
 	// конца единицы работы, чтобы откат чужой загрузки того же содержимого не удалил файл между делом.
@@ -98,6 +90,5 @@ type AttachFiles interface {
 	DropUnused(ctx context.Context, sum string)
 	// Reclaim убирает файлы без строк, срок хранения которых вышел.
 	Reclaim(ctx context.Context)
-	// Open — содержимое вложения.
 	Open(a *Attachment) (io.ReadCloser, error)
 }

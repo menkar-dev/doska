@@ -78,7 +78,6 @@ func jsonFields(t reflect.Type) []string {
 	return out
 }
 
-// checkFields — нормализует список и отвергает неизвестные поля со списком допустимых.
 func checkFields(fields []string, t reflect.Type) ([]string, error) {
 	var out []string
 	allowed := jsonFields(t)
@@ -114,7 +113,6 @@ func (o ReadOpts) validate() error {
 	return nil
 }
 
-// ReadOptsFromQuery — fields, comments, log_kinds, max_text из query REST.
 func ReadOptsFromQuery(q url.Values) (ReadOpts, error) {
 	var o ReadOpts
 	if q.Get("view") != "" { // наборы по ролям — только MCP

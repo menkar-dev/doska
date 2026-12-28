@@ -9,8 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Привязки личностей: вход от провайдера находит пользователя только по паре (provider, subject). По логину
-// никого не сопоставляют и учётку не заводят — первую привязку к внешнему провайдеру делает администратор.
+// Вход от провайдера находит пользователя только по паре (provider, subject): по логину никого не сопоставляют
+// и учётку не заводят — первую привязку к внешнему провайдеру делает администратор.
 
 // У встроенных провайдеров одна привязка — builtin, её ведёт справочник.
 const (
@@ -18,7 +18,6 @@ const (
 	ProviderLegacy  = "legacy"
 )
 
-// Identity — привязка личности к пользователю.
 type Identity struct {
 	Provider  string
 	Subject   string
@@ -44,7 +43,6 @@ func LoginUser(ctx context.Context, users UserRepo, provider, subject string) (*
 	return u, true, nil
 }
 
-// Identities — привязки пользователя.
 func Identities(ctx context.Context, users UserRepo, userID int64) ([]Identity, error) {
 	if _, err := identityUser(ctx, users, userID); err != nil {
 		return nil, err

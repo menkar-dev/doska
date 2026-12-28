@@ -24,7 +24,6 @@ type Principal struct {
 	Roles map[string]string
 }
 
-// PrincipalKey — ключ принципала в контексте; кладёт его адаптер аутентификации.
 type PrincipalKey struct{}
 
 func WithPrincipal(ctx context.Context, p *Principal) context.Context {
@@ -44,7 +43,6 @@ func (p *Principal) SeesAll() bool {
 	return p == nil || p.Admin || (p.Rights != nil && p.Rights.SeesAll())
 }
 
-// CanWrite — правка полей задач проекта (право edit).
 func (p *Principal) CanWrite(project string) bool { return p.Can(PermEdit, project) }
 
 // legacyPerms — права прежних ролей участника, как их перенесла миграция ролей.
@@ -66,7 +64,6 @@ func (p *Principal) Can(perm, project string) bool {
 	return p.Rights.Can(perm, project)
 }
 
-// Anywhere — право perm есть хотя бы в одном проекте.
 func (p *Principal) Anywhere(perm string) bool {
 	if p == nil || p.Admin {
 		return true
@@ -115,7 +112,6 @@ func (p *Principal) VisibleKeys() []string {
 	return out
 }
 
-// writerKey — агент по личному токену.
 type writerKey struct{}
 
 // WithWriter — агент по личному токену: чтения и записи — по его правам, но вошедшим в интерфейс (PrincipalOf) он

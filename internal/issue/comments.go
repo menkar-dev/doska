@@ -11,13 +11,11 @@ import (
 // история, их не трогают. Прежний текст ложится в ревизии. По токену — только свои и не владельца;
 // удалить любой может администратор в интерфейсе. Права на задачу и администратора проверяет сервис до сценария.
 
-// CommentAdded — итог создания комментария.
 type CommentAdded struct {
 	ID               int64
 	Author, Text, At string
 }
 
-// Entry — запись журнала о только что созданном комментарии.
 func (c *CommentAdded) Entry() *Entry {
 	return &Entry{ID: c.ID, Kind: "comment", Author: c.Author, Text: c.Text, At: c.At}
 }
@@ -154,8 +152,6 @@ func DeleteComment(ctx context.Context, u CommentUnits, id int64, author string,
 	})
 }
 
-// PurgeCommentHistory стирает прежние тексты комментария навсегда: секрет, попавший в комментарий, иначе
-// жил бы в истории вечно. Только администратор в интерфейсе (по токену — никогда: проверка в обработчике).
 func PurgeCommentHistory(ctx context.Context, u CommentUnits, id int64) (int, error) {
 	var n int64
 	err := u.Write(ctx, func(tx CommentUnit) error {

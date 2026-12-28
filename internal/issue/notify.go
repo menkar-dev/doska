@@ -11,18 +11,17 @@ import (
 // Уведомления и подписки: кто кого может отметить и на что подписаться, как читается входящее. Строки пишет
 // репозиторий; кого уведомлять о записи журнала, решают обработчики эффектов (effects.go).
 
-// NotifyMax — сколько уведомлений отдаёт список за раз; отметить за раз можно впятеро больше.
 const NotifyMax = 200
 
-// notifyExcerpt — сколько символов записи видно в уведомлении.
 const notifyExcerpt = 240
 
 // unreadAgentDays — сколько живут непрочитанные уведомления агентов: агент, который их не забирает, копил бы
 // их вечно. Владельцу — без срока.
 const unreadAgentDays = 30
 
-// Notification — уведомление вместе с тем, о чём оно. Kind: watch — запись в задаче, за которой следят;
-// mention — упомянули. EntryKind: comment | event.
+// Kind: watch — запись в задаче, за которой следят; mention — упомянули. EntryKind: comment
+//
+//	event.
 type Notification struct {
 	ID        int64
 	Kind      string
@@ -37,7 +36,6 @@ type Notification struct {
 	Read      bool
 }
 
-// Watcher — кто следит за задачей.
 type Watcher struct {
 	Who   string
 	Since string
@@ -75,7 +73,6 @@ type NotificationPage struct {
 
 // NotificationRepo — чтения уведомлений и подписчиков: запросы и сборка модели, без правил.
 type NotificationRepo interface {
-	// Addressee — чьи уведомления: вошедший пользователь видит только свои, остальные называют адресата сами.
 	Addressee(ctx context.Context, who string) string
 	// Unread — сколько непрочитанных у адресата в видимых проектах.
 	Unread(ctx context.Context, who string) (int, error)
@@ -89,7 +86,6 @@ type NotificationRepo interface {
 // NotificationTx — репозиторий над единицей работы: чтения видят её записи; пишет только notifications и watchers.
 type NotificationTx interface {
 	NotificationRepo
-	// TaskExists — задача есть (подписчика без неё не заводим).
 	TaskExists(ctx context.Context, task int64) (bool, error)
 	// MarkRead отмечает прочитанными уведомления адресата: перечисленные или все; чужие номера не трогает.
 	MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error)
@@ -99,7 +95,6 @@ type NotificationTx interface {
 	Prune(ctx context.Context, readDays, unreadDays int, owner string) (int, error)
 }
 
-// NotificationUnits — граница транзакции сценариев уведомлений.
 type NotificationUnits interface {
 	Write(ctx context.Context, fn func(NotificationTx) error) error
 }
@@ -180,12 +175,10 @@ func addressee(ctx context.Context, r NotificationRepo, who string) string {
 	return who
 }
 
-// UnreadCount — сколько непрочитанных у адресата (значок в шапке).
 func UnreadCount(ctx context.Context, r NotificationRepo, who string) (int, error) {
 	return r.Unread(ctx, addressee(ctx, r, who))
 }
 
-// TaskWatchers — кто следит за задачей; невидимая и несуществующая отвечают одинаково.
 func TaskWatchers(ctx context.Context, r NotificationRepo, tasks TaskRepo, rights ProjectRights, task int64) ([]Watcher, error) {
 	if rights.Scoped(ctx) {
 		if _, err := seeTask(ctx, tasks, rights, task); err != nil {
@@ -198,7 +191,6 @@ func TaskWatchers(ctx context.Context, r NotificationRepo, tasks TaskRepo, right
 	return r.Watchers(ctx, task, Owner())
 }
 
-// MarkRead — отметить прочитанными свои уведомления: перечисленные или все (ids пусто и all).
 func MarkRead(ctx context.Context, r NotificationRepo, u NotificationUnits, who string, ids []int64, all bool) (int, error) {
 	who = NormAssignee(r.Addressee(ctx, who))
 	if who == "" {

@@ -7,12 +7,10 @@ import "context"
 type TokenRepo interface {
 	TokenByPrefix(ctx context.Context, prefix string) (t *APIToken, hash string, found bool, err error)
 	TokenByID(ctx context.Context, id int64) (t *APIToken, found bool, err error)
-	// Tokens — токены пользователя, новые первыми, отозванные тоже.
 	Tokens(ctx context.Context, userID int64) ([]*APIToken, error)
 	LegacyUsage(ctx context.Context) ([]*LegacyUse, error)
 }
 
-// TokenTx — запись токенов над единицей работы.
 type TokenTx interface {
 	TokenRepo
 	InsertToken(ctx context.Context, t APIToken, hash string) (int64, error)

@@ -29,8 +29,7 @@ func strict3(t *testing.T, s *store.Store, key string) (int64, *store.Sprint) {
 	return store.Mk(t, s, "из бэклога", func(n *store.NewTask) { n.Project = key }), sp
 }
 
-// DOSKA-137: «sprint current state in progress» из Backlog в строгом процессе.
-// Шаги применяются по порядку (спец §4.4): переход state проверяется из To Do.
+// Шаги применяются по порядку: переход state проверяется из To Do.
 func TestDoska137SprintCurrentStateFromBacklog(t *testing.T) {
 	for _, dry := range []bool{true, false} {
 		name := "apply"

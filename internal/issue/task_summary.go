@@ -9,7 +9,7 @@ import (
 type Summary struct {
 	PointsByStatus  map[string]int
 	PointsByProject map[string]int
-	Remaining       int // всё незакрытое
+	Remaining       int
 	Unestimated     int
 	Open            int
 	// ByStatus — то же, что PointsByStatus, с подписями и в порядке категорий.

@@ -7,7 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// dry_run отдаёт задачи в той же форме, что GET: теги, родитель, priority_label.
 func TestDoska136DryRunTasksAreDecorated(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

@@ -7,19 +7,17 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Sprint — спринт доски с числами по составу; Tasks…Unestimated считаются «сейчас»: отменённые не в счёте.
-// Модель домена: без JSON-тегов, форма наружу — service.SprintDTO.
 type Sprint struct {
 	ID          int64
 	Name        string
 	Goal        string
-	State       string // planned | active | closed
+	State       string
 	StartDate   string
 	EndDate     string
-	Capacity    *int // ёмкость, SP
+	Capacity    *int
 	StartedAt   string
 	CompletedAt string
-	Committed   *int // SP на момент старта
+	Committed   *int
 	Tasks       int
 	Done        int
 	Points      int
@@ -57,7 +55,6 @@ func daysBetween(a, b string) int {
 	return int(tb.Sub(ta).Hours() / 24)
 }
 
-// SprintInput — создание и правка; nil — не трогать. Capacity 0 — снять.
 type SprintInput struct {
 	Name      *string
 	Goal      *string
@@ -87,13 +84,12 @@ type Adopted struct {
 // CompleteResult — итог завершения; Sprint перечитывает вызывающий: числа зависят от принципала.
 type CompleteResult struct {
 	Moved   []Ref
-	MovedTo string // имя спринта или пусто — бэклог
+	MovedTo string
 	// NextSprint — хвост помечен «следующий спринт»: запланированного нет.
 	NextSprint bool
 	Adopted    Adopted
 }
 
-// PlanInput — состав спринта одним пакетом.
 type PlanInput struct {
 	Add         []int64
 	Remove      []int64
@@ -107,7 +103,6 @@ type PlanInput struct {
 	AckWarnings bool
 }
 
-// Ref — короткая ссылка на задачу: связи, списки подтверждений, перенесённый хвост.
 type Ref struct {
 	ID          int64  `json:"id"`
 	Key         string `json:"key,omitempty"`
@@ -131,7 +126,6 @@ func TaskHref(id int64, key string) string {
 	return "/browse/" + strconv.FormatInt(id, 10)
 }
 
-// URL — адрес страницы задачи на конце связи.
 func (r Ref) URL() string { return TaskHref(r.ID, r.Key) }
 
 // Handle — ключ, а без проекта — #номер.

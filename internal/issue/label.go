@@ -36,7 +36,6 @@ func (e *LabelsError) Code() string { return "err.labels.missing" }
 
 func (e *LabelsError) Unwrap() error { return i18n.ErrInvalid }
 
-// LabelInput — создание и правка метки; nil-поля не трогаются.
 type LabelInput struct {
 	Key         string
 	Name        *string
@@ -45,5 +44,4 @@ type LabelInput struct {
 	Author      string
 }
 
-// LabelSubject — адресат записи журнала настроек о метке.
 func LabelSubject(key string) string { return "label:" + key }

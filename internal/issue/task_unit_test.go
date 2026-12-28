@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// accTasks — проекты задач по номеру; обращения считаются: без принципала их быть не должно.
 type accTasks struct {
 	byID  map[int64]string
 	looks int
@@ -20,7 +19,6 @@ func (a *accTasks) ProjectOf(_ context.Context, id int64) (string, bool, error) 
 	return p, ok, nil
 }
 
-// accRights — принципал в памяти: что видно и что можно писать.
 type accRights struct {
 	scoped          bool
 	visible, writes map[string]bool
@@ -35,7 +33,6 @@ func (r accRights) Writer(context.Context) *Principal {
 	return legacyPrincipal(r.visible, r.writes)
 }
 
-// legacyPrincipal — принципал на прежних ролях: видимый — читатель, пишущий — редактор.
 func legacyPrincipal(see, write map[string]bool) *Principal {
 	roles := map[string]string{}
 	for p, ok := range see {
@@ -68,7 +65,6 @@ func newAccess(scoped bool) (TaskAccess, *accTasks) {
 	return TaskAccess{Tasks: tasks, Rights: rights, Resolve: resolve}, tasks
 }
 
-// okOr — код отказа; пусто, если отказа нет.
 func okOr(err error) string {
 	if err == nil {
 		return ""
@@ -124,7 +120,6 @@ func TestTaskAccessFreeWithoutPrincipal(t *testing.T) {
 	}
 }
 
-// unitLog — вызовы репозиториев единицы работы по именам: так видно, куда scope раздаёт методы Tx.
 type unitLog struct{ calls []string }
 
 func (l *unitLog) add(s string) { l.calls = append(l.calls, s) }

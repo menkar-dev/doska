@@ -170,5 +170,4 @@ func TestDeleteWorklogReturnsDelta(t *testing.T) {
 	}
 }
 
-// second — ошибка из пары (bool, error).
 func second(_ bool, err error) error { return err }

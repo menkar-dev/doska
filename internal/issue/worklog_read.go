@@ -6,8 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения и прав учёта времени: запись журнала видна и доступна по проекту её задачи.
-
 // seeTask — проект видимой задачи; невидимая отвечает как несуществующая.
 func seeTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64) (string, error) {
 	project, found, err := tasks.ProjectOf(ctx, id)
@@ -80,7 +78,6 @@ func checkItem(ctx context.Context, tasks TaskProjects, rights ProjectRights, ta
 	return ui && w.Can(PermDelete, project), nil
 }
 
-// taskOfWorklog — задача записи; нет такой записи — отказ по номеру.
 func taskOfWorklog(ctx context.Context, r WorklogRepo, id int64) (int64, error) {
 	w, found, err := r.Worklog(ctx, id)
 	if err != nil {
@@ -128,7 +125,6 @@ func LoadWorklog(ctx context.Context, r WorklogRepo, tasks TaskProjects, rights 
 	return w, nil
 }
 
-// TaskWorklogs — журнал работ видимой задачи, свежие сверху.
 func TaskWorklogs(ctx context.Context, r WorklogRepo, tasks TaskProjects, rights ProjectRights, task int64) ([]*Worklog, error) {
 	if _, err := seeTask(ctx, tasks, rights, task); err != nil {
 		return nil, err

@@ -22,7 +22,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// ImportTarget — куда импортировать: новый проект или существующий (тогда важен только Key).
 type ImportTarget struct {
 	New        bool
 	Key, Name  string
@@ -45,7 +44,6 @@ type ImportSpec struct {
 	SprintLabel  bool              // имя последнего спринта становится меткой
 }
 
-// Виды пропусков, отказов и предупреждений.
 const (
 	ImpSkipImported   = "already_imported"
 	ImpEmptyTitle     = "empty_title"
@@ -97,7 +95,6 @@ const (
 	KeepNumbered = "already_numbered"
 )
 
-// ImportNote — одна строка списка предупреждений.
 type ImportNote struct {
 	Kind   string
 	Row    int
@@ -105,7 +102,6 @@ type ImportNote struct {
 	Detail string
 }
 
-// ImportIssue — что станет с одной записью файла.
 type ImportIssue struct {
 	Row      int
 	OrigKey  string
@@ -133,13 +129,11 @@ type ImportIssue struct {
 	Attached                               int
 }
 
-// ImportPlan — итог планирования; записывается без новых решений.
 type ImportPlan struct {
 	Project    ImportTarget
 	WorkflowID int64
 	Source     string
 	Keep       bool
-	// KeepWhy — почему номера сохранить нельзя; пусто — можно.
 	KeepWhy    string
 	FilePrefix string
 	// PrefixTaken — префикс файла занят другим проектом: исходные ключи только показываются.
@@ -155,7 +149,6 @@ type ImportPlan struct {
 	SprintsLeft int
 }
 
-// ImportStats — сколько переносится сверх самих задач и сколько вложений остаётся.
 type ImportStats struct{ Comments, Links, Versions, Attachments int }
 
 func (p *ImportPlan) Stats() ImportStats {
@@ -173,7 +166,6 @@ func (p *ImportPlan) Stats() ImportStats {
 	return s
 }
 
-// Count — сколько записей будет создано, пропущено и не импортировано.
 func (p *ImportPlan) Count() (create, skip, fail int) {
 	for i := range p.Issues {
 		switch {
@@ -198,7 +190,6 @@ func (p *ImportPlan) Fingerprint() string {
 	return hex.EncodeToString(sum[:])
 }
 
-// ImportFacts — что доска говорит о цели: статусы, люди, метки и прошлые импорты.
 type ImportFacts struct {
 	Target   ImportTarget // с заполненными ключом, именем и префиксом
 	Workflow *workflow.Workflow
@@ -433,7 +424,6 @@ func clip(s string, max int) string {
 	return s[:max]
 }
 
-// labelKeys — метки записи, какими они будут на задаче.
 type labelSet struct {
 	byKey, byName map[string]string
 	create        bool

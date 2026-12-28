@@ -270,7 +270,6 @@ func TestDecideChecklistRules(t *testing.T) {
 	}
 }
 
-// Удачи: что решение собирает для записи.
 func TestDecideOutcome(t *testing.T) {
 	tx := newUpdTx()
 	cur := taskIn("todo", "backlog")

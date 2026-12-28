@@ -6,9 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила чтения проектов: отказ «нет такого», видимость, умолчания настроек доски.
-
-// LoadProject — проект по ключу; нет такого — NotFound.
 func LoadProject(ctx context.Context, r ProjectRepo, key string) (*Project, error) {
 	p, found, err := r.Project(ctx, key)
 	if err != nil {
@@ -20,7 +17,6 @@ func LoadProject(ctx context.Context, r ProjectRepo, key string) (*Project, erro
 	return p, nil
 }
 
-// VisibleProjects — проекты, которые читающий видит, в прежнем порядке.
 func VisibleProjects(ps []*Project, canSee func(key string) bool) []*Project {
 	out := make([]*Project, 0, len(ps))
 	for _, p := range ps {
@@ -39,7 +35,6 @@ func LoadVisibleProject(ctx context.Context, r ProjectRepo, key string, canSee f
 	return LoadProject(ctx, r, key)
 }
 
-// RequireProject — проект есть; скрытый от читающего отвечает как отсутствующий.
 func RequireProject(ctx context.Context, r ProjectRepo, key string, canSee func(string) bool) error {
 	if key != "" && !canSee(key) {
 		return i18n.NotFound("err.nf.project", key)

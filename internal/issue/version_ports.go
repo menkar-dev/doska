@@ -4,9 +4,7 @@ import "context"
 
 // VersionReader — узкие чтения, на которых версию находят по номеру или имени (задачи, сценарии версий).
 type VersionReader interface {
-	// VersionByNumber — проект версии с номером id; found == false, если такой версии нет.
 	VersionByNumber(ctx context.Context, id int64) (project string, found bool, err error)
-	// VersionByName — номер версии проекта с таким именем.
 	VersionByName(ctx context.Context, project, name string) (id int64, found bool, err error)
 	// OpenVersionNames — имена невыпущенных версий проекта в порядке выпуска.
 	OpenVersionNames(ctx context.Context, project string) ([]string, error)

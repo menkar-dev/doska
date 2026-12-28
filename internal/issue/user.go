@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Модели домена пользователей и доступа. JSON-тегов нет: форма наружу — DTO сервиса.
+// Модели без JSON-тегов: форма наружу — DTO сервиса.
 
 const (
 	RoleAdmin  = "admin"
@@ -39,10 +39,8 @@ const (
 
 var usernameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,31}$`)
 
-// NormUsername — имя для входа в каноническом виде: без пробелов по краям и в нижнем регистре.
 func NormUsername(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 
-// User — пользователь; хэша пароля в модели нет.
 type User struct {
 	ID       int64
 	Username string
@@ -63,7 +61,6 @@ func GlobalAdmin(role, kind string) bool { return role == RoleAdmin || kind == K
 // IsAdmin — действующий администратор всей доски.
 func (u *User) IsAdmin() bool { return GlobalAdmin(u.Role, u.Kind) && !u.Disabled }
 
-// Member — участие пользователя в проекте.
 type Member struct {
 	Project  string
 	UserID   int64
@@ -86,7 +83,6 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
-// UserInput — создание пользователя.
 type UserInput struct {
 	Username string
 	Name     string
@@ -94,7 +90,6 @@ type UserInput struct {
 	Role     string
 }
 
-// UserPatch — правка пользователя; nil-поля не трогаются.
 type UserPatch struct {
 	Name     *string
 	Role     *string

@@ -6,7 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// ImportedRec — задача, уже заведённая импортом.
 type ImportedRec struct {
 	Key, ID, Source string // ключ и числовой id в источнике
 	Task            int64
@@ -14,7 +13,6 @@ type ImportedRec struct {
 	Seq             int64
 }
 
-// ImportVersion — версия проекта, какой она нужна импорту.
 type ImportVersion struct {
 	ID       int64
 	Name     string
@@ -27,7 +25,6 @@ type ImportBlock struct{ Src, Dst int64 }
 // ImportComment — комментарий импортированной задачи; At пуст — момент импорта.
 type ImportComment struct{ Text, At string }
 
-// ImportEntry — комментарий задачи, записываемый в журнал.
 type ImportEntry struct {
 	Task     int64
 	Text, At string
@@ -39,7 +36,6 @@ type ImportReads interface {
 	ProjectDetail(ctx context.Context, key string) (d ProjectDetail, found bool, err error)
 	UsedPrefixes(ctx context.Context, key string) (others, retired []string, err error)
 	PrefixOwner(ctx context.Context, prefix, except string) (key string, found bool)
-	// NextNumber — номер, который получит следующая задача проекта.
 	NextNumber(ctx context.Context, project string) (int64, error)
 	// TakenNumbers — номера проекта, занятые задачами и прежними ключами с этим префиксом.
 	TakenNumbers(ctx context.Context, project, prefix string) (map[int64]bool, error)
@@ -78,19 +74,16 @@ type ImportTag struct {
 	Tag  string
 }
 
-// ImportEvent — запись журнала о том, откуда задача.
 type ImportEvent struct {
 	Task  int64
 	Event i18n.M
 }
 
-// KeyAlias — исходный ключ, по которому задачу будут находить.
 type KeyAlias struct {
 	Key  string
 	Task int64
 }
 
-// ImportLink — строка task_links.
 type ImportLink struct {
 	Kind     string
 	Src, Dst int64

@@ -1,6 +1,5 @@
 package issue
 
-// AuditEntry — запись журнала настроек; Text — на языке читателя.
 type AuditEntry struct {
 	ID      int64
 	At      string
@@ -17,7 +16,6 @@ type AuditQuery struct {
 	WithTotal bool
 }
 
-// AuditPage — страница журнала: More — есть ли ещё записи, Total — число всех (если просили).
 type AuditPage struct {
 	Entries []AuditEntry
 	More    bool

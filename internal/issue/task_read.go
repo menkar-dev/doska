@@ -9,12 +9,9 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Правила чтения задач: NotFound и видимость, связи с обеих сторон, переходы из статуса.
-
 // TaskNotFound — отказ «нет такой задачи»; тот же у невидимой.
 func TaskNotFound(id int64) error { return i18n.NotFound("err.nf.issue_id", id) }
 
-// LoadTask — задача по номеру; нет такой или проект не виден читающему — один и тот же отказ.
 func LoadTask(ctx context.Context, r TaskRepo, id int64, canSee func(project string) bool) (*Task, error) {
 	t, found, err := r.Task(ctx, id)
 	if err != nil {

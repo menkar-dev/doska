@@ -11,10 +11,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пользователи, пароли, участники проектов и входы: что допустимо и какой отказ за что. Права проверяет сервис до
-// вызова; хэш считает порт PasswordHasher, правило — какой пароль годится (CheckPassword).
+// Права проверяет сервис до вызова; какой пароль годится — CheckPassword.
 
-// CreateUser заводит пользователя и возвращает его номер; перечитывает вызывающий.
 func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserInput) (int64, error) {
 	name := NormUsername(in.Username)
 	if !usernameRE.MatchString(name) {

@@ -7,14 +7,12 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Состояния демо-проекта. Пустое — демо на этой доске не ставили и само не встанет.
 const (
 	DemoPending   = "pending" // база создана этой версией: демо встанет при первом старте
 	DemoInstalled = "installed"
 	DemoRemoved   = "removed"
 )
 
-// DemoState — что знает доска о демо: ключ проекта и его спринты.
 type DemoState struct {
 	State   string
 	Project string
@@ -35,8 +33,6 @@ type DemoRepo interface {
 func ErrDemoInstalled(project string) error {
 	return i18n.Conflict("err.demo.installed", project)
 }
-
-// Записи журнала и аудита, которые пишет установка демо.
 
 func DemoCreated(typ string, to St) i18n.M {
 	return Ev("ev.created", Typ(typ), to, Paren(nil))
@@ -76,7 +72,6 @@ func DemoRanks(last string, n int) []string {
 	return out
 }
 
-// DemoTx — демо внутри единицы работы настроек.
 type DemoTx interface {
 	DemoState(ctx context.Context) (DemoState, error)
 	// RemoveDemoRest убирает то, чего не забирает удаление проекта (спринты, фильтры, метки, процесс, учётки), и
@@ -143,7 +138,6 @@ func HideProject(ctx context.Context, project string) context.Context {
 	return context.WithValue(ctx, hiddenKey{}, project)
 }
 
-// HiddenProject — убранный HideProject проект; "" — никакой.
 func HiddenProject(ctx context.Context) string {
 	p, _ := ctx.Value(hiddenKey{}).(string)
 	return p

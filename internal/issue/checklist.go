@@ -20,13 +20,11 @@ const (
 	checklistMaxText  = 200
 )
 
-// ChecklistCfg — настройка списка в проекте. Проект без записи — выключен, режим none.
 type ChecklistCfg struct {
 	Enabled bool   `json:"enabled"`
 	Mode    string `json:"mode"` // none | warn | block
 }
 
-// ChecklistItemState — пункт списка задачи, так же он и хранится в tasks.custom.
 type ChecklistItemState struct {
 	ID       string `json:"id"`
 	Text     string `json:"text"`
@@ -58,13 +56,11 @@ type ChecklistEdit struct {
 	Required *bool   `json:"required,omitempty"`
 }
 
-// ChecklistMove — новая позиция пункта, с нуля.
 type ChecklistMove struct {
 	ID string `json:"id"`
 	To int    `json:"to"`
 }
 
-// ParseCustom разбирает tasks.custom; пустая строка — пустой объект.
 func ParseCustom(raw string) (map[string]json.RawMessage, error) {
 	m := map[string]json.RawMessage{}
 	if strings.TrimSpace(raw) == "" {
@@ -76,7 +72,6 @@ func ParseCustom(raw string) (map[string]json.RawMessage, error) {
 	return m, nil
 }
 
-// ItemsOf — пункты списка задачи. Прежний формат (объект отметок по шаблону) читается как пустой список.
 func ItemsOf(custom map[string]json.RawMessage, key string) ([]ChecklistItemState, error) {
 	raw, ok := custom[key]
 	if !ok || !strings.HasPrefix(strings.TrimSpace(string(raw)), "[") {

@@ -28,7 +28,6 @@ const (
 	MaxHours = 10000
 )
 
-// ParsePriority принимает P0–P3, 0–3 и старые low/normal/high/critical.
 func ParsePriority(v string) (int, error) {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "p0", "0", "critical", "критично", "критичный":
@@ -100,7 +99,6 @@ func CheckDate(what i18n.K, d string) error {
 	return nil
 }
 
-// CheckSpan — начало не позже срока.
 func CheckSpan(start, due string) error {
 	if start != "" && due != "" && start > due {
 		return i18n.Invalid("err.task.start_after_due", start, due)
@@ -115,7 +113,6 @@ func CheckHours(what i18n.K, h float64) error {
 	return nil
 }
 
-// CheckValue — ценность 1–5.
 func CheckValue(v int) error {
 	if v < 1 || v > 5 {
 		return i18n.Invalid("err.task.value", v)

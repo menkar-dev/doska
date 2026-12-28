@@ -8,8 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// NewTask — то, что можно задать при создании. Parent и BlockedBy создаются той же
-// транзакцией: неверный номер — и задачи нет вовсе, а не задача без связи.
+// Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи нет вовсе, а не задача без связи.
 type NewTask struct {
 	Type        string   `json:"type"`        // пусто — task, а с родителем: в эпике task, иначе subtask
 	FixVersion  string   `json:"fix_version"` // номер или имя версии проекта
@@ -36,7 +35,6 @@ type NewTask struct {
 	AckWarnings  bool `json:"ack_warnings"`
 }
 
-// Row — строка новой задачи, как её пишет хранилище.
 type Row struct {
 	Title, Description, Status, Project string
 	Priority                            int
@@ -51,7 +49,6 @@ type Row struct {
 	Done, NextSprint                    bool
 }
 
-// Created — то, что журнал пишет о новой задаче.
 type Created struct {
 	Type      string
 	Workflow  *workflow.Workflow
@@ -123,7 +120,7 @@ type Tx interface {
 	// Правка: задача для решения, затем записи.
 	Current(ctx context.Context, id int64) (*State, error)
 
-	// Правка. Записи: решений в них нет.
+	// Записи: решений в них нет.
 	Save(ctx context.Context, id int64, s State) error
 	Touch(ctx context.Context, id int64) error
 	ReplaceTags(ctx context.Context, id int64, tags []string) error
@@ -142,8 +139,7 @@ type Tx interface {
 	Preview(ctx context.Context, ids []int64) ([]*Task, error)
 }
 
-// Create создаёт задачу одной единицей работы и возвращает номер и предупреждения DoR.
-// Порядок проверок и записей — тот же, что был в хранилище: отказ при двух ошибках сразу не меняется.
+// Порядок проверок и записей важен: от него зависит, какой отказ получит клиент при двух ошибках сразу.
 func Create(ctx context.Context, r Repo, n NewTask) (id int64, warned []string, err error) {
 	if err := r.CheckWrite(ctx, n.Project, n.Parent, n.BlockedBy); err != nil {
 		return 0, nil, err
