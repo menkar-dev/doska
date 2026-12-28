@@ -14,7 +14,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Порты чужих доменов, которые нужны отчётам: их исполняют сервисы задач, спринтов, проектов и версий.
 type (
 	reportTasks interface {
 		List(ctx context.Context, f store.Filter) ([]*issue.Task, error)
@@ -37,9 +36,7 @@ type (
 	}
 )
 
-// ReportService — экраны и отчёты: дашборд, статус, роадмап, скорость, поток, релизы. Данные — агрегирующие чтения
-// ReportRepo и сервисы соседних доменов; видимость проектов — предикат из принципала в запросах и проверка проекта
-// ProjectService. Часы передаёт сборка: «сегодня» отчётов — календарный день сервиса.
+// Часы передаёт сборка: «сегодня» отчётов — календарный день сервиса.
 type ReportService struct {
 	repo     issue.ReportRepo
 	statuses issue.Statuses
@@ -58,7 +55,6 @@ func NewReportService(repo issue.ReportRepo, statuses issue.Statuses, tasks repo
 
 func (s *ReportService) today() string { return s.now().Format(store.DateLayout) }
 
-// queueCat — псевдокатегория очереди в срезах и отчётах.
 const queueCat = "queue"
 
 var DashCountKeys = []struct{ Key, I18n string }{
@@ -66,10 +62,9 @@ var DashCountKeys = []struct{ Key, I18n string }{
 	{queueCat, "dash.count.queue"},
 	{"waiting", "dash.count.waiting"},
 	{"backlog", "dash.count.backlog"},
-	{"blocked", "dash.count.blocked"}, // не вид, а маркер: считается по открытым блокерам и пересекается с остальными
+	{"blocked", "dash.count.blocked"}, // маркер: по открытым блокерам, пересекается с остальными видами
 }
 
-// dashKey — куда задача идёт в счётчиках: очередь отдельно от работы.
 func dashKey(t *issue.Task) string {
 	if t.Category == "active" && t.Queue {
 		return queueCat
@@ -87,8 +82,7 @@ func dashCounts(n map[string]int) []DashCountDTO {
 
 const dashLimit = 30
 
-// Dashboard — сводка для who ("" — владелец): мои задачи, ждут меня, блокеры, идущие спринты и ближайшие релизы.
-// Проекты в архиве не показываются.
+// who "" — владелец; архивные проекты не показываются
 func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDTO, error) {
 	who = store.NormAssignee(store.WhoFor(ctx, who))
 	switch strings.ToLower(who) {
@@ -123,11 +117,9 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 		}
 	}
 	d.MineCounts = dashCounts(mineN)
-	// Сначала в работе, потом готовые к работе, ждущие и бэклог; внутри — как отсортировал List.
 	rank := map[string]int{"active": 0, queueCat: 1, "waiting": 2, "backlog": 3}
 	sort.SliceStable(mine, func(i, j int) bool { return rank[dashKey(mine[i])] < rank[dashKey(mine[j])] })
 
-	// Вся доска: открытые задачи неархивных проектов по тем же видам.
 	boardN, nBlocked, err := s.repo.OpenCounts(ctx)
 	if err != nil {
 		return nil, err
@@ -139,8 +131,7 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 	}
 	d.Mine = mine
 
-	// Ждут меня: владельца — статус с флагом «ждёт владельца» в процессе проекта; любого — открытые задачи,
-	// которые держит моя открытая задача.
+	// владельца ждёт статус с флагом «ждёт владельца», любого — задачи, которые держит его открытая задача
 	blocked, err := s.tasks.List(ctx, store.Filter{Category: open, HasOpenBlockers: true, Sort: "priority"})
 	if err != nil {
 		return nil, err
@@ -181,7 +172,6 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 		d.WaitingOnMe = d.WaitingOnMe[:dashLimit]
 	}
 
-	// Блокеры: кто держит больше всех — выше.
 	ids := make([]int64, 0, len(held))
 	for b := range held {
 		ids = append(ids, b)
@@ -212,7 +202,7 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 		}
 	}
 
-	// Идущий спринт (он один на доску) и ближайший невыпущенный релиз по каждому проекту.
+	// идущий спринт один на доску
 	if sp, err := s.sprints.Active(ctx); err != nil {
 		return nil, err
 	} else if sp != nil && !demos.drops(sp.ID) {
@@ -236,7 +226,7 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 			if v.Status != "unreleased" {
 				continue
 			}
-			// С датой — ближайшая; без дат — первая по порядку выпуска.
+			// без дат — первая по порядку выпуска
 			if next == nil || (v.ReleaseDate != "" && (next.ReleaseDate == "" || v.ReleaseDate < next.ReleaseDate)) {
 				next = v
 			}
@@ -252,8 +242,7 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 	return d, nil
 }
 
-// Velocity — сделанное и обещанное (SP) по последним n закрытым спринтам доски (спринт общий). project — о каком
-// проекте отчёт: от него зависит только, входят ли спринты демо.
+// project влияет только на то, входят ли спринты демо
 func (s *ReportService) Velocity(ctx context.Context, n int, project ...string) (*VelocityDTO, error) {
 	if n <= 0 || n > 50 {
 		n = 8
@@ -298,11 +287,9 @@ func (s *ReportService) Velocity(ctx context.Context, n int, project ...string) 
 	return v, nil
 }
 
-// FlowCats — снизу вверх, как в CFD: закрытое внизу. queue — не категория, а статусы active с флагом «очередь»:
-// идут своей полосой между бэклогом и работой.
+// Снизу вверх, как в CFD. queue — не категория, а статусы active с флагом «очередь».
 var FlowCats = []string{"done", "cancelled", "waiting", "active", "queue", "backlog"}
 
-// flowLabel — подпись категории потока в JSON API (на языке по умолчанию, не зависит от процесса).
 func flowLabel(c string) string {
 	if c == queueCat {
 		return i18n.Tr(i18n.DefaultLng, "api.flow.queue")
@@ -310,8 +297,7 @@ func flowLabel(c string) string {
 	return workflow.CategoryLabel(c)
 }
 
-// Flow — cumulative flow за days дней (по умолчанию 30): по каждому дню — сколько задач (или SP) в каждой
-// категории. project "" — все проекты, кроме архивных.
+// days по умолчанию 30; project "" — все, кроме архивных
 func (s *ReportService) Flow(ctx context.Context, project string, days int, unit string) (*FlowDTO, error) {
 	if days <= 0 {
 		days = 30
@@ -339,8 +325,7 @@ func (s *ReportService) Flow(ctx context.Context, project string, days int, unit
 	}
 	now := s.now()
 	from := now.AddDate(0, 0, -(days - 1)).Format(store.DateLayout)
-	// День «есть», если в нём записан срез хоть какого-то проекта: срез пишется по всем сразу, и проекта, которого
-	// в нём нет, в тот день было ноль. Иначе опустевший проект вечно наследовал бы вчерашние цифры.
+	// Срез пишется по всем проектам сразу: кого в нём нет, у того в тот день ноль, а не вчерашние цифры.
 	seedDay, seeded, err := s.repo.FlowSeedDay(ctx, from)
 	if err != nil {
 		return nil, err
@@ -422,7 +407,6 @@ func (s *ReportService) Releases(ctx context.Context, project string) ([]Release
 	return out, nil
 }
 
-// Sprint — спринт отчёта: номер, имя или active (пусто — тоже идущий спринт доски).
 func (s *ReportService) Sprint(ctx context.Context, ref string) (*SprintDTO, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
@@ -435,7 +419,6 @@ func (s *ReportService) Sprint(ctx context.Context, ref string) (*SprintDTO, err
 	return s.sprints.Get(ctx, id)
 }
 
-// Burndown — отчёт по спринту: точки по дням и перенесённое.
 func (s *ReportService) Burndown(ctx context.Context, ref string) (*BurndownReportDTO, error) {
 	sp, err := s.Sprint(ctx, ref)
 	if err != nil {

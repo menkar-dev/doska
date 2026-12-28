@@ -7,26 +7,22 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// DTO экранов и отчётов: JSON — контракт /api/dashboard, /api/reports/*, /api/status и MCP. Задачи держат модель для
-// шаблонов страниц, а в JSON уходят через TaskDTO зеркалами MarshalJSON ниже; модель сама не кодируется.
+// Задачи держат модель для шаблонов, а в JSON уходят через TaskDTO (MarshalJSON ниже); модель сама не кодируется.
 
-// WaitingTaskDTO — задача, которая ждёт меня, и почему.
 type WaitingTaskDTO struct {
 	Task   *issue.Task
 	Reason string
-	// Blocks — ключи моих задач, которых ждёт эта; интерфейс строит подпись сам, по языку.
+	// ключи моих задач, которых ждёт эта
 	Blocks []string
 }
 
-// DashCountDTO — счётчик дашборда: сколько открытых задач в работе, в очереди (To Do), ждут, в бэклоге.
-// «В работе» — только то, что правда делают: категория active без флага очереди.
+// «В работе» — категория active без флага очереди.
 type DashCountDTO struct {
 	Key   string `json:"key"` // active | queue | waiting | backlog
 	Label string `json:"label"`
 	N     int    `json:"n"`
 }
 
-// BlockerTaskDTO — открытая задача, которая держит другие открытые.
 type BlockerTaskDTO struct {
 	Task    *issue.Task
 	Blocked []int64 // кого держит
@@ -44,7 +40,7 @@ type DashboardDTO struct {
 	BoardCounts   []DashCountDTO // все открытые неархивных проектов
 	Sprints       []*SprintDTO
 	Releases      []*VersionDTO
-	Names         map[string]string // проект → имя, для интерфейса
+	Names         map[string]string // проект → имя
 }
 
 func (t WaitingTaskDTO) MarshalJSON() ([]byte, error) {
@@ -85,12 +81,11 @@ type VelocitySprintDTO struct {
 	Committed        int    `json:"committed"`
 	Done             int    `json:"done"`
 	Scope            int    `json:"scope"`
-	Partial          bool   `json:"partial,omitempty"` // часть задач скрыта: числа — по видимым
+	Partial          bool   `json:"partial,omitempty"` // часть задач скрыта: числа по видимым
 	CarriedOver      int    `json:"carried_over"`
 	CarriedOverTasks int    `json:"carried_over_tasks"`
 }
 
-// BurndownReportDTO — отчёт по спринту; CarriedOver — только у закрытого.
 type BurndownReportDTO struct {
 	Burndown    []BurnDayDTO    `json:"burndown"`
 	CarriedOver *CarriedOverDTO `json:"carried_over,omitempty"`
@@ -99,7 +94,7 @@ type BurndownReportDTO struct {
 
 type VelocityDTO struct {
 	Sprints []VelocitySprintDTO `json:"sprints"`
-	Average float64             `json:"average"` // среднее сделанное за спринт
+	Average float64             `json:"average"` // за спринт
 }
 
 type FlowDayDTO struct {
@@ -119,7 +114,7 @@ type CatCountDTO struct {
 	Label    string `json:"label"`
 	Tasks    int    `json:"tasks"`
 	Points   int    `json:"points"`
-	Pct      int    `json:"pct"` // доля SP (а без оценок — задач) для полосы
+	Pct      int    `json:"pct"` // доля SP, а без оценок — задач
 }
 
 type ReleaseProgressDTO struct {
@@ -134,15 +129,15 @@ type RoadmapItemDTO struct {
 	End        string
 	StartFrom  string // start_date | subtasks | created
 	EndFrom    string // due | subtasks | version | none
-	Children   int    // подзадачи без отменённых
+	Children   int    // без отменённых
 	Done       int
 	Points     int
 	DonePoints int
 	Overdue    bool // срок прошёл, эпик не закрыт
-	// Геометрия для страницы, проценты ширины шкалы.
+	// в процентах ширины шкалы
 	X     float64
 	W     float64
-	Pct   float64 // доля готового (по задачам)
+	Pct   float64 // по задачам
 	DoneW float64 // ширина готовой части
 	Open  bool    // без срока
 	Y     int
@@ -183,13 +178,13 @@ type RoadmapDTO struct {
 	Height  int               `json:"-"`
 }
 
-// У статусов категории done есть ещё «за последние 7 дней».
+// у категории done есть ещё «за последние 7 дней»
 type StatusCounterDTO struct {
 	Key      string `json:"key"`
 	Label    string `json:"label"`
 	Category string `json:"category,omitempty"`
 	Color    string `json:"color,omitempty"`
-	Marker   bool   `json:"marker,omitempty"` // Blocked: считается по связям, а не по статусу
+	Marker   bool   `json:"marker,omitempty"` // по связям, а не по статусу
 	N        int    `json:"n"`
 	SP       int    `json:"sp"`
 	N7       *int   `json:"n_7d,omitempty"`
@@ -222,7 +217,6 @@ type StatusColDTO struct {
 	Color string `json:"color,omitempty"`
 }
 
-// MatrixCellDTO — ячейка: сколько задач эпика в статусе; Href — поиск по ним.
 type MatrixCellDTO struct {
 	N    int    `json:"n"`
 	Href string `json:"href,omitempty"`
@@ -235,7 +229,6 @@ type MatrixRowDTO struct {
 	Cells  []MatrixCellDTO `json:"cells"`
 }
 
-// StatusRowDTO — строка списка: задача и давность в статусе.
 type StatusRowDTO struct {
 	ID       int64       `json:"id"`
 	Key      string      `json:"key"`

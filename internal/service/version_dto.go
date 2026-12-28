@@ -2,7 +2,6 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// VersionDTO — версия наружу (REST, MCP, страницы, отчёты).
 type VersionDTO struct {
 	ID          int64  `json:"id"`
 	Project     string `json:"project"`
@@ -12,7 +11,7 @@ type VersionDTO struct {
 	ReleaseDate string `json:"release_date,omitempty"`
 	Status      string `json:"status"`
 	ReleasedAt  string `json:"released_at,omitempty"`
-	// Прогресс: отменённые не считаются ни в итог, ни в готовое.
+	// отменённые не считаются ни в итог, ни в готовое
 	Tasks       int  `json:"tasks"`
 	Done        int  `json:"done"`
 	Open        int  `json:"open"`
@@ -20,18 +19,17 @@ type VersionDTO struct {
 	DonePoints  int  `json:"done_points"`
 	Unestimated int  `json:"unestimated"`
 	Overdue     bool `json:"overdue,omitempty"`
-	// Percent — для шаблонов страниц; в JSON его не было.
+	// для шаблонов; в JSON его не было
 	Percent int `json:"-"`
 }
 
-// VersionInputDTO — создание и правка версии, как их присылает клиент; nil — не трогать.
 type VersionInputDTO struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
 	StartDate   *string `json:"start_date"`
 	ReleaseDate *string `json:"release_date"`
 	Author      string  `json:"author"`
-	// IfSeen — значения полей, которые видел клиент: изменённое с тех пор — отказ 409. Пусто — без проверки.
+	// изменённое с тех пор — 409; пусто — без проверки
 	IfSeen map[string]string `json:"if_seen,omitempty"`
 }
 
@@ -44,7 +42,7 @@ type ReleaseInputDTO struct {
 type ReleaseResultDTO struct {
 	Version *VersionDTO `json:"version"`
 	Moved   []issue.Ref `json:"moved"`
-	MovedTo string      `json:"moved_to,omitempty"` // имя версии или пусто — версия снята
+	MovedTo string      `json:"moved_to,omitempty"` // пусто — версия снята
 }
 
 func versionDTO(v *issue.Version) *VersionDTO {

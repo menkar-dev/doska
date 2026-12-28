@@ -10,10 +10,10 @@ type FilterDTO struct {
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 
-	stored string // запрос с номерами статусов: по нему считает Counts
+	stored string // с номерами статусов: по нему считает Counts
 }
 
-// FilterInputDTO — запись фильтра, как её присылает клиент; nil-поле — «не менять».
+// nil-поле — «не менять»
 type FilterInputDTO struct {
 	Name   *string `json:"name"`
 	JQL    *string `json:"jql"`

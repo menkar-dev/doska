@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// statusWF — процесс с очередью, ревью, двумя «ждёт» и двумя активными.
 func statusWF(t *testing.T, s *store.Store, project string) {
 	t.Helper()
 	ctx := context.Background()
@@ -47,7 +46,6 @@ func statusTotal(t *testing.T, s *store.Store, href string) int {
 	return res.Total
 }
 
-// r7 B1: давность — по реальному событию смены статуса, а не по created_at.
 func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -79,7 +77,7 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	if l.Rows[1].Since != moved.Format(store.TimeLayout) {
 		t.Errorf("Since %q, ждали момент перевода %q", l.Rows[1].Since, moved.Format(store.TimeLayout))
 	}
-	// Переведённая позже задача берёт время последней смены, а не первой.
+	// берёт время последней смены, а не первой
 	clock = clock.Add(24 * time.Hour)
 	back := "testing"
 	if _, err := s.Update(ctx, older, store.Patch{Status: &back, Author: "test"}); err != nil {
@@ -93,7 +91,7 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	}
 }
 
-// метка не растворяет эпики; эпики по номеру.
+// эпики по номеру
 func TestStatusLabelKeepsEpics(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -131,7 +129,6 @@ func TestEpicLessNumeric(t *testing.T) {
 	}
 }
 
-// задача со статусом вне собранных процессов не пропадает.
 func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -165,7 +162,6 @@ func TestStatusKeepsTasksOfUncollectedWorkflows(t *testing.T) {
 	}
 }
 
-// число рядом со ссылкой равно выдаче поиска по этой ссылке.
 func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -235,7 +231,7 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 				t.Errorf("строка %s: %d != %d", r.Name, n, r.Total)
 			}
 		}
-		// «In progress» — все активные не-очередь не-ревью: In Progress и Testing.
+		// активные не-очередь не-ревью
 		for _, l := range rep.Lists {
 			if l.Key == "progress" && !strings.Contains(l.Href, "testing") {
 				t.Errorf("ссылка «In progress» без Testing: %s", l.Href)
@@ -244,8 +240,7 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 	}
 }
 
-// задача без проекта, чей статус не входит в собранные процессы: «ждёт владельца» —
-// у статуса стандартного процесса, а не другого процесса с тем же ключом.
+// «ждёт владельца» — у статуса стандартного процесса, а не другого с тем же ключом
 func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -264,7 +259,7 @@ func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Остаются собранными только процессы pb: стандартный и pc в выборку не попадают.
+	// стандартный и pc в выборку не попадают
 	for _, p := range []string{"pc", "tracker", "prilavok", "taskboard", "infra"} {
 		_, _ = s.ArchiveProject(ctx, p, true, "test")
 	}
@@ -284,7 +279,6 @@ func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 	t.Fatal("нет списка owner")
 }
 
-// в процессе нет статуса ревью — ссылка списка «ревью» строится и ищет без ошибки.
 func TestStatusWithoutReviewStatus(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

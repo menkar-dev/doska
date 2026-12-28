@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// countingAgents — фейк хранения, считающий обращения; лишний вызов не из списка уронит тест паникой.
+// лишний вызов уронит тест паникой
 type countingAgents struct {
 	issue.AgentRepo
 	issue.UserRepo
@@ -40,7 +40,6 @@ type anyAdmin struct{ Access }
 
 func (anyAdmin) IsAdmin(context.Context) bool { return true }
 
-// Список агентов читается постоянным числом запросов, сколько бы их ни было.
 func TestAgentListQueriesDoNotGrow(t *testing.T) {
 	for _, n := range []int{1, 200} {
 		repo := &countingAgents{n: n}

@@ -109,14 +109,14 @@ func TestImportContent(t *testing.T) {
 	if count(t, s, "SELECT COUNT(*) FROM task_tags") != 0 {
 		t.Error("спринт без выбора не метка")
 	}
-	// ACME-1 → 2 названо с обеих сторон — одна связь; 3 → 1 замыкает цикл.
+	// 3 → 1 замыкает цикл.
 	if g := strings.Join(links(t, s, svc, "blocks"), " "); g != "1>2 2>3" {
 		t.Errorf("blocks: %s", g)
 	}
 	if g := strings.Join(links(t, s, svc, "duplicates"), " "); g != "3>4" {
 		t.Errorf("duplicates: %s", g)
 	}
-	// Связь «relates» и прочий тип (Cloners) — «relates to», хранится от меньшего номера.
+	// «relates to» хранится от меньшего номера
 	if g := strings.Join(links(t, s, svc, "relates_to"), " "); g != "1>2 1>4" {
 		t.Errorf("relates: %s", g)
 	}
@@ -154,7 +154,7 @@ func TestImportContent(t *testing.T) {
 		t.Errorf("обрезано до %d", n)
 	}
 
-	// Тишина: ни уведомлений, ни наблюдателей.
+	// без уведомлений и наблюдателей
 	if n := count(t, s, "SELECT COUNT(*) FROM notifications"); n != 0 {
 		t.Errorf("уведомлений %d", n)
 	}
@@ -170,7 +170,7 @@ func TestImportContent(t *testing.T) {
 		t.Errorf("версии: %v", versions)
 	}
 
-	// Повтор: ничего не добавляется; новая задача связывается с прежней, у прежней новых комментариев нет.
+	// повтор ничего не добавляет
 	before := importState(t, s)
 	later := contentFile(
 		contentRow{title: "One", key: "ACME-1", comments: []string{"07/Jan/26 10:00;ann;late"}, blocks1: "ACME-5"},
@@ -253,7 +253,7 @@ func TestImportSprintLabelAndTextFormat(t *testing.T) {
 	}
 }
 
-// Комментарии не должны стоить больше, чем задачи: 5000 задач и 15000 комментариев — меньше минуты на обеих базах.
+// 5000 задач и 15000 комментариев — меньше минуты на обеих базах
 func TestImportSpeedWithComments(t *testing.T) {
 	if testing.Short() {
 		t.Skip("долгий")
@@ -289,7 +289,6 @@ func TestImportSpeedWithComments(t *testing.T) {
 	}
 }
 
-// Направление не зависит от порядка строк и от того, с какой стороны связь названа.
 func TestImportLinkDirectionAndExistingCycle(t *testing.T) {
 	a := contentRow{title: "A", key: "D-1", blocks1: "D-2"}
 	b := contentRow{title: "B", key: "D-2", blockedBy: "D-1"}
@@ -309,14 +308,13 @@ func TestImportLinkDirectionAndExistingCycle(t *testing.T) {
 	}
 	s, svc, ctx := importBoard(t)
 	runImport(t, svc, ctx, contentFile(a, contentRow{title: "B", key: "D-2"}), newTarget("dir"))
-	// D-1 → D-2 уже на доске: новая D-3 не может замкнуть D-2 → D-3 → D-1.
+	// D-1 → D-2 уже на доске: D-3 не может замкнуть D-2 → D-3 → D-1.
 	_, r := runImport(t, svc, ctx, contentFile(contentRow{title: "C", key: "D-3", blocks1: "D-1", blockedBy: "D-2"}, a, b), intoExisting("dir"))
 	if r.Links != 1 || notesOf(r.Notes)[issue.ImpLinkCycle] != 1 || count(t, s, "SELECT COUNT(*) FROM task_links") != 2 {
 		t.Errorf("%+v %v", r.ImportCountsDTO, notesOf(r.Notes))
 	}
 }
 
-// Связь, которую получает задача прежнего импорта: названа обоими ключами, записана в её журнал, никого не будит.
 func TestImportLinkToEarlierIsListedAndJournaled(t *testing.T) {
 	s, svc, ctx := importBoard(t)
 	runImport(t, svc, ctx, contentFile(contentRow{title: "A", key: "EE-1"}), newTarget("early"))
@@ -365,7 +363,7 @@ func TestImportLinkToEarlierIsListedAndJournaled(t *testing.T) {
 	}
 }
 
-// Ключи в тексте ведут на задачи с их нынешними ключами; чужую задачу ключ не открывает.
+// чужую задачу ключ не открывает
 func TestImportKeysInText(t *testing.T) {
 	text := "see KK-1, KK-2, KK-9 and `KK-1` https://example.org/browse/KK-1\n{code}KK-1{code}"
 	file := contentFile(
@@ -384,12 +382,11 @@ func TestImportKeysInText(t *testing.T) {
 	}
 	const tail = " and `KK-1` https://example.org/browse/KK-1\n```\nKK-1\n```"
 
-	// Номера сохранены — текст не меняется; неизвестный ключ своего префикса разорван.
+	// неизвестный ключ своего префикса разорван
 	s, svc, ctx := importBoard(t)
 	runImport(t, svc, ctx, file, newTarget("same"))
 	check("номера сохранены", s, svc, ctx, "KK-1", "see KK-1, KK-2, KK-\u20609"+tail, "after KK-2 and KK-\u20609")
 
-	// Префикс занят другим проектом.
 	s, svc, ctx = importBoard(t)
 	name := "Other"
 	_, err := svc.Projects().Create(ctx, ProjectInputDTO{Key: "other", Name: &name, Prefix: &[]string{"KK"}[0]})
@@ -399,7 +396,6 @@ func TestImportKeysInText(t *testing.T) {
 	runImport(t, svc, ctx, file, o)
 	check("префикс занят", s, svc, ctx, "NEW-1", "see NEW-1, NEW-2, KK-\u20609"+tail, "after NEW-2 and KK-\u20609")
 
-	// Номера не сохраняются.
 	s, svc, ctx = importBoard(t)
 	name = "Plain"
 	_, err = svc.Projects().Create(ctx, ProjectInputDTO{Key: "plain", Name: &name, Prefix: &[]string{"PL"}[0]})
@@ -409,7 +405,7 @@ func TestImportKeysInText(t *testing.T) {
 	runImport(t, svc, ctx, file, intoExisting("plain"))
 	check("номера не сохраняются", s, svc, ctx, "PL-2", "see PL-2, PL-3, KK-9"+tail, "after PL-3 and KK-9")
 
-	// Одна строка перенумерована: её номер занят.
+	// номер занят
 	s, svc, ctx = importBoard(t)
 	runImport(t, svc, ctx, contentFile(contentRow{title: "zero", key: "KK-5"}), newTarget("renum"))
 	_, err = svc.Tasks().Create(ctx, TaskCreateDTO{Project: "renum", Title: "native"}) // KK-6

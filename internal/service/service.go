@@ -1,5 +1,4 @@
-// Package service — вход адаптеров (web, mcp, view): запись и чтения доски. Наружу уходит DTO,
-// внутри — модель от репозиториев store и правила internal/issue (docs/service-layer.md).
+// Package service — вход адаптеров (docs/service-layer.md).
 package service
 
 import (
@@ -36,7 +35,6 @@ type Service struct {
 	suggest       *jql.Suggester
 }
 
-// New — точка сборки доменных сервисов над портами хранилища.
 func New(st *store.Store) *Service {
 	acl := principalAccess{}
 	hasher := st.Hasher()
@@ -80,7 +78,7 @@ func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {
 
 func (s *Service) Ref(ctx context.Context, v any) (int64, error) { return s.tasks.ResolveAny(ctx, v) }
 
-// RefRequired — как Ref, но пустая ссылка отказ empty: текст отказа у каждого канала свой.
+// пустая ссылка — отказ empty: его текст у каждого канала свой
 func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (int64, error) {
 	id, err := s.tasks.ResolveAny(ctx, v)
 	if err == nil && id == 0 {

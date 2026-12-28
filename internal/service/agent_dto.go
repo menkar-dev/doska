@@ -13,7 +13,7 @@ type LeaseDTO struct {
 	Until string `json:"until"`
 }
 
-// AgentDTO — строка списка агентов для администратора. IdleDays — дней без активности, -1 — не было.
+// IdleDays -1 — активности не было.
 type AgentDTO struct {
 	ID        int64    `json:"id"`
 	Name      string   `json:"name"`

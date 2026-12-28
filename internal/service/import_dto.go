@@ -8,11 +8,11 @@ type ImportTargetDTO struct {
 	WorkflowID int64  `json:"workflow_id"`
 }
 
-// ImportOptionsDTO — решения человека; пустое определяется по файлу.
+// пустое определяется по файлу
 type ImportOptionsDTO struct {
 	Delimiter    string            `json:"delimiter"`
 	Encoding     string            `json:"encoding"`
-	Columns      []string          `json:"columns"` // поле каждой колонки; null — предложить
+	Columns      []string          `json:"columns"` // null — предложить
 	DateFormat   string            `json:"date_format"`
 	TimeZone     string            `json:"time_zone"`
 	Target       ImportTargetDTO   `json:"target"`
@@ -24,12 +24,11 @@ type ImportOptionsDTO struct {
 	Estimates    map[string]string `json:"estimates"`
 	People       map[string]string `json:"people"`
 	TextFormat   string            `json:"text_format"` // "jira" или "plain"; пусто — по источнику
-	LinkTypes    map[string]string `json:"link_types"`  // прочий тип связи → "skip" или "relates_to"
+	LinkTypes    map[string]string `json:"link_types"`  // → "skip" или "relates_to"
 	SprintLabel  bool              `json:"sprint_label"`
 	Fingerprint  string            `json:"fingerprint"` // из предпросмотра; нужен импорту
 }
 
-// ImportColumnDTO — колонка файла и что в неё отображено.
 type ImportColumnDTO struct {
 	Name    string   `json:"name"`
 	Field   string   `json:"field"`
@@ -47,7 +46,7 @@ type ImportOptionDTO struct {
 	Label string `json:"label"`
 }
 
-// ImportDatesDTO — разбор дат: пустой format при непустом total значит, что выбрать должен человек.
+// пустой format при непустом total — выбрать должен человек
 type ImportDatesDTO struct {
 	Format     string   `json:"format"`
 	Candidates []string `json:"candidates"`
@@ -57,7 +56,6 @@ type ImportDatesDTO struct {
 	ExampleAs  string   `json:"example_as"` // ГГГГ-ММ-ДД; пусто — не читается
 }
 
-// ImportAnalysisDTO — что узнано в файле: шаги «Файл» и «Соответствие».
 type ImportAnalysisDTO struct {
 	Source       string            `json:"source"`
 	Issues       int               `json:"issues"`
@@ -73,7 +71,7 @@ type ImportAnalysisDTO struct {
 	People       []ImportValueDTO  `json:"people"`
 	NewLabels    int               `json:"new_labels"`
 	TextFormat   string            `json:"text_format"`
-	LinkTypes    []ImportValueDTO  `json:"link_types"` // типы связей, для которых нужно решение
+	LinkTypes    []ImportValueDTO  `json:"link_types"` // для которых нужно решение
 	HasSprints   bool              `json:"has_sprints"`
 	StatusList   []ImportOptionDTO `json:"status_options"`
 	TypeList     []ImportOptionDTO `json:"type_options"`
@@ -85,14 +83,12 @@ type ImportAnalysisDTO struct {
 	KeepWhy      string            `json:"keep_why"` // текст причины
 }
 
-// ImportNoteRowDTO — запись файла в группе предупреждений.
 type ImportNoteRowDTO struct {
 	Row    int    `json:"row"`
 	Key    string `json:"key"`
 	Detail string `json:"detail"`
 }
 
-// ImportNoteDTO — предупреждения одного вида.
 type ImportNoteDTO struct {
 	Kind  string             `json:"kind"`
 	Title string             `json:"title"`
@@ -110,7 +106,7 @@ type ImportSampleDTO struct {
 	Assignee string `json:"assignee"`
 }
 
-// ImportCountsDTO — что переносится вместе с задачами; вложения остаются в источнике.
+// вложения остаются в источнике
 type ImportCountsDTO struct {
 	Comments    int `json:"comments"`
 	Links       int `json:"links"`
@@ -119,7 +115,6 @@ type ImportCountsDTO struct {
 	Attachments int `json:"attachments"`
 }
 
-// ImportPreviewDTO — что сделает импорт; ничего ещё не записано.
 type ImportPreviewDTO struct {
 	ImportCountsDTO
 	Create      int               `json:"create"`

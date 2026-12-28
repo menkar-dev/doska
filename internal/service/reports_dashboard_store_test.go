@@ -65,12 +65,11 @@ func TestDashboard(t *testing.T) {
 		t.Fatalf("релизы: %+v", d.Releases)
 	}
 
-	// Агент: свои задачи, владельца в «ждут» нет.
+	// владельца в «ждут» нет
 	d, err = New(s).Reports().Dashboard(ctx, "claude-a")
 	if err != nil || d.MineTotal != 2 || len(d.WaitingOnMe) != 0 {
 		t.Fatalf("агент: %v %+v", err, d)
 	}
-	// Закрыл блокер — никто не ждёт и блокеров нет.
 	store.SetStatus(t, s, a, "done")
 	if d, _ := New(s).Reports().Dashboard(ctx, "me"); len(d.Blockers) != 0 || len(d.WaitingOnMe) != 1 {
 		t.Fatalf("после закрытия блокера: %+v", d)

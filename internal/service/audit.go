@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// AuditService — чтение журнала настроек; читает только администратор.
+// читает только администратор
 type AuditService struct {
 	repo issue.AuditRepo
 	acl  Access
@@ -22,7 +22,7 @@ func (s *AuditService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// Recent — последние записи, новые первыми; limit <= 0 — 50.
+// limit <= 0 — 50
 func (s *AuditService) Recent(ctx context.Context, limit int) ([]AuditEntryDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err

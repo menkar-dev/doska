@@ -35,7 +35,7 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	if len(h.Done) != 3 || HasID(h.Done, w.A) == nil || HasID(h.Done, w.B) == nil || HasID(h.Done, w.X) == nil {
 		t.Fatalf("сделано: %v", rowIDs(h.Done))
 	}
-	// Хвост заморожен вместе с составом, отменённая — в «не сделано», но не в счёте.
+	// отменённая — в «не сделано», но не в счёте
 	c := HasID(h.Undone, w.C)
 	if c == nil || !c.Open || c.Task.SprintName != "Спринт 1 (continued)" {
 		t.Fatalf("хвост: %+v", c)
@@ -48,7 +48,6 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 		t.Fatalf("сводка: %+v done %d/%d undone %d/%d", sp, h.DoneN, h.DoneSP, h.UndoneN, h.UndoneSP)
 	}
 
-	// Задачи меняются после закрытия: переоткрытая и пересчитанная не переписывают историю.
 	store.SetStatus(t, w.S, w.B, "todo")
 	if _, err := w.S.Update(ctx, w.A, store.Patch{Title: store.Ptr("Новое название"), Author: "test"}); err != nil {
 		t.Fatal(err)
@@ -89,7 +88,7 @@ func TestSprintHistoryDeletedTask(t *testing.T) {
 	if h.Sprint.DonePoints != 9 {
 		t.Fatalf("SP удалённой не потерялись: %+v", h.Sprint)
 	}
-	// Под отбором строки без задачи нет: ответить на него она не может.
+	// строки без задачи под отбором нет
 	h, err = New(w.S).Sprints().History(ctx, w.Sp.ID, HistFilter{Project: "infra"})
 	if err != nil || HasID(h.Done, w.A) != nil {
 		t.Fatalf("отбор оставил удалённую: %v %v", err, rowIDs(h.Done))
@@ -117,7 +116,7 @@ func TestSprintHistoryVisibility(t *testing.T) {
 	if HasID(h.Undone, w.C) == nil {
 		t.Fatalf("хвост проекта с доступом пропал: %v", rowIDs(h.Undone))
 	}
-	// Поиск по чужому названию не находит ни задачу, ни спринт по ней.
+	// по чужому названию не находится и спринт
 	cs, err := New(w.S).Sprints().ClosedList(viewer, "Чужой проект")
 	if err != nil || len(cs) != 0 {
 		t.Fatalf("поиск нашёл скрытое: %v %d", err, len(cs))
@@ -170,7 +169,6 @@ func hasInt(a []int64, v int64) bool {
 func TestSprintHistoryNavigation(t *testing.T) {
 	w := store.HistSetup(t)
 	ctx := context.Background()
-	// Второй закрытый спринт — «continued»: он старт и закрытие после первого.
 	cont, err := w.S.Sprint(ctx, store.MustSprintID(t, w.S, "Спринт 1 (continued)"))
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +189,6 @@ func TestSprintHistoryNavigation(t *testing.T) {
 	if err != nil || h2.Next != nil || h2.Prev == nil || h2.Prev.ID != w.Sp.ID || h2.Closed[0].ID != cont.ID {
 		t.Fatalf("второй: %v prev %v next %v", err, h2.Prev, h2.Next)
 	}
-	// c теперь сделана во втором, а в первом осталась «не сделано» с хвостом.
 	if HasID(h2.Done, w.C) == nil || HasID(h1.Undone, w.C) == nil {
 		t.Fatalf("c: второй %v, первый %v", rowIDs(h2.Done), rowIDs(h1.Undone))
 	}
@@ -229,12 +226,11 @@ func TestClosedSprintsSearch(t *testing.T) {
 			t.Errorf("запрос %q: %v", q, got)
 		}
 	}
-	// Задача, которой в спринте уже нет (переоткрыта), всё равно находит его.
+	// переоткрытая всё равно находит свой спринт
 	store.SetStatus(t, w.S, w.B, "todo")
 	if got := names("вторая сделанная"); len(got) != 1 {
 		t.Errorf("переоткрытая: %v", got)
 	}
-	// Отменённая задача находится тоже.
 	if got := names("отменённая"); len(got) != 1 {
 		t.Errorf("отменённая: %v", got)
 	}

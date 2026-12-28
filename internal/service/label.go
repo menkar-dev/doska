@@ -63,7 +63,7 @@ func (s *LabelService) Update(ctx context.Context, key string, in LabelInputDTO)
 	return s.Get(ctx, key)
 }
 
-// Merge вливает from в into; наружу — метка into и сколько задач архивных проектов слияние не тронуло.
+// число — задачи архивных проектов, которые слияние не тронуло
 func (s *LabelService) Merge(ctx context.Context, from, into, author string) (*LabelDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (s *LabelService) Merge(ctx context.Context, from, into, author string) (*L
 	return l, err
 }
 
-// Delete снимает метку с задач (confirm — их число) и удаляет её; skipped — задачи архивных проектов.
+// confirm — число задач; skipped — задачи архивных проектов
 func (s *LabelService) Delete(ctx context.Context, key string, confirm int, author string) (skipped int, err error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return 0, err

@@ -11,8 +11,7 @@ import (
 	"testing"
 )
 
-// writeMethods — методы *store.Store, которые меняют состояние: вне internal/service и
-// internal/store их звать нельзя, запись идёт через Service.
+// вне internal/service и internal/store их звать нельзя
 var writeMethods = set(
 	"Write", "TaskUnits", "SprintRepo", "SprintUnits", "AdminRepo", "UserRepo", "UserUnits", "SessionRepo", "NotificationRepo", "NotificationUnits", "PlanReads", "LinkUnits", "CommentUnits", "EntryRepo", "WorklogRepo", "WorklogUnits", "AttachRepo", "AttachUnits", "AttachFiles", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
@@ -30,7 +29,7 @@ var writeMethods = set(
 	"SeedOwnerPassword", "DropChecklistTemplates", "PruneNotifications", "GCFiles",
 )
 
-// allowed — что пакеты вне сервиса делают с хранилищем напрямую: запуск и уборка до того, как поднят обработчик.
+// запуск и уборка до того, как поднят обработчик
 var allowed = map[string]map[string]bool{
 	"app": set("DropChecklistTemplates", "GCFiles"),
 }
@@ -43,7 +42,6 @@ func set(names ...string) map[string]bool {
 	return m
 }
 
-// isStorePtr — тип *store.Store; addFields собирает имена таких полей, параметров и результатов.
 func isStorePtr(e ast.Expr) bool {
 	st, ok := e.(*ast.StarExpr)
 	if !ok {
@@ -71,7 +69,6 @@ func addFields(m map[string]bool, fl *ast.FieldList) {
 	}
 }
 
-// violations — вызовы запрещённых методов хранилища в исходниках пакета pkg (имя файла -> текст).
 // Поля типа *store.Store собираются по всему пакету: структура и метод лежат в разных файлах.
 func violations(t *testing.T, pkg string, srcs map[string]any) []string {
 	t.Helper()
@@ -116,7 +113,7 @@ func violations(t *testing.T, pkg string, srcs map[string]any) []string {
 				return true
 			})
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				// Любое обращение к методу, не только вызов: значение a.store.BulkEdit тоже запись.
+				// значение a.store.BulkEdit тоже запись
 				sel, ok := n.(*ast.SelectorExpr)
 				if !ok || !writeMethods[sel.Sel.Name] || allowed[pkg][sel.Sel.Name] {
 					return true
@@ -143,7 +140,6 @@ func violations(t *testing.T, pkg string, srcs map[string]any) []string {
 	return out
 }
 
-// Ни один пакет, кроме service и store, не пишет в хранилище мимо сервиса.
 func TestOnlyServiceWritesToStore(t *testing.T) {
 	dirs, err := filepath.Glob("../*")
 	if err != nil {
@@ -177,7 +173,6 @@ func TestOnlyServiceWritesToStore(t *testing.T) {
 	}
 }
 
-// scenarioCalls — обращения к сценариям записи internal/issue (issue.Bulk и другие) в исходниках пакета.
 func scenarioCalls(t *testing.T, srcs map[string]any) []string {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -203,8 +198,7 @@ func scenarioCalls(t *testing.T, srcs map[string]any) []string {
 	return out
 }
 
-// issueLocalName — имя, под которым файл импортирует internal/issue; пусто — не импортирует. Точечный
-// импорт прячет обращения от сторожа, поэтому он ошибка.
+// Точечный импорт прячет обращения от сторожа, поэтому он ошибка.
 func issueLocalName(t *testing.T, f *ast.File) string {
 	t.Helper()
 	for _, im := range f.Imports {
@@ -224,7 +218,7 @@ func issueLocalName(t *testing.T, f *ast.File) string {
 	return ""
 }
 
-// Сценарии записи internal/issue гонит единица работы хранилища: звать их можно только из service и store.
+// их гонит единица работы хранилища
 var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch",
 	"CreateSprint", "UpdateSprint", "StartSprint", "CompleteSprint", "DeleteSprint", "Plan", "MoveInBacklog",
 	"CreateVersion", "UpdateVersion", "ReleaseVersion", "UnreleaseVersion", "DeleteVersion",
@@ -289,7 +283,6 @@ func h() { is.Bulk(nil, nil, is.BulkInput{}) }
 	}
 }
 
-// Сторож видит прямой вызов Store.Update из обработчика.
 func TestGuardCatchesDirectStoreUpdate(t *testing.T) {
 	const handler = `package web
 

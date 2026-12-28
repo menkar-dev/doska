@@ -21,7 +21,7 @@ type WatcherDTO struct {
 	Since string `json:"since"`
 }
 
-// NotifyFilterDTO — запрос входящего. Page — постраничный режим REST: Limit без потолка, курсор по номеру.
+// Page — постраничный REST: Limit без потолка, курсор по номеру.
 type NotifyFilterDTO struct {
 	Who        string
 	UnreadOnly bool
@@ -32,7 +32,7 @@ type NotifyFilterDTO struct {
 	WithTotal  bool
 }
 
-// NotificationPageDTO — страница уведомлений; Total == -1, если честного числа нет.
+// Total == -1 — честного числа нет
 type NotificationPageDTO struct {
 	Items  []*NotificationDTO
 	Unread int

@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Сервис меток на фейках портов: ни базы, ни store.
-
 type fakeLabelRepo struct {
 	issue.LabelRepo
 	list []*issue.Label
@@ -51,7 +49,7 @@ func TestLabelServiceReads(t *testing.T) {
 	}
 }
 
-// JSON-форма — контракт API: описание и счётчик слияния опускаются, пока пусты.
+// контракт API: описание и счётчик слияния опускаются, пока пусты
 func TestLabelDTOJSONShape(t *testing.T) {
 	js, _ := json.Marshal(&LabelDTO{Key: "a", Name: "A", Color: ""})
 	if string(js) != `{"key":"a","name":"A","color":"","usage":0}` {
@@ -95,7 +93,6 @@ func TestLabelServiceWritesReachUnitOfWork(t *testing.T) {
 	if _, err := s.Delete(ctx, "ui", 0, "t"); !errors.Is(err, errWrote) {
 		t.Errorf("удаление идёт в транзакцию: %v", err)
 	}
-	// Отказ валидации приходит до транзакции.
 	if _, err := s.Create(ctx, LabelInputDTO{Key: "a,b"}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Errorf("ключ: %v", err)
 	}

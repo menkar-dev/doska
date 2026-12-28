@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Сервис процессов на фейках портов: ни базы, ни store.
-
 type fakeWfRepo struct {
 	byID     map[int64]*workflow.Workflow
 	projects map[string]int64
@@ -55,7 +53,7 @@ func (r *fakeWfRepo) MovableTasks(context.Context, string, issue.MoveScope) ([]i
 	return nil, nil
 }
 
-// fakeUnits — единица работы, до которой дошла запись: считает вызовы Write и отказывает с errWrote.
+// считает вызовы Write и отказывает с errWrote
 type fakeUnits struct {
 	issue.AdminRepo
 	writes int

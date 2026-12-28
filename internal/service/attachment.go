@@ -7,8 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// AttachmentService — вложения задач: права записи в задачу, видимость, граница транзакции, DTO наружу. Правила
-// (размер, тип, квота, число на задачу, кто удаляет) — в issue; строки пишет attachmentTx, файлы — каталог.
+// Правила (размер, тип, квота, кто удаляет) — в issue.
 type AttachmentService struct {
 	repo  issue.AttachRepo
 	units issue.AttachUnits
@@ -28,7 +27,7 @@ func (s *AttachmentService) Limits() (max int64, ok bool) {
 	return l.Max, ok
 }
 
-// List — вложения задачи; невидимая задача отвечает как несуществующая.
+// невидимая задача отвечает как несуществующая
 func (s *AttachmentService) List(ctx context.Context, task int64) ([]*AttachmentDTO, error) {
 	as, err := issue.TaskAttachmentList(ctx, s.repo, s.tasks, s.acl, task)
 	if err != nil {
@@ -49,7 +48,7 @@ func (s *AttachmentService) Open(a *AttachmentDTO) (io.ReadCloser, error) {
 	return s.files.Open(a.model())
 }
 
-// Attach прикладывает файл к задаче; задача архивного проекта — только чтение.
+// задача архивного проекта — только чтение
 func (s *AttachmentService) Attach(ctx context.Context, task int64, in AttachInputDTO) (*AttachmentDTO, error) {
 	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
 		return nil, err
@@ -61,7 +60,7 @@ func (s *AttachmentService) Attach(ctx context.Context, task int64, in AttachInp
 	return s.Get(ctx, id)
 }
 
-// Delete удаляет вложение: чужое по токену нельзя, администратор в интерфейсе удаляет любое.
+// чужое по токену нельзя
 func (s *AttachmentService) Delete(ctx context.Context, id int64, author string) error {
 	anyAuthor, err := issue.CheckAttachmentDelete(ctx, s.repo, s.tasks, s.acl, id, author, s.acl.ViaUI(ctx))
 	if err != nil {

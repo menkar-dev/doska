@@ -6,8 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// NotificationService — входящее и подписки: права записи в задачу, видимость, граница транзакции, DTO наружу.
-// Правила (адресат, предел, прочтение, кто подписывается) — в issue; строки пишет notificationTx.
 type NotificationService struct {
 	repo  issue.NotificationRepo
 	units issue.NotificationUnits
@@ -22,7 +20,7 @@ func NewNotificationService(repo issue.NotificationRepo, units issue.Notificatio
 
 func (s *Service) Notifications() *NotificationService { return s.notifications }
 
-// List — уведомления адресата, свежие сверху, и сколько непрочитанных; по личному токену — только свои.
+// по личному токену — только свои
 func (s *NotificationService) List(ctx context.Context, f NotifyFilterDTO) (*NotificationPageDTO, error) {
 	var err error
 	if f.Who, err = ActorOf(ctx).TokenReader(f.Who); err != nil {
@@ -35,7 +33,7 @@ func (s *NotificationService) List(ctx context.Context, f NotifyFilterDTO) (*Not
 	return notificationPageDTO(p), nil
 }
 
-// Unread — сколько непрочитанных у адресата (значок в шапке); пустой — владелец, по личному токену — только свои.
+// пустой — владелец; по личному токену — только свои
 func (s *NotificationService) Unread(ctx context.Context, who string) (int, error) {
 	who, err := ActorOf(ctx).TokenReader(who)
 	if err != nil {
@@ -44,7 +42,6 @@ func (s *NotificationService) Unread(ctx context.Context, who string) (int, erro
 	return issue.UnreadCount(ctx, s.repo, who)
 }
 
-// MarkRead отмечает прочитанными свои уведомления: перечисленные или все.
 func (s *NotificationService) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
 	who, err := ActorOf(ctx).TokenAuthor(who)
 	if err != nil {
@@ -61,7 +58,7 @@ func (s *NotificationService) Watchers(ctx context.Context, task int64) ([]*Watc
 	return watcherDTOs(ws), nil
 }
 
-// Watch подписывает себя на задачу или отписывает; нужна запись в задачу.
+// нужна запись в задачу
 func (s *NotificationService) Watch(ctx context.Context, task int64, who string, on bool) ([]*WatcherDTO, error) {
 	who, err := ActorOf(ctx).TokenAuthor(who)
 	if err != nil {
@@ -77,7 +74,6 @@ func (s *NotificationService) Watch(ctx context.Context, task int64, who string,
 	return watcherDTOs(ws), nil
 }
 
-// Prune — уборка по сроку, раз в сутки.
 func (s *NotificationService) Prune(ctx context.Context, days int) (int, error) {
 	return issue.PruneNotifications(ctx, s.units, days)
 }

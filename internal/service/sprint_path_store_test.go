@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// secondClose — «Спринт 1 (continued)» тоже завершён: хвост c прошёл два спринта и сидит в третьем.
+// хвост c прошёл два спринта и сидит в третьем
 func secondClose(t *testing.T, w *store.HistWorld) {
 	t.Helper()
 	ctx := context.Background()
@@ -61,12 +61,12 @@ func TestTaskSprintPath(t *testing.T) {
 			t.Errorf("%s: %q, ждали %q", c.name, got, c.want)
 		}
 	}
-	// Переоткрытая после закрытия: прошлый исход остаётся.
+	// прошлый исход остаётся
 	store.SetStatus(t, w.S, w.B, "todo")
 	if got := pathOf(t, w.S, w.B); !strings.HasPrefix(got, "closed done 3") {
 		t.Errorf("переоткрытая: %q", got)
 	}
-	// Перенос между открытыми спринтами историей не считается.
+	// историей не считается
 	other := store.MkSprint(t, w.S, "infra", "Запасной", 0)
 	if _, err := w.S.Update(ctx, w.C, store.Patch{Sprint: store.Ptr(store.Itoa(other.ID)), Author: "test"}); err != nil {
 		t.Fatal(err)
@@ -153,19 +153,17 @@ func TestReportsCarriedOver(t *testing.T) {
 	if co := rep.CarriedOver; co == nil || co.Tasks != 1 || co.Points != 8 || !slices.Equal(co.Keys, []string{c.Handle()}) {
 		t.Fatalf("перенесённое: %+v", co)
 	}
-	// Объём в шапке старого спринта больше восстановленного состава: перенесённое считается по составу, как в burndown.
+	// перенесённое считается по составу, а не по scope_points
 	if _, err := w.S.DB.Exec(`UPDATE sprints SET scope_points = scope_points + 5 WHERE id = ?`, w.Sp.ID); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := svc.Reports().Velocity(ctx, 5); err != nil || v.Sprints[0].CarriedOver != 8 || v.Sprints[0].CarriedOverTasks != 1 {
 		t.Fatalf("velocity при неполном составе: %+v %v", v, err)
 	}
-	// Идущий спринт: про перенос говорить рано.
 	id := store.MustSprintID(t, w.S, "Спринт 1 (continued)")
 	if open, err := svc.Reports().Burndown(ctx, store.Itoa(id)); err != nil || open.CarriedOver != nil {
 		t.Fatalf("незакрытый: %+v %v", open, err)
 	}
-	// Ограниченный читатель не узнаёт о чужих задачах ни числом, ни ключом.
 	if _, err := w.S.DB.Exec(`UPDATE tasks SET project = 'other' WHERE id = ?`, w.C); err != nil {
 		t.Fatal(err)
 	}

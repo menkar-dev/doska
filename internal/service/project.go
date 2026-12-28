@@ -26,7 +26,6 @@ func (s *ProjectService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// requireAdminister — настройки проекта: право administer в нём.
 func (s *ProjectService) requireAdminister(ctx context.Context, key string) error {
 	return s.acl.Writer(ctx).Require(issue.PermAdminister, key)
 }
@@ -39,7 +38,7 @@ func (s *ProjectService) List(ctx context.Context, includeArchived bool) ([]*Pro
 	return projectDTOs(issue.VisibleProjects(all, s.canSee(ctx))), nil
 }
 
-// Get — проект по ключу; скрытый от читающего отвечает как отсутствующий.
+// скрытый отвечает как отсутствующий
 func (s *ProjectService) Get(ctx context.Context, key string) (*ProjectDTO, error) {
 	p, err := issue.LoadVisibleProject(ctx, s.repo, key, s.canSee(ctx))
 	return projectDTO(p), err
@@ -50,7 +49,7 @@ func (s *ProjectService) BoardSettings(ctx context.Context, project string) (Boa
 	return boardCfgDTO(c), err
 }
 
-// boardRecs — настройки досок; у проекта, скрытого от читающего, настройки нет, как у отсутствующего.
+// у скрытого проекта настройки нет, как у отсутствующего
 func (s *ProjectService) boardRecs(ctx context.Context, project string) (map[string]issue.BoardRec, error) {
 	recs, err := s.repo.BoardRecs(ctx)
 	if project != "" && !s.acl.CanSee(ctx, project) {
@@ -59,7 +58,7 @@ func (s *ProjectService) boardRecs(ctx context.Context, project string) (map[str
 	return recs, err
 }
 
-// BoardBacklogShown — показывать ли панель Backlog: visible — проекты, которые видит читающий.
+// visible — проекты, которые видит читающий
 func (s *ProjectService) BoardBacklogShown(ctx context.Context, project string, visible []*ProjectDTO) bool {
 	recs, err := s.boardRecs(ctx, project)
 	if err != nil {

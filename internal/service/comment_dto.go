@@ -2,28 +2,26 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// EntryDTO — запись журнала задачи наружу: комментарий автора или событие.
 type EntryDTO struct {
 	ID        int64  `json:"id"`
-	Kind      string `json:"kind"` // comment | event
+	Kind      string `json:"kind"`
 	Author    string `json:"author"`
 	Text      string `json:"text"`
 	At        string `json:"at"`
 	EditedAt  string `json:"edited_at,omitempty"`
 	DeletedAt string `json:"deleted_at,omitempty"`
 	DeletedBy string `json:"deleted_by,omitempty"`
-	Revisions int    `json:"revisions,omitempty"` // сколько прежних текстов в истории
+	Revisions int    `json:"revisions,omitempty"` // прежних текстов в истории
 }
 
 type RevisionDTO struct {
 	Text     string `json:"text"`
-	Author   string `json:"author"` // кто правил или удалил
+	Author   string `json:"author"`
 	At       string `json:"at"`
-	Action   string `json:"action"` // edit | delete
+	Action   string `json:"action"`
 	PurgedAt string `json:"purged_at,omitempty"`
 }
 
-// CommentHistoryDTO — комментарий и его прежние тексты, старые первыми.
 type CommentHistoryDTO struct {
 	Entry     *EntryDTO     `json:"entry"`
 	Revisions []RevisionDTO `json:"revisions"`
@@ -41,10 +39,9 @@ type ActivityQueryDTO struct {
 	Project string
 	Author  string
 	Kind    string // comment | event; пусто — всё
-	Before  int64  // записи старше этой (страница «дальше»)
+	Before  int64  // записи старше этой
 	Limit   int
-	// Постраничный режим REST: Limit уже проверен (без потолка), After/Asc — keyset по id,
-	// WithTotal — посчитать записи без курсора, если читающему это можно знать.
+	// Limit уже проверен, без потолка; After/Asc — keyset по id.
 	Page      bool
 	After     int64
 	Asc       bool
@@ -56,8 +53,7 @@ func (q ActivityQueryDTO) model() issue.ActivityFilter {
 		Page: q.Page, After: q.After, Asc: q.Asc, WithTotal: q.WithTotal}
 }
 
-// ActivityPageDTO — страница ленты: LastID — id последней выбранной записи до скрытия (по нему строится курсор),
-// Total — число записей без курсора (-1, если не считали или читающему его знать нельзя).
+// LastID — до скрытия (по нему строится курсор); Total -1 — не считали или читающему знать нельзя.
 type ActivityPageDTO struct {
 	Items  []*ActivityDTO
 	More   bool

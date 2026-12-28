@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Сервис фильтров на настоящей базе: права записи, DTO и upsert по имени.
-
 func TestFilterServiceLifecycle(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -37,7 +35,6 @@ func TestFilterServiceLifecycle(t *testing.T) {
 		t.Errorf("неразбираемый запрос — отказ: %v", err)
 	}
 
-	// По токену правит только автор; администратор в интерфейсе — любой.
 	if _, err := fs.Update(ctx, f.ID, FilterInputDTO{JQL: store.Ptr("type = story"), Author: "claude-b"}); !errors.Is(err, i18n.ErrForbidden) {
 		t.Errorf("чужой фильтр по токену: %v", err)
 	}
@@ -46,7 +43,6 @@ func TestFilterServiceLifecycle(t *testing.T) {
 		t.Errorf("администратор в интерфейсе: %v, %v", g, err)
 	}
 
-	// Save: тот же фильтр по имени — запрос заменяется, новое имя — создаётся.
 	g, err := fs.Save(ui, "баги", "type = task", "claude-a")
 	if err != nil || g.ID != f.ID || g.JQL != "type = task" {
 		t.Errorf("save по имени: %v, %v", g, err)
@@ -75,7 +71,7 @@ func TestFilterServiceLifecycle(t *testing.T) {
 	}
 }
 
-// Фильтр хранит статус номером, а наружу отдаёт запрос с текущим ключом, как его набрали.
+// статус хранится номером, а наружу отдаётся текущий ключ
 func TestFilterServiceShowsStatusKeys(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)
@@ -99,7 +95,6 @@ func TestFilterServiceShowsStatusKeys(t *testing.T) {
 	if c, ok := fs.Counts(ctx, list, false)[f.ID]; !ok || c != 0 {
 		t.Errorf("счётчик по хранимому запросу: %d %v", c, ok)
 	}
-	// Тот же запрос, набранный по-другому, ничего не меняет: правки нет.
 	if g, err := fs.Update(ctx, f.ID, FilterInputDTO{JQL: &f.JQL, Author: "claude-a"}); err != nil || g.JQL != f.JQL {
 		t.Errorf("повторное сохранение показанного запроса: %v %v", g, err)
 	}

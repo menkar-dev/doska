@@ -4,7 +4,7 @@ import "github.com/menkar-dev/doska/internal/issue"
 
 type ProjectDTO struct {
 	Key        string `json:"key"`
-	Prefix     string `json:"prefix"` // префикс ключей задач: TSK → TSK-12
+	Prefix     string `json:"prefix"` // TSK → TSK-12
 	Name       string `json:"name"`
 	Color      string `json:"color"`
 	WorkflowID int64  `json:"workflow_id"`
@@ -53,13 +53,11 @@ func boardCfgDTO(c issue.BoardCfg) BoardCfgDTO {
 	return BoardCfgDTO{ShowBacklog: c.ShowBacklog, CollapseGroups: c.CollapseGroups}
 }
 
-// ChecklistCfgDTO — настройка списка DoR/DoD в проекте: наружу и на вход.
 type ChecklistCfgDTO struct {
 	Enabled bool   `json:"enabled"`
 	Mode    string `json:"mode"` // none | warn | block
 }
 
-// ChecklistViewDTO — настройка вместе с именем поля.
 type ChecklistViewDTO struct {
 	Name string `json:"name"`
 	ChecklistCfgDTO

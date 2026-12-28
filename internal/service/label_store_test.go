@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Метки на настоящей базе: сервис, репозиторий и сценарии вместе.
 func TestLabelServiceWithStore(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)
@@ -31,7 +30,6 @@ func TestLabelServiceWithStore(t *testing.T) {
 		t.Errorf("имя без учёта регистра занято: %v", err)
 	}
 
-	// Слияние: задача переезжает на целевую метку, счётчик считается по task_tags.
 	store.Mk(t, st, "T", func(n *store.NewTask) { n.Project = "inf"; n.Tags = []string{"web"} })
 	m, err := svc.Merge(ctx, "web", "ui", "test")
 	store.Must(t, err)

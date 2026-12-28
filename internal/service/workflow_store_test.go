@@ -30,7 +30,7 @@ func TestStatusNamesProjectAndDefaultWorkflow(t *testing.T) {
 	if got := svc.Workflows().StatusNames(context.Background(), "", i18n.LangEN)["backlog"]; got != def.FirstOf("backlog").Label {
 		t.Errorf("процесс по умолчанию: %q", got)
 	}
-	// Неизвестный проект — процесс по умолчанию, а не падение.
+	// а не падение
 	if got := svc.Workflows().StatusNames(context.Background(), "nope", i18n.LangEN)["backlog"]; got != def.FirstOf("backlog").Label {
 		t.Errorf("неизвестный проект: %q", got)
 	}

@@ -19,7 +19,7 @@ const (
 	importCellView = 100
 )
 
-// ImportService — импорт задач из CSV. Файл не хранится: каждый вызов получает его заново.
+// Файл не хранится: каждый вызов получает его заново.
 type ImportService struct {
 	reads issue.ImportReads
 	units issue.AdminRepo
@@ -31,15 +31,14 @@ func NewImportService(reads issue.ImportReads, units issue.AdminRepo) *ImportSer
 
 func (s *Service) Import() *ImportService { return s.imports }
 
-// Allowed — только глобальный администратор человеком: вход в интерфейс, личный токен администратора или доска без
-// токена. Общий токен, токены агентов и MCP — отказ.
+// Только глобальный администратор-человек; общий токен, токены агентов и MCP — отказ.
 func (s *ImportService) Allowed(ctx context.Context) error {
 	w, a := issue.WriterOf(ctx), ActorOf(ctx)
 	ok := a.Via == ViaUI || a.Via == ViaREST
 	if w == nil {
 		ok = a.Via == ViaUI
 	} else {
-		// Принципал есть только у человека: агенту по личному токену кладётся один пишущий.
+		// агенту по личному токену кладётся только пишущий, не принципал
 		ok = ok && w.Admin && issue.PrincipalOf(ctx) != nil
 	}
 	if !ok {
@@ -48,7 +47,6 @@ func (s *ImportService) Allowed(ctx context.Context) error {
 	return nil
 }
 
-// parsedImport — файл, прочитанный и отображённый по решениям человека.
 type parsedImport struct {
 	table   *intake.Table
 	mapping []string
@@ -109,7 +107,6 @@ func parseImport(data []byte, o ImportOptionsDTO) (*parsedImport, error) {
 	return p, nil
 }
 
-// ready — сопоставление достаточно для плана.
 func (p *parsedImport) ready() error {
 	if !intake.Has(p.mapping, intake.FTitle) {
 		return i18n.Invalid("err.import.no_title")
@@ -130,7 +127,7 @@ func importSpec(o ImportOptionsDTO) issue.ImportSpec {
 	}
 }
 
-// Analyze читает файл и предлагает сопоставление. Проект назначения может быть ещё не заполнен.
+// Проект назначения может быть ещё не заполнен.
 func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOptionsDTO) (*ImportAnalysisDTO, error) {
 	if err := s.Allowed(ctx); err != nil {
 		return nil, err
@@ -165,7 +162,7 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 		if d, ok := intake.ParseDate(v, p.format, time.UTC); ok {
 			out.Dates.ExampleAs = d.Format("2006-01-02")
 		}
-		// Пример с двумя прочтениями интереснее любого: сначала день больше 12.
+		// показательнее пример, где сначала день больше 12
 		if d, ok := intake.ParseDate(v, p.format, time.UTC); ok && d.Day() > 12 {
 			break
 		}
@@ -307,7 +304,7 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 	return out, nil
 }
 
-// Preview строит план и ничего не записывает.
+// ничего не записывает
 func (s *ImportService) Preview(ctx context.Context, data []byte, o ImportOptionsDTO) (*ImportPreviewDTO, error) {
 	if err := s.Allowed(ctx); err != nil {
 		return nil, err
@@ -356,7 +353,7 @@ func (s *ImportService) Preview(ctx context.Context, data []byte, o ImportOption
 	return out, nil
 }
 
-// Run импортирует то, что показал предпросмотр с отпечатком o.Fingerprint.
+// то, что показал предпросмотр с отпечатком o.Fingerprint
 func (s *ImportService) Run(ctx context.Context, data []byte, o ImportOptionsDTO) (*ImportResultDTO, error) {
 	if err := s.Allowed(ctx); err != nil {
 		return nil, err
@@ -388,7 +385,7 @@ func importCounts(p *issue.ImportPlan) ImportCountsDTO {
 	return ImportCountsDTO{s.Comments, s.Links, s.Versions, len(p.NewVersions), s.Attachments}
 }
 
-// importNotes группирует предупреждения по виду в порядке первого появления; второе — сколько их всего.
+// второе значение — общее число
 func importNotes(lang string, p *issue.ImportPlan) ([]ImportNoteDTO, int) {
 	at := map[string]int{}
 	out := []ImportNoteDTO{}
@@ -409,7 +406,7 @@ func importNotes(lang string, p *issue.ImportPlan) ([]ImportNoteDTO, int) {
 	return out, warnings
 }
 
-// sheetCell — значение, которое табличный редактор не исполнит как формулу.
+// чтобы табличный редактор не исполнил как формулу
 func sheetCell(v string) string {
 	if v != "" && strings.ContainsRune("=+-@\t\r\n＝＋－＠", []rune(v)[0]) {
 		return "'" + v
@@ -417,7 +414,6 @@ func sheetCell(v string) string {
 	return v
 }
 
-// importList — список «что не перенесено» для скачивания.
 func importList(lang string, p *issue.ImportPlan) string {
 	var b strings.Builder
 	w := csv.NewWriter(&b)

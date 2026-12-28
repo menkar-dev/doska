@@ -8,14 +8,11 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Роадмап эпиков: полоса на эпик от начала до срока. Начало: своё start_date → самое раннее начало подзадач → дата
-// создания; конец: свой срок → самый поздний срок подзадач → дата выпуска версии. StartFrom/EndFrom говорят, откуда
-// взята дата.
+// Начало: start_date → самое раннее начало подзадач → дата создания; конец: срок → самый поздний срок подзадач → выпуск версии.
 
 const roadmapRow = 34
 
-// Roadmap — эпики проекта на шкале времени. closed — показывать и закрытые (по умолчанию только открытые и закрытые
-// за последние 30 дней).
+// по умолчанию только открытые и закрытые за 30 дней
 func (s *ReportService) Roadmap(ctx context.Context, project string, closed bool) (*RoadmapDTO, error) {
 	if _, err := s.projects.Get(ctx, project); err != nil {
 		return nil, err
@@ -101,8 +98,7 @@ func localDate(stamp string) string {
 	return t.In(time.Local).Format(store.DateLayout)
 }
 
-// layoutRoadmap — шкала: от самого раннего начала до самого позднего конца (и сегодня), с полями по неделе; деления —
-// по месяцам.
+// от самого раннего начала до самого позднего конца (и сегодня), поля по неделе
 func layoutRoadmap(rm *RoadmapDTO) {
 	day := func(s string) time.Time { t, _ := time.Parse(store.DateLayout, s); return t }
 	today := day(rm.Today)

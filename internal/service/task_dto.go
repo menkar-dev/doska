@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// JSON-форма задачи — контракт API, её стерегут эталоны; порядок полей — порядок в ответе.
+// Контракт API: форму стерегут эталоны, порядок полей — порядок в ответе.
 
 type TaskDTO struct {
 	ID          int64    `json:"id"`
@@ -18,29 +18,28 @@ type TaskDTO struct {
 	Project     string   `json:"project"`
 	Priority    int      `json:"priority"` // 0 = P0 (критично) … 3 = P3 (низкий)
 	Assignee    string   `json:"assignee"`
-	Refs        string   `json:"refs"` // ветки, коммиты, пути к докам — свободный текст
+	Refs        string   `json:"refs"`
 	Tags        []string `json:"tags"`
-	Due         string   `json:"due,omitempty"`            // YYYY-MM-DD
-	Start       string   `json:"start_date,omitempty"`     // YYYY-MM-DD, начало (роадмап)
-	Points      *int     `json:"estimate,omitempty"`       // story points
-	Hours       *float64 `json:"estimate_hours,omitempty"` // необязательная оценка в часах
-	Value       *int     `json:"value,omitempty"`          // ценность 1–5
+	Due         string   `json:"due,omitempty"`        // YYYY-MM-DD
+	Start       string   `json:"start_date,omitempty"` // YYYY-MM-DD
+	Points      *int     `json:"estimate,omitempty"`   // story points
+	Hours       *float64 `json:"estimate_hours,omitempty"`
+	Value       *int     `json:"value,omitempty"` // 1–5
 	Rank        string   `json:"rank"`
 	CreatedAt   string   `json:"created_at"`
 	UpdatedAt   string   `json:"updated_at"`
 	DoneAt      string   `json:"done_at,omitempty"`
 
-	// Статус глазами процесса проекта.
 	StatusLabel string `json:"status_label"`
 	Category    string `json:"category"`
-	// Queue — статус с флагом «очередь»: взята, но не начата.
+	// взята, но не начата
 	Queue           bool   `json:"queue,omitempty"`
 	StatusColor     string `json:"status_color,omitempty"`
 	WorkflowID      int64  `json:"workflow_id"`
 	ProjectName     string `json:"project_name,omitempty"`
 	ProjectColor    string `json:"project_color,omitempty"`
 	ProjectArchived bool   `json:"project_archived,omitempty"`
-	ReadOnly        bool   `json:"read_only,omitempty"` // у читающего нет права писать в проект задачи (viewer)
+	ReadOnly        bool   `json:"read_only,omitempty"` // нет права писать в проект (viewer)
 
 	FixVersionID *int64 `json:"fix_version_id,omitempty"`
 	FixVersion   string `json:"fix_version,omitempty"`
@@ -48,21 +47,21 @@ type TaskDTO struct {
 	SprintName   string `json:"sprint,omitempty"`
 	SprintState  string `json:"sprint_state,omitempty"`
 	NextSprint   bool   `json:"next_sprint,omitempty"`
-	// Spent — потрачено по журналу работ; RemainingHours — остаток для показа: явный или вычисленный.
+	// часы
 	Spent          float64  `json:"spent_hours"`
 	RemainingHours *float64 `json:"remaining_hours,omitempty"`
 
 	PriorityLabel string   `json:"priority_label"`
-	Score         *float64 `json:"score,omitempty"` // value / estimate — подсказка, не порядок
+	Score         *float64 `json:"score,omitempty"` // подсказка, не порядок
 	Overdue       bool     `json:"overdue,omitempty"`
 	OpenBlockers  []int64  `json:"open_blockers,omitempty"`
-	// BlockedByOpen — ключи открытых блокеров (у задачи без проекта — #номер).
+	// у задачи без проекта — #номер
 	BlockedByOpen []string                      `json:"blocked_by_open"`
 	Parent        int64                         `json:"parent,omitempty"`
 	Subtasks      *RollupDTO                    `json:"subtasks_summary,omitempty"`
-	LeftSprint    bool                          `json:"left_sprint,omitempty"` // в списке закрытого спринта: была в нём при завершении, потом вынута
-	Fields        map[string]*ChecklistBlockDTO `json:"fields,omitempty"`      // значения полей-чеклистов, только включённых в проекте
-	Warnings      []string                      `json:"warnings,omitempty"`    // принятые этим запросом предупреждения режима warn; только в ответе на правку
+	LeftSprint    bool                          `json:"left_sprint,omitempty"` // был в закрытом спринте при завершении, потом вынут
+	Fields        map[string]*ChecklistBlockDTO `json:"fields,omitempty"`      // только включённые в проекте
+	Warnings      []string                      `json:"warnings,omitempty"`    // только в ответе на правку с ack_warnings
 }
 
 type RollupDTO struct {
@@ -109,10 +108,10 @@ type TaskDetailDTO struct {
 	Worklog     []*WorklogDTO      `json:"worklog"`
 	Attachments []*AttachmentDTO   `json:"attachments"`
 	Watchers    []*WatcherDTO      `json:"watchers"`
-	Sprints     []TaskSprintDTO    `json:"sprints,omitempty"` // все спринты по порядку, нынешний последним
+	Sprints     []TaskSprintDTO    `json:"sprints,omitempty"` // нынешний последним
 }
 
-// TaskSprintDTO — спринт в истории задачи; outcome и points (SP при завершении) — только у закрытых.
+// outcome и points (SP при завершении) — только у закрытых
 type TaskSprintDTO struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
@@ -228,5 +227,4 @@ func NewBulkResultDTO(r *store.BulkResult) *BulkResultDTO {
 	return &BulkResultDTO{Tasks: NewTaskDTOs(r.Tasks), Count: r.Count, DryRun: r.DryRun, Sprints: r.Sprints, Warnings: r.Warnings}
 }
 
-// Handle — как задачу называть людям: ключ, а без проекта — #номер.
 func (t *TaskDTO) Handle() string { return (&issue.Task{ID: t.ID, Key: t.Key}).Handle() }

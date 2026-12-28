@@ -17,7 +17,6 @@ func TestVelocityAndReleaseReport(t *testing.T) {
 	day := time.Date(2026, 11, 2, 10, 0, 0, 0, time.Local)
 	s.Now = func() time.Time { return day }
 	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("1.0"), Author: "test"})))
-	// Спринт A: обещано 8, сделано 3; спринт B: обещано 5, сделано 5.
 	a := store.MkSprint(t, s, "infra", "<b>A</b>", 0)
 	x := store.Mk(t, s, "x", func(n *store.NewTask) {
 		n.Project = "infra"
@@ -89,7 +88,7 @@ func TestCumulativeFlow(t *testing.T) {
 	if f, _ := New(s).Reports().Flow(ctx, "infra", 2, "points"); f.Days[1].Values["done"] != 2 || f.Days[1].Values["cancelled"] != 3 {
 		t.Fatalf("flow в SP: %+v", f)
 	}
-	// Окно позже всех срезов — заполняется последним срезом до окна.
+	// заполняется последним срезом до окна
 	day = day.AddDate(0, 0, 10)
 	if f, _ := New(s).Reports().Flow(ctx, "infra", 3, ""); len(f.Days) != 3 || f.Days[0].Values["done"] != 1 {
 		t.Fatalf("наследование до окна: %+v", f)
@@ -132,7 +131,7 @@ func TestMigration13BackfillsFlow(t *testing.T) {
 	if err != nil || len(f.Days) != 6 {
 		t.Fatalf("flow: %v %+v", err, f)
 	}
-	// 5 дней назад: готовая ещё «в работе»; 4 — плюс открытая; 3 — готовая готова.
+	// 5 дней назад готовая ещё «в работе»
 	if d := f.Days[0]; !d.Approx || d.Values["active"] != 1 || d.Values["backlog"] != 0 {
 		t.Fatalf("−5: %+v", d)
 	}

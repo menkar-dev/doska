@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Версии на настоящей базе: сервис, репозиторий и сценарии вместе.
 func TestVersionServiceWithStore(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)
@@ -32,14 +31,13 @@ func TestVersionServiceWithStore(t *testing.T) {
 		t.Errorf("JSON-форма: %s", js)
 	}
 
-	// Хвост 1.1 уходит сначала в ближайшую следующую, потом в остальные; в себя — нет.
+	// в себя — нет
 	ts, err := svc.ReleaseTargets(ctx, b.ID)
 	store.Must(t, err)
 	if len(ts) != 2 || ts[0].ID != c.ID || ts[1].ID != a.ID {
 		t.Errorf("цели переноса: %+v", ts)
 	}
 
-	// Выпущенной цели не нужны.
 	if _, err := svc.Release(ctx, c.ID, ReleaseInputDTO{Author: "test"}); err != nil {
 		t.Fatal(err)
 	}

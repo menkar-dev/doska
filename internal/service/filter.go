@@ -8,8 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// FilterCounter — сколько задач находит каждый фильтр. Запуск JQL по задачам — поиск, а не хранение фильтра:
-// он остаётся в хранилище до переноса домена задач.
+// Запуск JQL по задачам остаётся в хранилище до переноса домена задач.
 type FilterCounter interface {
 	FilterCounts(ctx context.Context, fs []*issue.SavedFilter, archivedProjects bool) map[int64]int
 }
@@ -47,7 +46,7 @@ func (s *FilterService) Get(ctx context.Context, ref string) (*FilterDTO, error)
 	return s.dto(ctx, f), nil
 }
 
-// dto — фильтр наружу: статусы в запросе названы текущими ключами.
+// статусы в запросе названы текущими ключами
 func (s *FilterService) dto(ctx context.Context, f *issue.SavedFilter) *FilterDTO {
 	shown := *f
 	shown.JQL = s.repo.ShowJQL(ctx, f.JQL)
@@ -56,7 +55,7 @@ func (s *FilterService) dto(ctx context.Context, f *issue.SavedFilter) *FilterDT
 	return out
 }
 
-// Resolve — модель фильтра по номеру или имени для запуска поиска; пустая ссылка — nil (искать по своему запросу).
+// пустая ссылка — nil
 func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFilter, error) {
 	if strings.TrimSpace(ref) == "" {
 		return nil, nil
@@ -64,7 +63,7 @@ func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFi
 	return issue.LoadFilter(ctx, s.repo, ref)
 }
 
-// Counts — сколько задач находит каждый фильтр из List; не выполнившийся в карту не попадает.
+// не выполнившийся в карту не попадает
 func (s *FilterService) Counts(ctx context.Context, fs []FilterDTO, archivedProjects bool) map[int64]int {
 	ms := make([]*issue.SavedFilter, len(fs))
 	for i, f := range fs {
@@ -81,7 +80,7 @@ func (s *FilterService) Create(ctx context.Context, in FilterInputDTO) (*FilterD
 	return s.Get(ctx, strconv.FormatInt(id, 10))
 }
 
-// Update — правка имени и запроса; чужой фильтр правит только администратор в интерфейсе.
+// чужой правит только администратор в интерфейсе
 func (s *FilterService) Update(ctx context.Context, id int64, in FilterInputDTO) (*FilterDTO, error) {
 	if err := issue.UpdateFilter(ctx, s.units, id, in.model(), s.acl.CanAnyAuthor(ctx)); err != nil {
 		return nil, err
@@ -89,7 +88,7 @@ func (s *FilterService) Update(ctx context.Context, id int64, in FilterInputDTO)
 	return s.Get(ctx, strconv.FormatInt(id, 10))
 }
 
-// Save — запрос под именем: есть такой фильтр — запрос заменяется, нет — создаётся.
+// есть такой по имени — запрос заменяется
 func (s *FilterService) Save(ctx context.Context, name, jql, author string) (*FilterDTO, error) {
 	cur, found, err := issue.FilterNamed(ctx, s.repo, name)
 	if err != nil {
@@ -101,7 +100,7 @@ func (s *FilterService) Save(ctx context.Context, name, jql, author string) (*Fi
 	return s.Create(ctx, FilterInputDTO{Name: &name, JQL: &jql, Author: author})
 }
 
-// Delete — удаление по номеру; чужой фильтр удаляет только администратор в интерфейсе.
+// чужой удаляет только администратор в интерфейсе
 func (s *FilterService) Delete(ctx context.Context, id int64, author string) error {
 	return issue.DeleteFilter(ctx, s.units, id, author, s.acl.CanAnyAuthor(ctx))
 }
