@@ -168,6 +168,30 @@ func (w *Workflow) SprintEnterStatus(from string) string {
 	return ""
 }
 
+// Statuses a new issue may be created in; the one it lands in by itself comes first.
+func (w *Workflow) EntryStatuses(inSprint bool) []WStatus {
+	first := w.InitialStatus()
+	if first == nil {
+		return nil
+	}
+	entered := false
+	if inSprint {
+		if st := w.Status(w.SprintEnterStatus(first.Key)); st != nil {
+			first, entered = st, true
+		}
+	}
+	out := []WStatus{*first}
+	for _, s := range w.Statuses {
+		if s.Key == first.Key || IsClosed(s.Category) || (entered && s.Category == "backlog") {
+			continue
+		}
+		if s.Category == "backlog" || w.CanMove(first.Key, s.Key) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // первый backlog, куда пускает процесс
 func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {
 	for _, st := range w.Statuses {

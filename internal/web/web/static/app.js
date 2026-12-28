@@ -116,32 +116,155 @@
       .filter(([k]) => r && r[k] && r[k].length).map(([k, m]) => Tn(m, r[k].length, keys(r[k]), r.adopted_into));
     if (lines.length) await ask(lines.join("\n\n"), { notice: true });
   }
-  // hide — через запятую поля, которые не спрашивать
-  function newIssue(btn) {
-    const o = btn ? btn.dataset : {};
-    const d = document.getElementById("dlg-issue");
-    const parent = o.parent && o.parent !== "0" ? o.parent : "";
-    return formDialog(d, {
+  const issueDlg = document.getElementById("dlg-issue");
+  const issueForm = () => issueDlg.querySelector("form");
+  let wantState = "";
+  // The statuses on offer differ between a sprint issue and a backlog one.
+  function syncStates() {
+    const f = issueForm(), sel = f.elements.status;
+    const p = f.elements.project.selectedOptions[0], sp = f.elements.sprint.selectedOptions[0];
+    const by = p && JSON.parse(f.dataset.states || "{}")[p.value];
+    const list = by ? by[sp && sp.hasAttribute("data-enters") ? "sprint" : "backlog"] : [];
+    sel.textContent = "";
+    list.forEach((x, i) => {
+      if (i && !x.initial && !p.hasAttribute("data-moves")) return;
+      const o = new Option(x.label, x.key, i === 0, x.key === wantState || i === 0);
+      o.dataset.how = i === 0 ? "own" : x.initial ? "initial" : "move";
+      sel.add(o);
+    });
+    sel.closest("label").hidden = !sel.options.length;
+  }
+  function syncParent() {
+    const f = issueForm(), type = f.elements.type, has = !!f.elements.parent.value, epic = has && f.dataset.parentType === "epic";
+    for (const o of type.options) o.disabled = (has && o.value === "epic") || (epic && o.value === "subtask");
+    if (!type.selectedOptions[0] || type.selectedOptions[0].disabled) type.value = epic ? "task" : "subtask";
+    issueDlg.querySelector(".f-parent").hidden = type.value === "epic";
+    issueDlg.querySelector("[data-create-parent-clear]").hidden = !has;
+  }
+  function setParent(id, label, type) {
+    const f = issueForm(), b = issueDlg.querySelector("[data-create-parent]");
+    f.elements.parent.value = id;
+    f.dataset.parentType = type || "";
+    b.textContent = id ? label || "#" + id : b.dataset.none;
+    syncParent();
+  }
+  function pickParent(btn) {
+    const f = issueForm(), found = new Map();
+    openPicker(btn, {
+      listLabel: T("js.app.link_issues"),
+      placeholder: T("js.app.link_search"),
+      inputLabel: T("js.app.parent_pick"),
+      delay: 200,
+      async load(q) {
+        const p = new URLSearchParams({ limit: "20" }), q1 = q.replace(/^#/, "");
+        if (q1) p.set("q", q1);
+        else {
+          p.set("type", "epic");
+          if (f.elements.project.value) p.set("project", f.elements.project.value);
+        }
+        try {
+          const r = await api("GET", "/api/v1/issues?" + p);
+          const items = (r.items || []).filter((t) => t.type !== "subtask" && !(t.type === "epic" && f.elements.type.value === "subtask")).slice(0, 8);
+          items.forEach((t) => found.set(String(t.id), t));
+          return { groups: [{ title: "", items: items.map((t) => ({ value: String(t.id), name: (t.key || "#" + t.id) + " " + t.title })) }], empty: T(q1 ? "js.app.link_none" : "js.app.link_type") };
+        } catch (x) { return { groups: [], empty: x.message }; }
+      },
+      choose(o) {
+        const t = found.get(o.dataset.value);
+        if (t.type !== "epic" && f.elements.type.value === "task") f.elements.type.value = "subtask";
+        setParent(o.dataset.value, o.firstChild.textContent, t.type);
+      },
+    });
+  }
+  issueDlg.addEventListener("change", (e) => {
+    if (e.target.name === "status") wantState = e.target.value;
+    if (e.target.name === "project" || e.target.name === "sprint") syncStates();
+    if (e.target.name === "type") {
+      if (e.target.value === "epic") setParent("");
+      else syncParent();
+    }
+  });
+  issueDlg.addEventListener("click", (e) => {
+    const pick = e.target.closest("[data-create-parent]");
+    if (pick) {
+      if (combo && combo.btn === pick) closeCombo(true);
+      else pickParent(pick);
+    } else if (e.target.closest("[data-create-parent-clear]")) {
+      setParent("");
+      issueDlg.querySelector("[data-create-parent]").focus();
+    } else if (e.target.closest("[data-create-me]")) {
+      const a = issueForm().elements.assignee;
+      a.value = ME;
+      a.focus();
+    }
+  });
+  issueDlg.addEventListener("scroll", () => closeCombo(false), { passive: true });
+  issueDlg.addEventListener("close", () => closeCombo(false));
+
+  // A failed move or link goes to notes: keeping the form open would create a second issue on retry.
+  async function createIssue(f, linkTo) {
+    const data = formJSON(f), st = f.elements.status.selectedOptions[0], link = data.link_type;
+    const sid = f.elements.sprint.selectedOptions[0]?.dataset.id;
+    if (sid) data.sprint = sid; // "next"/"current" may mean another sprint by now
+    delete data.link_type;
+    if (!st || st.dataset.how !== "initial") delete data.status;
+    if (data.parent === "") delete data.parent; else data.parent = Number(data.parent);
+    for (const k of ["estimate", "value", "assignee", "due", "description"]) if (!data[k]) delete data[k];
+    const t = await withLabels((b) => ack((x) => api("POST", "/api/v1/issues", { ...b, ...x })), data);
+    t.notes = [];
+    if (st && st.dataset.how === "move" && st.value !== t.status) {
+      try { Object.assign(t, await ack((x) => api("PATCH", "/api/v1/issues/" + t.id, { status: st.value, ...x }))); }
+      catch (e) { t.notes.push(T("js.app.created_not_moved", st.label, e.message)); }
+    }
+    if (link && linkTo) {
+      try { await api("POST", "/api/v1/issues/" + t.id + "/links", { type: link, to: linkTo }); }
+      catch (e) { t.notes.push(T("js.app.created_not_linked", linkTo, e.message)); }
+    }
+    return t;
+  }
+
+  async function newIssue(btn, from) {
+    const o = (btn && btn.dataset) || {}, d = issueDlg;
+    if (d.open) return;
+    const page = main.querySelector("article.yt-issue");
+    from = from || (btn && btn.tagName ? btn : document.activeElement);
+    const back = from && from !== document.body ? selectorsOf(from) : [];
+    const choose = (sel, v) => { if (v !== undefined && [...sel.options].some((x) => x.value === v)) sel.value = v; };
+    const t = await formDialog(d, {
       focus: "input[name=title]",
       prepare(f) {
-        const hide = (o.hide || "").split(",");
-        for (const k of ["type", "project", "sprint"]) d.querySelector(".f-" + k).hidden = hide.includes(k);
-        f.elements.parent.value = parent;
+        choose(f.elements.project, o.project !== undefined ? o.project : page ? page.dataset.project : undefined);
+        f.elements.title.value = o.summary || "";
+        f.elements.type.value = o.type || "task";
         f.elements.assignee.value = o.assignee || "";
-        if (o.project) f.elements.project.value = o.project;
-        const skip = (o.exclude || "").split(",");
-        for (const op of f.elements.type.options) { op.hidden = op.disabled = skip.includes(op.value); }
-        if (o.type) f.elements.type.value = o.type;
-        const t = d.querySelector("[data-dlg-title]");
-        t.textContent = o.title || t.dataset.default;
+        const sp = o.inSprint && [...f.elements.sprint.options].find((x) => x.value === o.inSprint || x.dataset.id === o.inSprint);
+        if (sp) sp.selected = true;
+        setParent(o.parent && o.parent !== "0" ? o.parent : "", o.parentLabel, o.parentType);
+        wantState = o.status || "";
+        syncStates();
+        d.querySelector(".f-link").hidden = !o.linkTo;
+        f.elements.link_type.value = o.linkTo ? o.linkType || "relates_to" : "";
+        d.querySelector("[data-create-link-to]").textContent = o.linkLabel || o.linkTo || "";
+        const h = d.querySelector("[data-dlg-title]");
+        h.textContent = o.title || h.dataset.default;
       },
-      submit(f) {
-        const data = formJSON(f);
-        if (data.parent === "") delete data.parent; else data.parent = Number(data.parent);
-        for (const k of ["estimate", "value", "assignee", "due", "description"]) if (!data[k]) delete data[k];
-        return withLabels((b) => ack((x) => api("POST", "/api/v1/issues", { ...b, ...x })), data);
-      },
-    }).then((t) => { if (t) refresh().then(() => (parent && o.hide ? say(T("js.app.subtask_created")) : announceCreated(t))); return t; });
+      submit: (f) => createIssue(f, o.linkTo),
+    });
+    if (t) {
+      const add = o.linkTo && from.closest("details.yt-add");
+      if (add) { // an open link form would reopen the issue picker after the reload
+        add.open = false;
+        back.unshift("details.yt-add:has(form[data-form=link]) > summary");
+      }
+      // settings pages hold unsaved input
+      if (!main.querySelector("[data-settings]")) await refresh();
+      if (o.type === "subtask" && !t.notes.length) say(T("js.app.subtask_created")); else announceCreated(t);
+    }
+    if (!document.activeElement || document.activeElement === document.body) {
+      const el = back.map((q) => document.querySelector(q)).find(Boolean);
+      if (el) el.focus({ preventScroll: true });
+    }
+    return t;
   }
   creators.issue = newIssue;
   async function newRelease(project) {
@@ -344,6 +467,8 @@
     if (focus.isConnected && focus !== document.body) focus.focus({ preventScroll: true });
     else if (at && document.activeElement === document.body) refocusField(at);
     document.title = doc.title;
+    const made = doc.getElementById("dlg-issue");
+    if (made && !issueDlg.open) issueDlg.innerHTML = made.innerHTML;
     const nav = document.querySelector("header.top nav"), freshNav = doc.querySelector("header.top nav");
     if (nav && freshNav) nav.innerHTML = freshNav.innerHTML;
   }
@@ -1136,7 +1261,7 @@
   }
   const ymd = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) : "";
   const NEW_SPRINT = "__new";
-  // spec: listLabel, placeholder, inputLabel; load(q) -> { groups: [{ title, items: [{ value, name, info }] }], empty } (можно промисом; delay, мс); extra — { value, label }, пункт «+ New…»; choose получает <li> (o.dataset.value).
+  // spec: listLabel, placeholder, inputLabel; load(q) -> { groups: [{ title, items: [{ value, name, info }] }], empty } (можно промисом; delay, мс); extra — { value, label, quiet }, пункт «+ New…»; choose(o, typed) получает <li> (o.dataset.value).
   function openPicker(btn, spec) {
     closeCombo(false);
     const box = document.createElement("div");
@@ -1170,6 +1295,8 @@
     const render = (res) => {
       list.textContent = "";
       opts = [];
+      cur = -1;
+      input.removeAttribute("aria-activedescendant");
       for (const g of res.groups) {
         if (!g.items.length) continue;
         if (g.title) {
@@ -1213,7 +1340,8 @@
         list.append(nw);
         opts.push(nw);
       }
-      mark(0);
+      if (opts.length === 1 && spec.extra && spec.extra.quiet) opts[0].setAttribute("aria-selected", "false");
+      else mark(0);
     };
     const draw = () => {
       const r = spec.load(input.value.trim());
@@ -1224,7 +1352,7 @@
     const choose = (o) => {
       if (!o) return;
       closeCombo(true);
-      spec.choose(o);
+      spec.choose(o, input.value.trim());
     };
     input.addEventListener("input", () => {
       clearTimeout(timer);
@@ -1244,7 +1372,7 @@
     document.addEventListener("mousedown", outside, true);
     combo = { box, btn, outside, sels: selectorsOf(btn) };
     btn.setAttribute("aria-expanded", "true");
-    document.body.append(box);
+    (btn.closest("dialog") || document.body).append(box); // under a modal dialog the list would be invisible
     const r = btn.getBoundingClientRect();
     box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + "px";
     const below = r.bottom + 4;
@@ -1308,12 +1436,21 @@
     });
   }
 
+  // The page's link form names the type from the open issue's side, the dialog from the new one's: hence the reverse.
+  const NEW_ISSUE = "__new";
+  const REVERSE = { blocks: "blocked_by", blocked_by: "blocks", relates_to: "relates_to", subtask_of: "parent_of", parent_of: "subtask_of", duplicates: "duplicated_by", duplicated_by: "duplicates" };
+  function newLinked(form, btn, typed) {
+    const key = form.dataset.linkNew;
+    newIssue({ dataset: { linkTo: key, linkType: REVERSE[form.elements.type.value], linkLabel: key + " " + form.dataset.linkTitle, summary: typed } }, btn);
+  }
+
   function openLinkPick(btn) {
     const form = btn.closest("form");
     openPicker(btn, {
       listLabel: T("js.app.link_issues"),
       placeholder: T("js.app.link_search"),
       inputLabel: T("js.app.link_issues"),
+      extra: form.dataset.linkNew ? { value: NEW_ISSUE, label: T("js.app.link_new"), quiet: true } : null,
       delay: 200,
       async load(q) {
         const q1 = q.replace(/^#/, "");
@@ -1323,7 +1460,8 @@
           return { groups: [{ title: "", items: (r.items || []).map((t) => ({ value: t.key || String(t.id), name: (t.key || "#" + t.id) + " " + t.title })) }], empty: T("js.app.link_none") };
         } catch (x) { return { groups: [], empty: x.message }; }
       },
-      choose(o) {
+      choose(o, typed) {
+        if (o.dataset.value === NEW_ISSUE) { newLinked(form, btn, typed); return; }
         form.elements.to.value = o.dataset.value;
         btn.textContent = o.firstChild.textContent;
         form.querySelector("button:not([type=button])").focus();
@@ -1374,10 +1512,13 @@
     const a = document.createElement("a");
     a.href = "/browse/" + (t.key || t.id);
     a.textContent = (t.key || "#" + t.id) + " " + title;
-    toast.append(a, t.sprint ? T("js.app.in_sprint", t.sprint) : T("js.app.in_backlog_suffix"));
-    toast.className = "show has-link";
+    toast.append(a, t.sprint ? T("js.app.in_sprint", t.sprint) : t.next_sprint ? T("js.app.in_sprint", T("js.app.next_sprint"))
+      : t.category === "backlog" ? T("js.app.in_backlog_suffix") : " · " + t.status_label);
+    const notes = t.notes || [];
+    if (notes.length) toast.append(". " + notes.join(" "));
+    toast.className = "show has-link" + (notes.length ? " bad" : "");
     clearTimeout(say.t);
-    say.t = setTimeout(() => { toast.className = ""; }, 8000);
+    say.t = setTimeout(() => { toast.className = ""; }, notes.length ? 15000 : 8000);
     const row = main.querySelector('[data-id="' + t.id + '"]');
     if (row) {
       row.classList.add("just-created");

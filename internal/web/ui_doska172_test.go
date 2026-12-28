@@ -168,12 +168,12 @@ func TestBrowserIssueDialogDOSKA172(t *testing.T) {
 
 		u.open("/browse/" + epic.Handle())
 		u.clickUntil("#main [data-new=issue][data-parent]", "диалог", `document.querySelector("#dlg-issue").open`)
-		if !u.jsBool(`!document.querySelector("#dlg-issue .f-type").hidden && document.querySelector("#dlg-issue .f-project").hidden && document.querySelector("#dlg-issue option[value=epic]").disabled`) {
-			t.Fatal("в эпике тип выбирается (без epic/subtask), проект скрыт")
+		if !u.jsBool(`["type", "project", "sprint", "parent"].every((k) => !document.querySelector("#dlg-issue .f-" + k).hidden) && document.querySelector("#dlg-issue option[value=epic]").disabled && document.querySelector("#dlg-issue option[value=subtask]").disabled`) {
+			t.Fatal("в эпике всё видно, тип — без epic и subtask")
 		}
 		u.fill("#dlg-issue input[name=title]", "В эпик")
 		u.key("Enter")
-		u.waitToast("Subtask created", false)
+		u.waitToast("Created", false)
 		var r struct {
 			Tasks []service.TaskDTO `json:"items"`
 		}

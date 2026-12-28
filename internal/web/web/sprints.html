@@ -65,6 +65,7 @@
   <details class="rel-tasks" open>
     <summary>{{tr "spr.issues" (len .Tasks)}}</summary>
     {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Cls" "")}}
+    {{if canAny "create"}}<button type="button" class="link" data-new="issue" data-in-sprint="{{.Sprint.ID}}"{{with $.Project}} data-project="{{.Key}}"{{end}}>{{tr "ic.new"}}</button>{{end}}
   </details>
   {{if not $ro}}<form class="inline-form" data-sprint-complete="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" data-goal="{{.Sprint.Goal}}" data-capacity="{{with .Sprint.Capacity}}{{.}}{{end}}">
     {{if .Open}}<label>{{tr "spr.unclosed" .Open}}
@@ -107,6 +108,7 @@
     </div>
   </header>
   {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Cls" "splist")}}
+  {{if canAny "create"}}<button type="button" class="link" data-new="issue" data-in-sprint="{{$sp.ID}}"{{with $.Project}} data-project="{{.Key}}"{{end}}>{{tr "ic.new"}}</button>{{end}}
 
 </article>
 {{end}}
@@ -115,6 +117,7 @@
   <h2>{{tr "bl.next_sprint"}} <small class="muted">{{trn "bl.count" (len .Next.Tasks) .Next.Points}}</small></h2>
   <p class="hint small">{{if .Next.Planned}}{{tr "bl.next_skipped"}}{{else}}{{tr "bl.next_wait"}}{{end}}</p>
   <ul>{{range .Next.Tasks}}{{template "sprint-bl-row" (dict "T" . "Quick" $.Quick)}}{{end}}</ul>
+  {{if canAny "create"}}<button type="button" class="link" data-new="issue" data-in-sprint="next"{{with $.Project}} data-project="{{.Key}}"{{end}}>{{tr "ic.new"}}</button>{{end}}
 </section>{{end}}
 
 <section class="sprint-backlog">
@@ -128,6 +131,7 @@
   {{range .Backlog}}{{template "sprint-bl-row" (dict "T" . "Quick" $.Quick)}}
   {{else}}<li class="muted">{{tr "spr.all_in"}}</li>{{end}}
   </ul>{{end}}
+  {{if canAny "create"}}<button type="button" class="link" data-new="issue" data-in-sprint=""{{with $.Project}} data-project="{{.Key}}"{{end}}>{{tr "ic.new"}}</button>{{end}}
 </section>
 
 {{if or .Closed .ClosedQ}}<details class="closed-sprints" id="closed" {{if .ClosedOpen}}open{{end}}>
