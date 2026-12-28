@@ -4,7 +4,8 @@
 
 The board can stand on a server while the agents work on your computer. `doska-runner` is the program in between: a
 person presses **Launch** on an issue, the program starts the agent in a separate copy of the repository and reports
-back. It connects to the board itself, so no port is open on the computer.
+back. It connects to the board itself, so no port is open to the network. Agents on the computer reach the board through
+it ([the bridge](#the-bridge)): it listens on `127.0.0.1` only.
 
 How the two talk to each other: [agent-launch.md](agent-launch.md).
 
@@ -22,8 +23,9 @@ batch files, because they need a shell.
 
    It appears in `$(go env GOPATH)/bin`. From a clone: `go build -o doska-runner ./cmd/doska-runner`.
 
-2. **On the board, an account for the agent**: Settings → Users → Agents → Tokens ([setup.md](setup.md)). The agent will read and
-   write issues with it.
+2. **On the board**: an agent account with a role in the project (Settings → the project → Access), and
+   `TASKBOARD_ISSUE_SECRET` set for the board ([setup.md](setup.md#agent-tokens)): the launched agent works with a token the
+   board issues for that launch. For your own Claude Code sessions also make a personal token of an agent account.
 
 3. **On the board, a runner**: in the browser as the owner (the `owner` account needs a password) or an administrator the owner
    allowed to launch: project settings → **Agent launch** → turn it on, create a runner, copy its token. It is shown once.
@@ -31,7 +33,7 @@ batch files, because they need a shell.
 4. **On the computer:**
 
    ```bash
-   doska-runner login                    # asks for the address, the token of the runner and the token of the agent
+   doska-runner login                    # asks for the address, the token of the runner and a token for your own sessions
    doska-runner add demo ~/work/demo     # key of the project on the board, its git repository
    doska-runner status                   # everything should say ok
    doska-runner run
@@ -70,6 +72,7 @@ a command or a path. The file is read again before every launch, no restart is n
 |---|---|
 | `max_agents` | agents at a time on this computer, 1 to 20. Extra launches wait, the issue says why |
 | `timeout_minutes` | how long one agent may work. The time the computer sleeps does not count |
+| `bridge_port` | the port of [the bridge](#the-bridge) on `127.0.0.1`, 8797 by default. Restart the program after a change |
 | `check` | a command before each launch. Exit code 0 allows it; otherwise the launch waits and the issue shows the first line the command printed. It gets `DOSKA_ISSUE`, `DOSKA_PROJECT` and `DOSKA_ROLE` |
 | `worktrees` | where to put working copies; by default next to the settings (on Windows in `%LocalAppData%`, which does not roam). If git says "Filename too long", choose a short folder or run `git config --global core.longpaths true` |
 | `projects.KEY.repo` | full path of the repository. On Windows write `/` or `\\` |
@@ -89,9 +92,10 @@ a command or a path. The file is read again before every launch, no restart is n
   (`PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `TEMP`, `LANG`, `HTTPS_PROXY` and the like). Your other variables, among them tokens and keys,
   do not get there until you name them in `pass_env`. If the proxy address contains a password, the agent sees it.
 - **The program adds no flags of its own.** What the agent may do is exactly what the command says.
-- **The agent's name** is in `DOSKA_AGENT`, next to `DOSKA_ISSUE` and `DOSKA_ROLE`. The sample counts on the token of an agent account: the
-  board tells agents apart by it. An agent with the board's shared token has to sign its writes with this name itself, and the sample gives it no
-  shell to read the variable.
+- **The agent's name** is in `DOSKA_AGENT`, next to `DOSKA_ISSUE` and `DOSKA_ROLE`. Its writes are signed with it without
+  `author`.
+- **The MCP file.** In a command, the path of `mcp.json` in the folder of the program (as the sample writes it) is replaced by
+  a file made for this launch: the address of the bridge and a secret that works only for it.
 
 ## What an issue can make the agent do
 
@@ -103,7 +107,8 @@ task. What it can talk the agent into depends on the command, so this is the pla
 - change and create any file of the worktree. The program commits it to the branch of the launch. **Read the branch before you
   run, build, merge or push it:** the first thing that executes code written there is you, and after a push it is your CI, which may take
   its workflow from that very branch;
-- do on the board whatever the token of the agent allows, also in other issues and projects: read, comment, edit, move;
+- do on the board whatever the agent of the launch may do **in the project of the issue**, also in its other issues: read, comment,
+  edit, move. Other projects and the settings are closed to it;
 - write to the board everything the agent can read, and whoever reads the board will see it;
 - spend your Claude limits, up to `--max-turns` and `timeout_minutes`.
 
@@ -168,6 +173,51 @@ After any of these an issue can run any command on this computer as you:
 Agents that have to run tests are useful, so this is a normal choice for a board where only people you trust write. Otherwise do it under a
 separate account of the system, in a container or in a virtual machine without your keys and passwords.
 
+## The bridge
+
+`doska-runner` answers MCP at `http://127.0.0.1:8797/mcp` and passes the calls to the board over `https`. Each caller has its
+own local secret, and the program puts that caller's token of the board in its place: a launched agent gets the token of its
+launch, your own sessions get the token you gave to `login`. No token of the board gets to an agent, its environment, its
+command line or the log.
+
+`?tools=`, session headers and streamed answers pass unchanged. A request may be up to 32 MB. Requests of web pages are
+refused (a foreign `Host` or any `Origin`), and so is anything without the local secret. The certificate of the board is
+always verified, and there is no setting to turn that off: a private authority has to be installed in the system.
+
+### When the connection breaks
+
+| What the agent is told | Meaning |
+|---|---|
+| `Not sent` | the request did not reach the board; repeat it when the connection is back |
+| `No answer … changes nothing` | a call that only reads failed twice; repeat it |
+| `UNKNOWN whether it was done` | a write was sent and no full answer came (a broken connection, `5xx`). The bridge never repeats it by itself. Read the issue first |
+
+If the agent sends the very same call (same tool, same arguments) after `UNKNOWN`, the bridge holds it back once and says
+why; sending it once more passes. This memory lasts 30 minutes and lives in the running program: after a restart it is
+gone. It is not a guarantee of the board: two calls with different arguments are two writes.
+
+### Your own Claude Code on the same computer
+
+```bash
+doska-runner login     # give it a personal token of an agent account (dsk_…)
+doska-runner connect   # prints the two commands for Claude Code
+```
+
+Your sessions and launched agents work side by side. `connect` prints a secret: whoever has it can act on the board as
+that account while the program runs. It is kept in `bridge.key` next to the settings; `logout` deletes it.
+
+### Moving the laptop from a local board to a remote one
+
+1. On the remote board set `TASKBOARD_ISSUE_SECRET`, make a runner for the project, give the agent accounts a role in it and
+   create a personal token for your sessions. Moving the data is described in [setup.md](setup.md).
+2. `doska-runner stop`, then `doska-runner login` with the new address (`https://…`), the runner token and the personal token.
+3. `doska-runner status`, then `doska-runner install` (or `run`).
+4. `doska-runner connect` and run the two printed commands: the first removes the old `doska` server of Claude Code, the
+   second adds the bridge. Also remove a `doska` entry with a token from the `.mcp.json` of your repositories.
+5. Check in a new session that the board answers, then stop the local board.
+
+The address of the bridge does not change when the board moves again: run `login` and nothing else.
+
 ## What happens to the code
 
 Each launch gets its own git worktree and branch, `agent/TSK-12-7` (issue and launch number). Your checkout and your branches
@@ -206,7 +256,7 @@ The program never merges, pushes or deploys.
 ## Moving the board to another host
 
 Run `doska-runner login`, type the new address and press Enter at the token to keep it. A running program notices within
-seconds, and the connection of the agents moves too. Nothing else mentions the address.
+seconds, and the bridge goes to the new address too. Agents and sessions keep their settings.
 
 A board started from a backup or moved to Postgres revokes the tokens of runners. The program ends its agents and says that
 the token is refused: create a new one on the board and give it to `doska-runner login`.
@@ -216,8 +266,10 @@ the token is refused: create a new one on the board and give it to `doska-runner
 - `https` with a verified certificate; plain `http` only to this computer. Redirects are not followed.
 - The token is kept in Credential Manager, Keychain or Secret Service (`secret-tool`). Where there is none, or with `login -file`, it is
   in a file only you can read. The address is stored with it, so an edited settings file cannot send the token elsewhere.
-- The token of the agent is in `mcp.json` next to the settings, a file only you can read, because Claude Code reads it from there. Tests run as you
-  and can read it too.
+- The token for your sessions is kept together with the runner token. An `mcp.json` with a token left by an earlier version is
+  moved there and deleted.
+- What a launched agent reads in its MCP file opens only the bridge, only for that launch. An agent that can run programs runs
+  as you, and can read `bridge.key` and the files of other launches.
 - The token of the runner is not accepted as an argument and does not get into logs or the environment of agents. A program running under your
   account can still ask the system store for it: to keep agents away from it, run them under another account or in a container.
 - A lost computer: revoke the runner in the project settings. Its stream closes at once.

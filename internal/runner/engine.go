@@ -55,6 +55,9 @@ type engine struct {
 	again    chan struct{}
 	wg       sync.WaitGroup
 	outdated atomic.Bool
+	// nil — the port was not free
+	bridge     *bridge
+	listenAddr string // tests only
 
 	mu        sync.Mutex
 	jobs      map[int64]*job
@@ -103,6 +106,10 @@ func (e *engine) Run(ctx context.Context) error {
 	defer quit()
 	os.Remove(e.home.stopFile())
 	e.showStatus(func(*Status) {})
+	e.openBridge()
+	if e.bridge != nil {
+		defer e.bridge.close()
+	}
 	if err := e.recover(ctx); err != nil {
 		return err
 	}
@@ -234,7 +241,9 @@ func (e *engine) watch(ctx context.Context, quit func()) {
 }
 
 func (e *engine) reconnect() {
-	e.board.Load().hc.CloseIdleConnections()
+	b := e.board.Load()
+	b.hc.CloseIdleConnections()
+	b.bridge.CloseIdleConnections()
 	poke(e.again)
 	e.mu.Lock()
 	cut := e.cut
@@ -507,10 +516,10 @@ func (e *engine) postpone(ctx context.Context, r run, reason string) {
 }
 
 func (e *engine) environ() []string {
-	token := e.board.Load().token
+	b := e.board.Load()
 	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		k, v, _ := strings.Cut(kv, "=")
-		return strings.EqualFold(k, HomeEnv) || token != "" && strings.Contains(v, token)
+		return strings.EqualFold(k, HomeEnv) || b.token != "" && strings.Contains(v, b.token) || b.agent != "" && strings.Contains(v, b.agent)
 	})
 }
 

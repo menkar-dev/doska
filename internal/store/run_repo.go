@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -357,13 +358,25 @@ func (r runTx) BeatRun(ctx context.Context, id int64, from, to, at, until string
 	return r.runMoved(ctx, `UPDATE agent_runs SET state = ?, leased_until = ?, ended_at = NULL WHERE id = ? AND state = ?`, to, until, id, from)
 }
 
+// A launch token does not outlive the work it was given for: a stop, an end or a revoked runner revokes it.
+func (r runTx) dropTokens(ctx context.Context, moved bool, err error, run int64) (bool, error) {
+	if err != nil || !moved {
+		return moved, err
+	}
+	_, err = r.tx.ExecContext(ctx, `UPDATE agent_sessions SET revoked_at = ? WHERE run_id = ? AND revoked_at IS NULL`,
+		time.Now().UTC().Format(issue.TimeLayout), run)
+	return moved, err
+}
+
 func (r runTx) MoveRun(ctx context.Context, id int64, from, to, stoppedBy string) (bool, error) {
-	return r.runMoved(ctx, `UPDATE agent_runs SET state = ?, stopped_by = ? WHERE id = ? AND state = ?`, to, stoppedBy, id, from)
+	moved, err := r.runMoved(ctx, `UPDATE agent_runs SET state = ?, stopped_by = ? WHERE id = ? AND state = ?`, to, stoppedBy, id, from)
+	return r.dropTokens(ctx, moved, err, id)
 }
 
 func (r runTx) EndRun(ctx context.Context, id int64, from, to, note, stoppedBy, at string) (bool, error) {
-	return r.runMoved(ctx, `UPDATE agent_runs SET state = ?, note = ?, stopped_by = ?, ended_at = ?, leased_until = NULL
+	moved, err := r.runMoved(ctx, `UPDATE agent_runs SET state = ?, note = ?, stopped_by = ?, ended_at = ?, leased_until = NULL
 		WHERE id = ? AND state = ?`, to, note, stoppedBy, at, id, from)
+	return r.dropTokens(ctx, moved, err, id)
 }
 
 func (r runTx) SetRunNote(ctx context.Context, id int64, note string) error {
@@ -389,7 +402,11 @@ func (r runTx) InsertRunner(ctx context.Context, x issue.Runner, hash string) (i
 }
 
 func (r runTx) RevokeRunner(ctx context.Context, id int64, at string) error {
-	_, err := r.tx.ExecContext(ctx, `UPDATE runners SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, at, id)
+	if _, err := r.tx.ExecContext(ctx, `UPDATE runners SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, at, id); err != nil {
+		return err
+	}
+	_, err := r.tx.ExecContext(ctx, `UPDATE agent_sessions SET revoked_at = ? WHERE revoked_at IS NULL
+		AND run_id IN (SELECT id FROM agent_runs WHERE runner_id = ?)`, at, id)
 	return err
 }
 

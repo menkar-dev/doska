@@ -31,6 +31,10 @@ type board struct {
 	token   string
 	hc      *http.Client
 	silence time.Duration
+	// the token of the agents, for the ordinary sessions behind the bridge
+	agent string
+	// MCP answers may take long, but not for ever
+	bridge *http.Client
 }
 
 func newBoard(c Credential) *board {
@@ -51,8 +55,11 @@ func newBoard(c Credential) *board {
 	} else {
 		tr.Proxy = http.ProxyFromEnvironment
 	}
-	return &board{base: c.Board, token: c.Token, silence: streamSilence, hc: &http.Client{Transport: tr,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	keep := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	slow := tr.Clone()
+	slow.ResponseHeaderTimeout = 3 * time.Minute
+	return &board{base: c.Board, token: c.Token, agent: c.Agent, silence: streamSilence,
+		hc: &http.Client{Transport: tr, CheckRedirect: keep}, bridge: &http.Client{Transport: slow, CheckRedirect: keep}}
 }
 
 type refusal struct {
@@ -253,6 +260,20 @@ func (b *board) heartbeat(ctx context.Context, id int64, claim string, running b
 func (b *board) finish(ctx context.Context, id int64, claim, outcome, reason string) error {
 	return b.do(ctx, http.MethodPost, fmt.Sprintf("runs/%d/finish", id),
 		map[string]any{"claim": claim, "outcome": outcome, "reason": reason}, nil)
+}
+
+type issued struct {
+	Token string `json:"token"`
+	Title string `json:"title"`
+}
+
+func (b *board) launchToken(ctx context.Context, id int64, claim string) (issued, error) {
+	var out issued
+	err := b.do(ctx, http.MethodPost, fmt.Sprintf("runs/%d/token", id), map[string]any{"claim": claim}, &out)
+	if err == nil && out.Token == "" {
+		err = errors.New("the board gave an empty token")
+	}
+	return out, err
 }
 
 func (b *board) postpone(ctx context.Context, id int64, reason string) error {

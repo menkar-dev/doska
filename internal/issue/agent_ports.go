@@ -15,6 +15,8 @@ type AgentRepo interface {
 	AgentSessionByID(ctx context.Context, id int64) (s *AgentSession, found bool, err error)
 	// Names leased to the session and not expired at now.
 	SessionAgents(ctx context.Context, session int64, now string) ([]*Agent, error)
+	// The project of a run whose launch token works now: held by a live runner and not being stopped.
+	LaunchScope(ctx context.Context, run int64, now string) (project string, live bool, err error)
 }
 
 type AgentTx interface {
@@ -30,6 +32,7 @@ type AgentTx interface {
 	RevokeAgentSession(ctx context.Context, id int64, at string) error
 	RevokeAgentSessionsExcept(ctx context.Context, gen, at string) (int64, error)
 	PruneAgentSessions(ctx context.Context, before string) error
+	RevokeRunSessions(ctx context.Context, run int64, at string) error
 	ExtendLease(ctx context.Context, id int64, now, until string) error
 	DropLease(ctx context.Context, id int64) error
 	PutRole(ctx context.Context, id int64, role string) error

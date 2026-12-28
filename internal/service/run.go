@@ -427,6 +427,20 @@ func (s *RunService) runnerDid(ctx context.Context, r *Runner) func(*issue.Run, 
 	}
 }
 
+// The token the agent of a held run works with; a new one replaces the previous.
+func (s *RunService) Token(ctx context.Context, r *Runner, id int64, claim, gen string) (*LaunchTokenDTO, error) {
+	t, task, err := issue.IssueLaunchToken(ctx, s.units, s.now(), gen, r.m, id, claim)
+	if err != nil {
+		return nil, err
+	}
+	out := &LaunchTokenDTO{Token: t.Token, Name: t.Name, Expires: t.Expires}
+	x, err := s.tasks.Get(ctx, task)
+	if err == nil {
+		out.Title = x.Title
+	}
+	return out, nil
+}
+
 func (s *RunService) Defer(ctx context.Context, r *Runner, id int64, reason string) error {
 	return issue.DeferRun(ctx, s.units, r.m, id, reason)
 }

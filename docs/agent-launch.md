@@ -180,23 +180,25 @@ time; an agent outside the pool has no such limit. A run by role takes any free 
 
 The runner tells the agent its name and issue. The agent signs its writes with that name: with its personal token it
 happens by itself; with the shared token it passes `author`. It does not need `claim_agent`; if it calls it with this
-name and this issue, it gets the same name. The board never sends the agent's token: it is kept on the computer.
+name and this issue, it gets the same name.
 
-### Room for a local gateway
+## The bridge and the token of a run
 
-Not implemented yet; reserved so that it does not change what is above. The runner may also be a gateway: agents on the
-computer connect to it at `127.0.0.1` by MCP, and it passes their calls to the board. An agent then never sees a board
-token. For that the board will issue a *run token*:
+`doska-runner` is also the way of the agents to the board: they connect to it on `127.0.0.1` by MCP, and it passes their
+calls on ([runner.md](runner.md#the-bridge)). An agent never sees a token of the board. For a run the board issues a
+*launch token*, only to the runner that holds the run:
 
-- `POST /api/v1/runner/runs/{id}/token` with `{"claim": "…"}`, for a run in `claimed` or `running`. A new token
-  replaces the previous one, so a restarted runner simply asks again; the claim answer does not change.
-- The token acts as the agent of the run: its writes are signed with that name and `author` is not needed.
-- Its rights are those of the agent, narrowed to the project of the run, without administration. It cannot issue
-  tokens, change settings or launch anything: there is no browser session behind it.
-- It is alive while the run is held (`claimed`, `running`, `stopping`) and dies with it. A run that comes back from
-  `lost` needs a new one.
-- The gateway keeps it in memory and never gives it to the agent. It tells runs apart by its own secret for each
-  agent process, since a local port is open to every program on the computer.
+- `POST /api/v1/runner/runs/{id}/token` with `{"claim": "…"}`, for a run in `claimed` or `running`. The answer is
+  `{"token": "dsa_…", "name": "…", "title": "…", "expires_at": "…"}`. A new token replaces the previous one, so the runner
+  simply asks again when the board stops taking it. `409 err.runs.no_token_secret`: the board has no
+  `TASKBOARD_ISSUE_SECRET`; `err.runs.token_agent`: the agent is missing, disabled or an administrator.
+- It is a session token of an agent ([setup.md](setup.md#agent-tokens)) bound to the run. It works on `/mcp` only and
+  acts as the agent of the run: writes are signed with that name, `claim_agent` and `release_agent` are refused.
+- Its rights are those of the agent narrowed to the project of the run, without administration. The agent needs a role
+  in the project (Settings → the project → Access), or it sees nothing there.
+- It works while the run is `claimed` or `running` with a live lease and a runner that is not revoked. Stop, finish, a
+  lost run and a revoked runner revoke it; so does a changed issuing secret. A run that comes back from `lost` asks for
+  a new one.
 
 ## Project settings
 

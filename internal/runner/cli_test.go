@@ -241,7 +241,7 @@ func TestLoginStatusAndMove(t *testing.T) {
 		t.Errorf("токен печатается: %s", s)
 	}
 	b.settings(func(s *Settings) { s.Roles = map[string]Role{"dev": fake("report", b.h.mcp())} })
-	if code, out = session(t, "", "status"); code != exitError || !strings.Contains(out, "Agents:   no token") {
+	if code, out = session(t, "", "status"); !strings.Contains(out, "Sessions: no token") {
 		t.Errorf("%d %s", code, out)
 	}
 	for token, want := range map[string]string{"dsk_bad": "not saved", testToken: "runner token", "dsk good": "not a token"} {
@@ -263,14 +263,20 @@ func TestLoginStatusAndMove(t *testing.T) {
 	if c, _, _ = b.h.credential(); c.Board != moved.srv.URL || c.Token != testToken {
 		t.Errorf("%v", c)
 	}
-	if raw, _ := os.ReadFile(b.h.mcp()); !strings.Contains(string(raw), moved.srv.URL+"/mcp") || !strings.Contains(string(raw), "Bearer dsk_good") {
-		t.Errorf("подключение агентов не переехало: %s", raw)
+	if c.Agent != "dsk_good" {
+		t.Errorf("the token of the agents did not move with the board")
 	}
+	code, out = session(t, "", "connect")
+	key, _ := b.h.bridgeKey()
+	if code != exitOK || !strings.Contains(out, "http://127.0.0.1:8797/mcp") || !strings.Contains(out, key) || strings.Contains(out, "dsk_good") {
+		t.Errorf("%d %s", code, out)
+	}
+	clean(out)
 	if code, out = session(t, "", "logout"); code != exitOK {
 		t.Fatal(out)
 	}
-	if _, err = os.Stat(b.h.mcp()); err == nil {
-		t.Error("токен агентов остался")
+	if _, err = os.Stat(b.h.bridgeKeyFile()); err == nil {
+		t.Error("the local secret of the bridge stayed")
 	}
 	if _, _, err = b.h.credential(); err == nil {
 		t.Error("секрет остался")

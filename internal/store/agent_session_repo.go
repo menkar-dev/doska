@@ -9,12 +9,12 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-const agentSessionCols = `id, user_id, prefix, secret_gen, created_at, expires_at, max_expires_at, revoked_at`
+const agentSessionCols = `id, user_id, prefix, secret_gen, created_at, expires_at, max_expires_at, revoked_at, run_id`
 
 func scanAgentSession(r rowScanner, extra ...any) (*issue.AgentSession, error) {
 	s := &issue.AgentSession{}
 	var rev sql.NullString
-	err := r.Scan(append([]any{&s.ID, &s.UserID, &s.Prefix, &s.SecretGen, &s.CreatedAt, &s.ExpiresAt, &s.MaxExpiresAt, &rev}, extra...)...)
+	err := r.Scan(append([]any{&s.ID, &s.UserID, &s.Prefix, &s.SecretGen, &s.CreatedAt, &s.ExpiresAt, &s.MaxExpiresAt, &rev, &s.Run}, extra...)...)
 	s.RevokedAt = rev.String
 	return s, err
 }
@@ -42,8 +42,8 @@ func (r agentRepo) SessionAgents(ctx context.Context, session int64, now string)
 
 func (r agentTx) InsertAgentSession(ctx context.Context, s issue.AgentSession, hash string) (int64, error) {
 	var id int64
-	err := r.tx.QueryRowContext(ctx, `INSERT INTO agent_sessions(user_id, prefix, hash, secret_gen, created_at, expires_at, max_expires_at)
-		VALUES (?,?,?,?,?,?,?) RETURNING id`, s.UserID, s.Prefix, hash, s.SecretGen, s.CreatedAt, s.ExpiresAt, s.MaxExpiresAt).Scan(&id)
+	err := r.tx.QueryRowContext(ctx, `INSERT INTO agent_sessions(user_id, prefix, hash, secret_gen, created_at, expires_at, max_expires_at, run_id)
+		VALUES (?,?,?,?,?,?,?,?) RETURNING id`, s.UserID, s.Prefix, hash, s.SecretGen, s.CreatedAt, s.ExpiresAt, s.MaxExpiresAt, s.Run).Scan(&id)
 	return id, err
 }
 
@@ -74,6 +74,21 @@ func (r agentTx) RevokeAgentSessionsExcept(ctx context.Context, gen, at string) 
 
 func (r agentTx) PruneAgentSessions(ctx context.Context, before string) error {
 	_, err := r.tx.ExecContext(ctx, `DELETE FROM agent_sessions WHERE max_expires_at < ?`, before)
+	return err
+}
+
+func (r agentRepo) LaunchScope(ctx context.Context, run int64, now string) (string, bool, error) {
+	var project string
+	err := r.q.QueryRowContext(ctx, `SELECT r.project FROM agent_runs r JOIN runners n ON n.id = r.runner_id
+		WHERE r.id = ? AND r.state IN ('claimed', 'running') AND r.leased_until > ? AND n.revoked_at IS NULL`, run, now).Scan(&project)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return project, err == nil, err
+}
+
+func (r agentTx) RevokeRunSessions(ctx context.Context, run int64, at string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE agent_sessions SET revoked_at = ? WHERE run_id = ? AND revoked_at IS NULL`, at, run)
 	return err
 }
 

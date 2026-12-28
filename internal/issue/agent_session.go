@@ -33,6 +33,8 @@ type AgentSession struct {
 	ExpiresAt    string
 	MaxExpiresAt string
 	RevokedAt    string
+	// not 0 — a launch token: it lives and dies with that run
+	Run int64
 }
 
 type IssuedAgentSession struct {
@@ -47,9 +49,12 @@ type AgentSessionAuth struct {
 	ID         int64
 	Expires    string
 	MaxExpires string
-	Primary *User
+	Primary    *User
 	// every name the token may sign with, the primary one included
 	Names []*User
+	// a launch token acts in this project only
+	Launch  bool
+	Project string
 }
 
 // SessionRef marks a context as acting through a session token.
@@ -135,6 +140,9 @@ func AuthenticateAgentSession(ctx context.Context, units UserUnits, agents Agent
 	stamp := now.UTC().Format(TimeLayout)
 	if s.ExpiresAt <= stamp || s.MaxExpiresAt <= stamp {
 		return nil, false
+	}
+	if s.Run != 0 {
+		return authenticateLaunch(ctx, agents, users, s, stamp)
 	}
 	held, err := agents.SessionAgents(ctx, s.ID, stamp)
 	if err != nil {

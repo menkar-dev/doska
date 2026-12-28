@@ -44,8 +44,11 @@ type AgentSession struct {
 	ID         int64
 	Expires    string
 	MaxExpires string
-	Primary *UserDTO
-	Names   []*UserDTO
+	Primary    *UserDTO
+	Names      []*UserDTO
+	// a launch token: MCP only, one project
+	Launch  bool
+	Project string
 }
 
 // nil — the token holds no such name.
@@ -90,7 +93,8 @@ func (s *AgentService) AuthenticateSession(ctx context.Context, raw, gen string,
 	if !ok {
 		return nil, false
 	}
-	out := &AgentSession{ID: a.ID, Expires: a.Expires, MaxExpires: a.MaxExpires, Primary: userDTO(a.Primary)}
+	out := &AgentSession{ID: a.ID, Expires: a.Expires, MaxExpires: a.MaxExpires, Primary: userDTO(a.Primary),
+		Launch: a.Launch, Project: a.Project}
 	for _, u := range a.Names {
 		out.Names = append(out.Names, userDTO(u))
 	}

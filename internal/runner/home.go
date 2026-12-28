@@ -78,6 +78,7 @@ func (h Home) secrets(kind string) sys.Secrets {
 type Credential struct {
 	Board string `json:"board"`
 	Token string `json:"token"`
+	Agent string `json:"agent,omitempty"`
 }
 
 func (c Credential) String() string { return c.Board }
@@ -138,12 +139,27 @@ type mcpFile struct {
 	Servers map[string]mcpServer `json:"mcpServers"`
 }
 
-func (h Home) saveAgentToken(board, token string) error {
-	return writeJSON(h.mcp(), mcpFile{map[string]mcpServer{"doska": {Type: "http", URL: board + "/mcp",
-		Headers: map[string]string{"Authorization": "Bearer " + token}}}})
+// Earlier versions kept the token of the agents in mcp.json for Claude Code to read; it moves into the
+// credential of this program, which alone uses it now.
+func (h Home) adoptAgentToken() error {
+	old, address, err := h.legacyAgentToken()
+	if err != nil || old == "" {
+		return err
+	}
+	c, kind, err := h.credential()
+	if err != nil {
+		return err
+	}
+	if c.Agent == "" && address == c.Board+"/mcp" {
+		c.Agent = old
+		if _, err := h.saveCredential(c, kind == sys.StoreFile); err != nil {
+			return err
+		}
+	}
+	return os.Remove(h.mcp())
 }
 
-func (h Home) agentToken() (token, url string, err error) {
+func (h Home) legacyAgentToken() (token, address string, err error) {
 	b, err := sys.ReadPrivate(h.mcp())
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", "", nil
@@ -156,13 +172,15 @@ func (h Home) agentToken() (token, url string, err error) {
 		return "", "", fmt.Errorf("mcp.json: %w", err)
 	}
 	s := f.Servers["doska"]
-	return strings.TrimPrefix(s.Headers["Authorization"], "Bearer "), s.URL, nil
+	return bearer(s.Headers["Authorization"]), s.URL, nil
 }
 
 func (h Home) forget() error {
 	err := h.secrets(sys.StoreFile).Delete()
-	if merr := os.Remove(h.mcp()); merr != nil && !errors.Is(merr, fs.ErrNotExist) {
-		err = errors.Join(err, merr)
+	for _, name := range []string{h.mcp(), h.bridgeKeyFile()} {
+		if merr := os.Remove(name); merr != nil && !errors.Is(merr, fs.ErrNotExist) {
+			err = errors.Join(err, merr)
+		}
 	}
 	if _, kind, _ := h.credential(); kind == sys.StoreSystem {
 		err = errors.Join(err, h.secrets(kind).Delete())

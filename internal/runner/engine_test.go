@@ -99,6 +99,21 @@ func fakeAgent(args []string) {
 		}
 	}
 	switch args[0] {
+	case "board":
+		report, _ := json.Marshal(fakeReport{Args: args, Env: os.Environ()})
+		answer, err := mcpFromFile(args[2], "add_comment", map[string]any{"id": args[1], "text": "agent of " + args[1]})
+		if err != nil || strings.Contains(answer, `"isError":true`) {
+			os.WriteFile(filepath.Join(out, "board-failed"), []byte(fmt.Sprint(answer, err)), 0o600)
+			os.Exit(5)
+		}
+		os.WriteFile(filepath.Join(out, "board-"+args[1]), report, 0o600)
+		for i := 0; i < 2000; i++ {
+			if _, err := os.Stat(filepath.Join(out, "go")); err == nil {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		os.Exit(6)
 	case "commit":
 		os.WriteFile("work.txt", []byte("work"), 0o600)
 		sh("git", "add", ".")
@@ -203,6 +218,7 @@ func fakeAgent(args []string) {
 }
 
 type bench struct {
+	agent  string
 	t      *testing.T
 	s      *stub
 	h      Home
@@ -273,7 +289,8 @@ func (b *bench) settings(change func(*Settings)) {
 
 func (b *bench) start() func() {
 	ctx, cancel := context.WithCancel(context.Background())
-	e := newEngine(b.h, Credential{Board: b.s.srv.URL, Token: testToken}, log.New(b.log, "", 0))
+	e := newEngine(b.h, Credential{Board: b.s.srv.URL, Token: testToken, Agent: b.agent}, log.New(b.log, "", 0))
+	e.listenAddr = "127.0.0.1:0"
 	e.poll, e.grace, e.beatMin = 300*time.Millisecond, 2*time.Second, time.Second
 	if b.minute > 0 {
 		e.minute = b.minute
@@ -496,9 +513,7 @@ func TestFiltersAreNotRun(t *testing.T) {
 
 func TestTitleGoesToTheCommitAsText(t *testing.T) {
 	b := newBench(t)
-	if err := b.h.saveAgentToken(b.s.srv.URL, "dsk_good"); err != nil {
-		t.Fatal(err)
-	}
+	b.agent = "dsk_good"
 	b.start()
 	b.s.waitState(b.s.add(1, "TSK-1", "dirty", "a"), outFailed)
 	if out := testGit(t, b.repo, "log", "-1", "--format=%s|%(trailers)", "agent/TSK-1-1"); out != `TSK-1: --amend $(calc) "x" Co-authored-by: someone <s@example.com>|` {
@@ -1149,6 +1164,7 @@ func TestReconnectAfterSleep(t *testing.T) {
 	b := newBench(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	e := newEngine(b.h, Credential{Board: b.s.srv.URL, Token: testToken}, log.New(io.Discard, "", 0))
+	e.listenAddr = "127.0.0.1:0"
 	done := make(chan struct{})
 	go func() { e.Run(ctx); close(done) }()
 	defer func() { cancel(); <-done }()

@@ -46,6 +46,7 @@ func (a *app) runnerRoutes() *recMux {
 	on("POST", "runs/{id}/heartbeat", a.runnerBeat)
 	on("POST", "runs/{id}/finish", a.runnerFinish)
 	on("POST", "runs/{id}/defer", a.runnerDefer)
+	on("POST", "runs/{id}/token", a.runnerToken)
 	return mux
 }
 
@@ -199,6 +200,16 @@ func (a *app) runnerFinish(w http.ResponseWriter, r *http.Request) {
 	if id, ok := runnerBody(w, r, &in); ok {
 		x, err := a.svc.Runs().Finish(r.Context(), runnerOf(r), id, in.Claim, in.Outcome, in.Reason)
 		reply(w, r, http.StatusOK, x, err)
+	}
+}
+
+func (a *app) runnerToken(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Claim string `json:"claim"`
+	}
+	if id, ok := runnerBody(w, r, &in); ok {
+		out, err := a.svc.Runs().Token(r.Context(), runnerOf(r), id, in.Claim, a.issueGen)
+		reply(w, r, http.StatusOK, out, err)
 	}
 }
 
