@@ -55,3 +55,7 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 CREATE UNIQUE INDEX IF NOT EXISTS agent_runs_active ON agent_runs (task_id) WHERE state IN ('queued', 'claimed', 'running', 'stopping');
 CREATE INDEX IF NOT EXISTS agent_runs_task ON agent_runs (task_id, id);
 CREATE INDEX IF NOT EXISTS agent_runs_state ON agent_runs (state, project);
+-- Rows older than this step missed revocations: SettleLaunch resets them as for a restored copy.
+INSERT INTO launch_home(id, home) SELECT 1, 'copy'
+	WHERE EXISTS (SELECT 1 FROM runners) OR EXISTS (SELECT 1 FROM launch_people) OR EXISTS (SELECT 1 FROM agent_runs)
+	ON CONFLICT (id) DO UPDATE SET home = excluded.home;

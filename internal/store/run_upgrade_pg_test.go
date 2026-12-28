@@ -56,3 +56,53 @@ func TestPgUpgradeToLaunch(t *testing.T) {
 		})
 	}
 }
+
+func TestPgUpgradeResetsOldLaunch(t *testing.T) {
+	raw := os.Getenv("PG_TEST_URL")
+	if raw == "" {
+		t.Skip("PG_TEST_URL is not set")
+	}
+	ctx := context.Background()
+	_, admin, err := PgTemplate(raw)
+	Must(t, err)
+	all := PgMigrations
+	defer func() { PgMigrations = all }()
+	for name, used := range map[string]bool{"used": true, "empty": false} {
+		t.Run(name, func(t *testing.T) {
+			db := PgRandName("tb_reset_")
+			_, err := admin.ExecContext(ctx, `CREATE DATABASE `+db)
+			Must(t, err)
+			t.Cleanup(func() { admin.ExecContext(ctx, `DROP DATABASE `+db+` WITH (FORCE)`) })
+			url := PgDBURL(raw, db)
+
+			PgMigrations = all[:slices.Index(all, "schema_pg_018_runs.sql")]
+			Must(t, MigratePG(ctx, url))
+			conn, err := openPGDB(url)
+			Must(t, err)
+			defer conn.Close()
+			pgApplyFile(t, conn, "schema_pg_018_runs.sql")
+			s, err := OpenPG(url, time.Hour)
+			Must(t, err)
+			var task int64
+			if used {
+				task = seedOldLaunch(t, s)
+			} else {
+				settle(t, s, false)
+			}
+			Must(t, s.Close())
+			PgMigrations = all
+
+			for start := range 2 {
+				Must(t, MigratePG(ctx, url))
+				s, err = OpenPG(url, time.Hour)
+				Must(t, err)
+				if used && start == 0 {
+					checkLaunchReset(t, s, task)
+				} else {
+					settle(t, s, false)
+				}
+				Must(t, s.Close())
+			}
+		})
+	}
+}
