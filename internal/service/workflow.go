@@ -42,6 +42,10 @@ func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, 
 	return out, nil
 }
 
+func (s *WorkflowService) Models(ctx context.Context) ([]*workflow.Workflow, error) {
+	return s.workflows(ctx)
+}
+
 func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 	wfs, err := s.workflows(ctx)
 	if err != nil {

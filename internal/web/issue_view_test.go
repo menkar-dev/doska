@@ -116,6 +116,7 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 	store.Must(t, store.ErrOnly(s.CompleteSprint(ctx, active.ID, store.CompleteInput{MoveTo: "backlog", Author: "test"})))
 	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "strict", true, "test")))
 	page = string(call(t, srv, "GET", "/browse/"+store.Itoa(id), nil, 200))
+	page, _, _ = strings.Cut(page, "</main>") // ниже — общий диалог новой задачи
 	if strings.Contains(page, "data-inline=") || strings.Contains(page, `aria-haspopup`) || strings.Contains(page, "<template data-raw") ||
 		!strings.Contains(page, "data-readonly") || !strings.Contains(page, `data-field="status"`) {
 		t.Fatal("архивная задача: правка на месте не должна предлагаться")

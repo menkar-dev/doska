@@ -52,14 +52,8 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 		first, last := d.Log[0], d.Log[len(d.Log)-1]
 		p.Reporter, p.ReporterAt, p.LastAuthor = first.Author, first.At, last.Author
 	}
+	p.Assignees = c.Create.Assignees
 	p.Runs, _ = a.svc.Runs().ForSeen(ctx, d.ID, d.Project)
-	names, _ := a.svc.Tasks().Assignees(ctx)
-	p.Assignees = append(p.Assignees, store.Owner())
-	for _, n := range names {
-		if n != store.Owner() {
-			p.Assignees = append(p.Assignees, n)
-		}
-	}
 	p.Workflows = a.svc.Workflows().AdminViews(ctx)
 	if d.Project == "" {
 		return p

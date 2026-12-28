@@ -78,13 +78,13 @@ func TestCanAnyAuthor(t *testing.T) {
 
 // Ключ — «файл:функция» (для переменных пакета — имя переменной), значение — причина.
 var allowedOwnerUse = map[string]string{
-	"auth.go:routesLogin":     "вход: лимит попыток по нормализованному логину",
-	"issue_view.go:avaColor":  "показ: цвет аватара владельца",
-	"issue_view.go:avatar":    "показ: аватар владельца",
-	"issue_view.go:issueData": "показ: владелец в списке исполнителей",
-	"ui.go:common":            "показ: имя владельца в шапке и непрочитанные",
-	"ui.go:funcs":             "показ: isAgent в шаблонах",
-	"ui.go:pageDashboard":     "показ: сводка владельца",
+	"auth.go:routesLogin":      "вход: лимит попыток по нормализованному логину",
+	"issue_view.go:avaColor":   "показ: цвет аватара владельца",
+	"issue_view.go:avatar":     "показ: аватар владельца",
+	"create_form.go:assignees": "показ: владелец в списке исполнителей",
+	"ui.go:common":             "показ: имя владельца в шапке и непрочитанные",
+	"ui.go:funcs":              "показ: isAgent в шаблонах",
+	"ui.go:pageDashboard":      "показ: сводка владельца",
 }
 
 // и service.OwnerUser/NormUsername, их зеркалу

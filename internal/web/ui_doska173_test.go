@@ -73,7 +73,7 @@ func TestBrowserLinkViaComboDOSKA173(t *testing.T) {
 		u.click("details.yt-add > summary")
 		u.wait("фокус в поиске", `document.activeElement === document.querySelector(".combo input[role=combobox]")`)
 		u.fill(".combo input", "Редкоеслово")
-		u.wait("подсказка", `!!document.querySelector(".combo li[role=option][data-value]")`)
+		u.wait("подсказка", `!!document.querySelector(".combo li[role=option]:not(.combo-new)")`)
 		if u.jsBool(`!!document.querySelector("ul.link-combo")`) {
 			t.Fatal("остался отдельный список подсказок")
 		}
