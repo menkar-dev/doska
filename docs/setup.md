@@ -55,6 +55,64 @@ do not use up the limit; under continuous guessing a password sign-in may answer
 `TASKBOARD_HEALTH_SECRET` a random secret is created at start, and only the container's own check
 (`docker exec doska /doska -health`) can use it.
 
+## Tool sets for agents
+
+A connection can take only the tools of a role, so their descriptions fill less of the agent's context: add
+`?tools=<set>` to the address (`http://127.0.0.1:8095/mcp?tools=dev`) or send the header `X-Doska-Tools: dev`.
+Without either, every tool is listed, as before. The server instructions follow the set.
+
+| Set | Tools | About tokens | What is in it |
+|---|---|---|---|
+| `dev`, `review`, `designer` | 12 | 4,800 | read, search, move, comment, link and attach; take a name |
+| `qa` | 13 | 5,700 | `dev` and `create_task` |
+| `analyst` | 19 | 7,200 | `qa`, unlinking, bulk edit, projects, labels, versions, sprints |
+| `lead` | 46 | 12,800 | everyday work, without administration |
+| `admin` | 35 | 7,600 | projects, workflows, labels, settings, sprints, versions, audit |
+| `all` (default) | 69 | 22,100 | everything |
+
+Tokens are counted as characters / 4 of the tool list and the instructions. The exact list is in
+`internal/mcp/toolsets.go`. A call to a tool outside the set is refused with the names of the sets that have it; an
+unknown set name, or a parameter and a header that differ, refuse the connection.
+
+A set is **not a permission**: it only shortens the list. What a token may read and write is the same with every set.
+
+Claude Code — a server entry per role:
+
+```bash
+claude mcp add --transport http --scope user doska-dev "http://127.0.0.1:8095/mcp?tools=dev" --header "Authorization: Bearer <token>"
+```
+
+To give one subagent its own set, define the server in the agent's definition (`.claude/agents/dev.md`):
+
+```yaml
+---
+name: dev
+description: Developer for a board issue.
+mcpServers:
+  - doska-dev:
+      type: http
+      url: http://127.0.0.1:8095/mcp?tools=dev
+      headers:
+        Authorization: Bearer ${DOSKA_DEV_TOKEN}
+disallowedTools: mcp__doska
+---
+```
+
+A subagent inherits the servers of the session, so a full `doska` entry configured next to it stays visible unless
+`disallowedTools` withholds it (or remove that entry). Tool names carry the server name (`mcp__doska-dev__get_task`):
+permission rules and agent `tools` lists written for `mcp__doska__*` need the new name.
+
+Claude Code by default loads tool descriptions on demand (tool search): there a set saves much less, mostly the tool
+names and the instructions. The full saving applies to clients that put every description into the context.
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.doska]
+url = "http://127.0.0.1:8095/mcp?tools=dev"
+bearer_token_env_var = "DOSKA_TOKEN"
+```
+
 ## Behind a TLS proxy
 
 ```bash

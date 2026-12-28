@@ -514,7 +514,11 @@ func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 }
 
 func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: view.Version}, &mcp.ServerOptions{Instructions: McpInstructions(DefaultRoles(svc))})
+	return newMCPServer(st, svc, McpInstructions(DefaultRoles(svc)))
+}
+
+func newMCPServer(st *store.Store, svc *service.Service, instructions string) *mcp.Server {
+	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: view.Version}, &mcp.ServerOptions{Instructions: instructions})
 	s.AddReceivingMiddleware(recoverMCP, signByToken, writeScope(svc))
 	services.Store(s, svc)
 
@@ -1664,11 +1668,22 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 }
 
 func McpHandler(st *store.Store, svc *service.Service) http.Handler {
-	srv := NewMCPServer(st, svc)
+	// The server is stateless and every request carries the URL and headers of the connection, so choosing
+	// by request keeps one set for the whole session.
+	servers := map[string]*mcp.Server{setAll: NewMCPServer(st, svc)}
+	for _, set := range roleSets {
+		servers[set] = newSetServer(st, svc, set)
+	}
 	// Защита SDK от DNS rebinding срабатывает, только когда соединение пришло
 	// на localhost, — за пробросом порта Docker оно приходит с моста, и защита
 	// молчит. Host проверяет hostGuard для всего сервиса, Origin —
 	// CrossOriginProtection, токен — requireAuth (main.go).
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
+	return mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
+		set, err := requestedSet(r)
+		if err != nil {
+			return refusingServer(err)
+		}
+		return servers[set]
+	},
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true})
 }

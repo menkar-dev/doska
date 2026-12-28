@@ -25,6 +25,7 @@ from `.env` as the password. A new board starts with a demo project.
 
 Connect Claude Code (adds the MCP server and a skill): `scripts/claude-setup.sh`, on Windows `scripts/claude-setup.ps1`.
 Any other MCP client: `http://127.0.0.1:8095/mcp` with the header `Authorization: Bearer <token>`.
+Add `?tools=dev` (`review`, `qa`, `lead`, …) to give an agent only the tools of its role: [tool sets](docs/setup.md#tool-sets-for-agents).
 
 The board listens on `127.0.0.1` only. It is meant for your machine or a private network: do not expose it to the
 internet yet.
