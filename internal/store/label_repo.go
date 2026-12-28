@@ -26,10 +26,8 @@ var (
 	_ issue.LabelTx   = labelTx{}
 )
 
-// LabelRepo — чтения меток для сервисного слоя.
 func (s *Store) LabelRepo() issue.LabelRepo { return labelRepo{q: s.DB} }
 
-// Labels — все метки; число — по видимым задачам.
 func (r labelRepo) Labels(ctx context.Context) ([]*issue.Label, error) {
 	vis := visPart(ctx, sqlq.Const(` AND g.task_id IN (SELECT id FROM tasks WHERE `), sqlq.Const(`project`), sqlq.Const(`)`))
 	q := sqlq.Cat(sqlq.Const(`SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key`), vis,

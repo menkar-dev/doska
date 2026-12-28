@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// S6: перенос в проект с другим процессом не оставляет задачу в Backlog внутри спринта.
+// Перенос в проект с другим процессом не оставляет задачу в Backlog внутри спринта.
 func TestProjectMoveNeverLeavesBacklogInsideSprintR5S6(t *testing.T) {
 	s, cur, _, _ := D46Store(t)
 	ctx := context.Background()

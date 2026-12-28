@@ -16,7 +16,6 @@ type (
 	ReleaseInput = issue.ReleaseInput
 )
 
-// ReleaseResult — итог выпуска с перечитанной версией.
 type ReleaseResult struct {
 	issue.ReleaseResult
 	Version *Version

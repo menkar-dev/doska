@@ -52,7 +52,6 @@ var kitSocialWrites = map[string]string{
 
 const socialSQLMsg = "вне репозитория"
 
-// socialViolations — нарушения в исходнике одного файла хранилища.
 func socialViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File) []string {
 	t.Helper()
 	var out []string

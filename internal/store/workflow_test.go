@@ -164,7 +164,6 @@ func TestSwitchProjectWorkflow(t *testing.T) {
 	if p, _ := s.Project(ctx, "infra"); p.WorkflowID != wf.ID {
 		t.Fatalf("процесс проекта: %+v", p)
 	}
-	// Обратно.
 	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: std, Author: "test",
 		Mapping: map[string]string{"new": "todo", "shipped": "done"}}); err != nil {
 		t.Fatal(err)

@@ -29,7 +29,6 @@ var (
 	_ issue.WorkflowTx   = workflowTx{}
 )
 
-// WorkflowRepo — чтения процессов для сервисного слоя.
 func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{q: s.DB} }
 
 func (r workflowRepo) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
@@ -122,7 +121,6 @@ func (r workflowRepo) StatusCounts(ctx context.Context, wid int64, archived bool
 		WHERE st.workflow_id = ? AND st.project_archived = ? GROUP BY st.status_key`, wid, archived))
 }
 
-// ProjectStatusCounts — карточек проекта в каждом статусе.
 func (r workflowRepo) ProjectStatusCounts(ctx context.Context, project string) (map[string]int, error) {
 	return countRows(r.q.QueryContext(ctx, `SELECT st.status_key, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
 		WHERE t.project = ? GROUP BY st.status_key`, project))

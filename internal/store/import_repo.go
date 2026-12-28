@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Репозиторий импорта: пишет task_imports, остальные записи — репозиториями своих таблиц.
-
 type importReads struct {
 	s *Store
 	q Querier

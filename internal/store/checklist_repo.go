@@ -109,7 +109,6 @@ func (f *checklistField) save(ctx context.Context, tx *sql.Tx) error {
 // checklistRepo — чтения настройки и пунктов списков для правил переходов (rules.go); q — запросчик единицы работы.
 type checklistRepo struct{ q Querier }
 
-// ChecklistFields читает настройку обоих списков в проекте.
 func (t checklistRepo) ChecklistFields(ctx context.Context, project string) (map[string]issue.ChecklistView, error) {
 	fs, err := LoadChecklistFields(ctx, t.q)
 	if err != nil {
@@ -118,7 +117,6 @@ func (t checklistRepo) ChecklistFields(ctx context.Context, project string) (map
 	return checklistViews(fs, project), nil
 }
 
-// ChecklistItems читает пункты поля из custom задачи.
 func (t checklistRepo) ChecklistItems(ctx context.Context, custom, field string) ([]issue.ChecklistItemState, error) {
 	cm, err := issue.ParseCustom(custom)
 	if err != nil {

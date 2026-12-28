@@ -43,7 +43,6 @@ func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 		Log: x.Log, Allowed: issue.AllowedFrom(w, t), Worklog: ws, Attachments: x.Attachments, Watchers: x.Watchers}, nil
 }
 
-// Summary — итоги для шапки бэклога по задачам списка.
 func (s *Store) Summary(ctx context.Context, archivedProjects bool) (*Summary, error) {
 	tasks, err := s.List(ctx, Filter{ArchivedProject: archivedProjects})
 	if err != nil {

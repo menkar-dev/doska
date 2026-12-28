@@ -84,7 +84,6 @@ func TestMigration25DropsBlockedStatus(t *testing.T) {
 	if len(tk.BlockedByOpen) != 1 || len(tk.BlockerRefs) != 1 || tk.BlockerRefs[0].ID != 4 {
 		t.Fatalf("маркер после миграции: %+v", tk.BlockedByOpen)
 	}
-	// Второй запуск на той же базе ничего не меняет.
 	s.Close()
 	s2, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
 	if err != nil {

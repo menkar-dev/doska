@@ -23,7 +23,6 @@ var (
 	_ issue.TokenTx   = tokenTx{}
 )
 
-// TokenRepo — чтения токенов для сервисного слоя.
 func (s *Store) TokenRepo() issue.TokenRepo { return tokenRepo{s.DB} }
 
 const tokenCols = `id, user_id, name, prefix, created_at, last_used_at, expires_at, revoked_at`

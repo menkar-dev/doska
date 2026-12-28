@@ -22,7 +22,6 @@ type (
 	HistMember    = issue.HistMember
 )
 
-// CompleteResult — итог завершения с перечитанным спринтом.
 type CompleteResult struct {
 	issue.CompleteResult
 	Sprint *Sprint

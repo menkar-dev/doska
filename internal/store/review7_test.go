@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// S1: снять родителя из архивного проекта через PATCH parent нельзя — как и
+// Снять родителя из архивного проекта через PATCH parent нельзя — как и
 // через DELETE …/links: снятие пишет событие и в прежнего родителя.
 func TestUnparentFromArchivedProjectRefused(t *testing.T) {
 	s := NewTestStore(t)
@@ -42,7 +42,7 @@ func TestUnparentFromArchivedProjectRefused(t *testing.T) {
 	}
 }
 
-// S2: на базе, поднятой с v20, триггер истории не пускает стирание без «кем».
+// На базе, поднятой с v20, триггер истории не пускает стирание без «кем».
 func TestMigration22PurgeTriggerOnV20DB(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	seed := func(t *testing.T, n int) (string, *sql.DB) {

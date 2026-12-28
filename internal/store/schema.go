@@ -146,11 +146,7 @@ var migrations = []migration{
 	DROP TABLE task_tags;
 	ALTER TABLE task_tags_new RENAME TO task_tags;`},
 
-	// №3: проекты, процессы (workflow) и метки становятся сущностями.
-	// Процесс «Стандартный» — ровно прежние семь статусов с прежними
-	// подписями; все существующие проекты (и задачи без проекта) — на нём,
-	// поэтому для текущих данных ничего не меняется. Проекты и метки
-	// переносятся как были: ключ = прежний текст.
+	// №3: проекты, процессы (workflow) и метки становятся сущностями; поведение для прежних данных не меняется.
 	{sql: `CREATE TABLE workflows (
 		id         INTEGER PRIMARY KEY,
 		name       TEXT NOT NULL UNIQUE CHECK (length(trim(name)) BETWEEN 1 AND 80),
@@ -391,13 +387,8 @@ var migrations = []migration{
 	ALTER TABLE worklogs ADD COLUMN delta_min INTEGER;
 	UPDATE worklogs SET delta_min = minutes;`},
 
-	// №10: закрытый спринт — история. Его состав замораживается при завершении
-	// (sprint_tasks: задача, SP и категория на тот момент), и отчёт закрытого
-	// спринта читает его отсюда, а не из tasks.sprint: переоткрытая задача
-	// уходит из спринта в планирование, а отчёт не меняется. task_id без
-	// внешнего ключа намеренно — удаление задачи историю не переписывает.
-	// Уже закрытые спринты замораживаются как есть; незакрытые задачи в них
-	// (переоткрытые до этой миграции) вынимаются в бэклог.
+	// №10: состав закрытого спринта замораживается в sprint_tasks и читается оттуда; task_id без внешнего
+	// ключа намеренно — удаление задачи историю не переписывает.
 	{sql: `CREATE TABLE sprint_tasks (
 		sprint_id INTEGER NOT NULL REFERENCES sprints(id) ON DELETE CASCADE,
 		task_id   INTEGER NOT NULL,
@@ -448,13 +439,8 @@ var migrations = []migration{
 		PRIMARY KEY (project, day, category)
 	) WITHOUT ROWID;`, fn: backfillFlow},
 
-	// №14: правки по проверке Э2.
-	// - waits_owner: «ждёт владельца» — флаг статуса, а не ключ waiting_owner;
-	//   в «Стандартном» (и копиях) он ставится статусу waiting_owner.
-	// - flow_rev: счётчик правок, от которых зависит cumulative flow (задачи,
-	//   статусы процессов, процесс проекта); Write() пересчитывает срез, только
-	//   если он сдвинулся.
-	// - срезы удалённых проектов, оставшиеся до этой правки, — долой.
+	// №14: waits_owner — флаг статуса, а не ключ waiting_owner; flow_rev — счётчик правок, от которых
+	// зависит cumulative flow: Write() пересчитывает срез, только если он сдвинулся.
 	{sql: `ALTER TABLE workflow_statuses ADD COLUMN waits_owner INTEGER NOT NULL DEFAULT 0 CHECK (waits_owner IN (0, 1));
 	UPDATE workflow_statuses SET waits_owner = 1 WHERE key = 'waiting_owner' AND category = 'waiting';
 	DELETE FROM flow_daily WHERE project NOT IN (SELECT key FROM projects);
@@ -625,10 +611,8 @@ var migrations = []migration{
 	// у закрытого спринта всегда выходило «N из N».
 	{sql: `ALTER TABLE sprints ADD COLUMN scope_points INTEGER CHECK (scope_points IS NULL OR scope_points >= 0);`},
 
-	// №22 (BOARD-15): триггер истории комментариев с purged_by IS NOT NULL.
-	// Условие было дописано в текст уже применённой №20, и живые базы (v20+)
-	// остались с прежним: NEW.purged_by <> '' при NULL даёт NULL, WHEN — ложь,
-	// и стирание без «кем» проходило. Теперь триггер пересоздаётся отдельно.
+	// №22: триггер истории комментариев с purged_by IS NOT NULL: NEW.purged_by <> '' при NULL давал NULL,
+	// и стирание без «кем» проходило. Отдельной миграцией: живые базы уже применили №20.
 	{sql: `DROP TRIGGER entry_revisions_frozen;
 	CREATE TRIGGER entry_revisions_frozen BEFORE UPDATE ON entry_revisions
 		WHEN NOT (OLD.purged_at IS NULL AND NEW.purged_at IS NOT NULL AND NEW.purged_by IS NOT NULL AND NEW.purged_by <> '' AND NEW.text = ''
@@ -637,12 +621,8 @@ var migrations = []migration{
 		SELECT RAISE(ABORT, 'история комментария не меняется — стереть её навсегда может только владелец');
 	END;`},
 
-	// №23 (BOARD-34): «в работе» — только когда задачу правда делают. Статус
-	// To Do (ready) стоит в категории active (первая колонка доски), но это
-	// очередь, а не работа: флаг queue у статуса. Дашборд и cumulative flow
-	// считают такие задачи отдельно. В существующих процессах флаг ставится
-	// статусу ready категории active; сегодняшний срез cumulative flow
-	// пересчитывается уже с очередью (прошлые дни истории статусов не несут).
+	// №23: флаг queue у статуса — статус категории active, который на деле очередь (To Do);
+	// дашборд и cumulative flow не считают такие задачи работой.
 	{sql: `ALTER TABLE workflow_statuses ADD COLUMN queue INTEGER NOT NULL DEFAULT 0 CHECK (queue IN (0, 1));
 	UPDATE workflow_statuses SET queue = 1 WHERE key = 'ready' AND category = 'active';
 	DROP VIEW task_state;
@@ -668,24 +648,18 @@ var migrations = []migration{
 		UPDATE flow_rev SET n = n + 1;
 	END;`, fn: resnapFlowToday},
 
-	// №24 (DOSKA-31): спринт один на все проекты. Колонка sprints.project и
-	// ограничения «спринт своего проекта» уходят; идущий спринт — один на
-	// доску; имя уникально на всю доску. Спринты разных проектов с одним
-	// именем и датами (три «Спринт 1» 04.12–11.12) сливаются в один «Sprint 1»,
-	// задачи, burndown и замороженный состав переезжают в него.
+	// №24: спринт один на все проекты; одноимённые спринты разных проектов сливаются в один.
 	{fkOff: true, sql: `SELECT 1;`, fn: mergeSprints},
 
-	// №25 (DOSKA-60): статуса «Blocked» больше нет ни в одном процессе. Блокировка —
-	// маркер по связи blocked_by (пока блокер не закрыт), а не место на доске.
-	// Задачи в таком статусе уезжают в To Do (если в спринте) или в Backlog.
+	// №25: статуса «Blocked» больше нет: блокировка — маркер по связи blocked_by, а не место на доске.
 	{sql: `SELECT 1;`, fn: dropBlockedStatus},
 
-	// №26 (DOSKA-144): процесс «Standard» — как он работает на живой доске: девять статусов
+	// №26: процесс «Standard» — как он работает на живой доске: девять статусов
 	// с флагами и WIP и 35 переходов (standard_workflow.json). Только если процесс №1 всё ещё
 	// нетронутый посев №3; правленый (живая доска) остаётся как есть.
 	{sql: `SELECT 1;`, fn: standardWorkflowSQLite},
 
-	// №27 (DOSKA-153): поля-чеклисты DoR/DoD. tasks.custom — значения полей задачи (JSON), fields —
+	// №27: поля-чеклисты DoR/DoD. tasks.custom — значения полей задачи (JSON), fields —
 	// описания полей; шаблон, переключатель и режим по проектам лежат в fields.config.
 	{sql: `ALTER TABLE tasks ADD COLUMN custom TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(custom));
 	CREATE TABLE fields (
@@ -698,7 +672,7 @@ var migrations = []migration{
 	INSERT INTO fields(key, name, type, config) VALUES
 		('cf_dor', 'Ready', 'checklist', '{"projects":{}}'),
 		('cf_dod', 'Done', 'checklist', '{"projects":{}}');`},
-	// №28 (DOSKA-174): пользователи, участники проектов, сессия с пользователем.
+	// №28: пользователи, участники проектов, сессия с пользователем.
 	// username хранится в нижнем регистре (уникальность без учёта регистра — в Go).
 	{sql: `CREATE TABLE users (
 		id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -718,24 +692,24 @@ var migrations = []migration{
 	CREATE INDEX project_members_user ON project_members(user_id);
 	ALTER TABLE sessions ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
 	CREATE INDEX sessions_user ON sessions(user_id);`},
-	// №29 (DOSKA-165): событие журнала и аудита — ключ каталога и JSON-аргументы. Прежние строки
+	// №29: событие журнала и аудита — ключ каталога и JSON-аргументы. Прежние строки
 	// остаются как были (key IS NULL): их text и есть содержимое.
 	{sql: `SELECT 1;`, fn: addEventColumns},
-	// №30 (DOSKA-191): состав закрытых спринтов дополняется хвостом, уехавшим при завершении
+	// №30: состав закрытых спринтов дополняется хвостом, уехавшим при завершении
 	// (раньше он не замораживался); только данные.
 	{sql: `SELECT 1;`, fn: restoreClosedTailsSQLite},
-	// №31 (DOSKA-224): статус задачи — по номеру (tasks.status_id → workflow_statuses.id), проект обязателен.
-	// Текстовый tasks.status остаётся зеркалом для записи; status_id из него выводят триггеры (до №32).
+	// №31: статус задачи — по номеру (tasks.status_id), проект обязателен; текстовый tasks.status до №32
+	// остаётся зеркалом, status_id из него выводят триггеры.
 	{fkOff: true, sql: `SELECT 1;`, fn: addStatusIDs},
-	// №32 (DOSKA-246): текстовый tasks.status и триггеры статуса и проекта уходят; status_id NOT NULL и FK на проект —
+	// №32: текстовый tasks.status и триггеры статуса и проекта уходят; status_id NOT NULL и FK на проект —
 	// настоящие, как в Postgres. Статус пишет слой статусов (issue.StatusInProject).
 	{fkOff: true, sql: dropTaskStatusSQL, fn: checkTasksStatusPlaced},
-	// №33 (DOSKA-247): статусы в аргументах журнала задач и журнала настроек — номером; только данные.
+	// №33: статусы в аргументах журнала задач и журнала настроек — номером; только данные.
 	{sql: `SELECT 1;`, fn: journalStatusIDsSQLite},
-	// №34 (DOSKA-99, DOSKA-112): справочник пользователей — вид записи и подпись в данных, агенты строками
+	// №34: справочник пользователей — вид записи и подпись в данных, агенты строками
 	// справочника; личные API-токены и учёт запросов по общему токену.
 	{sql: `SELECT 1;`, fn: migrateDirectorySQLite},
-	// №35 (DOSKA-114): роли, группы, схемы прав и участники проектов с ролью; сегодняшние права переносятся данными.
+	// №35: роли, группы, схемы прав и участники проектов с ролью; сегодняшние права переносятся данными.
 	{sql: `SELECT 1;`, fn: migrateRolesSQLite},
 	// №36: состояние демо-проекта (demo_repo.go). Строка 'pending' появляется только в базе, созданной с нуля (migrate).
 	{sql: `CREATE TABLE IF NOT EXISTS demo_state (
@@ -829,7 +803,7 @@ func dropBlockedStatus(ctx context.Context, tx *sql.Tx) error {
 	}
 	for _, w := range wfs {
 		// Целевых статусов может не быть: редактор процесса требует backlog, но не active
-		// (review r6, S6). Миграция падает, только если задаче правда некуда идти.
+		//. Миграция падает, только если задаче правда некуда идти.
 		toSprint, sprintLabel, errA := pick(w.id, "active")
 		toBacklog, backlogLabel, errB := pick(w.id, "backlog")
 		trows, err := tx.QueryContext(ctx, `SELECT t.id, t.sprint IS NOT NULL, COALESCE(p.prefix || '-' || t.seq, '#' || t.id)
@@ -995,7 +969,7 @@ func mergeSprints(ctx context.Context, tx *sql.Tx) error {
 		if r := []rune(name); len(r) > sprintNameMax {
 			name = string(r[:sprintNameMax])
 		}
-		// После обрезки имя снова проверяем: коллизия уронила бы UNIQUE и запуск доски (ревью r5, N3).
+		// После обрезки имя снова проверяем: коллизия уронила бы UNIQUE и запуск доски.
 		for n := 2; used[name]; n++ {
 			suffix := fmt.Sprintf(" %d", n)
 			r := []rune(m.name)
@@ -1040,7 +1014,7 @@ func mergeSprints(ctx context.Context, tx *sql.Tx) error {
 		goal := strings.Join(goals, "; ")
 		if len(goal) > 2000 {
 			cut := 2000
-			for cut > 0 && !utf8.RuneStart(goal[cut]) { // по границе руны, не посреди неё (ревью r5, N4)
+			for cut > 0 && !utf8.RuneStart(goal[cut]) { // по границе руны, не посреди неё
 				cut--
 			}
 			goal = goal[:cut]
@@ -1308,7 +1282,6 @@ func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (er
 	return tx.Commit()
 }
 
-// Tx — транзакция единицы работы: репозитории сервиса и store получают её из Write.
 type Tx = *sql.Tx
 
 // Write — единица работы записи: мьютекс записи, открытие транзакции бэкенда (SQLite IMMEDIATE,
@@ -1812,10 +1785,8 @@ func checkTasksStatusPlaced(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// Миграция журнала задач и журнала настроек: статус в аргументах записи — номером. Процесс берётся из записи, а если
-// процесса в записи не было — из проекта задачи на момент миграции. Статус, которого
-// нигде нет, остаётся прежним (ключ и подпись в записи целы) с пометкой "u":1. Повторный запуск ничего не меняет:
-// записанное номером пропускается.
+// Миграция журналов: статус в аргументах записи — номером. Процесс берётся из записи, иначе из проекта задачи;
+// ненайденный статус остаётся прежним с пометкой "u":1. Идемпотентна.
 
 // wfStatusAudit — записи настроек, чей первый аргумент — ключ статуса процесса; у removed статуса уже нет,
 // заново заведённый с тем же ключом не его.

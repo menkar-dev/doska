@@ -30,10 +30,8 @@ var (
 	_ issue.WorklogTx   = worklogTx{}
 )
 
-// WorklogRepo — чтения журнала работ для сервисного слоя.
 func (s *Store) WorklogRepo() issue.WorklogRepo { return worklogRepo{q: s.DB} }
 
-// WorklogUnits — граница транзакции сценариев учёта времени.
 func (s *Store) WorklogUnits() issue.WorklogUnits { return worklogUnits{s} }
 
 func scanWorklogs(rows *sql.Rows, err error) ([]*Worklog, error) {

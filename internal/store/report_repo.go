@@ -14,7 +14,6 @@ type reportRepo struct{ q Querier }
 
 var _ issue.ReportRepo = reportRepo{}
 
-// ReportRepo — чтения отчётов для сервисного слоя.
 func (s *Store) ReportRepo() issue.ReportRepo { return reportRepo{q: s.DB} }
 
 func (r reportRepo) OpenCounts(ctx context.Context) (map[string]int, int, error) {

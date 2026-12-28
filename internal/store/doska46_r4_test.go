@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Ревью r4, S1: перенос задачи в другой проект спринт не меняет (он общий) и правило
+// Перенос задачи в другой проект спринт не меняет (он общий) и правило
 // «спринт ⇔ статус» не запускает — статус остаётся, отказа нет.
 func TestProjectMoveSkipsSprintRuleR4S1(t *testing.T) {
 	s, cur, _, _ := D46Store(t)
@@ -23,7 +23,7 @@ func TestProjectMoveSkipsSprintRuleR4S1(t *testing.T) {
 	}
 }
 
-// S2: удаление запланированного спринта — To Do уходит в Backlog, как при завершении.
+// Удаление запланированного спринта — To Do уходит в Backlog, как при завершении.
 func TestDeleteSprintAppliesRuleR4S2(t *testing.T) {
 	s, _, next, _ := D46Store(t)
 	ctx := context.Background()
@@ -35,7 +35,7 @@ func TestDeleteSprintAppliesRuleR4S2(t *testing.T) {
 	}
 }
 
-// S3: явный статус не обходит замки спринта.
+// Явный статус не обходит замки спринта.
 func TestExplicitStatusKeepsSprintLocksR4S3(t *testing.T) {
 	s, cur, next, _ := D46Store(t)
 	ctx := context.Background()
@@ -58,7 +58,7 @@ func TestExplicitStatusKeepsSprintLocksR4S3(t *testing.T) {
 	}
 }
 
-// S4: процесс без статуса-очереди — правило работу не начинает: статус остаётся.
+// Процесс без статуса-очереди — правило работу не начинает: статус остаётся.
 func TestNoQueueStatusLeavesBacklogR4S4(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

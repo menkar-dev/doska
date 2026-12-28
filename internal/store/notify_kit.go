@@ -12,7 +12,6 @@ import (
 
 type NotifyFilter = issue.NotifyFilter
 
-// Notifications — входящее адресата и сколько непрочитанных.
 func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notification, int, error) {
 	p, err := issue.ReadNotifications(ctx, s.NotificationRepo(), feedRights{}, s, f)
 	if err != nil {

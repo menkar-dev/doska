@@ -69,7 +69,6 @@ func issueName(t *testing.T, f *ast.File) string {
 	return ""
 }
 
-// sprintViolations — нарушения в исходнике одного файла хранилища.
 func sprintViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File) []string {
 	t.Helper()
 	var out []string

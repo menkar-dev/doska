@@ -25,7 +25,6 @@ var (
 	_ issue.SessionTx   = sessionTx{}
 )
 
-// SessionRepo — чтение входов для сервисного слоя.
 func (s *Store) SessionRepo() issue.SessionRepo { return sessionRepo{s.DB} }
 
 func (r sessionRepo) LiveSession(ctx context.Context, id string, now time.Time) (issue.Session, bool, error) {

@@ -177,7 +177,6 @@ func (c *pgConn) CheckNamedValue(nv *driver.NamedValue) error {
 	return c.inner.(driver.NamedValueChecker).CheckNamedValue(nv)
 }
 
-// pgStmt — подготовленный запрос: его строки проходят ту же обёртку, что и у обычных запросов.
 type pgStmt struct{ driver.Stmt }
 
 func (s *pgStmt) Query(args []driver.Value) (driver.Rows, error) {
@@ -222,7 +221,6 @@ func newPGRows(r driver.Rows) driver.Rows {
 	return p
 }
 
-// ColumnTypeDatabaseTypeName пробрасывается, чтобы rows.ColumnTypes() не беднел.
 func (p *pgRows) ColumnTypeDatabaseTypeName(i int) string {
 	if p.names == nil {
 		return ""
@@ -247,7 +245,6 @@ func (p *pgRows) Next(dest []driver.Value) error {
 	return nil
 }
 
-// openPGDB открывает пул соединений с Postgres по URL.
 func openPGDB(url string) (*sql.DB, error) {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {

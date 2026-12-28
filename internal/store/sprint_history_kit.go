@@ -60,7 +60,6 @@ func MustSprintID(t *testing.T, s *Store, name string) int64 {
 	return id
 }
 
-// HistSummary — сводка закрытого спринта по замороженному составу.
 func (s *Store) HistSummary(ctx context.Context, id int64) (*Sprint, error) {
 	sp, err := issue.LoadSprint(ctx, s.SprintRepo(), id)
 	if err != nil {

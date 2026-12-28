@@ -28,10 +28,8 @@ var (
 	_ issue.AttachTx   = attachmentTx{}
 )
 
-// AttachRepo — чтения вложений вне единицы работы.
 func (s *Store) AttachRepo() issue.AttachRepo { return attachmentRepo{s.DB} }
 
-// AttachUnits — граница транзакции сценариев вложений.
 func (s *Store) AttachUnits() issue.AttachUnits { return attachUnits{s} }
 
 type attachUnits struct{ s *Store }

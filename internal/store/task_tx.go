@@ -28,8 +28,6 @@ func (s *Store) taskTx(q Querier, tx *sql.Tx) taskTx {
 	return taskTx{r, tx, s.Stamp}
 }
 
-// Чтения единицы работы.
-
 func (t taskTx) Current(ctx context.Context, id int64) (*issue.State, error) {
 	cur, err := getTx(ctx, t.q, id)
 	if err != nil {
@@ -169,8 +167,6 @@ func (t taskTx) NeighborRank(ctx context.Context, rank string, except int64, bel
 	}
 	return nb.String, err
 }
-
-// Записи.
 
 // statusID — номер статуса по ключу в процессе проекта; нет проекта или ключа — отказ записи.
 func (t taskTx) statusID(ctx context.Context, project, key string) (int64, error) {
@@ -432,10 +428,6 @@ func (t taskTx) ReleaseSavepoint(ctx context.Context) error {
 	return err
 }
 
-// Записи по просьбе других доменов.
-
-// Переезд процесса (MoveOps).
-
 func (t taskTx) ClosedSprintOf(ctx context.Context, task int64) (string, bool, error) {
 	var name string
 	err := t.q.QueryRowContext(ctx, `SELECT sp.name FROM tasks t JOIN sprints sp ON sp.id = t.sprint WHERE t.id = ? AND sp.state = 'closed'`, task).Scan(&name)
@@ -492,8 +484,6 @@ func (t taskTx) DetachSprint(ctx context.Context, task int64) error {
 	return err
 }
 
-// Версии (VersionTaskOps).
-
 func (t taskTx) SetTaskVersion(ctx context.Context, task int64, to *int64) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET fix_version = ?, updated_at = ? WHERE id = ?`, to, t.stamp(), task)
 	return err
@@ -503,8 +493,6 @@ func (t taskTx) ClearVersion(ctx context.Context, id int64) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET fix_version = NULL WHERE fix_version = ?`, id)
 	return err
 }
-
-// Проекты (ProjectTaskOps): история ключей и каскад удаления.
 
 func (t taskTx) RetireKeys(ctx context.Context, project, prefix string) error {
 	_, err := t.tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id)
@@ -517,8 +505,6 @@ func (t taskTx) RemoveProjectTasks(ctx context.Context, key string) error {
 	_, err := t.tx.ExecContext(ctx, `DELETE FROM tasks WHERE project = ?`, key)
 	return err
 }
-
-// Метки (LabelTaskOps).
 
 func (t taskTx) Retag(ctx context.Context, task int64, from, into string) error {
 	if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_tags(task_id, tag) VALUES (?, ?) ON CONFLICT DO NOTHING`, task, into); err != nil {
@@ -533,8 +519,6 @@ func (t taskTx) RemoveTag(ctx context.Context, task int64, tag string) error {
 	return err
 }
 
-// Учёт времени (WorklogTaskOps): остаток в минутах.
-
 func (t taskTx) WorkTask(ctx context.Context, id int64) (issue.WorkTask, error) {
 	task, err := getTx(ctx, t.q, id)
 	if err != nil {
@@ -547,8 +531,6 @@ func (t taskTx) SetRemaining(ctx context.Context, task int64, minutes *int) erro
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET remaining_min = ?, updated_at = ? WHERE id = ?`, minutes, t.stamp(), task)
 	return err
 }
-
-// Спринты (SprintTaskTx): статус и спринт задачи при завершении и удалении спринта.
 
 func (t taskTx) TaskProject(ctx context.Context, task int64) (string, error) {
 	var project string

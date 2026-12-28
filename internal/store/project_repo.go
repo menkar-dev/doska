@@ -31,7 +31,6 @@ var (
 	_ issue.ProjectTx   = projectTx{}
 )
 
-// ProjectRepo — чтения проектов для сервисного слоя.
 func (s *Store) ProjectRepo() issue.ProjectRepo { return projectRepo{q: s.DB, d: s.Dialect} }
 
 const projectSelect = `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
@@ -210,7 +209,6 @@ func (r projectTx) RemoveProject(ctx context.Context, key string) error {
 	return err
 }
 
-// RemoveFlowDaily — срезы cumulative flow уходят вместе с проектом.
 func (r projectTx) RemoveFlowDaily(ctx context.Context, key string) error {
 	_, err := r.tx.ExecContext(ctx, `DELETE FROM flow_daily WHERE project = ?`, key)
 	return err
@@ -440,7 +438,6 @@ func (s *Store) PrefixKnown(ctx context.Context, prefix string) bool {
 	return err == nil && n > 0
 }
 
-// onlyVisible — ключи проектов, видимых читающему.
 func onlyVisible(ctx context.Context, keys []string) []string {
 	out := keys[:0:0]
 	for _, k := range keys {

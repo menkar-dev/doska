@@ -34,7 +34,6 @@ var (
 	_ issue.FilterTx   = filterTx{}
 )
 
-// FilterRepo — чтения фильтров для сервисного слоя.
 func (s *Store) FilterRepo() issue.FilterRepo {
 	return filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }, scoped: true}
 }

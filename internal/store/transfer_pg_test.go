@@ -65,7 +65,6 @@ func xferSource(t *testing.T, tweak ...string) string {
 	return path
 }
 
-// xferTarget — свежая база Postgres с накатанной схемой; отдаёт её адрес и соединение владельца.
 func xferTarget(t *testing.T) (string, *sql.DB) {
 	t.Helper()
 	raw := PgAdminURL(t)

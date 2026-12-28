@@ -9,10 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Поиск задач по JQL и сохранённому фильтру. Хранение самих фильтров — filter_repo.go, правила — issue/filter_*.go;
-// запуск запроса по задачам остаётся здесь до переноса домена задач.
+// Хранение фильтров — filter_repo.go, правила — issue/filter_*.go; здесь только запуск запроса по задачам.
 
-// SearchInput — поиск: запрос или сохранённый фильтр.
 type SearchInput struct {
 	JQL              string
 	Filter           *issue.SavedFilter // сохранённый фильтр: ссылку разрешает FilterService; его запрос заменяет JQL
@@ -22,19 +20,17 @@ type SearchInput struct {
 	All bool
 }
 
-// SearchResult — найденное и сам выполненный запрос.
 type SearchResult struct {
 	JQL    string             `json:"jql"`
 	Filter *issue.SavedFilter `json:"-"`
 	Tasks  []*Task            `json:"tasks"`
-	Count  int                `json:"count"`  // сколько вернулось
+	Count  int                `json:"count"`
 	Points int                `json:"points"` // SP вернувшихся
 	// Truncated — нашлось больше лимита; Total — сколько всего.
 	Truncated bool `json:"truncated,omitempty"`
 	Total     int  `json:"total"`
 }
 
-// SearchMax — потолок выдачи поиска; больше — Truncated и Total.
 const SearchMax = 1000
 
 // Search выполняет запрос. Закрытые задачи не прячутся (запрос сам решает,

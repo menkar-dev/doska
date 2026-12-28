@@ -109,7 +109,6 @@ func ok() { _ = i18n.M{Key: "err.x"}; other.Ev("ev.x") }
 
 var evBuilders = map[string]bool{"ev": true, "evJoin": true, "evJoinWith": true}
 
-// buildsEvent — вызов ev/evJoin/issue.Ev/issue.Join или литерал i18n.M с ключом ev.*.
 func buildsEvent(n ast.Node) bool {
 	switch x := n.(type) {
 	case *ast.CallExpr:

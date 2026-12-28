@@ -17,14 +17,12 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Содержимое вложений: файлы лежат в каталоге под именем — SHA-256 содержимого, в базе — строка с
-// метаданными. Файл пишется до записи в базу (tmp + rename): упавшая транзакция оставляет
-// только сироту для gc, строки без файла не бывает.
+// Файл пишется до записи в базу (tmp + rename): упавшая транзакция оставляет только сироту для gc,
+// строки без файла не бывает.
 
-// Files — хранилище содержимого.
 type Files struct {
 	Dir string
-	Max int64 // байт на файл
+	Max int64
 	// Total — предел на все вложения вместе (разные файлы), байт; 0 — без предела.
 	Total int64
 	// Keep — сколько хранить файл, на который больше нет строк: не меньше
@@ -113,10 +111,8 @@ func (f *Files) publish(st *staged) (created bool, err error) {
 	return true, nil
 }
 
-// HumanSize — размер для сообщений.
 func HumanSize(n int64) string { return issue.HumanSize(n) }
 
-// Open — содержимое вложения.
 func (f *Files) Open(a *issue.Attachment) (*os.File, error) {
 	if len(a.SHA256) != 64 || strings.Trim(a.SHA256, "0123456789abcdef") != "" {
 		return nil, fmt.Errorf("corrupted hash of attachment #%d", a.ID)
@@ -146,7 +142,6 @@ func (f *Files) keptNote(ctx context.Context, q Querier) string {
 	return fmt.Sprintf("; another %s in %d files of deleted attachments await snapshot rotation", HumanSize(total), n)
 }
 
-// AttachPerTask — сколько вложений может быть у задачи.
 const AttachPerTask = issue.AttachPerTask
 
 // contentName — имя файла содержимого: SHA-256 в hex. Уборка трогает только
@@ -302,7 +297,6 @@ func copyFile(src, dst string) error {
 	return out.Close()
 }
 
-// attachFiles — порт каталога файлов для сценариев вложений.
 type attachFiles struct{ s *Store }
 
 var _ issue.AttachFiles = attachFiles{}

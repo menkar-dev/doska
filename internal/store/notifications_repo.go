@@ -36,14 +36,12 @@ var (
 	_ issue.NotificationTx   = notificationTx{}
 )
 
-// NotificationRepo — чтения уведомлений для сервисного слоя.
 func (s *Store) NotificationRepo() issue.NotificationRepo { return notificationRepo{s.DB} }
 
 func (s *Store) notificationTx(tx *sql.Tx) notificationTx {
 	return notificationTx{notificationRepo{tx}, tx, s, s.Stamp}
 }
 
-// NotificationUnits — граница транзакции сценариев уведомлений.
 func (s *Store) NotificationUnits() issue.NotificationUnits { return notificationUnits{s} }
 
 type notificationUnits struct{ s *Store }
@@ -232,7 +230,6 @@ func (t notificationTx) Watch(ctx context.Context, who string, task, entry int64
 	return err
 }
 
-// DropEntry удаляет уведомления об удалённой записи журнала: их текст больше нечем показать.
 func (t notificationTx) DropEntry(ctx context.Context, entry int64) error {
 	_, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id = ?`, entry)
 	return err

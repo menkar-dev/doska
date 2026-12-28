@@ -9,10 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозиторий сценариев настроек доски: проекты, метки, настройки проекта. Читает и
-// пишет строки, решений в нём нет — они в internal/issue (projects.go, labels.go, settings.go).
+// Читает и пишет строки, решений в нём нет — они в internal/issue (projects.go, labels.go, settings.go).
 
-// AdminRepo — порт сценариев настроек над единицей работы хранилища.
 func (s *Store) AdminRepo() issue.AdminRepo { return adminRepo{s} }
 
 type adminRepo struct{ s *Store }

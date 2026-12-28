@@ -41,12 +41,10 @@ var (
 	_ issue.EntryTx   = entryTx{}
 )
 
-// EntryRepo — чтения журнала для сервисного слоя.
 func (s *Store) EntryRepo() issue.EntryRepo { return entryRepo{q: s.DB} }
 
 func (s *Store) entryTx(tx *sql.Tx) entryTx { return entryTx{entryRepo{q: tx}, tx, s.Stamp} }
 
-// CommentUnits — граница транзакции сценариев комментариев.
 func (s *Store) CommentUnits() issue.CommentUnits { return commentUnits{s} }
 
 func (r entryRepo) Entry(ctx context.Context, id int64) (*issue.Entry, bool, error) {

@@ -39,8 +39,7 @@ type TableReport struct {
 	Table                string
 	Source, Target       int
 	SourceSum, TargetSum string
-	// Diffs — первые расхождения по ключам строк.
-	Diffs []string
+	Diffs                []string
 }
 
 func (t TableReport) OK() bool {
@@ -119,8 +118,8 @@ type xferCol struct {
 type xferTable struct {
 	name     string
 	cols     []xferCol
-	pk       []int  // индексы колонок ключа; пусто — ключ вся строка
-	identity string // колонка с последовательностью
+	pk       []int // индексы колонок ключа; пусто — ключ вся строка
+	identity string
 }
 
 type xferRow = []*string
@@ -899,7 +898,6 @@ func firstDiff(a, b []string) string {
 	return ""
 }
 
-// rowDigest — ключ строки (значения первичного ключа) и сумма её содержимого.
 func rowDigest(t *xferTable, r xferRow) (key, digest string, err error) {
 	h := sha256.New()
 	norm := make([]string, len(r))

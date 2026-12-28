@@ -1,6 +1,6 @@
 package store
 
-// Применение доступа (DOSKA-174) к запросам хранилища: принципал лежит в контексте
+// Применение доступа к запросам хранилища: принципал лежит в контексте
 // (issue/principal.go), общий токен и внутренние вызовы без него видят всё.
 
 import (
@@ -21,7 +21,6 @@ func PrincipalOf(ctx context.Context) *issue.Principal { return issue.PrincipalO
 
 func canSee(ctx context.Context, project string) bool { return issue.CanSee(ctx, project) }
 
-// IsAdmin — права администратора у читающего или запрос без проверок.
 func IsAdmin(ctx context.Context) bool { return issue.WriterOf(ctx).IsAdmin() }
 
 // visibleProjects — единственный источник условий видимости (VisSQL, VisLit, visPart): ключи видимых проектов, nil —
@@ -31,7 +30,6 @@ func visibleProjects(ctx context.Context) []string { return issue.WriterOf(ctx).
 // orNoProject — видны и задачи без проекта: в tasks у них NULL, в срезах потока — пустая строка из списка ключей.
 func orNoProject(keys []string) bool { return slices.Contains(keys, issue.NoProject) }
 
-// VisSQL — условие «проект в col виден»; пусто, если ограничений нет.
 func VisSQL(ctx context.Context, col string) (string, []any) {
 	cond, args := visKeys(ctx, col)
 	hidden := issue.HiddenProject(ctx)
@@ -220,7 +218,6 @@ func visLitKeys(ctx context.Context, col string) string {
 	return in
 }
 
-// AndVis — « AND условие» или пусто.
 func AndVis(ctx context.Context, col string) string {
 	if c := VisLit(ctx, col); c != "" {
 		return " AND " + c

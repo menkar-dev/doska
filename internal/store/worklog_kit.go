@@ -32,7 +32,6 @@ func (s *Store) DeleteWorklog(ctx context.Context, wid int64, author string, any
 	return issue.DeleteWorklog(ctx, s.WorklogUnits(), wid, author, anyAuthor)
 }
 
-// Worklog — запись журнала работ.
 func (s *Store) Worklog(ctx context.Context, id int64) (*Worklog, error) {
 	if err := s.seeVia(ctx, "worklogs", id); err != nil {
 		return nil, err

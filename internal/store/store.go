@@ -71,19 +71,15 @@ type TaskDetail struct {
 	Task
 	Relations Relations
 	Log       []Entry
-	// Allowed — куда можно перевести задачу из текущего статуса.
-	Allowed []workflow.WStatus
+	Allowed   []workflow.WStatus
 	// Worklog — журнал работ, свежие сверху.
-	Worklog []*Worklog
-	// Attachments — вложения.
+	Worklog     []*Worklog
 	Attachments []*Attachment
-	// Watchers — кто следит.
-	Watchers []Watcher
+	Watchers    []Watcher
 	// Sprints — все спринты задачи по порядку: закрытые, затем нынешний.
 	Sprints []issue.TaskSprint
 }
 
-// Filter и Summary — модели чтения задач из internal/issue.
 type (
 	Filter  = issue.TaskFilter
 	Summary = issue.Summary
@@ -94,8 +90,7 @@ var Summarize = issue.Summarize
 type StatusPoints = issue.StatusPoints
 
 type Store struct {
-	DB *sql.DB
-	// Dialect — диалект: расхождения SQLite и Postgres (dialect.go).
+	DB      *sql.DB
 	Dialect Dialect
 	// f — Features: возможности, у которых SQL и аргументы разные (dialect.go). Тот же объект, что и d.
 	f Features
@@ -146,7 +141,6 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 
 func (s *Store) Close() error { return s.DB.Close() }
 
-// Ping — база отвечает.
 func (s *Store) Ping(ctx context.Context) error { return s.DB.PingContext(ctx) }
 
 func (s *Store) Stamp() string { return s.Now().UTC().Format(TimeLayout) }
@@ -157,7 +151,6 @@ func PriorityLabel(p int) string { return issue.PriorityLabel(p) }
 
 func NormAssignee(a string) string { return issue.NormAssignee(a) }
 
-// Owner — имя подписи владельца из справочника пользователей.
 func Owner() string { return issue.Owner() }
 
 func searchText(title, desc, refs, project string) string {

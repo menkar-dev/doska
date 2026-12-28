@@ -9,7 +9,6 @@ type JQLFacts struct {
 	Tasks        []int64 // задачи из key и parent; -1 — ключа нет
 }
 
-// JQLQuery — скомпилированный запрос.
 type JQLQuery struct {
 	Where    string
 	Args     []any

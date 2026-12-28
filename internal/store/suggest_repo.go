@@ -21,7 +21,6 @@ type suggestRepo struct {
 
 var _ issue.SuggestRepo = suggestRepo{}
 
-// SuggestRepo — чтения справочников для подсказок и разбора команд.
 func (s *Store) SuggestRepo() issue.SuggestRepo {
 	return suggestRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }}
 }

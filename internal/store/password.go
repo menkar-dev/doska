@@ -13,7 +13,6 @@ import (
 // bcryptCost поднимать можно, снижается только в тестах.
 var bcryptCost = 11
 
-// Hasher — bcrypt над портом issue.PasswordHasher.
 func (s *Store) Hasher() issue.PasswordHasher { return bcryptHasher{} }
 
 type bcryptHasher struct{}

@@ -110,7 +110,6 @@ func (s *Store) CommentHistory(ctx context.Context, id int64) (*Entry, []Revisio
 	return issue.CommentHistory(ctx, s.EntryRepo(), s.taskRepo(), taskRights{}, s, id)
 }
 
-// feedRights — права читающего ленту: принципал из контекста.
 type feedRights struct{ taskRights }
 
 func (feedRights) SeesAll(ctx context.Context) bool { return issue.SeesAll(ctx) }

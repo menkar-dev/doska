@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// DOSKA-217: упоминание будит пользователя доски сразу, отключённого — нет.
+// Упоминание будит пользователя доски сразу, отключённого — нет.
 func TestMentionWakesBoardUsers(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

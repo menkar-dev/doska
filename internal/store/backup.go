@@ -66,7 +66,6 @@ func (s *BackupStatus) In(lang string) *BackupStatus {
 	return &out
 }
 
-// backupError — сбой шага копии: читателю — сообщение по ключу, в лог — исходная ошибка.
 type backupError struct {
 	msg i18n.K
 	err error
@@ -77,10 +76,8 @@ func (e *backupError) Unwrap() error           { return e.err }
 func (e *backupError) Text(lang string) string { return e.msg.Text(lang) }
 func (e *backupError) Code() string            { return e.msg.Key }
 
-// When — время попытки для подвала страницы.
 func (s *BackupStatus) When() string { return shortTime(s.At) }
 
-// LastOKWhen — время последнего удачного снимка для подвала.
 func (s *BackupStatus) LastOKWhen() string { return shortTime(s.LastOK) }
 
 func shortTime(v string) string {
@@ -121,7 +118,6 @@ func NewBackups(st *Store, dir string, keep int) *Backups {
 	return b
 }
 
-// Status — копия статуса последней попытки; nil, если копий ещё не было.
 func (b *Backups) Status() *BackupStatus {
 	if b == nil {
 		return nil
@@ -238,7 +234,6 @@ func (b *Backups) Snapshot(ctx context.Context) error {
 	return nil
 }
 
-// prunePremigration оставляет keep последних снимков перед миграциями.
 func prunePremigration(dir string, keep int) int {
 	ents, err := os.ReadDir(dir)
 	if err != nil {
@@ -285,7 +280,6 @@ func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) er
 	return nil
 }
 
-// FilesDir — каталог вложений снимка: taskboard-<штамп>.files.
 func FilesDir(snapshot string) string { return strings.TrimSuffix(snapshot, BackupSuffix) + ".files" }
 
 // Oldest — время самого старого снимка: суточного или перед миграцией (нулевое — снимков нет).
@@ -421,7 +415,7 @@ func (b *Backups) Loop(ctx context.Context) {
 		last := b.lastOK
 		b.mu.Unlock()
 		if last.IsZero() || b.Now().Sub(last) >= backupEvery {
-			b.Run(ctx) // результат уже в логе и статусе
+			b.Run(ctx)
 		}
 	}
 	due()

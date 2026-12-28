@@ -58,7 +58,6 @@ func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Mer
 	return &MergedLabel{Label: l, Skipped: skipped}, nil
 }
 
-// MergedLabel — метка после слияния и число нетронутых задач архивных проектов.
 type MergedLabel struct {
 	*Label
 	Skipped int

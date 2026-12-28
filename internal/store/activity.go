@@ -1,8 +1,5 @@
 package store
 
-// Лента активности страницы задачи: комментарии, история изменений и списанное
-// время одной лентой по времени, с вкладками All / Comments / History / Time.
-
 import (
 	"fmt"
 	"regexp"
@@ -50,14 +47,13 @@ var reActField = func() *regexp.Regexp {
 	return regexp.MustCompile(`(?:^|, )(` + strings.Join(names, "|") + `): `)
 }()
 
-// ActItem — запись ленты: комментарий, группа изменений или списанное время.
 type ActItem struct {
-	Kind    string // comment | history | time
+	Kind    string
 	Author  string
 	At      string
-	Entry   *Entry      // comment
-	Changes []actChange // history
-	Work    *Worklog    // time
+	Entry   *Entry
+	Changes []actChange
+	Work    *Worklog
 }
 
 // ActivityView — лента задачи по возрастанию времени и счётчики вкладок.
@@ -104,7 +100,6 @@ func BuildActivity(log []Entry, work []*Worklog) ActivityView {
 	return a
 }
 
-// near — две метки времени журнала не дальше окна одной правки.
 func near(a, b string) bool {
 	ta, err1 := time.Parse(TimeLayout, a)
 	tb, err2 := time.Parse(TimeLayout, b)

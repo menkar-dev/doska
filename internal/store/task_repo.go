@@ -26,7 +26,6 @@ func (s *Store) taskRepo() taskRepo {
 	return taskRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }, archiveAfter: func() time.Duration { return s.archiveAfter }}
 }
 
-// Репозиторий задач выдаётся и сценариям, и сервису.
 func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
 
 // NextSprintSQL — «следующий спринт»: открытые отмеченные и лежащие в ближайшем запланированном (аргумент — его
@@ -628,7 +627,6 @@ func TaskInfo(ctx context.Context, q Querier, id int64) (key, title string, ok b
 	return key, title, true
 }
 
-// Info — ключ и полное название задачи (TaskInfo над базой); ok=false, если задачи нет.
 func (s *Store) Info(ctx context.Context, id int64) (key, title string, ok bool) {
 	return TaskInfo(ctx, s.DB, id)
 }

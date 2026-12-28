@@ -26,7 +26,6 @@ var (
 	_ issue.UserTx   = userTx{}
 )
 
-// UserRepo — чтения пользователей для сервисного слоя.
 func (s *Store) UserRepo() issue.UserRepo { return userRepo{s.DB} }
 
 const userCols = `id, username, author, kind, name, role, disabled_at IS NOT NULL, pw_hash <> '', created_at`
@@ -94,7 +93,6 @@ func (r userRepo) OwnerRow(ctx context.Context) (*issue.User, bool, error) {
 	return oneUser(r.q.QueryRowContext(ctx, `SELECT `+userCols+` FROM users WHERE kind = 'owner'`))
 }
 
-// oneUser — строка справочника из QueryRow; нет строки — found == false.
 func oneUser(row *sql.Row) (*issue.User, bool, error) {
 	u, err := scanUser(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -294,7 +292,6 @@ func deleteAgentRow(ctx context.Context, tx *sql.Tx, id int64) error {
 	return err
 }
 
-// UserUnits — граница транзакции записей пользователей и входов.
 func (s *Store) UserUnits() issue.UserUnits { return userUnits{s} }
 
 type userUnits struct{ s *Store }

@@ -91,12 +91,10 @@ func (s *Store) SetBoardSettings(ctx context.Context, project string, show, coll
 	return issue.SetBoardSettings(ctx, s.AdminRepo(), project, show, collapse, author)
 }
 
-// Checklists — настройка обоих списков проекта.
 func (s *Store) Checklists(ctx context.Context, project string) (map[string]ChecklistView, error) {
 	return issue.ChecklistsOf(ctx, s.ProjectRepo(), project, func(k string) bool { return canSee(ctx, k) })
 }
 
-// BoardSettings — настройка доски одного проекта.
 func (s *Store) BoardSettings(ctx context.Context, project string) (BoardCfg, error) {
 	return issue.BoardSettingsOf(ctx, s.ProjectRepo(), project, func(k string) bool { return canSee(ctx, k) })
 }

@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Сценарии спринта и ранга для тестов хранилища: прод идёт через service.
-
 func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, error) {
 	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
 		return nil, err

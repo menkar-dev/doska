@@ -27,7 +27,6 @@ type (
 	StKey = issue.StKey
 )
 
-// evPlain — текст события на языке по умолчанию: запасной в колонке text.
 func evPlain(e i18n.M) string { return e.Text(i18n.DefaultLng) }
 
 func encodeArg(a any) any {
@@ -168,7 +167,6 @@ func decodeArg(v any) any {
 	return v
 }
 
-// unmarshalArgs — обратное marshalArgs; битый JSON — ошибка, запись показывается запасным текстом.
 func unmarshalArgs(raw string) ([]any, error) {
 	var l []any
 	dec := json.NewDecoder(strings.NewReader(raw))
@@ -207,7 +205,6 @@ func newRenderer(ctx context.Context, q Querier) *evRender {
 	return r
 }
 
-// live подставляет в статусы текущие подписи процесса.
 func (r *evRender) live(args []any) []any {
 	out := make([]any, len(args))
 	for i, a := range args {
@@ -280,7 +277,6 @@ func (r *evRender) fill(e *Entry, key, args sql.NullString) {
 	e.Ev, e.Text, e.Changes = &m, text, evChanges(r.lang, m)
 }
 
-// knownKey — ключ есть в каталоге; неизвестный (запись от более нового бинаря) показывается сохранённым текстом.
 func knownKey(key string) bool {
 	_, ok := i18n.Catalogs[i18n.DefaultLng][key]
 	return key != "" && ok
@@ -291,7 +287,6 @@ func unfit(key string, args []any, out string) bool {
 	return strings.Contains(out, "%!") || len(args) == 0 && strings.Contains(i18n.Catalogs[i18n.DefaultLng][key], "%")
 }
 
-// nullKey — значение колонки key/args: пусто — NULL.
 func nullKey(s string) any {
 	if s == "" {
 		return nil

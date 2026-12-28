@@ -21,7 +21,6 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-// pgFreshDB создаёт пустую базу в сервере из PG_TEST_URL и отдаёт соединение с ней.
 func pgFreshDB(t *testing.T) *sql.DB {
 	t.Helper()
 	raw := os.Getenv("PG_TEST_URL")
@@ -210,7 +209,6 @@ var (
 	// теперь CHECK вместо триггера.
 )
 
-// pgExpectedType — таблица соответствия типов SQLite -> Postgres (information_schema data_type).
 func pgExpectedType(col, sqliteType string) string {
 	switch strings.ToUpper(sqliteType) {
 	case "REAL":
@@ -396,7 +394,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		if _, dropped := pgDroppedTables[tb]; dropped {
 			continue
 		}
-		// --- колонки и типы ---
 		cols := liteColumns(t, lite, tb)
 		pgCols := map[string][4]string{} // имя -> тип, nullable, identity, default
 		rows, err := pg.Query(`SELECT column_name, data_type, is_nullable, is_identity||':'||coalesce(identity_generation,''), coalesce(column_default,'')
@@ -457,7 +454,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			}
 		}
 
-		// --- первичный ключ ---
 		sort.Slice(cols, func(i, j int) bool { return cols[i].pk < cols[j].pk })
 		var litePK []string
 		for _, c := range cols {
@@ -469,7 +465,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			t.Errorf("%s: первичный ключ SQLite (%s), Postgres (%s)", tb, strings.Join(litePK, ","), got)
 		}
 
-		// --- индексы ---
 		irows, err := lite.Query(`SELECT name, "unique", origin, partial FROM pragma_index_list(?)`, tb)
 		if err != nil {
 			t.Fatal(err)
@@ -517,7 +512,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			}
 		}
 
-		// --- внешние ключи ---
 		for _, fk := range liteForeignKeys(t, lite, tb) {
 			if !pgFKs[fk] {
 				if _, replaced := pgReplacedFKs[fk]; !replaced {

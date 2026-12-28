@@ -21,8 +21,7 @@ type (
 	ProjectWorkflowInput = issue.ProjectWorkflowInput
 	Move                 = issue.Move
 	LabelsError          = issue.LabelsError
-	// ConfirmError — действие требует подтверждения.
-	ConfirmError = issue.ConfirmError
+	ConfirmError         = issue.ConfirmError
 )
 
 // migrationHook — точка отказа для тестов: вызывается посреди применения, после переезда карточек, до записи процесса.

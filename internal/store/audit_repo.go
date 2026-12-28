@@ -32,7 +32,6 @@ var (
 	_ issue.AuditTx   = auditTx{}
 )
 
-// AuditRepo — чтения журнала настроек для сервисного слоя.
 func (s *Store) AuditRepo() issue.AuditRepo { return auditRepo{s.DB, s.renderer} }
 
 // auditTx — запись журнала над транзакцией; единицы работы доменов раздают её своим методом Audit.

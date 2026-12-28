@@ -21,7 +21,6 @@ import (
 
 type demoRepo struct{ s *Store }
 
-// DemoRepo — установка и удаление демо.
 func (s *Store) DemoRepo() issue.DemoRepo { return demoRepo{s} }
 
 type demoManifest struct {
@@ -90,7 +89,6 @@ func (r demoRepo) write(ctx context.Context, tx *sql.Tx, state string, m demoMan
 	return err
 }
 
-// demoInsert — состояние одной установки.
 type demoInsert struct {
 	s       *Store
 	tx      *sql.Tx

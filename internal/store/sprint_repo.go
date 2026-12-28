@@ -34,10 +34,8 @@ var (
 	_ issue.SprintTx   = sprintTx{}
 )
 
-// SprintRepo — чтения спринтов для сервисного слоя.
 func (s *Store) SprintRepo() issue.SprintRepo { return sprintRepo{q: s.DB} }
 
-// SprintUnits — граница транзакции сценариев спринта.
 func (s *Store) SprintUnits() issue.SprintUnits { return sprintUnits{s} }
 
 type sprintUnits struct{ s *Store }

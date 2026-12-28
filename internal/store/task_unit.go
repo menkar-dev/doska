@@ -67,9 +67,6 @@ func refReads(q Querier) issue.RefReads { return taskRepo{q: q} }
 // VersionName — имя версии для журнала задачи; «—», если версии не прочитать.
 func (r versionRepo) VersionName(ctx context.Context, id int64) string { return r.versionName(ctx, id) }
 
-// Чтения планирования вне единицы работы.
-
-// PlanReads — номер задачи из запроса и velocity для итога планирования.
 func (s *Store) PlanReads() issue.PlanReads { return planReads{s} }
 
 type planReads struct{ s *Store }

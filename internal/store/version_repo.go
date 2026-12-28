@@ -41,7 +41,6 @@ var (
 	_ issue.VersionTx   = versionTx{}
 )
 
-// VersionRepo — чтения версий для сервисного слоя.
 func (s *Store) VersionRepo() issue.VersionRepo { return versionRepo{q: s.DB} }
 
 func scanVersions(rows *sql.Rows, err error) ([]*issue.Version, error) {

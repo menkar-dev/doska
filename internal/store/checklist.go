@@ -18,7 +18,6 @@ const (
 	FieldDoD = issue.FieldDoD
 )
 
-// Типы настройки, пунктов и правок списков — в internal/issue: на них держатся правила правки и переходов.
 type (
 	ChecklistCfg       = issue.ChecklistCfg
 	ChecklistItemState = issue.ChecklistItemState
@@ -28,12 +27,10 @@ type (
 	ChecklistMove      = issue.ChecklistMove
 )
 
-// ChecklistView — настройка вместе с именем поля, как её отдают GET и MCP.
 type ChecklistView = issue.ChecklistView
 
 type ChecklistProgress = issue.ChecklistProgress
 
-// ChecklistBlock — значение поля checklist в задаче; модель в issue.
 type ChecklistBlock = issue.ChecklistBlock
 
 func SortedKeys[V any](m map[string]V) []string {

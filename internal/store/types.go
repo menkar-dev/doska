@@ -45,7 +45,6 @@ func typeStyleOf(t string) typeStyleRow {
 	return typeStyle["task"]
 }
 
-// TypeColor — цвет иконки типа (для --ti).
 func TypeColor(t string) string { return typeStyleOf(t).Color }
 
 // TypeIcon — SVG иконки типа. Содержимое из таблицы выше, не из ввода: HTML доверенный.
@@ -64,7 +63,6 @@ func taskKey(prefix string, seq *int64) string {
 	return prefix + "-" + strconv.FormatInt(*seq, 10)
 }
 
-// labelMax — сколько символов названия попадает в подпись задачи.
 const labelMax = 60
 
 // ShortTitle обрезает название по рунам, добавляя «…».
@@ -89,7 +87,6 @@ func taskLabel(ctx context.Context, q Querier, id int64) string {
 	return key + " «" + ShortTitle(title) + "»"
 }
 
-// labelList — taskLabel через запятую.
 func labelList(ctx context.Context, q Querier, ids []int64) string {
 	parts := make([]string, len(ids))
 	for i, id := range ids {
@@ -104,7 +101,6 @@ func ResolveRef(ctx context.Context, q Querier, ref string) (int64, error) {
 	return issue.ResolveRef(ctx, refReads(q), ref)
 }
 
-// Resolve — то же для REST и MCP.
 func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
 	return issue.ResolveVisible(ctx, s.taskRepo(), ref, func(p string) bool { return canSee(ctx, p) })
 }
