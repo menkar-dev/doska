@@ -693,6 +693,8 @@ var migrations = []migration{
 		hashes      TEXT NOT NULL DEFAULT '{}'
 	);
 	CREATE UNIQUE INDEX IF NOT EXISTS task_imports_key ON task_imports(project, orig_key) WHERE orig_key <> '';`},
+	// №43
+	{sql: agentRunsSQL},
 }
 
 func addNextSprint(ctx context.Context, tx *sql.Tx) error {

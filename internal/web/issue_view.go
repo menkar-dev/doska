@@ -30,6 +30,7 @@ type issuePage struct {
 	AttachMax    int64 // 0 — вложения выключены
 	Activity     store.ActivityView
 	Workflows    []service.WorkflowView
+	Runs         *service.IssueRunsDTO
 }
 
 // прошла спринт кроме нынешнего
@@ -51,6 +52,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 		first, last := d.Log[0], d.Log[len(d.Log)-1]
 		p.Reporter, p.ReporterAt, p.LastAuthor = first.Author, first.At, last.Author
 	}
+	p.Runs, _ = a.svc.Runs().ForSeen(ctx, d.ID, d.Project)
 	names, _ := a.svc.Tasks().Assignees(ctx)
 	p.Assignees = append(p.Assignees, store.Owner())
 	for _, n := range names {

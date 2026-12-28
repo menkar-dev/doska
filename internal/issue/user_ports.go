@@ -71,6 +71,8 @@ type UserUnit interface {
 	SessionTx() SessionTx
 	TokenTx() TokenTx
 	AgentTx() AgentTx
+	RunTx() RunTx
+	TaskScope() Tx
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 

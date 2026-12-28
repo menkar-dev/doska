@@ -51,6 +51,7 @@ func Main() {
 	importReplace := flag.Bool("import-replace", false, "с -import-sqlite: заменить данные, если в Postgres уже есть задачи")
 	verifySQLite := flag.String("verify-sqlite", "", "сверить Postgres (MIGRATE_DATABASE_URL) с файлом SQLite, ничего не записывая, и выйти")
 	backToSQLite := flag.Bool("back-to-sqlite", false, "откат с Postgres: снять метку переноса с файла SQLite (DB_PATH), чтобы доска снова стартовала на нём, и выйти")
+	markRestored := flag.Bool("restored", false, "база восстановлена копией, которую сняла не доска (снимок тома, файл): отметить её до старта и выйти")
 	version := flag.Bool("version", false, "напечатать версию доски и Go, которым она собрана, и выйти")
 	flag.Parse()
 
@@ -148,10 +149,17 @@ func Main() {
 	if err := st.DropChecklistTemplates(context.Background()); err != nil {
 		log.Printf("шаблоны DoR/DoD прежней модели не сняты: %v", err)
 	}
+	if *markRestored {
+		if err := svc.Runs().MarkRestored(context.Background()); err != nil {
+			log.Fatalf("-restored: %v", err)
+		}
+		log.Print("база отмечена восстановленной: при старте доска остановит незаконченные запуски агентов и отзовёт токены программ запуска")
+		return
+	}
 	if *setPassword != "" {
 		pw, err := readPassword(os.Stdin)
 		if err == nil {
-			err = svc.Users().SetPassword(context.Background(), *setPassword, pw, !*keepTokens)
+			err = svc.Users().SetPasswordOnServer(context.Background(), *setPassword, pw, !*keepTokens)
 		}
 		if err != nil {
 			log.Fatalf("-set-password: %v", err)
@@ -219,6 +227,11 @@ func Main() {
 	if err := svc.Demo().AutoInstall(ctx, env("DOSKA_DEMO", "on") != "off"); err != nil {
 		log.Printf("демо-проект не создан: %v", err)
 	}
+	if restored, err := svc.Runs().Settle(ctx); err != nil {
+		log.Fatalf("запуск агентов: %v", err)
+	} else if restored {
+		log.Print("база восстановлена из копии: незаконченные запуски агентов остановлены, токены программ запуска отозваны, разрешения запускать сняты")
+	}
 	if n, err := st.GCFiles(ctx, time.Hour); err != nil {
 		log.Printf("уборка вложений: %v", err)
 	} else {
@@ -245,6 +258,9 @@ func Main() {
 
 	legacyDone := make(chan struct{})
 	go func() { svc.Tokens().LoopLegacy(ctx, time.Minute); close(legacyDone) }()
+	runsDone := make(chan struct{})
+	go func() { svc.Runs().Loop(ctx, 5*time.Second); close(runsDone) }()
+	srv.RegisterOnShutdown(svc.Runs().Close)
 	if bk != nil {
 		log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
 		go bk.Loop(ctx)
@@ -298,6 +314,7 @@ func Main() {
 	defer cancel()
 	srv.Shutdown(sctx)
 	<-legacyDone // до закрытия базы
+	<-runsDone
 	log.Print("остановлен")
 }
 
