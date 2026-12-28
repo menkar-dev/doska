@@ -331,6 +331,9 @@ func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, a
 	if strings.TrimSpace(author) == "" {
 		me = store.Owner()
 	}
+	if self := issue.Me(ctx); self.UserID != 0 {
+		me = self.Author
+	}
 	pc := &ParsedCommand{}
 	used := map[string]bool{}
 	for i := 0; i < len(toks); {

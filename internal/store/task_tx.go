@@ -146,6 +146,24 @@ func (t taskTx) SprintOf(ctx context.Context, id int64) (*int64, bool, error) {
 	return &cur.Int64, true, nil
 }
 
+func (t taskTx) Linkable(ctx context.Context, id int64) (bool, error) {
+	var n int
+	err := t.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM tasks JOIN users u ON u.author = tasks.assignee
+		WHERE tasks.id = ? AND tasks.assignee_id IS NULL`, id).Scan(&n)
+	return n > 0, err
+}
+
+func (t taskTx) LinkAssignee(ctx context.Context, id int64) error {
+	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET assignee_id = (SELECT id FROM users WHERE author = tasks.assignee) WHERE id = ?`, id)
+	return err
+}
+
+func (t taskTx) AssigneeID(ctx context.Context, id int64) (int64, error) {
+	var who sql.NullInt64
+	err := t.q.QueryRowContext(ctx, `SELECT assignee_id FROM tasks WHERE id = ?`, id).Scan(&who)
+	return who.Int64, err
+}
+
 func (t taskTx) NextRank(ctx context.Context) (string, error) {
 	var last sql.NullString
 	if err := t.q.QueryRowContext(ctx, `SELECT MAX(rank) FROM tasks`).Scan(&last); err != nil {

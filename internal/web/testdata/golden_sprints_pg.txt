@@ -740,147 +740,147 @@ invalid request: an issue cannot be placed relative to itself
 -- POST /api/tasks/31/move 200
 {"id":31,"key":"INF-30","type":"task","title":"Ранг 25","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"fr","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
 
-== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint)
+== tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, next_sprint, assignee_id)
 1 | Сделанная |  | done | infra | 2 | claude-qa |  | <nil> | 3 | <nil> | <nil> | 0i | сделанная
 
 
-infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 1 | <nil> | 1 | <nil> | <nil> | {} | 0
+infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | task | 1 | <nil> | 1 | <nil> | <nil> | {} | 0 | <nil>
 2 | Начатая |  | in_progress | infra | 2 | claude-qa |  | <nil> | 5 | <nil> | <nil> | 1 | начатая
 
 
-infra | 2026-12-01T10:00:00.000Z | <wall> | <nil> | task | 2 | <nil> | 15 | <nil> | <nil> | {} | 0
+infra | 2026-12-01T10:00:00.000Z | <wall> | <nil> | task | 2 | <nil> | 15 | <nil> | <nil> | {} | 0 | <nil>
 3 | В очереди |  | done | infra | 2 |  |  | <nil> | 2 | <nil> | <nil> | 1i | в очереди
 
 
-infra | 2026-12-01T10:00:00.000Z | <wall> | <wall> | task | 3 | <nil> | 2 | <nil> | <nil> | {} | 0
+infra | 2026-12-01T10:00:00.000Z | <wall> | <wall> | task | 3 | <nil> | 2 | <nil> | <nil> | {} | 0 | <nil>
 4 | Без оценки |  | ready | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 2 | без оценки
 
 
-infra | 2026-12-01T10:00:00.000Z | <wall> | <nil> | task | 4 | <nil> | 15 | <nil> | <nil> | {} | 0
+infra | 2026-12-01T10:00:00.000Z | <wall> | <nil> | task | 4 | <nil> | 15 | <nil> | <nil> | {} | 0 | <nil>
 5 | Свободная |  | ready | free | 2 |  |  | <nil> | 1 | <nil> | <nil> | 2i | свободная
 
 
-free | 2026-12-01T10:00:00.000Z | <wall> | <nil> | task | 1 | <nil> | 15 | <nil> | <nil> | {} | 0
+free | 2026-12-01T10:00:00.000Z | <wall> | <nil> | task | 1 | <nil> | 15 | <nil> | <nil> | {} | 0 | <nil>
 6 | Ранг 00 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 3i | ранг 00
 
 
-infra | <wall> | <wall> | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 5 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 7 | Ранг 01 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 6 | ранг 01
 
 
-infra | <wall> | <wall> | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 8 | Ранг 02 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 7 | ранг 02
 
 
-infra | <wall> | <wall> | <nil> | task | 7 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 7 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 9 | Ранг 03 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 8 | ранг 03
 
 
-infra | <wall> | <wall> | <nil> | task | 8 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 8 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 10 | Ранг 04 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 8i | ранг 04
 
 
-infra | <wall> | <wall> | <nil> | task | 9 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 9 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 11 | Ранг 05 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 6i | ранг 05
 
 
-infra | <wall> | <wall> | <nil> | task | 10 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 10 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 12 | Ранг 06 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | ai | ранг 06
 
 
-infra | <wall> | <wall> | <nil> | task | 11 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 11 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 13 | Ранг 07 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 9i | ранг 07
 
 
-infra | <wall> | <wall> | <nil> | task | 12 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 12 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 14 | Ранг 08 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | a | ранг 08
 
 
-infra | <wall> | <wall> | <nil> | task | 13 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 13 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 15 | Ранг 09 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 3 | ранг 09
 
 
-infra | <wall> | <wall> | <nil> | task | 14 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 14 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 16 | Ранг 10 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | hi | ранг 10
 
 
-infra | <wall> | <wall> | <nil> | task | 15 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 15 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 17 | Ранг 11 |  | ready | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | b | ранг 11
 
 
-infra | <wall> | <wall> | <nil> | task | 16 | <nil> | 16 | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 16 | <nil> | 16 | <nil> | <nil> | {} | 0 | <nil>
 18 | Ранг 12 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 7i | ранг 12
 
 
-infra | <wall> | <wall> | <nil> | task | 17 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 17 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 19 | Ранг 13 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 9 | ранг 13
 
 
-infra | <wall> | <wall> | <nil> | task | 18 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 18 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 20 | Ранг 14 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 4 | ранг 14
 
 
-infra | <wall> | <wall> | <nil> | task | 19 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 19 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 21 | Ранг 15 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 4i | ранг 15
 
 
-infra | <wall> | <wall> | <nil> | task | 20 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 20 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 22 | Ранг 16 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 5 | ранг 16
 
 
-infra | <wall> | <wall> | <nil> | task | 21 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 21 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 23 | Ранг 17 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | 5i | ранг 17
 
 
-infra | <wall> | <wall> | <nil> | task | 22 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 22 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 24 | Ранг 18 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | bi | ранг 18
 
 
-infra | <wall> | <wall> | <nil> | task | 23 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 23 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 25 | Ранг 19 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | c | ранг 19
 
 
-infra | <wall> | <wall> | <nil> | task | 24 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 24 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 26 | Ранг 20 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | g | ранг 20
 
 
-infra | <wall> | <wall> | <nil> | task | 25 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 25 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 27 | Ранг 21 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | gi | ранг 21
 
 
-infra | <wall> | <wall> | <nil> | task | 26 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 26 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 28 | Ранг 22 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | h | ранг 22
 
 
-infra | <wall> | <wall> | <nil> | task | 27 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 27 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 29 | Ранг 23 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | ci | ранг 23
 
 
-infra | <wall> | <wall> | <nil> | task | 28 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 28 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 30 | Ранг 24 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | d | ранг 24
 
 
-infra | <wall> | <wall> | <nil> | task | 29 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 29 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 31 | Ранг 25 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | fr | ранг 25
 
 
-infra | <wall> | <wall> | <nil> | task | 30 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 30 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 32 | Ранг 26 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | e | ранг 26
 
 
-infra | <wall> | <wall> | <nil> | task | 31 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 31 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 33 | Ранг 27 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | ei | ранг 27
 
 
-infra | <wall> | <wall> | <nil> | task | 32 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 32 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 34 | Ранг 28 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | f | ранг 28
 
 
-infra | <wall> | <wall> | <nil> | task | 33 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 33 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 35 | Ранг 29 |  | todo | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | fi | ранг 29
 
 
-infra | <wall> | <wall> | <nil> | task | 34 | <nil> | <nil> | <nil> | <nil> | {} | 0
+infra | <wall> | <wall> | <nil> | task | 34 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
 == entries (id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by, key, args)
 1 | 1 | event | claude-dev | Created (Task), status: Backlog, estimate 3 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":10,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},3]
 2 | 2 | event | claude-dev | Created (Task), status: Backlog, estimate 5 SP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created_sp | [{"$":"t","v":"task"},{"$":"s","id":10,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]},5]

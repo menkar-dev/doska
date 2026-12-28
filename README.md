@@ -31,6 +31,10 @@ Add `?tools=dev` (`review`, `qa`, `lead`, …) to give an agent only the tools o
 The board listens on `127.0.0.1` only. It is meant for your machine or a private network: do not expose it to the
 internet yet.
 
+With accounts, each project role holds rights: `edit` for the text and size of an issue, `transition` for its status,
+`assign` (anyone) or `take` (a free issue for yourself) for the assignee, `plan` for priority, value, dates, sprint,
+order, release and project. `me`, `mine` and `currentUser()` are whoever is signed in or holds the personal token.
+
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
 Settings, access, backups and Postgres: [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

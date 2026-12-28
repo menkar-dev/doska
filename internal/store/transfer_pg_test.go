@@ -41,6 +41,8 @@ func xferSource(t *testing.T, tweak ...string) string {
 		s.Close()
 		t.Fatal(err)
 	}
+	// by SQL and after the comment: the link without an extra notification
+	MustExec(t, s.DB, `UPDATE tasks SET assignee = 'bot-kilo' WHERE assignee = ''`)
 	if _, err := s.DB.Exec(`INSERT INTO task_imports(task_id, project, source, orig_key, imported_at, hashes)
 		VALUES (?, 'infra', 'csv', 'OLD-1', '2026-05-01T12:00:00.000Z', '{}')`, id); err != nil {
 		s.Close()

@@ -93,7 +93,7 @@
   {{with .Panel.Problem}}{{template "jql-problem" .}}{{end}}
   {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
   <div class="yt-bl-list" id="bl-body" data-backlog-list>
-  {{range .Panel.Tasks}}{{$ed := can "edit" .Project}}
+  {{range .Panel.Tasks}}{{$ed := can "plan" .Project}}
     <div class="yt-bl-row"{{if $ed}} draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-backlog-row>
       {{template "tid" .}}
       <span class="t" title="{{.Title}}">{{.Title}}</span>
@@ -129,11 +129,11 @@
   {{range $i, $c := $.Columns}}
   <div class="col yt-cell" data-col="{{$c.Key}}" data-lane="{{$l.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}} {{if $c.ByStatus}}data-drop-status="{{$c.Key}}"{{else}}data-drop-cat="{{$c.Key}}"{{end}}>
     {{range index $l.Cells $i}}{{$tr := and (not .ProjectArchived) (can "transition" .Project)}}
-    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if $tr}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}">
+    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if $tr}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}"{{if can "assign" .Project}} data-assign{{else if and (can "take" .Project) (not .Assignee)}} data-take{{end}}>
       <div class="card-head">
         {{template "tid" .Task}}
         <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
-        {{if or $tr (can "edit" .Project)}}<input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="{{tr "brd.select" .Handle .Title}}">{{end}}
+        {{if or $tr (can "edit" .Project) (can "plan" .Project) (can "take" .Project)}}<input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="{{tr "brd.select" .Handle .Title}}">{{end}}
       </div>
       <a class="title" href="{{taskURL .}}">{{.Title}}</a>
       <div class="bot">

@@ -49,6 +49,8 @@
 --   flow_rev_st_del, flow_rev_proj_upd, flow_rev_proj_del (счётчик правок)
 --       -> код слоя хранилища (инкремент в write()) либо statement-level plpgsql; flow_rev
 --          уходит целиком с DOSKA-122.
+--   assignee_link_ins, assignee_link_upd (the strict assignee link)
+--       -> one plpgsql trigger in schema_pg_019_assignee.sql.
 --
 -- Роли. Владелец схемы — роль, под которой применён этот файл (миграции, DDL, чистка аудита).
 -- Приложение работает под taskboard_app: только DML, без DDL, без права владения. Роль создаётся

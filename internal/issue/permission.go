@@ -12,6 +12,9 @@ const (
 	PermBrowse        = "browse"
 	PermCreate        = "create"
 	PermEdit          = "edit"
+	PermAssign        = "assign"
+	PermTake          = "take"
+	PermPlan          = "plan"
 	PermTransition    = "transition"
 	PermComment       = "comment"
 	PermDelete        = "delete"
@@ -19,7 +22,7 @@ const (
 	PermAdminister    = "administer"
 )
 
-var Permissions = []string{PermBrowse, PermCreate, PermEdit, PermTransition, PermComment, PermDelete, PermManageSprints, PermAdminister}
+var Permissions = []string{PermBrowse, PermCreate, PermEdit, PermAssign, PermTake, PermPlan, PermTransition, PermComment, PermDelete, PermManageSprints, PermAdminister}
 
 func ValidPermission(p string) bool { return slices.Contains(Permissions, p) }
 
@@ -104,6 +107,10 @@ func ComputeRights(f RightsFacts) *Rights {
 				r.perms[m.Project] = map[string]bool{}
 			}
 			r.perms[m.Project][p] = true
+			// whoever may assign anyone may take and drop too
+			if p == PermAssign {
+				r.perms[m.Project][PermTake] = true
+			}
 		}
 	}
 	return r

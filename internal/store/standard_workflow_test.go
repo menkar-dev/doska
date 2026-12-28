@@ -223,7 +223,7 @@ func TestStandardWorkflowMigration26(t *testing.T) {
 			want = stdDump(t, s.DB)
 		}
 		// Откат до 25 повторяет и №27: убираем его следы, чтобы он накатился заново.
-		if _, err := s.DB.Exec(`DROP TABLE fields; DROP INDEX sessions_user; ALTER TABLE sessions DROP COLUMN user_id; DROP TABLE project_members; DROP TABLE users; ALTER TABLE tasks DROP COLUMN custom`); err != nil {
+		if _, err := s.DB.Exec(`DROP TRIGGER assignee_link_ins; DROP TRIGGER assignee_link_upd; DROP INDEX tasks_assignee_id; ALTER TABLE tasks DROP COLUMN assignee_id; DROP TABLE fields; DROP INDEX sessions_user; ALTER TABLE sessions DROP COLUMN user_id; DROP TABLE project_members; DROP TABLE users; ALTER TABLE tasks DROP COLUMN custom`); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.DB.Exec(`PRAGMA user_version = 25`); err != nil {

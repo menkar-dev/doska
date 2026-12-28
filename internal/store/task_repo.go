@@ -36,7 +36,7 @@ const taskCols = `t.id, t.title, t.description, st.status_key, COALESCE(t.projec
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
-	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom, t.next_sprint`
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom, t.next_sprint, t.assignee_id IS NOT NULL`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -52,7 +52,7 @@ func scanTask(r scanner) (*Task, error) {
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom, &next); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom, &next, &t.AssigneeLinked); err != nil {
 		return nil, err
 	}
 	if seq.Valid {
@@ -431,9 +431,10 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	switch a := strings.TrimSpace(f.Assignee); a {
 	case "":
-	case "mine":
-		where = append(where, "t.assignee = ?")
-		args = append(args, Owner())
+	case "mine", "me":
+		cond, arg := MineSQL(ctx)
+		where = append(where, cond)
+		args = append(args, arg)
 	case "agents":
 		where = append(where, "t.assignee <> '' AND t.assignee <> ?")
 		args = append(args, Owner())
@@ -625,4 +626,13 @@ func TaskVisible(ctx context.Context, q Querier, id int64) bool {
 		return false
 	}
 	return canSee(ctx, p.String)
+}
+
+// MineSQL is the condition on tasks t for "the caller is the assignee".
+func MineSQL(ctx context.Context) (string, any) {
+	self := issue.Me(ctx)
+	if self.UserID != 0 {
+		return "(t.assignee_id IS NOT NULL AND t.assignee_id = ?)", self.UserID
+	}
+	return "t.assignee = ?", self.Author
 }

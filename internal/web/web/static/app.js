@@ -1685,6 +1685,7 @@
 
   // сервер всё равно проверит
   function dropTarget(card, col) {
+    if (foreignLane(card, col)) return null;
     const allowed = (card.dataset.allowed || "").split(" ").filter(Boolean);
     if (col.dataset.dropStatus) return allowed.includes(col.dataset.dropStatus) ? col.dataset.dropStatus : null;
     const cur = card.closest("[data-drop-cat]");
@@ -1694,6 +1695,13 @@
       if (cat === col.dataset.dropCat) return st;
     }
     return null;
+  }
+  // another assignee's lane needs assign; take reaches only one's own lane with a free issue
+  function foreignLane(card, col) {
+    const from = card.closest(".col[data-lane]");
+    if (!col.closest("[data-lanes=assignee]") || !from || from.dataset.lane === col.dataset.lane) return false;
+    if (card.hasAttribute("data-assign")) return false;
+    return !(card.hasAttribute("data-take") && col.dataset.lane === "a:" + document.body.dataset.me);
   }
   // чужой эпик перетаскиванием не назначается
   const sameGroup = (a, b) => a.closest("[data-group]") === b.closest("[data-group]");

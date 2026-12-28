@@ -75,6 +75,9 @@ type Task struct {
 	Warnings []string
 	// отметки чеклистов, JSON
 	Custom string
+
+	// the assignee name is linked to a user
+	AssigneeLinked bool
 }
 
 // Забытое кодирование мимо DTO падает, а не меняет ответ молча.

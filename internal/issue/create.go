@@ -81,6 +81,10 @@ type Reads interface {
 	KeyOf(ctx context.Context, project string, seq *int64) (string, error)
 	ResolveRef(ctx context.Context, ref string) (int64, error)
 	ParentOf(ctx context.Context, id int64) (int64, error)
+	// 0 — no user is linked.
+	AssigneeID(ctx context.Context, id int64) (int64, error)
+	// a user bears the unlinked assignee name
+	Linkable(ctx context.Context, id int64) (bool, error)
 }
 
 // Откатываются, если решение дальше откажет; порядок вызовов определяет порядок отказов.
@@ -111,6 +115,7 @@ type Tx interface {
 	Current(ctx context.Context, id int64) (*State, error)
 
 	Save(ctx context.Context, id int64, s State) error
+	LinkAssignee(ctx context.Context, id int64) error
 	Touch(ctx context.Context, id int64) error
 	ReplaceTags(ctx context.Context, id int64, tags []string) error
 	Snapshot(ctx context.Context, id int64) (*Task, error)
@@ -153,6 +158,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		return 0, err
 	}
 	n.Project = strings.TrimSpace(n.Project)
+	n.Assignee = AssigneeValue(ctx, n.Assignee)
 	if err := tx.ProjectWritable(ctx, n.Project); err != nil {
 		return 0, err
 	}

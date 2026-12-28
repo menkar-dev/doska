@@ -85,9 +85,14 @@ const dashLimit = 30
 // who "" — владелец; архивные проекты не показываются
 func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDTO, error) {
 	who = store.NormAssignee(store.WhoFor(ctx, who))
+	self := issue.Me(ctx)
+	// the login of an agent is not the name it works under
+	if p := PrincipalOf(ctx); p != nil && !p.Owner && p.UserID != 0 {
+		who = self.Author
+	}
 	switch strings.ToLower(who) {
 	case "", "mine":
-		who = store.Owner()
+		who = self.Author
 	case "agents", "none":
 		return nil, i18n.Invalid("err.dashboard.assignee", who)
 	}
@@ -98,7 +103,7 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 	d := &DashboardDTO{Who: who, Mine: []*issue.Task{}, WaitingOnMe: []WaitingTaskDTO{}, Blockers: []BlockerTaskDTO{}, Sprints: []*SprintDTO{},
 		Releases: []*VersionDTO{}, Names: map[string]string{}}
 	assignee := who
-	if who == store.Owner() {
+	if who == self.Author {
 		assignee = "mine"
 	}
 	open := []string{"backlog", "active", "waiting"}

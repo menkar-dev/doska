@@ -244,7 +244,7 @@ func (s *AuthService) UserForIdentity(ctx context.Context, provider, subject str
 }
 
 func (s *AuthService) PrincipalFor(ctx context.Context, u *UserDTO) (*Principal, error) {
-	return issue.PrincipalFor(ctx, s.perms, &issue.User{ID: u.ID, Username: u.Username, Kind: u.Kind, Role: u.Role, Disabled: u.Disabled})
+	return issue.PrincipalFor(ctx, s.perms, &issue.User{ID: u.ID, Username: u.Username, Author: u.Author, Kind: u.Kind, Role: u.Role, Disabled: u.Disabled})
 }
 
 // MCP: личность доходит до инструментов заголовком

@@ -89,6 +89,7 @@ type decision struct {
 	tagsChanged bool
 	parent      parentChange
 	comment     string
+	relink      bool
 	effects     []effect
 }
 
@@ -175,10 +176,17 @@ func (u *upd) fields(ctx context.Context) error {
 			next.Priority = v
 		}
 	}
-	if p.Assignee != nil && NormAssignee(*p.Assignee) != cur.Assignee {
-		v := NormAssignee(*p.Assignee)
-		u.change("Assignee", OptStr(cur.Assignee), OptStr(v))
-		next.Assignee = v
+	if p.Assignee != nil {
+		v := AssigneeValue(ctx, *p.Assignee)
+		if err := u.mayAssign(ctx, v); err != nil {
+			return err
+		}
+		if v != cur.Assignee {
+			u.change("Assignee", OptStr(cur.Assignee), OptStr(v))
+			next.Assignee = v
+		} else if err := u.relink(ctx, v); err != nil {
+			return err
+		}
 	}
 	if p.Refs != nil && *p.Refs != cur.Refs {
 		if err := CheckText(i18n.Key("err.w.refs"), *p.Refs); err != nil {
@@ -291,6 +299,47 @@ func (u *upd) fields(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// Without assign, take covers only a free issue for oneself and dropping one's own. Called inside the write
+// transaction, so of two takes at once one wins.
+func (u *upd) mayAssign(ctx context.Context, to string) error {
+	w, cur := WriterOf(ctx), u.d.cur
+	if w == nil || w.Can(PermAssign, cur.Project) {
+		return nil
+	}
+	if !w.Can(PermTake, cur.Project) {
+		return ForbiddenTaskPerm(PermTake, cur.ID, cur.Project)
+	}
+	switch {
+	case to == cur.Assignee:
+		return nil
+	case cur.Assignee == "" && to == w.Author:
+		return nil
+	case to == "" && w.UserID != 0:
+		linked, err := u.tx.AssigneeID(ctx, cur.ID)
+		if err != nil {
+			return err
+		}
+		if linked == w.UserID {
+			return nil
+		}
+	}
+	return ForbiddenTaskPerm(PermAssign, cur.ID, cur.Project)
+}
+
+// Naming the current assignee again links a name that was there before its user. Never under take: a new user
+// with an old name would claim the issues.
+func (u *upd) relink(ctx context.Context, name string) error {
+	if w := WriterOf(ctx); name == "" || w != nil && !w.Can(PermAssign, u.d.cur.Project) {
+		return nil
+	}
+	ok, err := u.tx.Linkable(ctx, u.d.cur.ID)
+	if ok {
+		u.d.relink = true
+		u.d.events = append(u.d.events, Ev("ev.assignee_linked", name))
+	}
+	return err
 }
 
 // Проект и статус решаются вместе: перенос в проект с другим процессом — это и смена статуса.
@@ -595,6 +644,11 @@ func (d *decision) write(ctx context.Context, tx Tx, id int64) error {
 	if len(d.events) > 0 {
 		if err := tx.Save(ctx, id, *d.next); err != nil {
 			return err
+		}
+		if d.relink {
+			if err := tx.LinkAssignee(ctx, id); err != nil {
+				return err
+			}
 		}
 		if d.typeChanged {
 			if err := CheckTypes(ctx, tx, id); err != nil {
