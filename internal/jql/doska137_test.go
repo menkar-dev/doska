@@ -29,7 +29,6 @@ func strict3(t *testing.T, s *store.Store, key string) (int64, *store.Sprint) {
 	return store.Mk(t, s, "из бэклога", func(n *store.NewTask) { n.Project = key }), sp
 }
 
-// Шаги применяются по порядку: переход state проверяется из To Do.
 func TestDoska137SprintCurrentStateFromBacklog(t *testing.T) {
 	for _, dry := range []bool{true, false} {
 		name := "apply"
@@ -58,7 +57,7 @@ func TestDoska137SprintCurrentStateFromBacklog(t *testing.T) {
 	}
 }
 
-// Шаг sprint не открывает запрещённый переход: Backlog → To Do → Done не разрешён.
+// Шаг sprint не открывает запрещённый переход.
 func TestDoska137SprintStepDoesNotBypassWorkflow(t *testing.T) {
 	s := store.NewTestStore(t)
 	id, _ := strict3(t, s, "strict3")
@@ -71,7 +70,6 @@ func TestDoska137SprintStepDoesNotBypassWorkflow(t *testing.T) {
 	}
 }
 
-// Задача уже в спринте: шага sprint нет, поведение прежнее.
 func TestDoska137AlreadyInSprintUnchanged(t *testing.T) {
 	s := store.NewTestStore(t)
 	id, _ := strict3(t, s, "strict3")
@@ -91,7 +89,7 @@ func TestDoska137AlreadyInSprintUnchanged(t *testing.T) {
 	}
 }
 
-// Процесс, где прямой Backlog → In Progress разрешён, а To Do → In Progress нет: команда проходит, как до DOSKA-137.
+// Прямой Backlog → In Progress разрешён, а To Do → In Progress нет.
 func TestDoska137DirectTransitionStillAllowed(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

@@ -81,8 +81,7 @@ func sameSet(a, b []int64) bool {
 	return true
 }
 
-// ORDER BY project с направлением: выражение порядка содержит и запятую, и пробел (раньше
-// ORDER BY project DESC рвалось по «, » и падало синтаксической ошибкой).
+// выражение порядка содержит и запятую, и пробел
 func TestJQLOrderByProject(t *testing.T) {
 	s, id := jqlStore(t)
 	for _, c := range []struct {
@@ -120,7 +119,7 @@ func TestJQLSemantics(t *testing.T) {
 		want []string
 	}{
 		{"project = infra", []string{"bug", "story", "done"}},
-		{"project = WEB", []string{"web"}}, // префикс
+		{"project = WEB", []string{"web"}},
 		{`project = "Веб-сайт"`, []string{"web"}},
 		{"type = bug", []string{"bug"}},
 		{"type IN (bug, story)", []string{"bug", "story"}},
@@ -176,14 +175,12 @@ func TestJQLSemantics(t *testing.T) {
 			t.Errorf("%s: %v, ждали %v", c.jql, got, want)
 		}
 	}
-	// Порядок.
 	if got := searchIDs(t, s, "project = infra ORDER BY priority DESC"); len(got) != 3 || got[0] != id["done"] || got[2] != id["bug"] {
 		t.Errorf("ORDER BY priority DESC: %v", got)
 	}
 	if got := searchIDs(t, s, "ORDER BY estimate DESC, key"); got[0] != id["story"] || got[1] != id["bug"] {
 		t.Errorf("ORDER BY estimate DESC: %v", got)
 	}
-	// Архивный проект: прячется, пока его не назвали.
 	store.Must(t, store.ErrOnly(s.ArchiveProject(context.Background(), "web", true, "test")))
 	if got := searchIDs(t, s, "priority = P1"); len(got) != 0 {
 		t.Errorf("архивный без project: %v", got)
@@ -245,7 +242,7 @@ func TestSavedFilters(t *testing.T) {
 	if err != nil || res.Count != 1 || res.Tasks[0].ID != id["bug"] || res.Filter.ID != f.ID {
 		t.Fatalf("поиск по фильтру: %v %+v", err, res)
 	}
-	// Правка: по токену только свой; владельца — никогда; владелец — любой.
+	// по токену только свой; владельца — никогда
 	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-b"}, false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("чужой фильтр по токену: %v", err)
 	}

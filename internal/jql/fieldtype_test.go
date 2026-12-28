@@ -2,8 +2,7 @@ package jql
 
 import "testing"
 
-// Вид поля в реестре — из списка и согласован с классом, по которому JQL решает, что разрешено;
-// у полей без условия JQL класса нет — там проверяется только вид.
+// У полей без условия JQL класса нет — там проверяется только вид.
 func TestFieldTypeMatchesClass(t *testing.T) {
 	allowed := map[fieldClass][]FieldType{
 		fcEnum:        {FieldEnum, FieldUser, FieldKey},

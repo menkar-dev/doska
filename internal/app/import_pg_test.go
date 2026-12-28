@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Метку переноса ставит только настоящий перенос: пробный прогон и сверка файл SQLite рабочим оставляют.
+// пробный прогон и сверка файл SQLite рабочим оставляют
 func TestImportMarksSQLiteAsMoved(t *testing.T) {
 	ctx := context.Background()
 	raw := store.PgAdminURL(t)

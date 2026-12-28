@@ -9,23 +9,19 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Сортировка списка задач по заголовку столбца: ORDER BY запроса
-// переписывается на сервере по позициям лексера JQL, а не регулярным
-// выражением — «order by» внутри строки в кавычках за сортировку не сойдёт.
+// ORDER BY переписывается по позициям лексера, а не регуляркой: «order by» в кавычках не сортировка.
 
-// ListCol — столбец таблицы списка: что показывать и по какому ключу JQL его сортировать.
 type ListCol struct {
 	Key   string
 	Label string
-	Order string // ключ ORDER BY; пусто — столбец не сортируется
-	Desc  bool   // первый щелчок сортирует по убыванию (даты — свежие сверху)
+	Order string // пусто — не сортируется
+	Desc  bool   // первый щелчок по убыванию
 	Num   bool
 	Hide  bool // на узком экране прячется
 	Fixed bool // не отключается в «Columns»
 }
 
-// jqlOrderSplit делит запрос на условие и хвост ORDER BY по позиции токена order.
-// ok=false — запрос не разобрался или сортировки в нём нет (тогда head — весь запрос).
+// ok=false — не разобрался или сортировки нет (тогда head — весь запрос).
 func jqlOrderSplit(src string) (head, field string, desc, ok bool) {
 	src = strings.TrimSpace(src)
 	toks, err := LexJQL(src)
@@ -49,13 +45,12 @@ func jqlOrderSplit(src string) (head, field string, desc, ok bool) {
 
 type ListHead struct {
 	ListCol
-	URL    string // пусто — столбец не сортируется или запрос не разобрался
+	URL    string // пусто — не сортируется или запрос не разобрался
 	Sorted bool
 	Desc   bool
 }
 
-// ListHeads строит заголовки: щелчок по несортированному — по возрастанию
-// (даты — по убыванию), по уже сортированному — в обратную сторону.
+// даты — сначала по убыванию
 func ListHeads(src string, archived bool) []ListHead {
 	head, cur, curDesc, hasOrder := jqlOrderSplit(src)
 	_, err := LexJQL(strings.TrimSpace(src))
@@ -84,7 +79,6 @@ func ListHeads(src string, archived bool) []ListHead {
 	return out
 }
 
-// Ago — «4 min ago», «yesterday», «Dec 2»: когда задача менялась, для столбца Updated.
 func Ago(stamp string) string {
 	t, err := time.Parse(store.TimeLayout, stamp)
 	if err != nil {

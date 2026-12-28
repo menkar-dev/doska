@@ -13,9 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Короткий ответ на запись: ключ, статус, updated_at и что реально изменилось.
-// changed — применённые поля, ignored — переданные, но не изменившие задачу (уже были такими
-// или сервер их отбросил): перечитывать карточку, чтобы это узнать, не нужно.
+// ignored — переданные, но не изменившие задачу: перечитывать карточку не нужно.
 
 type shortOut struct {
 	ID        *int64   `json:"id,omitempty"` // только create
@@ -28,7 +26,7 @@ type shortOut struct {
 	Warnings  []string `json:"warnings,omitempty"`
 }
 
-// writeMeta — поля запроса, не описывающие правку задачи.
+// не описывают правку задачи
 var writeMeta = map[string]bool{
 	"id": true, "ids": true, "author": true, "verbose": true, "dry_run": true, "ack_warnings": true,
 	"create_labels": true, "if_updated_at": true, "reason": true,
@@ -52,8 +50,7 @@ func fieldsJSON(t *store.Task) string {
 	return string(b)
 }
 
-// writeCmp — как достать из задачи значение поля запроса; поля без сравнения (comment, blocked_by)
-// считаются применёнными: если бы запись не удалась, пришла бы ошибка.
+// Поля без сравнения (comment, blocked_by) считаются применёнными: иначе была бы ошибка.
 var writeCmp = map[string]func(*store.Task) any{
 	"type": func(t *store.Task) any { return t.Type }, "title": func(t *store.Task) any { return t.Title },
 	"description": func(t *store.Task) any { return t.Description }, "status": func(t *store.Task) any { return t.Status },
@@ -77,11 +74,10 @@ func init() {
 	}
 }
 
-// implicitKeys — поля, которые могут измениться как следствие другой правки (спринт двигает статус).
+// меняются и как следствие другой правки (спринт двигает статус)
 var implicitKeys = []string{"status", "sprint", "project", "assignee", "parent", "estimate", "tags"}
 
-// RequestedKeys — какие поля запроса заданы: ключи JSON без null и false; при zeroAbsent ещё
-// без пустых строк, нулей и пустых списков (формы без omitempty).
+// без null и false; zeroAbsent — ещё без пустых строк, нулей и списков (формы без omitempty)
 func RequestedKeys(v any, zeroAbsent bool) []string {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -154,8 +150,7 @@ func shortOf(before, after *store.Task, req []string) shortOut {
 	return o
 }
 
-// ShortNew — create: «до» — пустая задача (приоритет -1, чтобы P0 тоже считался заданным).
-// after == nil — задача создана, но перечитать её не удалось: отвечаем тем, что знаем.
+// приоритет «до» -1, чтобы P0 считался заданным; after == nil — создана, но не перечиталась
 func ShortNew(id int64, after *store.Task, req []string) shortOut {
 	if after == nil {
 		return shortOut{ID: &id, Key: "#" + strconv.FormatInt(id, 10), Changed: req, Ignored: []string{}}
@@ -165,7 +160,7 @@ func ShortNew(id int64, after *store.Task, req []string) shortOut {
 	return o
 }
 
-// ShortUpdate — update: after == nil значит, что запись прошла, а перечитать не вышло.
+// after == nil — запись прошла, а перечитать не вышло
 func ShortUpdate(before, after *store.Task, req []string) shortOut {
 	if after == nil {
 		return shortOut{Key: before.Handle(), Changed: req, Ignored: []string{}}
@@ -173,7 +168,7 @@ func ShortUpdate(before, after *store.Task, req []string) shortOut {
 	return shortOf(before, after, req)
 }
 
-// PatchKeys — заданные поля REST-правки; Parent разбирается отдельно (json:"-").
+// Parent разбирается отдельно (json:"-")
 func PatchKeys(p service.TaskPatchDTO) []string {
 	keys := RequestedKeys(p, false)
 	if p.Parent != nil && !HasKey(keys, "parent") {
@@ -182,9 +177,7 @@ func PatchKeys(p service.TaskPatchDTO) []string {
 	return keys
 }
 
-// ShortTouch — запись без полей задачи (комментарий, связь): changed говорит, что записано,
-// applied=false — ничего нового (связь уже стояла). Запись уже сделана, поэтому ошибка чтения
-// не ошибка запроса: отвечаем без статуса и updated_at.
+// applied=false — ничего нового. Ошибка чтения не ошибка запроса: запись уже сделана.
 func ShortTouch(ctx context.Context, s *store.Store, id int64, what string, applied bool) shortOut {
 	o := shortOut{Key: "#" + strconv.FormatInt(id, 10), Changed: []string{}, Ignored: []string{}}
 	if t, err := s.Get(ctx, id); err == nil {
@@ -198,7 +191,6 @@ func ShortTouch(ctx context.Context, s *store.Store, id int64, what string, appl
 	return o
 }
 
-// ShortBulk — ответ пакетной правки: по записи на задачу, сводки спринтов и предупреждения как в полном.
 func ShortBulk(ctx context.Context, s *store.Store, bi service.TaskBulkDTO, run func() (*store.BulkResult, error)) (map[string]any, error) {
 	was, err := s.List(ctx, store.Filter{IDs: bi.IDs})
 	if err != nil {

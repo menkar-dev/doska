@@ -10,13 +10,12 @@ type TaskRefs interface {
 	ResolveAny(ctx context.Context, v any) (int64, error)
 }
 
-// Suggester — подсказки JQL, подсказки и разбор команд. Справочники читает через порты, без SQL и без хранилища.
+// Без SQL и без хранилища: всё через порты.
 type Suggester struct {
 	repo  issue.SuggestRepo
 	tasks TaskRefs
 }
 
-// NewSuggester собирает Suggester из портов; зовёт его точка сборки сервисов.
 func NewSuggester(repo issue.SuggestRepo, tasks TaskRefs) *Suggester {
 	return &Suggester{repo: repo, tasks: tasks}
 }

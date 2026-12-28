@@ -6,20 +6,19 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Чтение журнала карточки: один путь и для REST-ресурсов comments/events,
-// и для журнала внутри ReadDetail (MCP get_task).
+// один путь для REST comments/events и MCP get_task
 
-// EntryFilter — отбор записей журнала. Порядок — хронологический, как в Log.
+// порядок — хронологический, как в Log
 type EntryFilter struct {
 	Kinds       map[string]bool // пусто — любые
-	Author      string          // пусто — любой; без учёта регистра
+	Author      string          // без учёта регистра
 	Role        string          // AuthorHasRole; пусто — любой
 	RoleOf      map[string]string
-	SkipDeleted bool // без удалённых комментариев
-	Limit       int  // <0 — без предела; иначе последние Limit
+	SkipDeleted bool
+	Limit       int // <0 — без предела; иначе последние Limit
 }
 
-// SelectEntries возвращает индексы подходящих записей по возрастанию.
+// по возрастанию
 func SelectEntries(log []service.EntryDTO, f EntryFilter) []int {
 	var idx []int
 	for i, e := range log {
@@ -43,7 +42,7 @@ func SelectEntries(log []service.EntryDTO, f EntryFilter) []int {
 	return idx
 }
 
-// EntryMap — запись журнала для ответа; текст комментария режется до max (0 — не режется).
+// max 0 — не режется
 func EntryMap(e service.EntryDTO, max int) (map[string]any, error) {
 	em, err := ToMap(e)
 	if err != nil {
@@ -57,15 +56,14 @@ func EntryMap(e service.EntryDTO, max int) (map[string]any, error) {
 	return em, nil
 }
 
-// JournalPage — страница журнала в порядке выдачи; курсор и конверт ответа собирает web.
 type JournalPage struct {
 	Items   []map[string]any
 	HasMore bool
-	Total   int   // сколько записей подходит фильтру
-	LastID  int64 // id последней записи страницы — основа курсора
+	Total   int   // подходящих фильтру
+	LastID  int64 // основа курсора
 }
 
-// JournalReq — параметры страницы: порядок, id записи, после которой продолжать (HasAfter), limit, max_text.
+// HasAfter — продолжать после After
 type JournalReq struct {
 	Desc     bool
 	After    int64
@@ -74,8 +72,7 @@ type JournalReq struct {
 	MaxText  int
 }
 
-// ReadJournal собирает страницу журнала одного вида (comment или event).
-// Продолжение по id последней выданной записи: дописанное между страницами не даёт ни пропусков, ни дублей.
+// Продолжение по id последней записи: дописанное между страницами не даёт ни пропусков, ни дублей.
 func ReadJournal(log []service.EntryDTO, kind string, f EntryFilter, r JournalReq) (*JournalPage, error) {
 	f.Kinds, f.Limit = map[string]bool{kind: true}, -1
 	all := SelectEntries(log, f)

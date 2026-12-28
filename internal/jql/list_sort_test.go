@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// заголовок столбца переписывает ORDER BY по позициям лексера.
 func TestJQLOrderSplit(t *testing.T) {
 	cases := []struct {
 		in, head, field string
@@ -20,11 +19,10 @@ func TestJQLOrderSplit(t *testing.T) {
 		{"status != done ORDER BY priority, updated DESC", "status != done", "priority", false, true},
 		{"ORDER BY summary", "", "title", false, true},
 		{"project = doska", "project = doska", "", false, false},
-		// «order by» в кавычках — не сортировка
 		{`text ~ "order by priority"`, `text ~ "order by priority"`, "", false, false},
-		// запрос не разобрался (кавычка не закрыта) — ничего не трогаем
+		// запрос не разобрался — не трогаем
 		{`text ~ "order by`, `text ~ "order by`, "", false, false},
-		// юникод до ORDER BY: позиция считается в символах
+		// позиция в символах
 		{"text ~ \"миграция\" ORDER BY key DESC", "text ~ \"миграция\"", "key", true, true},
 		{"id = 3 ORDER BY id", "id = 3", "key", false, true}, // id — псевдоним key
 	}
@@ -60,19 +58,15 @@ func TestListHeads(t *testing.T) {
 	if !pr.Sorted || pr.Desc {
 		t.Errorf("priority: %+v, ждали сортировку по возрастанию", pr)
 	}
-	// Повторный щелчок по сортированному — в обратную сторону.
 	if q := sortQuery(t, pr); q != "project = doska ORDER BY priority DESC" {
 		t.Errorf("priority ещё раз: %q", q)
 	}
-	// Несортированный столбец — по возрастанию, ORDER BY заменён, условие цело.
 	if q := sortQuery(t, headByKey(hs, "assignee")); q != "project = doska ORDER BY assignee" {
 		t.Errorf("assignee: %q", q)
 	}
-	// Даты — сначала свежие.
 	if q := sortQuery(t, headByKey(hs, "updated")); q != "project = doska ORDER BY updated DESC" {
 		t.Errorf("updated: %q", q)
 	}
-	// Из убывающей — в возрастающую.
 	hs = ListHeads("a = b ORDER BY updated DESC", true)
 	up := headByKey(hs, "updated")
 	if !up.Sorted || !up.Desc || !strings.HasSuffix(sortQuery(t, up), "ORDER BY updated") {
@@ -81,19 +75,16 @@ func TestListHeads(t *testing.T) {
 	if !strings.Contains(up.URL, "archived_projects=1") {
 		t.Errorf("архивные проекты потеряны: %q", up.URL)
 	}
-	// Запрос без ORDER BY: ни один столбец не отмечен.
 	for _, h := range ListHeads("project = doska", false) {
 		if h.Sorted {
 			t.Errorf("%s отмечен без ORDER BY", h.Key)
 		}
 	}
-	// Неразобранный запрос — заголовки без ссылок.
 	for _, h := range ListHeads(`text ~ "oops`, false) {
 		if h.URL != "" {
 			t.Errorf("%s: ссылка у неразобранного запроса: %q", h.Key, h.URL)
 		}
 	}
-	// Каждая ссылка — запрос, который компилируется и выполняется.
 	st := store.NewTestStore(t)
 	for _, h := range ListHeads("project = infra AND status != done ORDER BY rank", false) {
 		if h.URL == "" {

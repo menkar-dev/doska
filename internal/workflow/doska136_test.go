@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Сообщение об отказе в переходе: сначала процесс, затем «из» и «в».
+// сначала процесс, затем «из» и «в»
 func TestTransitionErrMessageOrder(t *testing.T) {
 	w := &Workflow{Name: "Строгий3", Statuses: []WStatus{
 		{Key: "backlog", Label: "Backlog"}, {Key: "in_progress", Label: "In Progress"},
