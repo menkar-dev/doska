@@ -193,6 +193,11 @@ func DefaultRoles(svc *service.Service) (string, workflow.StatusRoles) {
 // McpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов
 // из ролей процесса по умолчанию.
 func McpInstructions(wfName string, roles workflow.StatusRoles) string {
+	return fillInstructions(mcpInstructionsTpl, wfName, roles)
+}
+
+// fillInstructions fills the enum and status placeholders of an instructions template.
+func fillInstructions(tpl, wfName string, roles workflow.StatusRoles) string {
 	var waiting []string
 	for _, role := range []string{workflow.RoleWaitsOwner, workflow.RoleWaitsDevice} {
 		if k := roles.First(role); k != "" {
@@ -210,7 +215,7 @@ func McpInstructions(wfName string, roles workflow.StatusRoles) string {
 		started = append(started, k)
 	}
 	return strings.NewReplacer("{started}", clause(started...), "{waiting}", clause(waiting...)).
-		Replace(mcpEnums().Replace(mcpInstructionsTpl))
+		Replace(mcpEnums().Replace(tpl))
 }
 
 // authorFilters — инструменты, у которых author не подпись, а фильтр чтения: личный токен его не трогает.
