@@ -1,10 +1,10 @@
-# Доска задач владельца и агентов. Доступ — токен TASKBOARD_TOKEN из .env рядом
+# Доска задач для людей и агентов. Доступ — токен TASKBOARD_TOKEN из .env рядом
 # (в git не попадает); без него compose не стартует. Порт пока опубликован
-# только на 127.0.0.1; для LAN/Nebula поменяйте публикацию и ALLOWED_HOSTS.
+# только на 127.0.0.1; для локальной сети поменяйте публикацию и ALLOWED_HOSTS.
 #
-# Postgres (DOSKA-128) — профиль `pg`: сервисы postgres и pgbackup поднимаются только при
+# Postgres — профиль `pg`: сервисы postgres и pgbackup поднимаются только при
 # COMPOSE_PROFILES=pg (его ставит scripts/deploy.sh, когда в .env задан DATABASE_URL; можно
-# прописать и в .env). Пока DATABASE_URL в .env нет, доска работает на SQLite, как раньше, а
+# прописать и в .env). Пока DATABASE_URL в .env нет, доска работает на SQLite, а
 # Postgres не стартует и ключей Postgres не требует. Все пароли и URL — только в .env, здесь
 # ни одного значения (см. .env.example и docs/setup.ru.md).
 # Имя проекта закреплено: тома pgdata/pgbackups не зависят от каталога, в который склонирован репозиторий.
@@ -12,7 +12,7 @@ name: doska
 services:
   doska:
     build: .
-    # DOSKA_IMAGE=grinevr/doska:latest — запуск из опубликованного образа без исходников (docs/setup.ru.md).
+    # DOSKA_IMAGE=grinevr/doska:latest — запуск из опубликованного образа (без исходников — deploy/compose.yaml).
     image: ${DOSKA_IMAGE:-doska:local}
     container_name: doska
     restart: unless-stopped
@@ -71,7 +71,7 @@ services:
       # Пустой пароль образ отвергает сам; значения — только из .env.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       TASKBOARD_APP_PASSWORD: ${TASKBOARD_APP_PASSWORD:-}
-      # UTF-8 и ICU: lower()/upper()/ILIKE работают с кириллицей (DOSKA-126). Действует только на
+      # UTF-8 и ICU: lower()/upper()/ILIKE работают с кириллицей. Действует только на
       # пустом томе (initdb); тот же набор — в scripts/pg-test.sh, проверка — pglocale_test.go.
       POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=und
       TZ: Asia/Almaty
@@ -89,8 +89,7 @@ services:
       - no-new-privileges:true
 
   # Копии базы: pg_dump -Fc раз в сутки в том pgbackups, хранится BACKUP_KEEP (14) последних.
-  # Сайдкар в compose, а не планировщик хоста: на Docker Desktop под Windows он живёт и
-  # перезапускается вместе со стеком, и не зависит ни от Task Scheduler, ни от cron в WSL.
+  # Сайдкар в compose, а не планировщик хоста: он перезапускается вместе со стеком.
   # `pgbackup once <префикс>` — разовая копия (так её берёт deploy.sh перед миграцией).
   pgbackup:
     profiles: [pg]
