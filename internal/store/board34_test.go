@@ -30,7 +30,6 @@ func TestQueueFlagOnlyForActive(t *testing.T) {
 	if st := wf.Status("ready"); st == nil || !st.Queue || st.Category != "active" {
 		t.Fatalf("ready: %+v", st)
 	}
-	// Копия процесса несёт флаг.
 	cp, err := s.CreateWorkflow(ctx, WorkflowInput{Name: "Копия", CopyFrom: wf.ID, Author: "test"})
 	if err != nil || cp.Status("ready") == nil || !cp.Status("ready").Queue {
 		t.Fatalf("копия: %v %+v", err, cp)
@@ -43,7 +42,6 @@ func TestMigration23FlagsReadyAsQueue(t *testing.T) {
 	path := filepath.Join(dir, "v22.db")
 	db := MigrateTo(t, path, 22)
 	today := time.Now().Format(DateLayout)
-	// Как на живой доске: ready перенесён в active, в нём задачи.
 	MustExec(t, db, `UPDATE workflow_statuses SET pos = pos + 1 WHERE workflow_id = 1 AND pos >= 1`)
 	MustExec(t, db, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, pos) VALUES (1, 'ready', 'Готова к работе', '', 'active', 1)`)
 	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 4)`)

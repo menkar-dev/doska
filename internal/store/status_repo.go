@@ -9,12 +9,10 @@ import (
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
-// statusRepo — issue.Statuses над базой, без кэша.
 type statusRepo struct{ q Querier }
 
 var _ issue.Statuses = statusRepo{}
 
-// Statuses — слой статусов для сервисов.
 func (s *Store) Statuses() issue.Statuses { return statusRepo{q: s.DB} }
 
 const statusSelect = `SELECT ws.id, ws.workflow_id, ws.key, ws.label, ws.color, ws.category, ws.wip, ws.pos, ws.waits_owner, ws.queue
@@ -74,25 +72,23 @@ func (r statusRepo) OfWorkflow(ctx context.Context, workflowID int64) ([]issue.S
 }
 
 func (r statusRepo) OfLiveProjects(ctx context.Context) ([]issue.Status, error) {
-	// участнику — только процессы видимых проектов: статус чужого процесса выдал бы проект
+	// статус чужого процесса выдал бы проект
 	q := sqlq.Cat(sqlq.Const(statusSelect+` WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE archived_at IS NULL`),
 		visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`key`), sqlq.Cat()), sqlq.Const(`) ORDER BY ws.workflow_id, ws.pos`))
 	return statusRows(r.q.QueryContext(ctx, q.SQL(), q.Args()...))
 }
 
-// visibleAll — статусы процессов, которые читающий видит: процессов видимых проектов и ничьих.
 func (r statusRepo) visibleAll(ctx context.Context) ([]issue.Status, error) {
 	q := sqlq.Cat(sqlq.Const(statusSelect), visStatus(ctx, sqlq.Const(` WHERE `)), sqlq.Const(` ORDER BY ws.workflow_id, ws.pos`))
 	return statusRows(r.q.QueryContext(ctx, q.SQL(), q.Args()...))
 }
 
-// visibleByID — статус из visibleAll по номеру; чужой не отличается от несуществующего.
+// Чужой не отличается от несуществующего.
 func (r statusRepo) visibleByID(ctx context.Context, id int64) (issue.Status, bool, error) {
 	q := sqlq.Cat(sqlq.Const(statusSelect+` WHERE ws.id = `), sqlq.Arg(id), visStatus(ctx, sqlq.Const(` AND `)))
 	return r.one(r.q.QueryRowContext(ctx, q.SQL(), q.Args()...))
 }
 
-// sight — функция для NarrowJQLStatuses: две выборки на весь список фильтров.
 func (r statusRepo) sight(ctx context.Context) (func(id int64) (int64, bool), error) {
 	all, err := r.All(ctx)
 	if err != nil {
@@ -117,7 +113,7 @@ func (r statusRepo) sight(ctx context.Context) (func(id int64) (int64, bool), er
 	}, nil
 }
 
-// visStatus — условие «статус ws виден читающему» после lead; пусто, если ограничений нет.
+// Пусто, если ограничений нет.
 func visStatus(ctx context.Context, lead sqlq.Frag) sqlq.Frag {
 	return visPart(ctx, sqlq.Cat(lead, sqlq.Const(`(ws.workflow_id IN (SELECT workflow_id FROM projects WHERE `)), sqlq.Const(`key`),
 		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = ws.workflow_id))`))

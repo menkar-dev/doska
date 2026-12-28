@@ -53,7 +53,6 @@ func TestLiteValue(t *testing.T) {
 	}
 }
 
-// Сверка сравнивает значения, а не запись: jsonb переставляет ключи и переписывает числа.
 func TestNormalizeIgnoresNotation(t *testing.T) {
 	same := [][3]string{
 		{"jsonb", `{"b": 1.0, "a": [1e2, "x", {"k": null}]}`, `{"a": [100, "x", {"k": null}], "b": 1}`},
@@ -109,8 +108,6 @@ func TestParentsFirst(t *testing.T) {
 	}
 }
 
-// Строки с одним содержимым в разном порядке дают одну сумму; правка значения, подмена NULL
-// пустой строкой и сдвиг значения между колонками — разные.
 func TestRowDigestAndTableSum(t *testing.T) {
 	tb := &xferTable{name: "t", cols: []xferCol{{"id", "bigint"}, {"a", "text"}, {"b", "text"}}, pk: []int{0}}
 	p := func(s string) *string { return &s }

@@ -30,9 +30,7 @@ func TestCreateOnlyInBacklogStatus(t *testing.T) {
 	}
 }
 
-// Перенос между проектами не обходит процесс: явный статус — только тот, что
-// выбран по категории, или один разрешённый шаг от него, и шаг категории
-// должен разрешать и процесс, из которого задача уходит.
+// Явный статус — только выбранный по категории или один разрешённый шаг от него, причём шаг категории должен разрешать и процесс-источник.
 func TestProjectHopBypassClosed(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -40,31 +38,25 @@ func TestProjectHopBypassClosed(t *testing.T) {
 	SetStatus(t, s, id, "doing")
 	infra, strict := "infra", "strict"
 	done := "done"
-	// doing → (Стандартный) done: в «Строгом» из «Делаем» в done нельзя.
 	if _, err := s.Update(ctx, id, Patch{Project: &infra, Status: &done, Author: "test"}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("прыжок с явным done: %v", err)
 	}
 	if tk, _ := s.Get(ctx, id); tk.Project != "strict" || tk.Status != "doing" {
 		t.Fatalf("отказ, а задача изменилась: %+v", tk)
 	}
-	// Без статуса — по категории; в «Standard» первый активный статус — очередь ready.
 	if tk, err := s.Update(ctx, id, Patch{Project: &infra, Author: "test"}); err != nil || tk.Status != "ready" {
 		t.Fatalf("перенос по категории: %v %+v", err, tk)
 	}
-	// Обратно с явным shipped: из «Делаем» (по категории) в shipped нельзя.
 	shipped := "shipped"
 	if _, err := s.Update(ctx, id, Patch{Project: &strict, Status: &shipped, Author: "test"}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("возврат с явным shipped: %v", err)
 	}
-	// Явный статус, до которого один разрешённый шаг, — можно: doing → review.
 	review := "review"
 	if tk, err := s.Update(ctx, id, Patch{Project: &strict, Status: &review, Author: "test"}); err != nil || tk.Status != "review" {
 		t.Fatalf("возврат с review: %v %+v", err, tk)
 	}
 }
 
-// Тот же ключ статуса в другом процессе, но другая категория: done_at,
-// событие и блокеры — по категории.
 func TestSameKeyDifferentCategoryMove(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -99,8 +91,6 @@ func TestSameKeyDifferentCategoryMove(t *testing.T) {
 	}
 }
 
-// Смена категории у оставшегося статуса — тоже миграция: снимок и событие на
-// каждой карточке.
 func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -110,7 +100,7 @@ func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 	snaps := 0
 	s.Snapshot = func(context.Context) error { snaps++; return nil }
 	in := StrictFlow()
-	in.Statuses[2].Category = "done" // review становится закрытым
+	in.Statuses[2].Category = "done"
 	in.DryRun = true
 	plan, err := s.SaveWorkflow(ctx, wf.ID, in)
 	if err != nil || len(plan.Moves) != 1 || plan.Moves[0].From != "review" || plan.Moves[0].To != "review" || plan.Moves[0].Count != 1 {
@@ -126,21 +116,20 @@ func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 	}
 }
 
-// Карточку перевели между предпросмотром и применением: применение заново
-// считает план внутри транзакции и без соответствия ничего не делает.
+// Применение заново считает план внутри транзакции и без соответствия ничего не делает.
 func TestCardEditedBetweenDryRunAndApply(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
 	a := Mk(t, s, "a", InStrict)
 	in := StrictFlow()
-	in.Statuses = append(in.Statuses[:2:2], in.Statuses[3:]...) // убрать review
+	in.Statuses = append(in.Statuses[:2:2], in.Statuses[3:]...)
 	in.Transitions = nil
 	in.DryRun = true
 	if plan, err := s.SaveWorkflow(ctx, wf.ID, in); err != nil || len(plan.Moves) != 0 {
 		t.Fatalf("предпросмотр: в review пусто: %v %+v", err, plan)
 	}
 	SetStatus(t, s, a, "doing")
-	SetStatus(t, s, a, "review") // агент успел перевести
+	SetStatus(t, s, a, "review")
 	in.DryRun = false
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, i18n.ErrConflict) {
 		t.Fatalf("применение без соответствия для новой карточки: %v", err)
@@ -164,7 +153,6 @@ func TestLabelAndWorkflowOpsSkipArchived(t *testing.T) {
 	}
 	before, _ := s.Detail(ctx, arch)
 
-	// Слияние: архивная задача не тронута, метка x остаётся ради неё.
 	res, err := s.MergeLabel(ctx, "x", "y", "test")
 	if err != nil || res.Skipped != 1 {
 		t.Fatalf("слияние: %v %+v", err, res)
@@ -175,11 +163,9 @@ func TestLabelAndWorkflowOpsSkipArchived(t *testing.T) {
 	if tk, _ := s.Get(ctx, arch); strings.Join(tk.Tags, ",") != "x" {
 		t.Fatalf("архивная после слияния: %v", tk.Tags)
 	}
-	// Удаление x: снимать не с кого, кроме архивной — отказ с объяснением.
 	if _, err := s.DeleteLabel(ctx, "x", 0, "test"); err == nil || !strings.Contains(err.Error(), "archived") {
 		t.Fatalf("удаление метки архивной задачи: %v", err)
 	}
-	// Смена категории статуса doing: архивную карточку не трогаем, считаем.
 	in := StrictFlow()
 	in.Statuses[1].Category = "waiting"
 	plan, err := s.SaveWorkflow(ctx, wf.ID, in)
@@ -190,7 +176,6 @@ func TestLabelAndWorkflowOpsSkipArchived(t *testing.T) {
 	if len(after.Log) != len(before.Log) || after.UpdatedAt != before.UpdatedAt {
 		t.Fatal("операции над метками и процессом тронули архивную задачу")
 	}
-	// Закрытие блокера не пишет событий архивной задаче.
 	b := Mk(t, s, "блокер", func(n *NewTask) { n.Project = "infra" })
 	if _, err := s.UnarchiveProject(ctx, "strict", "test"); err != nil {
 		t.Fatal(err)

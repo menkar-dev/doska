@@ -13,11 +13,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// workflowRepo — чтения процессов: запросы и сборка модели из строк, правил нет. Записей у него нет по типу:
-// пишет только workflowTx.
 type workflowRepo struct{ q Querier }
 
-// workflowTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type workflowTx struct {
 	workflowRepo
 	tx    *sql.Tx
@@ -66,7 +63,7 @@ func (r workflowRepo) statuses(ctx context.Context, w *workflow.Workflow) error 
 	return nil
 }
 
-// transitions — в порядке статусов процесса: по исходному, затем по целевому; порядок даёт слой статусов.
+// Порядок статусов даёт слой статусов.
 func (r workflowRepo) transitions(ctx context.Context, w *workflow.Workflow) error {
 	rows, err := r.q.QueryContext(ctx, `SELECT from_key, to_key FROM workflow_transitions WHERE workflow_id = ?`, w.ID)
 	if err != nil {
@@ -199,7 +196,7 @@ func (r workflowTx) InsertWorkflow(ctx context.Context, name string) (int64, err
 	return InsertID(ctx, r.tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, name, r.stamp(), r.stamp())
 }
 
-// WriteStatuses переписывает статусы и переходы процесса. Удалённые статусы к этому моменту уже без карточек.
+// Удалённые статусы к этому моменту уже без карточек.
 func (r workflowTx) WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
 		return err
@@ -229,8 +226,7 @@ func (r workflowTx) WriteStatuses(ctx context.Context, wid int64, ss []workflow.
 }
 
 func (r workflowTx) UpsertStatuses(ctx context.Context, wid int64, ss []workflow.WStatus) error {
-	// pos временно уводится за пределы, чтобы новые статусы встали рядом со
-	// старыми без конфликтов; окончательный порядок пишет WriteStatuses.
+	// pos временно уводится за пределы, чтобы новые статусы не конфликтовали со старыми.
 	for i, st := range ss {
 		if _, err := r.tx.ExecContext(ctx, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
@@ -275,7 +271,7 @@ func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {
 		sqlq.Const(` AND key NOT IN (`), sqlq.In(keys), sqlq.Const(`)`))
 }
 
-// workflowIDs — номера всех процессов; ошибка чтения или строки даёт пустой или неполный список.
+// Ошибка чтения даёт пустой или неполный список.
 func workflowIDs(ctx context.Context, q Querier) []int64 {
 	var ids []int64
 	if rows, err := q.QueryContext(ctx, `SELECT id FROM workflows`); err == nil {
@@ -290,7 +286,7 @@ func workflowIDs(ctx context.Context, q Querier) []int64 {
 	return ids
 }
 
-// StatusKeysByName — ключи статусов видимых процессов, названных ключом или подписью (без учёта регистра), без повторов.
+// Без учёта регистра, только видимые процессы.
 func StatusKeysByName(ctx context.Context, q Querier, name string) []string {
 	all, _ := statusRepo{q: q}.visibleAll(ctx)
 	seen := map[string]bool{}
@@ -304,8 +300,7 @@ func StatusKeysByName(ctx context.Context, q Querier, name string) []string {
 	return keys
 }
 
-// StatusesByName — статусы видимых процессов, которые называет имя; как StatusKeysByName, но номерами: ключ имени —
-// это и каждый статус с этим ключом в других видимых процессах.
+// Ключ имени — это и каждый статус с этим ключом в других видимых процессах.
 func StatusesByName(ctx context.Context, q Querier, name string) []issue.Status {
 	all, _ := statusRepo{q: q}.visibleAll(ctx)
 	keys := map[string]bool{}
@@ -324,13 +319,11 @@ func StatusesByName(ctx context.Context, q Querier, name string) []issue.Status 
 	return out
 }
 
-// StatusByID — видимый статус по номеру для чтений, у которых нет слоя statuses под рукой.
 func StatusByID(ctx context.Context, q Querier, id int64) (issue.Status, bool) {
 	s, found, err := statusRepo{q: q}.visibleByID(ctx, id)
 	return s, found && err == nil
 }
 
-// StatusKeysHint — ключи статусов видимых процессов через запятую для подсказки отказа JQL.
 func StatusKeysHint(ctx context.Context, q Querier) string {
 	all, _ := statusRepo{q: q}.visibleAll(ctx)
 	seen := map[string]bool{}
@@ -345,7 +338,7 @@ func StatusKeysHint(ctx context.Context, q Querier) string {
 	return OptStr(strings.Join(vs, ", "))
 }
 
-// RenameStatuses меняет ключи в два шага через временные: перестановка ключей местами не упирается в уникальность.
+// Два шага через временные ключи: перестановка не упирается в уникальность.
 func (r workflowTx) RenameStatuses(ctx context.Context, wid int64, ren []issue.StatusRename) error {
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
 		return err

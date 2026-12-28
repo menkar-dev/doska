@@ -1,7 +1,5 @@
 package store
 
-// процесс «Standard» по умолчанию — форма живой доски, посев только в нетронутую базу.
-
 import (
 	"context"
 	"database/sql"
@@ -9,7 +7,6 @@ import (
 	"testing"
 )
 
-// stdDump — всё, что описывает процесс №1: статусы со всеми флагами и переходы.
 func stdDump(t testing.TB, db *sql.DB) string {
 	t.Helper()
 	var out []string
@@ -50,8 +47,7 @@ func stdVerify(t testing.TB, s *Store) {
 	}
 }
 
-// stdReseed возвращает процесс №1 к начальному посеву (шесть статусов без переходов) —
-// таким его оставляют SQLite №3+№25 и schema_pg.sql, пока шаг миграции не отработал.
+// Таким его оставляют SQLite №3+№25 и schema_pg.sql, пока шаг миграции не отработал.
 func stdReseed(t testing.TB, s *Store) {
 	t.Helper()
 	w, err := loadStandardWorkflow()
@@ -95,8 +91,6 @@ func TestStandardWorkflowDefinition(t *testing.T) {
 	}
 }
 
-// Свежая база: «Standard» равен описанию — статусы, подписи, цвета, категории, queue, waits_owner, WIP, 35 переходов;
-// процесса «Doska» нет.
 func TestStandardWorkflowOnFreshDatabase(t *testing.T) {
 	s, err := openMemSeeded(t, 0)
 	if err != nil {
@@ -111,7 +105,6 @@ func TestStandardWorkflowOnFreshDatabase(t *testing.T) {
 	if nst != 9 || ntr != 35 || nwf != 1 {
 		t.Fatalf("статусов %d, переходов %d, процессов %d", nst, ntr, nwf)
 	}
-	// Правила действуют: из Backlog нельзя сразу в Done.
 	ctx := context.Background()
 	task, err := s.Create(ctx, NewTask{Title: "x", Author: "test"})
 	if err != nil {
@@ -123,7 +116,6 @@ func TestStandardWorkflowOnFreshDatabase(t *testing.T) {
 	}
 }
 
-// Нетронутый посев достраивается один раз; повтор ничего не меняет; задачи остаются в своих статусах.
 func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
 	s, err := openMemSeeded(t, 0)
 	if err != nil {
@@ -155,7 +147,7 @@ func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
 		t.Fatalf("после шага:\n%s\nждали:\n%s", got, want)
 	}
 	stdVerify(t, s)
-	applyStandardStep(t, s) // идемпотентность
+	applyStandardStep(t, s)
 	if got := stdDump(t, s.DB); got != want {
 		t.Fatalf("повторный шаг изменил процесс:\n%s", got)
 	}
@@ -171,7 +163,6 @@ func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
 	}
 }
 
-// Правленый «Standard» (как на живой доске) шаг не трогает — ни одной строки.
 func TestStandardWorkflowLeavesCustomisedAlone(t *testing.T) {
 	cases := map[string][]string{
 		"переименован статус":  {`UPDATE workflow_statuses SET label = 'Готово' WHERE workflow_id = 1 AND key = 'done'`},
@@ -215,8 +206,6 @@ func TestStandardWorkflowLeavesCustomisedAlone(t *testing.T) {
 	}
 }
 
-// Сквозной путь SQLite: база на user_version 25 с нетронутым посевом при открытии получает №26;
-// с правкой — остаётся как была; повторное открытие ничего не меняет.
 func TestStandardWorkflowMigration26(t *testing.T) {
 	SkipPG(t, "user_version и файл — только SQLite")
 	for _, edited := range []bool{false, true} {
@@ -233,7 +222,7 @@ func TestStandardWorkflowMigration26(t *testing.T) {
 			}
 			want = stdDump(t, s.DB)
 		}
-		// Откат до 25 повторяет и №27 — его следы убираем, чтобы он накатился заново.
+		// Откат до 25 повторяет и №27: убираем его следы, чтобы он накатился заново.
 		if _, err := s.DB.Exec(`DROP TABLE fields; DROP INDEX sessions_user; ALTER TABLE sessions DROP COLUMN user_id; DROP TABLE project_members; DROP TABLE users; ALTER TABLE tasks DROP COLUMN custom`); err != nil {
 			t.Fatal(err)
 		}

@@ -14,8 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Сверка рендера журнала на копии живой базы: DOSKA_LIVE_DB — каталог с taskboard.db (+ -wal/-shm), DOSKA_LIVE_OUT —
-// куда писать выгрузку. Без переменных пропускается. Выгрузка — тексты всех записей журнала и настроек на двух языках.
+// DOSKA_LIVE_DB — каталог с копией taskboard.db (+ -wal/-shm), DOSKA_LIVE_OUT — куда писать выгрузку; без них пропуск.
 func liveCopy(t *testing.T) string {
 	t.Helper()
 	src := os.Getenv("DOSKA_LIVE_DB")

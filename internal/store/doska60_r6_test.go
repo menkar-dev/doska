@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// процесс с blocked, но без статуса active, не роняет запуск —
-// задача из спринта уходит в бэклог и выходит из спринта, в аудит попадают
-// ключи, а задача закрытого спринта не мешает.
 func TestMigration25WorkflowWithoutActiveR6(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()

@@ -38,11 +38,9 @@ func TestUserStoreRules(t *testing.T) {
 	if u, err := st.Authenticate(ctx, " ALICE ", "long-enough-pw"); err != nil || u.ID != a.ID {
 		t.Errorf("вход: %v", err)
 	}
-	// owner без пароля войти паролем не может.
 	if _, err := st.Authenticate(ctx, OwnerUser, ""); err == nil {
 		t.Error("вход в owner без пароля")
 	}
-	// Единственного администратора нельзя ни отключить, ни понизить.
 	o, _ := st.UserByName(ctx, OwnerUser)
 	yes, member := true, roleMember
 	if _, err := st.UpdateUser(ctx, o.ID, UserPatch{Disabled: &yes}); err == nil {
@@ -57,7 +55,6 @@ func TestUserStoreRules(t *testing.T) {
 	if _, err := st.Authenticate(ctx, "alice", "long-enough-pw"); err == nil {
 		t.Error("отключённый вошёл")
 	}
-	// Пароль owner из окружения ставится один раз.
 	if set, err := st.SeedOwnerPassword(ctx, "env-password-1"); err != nil || !set {
 		t.Fatalf("seed: %v %v", set, err)
 	}

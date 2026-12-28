@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Уведомления и подписки для тестов хранилища: прод идёт через service.
-
 type NotifyFilter = issue.NotifyFilter
 
 func (s *Store) Notifications(ctx context.Context, f NotifyFilter) ([]*Notification, int, error) {

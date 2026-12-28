@@ -2,14 +2,13 @@ package store
 
 import "context"
 
-// TaskExtras — журнал, вложения и наблюдатели карточки: их домены ещё в хранилище, сервис собирает карточку из них.
 type TaskExtras struct {
 	Log         []Entry
 	Attachments []*Attachment
 	Watchers    []Watcher
 }
 
-// Extras — то, что лежит в карточке сверх задачи и связей; журнал без записей чужих проектов.
+// Журнал без записей чужих проектов.
 func (s *Store) Extras(ctx context.Context, id int64) (*TaskExtras, error) {
 	d := &TaskExtras{}
 	var err error

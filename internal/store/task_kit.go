@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Detail собирает карточку так же, как TaskService, — для тестов хранилища; прод идёт через сервис.
 func (s *Store) Detail(ctx context.Context, id int64) (*TaskDetail, error) {
 	r := s.taskRepo()
 	t, err := issue.LoadTask(ctx, r, id, func(p string) bool { return canSee(ctx, p) })

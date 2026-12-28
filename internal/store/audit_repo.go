@@ -14,14 +14,12 @@ const (
 	auditAsc    = auditSelect + `> ?) ORDER BY id ASC LIMIT ?`
 )
 
-// auditRepo — чтения журнала настроек: запросы и сборка модели, правил нет. Текст записи собирается на языке
-// читателя из ключа и аргументов.
+// Текст записи собирается на языке читателя из ключа и аргументов.
 type auditRepo struct {
 	q      Querier
 	render func(context.Context) *evRender
 }
 
-// auditTx — запись журнала в транзакции единицы работы; журнал пишет только он.
 type auditTx struct {
 	tx    *sql.Tx
 	stamp func() string
@@ -34,7 +32,6 @@ var (
 
 func (s *Store) AuditRepo() issue.AuditRepo { return auditRepo{s.DB, s.renderer} }
 
-// auditTx — запись журнала над транзакцией; единицы работы доменов раздают её своим методом Audit.
 func (s *Store) auditTx(tx *sql.Tx) auditTx { return auditTx{tx, s.Stamp} }
 
 func (r auditRepo) AuditCount(ctx context.Context) (int, error) {

@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// Минимальная сверка бэкендов: один сценарий на SQLite и на Postgres с одинаковыми часами, ответы
-// чтения совпадают побайтно.
 func TestPGParityOneScenario(t *testing.T) {
 	ctx := context.Background()
 	clock := func() time.Time { return time.Date(2026, 12, 4, 11, 47, 16, 903_000_000, time.UTC) }
@@ -68,8 +66,7 @@ func mustGet(t *testing.T, s *Store, id int64) *Task {
 	return tk
 }
 
-// plain разворачивает значение в карту/срез/скаляры: модели задач не кодируются в JSON (кодирует DTO в service), а сравнить
-// две базы надо по всем их полям.
+// Модели задач не кодируются в JSON, а сравнить базы надо по всем полям.
 func plain(v reflect.Value) any {
 	switch v.Kind() {
 	case reflect.Pointer, reflect.Interface:

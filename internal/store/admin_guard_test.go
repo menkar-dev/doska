@@ -12,11 +12,6 @@ import (
 	"testing"
 )
 
-// Правила и решения настроек доски — в internal/issue; хранилище читает и пишет строки. Сторож смотрит на весь
-// пакет (AST по именам, как у соседних шагов) и ловит четыре обхода: отказ валидации, права или событие,
-// собранные в хранилище; правило или сценарий из issue, позванные из хранилища; запись в таблицы настроек
-// мимо репозитория; функция-правило, вернувшаяся в store.
-
 // NotFound и Conflict по ключу строки — не правила, но Conflict — это решение о дубликате: он тоже запрещён.
 var bannedCalls = map[string]string{
 	"i18n.Invalid": "отказ валидации", "i18n.Forbidden": "отказ в праве", "i18n.Conflict": "отказ-конфликт",
@@ -25,7 +20,6 @@ var bannedCalls = map[string]string{
 	"confirmErr": "запрос подтверждения",
 }
 
-// bannedIssue — правила и сценарии настроек из issue: звать их из хранилища нельзя.
 var bannedIssue = map[string]bool{
 	"CreateVersion": true, "UpdateVersion": true, "ReleaseVersion": true, "UnreleaseVersion": true, "DeleteVersion": true,
 	"CheckVersionName": true, "NextVersion": true, "VersionRef": true, "ResolveVersion": true, "OpenVersion": true,
@@ -40,7 +34,6 @@ var bannedIssue = map[string]bool{
 	"MarkRead": true, "Watch": true, "ResolveSprint": true, "RequireAdmin": true, "RequireWrite": true,
 }
 
-// adminRuleFuncs — имена, которым в store нет места: функции-правила и прежние сценарии.
 var adminRuleFuncs = map[string]bool{
 	"checkVersionName": true, "reservedName": true, "optDate": true, "resolveVersion": true, "openVersion": true,
 	"versionWritable": true, "checkFilterName": true, "checkJQL": true, "filterWritable": true,
@@ -51,12 +44,10 @@ var adminRuleFuncs = map[string]bool{
 	"applyChecks": true, "checkItemText": true, "newItemID": true, "checkPasswordRules": true, "resolveSprint": true,
 }
 
-// seedFile — заливка демо-проекта: пишет готовый набор строк во многие таблицы, как перенос базы.
-// Сторожа пропускают в нём только SQL записи; правила и события он берёт из issue.
+// Заливка демо пишет строки напрямую: сторожа пропускают в ней только SQL записи, не правила и события.
 const seedFile = "demo_repo.go"
 
-// leftovers — что в хранилище остаётся от правил вне карточки: файл:функция → почему не перенесено. Запись, которой
-// больше нет, — ошибка: уберите её. Остаются чтения с отказом разбора на входе списка и ввод-вывод.
+// Запись, которой в хранилище больше нет, — ошибка: уберите её.
 var leftovers = map[string]string{
 	"task_repo.go:List":              "чтение: разбор фильтра списка (отказ по неверному параметру)",
 	"filters.go:Search":              "чтение: пустой запрос поиска",
@@ -68,7 +59,6 @@ func writeTableRe(table string) *regexp.Regexp {
 	return regexp.MustCompile(`(?i)\b(update(\s+or\s+\w+)?|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+` + table + `\b`)
 }
 
-// adminTableWrites — таблицы настроек: где их разрешено писать запросами со строкой-литералом.
 var adminTableWrites = []struct {
 	table string
 	re    *regexp.Regexp
@@ -110,7 +100,6 @@ var adminTableWrites = []struct {
 	{"task_keys", writeTableRe("task_keys"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
 }
 
-// kitAdminWrites — тестовые помощники, которым разрешено писать эти таблицы напрямую.
 var kitAdminWrites = map[string]string{
 	"store_kit.go":        "FreeStandardWorkflow: фикстура процесса без переходов",
 	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
@@ -146,7 +135,6 @@ func i18nAlias(f *ast.File) string {
 
 type adminFinding struct{ fn, what string }
 
-// adminViolations — нарушения в одном файле: вызовы запрещённого, функции-правила, запись в таблицы настроек.
 func adminViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File) (calls []adminFinding, sql []string) {
 	t.Helper()
 	iss, i18 := issueAlias(f), i18nAlias(f)
@@ -175,7 +163,7 @@ func adminViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File
 					key = c.Name
 				case *ast.SelectorExpr:
 					if _, isIdent := c.X.(*ast.Ident); !isIdent && c.Sel.Name == "RequireWrite" {
-						key = "RequireWrite" // метод правила на модели: PrincipalOf(ctx).RequireWrite(...), p.RequireWrite(...)
+						key = "RequireWrite"
 					}
 					if id, ok := c.X.(*ast.Ident); ok {
 						switch {
@@ -235,7 +223,6 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 		seen[p] = true
 		calls, sql := adminViolations(t, fset, p, f)
 		if strings.HasSuffix(p, "_kit.go") {
-			// В тестовых помощниках сценарии issue допустимы, запись SQL — только из перечня.
 			calls = nil
 			var only []string
 			for _, s := range sql {
@@ -274,10 +261,8 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 	}
 }
 
-// Каждая таблица настроек действительно пишется из репозитория: иначе сторож смотрел бы не на тот файл.
 func TestAdminRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "admin_repo.go") }
 
-// То же для задач: tasks, task_tags и task_keys пишет task_tx.go.
 func TestTaskRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "task_tx.go") }
 func TestLinkRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "link_repo.go") }
 func TestAttachmentRepositoryWritesItsTables(t *testing.T) {
@@ -313,7 +298,6 @@ func repositoryWritesItsTables(t *testing.T, file string) {
 	}
 }
 
-// Сторож видит каждый из обходов; без этого он мог бы молчать, глядя не туда.
 func TestAdminGuardCatches(t *testing.T) {
 	const src = `package store
 
@@ -361,17 +345,12 @@ func resolveSprint() {}
 		t.Fatal(err)
 	}
 	calls, sql := adminViolations(t, fset, "x.go", f)
-	// checkName (функцией и методом), ReleaseVersion, Ev, Invalid, RequireAdmin, Conflict, ev, confirmErr,
-	// applyChecks (функция и вызов issue.ApplyChecks), метод checkItemText, CreateUser, MarkRead, ResolveSprint
-	// метод RequireWrite на модели (вызовом и через переменную) и функции checkPasswordRules и resolveSprint.
 	if len(calls) != 19 {
 		t.Fatalf("ждали 19 вызовов, нашли %d: %v", len(calls), calls)
 	}
 	if len(sql) != 13 {
 		t.Fatalf("ждали 13 записей, нашли %d: %v", len(sql), sql)
 	}
-	// admin_repo.go пишет таблицы настроек, но не процессов, версий, фильтров и меток: их пишут workflow_repo.go, version_repo.go,
-	// filter_repo.go и label_repo.go; задачи (tasks, task_tags, task_keys) пишет только task_tx.go.
 	_, sql = adminViolations(t, fset, "admin_repo.go", f)
 	if len(sql) != 13 {
 		t.Fatalf("в admin_repo.go ждали 13 нарушений (процессы, фильтры, метки, две записи в versions, три таблицы спринтов, работы, связи, три таблицы задач), нашли %v", sql)
@@ -387,19 +366,15 @@ func resolveSprint() {}
 	if _, sql = adminViolations(t, fset, "filter_repo.go", f); len(sql) != 12 {
 		t.Fatalf("в filter_repo.go ждали 12 чужих записей (две в versions, процессы, метки, три таблицы спринтов, работы, связи, три таблицы задач), нашли %v", sql)
 	}
-	// sprint_repo.go пишет три таблицы спринтов и ничего больше из стережёных.
 	if _, sql = adminViolations(t, fset, "sprint_repo.go", f); len(sql) != 10 {
 		t.Fatalf("в sprint_repo.go ждали 10 чужих записей (две в versions, фильтры, процессы, метки, работы, связи, три таблицы задач), нашли %v", sql)
 	}
-	// task_tx.go пишет задачи и ничего больше из стережёных: все десять прочих записей — чужие.
 	if _, sql = adminViolations(t, fset, "task_tx.go", f); len(sql) != 10 {
 		t.Fatalf("в task_tx.go ждали 10 чужих записей (всё, кроме трёх таблиц задач), нашли %v", sql)
 	}
-	// link_repo.go пишет только связи: все двенадцать прочих записей — чужие.
 	if _, sql = adminViolations(t, fset, "link_repo.go", f); len(sql) != 12 {
 		t.Fatalf("в link_repo.go ждали 12 чужих записей (всё, кроме связей), нашли %v", sql)
 	}
-	// Вложения пишет только attachment_repo.go: в link_repo.go такая запись — чужая.
 	const files = `package store
 
 func writes() { tx.Exec("DELETE FROM attachments WHERE id = ?") }
@@ -413,7 +388,6 @@ func writes() { tx.Exec("DELETE FROM attachments WHERE id = ?") }
 			t.Fatalf("в %s ждали %d нарушений, нашли %v", file, want, got)
 		}
 	}
-	// Пользователи и уведомления: каждая таблица пишется только своим репозиторием.
 	const people = `package store
 
 func writes() {
@@ -433,7 +407,6 @@ func writes() {
 			t.Fatalf("в %s ждали %d нарушений, нашли %v", file, want, got)
 		}
 	}
-	// Проекты и срезы потока пишет только project_repo.go; в admin_repo.go чужие все три таблицы (версии — у version_repo.go).
 	const projects = `package store
 
 func writes() {
@@ -451,7 +424,6 @@ func writes() {
 			t.Fatalf("в %s ждали %d нарушений (проекты), нашли %v", file, want, got)
 		}
 	}
-	// Журнал настроек пишет только audit_repo.go.
 	const journal = `package store
 
 func writes() { tx.Exec("INSERT INTO audit(at, author) VALUES (?, ?)") }
@@ -481,7 +453,6 @@ func other() { x.Create() }
 	}
 }
 
-// Файл из перечня kitAdminWrites, который перестал писать эти таблицы, — лишнее исключение: уберите его.
 func TestAdminKitExceptionsStillWrite(t *testing.T) {
 	fset := token.NewFileSet()
 	for p := range kitAdminWrites {
@@ -506,7 +477,6 @@ func TestAdminKitExceptionsStillWrite(t *testing.T) {
 	}
 }
 
-// Пользователи и уведомления: репозиторий из перечня действительно пишет свою таблицу.
 func TestPeopleRepositoriesWriteTheirTables(t *testing.T) {
 	for _, w := range adminTableWrites {
 		for file, why := range w.files {

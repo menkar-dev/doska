@@ -7,10 +7,9 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Пароль хранится только bcrypt-хэшем. Хэширует и сравнивает этот файл; репозитории пользователей хэш не читают
-// и не считают.
+// Репозитории пользователей хэш не читают и не считают.
 
-// bcryptCost поднимать можно, снижается только в тестах.
+// Снижается только в тестах.
 var bcryptCost = 11
 
 func (s *Store) Hasher() issue.PasswordHasher { return bcryptHasher{} }
@@ -18,8 +17,7 @@ func (s *Store) Hasher() issue.PasswordHasher { return bcryptHasher{} }
 type bcryptHasher struct{}
 
 var (
-	// dummyHash выравнивает время ответа «нет такого пользователя» и «пароль не тот»; считается при первом
-	// входе, а не при каждом запуске процесса.
+	// Выравнивает время ответа «нет такого пользователя» и «пароль не тот».
 	dummyOnce sync.Once
 	dummyHash []byte
 )

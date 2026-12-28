@@ -11,9 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Выдуманная доска в прежней форме участников: люди, агент, отключённый, группы, своя схема без edit и две
-// висячие строки: пользователя 99 и группы ghosts нет, а '02', ' 3' и 'DEVS' записаны неканонически
-// и прав никогда не давали.
+// '02', ' 3' и 'DEVS' записаны неканонически и прав никогда не давали.
 var memberRefsSeed = []string{
 	`INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('alfa', 'Alfa', 1, '2026-01-01T00:00:00Z'),
 		('bravo', 'Bravo', 1, '2026-01-01T00:00:00Z'), ('charlie', 'Charlie', 1, '2026-01-01T00:00:00Z')`,
@@ -40,7 +38,6 @@ var memberRefsSeed = []string{
 
 var memberRefsUsers = []int64{1, 2, 3, 4, 10, 11}
 
-// Запросы прежней формы — эталон «до».
 const oldLegacyRows = `SELECT project || ':' || user_id || ':' || MIN(role) FROM (
 	SELECT m.project, u.id AS user_id, CASE WHEN EXISTS (SELECT 1 FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'edit'
 		AND g.scheme_id = COALESCE(p.permission_scheme, (SELECT id FROM permission_schemes WHERE is_default)))
@@ -123,17 +120,14 @@ func checkMemberRefs(t *testing.T, s *Store, b memberRefsBefore) {
 		t.Errorf("участники alfa: %v, ждали %s", got, want)
 	}
 
-	// №38: людям и владельцу — привязка встроенного входа, агенту — нет.
 	ids := memberRefsStrings(t, s.DB, `SELECT provider || ':' || subject || ':' || user_id FROM user_identities`)
 	if want := []string{"builtin:dan:4", "builtin:eve:2", "builtin:owner:1", "builtin:vic:3", "builtin:zoe:10"}; !slices.Equal(ids, want) {
 		t.Errorf("привязки после миграции: %v, ждали %v", ids, want)
 	}
 
-	// владелец без пароля входит общим токеном сразу после миграции
 	if u, found, err := issue.LoginUser(ctx, s.UserRepo(), issue.ProviderLegacy, "owner"); err != nil || !found || u.ID != 1 {
 		t.Errorf("вход владельца общим токеном: %v %v %v", u, found, err)
 	}
-	// учётка без привязки получает её вместе с паролем
 	MustExec(t, s.DB, `DELETE FROM user_identities WHERE user_id = 3`)
 	Must(t, s.SetPassword(ctx, "vic", "vic-password-1"))
 	if _, found, err := issue.LoginUser(ctx, s.UserRepo(), issue.ProviderBuiltin, "vic"); err != nil || !found {

@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// reportRepo — агрегирующие чтения отчётов и экранов: запросы соединяют таблицы нескольких доменов, правил нет.
-// Срезы потока пишет Store.snapFlow (reports.go).
 type reportRepo struct{ q Querier }
 
 var _ issue.ReportRepo = reportRepo{}
@@ -66,7 +64,7 @@ func (r reportRepo) WaitsOwnerTasks(ctx context.Context) (map[int64]bool, error)
 	return out, rows.Err()
 }
 
-// hiddenFlow — проект вне отчёта; в срезах «без проекта» — пустая строка, поэтому «никакой» не должен с ней совпасть.
+// Пустая строка в срезах — «без проекта», поэтому «никакой» не должен с ней совпасть.
 func hiddenFlow(ctx context.Context) string {
 	if h := issue.HiddenProject(ctx); h != "" {
 		return h
@@ -183,9 +181,7 @@ func (r reportRepo) EpicTotals(ctx context.Context, ids []int64) ([]issue.EpicTo
 	return out, rows.Err()
 }
 
-// StatusChangedAt узнаёт смену статуса по формам события: прежние записи — «Статус: A → B», «Спринт: …, Статус: A → B»
-// и «Статус «A» → «B»…» (правка процесса, миграции); новые — ev.chg с полем State (в том числе внутри ev.join)
-// и ev.status_remap / ev.status_cat.
+// Учитывает все прежние и новые формы событий смены статуса.
 func (r reportRepo) StatusChangedAt(ctx context.Context, ids []int64) (map[int64]string, error) {
 	out := map[int64]string{}
 	if len(ids) == 0 {
@@ -215,7 +211,6 @@ func (r reportRepo) StatusChangedAt(ctx context.Context, ids []int64) (map[int64
 	return out, rows.Err()
 }
 
-// snapFlow — сегодняшний срез по проектам и категориям; вызывается в Write().
 func (s *Store) snapFlow(ctx context.Context, tx *sql.Tx) error {
 	day := s.Today()
 	if _, err := tx.ExecContext(ctx, `DELETE FROM flow_daily WHERE day = ?`, day); err != nil {

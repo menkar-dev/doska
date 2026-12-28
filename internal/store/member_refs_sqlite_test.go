@@ -31,7 +31,6 @@ func TestMigration37MemberRefs(t *testing.T) {
 	const rows = `SELECT project || ':' || COALESCE(group_key, CAST(user_id AS TEXT)) || ':' || role FROM project_role_members`
 	const notes = `SELECT id || ':' || text FROM audit WHERE subject = 'project_role_members'`
 	members, audit := memberRefsStrings(t, s.DB, rows), memberRefsStrings(t, s.DB, notes)
-	// Повторный накат с любой более ранней версии ничего не меняет.
 	MustExec(t, s.DB, `PRAGMA user_version = 34`)
 	Must(t, s.Close())
 	s, err = OpenStore(path, time.Hour)

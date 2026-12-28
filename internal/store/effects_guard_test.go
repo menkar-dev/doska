@@ -34,7 +34,6 @@ func storeSources(t *testing.T) (*token.FileSet, map[string]*ast.File) {
 
 var insertNotification = regexp.MustCompile(`(?i)(insert(\s+or\s+\w+)?|replace)\s+into\s+notifications`)
 
-// Строки notifications пишет только репозиторий уведомлений: кого уведомлять, решает internal/issue.
 func TestNotificationsWrittenOnlyByRepository(t *testing.T) {
 	fset, files := storeSources(t)
 	inRepo := false
@@ -64,7 +63,6 @@ func TestNotificationsWrittenOnlyByRepository(t *testing.T) {
 	}
 }
 
-// Событие журнала строит сценарий в internal/issue; хранилище его только кодирует и читает.
 func TestEventsNotBuiltInStore(t *testing.T) {
 	fset, files := storeSources(t)
 	for p, f := range files {
@@ -77,7 +75,6 @@ func TestEventsNotBuiltInStore(t *testing.T) {
 	}
 }
 
-// Сторож узнаёт каждый способ построить событие; без этого он мог бы молчать, глядя не туда.
 func TestEventsGuardCatchesBuilders(t *testing.T) {
 	const src = `package store
 
@@ -142,7 +139,6 @@ func buildsEvent(n ast.Node) bool {
 	return false
 }
 
-// Репозитории журнала и уведомлений только пишут: правил упоминаний, блокеров и «кого будить» в них нет.
 var effectRules = map[string]bool{
 	"Mentions": true, "WakesAssignee": true, "BlockedDependents": true, "BlockerEntry": true,
 	"IsServiceName": true, "IsClosed": true, "ev": true, "Ev": true, "Owner": true, "serviceNames": true,

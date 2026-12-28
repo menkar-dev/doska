@@ -14,11 +14,8 @@ const (
 	qWorklogsOfTask = worklogCols + `task_id = ? ORDER BY day DESC, id DESC`
 )
 
-// worklogRepo — чтения журнала работ: запросы и сборка модели, правил нет. Записей у него нет по типу: пишет только
-// worklogTx.
 type worklogRepo struct{ q Querier }
 
-// worklogTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type worklogTx struct {
 	worklogRepo
 	tx    *sql.Tx
@@ -83,7 +80,6 @@ func (r worklogUnits) Write(ctx context.Context, fn func(issue.WorklogUnit) erro
 	return r.s.Write(ctx, func(tx Tx) error { return fn(worklogUnit{r.s, tx}) })
 }
 
-// worklogUnit — единица работы учёта времени: раздаёт репозиторий работ, пишет остаток задачи и события журнала.
 type worklogUnit struct {
 	s  *Store
 	tx *sql.Tx
@@ -98,8 +94,6 @@ func (u worklogUnit) WorklogTx() issue.WorklogTx {
 func (u worklogUnit) Emit(ctx context.Context, e issue.Event) error {
 	return u.s.effects(u.tx).Emit(ctx, e)
 }
-
-// Чтение и запись остатка задачи (минуты) — taskTx.
 
 func (u worklogUnit) WorkTask(ctx context.Context, id int64) (issue.WorkTask, error) {
 	return u.s.taskTx(u.tx, u.tx).WorkTask(ctx, id)

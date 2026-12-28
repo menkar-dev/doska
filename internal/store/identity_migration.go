@@ -1,6 +1,5 @@
 package store
 
-// identitiesSQL — №38: привязки личностей; существующие люди и владелец получают привязку встроенного входа.
 const identitiesSQL = `
 	CREATE TABLE IF NOT EXISTS user_identities (
 		provider   TEXT NOT NULL CHECK (length(provider) BETWEEN 1 AND 32),

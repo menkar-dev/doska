@@ -31,7 +31,6 @@ func TestRebind(t *testing.T) {
 	}
 }
 
-// fakeRows — строки результата pgx: типы колонок и значения как отдаёт stdlib.
 type fakeRows struct {
 	types []string
 	rows  [][]driver.Value
@@ -65,7 +64,7 @@ func TestPGRowsFormats(t *testing.T) {
 	if err := r.Next(dest); err != nil {
 		t.Fatal(err)
 	}
-	if dest[0] != "2026-12-04T11:47:16.903Z" { // миллисекунды, UTC, как timeLayout
+	if dest[0] != "2026-12-04T11:47:16.903Z" {
 		t.Errorf("момент: %v", dest[0])
 	}
 	if dest[1] != "2026-12-04" {

@@ -9,12 +9,9 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// userRepo — чтения пользователей и участников проектов: запросы и сборка модели из строк, правил, прав и
-// проверки пароля нет. Хэш пароля лежит как есть и отдаётся только CredentialsOf. Записей у него нет по типу:
-// пишет только userTx.
+// Хэш пароля отдаётся только CredentialsOf.
 type userRepo struct{ q Querier }
 
-// userTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type userTx struct {
 	userRepo
 	tx    *sql.Tx
@@ -191,7 +188,7 @@ func (r userTx) InsertUser(ctx context.Context, username, name, hash, role strin
 	return id, r.bindBuiltin(ctx, id)
 }
 
-// bindBuiltin — привязка встроенного входа: человек и владелец входят своим логином, агенты не входят.
+// Агенты не входят.
 func (r userTx) bindBuiltin(ctx context.Context, id int64) error {
 	_, err := r.tx.ExecContext(ctx, `INSERT INTO user_identities(provider, subject, user_id, created_at)
 		SELECT 'builtin', username, id, ? FROM users WHERE id = ? AND kind <> 'agent' ON CONFLICT DO NOTHING`, r.stamp(), id)
@@ -266,8 +263,7 @@ func (r userTx) SetPasswordHash(ctx context.Context, id int64, hash string) erro
 	return r.bindBuiltin(ctx, id)
 }
 
-// ReplaceMember — правка прежнего пути (editor|viewer): пишет источник правды project_role_members
-// (editor → Developer, viewer → Viewer) и выводит из него project_members в той же транзакции.
+// project_role_members — источник правды, project_members выводится из него в той же транзакции.
 func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, role string) error {
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND user_id = ?`,
 		project, user); err != nil {
@@ -286,7 +282,7 @@ func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, r
 	return syncLegacyMembers(ctx, r.tx)
 }
 
-// deleteAgentRow стирает строку агента; роли, токены и профиль уходят по внешним ключам.
+// Роли, токены и профиль уходят по внешним ключам.
 func deleteAgentRow(ctx context.Context, tx *sql.Tx, id int64) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ? AND kind = 'agent'`, id)
 	return err
@@ -300,7 +296,6 @@ func (r userUnits) Write(ctx context.Context, fn func(issue.UserUnit) error) err
 	return r.s.Write(ctx, func(tx Tx) error { return fn(userUnit{r.s, tx}) })
 }
 
-// userUnit раздаёт репозитории одной транзакции; журнал настроек пишет хранилище.
 type userUnit struct {
 	s  *Store
 	tx *sql.Tx
@@ -316,7 +311,7 @@ func (u userUnit) Audit(ctx context.Context, author, subject string, e i18n.M) e
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
-// EnsureOwner — посев владельца при открытии базы; заодно запоминает его подпись из справочника.
+// Запоминает и подпись владельца из справочника.
 func (s *Store) EnsureOwner(ctx context.Context) error {
 	return issue.EnsureOwner(ctx, s.UserUnits(), s.UserRepo())
 }

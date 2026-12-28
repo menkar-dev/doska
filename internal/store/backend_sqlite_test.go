@@ -2,9 +2,6 @@
 
 package store
 
-// Бэкенд тестов по умолчанию — SQLite (go test ./...). Postgres — go test -tags pg
-// (scripts/pg-test.sh), см. backend_pg_test.go.
-
 import (
 	"context"
 	"testing"
@@ -13,13 +10,11 @@ import (
 
 const testBackendPG = false
 
-// openMemSeeded — то же, но «Standard» остаётся таким, каким его оставили миграции (с переходами).
 func openMemSeeded(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 	t.Helper()
 	return OpenStore(":memory:", archiveAfter)
 }
 
-// applyStandardStep прогоняет шаг миграции №26 на открытой базе.
 func applyStandardStep(t testing.TB, s *Store) {
 	t.Helper()
 	tx, err := s.DB.Begin()

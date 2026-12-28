@@ -8,9 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Проекты и их настройки для тестов хранилища: прод идёт через service.ProjectService. Права и видимость
-// проверяет сервис, здесь тот же отказ и тот же фильтр, что у него.
-
 type (
 	Project      = issue.Project
 	ProjectInput = issue.ProjectInput

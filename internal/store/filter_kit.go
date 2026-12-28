@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Чтения фильтров для тестов хранилища: прод идёт через service.FilterService.
-
 type (
 	SavedFilter = issue.SavedFilter
 	FilterInput = issue.FilterInput

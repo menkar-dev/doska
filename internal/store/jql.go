@@ -1,6 +1,5 @@
 package store
 
-// JQLFacts — что в запросе названо значениями: по ним решается, можно ли показать чужой сохранённый фильтр.
 type JQLFacts struct {
 	NamesProject bool     // условие project = / in без отрицания
 	Free         bool     // text, title, description или assignee: значение проверить нечем

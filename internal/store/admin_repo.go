@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Читает и пишет строки, решений в нём нет — они в internal/issue (projects.go, labels.go, settings.go).
-
 func (s *Store) AdminRepo() issue.AdminRepo { return adminRepo{s} }
 
 type adminRepo struct{ s *Store }
@@ -51,7 +49,6 @@ func (u adminUnit) Audit(ctx context.Context, author, subject string, e i18n.M) 
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
-// ProjectState и OpenProjectKeys — чтения проектов для правил записи задачи; остальное — projectRepo.
 func (u adminUnit) ProjectState(ctx context.Context, key string) (archived, found bool, err error) {
 	return u.projectRepo().ProjectState(ctx, key)
 }
@@ -62,13 +59,9 @@ func (u adminUnit) OpenProjectKeys(ctx context.Context) ([]string, error) {
 
 func (u adminUnit) projectRepo() projectRepo { return projectRepo{q: u.q, d: u.s.Dialect} }
 
-// ProjectTx — репозиторий проектов над транзакцией единицы работы.
 func (u adminUnit) ProjectTx() issue.ProjectTx { return projectTx{u.projectRepo(), u.tx, u.s.Stamp} }
 
-// ImportTx — репозиторий импорта над транзакцией единицы работы.
 func (u adminUnit) ImportTx() issue.ImportTx { return importTx{importReads{u.s, u.q}, u.tx} }
-
-// Версии: репозиторий — versionRepo/versionTx (version_repo.go); записи в задачах — taskTx.
 
 func (u adminUnit) VersionTx() issue.VersionTx { return versionTx{versionRepo{u.q}, u.tx, u.s.Stamp} }
 
@@ -80,7 +73,6 @@ func (u adminUnit) ClearVersion(ctx context.Context, id int64) error {
 	return u.tasks().ClearVersion(ctx, id)
 }
 
-// FilterTx — репозиторий фильтров над транзакцией единицы работы.
 func (u adminUnit) FilterTx() issue.FilterTx {
 	return filterTx{filterRepo{q: u.q, dialect: u.s.Dialect, now: func() time.Time { return u.s.Now() }}, u.tx, u.s.Stamp}
 }
@@ -112,8 +104,6 @@ func (u adminUnit) Step(name string) error {
 	return nil
 }
 
-// Метки: репозиторий — labelRepo/labelTx (label_repo.go); записи в задачах — taskTx.
-
 func (u adminUnit) LabelTx() issue.LabelTx { return labelTx{labelRepo{u.q}, u.tx, u.s.Stamp} }
 
 func (u adminUnit) Retag(ctx context.Context, task int64, from, into string) error {
@@ -124,13 +114,10 @@ func (u adminUnit) RemoveTag(ctx context.Context, task int64, tag string) error 
 	return u.tasks().RemoveTag(ctx, task, tag)
 }
 
-// Задачи проекта: история ключей и каскад удаления (ProjectTaskOps).
-
 func (u adminUnit) RetireKeys(ctx context.Context, project, prefix string) error {
 	return u.tasks().RetireKeys(ctx, project, prefix)
 }
 
-// RemoveProjectTasks — каскад удаления проекта: его задачи уходят с ним одной транзакцией.
 func (u adminUnit) RemoveProjectTasks(ctx context.Context, key string) error {
 	return u.tasks().RemoveProjectTasks(ctx, key)
 }

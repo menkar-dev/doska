@@ -86,7 +86,6 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 	return s.Get(ctx, id)
 }
 
-// kitPlan — порт планирования для тестов хранилища: пакет правок с правами плюс чтения.
 type kitPlan struct {
 	issue.Repo
 	issue.PlanReads

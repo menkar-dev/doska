@@ -11,8 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Шаг Postgres идёт тем же путём, что в эксплуатации: через pgx, а проверка DML-ролью показывает,
-// что ему не нужны права владельца схемы.
+// Проверка DML-ролью: шагу не нужны права владельца схемы.
 func TestPGClosedTailsStepUnderAppRole(t *testing.T) {
 	w := LegacyFirstBlin(t, true)
 	raw := PgAdminURL(t)
@@ -55,12 +54,11 @@ func TestPGClosedTailsStepUnderAppRole(t *testing.T) {
 			t.Errorf("хвост #%d: %s", id, m[id])
 		}
 	}
-	if n := w.Run(t); n != 0 { // второй проход — уже через database/sql
+	if n := w.Run(t); n != 0 {
 		t.Fatalf("повторный запуск добавил %d", n)
 	}
 }
 
-// Миграция из списка: версия отматывается, migratePG накатывает шаг заново — данные те же.
 func TestPGClosedTailsMigrationListed(t *testing.T) {
 	w := LegacyFirstBlin(t, false)
 	u, _ := pgURLs.Load(w.S)

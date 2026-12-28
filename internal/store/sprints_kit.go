@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Типы и чтения спринтов для тестов хранилища: прод читает через service.SprintService.
 type (
 	Sprint        = issue.Sprint
 	SprintInput   = issue.SprintInput
@@ -27,7 +26,6 @@ type CompleteResult struct {
 	Sprint *Sprint
 }
 
-// PlanResult — итог планирования: спринт до правки, объём после, velocity, затронутые задачи.
 type PlanResult struct {
 	Sprint   *Sprint
 	Velocity float64
@@ -55,7 +53,6 @@ func (s *Store) Sprints(ctx context.Context, closed bool) ([]*Sprint, error) {
 	return ss, err
 }
 
-// ActiveSprint — идущий спринт доски или nil.
 func (s *Store) ActiveSprint(ctx context.Context) (*Sprint, error) {
 	sp, found, err := s.SprintRepo().ActiveSprint(ctx)
 	if err != nil || !found {
@@ -74,7 +71,6 @@ func (s *Store) SprintRef(ctx context.Context, ref string) (int64, error) {
 	return issue.SprintRef(ctx, s.SprintRepo(), ref)
 }
 
-// SprintTasks — задачи спринта по рангу, вместе с закрытыми.
 func (s *Store) SprintTasks(ctx context.Context, id int64) ([]*Task, error) {
 	return s.List(ctx, Filter{Sprint: strconv.FormatInt(id, 10), IncludeArchived: true, ArchivedProject: true, Sort: "rank"})
 }

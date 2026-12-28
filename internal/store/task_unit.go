@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// TaskUnits — граница транзакции записи задач: единица работы раздаёт репозитории доменов над одной tx.
 func (s *Store) TaskUnits() issue.TaskUnits { return taskUnits{s} }
 
 type taskUnits struct{ s *Store }
@@ -17,7 +16,7 @@ func (r taskUnits) Write(ctx context.Context, fn func(issue.TaskUnit) error) err
 	return r.s.Write(ctx, func(tx Tx) error { return fn(newTaskUnit(r.s, tx)) })
 }
 
-// taskUnit — единица работы записи задач. q — запросчик чтений: транзакция, а вне единицы (tx пуст) — база.
+// q — транзакция, а вне единицы (tx пуст) — база.
 type taskUnit struct {
 	s  *Store
 	q  Querier
@@ -61,10 +60,9 @@ func (u taskUnit) Emit(ctx context.Context, e issue.Event) error {
 
 func (u taskUnit) Stamp() string { return u.s.Stamp() }
 
-// refReads — чтения разбора ссылки над любым запросчиком: для кода вне единицы работы.
 func refReads(q Querier) issue.RefReads { return taskRepo{q: q} }
 
-// VersionName — имя версии для журнала задачи; «—», если версии не прочитать.
+// «—», если версии не прочитать.
 func (r versionRepo) VersionName(ctx context.Context, id int64) string { return r.versionName(ctx, id) }
 
 func (s *Store) PlanReads() issue.PlanReads { return planReads{s} }

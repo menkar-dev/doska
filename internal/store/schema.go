@@ -20,19 +20,14 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// migration — шаг схемы. fkOff — шаг пересобирает таблицы, на которые ссылаются внешние ключи:
-// SQLite разрешает это только при выключенных foreign_keys (иначе DROP TABLE tasks каскадом
-// снёс бы журнал и теги), вне транзакции; перед коммитом
-// проверяется foreign_key_check. fn — шаг данных на Go после sql в той же транзакции.
+// fkOff — шаг пересобирает таблицы, на которые ссылаются внешние ключи: SQLite разрешает это только с выключенными foreign_keys (иначе DROP TABLE tasks каскадом снёс бы журнал и теги) и вне транзакции.
 type migration struct {
 	sql   string
 	fkOff bool
 	fn    func(ctx context.Context, tx *sql.Tx) error
 }
 
-// migrations применяются по порядку; номер применённой лежит в user_version.
-// Править уже выпущенную миграцию нельзя — только дописывать новую. Исключение — защита повторного наката,
-// не меняющая результат первого.
+// Номер применённой лежит в user_version. Выпущенную миграцию не править, только дописывать новую; исключение — защита повторного наката, не меняющая результат первого.
 var migrations = []migration{
 	{sql: `CREATE TABLE tasks (
 		id          INTEGER PRIMARY KEY,
@@ -80,9 +75,7 @@ var migrations = []migration{
 	);
 	CREATE INDEX entries_task ON entries(task_id, id);`},
 
-	// №2: CHECK на то, что код и так проверяет, — чтобы запись мимо кода (руками
-	// через sqlite3, будущей миграцией) не положила в базу то, что код потом не
-	// прочтёт. Статус не проверяется: набор статусов — дело процесса проекта.
+	// №2. Чтобы запись мимо кода не положила в базу то, что код не прочтёт. Статус не проверяется: его набор — дело процесса проекта.
 	{fkOff: true, sql: `CREATE TABLE tasks_new (
 		id          INTEGER PRIMARY KEY,
 		title       TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
@@ -146,7 +139,7 @@ var migrations = []migration{
 	DROP TABLE task_tags;
 	ALTER TABLE task_tags_new RENAME TO task_tags;`},
 
-	// №3: проекты, процессы (workflow) и метки становятся сущностями; поведение для прежних данных не меняется.
+	// №3
 	{sql: `CREATE TABLE workflows (
 		id         INTEGER PRIMARY KEY,
 		name       TEXT NOT NULL UNIQUE CHECK (length(trim(name)) BETWEEN 1 AND 80),
@@ -259,18 +252,14 @@ var migrations = []migration{
 	JOIN workflows w ON w.id = COALESCE(p.workflow_id, (SELECT id FROM workflows WHERE is_default = 1))
 	LEFT JOIN workflow_statuses ws ON ws.workflow_id = w.id AND ws.key = t.status;`},
 
-	// №4: сессии интерфейса — чтобы выход отзывал cookie, а не только стирал её
-	// в одном браузере (session_repo.go).
+	// №4. сессии интерфейса: выход отзывает cookie, а не только стирает её в браузере.
 	{sql: `CREATE TABLE sessions (
 		id         TEXT PRIMARY KEY CHECK (length(id) = 32),
 		created_at TEXT NOT NULL,
 		expires_at TEXT NOT NULL
 	);`},
 
-	// №5: типы задач и ключи проекта (types.go). Тип — по правилам
-	// backfillTypesAndKeys; номер задачи в проекте — по возрастанию id;
-	// префикс — из ключа проекта. task_keys — прежние ключи задач (после
-	// переноса в другой проект или смены префикса), чтобы ссылки не умирали.
+	// №5. task_keys — прежние ключи задач (перенос, смена префикса), чтобы ссылки не умирали.
 	{sql: `ALTER TABLE tasks ADD COLUMN type TEXT NOT NULL DEFAULT 'task'
 		CHECK (type IN ('task', 'bug', 'story', 'epic', 'subtask'));
 	ALTER TABLE tasks ADD COLUMN seq INTEGER CHECK (seq IS NULL OR seq > 0);
@@ -304,8 +293,7 @@ var migrations = []migration{
 	LEFT JOIN workflow_statuses ws ON ws.workflow_id = w.id AND ws.key = t.status;`,
 		fn: backfillTypesAndKeys},
 
-	// №6: релизы — версии проекта (versions.go). У задачи не больше одной
-	// версии и только своего проекта: триггеры держат это и мимо кода.
+	// №6. У задачи не больше одной версии и только своего проекта: триггеры держат это и мимо кода.
 	{sql: `CREATE TABLE versions (
 		id           INTEGER PRIMARY KEY,
 		project      TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
@@ -327,9 +315,7 @@ var migrations = []migration{
 		WHEN NEW.fix_version IS NOT NULL AND NOT EXISTS (SELECT 1 FROM versions WHERE id = NEW.fix_version AND project = NEW.project)
 		BEGIN SELECT RAISE(ABORT, 'версия задачи — из другого проекта'); END;`},
 
-	// №7: спринты (sprints.go). Идущий спринт в проекте один; задача — в
-	// спринте своего проекта (триггер). sprint_burndown — объём и остаток SP
-	// активного спринта по дням, пишется после каждой записи.
+	// №7. Идущий спринт в проекте один; задача — в спринте своего проекта (триггер).
 	{sql: `CREATE TABLE sprints (
 		id           INTEGER PRIMARY KEY,
 		project      TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
@@ -362,8 +348,7 @@ var migrations = []migration{
 		PRIMARY KEY (sprint_id, day)
 	);`},
 
-	// №8: учёт времени (worklog.go). Оценка в часах уже есть (tasks.hours);
-	// остаток — явный, если задан; журнал работ — минутами по дням.
+	// №8
 	{sql: `ALTER TABLE tasks ADD COLUMN remaining REAL CHECK (remaining IS NULL OR remaining >= 0);
 	CREATE TABLE worklogs (
 		id         INTEGER PRIMARY KEY,
@@ -376,10 +361,7 @@ var migrations = []migration{
 	);
 	CREATE INDEX worklogs_task ON worklogs(task_id, day);`},
 
-	// №9: остаток — целыми минутами, и запись журнала помнит, на сколько
-	// уменьшила остаток: удаление возвращает ровно это, без дрейфа округлений.
-	// Прежние значения в часах округляются до минут; прежним записям дельта —
-	// их минуты (так они и возвращались до сих пор).
+	// №9. Запись журнала помнит, на сколько уменьшила остаток: удаление возвращает ровно это, без дрейфа округлений.
 	{sql: `ALTER TABLE tasks ADD COLUMN remaining_min INTEGER
 		CHECK (remaining_min IS NULL OR remaining_min BETWEEN 0 AND 600000);
 	UPDATE tasks SET remaining_min = MIN(600000, CAST(round(remaining * 60) AS INTEGER)) WHERE remaining IS NOT NULL;
@@ -387,8 +369,7 @@ var migrations = []migration{
 	ALTER TABLE worklogs ADD COLUMN delta_min INTEGER;
 	UPDATE worklogs SET delta_min = minutes;`},
 
-	// №10: состав закрытого спринта замораживается в sprint_tasks и читается оттуда; task_id без внешнего
-	// ключа намеренно — удаление задачи историю не переписывает.
+	// №10. task_id без внешнего ключа намеренно: удаление задачи историю не переписывает.
 	{sql: `CREATE TABLE sprint_tasks (
 		sprint_id INTEGER NOT NULL REFERENCES sprints(id) ON DELETE CASCADE,
 		task_id   INTEGER NOT NULL,
@@ -410,12 +391,10 @@ var migrations = []migration{
 		UNION ALL
 		SELECT sprint_id, task_id, points, category FROM sprint_tasks;`},
 
-	// №11: оценки в часах больше потолка (10000 ч) или бесконечные, оставшиеся
-	// с до-потолочных версий, снимаются с записью в журнал; задачам, которые
-	// миграция №10 вынула из закрытых спринтов, дописываются события.
+	// №11. снимает оценки выше 10000 ч и бесконечные; дописывает события задачам, вынутым №10.
 	{fn: fixHoursAndDetachEvents},
 
-	// №12: сохранённые фильтры (filters.go) — именованные запросы JQL.
+	// №12
 	{sql: `CREATE TABLE saved_filters (
 		id         INTEGER PRIMARY KEY,
 		name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 320),
@@ -426,9 +405,7 @@ var migrations = []migration{
 		updated_at TEXT NOT NULL
 	);`},
 
-	// №13: срезы для cumulative flow (reports.go) — по проекту и категории
-	// на каждый день; пишутся в Write() той же транзакцией. Прошлое
-	// восстанавливается приблизительно по датам создания и закрытия (approx).
+	// №13. Прошлое восстанавливается приблизительно по датам создания и закрытия (approx).
 	{sql: `CREATE TABLE flow_daily (
 		project  TEXT NOT NULL,
 		day      TEXT NOT NULL,
@@ -439,8 +416,7 @@ var migrations = []migration{
 		PRIMARY KEY (project, day, category)
 	) WITHOUT ROWID;`, fn: backfillFlow},
 
-	// №14: waits_owner — флаг статуса, а не ключ waiting_owner; flow_rev — счётчик правок, от которых
-	// зависит cumulative flow: Write() пересчитывает срез, только если он сдвинулся.
+	// №14. flow_rev — счётчик правок, от которых зависит cumulative flow: Write() пересчитывает срез, только если он сдвинулся.
 	{sql: `ALTER TABLE workflow_statuses ADD COLUMN waits_owner INTEGER NOT NULL DEFAULT 0 CHECK (waits_owner IN (0, 1));
 	UPDATE workflow_statuses SET waits_owner = 1 WHERE key = 'waiting_owner' AND category = 'waiting';
 	DELETE FROM flow_daily WHERE project NOT IN (SELECT key FROM projects);
@@ -455,7 +431,7 @@ var migrations = []migration{
 	CREATE TRIGGER flow_rev_proj_upd AFTER UPDATE OF workflow_id ON projects BEGIN UPDATE flow_rev SET n = n + 1; END;
 	CREATE TRIGGER flow_rev_proj_del AFTER DELETE ON projects BEGIN UPDATE flow_rev SET n = n + 1; END;`},
 
-	// №15: вложения (attachments.go) — содержимое в каталоге по SHA-256, здесь описание.
+	// №15
 	{sql: `CREATE TABLE attachments (
 		id         INTEGER PRIMARY KEY,
 		task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -478,8 +454,7 @@ var migrations = []migration{
 		INSERT OR REPLACE INTO attachment_orphans(sha256, since) VALUES (OLD.sha256, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 	END;`},
 
-	// №16: наблюдатели и уведомления (notify.go). Кто следит и кого будить —
-	// решают триггеры, чтобы ни один путь записи не прошёл мимо.
+	// №16. Кто следит и кого будить, решают триггеры, чтобы ни один путь записи не прошёл мимо.
 	{sql: `CREATE TABLE watchers (
 		task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
 		who     TEXT NOT NULL CHECK (who <> ''),
@@ -527,8 +502,7 @@ var migrations = []migration{
 			WHERE NEW.kind = 'comment' OR NOT EXISTS (SELECT 1 FROM entries WHERE task_id = NEW.task_id AND id < NEW.id);
 	END;`},
 
-	// №17: правка и удаление комментариев с историей (comments.go); лента
-	// активности идёт по entries(id) — индекс по задаче уже есть.
+	// №17
 	{sql: `ALTER TABLE entries ADD COLUMN edited_at TEXT;
 	ALTER TABLE entries ADD COLUMN deleted_at TEXT;
 	ALTER TABLE entries ADD COLUMN deleted_by TEXT;
@@ -549,8 +523,7 @@ var migrations = []migration{
 		SELECT RAISE(ABORT, 'события журнала, автор и задача записи не меняются');
 	END;`},
 
-	// №18: дата начала задачи (роадмап эпиков, roadmap.go). Начало не позже
-	// срока — проверяет код с понятной ошибкой, а триггер страхует любой путь.
+	// №18. Начало не позже срока: проверяет код, триггер страхует.
 	{sql: `ALTER TABLE tasks ADD COLUMN start_date TEXT CHECK (start_date IS NULL OR date(start_date) IS start_date);
 	CREATE TRIGGER tasks_start_due_ins BEFORE INSERT ON tasks
 		WHEN NEW.start_date IS NOT NULL AND NEW.due IS NOT NULL AND NEW.start_date > NEW.due BEGIN
@@ -561,9 +534,7 @@ var migrations = []migration{
 		SELECT RAISE(ABORT, 'начало позже срока');
 	END;`},
 
-	// №19: служебные подписи («api» — запись без автора, «неизвестно» — из
-	// старых данных) — не люди и не агенты: наблюдателями не бывают, их
-	// уведомления, набранные при заполнении №16, — мусор.
+	// №19. Служебные подписи («api», «неизвестно») не люди и не агенты: наблюдателями не бывают.
 	{sql: `DELETE FROM notifications WHERE who IN ('api', 'неизвестно');
 	DELETE FROM watchers WHERE who IN ('api', 'неизвестно');
 	DROP TRIGGER notify_watchers;
@@ -577,11 +548,7 @@ var migrations = []migration{
 			AND (NEW.kind = 'comment' OR NOT EXISTS (SELECT 1 FROM entries WHERE task_id = NEW.task_id AND id < NEW.id));
 	END;`},
 
-	// №20: история комментариев неизменна — кроме одного пути: владелец стирает
-	// прежние тексты навсегда (text → '', отметка purged_*; остальное как
-	// было). Удалить строку истории можно только вместе с записью (каскад
-	// при удалении задачи). Время записи журнала тоже не меняется. Счётчик
-	// cumulative flow — только когда статус, проект или оценка правда другие.
+	// №20. История неизменна, кроме одного пути: владелец стирает прежние тексты навсегда (text → '', отметка purged_*).
 	{sql: `ALTER TABLE entry_revisions ADD COLUMN purged_at TEXT;
 	ALTER TABLE entry_revisions ADD COLUMN purged_by TEXT;
 	CREATE TRIGGER entry_revisions_frozen BEFORE UPDATE ON entry_revisions
@@ -606,13 +573,10 @@ var migrations = []migration{
 		UPDATE flow_rev SET n = n + 1;
 	END;`},
 
-	// №21: объём закрытого спринта на момент завершения. Незакрытые задачи
-	// уезжают из спринта до заморозки состава, и без этого «сделано N из M»
-	// у закрытого спринта всегда выходило «N из N».
+	// №21. Незакрытые задачи уезжают из спринта до заморозки состава: без этого «сделано N из M» всегда было бы «N из N».
 	{sql: `ALTER TABLE sprints ADD COLUMN scope_points INTEGER CHECK (scope_points IS NULL OR scope_points >= 0);`},
 
-	// №22: триггер истории комментариев с purged_by IS NOT NULL: NEW.purged_by <> '' при NULL давал NULL,
-	// и стирание без «кем» проходило. Отдельной миграцией: живые базы уже применили №20.
+	// №22. NEW.purged_by <> '' при NULL даёт NULL, и стирание без «кем» проходило. Отдельной миграцией: живые базы уже применили №20.
 	{sql: `DROP TRIGGER entry_revisions_frozen;
 	CREATE TRIGGER entry_revisions_frozen BEFORE UPDATE ON entry_revisions
 		WHEN NOT (OLD.purged_at IS NULL AND NEW.purged_at IS NOT NULL AND NEW.purged_by IS NOT NULL AND NEW.purged_by <> '' AND NEW.text = ''
@@ -621,8 +585,7 @@ var migrations = []migration{
 		SELECT RAISE(ABORT, 'история комментария не меняется — стереть её навсегда может только владелец');
 	END;`},
 
-	// №23: флаг queue у статуса — статус категории active, который на деле очередь (To Do);
-	// дашборд и cumulative flow не считают такие задачи работой.
+	// №23. queue — статус категории active, который на деле очередь: дашборд и cumulative flow не считают его работой.
 	{sql: `ALTER TABLE workflow_statuses ADD COLUMN queue INTEGER NOT NULL DEFAULT 0 CHECK (queue IN (0, 1));
 	UPDATE workflow_statuses SET queue = 1 WHERE key = 'ready' AND category = 'active';
 	DROP VIEW task_state;
@@ -648,19 +611,16 @@ var migrations = []migration{
 		UPDATE flow_rev SET n = n + 1;
 	END;`, fn: resnapFlowToday},
 
-	// №24: спринт один на все проекты; одноимённые спринты разных проектов сливаются в один.
+	// №24. Одноимённые спринты разных проектов сливаются в один.
 	{fkOff: true, sql: `SELECT 1;`, fn: mergeSprints},
 
-	// №25: статуса «Blocked» больше нет: блокировка — маркер по связи blocked_by, а не место на доске.
+	// №25. Блокировка — маркер по связи blocked_by, а не статус.
 	{sql: `SELECT 1;`, fn: dropBlockedStatus},
 
-	// №26: процесс «Standard» — как он работает на живой доске: девять статусов
-	// с флагами и WIP и 35 переходов (standard_workflow.json). Только если процесс №1 всё ещё
-	// нетронутый посев №3; правленый (живая доска) остаётся как есть.
+	// №26. Только если процесс №1 всё ещё нетронутый посев №3; правленый остаётся.
 	{sql: `SELECT 1;`, fn: standardWorkflowSQLite},
 
-	// №27: поля-чеклисты DoR/DoD. tasks.custom — значения полей задачи (JSON), fields —
-	// описания полей; шаблон, переключатель и режим по проектам лежат в fields.config.
+	// №27
 	{sql: `ALTER TABLE tasks ADD COLUMN custom TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(custom));
 	CREATE TABLE fields (
 		key         TEXT PRIMARY KEY,
@@ -672,8 +632,7 @@ var migrations = []migration{
 	INSERT INTO fields(key, name, type, config) VALUES
 		('cf_dor', 'Ready', 'checklist', '{"projects":{}}'),
 		('cf_dod', 'Done', 'checklist', '{"projects":{}}');`},
-	// №28: пользователи, участники проектов, сессия с пользователем.
-	// username хранится в нижнем регистре (уникальность без учёта регистра — в Go).
+	// №28
 	{sql: `CREATE TABLE users (
 		id         INTEGER PRIMARY KEY AUTOINCREMENT,
 		username   TEXT NOT NULL UNIQUE CHECK (length(username) BETWEEN 2 AND 32),
@@ -692,43 +651,38 @@ var migrations = []migration{
 	CREATE INDEX project_members_user ON project_members(user_id);
 	ALTER TABLE sessions ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
 	CREATE INDEX sessions_user ON sessions(user_id);`},
-	// №29: событие журнала и аудита — ключ каталога и JSON-аргументы. Прежние строки
-	// остаются как были (key IS NULL): их text и есть содержимое.
+	// №29
 	{sql: `SELECT 1;`, fn: addEventColumns},
-	// №30: состав закрытых спринтов дополняется хвостом, уехавшим при завершении
-	// (раньше он не замораживался); только данные.
+	// №30
 	{sql: `SELECT 1;`, fn: restoreClosedTailsSQLite},
-	// №31: статус задачи — по номеру (tasks.status_id), проект обязателен; текстовый tasks.status до №32
-	// остаётся зеркалом, status_id из него выводят триггеры.
+	// №31
 	{fkOff: true, sql: `SELECT 1;`, fn: addStatusIDs},
-	// №32: текстовый tasks.status и триггеры статуса и проекта уходят; status_id NOT NULL и FK на проект —
-	// настоящие, как в Postgres. Статус пишет слой статусов (issue.StatusInProject).
+	// №32. Статус пишет слой статусов (issue.StatusInProject).
 	{fkOff: true, sql: dropTaskStatusSQL, fn: checkTasksStatusPlaced},
-	// №33: статусы в аргументах журнала задач и журнала настроек — номером; только данные.
+	// №33
 	{sql: `SELECT 1;`, fn: journalStatusIDsSQLite},
-	// №34: справочник пользователей — вид записи и подпись в данных, агенты строками
-	// справочника; личные API-токены и учёт запросов по общему токену.
+	// №34
 	{sql: `SELECT 1;`, fn: migrateDirectorySQLite},
-	// №35: роли, группы, схемы прав и участники проектов с ролью; сегодняшние права переносятся данными.
+	// №35
 	{sql: `SELECT 1;`, fn: migrateRolesSQLite},
-	// №36: состояние демо-проекта (demo_repo.go). Строка 'pending' появляется только в базе, созданной с нуля (migrate).
+	// №36. Строка 'pending' появляется только в базе, созданной с нуля (migrate).
 	{sql: `CREATE TABLE IF NOT EXISTS demo_state (
 		id       INTEGER PRIMARY KEY CHECK (id = 1),
 		state    TEXT NOT NULL CHECK (state IN ('pending', 'installed', 'removed')),
 		manifest TEXT NOT NULL DEFAULT '{}',
 		at       TEXT NOT NULL
 	);`},
-	// №37: участники проекта ссылаются на пользователя и группу внешними ключами.
+	// №37
 	{sql: `SELECT 1;`, fn: migrateMemberRefsSQLite},
-	// №38: привязки личностей входа (identity_migration.go).
+	// №38
 	{sql: identitiesSQL},
-	// №39: пул агентов (agent_migration.go).
+	// №39
 	{sql: agentProfilesSQL},
-	// №40 занят запусками агентов (ветка launch-agents): на базах, где они были, он уже накатан.
+	// №40. №40 занят запусками агентов (ветка launch-agents): на тех базах он уже накатан.
 	{sql: `SELECT 1;`},
-	// №41: отметка «следующий спринт» — задача ждёт спринт, которого ещё нет.
+	// №41
 	{sql: `SELECT 1;`, fn: addNextSprint},
-	// №42: след импорта задач (import_repo.go).
+	// №42
 	{sql: `CREATE TABLE IF NOT EXISTS task_imports (
 		task_id     INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
 		project     TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
@@ -750,8 +704,7 @@ func addNextSprint(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-// addEventColumns добавляет key и args журналу и аудиту, если их ещё нет: SQLite не знает
-// ADD COLUMN IF NOT EXISTS, а откат user_version на ручной правке не должен ронять повторный накат.
+// SQLite не знает ADD COLUMN IF NOT EXISTS, а откат user_version не должен ронять повторный накат.
 func addEventColumns(ctx context.Context, tx *sql.Tx) error {
 	for _, table := range []string{"entries", "audit"} {
 		for _, col := range []string{"key", "args"} {
@@ -770,8 +723,6 @@ func addEventColumns(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// dropBlockedStatus — данные миграции №25: убрать статус с ключом blocked из
-// всех процессов вместе с его переходами, а сидящие в нём задачи перевести.
 func dropBlockedStatus(ctx context.Context, tx *sql.Tx) error {
 	at := time.Now().UTC().Format(TimeLayout)
 	rows, err := tx.QueryContext(ctx, `SELECT workflow_id, label FROM workflow_statuses WHERE key = 'blocked' ORDER BY workflow_id`)
@@ -802,8 +753,7 @@ func dropBlockedStatus(ctx context.Context, tx *sql.Tx) error {
 		return
 	}
 	for _, w := range wfs {
-		// Целевых статусов может не быть: редактор процесса требует backlog, но не active
-		//. Миграция падает, только если задаче правда некуда идти.
+		// Целевых статусов может не быть: редактор процесса требует backlog, но не active.
 		toSprint, sprintLabel, errA := pick(w.id, "active")
 		toBacklog, backlogLabel, errB := pick(w.id, "backlog")
 		trows, err := tx.QueryContext(ctx, `SELECT t.id, t.sprint IS NOT NULL, COALESCE(p.prefix || '-' || t.seq, '#' || t.id)
@@ -876,7 +826,6 @@ func dropBlockedStatus(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// sprintRow — строка sprints до слияния (миграция №24).
 type sprintRow struct {
 	id                                          int64
 	project, name, goal, state                  string
@@ -886,9 +835,7 @@ type sprintRow struct {
 
 var oldSprintName = regexp.MustCompile(`^Спринт (\d+)$`)
 
-// mergeSprints — данные миграции №24: пересобрать sprints без project и
-// слить одноимённые спринты разных проектов. Группа — все идущие вместе
-// (идущий на доске один) либо совпадающие имя, состояние и даты.
+// Группа — все идущие вместе (идущий на доске один) либо совпадающие имя, состояние и даты.
 func mergeSprints(ctx context.Context, tx *sql.Tx) error {
 	for _, q := range []string{
 		`DROP TRIGGER tasks_sprint_insert`, `DROP TRIGGER tasks_sprint_update`,
@@ -916,7 +863,6 @@ func mergeSprints(ctx context.Context, tx *sql.Tx) error {
 	}
 	rows.Close()
 
-	// Группы: ключ → представитель (наименьший номер) и участники.
 	type group struct {
 		rep     *sprintRow
 		members []*sprintRow
@@ -960,7 +906,7 @@ func mergeSprints(ctx context.Context, tx *sql.Tx) error {
 	for _, g := range groups {
 		m := *g.rep
 		name := m.name
-		if used[name] { // то же имя, но другие даты или состояние — различаем проектом
+		if used[name] {
 			name = fmt.Sprintf("%s (%s)", name, m.project)
 			for n := 2; used[name]; n++ {
 				name = fmt.Sprintf("%s (%s) %d", m.name, m.project, n)
@@ -1041,7 +987,6 @@ func mergeSprints(ctx context.Context, tx *sql.Tx) error {
 	}
 	for _, q := range []string{
 		`UPDATE tasks SET sprint = (SELECT rep FROM sprint_merge WHERE old = tasks.sprint) WHERE sprint IS NOT NULL`,
-		// Объём и остаток слитых за один день складываются.
 		`CREATE TEMP TABLE bd AS SELECT m.rep AS sprint_id, b.day AS day, SUM(b.scope) AS scope, SUM(b.remaining) AS remaining
 			FROM sprint_burndown b JOIN sprint_merge m ON m.old = b.sprint_id GROUP BY m.rep, b.day`,
 		`DELETE FROM sprint_burndown`,
@@ -1070,8 +1015,6 @@ func mergeSprints(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// resnapFlowToday — данные миграции №23: сегодняшний срез cumulative flow
-// заново, уже с очередью отдельно от работы.
 func resnapFlowToday(ctx context.Context, tx *sql.Tx) error {
 	day := time.Now().Format(DateLayout)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM flow_daily WHERE day = ?`, day); err != nil {
@@ -1081,7 +1024,6 @@ func resnapFlowToday(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-// fixHoursAndDetachEvents — данные миграции №11.
 func fixHoursAndDetachEvents(ctx context.Context, tx *sql.Tx) error {
 	at := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
 	rows, err := tx.QueryContext(ctx, `SELECT id, hours FROM tasks WHERE hours IS NOT NULL AND NOT (hours >= 0 AND hours <= ?)`, maxHours)
@@ -1114,8 +1056,6 @@ func fixHoursAndDetachEvents(ctx context.Context, tx *sql.Tx) error {
 	if len(fix) > 0 {
 		log.Printf("миграция №11, подготовка данных: оценка больше %d ч или бесконечная снята — строк: %d", maxHours, len(fix))
 	}
-	// Незакрытые задачи в замороженном составе — ровно те, что миграция №10
-	// вынула: завершение спринта замораживает только сделанные и отменённые.
 	res, err := tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at)
 		SELECT m.task_id, 'event', 'taskboard', 'Спринт: вынута из закрытого спринта «' || sp.name || '» (была переоткрыта до миграции №10)', ?
 		FROM sprint_tasks m JOIN sprints sp ON sp.id = m.sprint_id JOIN tasks t ON t.id = m.task_id
@@ -1129,14 +1069,12 @@ func fixHoursAndDetachEvents(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// ErrNewerSchema — базу записала более новая версия. Старый бинарь её не
-// трогает: иначе он писал бы в схему, которой не знает.
+// Старый бинарь такую базу не трогает: писал бы в схему, которой не знает.
 var ErrNewerSchema = errors.New("the database schema is newer than this binary")
 
 func (s *Store) migrate() error {
 	ctx := context.Background()
-	// Своё соединение на всю миграцию: PRAGMA foreign_keys действует на
-	// соединение, и с выключенными ключами оно не должно уйти в общий пул.
+	// PRAGMA foreign_keys действует на соединение: с выключенными ключами оно не должно уйти в общий пул.
 	var v int
 	if err := s.DB.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&v); err != nil {
 		return err
@@ -1145,9 +1083,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("%w: user_version %d, but this binary knows schemas up to #%d — "+
 			"update doska or restore the database from a snapshot of this version", ErrNewerSchema, v, len(migrations))
 	}
-	// Перед миграцией существующей базы — проверенный снимок файла: если
-	// миграция или подготовка данных окажутся не тем, есть куда вернуться.
-	// Пустая база (v = 0) снимка не требует.
+	// Снимок перед миграцией существующей базы: есть куда вернуться.
 	if v > 0 && v < len(migrations) && s.schemaBackupDir != "" {
 		name := fmt.Sprintf("%sschema-v%d-%s%s", premigrationPrefix, v, time.Now().Format(premigrationStamp), BackupSuffix)
 		n, _, err := vacuumSnapshot(ctx, s.DB, s.schemaBackupDir, name)
@@ -1176,18 +1112,14 @@ func (s *Store) migrate() error {
 	return nil
 }
 
-// demoPendingSQL — пометка новой базы: на уже жившей доске демо само не появляется.
 const demoPendingSQL = `INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', ?) ON CONFLICT DO NOTHING`
 
 // fixup — правка данных, которые новая схема иначе не приняла бы.
 type fixup struct{ what, sql string }
 
-// fixups[i] — правки перед миграцией №i+1: CHECK новой схемы ложатся на
-// данные, записанные без них (руками, старым бинарём). Каждая правка мягкая —
-// обрезать, снять необязательное, поставить значение по умолчанию — и
-// пишется в лог со счётом строк. Исходные данные остаются в снимке выше.
+// fixups[i] — мягкие правки перед миграцией №i+1: CHECK новой схемы ложатся на данные, записанные без них.
 var fixups = map[int][]fixup{
-	1: { // перед №2: CHECK на задачи, связи, журнал, теги
+	1: {
 		{"пустой заголовок → «(без заголовка)»", `UPDATE tasks SET title = '(без заголовка)' WHERE length(trim(title)) = 0`},
 		{"заголовок длиннее 200 символов обрезан", `UPDATE tasks SET title = substr(trim(title), 1, 200) WHERE length(trim(title)) > 200`},
 		{"описание больше 64 КБ обрезано", `UPDATE tasks SET description = substr(description, 1, 16000) WHERE length(CAST(description AS BLOB)) > 65536`},
@@ -1208,7 +1140,7 @@ var fixups = map[int][]fixup{
 		{"записи журнала без автора → «неизвестно»", `UPDATE entries SET author = 'неизвестно' WHERE author = ''`},
 		{"пустые теги удалены", `DELETE FROM task_tags WHERE trim(tag) = ''`},
 	},
-	2: { // перед №3: проекты и метки становятся сущностями с ограничениями
+	2: {
 		{"проект из одних пробелов → без проекта", `UPDATE tasks SET project = '' WHERE project <> '' AND trim(project) = ''`},
 		{"проект длиннее 60 символов обрезан", `UPDATE tasks SET project = rtrim(substr(trim(project), 1, 60)) WHERE length(trim(project)) > 60`},
 		{"пробелы вокруг проекта убраны", `UPDATE tasks SET project = trim(project) WHERE project <> trim(project)`},
@@ -1218,7 +1150,6 @@ var fixups = map[int][]fixup{
 	},
 }
 
-// preflight применяет fixups[i] одной транзакцией и пишет в лог, что поправлено.
 func preflight(ctx context.Context, conn *sql.Conn, i int) error {
 	fs := fixups[i]
 	if len(fs) == 0 {
@@ -1284,8 +1215,7 @@ func applyMigration(ctx context.Context, conn *sql.Conn, i int, m migration) (er
 
 type Tx = *sql.Tx
 
-// Write — единица работы записи: мьютекс записи, открытие транзакции бэкенда (SQLite IMMEDIATE,
-// Postgres advisory-блокировка), fn, снимки burndown и flow до фиксации, commit.
+// Снимки burndown и flow — до фиксации, той же транзакцией.
 func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1301,9 +1231,6 @@ func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 	if err := fn(tx); err != nil {
 		return err
 	}
-	// Точка burndown идущих спринтов — после любой записи; срез cumulative
-	// flow — если запись тронула задачи или процессы (flow_rev сдвинулся).
-	// Всё той же транзакцией.
 	if err := s.snapBurndown(ctx, tx); err != nil {
 		return err
 	}
@@ -1319,8 +1246,7 @@ func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 	return tx.Commit()
 }
 
-// backfillTypesAndKeys — данные к миграции №5: эпик — задача с подзадачами, названная эпиком
-// (метка или заголовок «Эпик…»/«Э<цифра>…»).
+// Эпик — задача с подзадачами, названная эпиком (метка или заголовок «Эпик…»/«Э<цифра>…»).
 func backfillTypesAndKeys(ctx context.Context, tx *sql.Tx) error {
 	const hasKids = `EXISTS (SELECT 1 FROM task_links k WHERE k.kind = 'parent' AND k.src = tasks.id)`
 	const hasParent = `EXISTS (SELECT 1 FROM task_links k WHERE k.kind = 'parent' AND k.dst = tasks.id)`
@@ -1411,8 +1337,7 @@ func intList(ctx context.Context, q Querier, query string, args ...any) ([]int64
 	return out, rows.Err()
 }
 
-// backfillFlow — срезы за прошлые дни для миграции: по датам создания и закрытия.
-// Помечается approx: точной истории категорий до этого дня нет.
+// Помечается approx: точной истории категорий нет.
 func backfillFlow(ctx context.Context, tx *sql.Tx) error {
 	type tk struct {
 		project, cat  string
@@ -1498,7 +1423,6 @@ func backfillFlow(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// taskStateView — task_state над номером статуса: процесс задачи — процесс её проекта, статус — по tasks.status_id.
 const taskStateView = `CREATE VIEW task_state AS
 	SELECT t.id AS task_id,
 		p.workflow_id AS workflow_id,
@@ -1524,7 +1448,6 @@ const sprintMembersView = `CREATE VIEW sprint_members AS
 	UNION ALL
 	SELECT sprint_id, task_id, points, category FROM sprint_tasks`
 
-// Номер статуса по ключу в процессе проекта (NULL — такого нет): для строки tasks.
 const statusIDOfTask = `SELECT ws.id FROM projects p JOIN workflow_statuses ws ON ws.workflow_id = p.workflow_id AND ws.key = tasks.status
 	WHERE p.key = tasks.project`
 
@@ -1533,9 +1456,7 @@ const syncStatusID = `UPDATE tasks SET status_id = (SELECT ws.id FROM projects p
 		WHERE p.key = NEW.project) WHERE id = NEW.id;
 	SELECT RAISE(ABORT, 'нет такого статуса в процессе проекта') WHERE (SELECT status_id FROM tasks WHERE id = NEW.id) IS NULL;`
 
-// addStatusIDs — миграция №31: номера статусов, tasks.status_id, обязательный проект. Идемпотентна (откат
-// user_version не должен ронять повторный накат). Задачи без проекта или со статусом, которого нет в процессе
-// проекта, не теряются и не чинятся молча: миграция отказывает и откатывается, база остаётся прежней.
+// Идемпотентна. Задачи без проекта или со статусом вне процесса проекта не чинятся молча: миграция отказывает и откатывается.
 func addStatusIDs(ctx context.Context, tx *sql.Tx) error {
 	errOf := func(_ sql.Result, err error) error { return err }
 	has := func(table, col string) (bool, error) {
@@ -1544,11 +1465,9 @@ func addStatusIDs(ctx context.Context, tx *sql.Tx) error {
 		return n > 0, err
 	}
 	if ok, err := has("tasks", "status"); err != nil || !ok {
-		return err // текстового статуса уже нет (после №32): при откате user_version шаг пуст
+		return err
 	}
-	// Номер статуса — суррогатный PK с AUTOINCREMENT: номер удалённого не достаётся новому. Таблица пересобирается
-	// (миграция идёт с выключенными внешними ключами: иначе DROP снёс бы переходы каскадом); представления и триггеры
-	// на ней пересоздаются.
+	// AUTOINCREMENT: номер удалённого статуса не достаётся новому. Внешние ключи при пересборке выключены, иначе DROP снёс бы переходы каскадом.
 	var pk int
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(pk), 0) FROM pragma_table_info('workflow_statuses') WHERE name = 'id'`).Scan(&pk); err != nil {
 		return err
@@ -1643,8 +1562,7 @@ func addStatusIDs(ctx context.Context, tx *sql.Tx) error {
 	if err := errOf(tx.ExecContext(ctx, `CREATE TRIGGER tasks_status_id_upd AFTER UPDATE OF status, project ON tasks BEGIN `+syncStatusID+` END`)); err != nil {
 		return err
 	}
-	// Смена процесса проекта: статусы, чей ключ есть и в новом процессе, переезжают сами; остальные доедут записью
-	// переноса в той же транзакции.
+	// Статусы с тем же ключом в новом процессе переезжают сами, остальные — записью переноса в той же транзакции.
 	if err := errOf(tx.ExecContext(ctx, `CREATE TRIGGER projects_status_ids AFTER UPDATE OF workflow_id ON projects BEGIN
 		UPDATE tasks SET status_id = (SELECT ws.id FROM workflow_statuses ws WHERE ws.workflow_id = NEW.workflow_id AND ws.key = tasks.status)
 		WHERE project = NEW.key AND EXISTS (SELECT 1 FROM workflow_statuses ws WHERE ws.workflow_id = NEW.workflow_id AND ws.key = tasks.status);
@@ -1657,7 +1575,6 @@ func addStatusIDs(ctx context.Context, tx *sql.Tx) error {
 	return errOf(tx.ExecContext(ctx, sprintMembersView))
 }
 
-// checkTasksPlaced — каждая задача в существующем проекте и в статусе его процесса, иначе отказ со списком.
 func checkTasksPlaced(ctx context.Context, tx *sql.Tx) error {
 	noProject, err := intList(ctx, tx, `SELECT t.id FROM tasks t WHERE NOT EXISTS (SELECT 1 FROM projects p WHERE p.key = t.project) ORDER BY t.id LIMIT 20`)
 	if err != nil {
@@ -1679,7 +1596,6 @@ func checkTasksPlaced(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// tasksTable — tasks без текстового статуса: status_id NOT NULL с внешним ключом, project NOT NULL → projects(key).
 const tasksTable = `CREATE TABLE tasks_new (
 		id          INTEGER PRIMARY KEY,
 		title       TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
@@ -1707,8 +1623,6 @@ const tasksTable = `CREATE TABLE tasks_new (
 		custom      TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(custom))
 	)`
 
-// taskTails — индексы и триггеры, которые теряются вместе со старой таблицей (кроме пяти временных триггеров статуса и
-// проекта, ради которых пересборка и делалась).
 var taskTails = []string{
 	`CREATE INDEX tasks_fix_version ON tasks(fix_version)`,
 	`CREATE INDEX tasks_project ON tasks(project)`,
@@ -1751,9 +1665,7 @@ var taskTails = []string{
 const taskCopyCols = `id, title, description, project, priority, assignee, refs, due, points, hours, value, rank, search,
 	created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom`
 
-// dropTaskStatusSQL — миграция №32: пересборка tasks без текстового статуса (create new → copy → drop → rename).
-// Представления и триггеры, ссылающиеся на tasks, мешают переименованию (SQLite разбирает всю схему), поэтому снимаются
-// и пересоздаются. Повторный накат безвреден: копируются только столбцы новой таблицы.
+// Представления и триггеры на tasks мешают переименованию (SQLite разбирает всю схему), поэтому снимаются и пересоздаются. Повторный накат безвреден.
 var dropTaskStatusSQL = strings.Join(append(append([]string{
 	`DROP VIEW IF EXISTS sprint_members`,
 	`DROP VIEW IF EXISTS task_state`,
@@ -1770,8 +1682,7 @@ var dropTaskStatusSQL = strings.Join(append(append([]string{
 	`ALTER TABLE tasks_new RENAME TO tasks`,
 }, taskTails...), taskStateView, sprintMembersView), ";\n")
 
-// checkTasksStatusPlaced — после пересборки каждая задача в статусе процесса своего проекта, иначе отказ со списком
-// (транзакция откатывается, база остаётся на v31).
+// Иначе отказ: транзакция откатывается, база остаётся на v31.
 func checkTasksStatusPlaced(ctx context.Context, tx *sql.Tx) error {
 	bad, err := intList(ctx, tx, `SELECT t.id FROM tasks t WHERE NOT EXISTS (SELECT 1 FROM projects p
 		JOIN workflow_statuses ws ON ws.workflow_id = p.workflow_id AND ws.id = t.status_id WHERE p.key = t.project) ORDER BY t.id LIMIT 20`)
@@ -1785,18 +1696,16 @@ func checkTasksStatusPlaced(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// Миграция журналов: статус в аргументах записи — номером. Процесс берётся из записи, иначе из проекта задачи;
-// ненайденный статус остаётся прежним с пометкой "u":1. Идемпотентна.
+// Процесс берётся из записи, иначе из проекта задачи; ненайденный статус остаётся прежним с пометкой "u":1. Идемпотентна.
 
-// wfStatusAudit — записи настроек, чей первый аргумент — ключ статуса процесса; у removed статуса уже нет,
-// заново заведённый с тем же ключом не его.
+// У removed статуса уже нет, заново заведённый с тем же ключом — не он.
 var wfStatusAudit = []string{"au.wf_status_added", "au.wf_status_renamed", "au.wf_status_cat", "au.wf_status_color",
 	"au.wf_status_wip", "au.wf_status_queue"}
 
 type journalIDStats struct {
-	Rows, Changed int // записей с аргументами-статусами и из них изменённых
-	Args, Done    int // аргументов-статусов всего и переведённых номером
-	Left          int // оставлено с пометкой
+	Rows, Changed int
+	Args, Done    int
+	Left          int
 }
 
 type wfKey struct {
@@ -1805,9 +1714,9 @@ type wfKey struct {
 }
 
 type statusIndex struct {
-	id    map[wfKey]int64  // (процесс, ключ) → номер
-	label map[int64]string // номер → подпись сейчас
-	wfOf  map[string]int64 // проект → процесс
+	id    map[wfKey]int64 // (процесс, ключ) → номер
+	label map[int64]string
+	wfOf  map[string]int64
 }
 
 func loadStatusIndex(db migRunner) (*statusIndex, error) {
@@ -1830,9 +1739,7 @@ func loadStatusIndex(db migRunner) (*statusIndex, error) {
 	return ix, nil
 }
 
-// resolve — номер статуса и процесс, в котором он найден. Записанный процесс — точное указание: нет в нём ключа —
-// статус не найден. Без процесса в записи берётся процесс проекта задачи, но только если записанная подпись совпала
-// с нынешней: иначе рендер записи изменился бы, а ключ мог принадлежать другому процессу.
+// Записанный процесс — точное указание. Без него берётся процесс проекта задачи, но только если записанная подпись совпала с нынешней: иначе рендер изменился бы, а ключ мог быть из другого процесса.
 func (ix *statusIndex) resolve(wf int64, key, label string, fallback int64) (id, in int64) {
 	if wf != 0 {
 		id, ok := ix.id[wfKey{wf, key}]
@@ -1853,8 +1760,7 @@ func numOf(v any) int64 {
 	return i
 }
 
-// convert переписывает статусы в разобранных аргументах на месте; subjectWF — процесс записи настроек,
-// taskWF — процесс проекта задачи.
+// subjectWF — процесс записи настроек, taskWF — процесс проекта задачи.
 func (ix *statusIndex) convert(v any, subjectWF, taskWF int64, st *journalIDStats, changed *bool) {
 	switch x := v.(type) {
 	case []any:
@@ -1899,7 +1805,6 @@ func (ix *statusIndex) convert(v any, subjectWF, taskWF int64, st *journalIDStat
 	}
 }
 
-// statusKeyArg — ключ статуса в записи настроек как аргумент-статус; нет такого — ключ с пометкой.
 func (ix *statusIndex) statusKeyArg(key string, wf int64, st *journalIDStats) any {
 	st.Args++
 	m := map[string]any{"$": "sk", "wf": wf, "k": key}
@@ -1958,7 +1863,7 @@ func convertRow(db migRunner, ix *statusIndex, st *journalIDStats, audit bool, i
 	dec.UseNumber()
 	var args []any
 	if err := dec.Decode(&args); err != nil {
-		return nil // битые аргументы читаются запасным текстом, как и раньше
+		return nil
 	}
 	before, changed := st.Args, false
 	ix.convert(args, subjectWF, taskWF, st, &changed)

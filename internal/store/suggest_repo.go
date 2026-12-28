@@ -12,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
-// suggestRepo — чтения справочников для подсказок JQL и команд; над базой, записей нет.
 type suggestRepo struct {
 	q   Querier
 	d   Dialect
@@ -25,7 +24,6 @@ func (s *Store) SuggestRepo() issue.SuggestRepo {
 	return suggestRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }}
 }
 
-// visPart — before + «col в видимых проектах» + after; пустой фрагмент, если ограничений нет.
 func visPart(ctx context.Context, before, col, after sqlq.Frag) sqlq.Frag {
 	hidden := issue.HiddenProject(ctx)
 	if hidden == "" {
@@ -59,7 +57,6 @@ func (r suggestRepo) ValidateJQL(ctx context.Context, jql string) error {
 }
 
 func (r suggestRepo) TaskCounts(ctx context.Context, by string) (map[string]int, error) {
-	// Счётчики — по видимым задачам: условие перед GROUP BY.
 	vis := visPart(ctx, sqlq.Const(` WHERE `), sqlq.Const(`project`), sqlq.Cat())
 	var q sqlq.Frag
 	switch by {
@@ -106,7 +103,7 @@ func (r suggestRepo) Statuses(ctx context.Context, projects []string) ([]issue.S
 		where = sqlq.Cat(sqlq.Const(` WHERE w.id IN (SELECT workflow_id FROM projects WHERE key IN (`), sqlq.In(lower),
 			sqlq.Const(`) OR prefix IN (`), sqlq.In(upper), sqlq.Const(`) OR ulower(name) IN (`), sqlq.In(lower), sqlq.Const(`))`))
 	}
-	// участнику — процессы видимых проектов и ничьи: статусы процесса только чужих проектов выдали бы их
+	// статусы процесса только чужих проектов выдали бы их
 	if vis := visPart(ctx, sqlq.Const(`(w.id IN (SELECT workflow_id FROM projects WHERE `), sqlq.Const(`key`),
 		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = w.id))`)); vis.SQL() != "" {
 		if where.SQL() == "" {
@@ -167,7 +164,7 @@ func (r suggestRepo) Projects(ctx context.Context) ([]issue.SuggestProject, erro
 		}
 		out = append(out, p)
 	}
-	// Равные — побайтово: порядок текста в Postgres зависит от локали базы.
+	// Порядок текста в Postgres зависит от локали базы.
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if a.Archived != b.Archived {

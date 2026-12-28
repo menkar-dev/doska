@@ -16,8 +16,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Демо-проект пишется мимо правил: его история задним числом, а сценарии пишут только «сейчас». Всё — одной
-// транзакцией, и всё созданное записано в demo_state.manifest, чтобы удаление забрало ровно это.
+// Демо пишется мимо правил: история задним числом, а сценарии пишут только «сейчас». Всё созданное — в demo_state.manifest, чтобы удаление забрало ровно это.
 
 type demoRepo struct{ s *Store }
 
@@ -60,8 +59,7 @@ func otherProjects(ctx context.Context, q Querier, except string) (bool, error) 
 	return n > 0, err
 }
 
-// demoApart — спринты демо, когда на доске есть и свои проекты: выборки по всей доске их пропускают. nil — отделять
-// нечего.
+// nil — отделять нечего.
 func demoApart(ctx context.Context, q Querier) (map[int64]bool, error) {
 	state, m, err := demoRead(ctx, q)
 	if err != nil || state != issue.DemoInstalled {
@@ -96,7 +94,7 @@ type demoInsert struct {
 	m       demoManifest
 	owner   string
 	wid     int64
-	ids     map[string]int64 // ref → задача
+	ids     map[string]int64
 	version map[string]int64
 	sprints []int64 // номер спринта − 1 → id
 	names   []string
@@ -162,7 +160,6 @@ func (d *demoInsert) exists(ctx context.Context, query string, args ...any) (boo
 	return n > 0, err
 }
 
-// freeName — base или base с номером, которого ещё нет по query (один параметр — имя).
 func (d *demoInsert) freeName(ctx context.Context, query, base, sep string) (string, error) {
 	name := base
 	for i := 2; ; i++ {
@@ -523,7 +520,6 @@ func (d *demoInsert) attachments(ctx context.Context) error {
 	return nil
 }
 
-// rest — списание времени, срезы потока, сохранённые фильтры и чек-лист проекта.
 func (d *demoInsert) rest(ctx context.Context) error {
 	for _, w := range d.set.Worklogs {
 		if _, err := d.tx.ExecContext(ctx, `INSERT INTO worklogs(task_id, author, minutes, day, comment, created_at, delta_min) VALUES (?,?,?,?,?,?,0)`,
@@ -573,8 +569,7 @@ func demoChecklist(ctx context.Context, tx *sql.Tx, project string, cfg issue.Ch
 	return f.save(ctx, tx)
 }
 
-// notifications: записи задним числом не должны будить никого. На новой доске владельцу остаются непрочитанными
-// несколько комментариев — чтобы «Входящие» демо не были пустыми.
+// Записи задним числом не должны будить никого.
 func (d *demoInsert) notifications(ctx context.Context, fresh bool) error {
 	if _, err := d.tx.ExecContext(ctx, `DELETE FROM notifications WHERE task_id IN (SELECT id FROM tasks WHERE project = ?)`, d.m.Project); err != nil {
 		return err
@@ -585,7 +580,6 @@ func (d *demoInsert) notifications(ctx context.Context, fresh bool) error {
 	return notifyOwnerComments(ctx, d.tx, d.owner, d.m.Project)
 }
 
-// demoTx — снятие демо внутри единицы работы настроек; сам проект к этому времени удалён общим каскадом.
 type demoTx struct {
 	s  *Store
 	tx *sql.Tx

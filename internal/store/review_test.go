@@ -16,8 +16,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Писатели параллельно: под -race ловит гонки в Store, а итог проверяет, что
-// мьютекс и транзакции не теряют записей.
+// Ловит гонки под -race.
 func TestParallelWriters(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "p.db")
 	s, err := OpenFile(t, path, 0)
@@ -69,8 +68,6 @@ func TestParallelWriters(t *testing.T) {
 	}
 }
 
-// Ранги под случайной нагрузкой: порядок совпадает с моделью, а ключи не
-// длиннее rankMaxLen — длинные пересчитываются сразу.
 func TestRankFuzzLengthBound(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -96,7 +93,6 @@ func TestRankFuzzLengthBound(t *testing.T) {
 		case r == 0:
 			model = append(model, Mk(t, s, "x"))
 		default:
-			// Худший для дробных ключей случай — всё время в одно и то же место.
 			i := rnd.Intn(len(model))
 			j := 0
 			if r < 5 {
@@ -126,7 +122,6 @@ func TestRankFuzzLengthBound(t *testing.T) {
 		}
 		check(step)
 	}
-	// Добавление в конец не растит ключ.
 	s2 := NewTestStore(t)
 	for i := 0; i < 2000; i++ {
 		Mk(t, s2, "a")
@@ -196,7 +191,6 @@ func TestReopenFileDBAndNewerSchema(t *testing.T) {
 	}
 }
 
-// Перенос с первой схемы: данные на месте, CHECK действуют.
 func TestMigrationFromFirstSchema(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	path := filepath.Join(t.TempDir(), "v1.db")

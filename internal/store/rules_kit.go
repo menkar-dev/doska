@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// RuleItems — пункты, которые тесты кладут в каждую задачу; ключ — короткое имя для tick.
+// Ключ — короткое имя для tick.
 var RuleItems = []struct {
 	ID, Text string
 	Required bool
@@ -18,8 +18,7 @@ var RuleItems = []struct {
 	{"docs", "Docs updated", false},
 }
 
-// seedRuleItems пишет ruleItems в оба списка задачи прямо в tasks.custom (id =
-// короткое имя), отмечая tick.
+// id пункта = короткое имя.
 func seedRuleItems(t *testing.T, st *Store, id int64, tick map[string][]string) {
 	ctx := context.Background()
 	t.Helper()

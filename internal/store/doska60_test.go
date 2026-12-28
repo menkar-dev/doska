@@ -8,15 +8,11 @@ import (
 	"testing"
 )
 
-// миграция №25: статус blocked уходит из всех процессов вместе с
-// переходами; сидевшие в нём задачи — в To Do (в спринте) или в Backlog, с
-// событием; маркер блокировки остаётся (связь blocked_by не тронута).
 func TestMigration25DropsBlockedStatus(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "v24.db")
-	db := MigrateTo(t, path, 24) // копия базы на схеме до миграции
-	// «Доска» — второй процесс; в обоих есть To Do (ready) и Blocked.
+	db := MigrateTo(t, path, 24)
 	MustExec(t, db, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, pos, queue) VALUES (1, 'ready', 'To Do', '#3b5bdb', 'active', 7, 1)`)
 	MustExec(t, db, `INSERT INTO workflows(id, name, is_default, created_at, updated_at) VALUES (2, 'Доска', 0, 'x', 'x')`)
 	MustExec(t, db, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, pos, queue) VALUES
@@ -79,7 +75,6 @@ func TestMigration25DropsBlockedStatus(t *testing.T) {
 	if ic != "ok" || audits != 2 {
 		t.Fatalf("целостность %s, записей журнала настроек %d", ic, audits)
 	}
-	// Связь не тронута: у задачи #1 открытый блокер #4 — маркер остался.
 	tk, _ := s.Get(ctx, 1)
 	if len(tk.BlockedByOpen) != 1 || len(tk.BlockerRefs) != 1 || tk.BlockerRefs[0].ID != 4 {
 		t.Fatalf("маркер после миграции: %+v", tk.BlockedByOpen)
@@ -95,7 +90,6 @@ func TestMigration25DropsBlockedStatus(t *testing.T) {
 	}
 }
 
-// На новой базе статуса blocked нет, и перейти в него нельзя ни одним путём.
 func TestBlockedStatusGoneFromWorkflowAndTransitions(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -118,8 +112,6 @@ func TestBlockedStatusGoneFromWorkflowAndTransitions(t *testing.T) {
 	}
 }
 
-// Блокер закрыт — событие «Unblocked: KEY Title is Done», уведомление
-// исполнителю и наблюдателям, статус не меняется; переоткрыт — маркер вернулся.
 func TestUnblockedEventNotifiesAssigneeAndWatchers(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -158,7 +150,6 @@ func TestUnblockedEventNotifiesAssigneeAndWatchers(t *testing.T) {
 			t.Fatalf("%s: нет уведомления о снятой блокировке: %+v", who, ns)
 		}
 	}
-	// Закрывший сам не получает уведомления о собственном действии.
 	if ns, _, _ := s.Notifications(ctx, NotifyFilter{Who: "test"}); len(ns) != 0 {
 		t.Fatalf("автору пришло %d уведомлений", len(ns))
 	}

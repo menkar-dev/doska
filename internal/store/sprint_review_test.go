@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// длинное имя при «в новый спринт», объём закрытого, даты идущего.
 func TestSprintReviewFixes(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -19,7 +18,6 @@ func TestSprintReviewFixes(t *testing.T) {
 	_, err = s.StartSprint(ctx, sp.ID, SprintInput{Author: "test"})
 	Must(t, err)
 
-	// Идущему спринту начало не меняют и конец не снимают; конец сдвигается.
 	if _, err := s.UpdateSprint(ctx, sp.ID, SprintInput{StartDate: Ptr("2099-01-01"), Author: "test"}); err == nil {
 		t.Fatal("начало идущего спринта изменилось")
 	}

@@ -36,7 +36,6 @@ func TestUnknownMentionAndPrune(t *testing.T) {
 	if ns := inbox(t, s, Owner()); len(ns) != 1 || ns[0].Kind != "mention" {
 		t.Fatalf("владелец: %+v", ns)
 	}
-	// Непрочитанные агента старше 30 дней уходят, владельца — нет.
 	s.Comment(ctx, id, Owner(), "агенту")
 	MustExec(t, s.DB, `UPDATE notifications SET at = '2020-01-01T00:00:00.000Z'`)
 	if n, err := s.PruneNotifications(context.Background(), 90); err != nil || n != 1 {
@@ -98,7 +97,6 @@ func TestMigration19DropsServiceWatchers(t *testing.T) {
 	if w := whoWatches(t, s, 1); len(w) != 1 || w[0] != "claude-b" {
 		t.Fatalf("наблюдатели после чистки: %q", w)
 	}
-	// Запись без автора («api») больше не делает «api» наблюдателем.
 	id, err := s.Create(context.Background(), NewTask{Title: "y"})
 	Must(t, err)
 	if w := whoWatches(t, s, id.ID); len(w) != 0 {

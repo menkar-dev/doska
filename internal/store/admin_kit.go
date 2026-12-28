@@ -69,7 +69,6 @@ func (s *Store) DeleteFilter(ctx context.Context, id int64, author string, anyAu
 	return issue.DeleteFilter(ctx, s.AdminRepo(), id, author, anyAuthor)
 }
 
-// Обёртки процессов — набор тестов: права проверяет сервис, здесь тот же отказ, что у него.
 func (s *Store) CreateWorkflow(ctx context.Context, in WorkflowInput) (*workflow.Workflow, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err

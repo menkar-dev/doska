@@ -19,18 +19,15 @@ func NewTestStore(t *testing.T) *Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	// Проекты — сущности: тестам хватает одного, «infra».
 	if _, err := s.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	return s
 }
 
-// Create — создание для тестов хранилища: прод идёт через service.Create, а тесты пакета
-// не могут его импортировать (service зависит от store).
+// Тесты пакета не могут импортировать service: он зависит от store.
 func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
-	// Задачи без проекта не бывает: тесты, которым проект безразличен, получают проект без префикса — ключа у такой
-	// задачи нет, она называется #N, как прежняя задача без проекта.
+	// Ключа у такой задачи нет, она называется #N.
 	if n.Project == "" {
 		n.Project = "plain"
 		if _, err := s.CreateProject(ctx, ProjectInput{Key: "plain", Author: "test"}); err == nil {
@@ -49,13 +46,11 @@ func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
 	return t, nil
 }
 
-// Link для тестов: создаёт связь; прод идёт через service.Link.
 func (s *Store) Link(ctx context.Context, from int64, typ string, to int64, author string) error {
 	_, err := s.LinkAdded(ctx, from, typ, to, author)
 	return err
 }
 
-// Bulk для тестов: одна правка на список задач; прод идёт через service.BulkEdit.
 func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string) ([]*Task, error) {
 	repo := s.kitRepo()
 	if err := repo.CheckTargets(ctx, p); err != nil {
@@ -72,7 +67,6 @@ func (s *Store) Bulk(ctx context.Context, ids []int64, p Patch, category string)
 	return res.Tasks, nil
 }
 
-// BulkEdit для тестов: массовая правка полей; прод идёт через service.BulkEdit.
 func (s *Store) BulkEdit(ctx context.Context, in BulkInput) (*BulkResult, error) {
 	out, err := issue.Bulk(ctx, s.kitRepo(), in)
 	if err != nil {
@@ -103,11 +97,10 @@ func Mk(t *testing.T, s *Store, title string, opts ...func(*NewTask)) int64 {
 
 func WithPoints(p int) func(*NewTask) { return func(n *NewTask) { n.Points = &p } }
 
-// WithStatus — задача в статусе st: заводится в бэклог (иначе нельзя) и
-// переводится обычным переходом (см. mk).
+// Заводится в бэклог (иначе нельзя) и переводится обычным переходом.
 func WithStatus(st string) func(*NewTask) { return func(n *NewTask) { n.Status = st } }
 
-// RawSetStatus ставит статус мимо сервиса (без правил переходов): номер ключа берётся из процесса проекта задачи.
+// Мимо сервиса, без правил переходов.
 func RawSetStatus(t *testing.T, db *sql.DB, id int64, key string) {
 	t.Helper()
 	MustExec(t, db, `UPDATE tasks SET status_id = (SELECT ws.id FROM projects p JOIN workflow_statuses ws
@@ -150,7 +143,7 @@ func Must(t *testing.T, err error) {
 	}
 }
 
-// FreeStandardWorkflow — фикстура: «Standard» без переходов; тесты графа берут openMemSeeded.
+// Тесты графа берут openMemSeeded.
 func FreeStandardWorkflow(t testing.TB, s *Store) {
 	ctx := context.Background()
 	t.Helper()
@@ -159,7 +152,6 @@ func FreeStandardWorkflow(t testing.TB, s *Store) {
 	}
 }
 
-// Update для тестов: прод идёт через service.Update. Ошибка перечитывания после записи — ошибка вызова.
 func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 	warned, err := issue.Update(ctx, s.kitRepo(), id, p, nil)
 	if err != nil {
@@ -173,7 +165,6 @@ func (s *Store) Update(ctx context.Context, id int64, p Patch) (*Task, error) {
 	return t, nil
 }
 
-// UpdateWithBefore для тестов: правка и задача «до», прочитанная в той же транзакции.
 func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before, after *Task, err error) {
 	warned, err := issue.Update(ctx, s.kitRepo(), id, p, func(tx issue.Tx) error {
 		b, err := tx.Snapshot(ctx, id)
@@ -191,12 +182,11 @@ func (s *Store) UpdateWithBefore(ctx context.Context, id int64, p Patch) (before
 	return before, after, nil
 }
 
-// kitRepo — Repo сценариев записи для тестов хранилища: права по принципалу из контекста, как у service.Access.
 func (s *Store) kitRepo() issue.Repo {
 	return issue.NewRepo(s.TaskUnits(), issue.TaskAccess{Tasks: s.taskRepo(), Rights: taskRights{}, Resolve: s.Resolve})
 }
 
-// Batched собирает ответ пакета: задачи «после» пробного прогона пришли из его транзакции, иначе перечитываются.
+// «После» пробного прогона пришли из его транзакции.
 func (s *Store) Batched(ctx context.Context, ids []int64, dry bool, out *issue.BatchOut) (*BulkResult, error) {
 	tasks, err := issue.BatchedTasks(ctx, s.taskRepo(), ids, dry, out)
 	if err != nil {

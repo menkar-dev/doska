@@ -11,10 +11,8 @@ import (
 
 const labelSelect = `SELECT l.key, l.name, l.color, l.description, (SELECT COUNT(*) FROM task_tags g WHERE g.tag = l.key) FROM labels l`
 
-// labelRepo — чтения меток: запросы и сборка модели, правил нет. Записей у него нет по типу: пишет только labelTx.
 type labelRepo struct{ q Querier }
 
-// labelTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type labelTx struct {
 	labelRepo
 	tx    *sql.Tx
@@ -81,7 +79,6 @@ func (r labelRepo) LabelNames(ctx context.Context) ([]issue.Label, error) {
 	return out, rows.Err()
 }
 
-// LabelTasks читает task_tags и task_state: чтение соединяет домены, записи в них — у домена задач.
 func (r labelRepo) LabelTasks(ctx context.Context, key string, archived bool) ([]int64, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT tt.task_id FROM task_tags tt JOIN task_state st ON st.task_id = tt.task_id
 		WHERE tt.tag = ? AND st.project_archived = ? ORDER BY tt.task_id`, key, archived)

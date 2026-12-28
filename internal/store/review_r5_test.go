@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Перенос в проект с другим процессом не оставляет задачу в Backlog внутри спринта.
 func TestProjectMoveNeverLeavesBacklogInsideSprintR5S6(t *testing.T) {
 	s, cur, _, _ := D46Store(t)
 	ctx := context.Background()
@@ -27,7 +26,6 @@ func TestProjectMoveNeverLeavesBacklogInsideSprintR5S6(t *testing.T) {
 	if tk, _ := s.Get(ctx, id); tk.Project != "doska" || tk.Status != "ready" || tk.SprintID == nil {
 		t.Fatalf("задача изменилась: %+v", tk)
 	}
-	// Явный статус вне Backlog — можно.
 	if tk, err := s.Update(ctx, id, Patch{Project: Ptr("alt"), Status: Ptr("doing"), Author: "test"}); err != nil || tk.Status != "doing" || tk.SprintID == nil {
 		t.Fatalf("перенос с явным статусом: %v %+v", err, tk)
 	}

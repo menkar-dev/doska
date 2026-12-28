@@ -1,6 +1,5 @@
 package store
 
-// Пул агентов (SQLite №39, Postgres schema_pg_015): роль, псевдоним и выдача имени.
 const agentProfilesSQL = `
 	CREATE TABLE IF NOT EXISTS agent_profiles (
 		user_id      INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

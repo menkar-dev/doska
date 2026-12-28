@@ -1,8 +1,5 @@
 package store
 
-// Хранилище на Postgres: открытие, миграции, режим записи. Запросы — общие с SQLite
-// (см. dialect.go), расхождения диалекта — в pgdriver.go и dialect.
-
 import (
 	"context"
 	"database/sql"
@@ -19,10 +16,7 @@ import (
 //go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql schema_pg_012_demo.sql schema_pg_013_member_refs.sql schema_pg_014_identities.sql schema_pg_015_agents.sql schema_pg_016_next_sprint.sql schema_pg_017_task_imports.sql
 var pgSchemaFS embed.FS
 
-// PgMigrations — файлы схемы по порядку; номер миграции — позиция + 1. Применённая миграция не
-// правится: новая схема — новый файл в конец. Исключение — защиты повторного наката (тесты откатывают
-// schema_version), не меняющие результат первого. Имя с префиксом pgGoStep — шаг на Go
-// (pgGoSteps), а не файл.
+// Номер миграции — позиция + 1. Применённая миграция не правится, новая схема — новый файл в конец; исключение — защиты повторного наката, не меняющие результат первого.
 var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql", pgGoStep + "member-refs", "schema_pg_014_identities.sql", "schema_pg_015_agents.sql", "schema_pg_016_next_sprint.sql", "schema_pg_017_task_imports.sql"}
 
 const pgGoStep = "go:"
@@ -36,20 +30,16 @@ var pgGoSteps = map[string]func(context.Context, pgx.Tx) error{
 	pgGoStep + "member-refs":         migrateMemberRefsPG,
 }
 
-// pgLockKey — ключ рекомендательной блокировки: миграции (сеанс) и запись Write() (транзакция) —
-// разные ключи, но одно пространство int8 на базу.
+// Разные ключи миграций и записи, но одно пространство int8 на базу.
 const (
 	pgLockMigrate = 727501
 	pgLockWrite   = 727502
 )
 
-// ErrSchemaBehind — схема базы старее этого бинаря: миграции накатывает владелец схемы
-// (doska -migrate), приложение под ролью taskboard_app (только DML) DDL не выполняет.
+// Миграции накатывает владелец схемы: у роли taskboard_app только DML.
 var ErrSchemaBehind = errors.New("the database schema is older than this binary")
 
-// OpenPG открывает доску на Postgres по DATABASE_URL. DDL не выполняет и ничего не блокирует:
-// только читает schema_version, так что служит и под ролью taskboard_app. Схема отстаёт —
-// ErrSchemaBehind (накатить: doska -migrate под владельцем), опережает — ErrNewerSchema.
+// DDL не выполняет и ничего не блокирует, так что служит и под ролью taskboard_app.
 func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	db, err := openPGDB(url)
 	if err != nil {
@@ -91,9 +81,7 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	return s, nil
 }
 
-// pgTextCheck проверяет, что поиск по тексту работает по-русски: ulower понижает кириллицу, а
-// pg_trgm строит из неё триграммы. dump/restore или ручной CREATE OR REPLACE могли это
-// испортить; только предупреждение в лог — падать на старте из-за локали нельзя.
+// dump/restore или ручной CREATE OR REPLACE могли это испортить; только предупреждение — падать на старте из-за локали нельзя.
 func pgTextCheck(ctx context.Context, db *sql.DB) {
 	var folds bool
 	var trgm int
@@ -111,7 +99,6 @@ func pgTextCheck(ctx context.Context, db *sql.DB) {
 	}
 }
 
-// MigratePG накатывает недостающие миграции; нужен владелец схемы (DDL, CREATE ROLE в базовой схеме).
 func MigratePG(ctx context.Context, url string) error {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
@@ -137,7 +124,6 @@ func MigratePG(ctx context.Context, url string) error {
 		return err
 	}
 	if cur == 0 {
-		// База, на которую базовую схему накатили вручную (psql -f schema_pg.sql), — первая миграция есть.
 		var have bool
 		if err := conn.QueryRow(ctx, `SELECT to_regclass('public.tasks') IS NOT NULL AND to_regclass('public.flow_rev') IS NOT NULL`).Scan(&have); err != nil {
 			return err
@@ -193,11 +179,8 @@ func MigratePG(ctx context.Context, url string) error {
 	return nil
 }
 
-// beginWrite открывает транзакцию записи: READ COMMITTED плюс рекомендательная блокировка,
-// писатели идут строго по одному (как у SQLite), поэтому проверка цикла связей и вставка
-// видят одно состояние, а повторять после serialization failure не нужно; читатели блокировку
-// не берут. Блокировка защищает от второго экземпляра на той же базе — его запускать нельзя:
-// уборка вложений гонится с Attach.
+// Писатели идут строго по одному, поэтому проверка цикла связей и вставка видят одно состояние, а повторять после serialization failure не нужно; читатели блокировку не берут.
+// Второй экземпляр на той же базе запускать нельзя: уборка вложений гонится с Attach.
 func (pgDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {

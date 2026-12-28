@@ -10,19 +10,15 @@ import (
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
-// filterRepo — чтения сохранённых фильтров: запросы и сборка модели из строк, правил нет. Записей у него нет по
-// типу: пишет только filterTx. dialect и now нужны лишь для разбора JQL.
+// dialect и now нужны только для разбора JQL.
 type filterRepo struct {
 	q       Querier
 	dialect Dialect
 	now     func() time.Time
-	// scoped — чтения для читающего: фильтр, запрос которого держится за невидимое, ему не показывается, а в
-	// запросе остальных остаются только видимые статусы. filterTx читает без отбора (имя уникально на всю доску,
-	// правка идёт по хранимому запросу), отобранное там — Visible.
+	// Фильтр, запрос которого держится за невидимое, читающему не показывается; filterTx читает без отбора (имя уникально на всю доску, правка идёт по хранимому запросу).
 	scoped bool
 }
 
-// filterTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type filterTx struct {
 	filterRepo
 	tx    *sql.Tx
@@ -59,8 +55,7 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 	return r.visible(ctx, out)
 }
 
-// visible — фильтры, запрос которых разбирается под читающим: не называет невидимый проект, статус, задачу.
-// Сломанный для всех фильтр участнику тоже не показывается — найти по нему он ничего не может.
+// Сломанный для всех фильтр участнику не показывается.
 func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*issue.SavedFilter, error) {
 	sight, err := statusRepo{q: r.q}.sight(ctx)
 	if err != nil {
@@ -88,8 +83,7 @@ func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*is
 	return seen, nil
 }
 
-// showsForeign — все версии и задачи запроса есть среди видимых (несуществующая не отличается от скрытой), а
-// свободные значения (text, assignee) идут вместе с явно названным видимым проектом.
+// Несуществующая версия или задача не отличается от скрытой; свободные значения (text, assignee) — только с явно названным видимым проектом.
 func (r filterRepo) showsForeign(ctx context.Context, facts JQLFacts) (bool, error) {
 	if facts.Free && !facts.NamesProject {
 		return false, nil
@@ -154,7 +148,6 @@ func (r filterRepo) StoreJQL(ctx context.Context, jql string) (string, error) {
 	return RewriteJQLStatuses(ctx, r.q, r.dialect, jql, r.now(), true)
 }
 
-// ShowJQL — запрос с текущими ключами вместо номеров статусов; не разобралось — как лежит.
 func (r filterRepo) ShowJQL(ctx context.Context, jql string) string {
 	if out, err := RewriteJQLStatuses(ctx, r.q, r.dialect, jql, r.now(), false); err == nil {
 		return out
@@ -168,7 +161,7 @@ func (r filterTx) Visible() issue.FilterRepo {
 	return v
 }
 
-// ShowJQL — для журнала настроек: его читает администратор, поэтому ключи полные, кто бы ни писал.
+// Журнал читает администратор: ключи полные, кто бы ни писал.
 func (r filterTx) ShowJQL(ctx context.Context, jql string) string {
 	return r.filterRepo.ShowJQL(issue.WithPrincipal(issue.WithWriter(ctx, nil), nil), jql)
 }

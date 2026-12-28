@@ -1,7 +1,6 @@
 package store
 
-// Резервная копия на ходу: VACUUM INTO пишет снимок, не останавливая сервис. Снимок
-// проверяется до получения имени, так что всё под taskboard-*.db проверено.
+// Снимок проверяется до получения имени: всё под taskboard-*.db проверено.
 
 import (
 	"context"
@@ -30,28 +29,22 @@ const (
 	backupCheck = time.Hour
 )
 
-// BackupStatus — итог последней попытки. File/At — сама попытка; LastOK —
-// время последнего удачного снимка (при ошибке он показывает, насколько всё
-// плохо).
 type BackupStatus struct {
-	File  string `json:"file"`
-	At    string `json:"at"`
-	OK    bool   `json:"ok"`
-	Error string `json:"error,omitempty"`
-	Tasks *int   `json:"tasks,omitempty"` // нет у снимков прошлых запусков
-	Size  int64  `json:"size,omitempty"`
-	Kept  int    `json:"kept"`
-	// AttachFiles — файлов вложений рядом со снимком (каталог taskboard-….files).
-	AttachFiles *int `json:"attach_files,omitempty"`
-	// AttachError — база снята, а вложения к ней не легли: снимок годен, но
-	// без своих файлов (их держит живой каталог). OK при этом false.
+	File        string `json:"file"`
+	At          string `json:"at"`
+	OK          bool   `json:"ok"`
+	Error       string `json:"error,omitempty"`
+	Tasks       *int   `json:"tasks,omitempty"` // нет у снимков прошлых запусков
+	Size        int64  `json:"size,omitempty"`
+	Kept        int    `json:"kept"`
+	AttachFiles *int   `json:"attach_files,omitempty"`
+	// База снята, а вложения к ней не легли: снимок годен, но без своих файлов (их держит живой каталог).
 	AttachError string `json:"attach_error,omitempty"`
 	LastOK      string `json:"last_ok,omitempty"`
 
 	err, attachErr error // Error и AttachError — их текст для читателя: причина с путями — только в логе
 }
 
-// In — статус с текстом ошибок на языке lang.
 func (s *BackupStatus) In(lang string) *BackupStatus {
 	if s == nil {
 		return nil
@@ -94,15 +87,14 @@ type Backups struct {
 	keep  int
 	Now   func() time.Time
 
-	run sync.Mutex // одна копия за раз: по расписанию и по кнопке не пересекаются
+	run sync.Mutex
 
 	mu     sync.Mutex // статус читается каждой страницей и не ждёт идущей копии
 	last   *BackupStatus
 	lastOK time.Time
 }
 
-// NewBackups не трогает диск, кроме чтения каталога: статус до первой копии
-// берётся из самого свежего уже лежащего снимка.
+// На диске только читает каталог: статус до первой копии — из самого свежего лежащего снимка.
 func NewBackups(st *Store, dir string, keep int) *Backups {
 	b := &Backups{store: st, dir: dir, keep: keep, Now: time.Now}
 	if names, err := b.List(); err == nil && len(names) > 0 {
@@ -158,8 +150,6 @@ func (b *Backups) List() ([]string, error) {
 	return names, nil
 }
 
-// Run делает снимок, проверяет его и удаляет лишние старые. Ошибка — и в
-// статус, и в лог, и вызывающему.
 func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 	b.run.Lock()
 	defer b.run.Unlock()
@@ -176,8 +166,7 @@ func (b *Backups) Run(ctx context.Context) (*BackupStatus, error) {
 		var removed int
 		removed, err = b.rotate(s)
 		if err == nil && s.attachErr != nil {
-			// База цела — ротация и last_ok идут своим чередом; ошибка
-			// вложений — в статус и /healthz (degraded), а не повод копить снимки.
+			// Ошибка вложений — в статус и /healthz (degraded), а не повод копить снимки.
 			err = s.attachErr
 		} else if s.attachErr != nil {
 			log.Printf("резервная копия %s: ошибка: %v", name, s.attachErr)
@@ -245,7 +234,6 @@ func prunePremigration(dir string, keep int) int {
 			names = append(names, e.Name())
 		}
 	}
-	// Имя: premigration-<вид>-<штамп>.db — сортируем по штампу.
 	stamp := func(n string) string { return n[strings.LastIndex(n[:len(n)-len(BackupSuffix)], "-")-8:] }
 	sort.Slice(names, func(i, j int) bool { return stamp(names[i]) < stamp(names[j]) })
 	removed := 0
@@ -265,8 +253,7 @@ func (b *Backups) snapshot(ctx context.Context, name string, s *BackupStatus) er
 	}
 	s.Tasks, s.Size = &n, size
 	if f := b.store.Files; f != nil {
-		// Вложения — жёсткими ссылками рядом со снимком: тот же том, место не
-		// растёт, а снимок восстанавливается вместе со своими файлами.
+		// Жёсткие ссылки: тот же том, место не растёт.
 		files, missing, err := f.linkSnapshot(ctx, filepath.Join(b.dir, name), filepath.Join(b.dir, FilesDir(name)))
 		if err != nil {
 			s.attachErr = &backupError{i18n.Key("err.backup.attachments"), fmt.Errorf("attachments: %w", err)}
@@ -302,8 +289,7 @@ func (b *Backups) Oldest() time.Time {
 	return oldest
 }
 
-// vacuumSnapshot пишет снимок базы db в dir/name: VACUUM INTO во временный
-// файл, проверка, переименование. Существующий файл не перезаписывает.
+// Существующий файл не перезаписывает.
 func vacuumSnapshot(ctx context.Context, db *sql.DB, dir, name string) (tasks int, size int64, err error) {
 	failed := i18n.Key("err.backup.write")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
@@ -343,8 +329,7 @@ func removeTemp(tmp string) {
 
 func sqlQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
-// verifySnapshot открывает снимок отдельным соединением, переводит из WAL в обычный журнал
-// (один самодостаточный файл), гоняет integrity_check и считает задачи.
+// Снимок переводится из WAL в обычный журнал: один самодостаточный файл.
 func verifySnapshot(ctx context.Context, path string) (int, error) {
 	if _, err := os.Stat(path); err != nil {
 		return 0, err // sql.Open создал бы пустую базу и integrity_check сказал бы ok
@@ -386,7 +371,6 @@ func verifySnapshot(ctx context.Context, path string) (int, error) {
 	return n, db.Close()
 }
 
-// rotate оставляет keep самых свежих снимков.
 func (b *Backups) rotate(s *BackupStatus) (int, error) {
 	failed := i18n.Key("err.backup.rotate")
 	names, err := b.List()
@@ -407,8 +391,6 @@ func (b *Backups) rotate(s *BackupStatus) (int, error) {
 	return removed, nil
 }
 
-// Loop делает снимок при старте, если последнему удачному больше суток, и
-// дальше проверяет это раз в час — до отмены ctx.
 func (b *Backups) Loop(ctx context.Context) {
 	due := func() {
 		b.mu.Lock()

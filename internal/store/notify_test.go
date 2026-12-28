@@ -33,7 +33,6 @@ func whoWatches(t *testing.T, s *Store, id int64) []string {
 func TestWatchersAndNotificationsFlow(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
-	// Создатель (owner) следит, исполнитель — тоже; создание будит исполнителя.
 	n := NewTask{Title: "x", Author: Owner(), Assignee: "claude-a"}
 	task, err := s.Create(ctx, n)
 	Must(t, err)
@@ -47,7 +46,6 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if ns := inbox(t, s, Owner()); len(ns) != 0 {
 		t.Fatalf("автора будить не надо: %+v", ns)
 	}
-	// Агент комментирует: владелец получает, агент — нет; комментатор следит.
 	_, err = s.Comment(ctx, id, "claude-b", "готово, @владелец посмотри")
 	Must(t, err)
 	ns := inbox(t, s, Owner())
@@ -57,13 +55,11 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if !contains(whoWatches(t, s, id), "claude-b") {
 		t.Fatal("комментатор не следит")
 	}
-	// Переназначение: новый исполнитель следит и разбужен событием.
 	_, err = s.Update(ctx, id, Patch{Assignee: Ptr("claude-c"), Author: Owner()})
 	Must(t, err)
 	if ns := inbox(t, s, "claude-c"); len(ns) != 1 || !strings.Contains(ns[0].Text, "Assignee") {
 		t.Fatalf("новый исполнитель: %+v", ns)
 	}
-	// Упоминание в описании — только новые: правка соседнего текста не будит заново.
 	// Неизвестное имя — никого: @claude-d сначала появляется на доске.
 	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить @claude-d"), Author: Owner()})
 	Must(t, err)
@@ -80,7 +76,6 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if ns := inbox(t, s, "claude-d"); len(ns) != 1 || ns[0].Kind != "mention" {
 		t.Fatalf("упоминание в описании: %+v", ns)
 	}
-	// Отписка: больше не будит.
 	_, err = s.Watch(ctx, id, "claude-a", false)
 	Must(t, err)
 	before := len(inbox(t, s, "claude-a"))
@@ -89,7 +84,6 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if len(inbox(t, s, "claude-a")) != before {
 		t.Fatal("отписавшийся разбужен")
 	}
-	// Прочитано: только свои.
 	unread, _ := s.Unread(ctx, "claude-b")
 	if unread == 0 {
 		t.Fatal("у claude-b нет непрочитанных")
@@ -104,13 +98,12 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if u, _ := s.Unread(ctx, "claude-b"); u != 0 {
 		t.Fatal("остались непрочитанные")
 	}
-	// Пакетная правка тоже будит (триггер, а не код пути).
+	// Будит триггер, а не код пути.
 	_, err = s.BulkEdit(ctx, BulkInput{IDs: []int64{id}, Priority: "P0", Author: "claude-e"})
 	Must(t, err)
 	if ns := inbox(t, s, Owner()); !strings.Contains(ns[0].Text, "Priority") {
 		t.Fatalf("пакетная правка не разбудила: %+v", ns[0])
 	}
-	// Архивный проект: комментарий всё равно приходит, подписаться можно.
 	pid := Mk(t, s, "в архиве", func(n *NewTask) { n.Project = "infra"; n.Author = Owner() })
 	Must(t, ErrOnly(s.ArchiveProject(ctx, "infra", true, "test")))
 	_, err = s.Watch(ctx, pid, "claude-f", true)
@@ -120,7 +113,6 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if len(inbox(t, s, "claude-f")) != 1 {
 		t.Fatal("архивный: подписчик не разбужен")
 	}
-	// Прочитанные старше 90 дней уходят.
 	MustExec(t, s.DB, `UPDATE notifications SET read_at = '2020-01-01T00:00:00.000Z' WHERE who = 'claude-b'`)
 	if n, err := s.PruneNotifications(context.Background(), 90); err != nil || n == 0 {
 		t.Fatalf("уборка: %d %v", n, err)

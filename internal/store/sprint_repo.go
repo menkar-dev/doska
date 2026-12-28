@@ -10,15 +10,10 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозиторий спринтов: запросы, сборка модели и записи в таблицы спринтов, их состава и burndown. Решений в нём нет —
-// они в internal/issue (sprint_*.go, plan.go). Один на все проекты: planned → active → closed, идущий на всю доску
-// один (уникальный индекс); задача — не более чем в одном. Состав — sprint_members: у закрытого замороженный
-// (sprint_tasks), у остальных — tasks.sprint.
+// Один на все проекты: planned → active → closed, идущий на всю доску один (уникальный индекс); задача — не более чем в одном. Состав у закрытого замороженный (sprint_tasks), у остальных — tasks.sprint.
 
-// sprintRepo — чтения спринтов. Записей у него нет по типу: пишет только sprintTx.
 type sprintRepo struct{ q Querier }
 
-// sprintTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type sprintTx struct {
 	sprintRepo
 	tx    *sql.Tx
@@ -26,7 +21,6 @@ type sprintTx struct {
 	today func() string
 }
 
-// sprintNameMax — предел имени спринта, как в CHECK таблицы sprints.
 const sprintNameMax = issue.SprintNameMax
 
 var (
@@ -44,7 +38,7 @@ func (r sprintUnits) Write(ctx context.Context, fn func(issue.SprintUnit) error)
 	return r.s.Write(ctx, func(tx Tx) error { return fn(newSprintUnit(r.s, tx)) })
 }
 
-// sprintColsFor — колонки спринта и числа по составу; vis сужает состав до видимых принципалу задач.
+// vis сужает состав до видимых принципалу задач.
 func sprintColsFor(vis string) string {
 	return `s.id, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
 	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled'),
@@ -54,7 +48,7 @@ func sprintColsFor(vis string) string {
 	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled' AND m.points IS NULL)`
 }
 
-// sprintPartial — есть ли в составе задачи вне условия видимости cond; удалённые не в счёт.
+// Удалённые не в счёт.
 func sprintPartial(cond string) string {
 	if cond == "" {
 		return `, false`
@@ -66,7 +60,7 @@ func sprintPartial(cond string) string {
 const sprintOrder = ` ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,
 	CASE WHEN s.state = 'closed' THEN s.completed_at END DESC, s.start_date IS NULL, s.start_date, s.id`
 
-// scanSprints — спринты по условию; числа считаются только по задачам, видимым принципалу контекста.
+// Числа считаются только по задачам, видимым принципалу.
 func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*issue.Sprint, error) {
 	vis := ""
 	cond, vargs := VisSQL(ctx, "t.project")
@@ -74,7 +68,7 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 		vis = " AND m.task_id IN (SELECT t.id FROM tasks t WHERE " + cond + ")"
 	}
 	var all []any
-	for i := 0; i < 6; i++ { // пять чисел и признак частичности
+	for i := 0; i < 6; i++ {
 		all = append(all, vargs...)
 	}
 	rows, err := q.QueryContext(ctx, `SELECT `+sprintColsFor(vis)+sprintPartial(cond)+` FROM sprints s WHERE `+where+sprintOrder, append(all, args...)...)
@@ -92,7 +86,7 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 			return nil, err
 		}
 		if sp.State == "closed" && scope.Valid && vis == "" {
-			// Объём закрытого — каким он был при завершении, вместе с уехавшим хвостом.
+			// Вместе с уехавшим хвостом.
 			sp.Points = int(scope.Int64)
 		}
 		sp.StartDate, sp.EndDate, sp.StartedAt, sp.CompletedAt = start.String, end.String, at.String, done.String
@@ -117,7 +111,7 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 	return out, err
 }
 
-// firstSprint — первый спринт выборки; found == false, если она пуста.
+// found == false, если выборка пуста.
 func firstSprint(ss []*issue.Sprint, err error) (*issue.Sprint, bool, error) {
 	if err != nil || len(ss) == 0 {
 		return nil, false, err
@@ -129,7 +123,6 @@ func (r sprintRepo) Sprint(ctx context.Context, id int64) (*issue.Sprint, bool, 
 	return firstSprint(scanSprints(ctx, r.q, `s.id = ?`, id))
 }
 
-// sprintOrNotFound — спринт для итога пакета правок: нет такого — отказ, как у правил чтения.
 func (r sprintRepo) sprintOrNotFound(ctx context.Context, id int64) (*issue.Sprint, error) {
 	sp, found, err := r.Sprint(ctx, id)
 	if err == nil && !found {
@@ -154,7 +147,7 @@ func (r sprintRepo) ActiveSprint(ctx context.Context) (*issue.Sprint, bool, erro
 }
 
 func (r sprintRepo) NextPlanned(ctx context.Context, except int64) (*issue.Sprint, bool, error) {
-	// Демо и свои спринты не смешиваются: за спринтом демо идёт спринт демо, за своим — свой.
+	// Демо и свои спринты не смешиваются.
 	apart, err := demoApart(ctx, r.q)
 	if err != nil {
 		return nil, false, err
@@ -201,7 +194,7 @@ func (r sprintRepo) NextMarked(ctx context.Context, visibleOnly bool) ([]issue.R
 	return refsTx(ctx, r.q, where, args...)
 }
 
-// NextPlannedID — номер ближайшего запланированного спринта, тот же, что берёт слово "next".
+// Тот же, что берёт слово "next".
 func NextPlannedID(ctx context.Context, q Querier) (int64, bool, error) {
 	id, _, found, err := sprintRefs{q}.NextSprint(ctx)
 	return id, found, err
@@ -264,8 +257,7 @@ func (r sprintRepo) BurndownTasks(ctx context.Context, id int64) ([]issue.BurnTa
 	return out, rows.Err()
 }
 
-// ClosedMembers — состав закрытых спринтов (sprint 0 — всех) одним запросом. Видны только задачи,
-// доступные принципалу; удалённая задача остаётся в составе, но не у ограниченных.
+// sprint 0 — всех. Удалённая задача остаётся в составе, но не у ограниченных.
 func (r sprintRepo) ClosedMembers(ctx context.Context, sprint int64) (map[int64][]issue.HistMember, error) {
 	where, args := ``, []any(nil)
 	if sprint != 0 {
@@ -344,7 +336,6 @@ func (r sprintTx) Remove(ctx context.Context, id int64) error {
 	return err
 }
 
-// SnapBurndown пересчитывает сегодняшнюю точку всех активных спринтов.
 func (r sprintTx) SnapBurndown(ctx context.Context) error {
 	_, err := r.tx.ExecContext(ctx, `INSERT INTO sprint_burndown(sprint_id, day, scope, remaining)
 		SELECT sp.id, ?,
@@ -356,16 +347,14 @@ func (r sprintTx) SnapBurndown(ctx context.Context) error {
 	return err
 }
 
-// snapBurndown — точка burndown вне единицы работы спринта: её снимает миграция схемы.
 func (s *Store) snapBurndown(ctx context.Context, tx *sql.Tx) error {
 	return sprintTx{sprintRepo{q: tx}, tx, s.Stamp, s.Today}.SnapBurndown(ctx)
 }
 
-// sprintUnit — единица работы спринта: раздаёт репозиторий спринтов, пишет задачи, события и журнал настроек.
 type sprintUnit struct {
 	s     *Store
 	tx    *sql.Tx
-	rules issue.Rules // разбор ссылки на спринт над чтениями этой же транзакции
+	rules issue.Rules
 }
 
 var _ issue.SprintUnit = sprintUnit{}
@@ -402,8 +391,6 @@ func (u sprintUnit) Audit(ctx context.Context, author, subject string, e i18n.M)
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
-// Записи в задачах при завершении и удалении спринта — taskTx.
-
 func (u sprintUnit) tasks() taskTx { return u.s.taskTx(u.tx, u.tx) }
 
 func (u sprintUnit) ProjectOf(ctx context.Context, task int64) (string, error) {
@@ -422,8 +409,6 @@ func (u sprintUnit) DetachAll(ctx context.Context, sprint int64) error {
 	return u.tasks().DetachAll(ctx, sprint)
 }
 
-// Чтения спринтов для записи задачи: ссылка на спринт, имя и объём.
-
 type taskSprints struct {
 	sprintRefs
 	s *Store
@@ -436,7 +421,7 @@ func (r taskSprints) SprintName(ctx context.Context, id int64) string {
 	return n
 }
 
-// SprintLoads — незакрытые спринты: номер → SP и число задач, видимых читающему.
+// Только видимые читающему.
 func (r taskSprints) SprintLoads(ctx context.Context) (map[int64]issue.Load, error) {
 	vis, args := VisSQL(ctx, "t.project")
 	if vis != "" {
@@ -461,7 +446,6 @@ func (r taskSprints) SprintLoads(ctx context.Context) (map[int64]issue.Load, err
 	return out, rows.Err()
 }
 
-// SprintHead — имя, состояние, ёмкость спринта и velocity.
 func (r taskSprints) SprintHead(ctx context.Context, id int64) (issue.SprintHead, error) {
 	sp, err := sprintRepo{q: r.q}.sprintOrNotFound(ctx, id)
 	if err != nil {
@@ -474,7 +458,6 @@ func (r taskSprints) SprintHead(ctx context.Context, id int64) (issue.SprintHead
 	return issue.SprintHead{Name: sp.Name, State: sp.State, Capacity: sp.Capacity, Velocity: v}, nil
 }
 
-// Разбор ссылки на спринт: правило — issue.ResolveSprint, здесь только строки.
 type sprintRefs struct{ q Querier }
 
 func (r sprintRefs) ActiveSprint(ctx context.Context) (int64, string, bool, error) {
@@ -485,7 +468,6 @@ func (r sprintRefs) NextSprint(ctx context.Context) (int64, string, bool, error)
 	return r.first(ctx, `SELECT id, state FROM sprints WHERE state = 'planned' ORDER BY start_date IS NULL, start_date, id`)
 }
 
-// first — первый спринт выборки мимо демо.
 func (r sprintRefs) first(ctx context.Context, query string) (int64, string, bool, error) {
 	apart, err := demoApart(ctx, r.q)
 	if err != nil {
@@ -528,7 +510,6 @@ func sprintStateRow(r *sql.Row) (id int64, state string, found bool, err error) 
 	return id, state, err == nil, notNoRows(err)
 }
 
-// notNoRows — ошибка чтения без «строки нет»: её отсутствие — не отказ.
 func notNoRows(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil

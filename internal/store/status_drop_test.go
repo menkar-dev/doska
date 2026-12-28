@@ -30,8 +30,6 @@ func schemaCounts(t *testing.T, path, table string) tableSchema {
 	return c
 }
 
-// Миграция №32: tasks пересобрана без текстового статуса и без триггеров статуса и проекта, с настоящими внешними
-// ключами; данные, индексы, остальные триггеры и ссылки на tasks на месте.
 func TestMigration32RebuildsTasks(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite и файл базы")
 	path, backups := openV31(t, func(db *sql.DB) {
@@ -85,7 +83,6 @@ func TestMigration32RebuildsTasks(t *testing.T) {
 	if tasks != 3 || links != 1 || ent != 1 || good != 3 {
 		t.Errorf("данные после №32: задач %d, связей %d, записей %d, верных статусов %d", tasks, links, ent, good)
 	}
-	// Оставшиеся триггеры на месте: исполнитель становится наблюдателем, проект с задачами не удаляется.
 	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('watch_assignee_ins', 'projects_delete',
 		'tasks_version_insert', 'tasks_start_due_ins', 'flow_rev_task_upd')`).Scan(&n))
 	if n != 5 {
@@ -96,7 +93,6 @@ func TestMigration32RebuildsTasks(t *testing.T) {
 	}
 }
 
-// Задача в статусе чужого процесса — отказ №32 с понятным текстом, база остаётся на v31 и со своим текстовым статусом.
 func TestMigration32RefusesForeignStatus(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite и файл базы")
 	path, backups := openV31(t, func(db *sql.DB) {

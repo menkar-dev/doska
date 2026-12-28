@@ -21,7 +21,6 @@ type importTx struct {
 
 var _ issue.ImportTx = importTx{}
 
-// ImportReads — чтения предпросмотра вне единицы работы.
 func (s *Store) ImportReads() issue.ImportReads { return importReads{s, s.DB} }
 
 func (r importReads) projects() projectRepo { return projectRepo{q: r.q, d: r.s.Dialect} }

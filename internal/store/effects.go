@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// effectPorts — записи журнала и чтения блокеров для обработчиков эффектов (issue.Effects): какие записи
-// писать и кого уведомлять, решает internal/issue, здесь они только ложатся в базу той же транзакцией.
 type effectPorts struct {
 	s  *Store
 	tx *sql.Tx

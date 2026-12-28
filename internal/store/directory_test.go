@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Миграция №34: справочник пользователей. Данные выдуманные.
-
 func directoryRows(t *testing.T, s *Store) map[string][2]string {
 	t.Helper()
 	rows, err := s.DB.Query(`SELECT author, kind, username FROM users`)
@@ -24,7 +22,6 @@ func directoryRows(t *testing.T, s *Store) map[string][2]string {
 	return out
 }
 
-// С v33: у owner и людей появляются вид и подпись, авторы из данных становятся агентами, псевдонимы владельца — нет.
 func TestMigration34SeedsDirectory(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite и файл базы")
 	dir := t.TempDir()
@@ -49,7 +46,6 @@ func TestMigration34SeedsDirectory(t *testing.T) {
 	}
 }
 
-// Повторный накат №34 (откат user_version) ничего не ломает и дозаводит агентов: каждое имя из данных — строка.
 func TestMigration34RerunResolvesEveryName(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite и файл базы")
 	dir := t.TempDir()

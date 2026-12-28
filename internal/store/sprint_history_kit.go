@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// HistWorld — закрытый «Спринт 1»: a и b сделаны, c не закончена и уехала в «Спринт 1 (continued)»,
-// d отменена, x из другого проекта сделана. Проекты infra и other.
+// c не закончена и уехала в «Спринт 1 (continued)».
 type HistWorld struct {
 	S          *Store
 	Sp         *Sprint

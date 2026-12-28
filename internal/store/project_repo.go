@@ -12,14 +12,11 @@ import (
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
-// projectRepo — чтения проектов и их настроек: запросы и сборка модели из строк, правил и прав нет.
-// Записей у него нет по типу: пишет только projectTx.
 type projectRepo struct {
 	q Querier
 	d Dialect
 }
 
-// projectTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type projectTx struct {
 	projectRepo
 	tx    *sql.Tx
@@ -112,8 +109,7 @@ func (r projectRepo) UsedPrefixes(ctx context.Context, key string) (others, reti
 	if others, err = StringList(ctx, r.q, `SELECT prefix FROM projects WHERE prefix IS NOT NULL AND key <> ?`, key); err != nil {
 		return nil, nil, err
 	}
-	// Свой прежний префикс проект может вернуть, если все прежние ключи с ним — задачи этого же проекта:
-	// номера в проекте не переиспользуются, так что старый ключ найдёт ту же задачу.
+	// Свой прежний префикс проект может вернуть: номера в проекте не переиспользуются, старый ключ найдёт ту же задачу.
 	retired, err = StringList(ctx, r.q, `SELECT pfx FROM (SELECT substr(k.key, 1, `+r.d.pos("'-'", "k.key")+` - 1) AS pfx, t.project AS p
 			FROM task_keys k JOIN tasks t ON t.id = k.task_id) x
 		GROUP BY pfx HAVING pfx IS DISTINCT FROM (SELECT prefix FROM projects WHERE key = ?1)
@@ -214,12 +210,10 @@ func (r projectTx) RemoveFlowDaily(ctx context.Context, key string) error {
 	return err
 }
 
-// Настройка доски лежит в fields.config строкой типа settings: {"projects": {"<KEY>": {"show_backlog": false}}}.
-// Нет записи — панель включена, группы развёрнуты.
+// {"projects": {"<KEY>": {"show_backlog": false}}}; нет записи — панель включена, группы развёрнуты.
 
 const fieldBoardSettings = "ui_board"
 
-// boardRec — запись проекта в fields.config.
 type boardRec struct {
 	ShowBacklog    *bool `json:"show_backlog"`
 	CollapseGroups *bool `json:"collapse_groups"`
@@ -247,7 +241,7 @@ func (r projectRepo) BoardRecs(ctx context.Context) (map[string]issue.BoardRec, 
 	return out, nil
 }
 
-// DropBoardSettings убирает настройку удалённого проекта: новый проект с тем же ключом стартует с панелью.
+// Новый проект с тем же ключом стартует с панелью.
 func (r projectTx) DropBoardSettings(ctx context.Context, project string) error {
 	var raw string
 	err := r.tx.QueryRowContext(ctx, `SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&raw)
@@ -280,7 +274,6 @@ func (r projectTx) DropBoardSettings(ctx context.Context, project string) error 
 	return err
 }
 
-// PutBoardSettings кладёт настройку проекта в fields.config строкой типа settings.
 func (r projectTx) PutBoardSettings(ctx context.Context, project string, c issue.BoardCfg) error {
 	tx := r.tx
 	if _, err := tx.ExecContext(ctx, `INSERT INTO fields(key, name, type, config) VALUES ('`+fieldBoardSettings+`', 'Board', 'settings', '{"projects":{}}') ON CONFLICT (key) DO NOTHING`); err != nil {
@@ -310,9 +303,6 @@ func (r projectTx) PutBoardSettings(ctx context.Context, project string, c issue
 	_, err = tx.ExecContext(ctx, `UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings)
 	return err
 }
-
-// Списки DoR/DoD: проект только включает список и задаёт режим (fields.config по проектам); сам разбор
-// поля и пункты задач — в checklist.go.
 
 func (r projectRepo) ChecklistFieldKeys(ctx context.Context) ([]string, error) {
 	fs, err := LoadChecklistFields(ctx, r.q)
@@ -345,8 +335,7 @@ func (r projectTx) PutChecklist(ctx context.Context, field, project string, c is
 	return f.save(ctx, r.tx)
 }
 
-// DropChecklistProject убирает настройку проекта из обоих полей: новый проект с тем же ключом
-// не должен унаследовать включённый список.
+// Новый проект с тем же ключом не должен унаследовать включённый список.
 func (r projectTx) DropChecklistProject(ctx context.Context, project string) error {
 	fs, err := LoadChecklistFields(ctx, r.tx)
 	if err != nil {
@@ -364,8 +353,6 @@ func (r projectTx) DropChecklistProject(ctx context.Context, project string) err
 	return nil
 }
 
-// Номер задач проекта: единственный писатель projects.next_seq.
-
 func (r projectTx) NextSeq(ctx context.Context, project string) (*int64, error) {
 	if project == "" {
 		return nil, nil
@@ -380,13 +367,12 @@ func (r projectTx) NextSeq(ctx context.Context, project string) (*int64, error) 
 	return &n, nil
 }
 
-// SetNextNumber ставит номер следующей задачи проекта; назад он не двигается.
+// Назад номер не двигается.
 func (r projectTx) SetNextNumber(ctx context.Context, project string, n int64) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET next_seq = ? WHERE key = ? AND next_seq < ?`, n, project, n)
 	return err
 }
 
-// KeyOf — ключ задачи в проекте по номеру: префикс проекта и номер.
 func (r projectRepo) KeyOf(ctx context.Context, project string, seq *int64) (string, error) {
 	var prefix string
 	if project != "" {
@@ -418,8 +404,7 @@ func (s *Store) newHiddenView(ctx context.Context) (*hiddenView, error) {
 	return h, rows.Err()
 }
 
-// ProjectKeyByRef — ключ проекта по ключу, префиксу или имени (без учёта регистра); ошибка — проекта нет, он невиден
-// или чтение не прошло.
+// Ошибка и для невидимого проекта.
 func ProjectKeyByRef(ctx context.Context, q Querier, ref string) (string, error) {
 	var key string
 	err := q.QueryRowContext(ctx, `SELECT key FROM projects WHERE key = ulower(?1) OR prefix = upper(?1) OR ulower(name) = ulower(?1)`, ref).Scan(&key)
@@ -429,7 +414,7 @@ func ProjectKeyByRef(ctx context.Context, q Querier, ref string) (string, error)
 	return key, err
 }
 
-// PrefixKnown — префикс есть у видимого проекта или у прежнего ключа видимой задачи (ссылка «PREFIX-N» может вести на неё).
+// И по прежнему ключу видимой задачи.
 func (s *Store) PrefixKnown(ctx context.Context, prefix string) bool {
 	var n int
 	// #nosec G202 -- AndVis: ключи проектов проверенного вида
@@ -448,7 +433,6 @@ func onlyVisible(ctx context.Context, keys []string) []string {
 	return out
 }
 
-// ProjectKeysHint — ключи видимых проектов через запятую для подсказки отказа JQL.
 func ProjectKeysHint(ctx context.Context, q Querier, d Dialect) string {
 	vs, _ := StringList(ctx, q, `SELECT key FROM projects ORDER BY `+d.ByteOrder("key"))
 	return OptStr(strings.Join(onlyVisible(ctx, vs), ", "))

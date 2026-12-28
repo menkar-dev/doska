@@ -9,11 +9,9 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Репозиторий списков DoR/DoD: настройка лежит в fields.config, пункты — в tasks.custom (читаются правилами issue).
-
 type checklistField struct {
 	key, name string
-	rest      map[string]json.RawMessage // всё в config, кроме projects
+	rest      map[string]json.RawMessage
 	Projects  map[string]ChecklistCfg
 	raw       map[string]json.RawMessage // записи проектов как лежат: незнакомые ключи не теряем
 	stale     bool                       // в config остался шаблон пунктов прежней модели
@@ -106,7 +104,6 @@ func (f *checklistField) save(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-// checklistRepo — чтения настройки и пунктов списков для правил переходов (rules.go); q — запросчик единицы работы.
 type checklistRepo struct{ q Querier }
 
 func (t checklistRepo) ChecklistFields(ctx context.Context, project string) (map[string]issue.ChecklistView, error) {
