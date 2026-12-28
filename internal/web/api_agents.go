@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// REST пула агентов: взять и вернуть имя (общий токен или администратор), управление — администратору в интерфейсе.
 func (a *app) routesAgents(mux *router) {
 	mux.api("POST /agents/claim", a.apiAgentClaim)
 	mux.api("POST /agents/release", a.apiAgentRelease)
@@ -26,7 +25,7 @@ func claimPath(p string) bool {
 	return p == "/api/agents/claim" || p == "/api/agents/release"
 }
 
-// cardKey — ключ карточки по номеру или ключу; пусто — без карточки.
+// пусто — без карточки
 func cardKey(ctx context.Context, svc *service.Service, ref string) (string, error) {
 	if ref == "" {
 		return "", nil
@@ -42,7 +41,7 @@ func cardKey(ctx context.Context, svc *service.Service, ref string) (string, err
 	return t.Key, nil
 }
 
-// ownName — пишущий по личному токену имя не берёт и не возвращает: токен его уже называет.
+// его уже называет токен
 func ownName(r *http.Request) error {
 	if tokenUserOf(r) != nil {
 		return i18n.Forbidden("err.agents.personal_token")

@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Два сохранения с одним if_seen: проходит ровно одно. При создании спринта сверять не с чем.
+// при создании спринта сверять не с чем
 func TestIfSeenConcurrentSavesDOSKA268(t *testing.T) {
 	srv := newTestServer(t)
 	var sp service.SprintDTO

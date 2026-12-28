@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// Репозиторий задач над транзакцией (task_tx.go) только читает и пишет строки: решений процесса и спринта, проверок
-// полей и отказов invalid в нём нет — они в internal/issue.
 var issueRepoForbidden = map[string]bool{
 	"workflowOf": true, "SprintMoveStatus": true, "resolveSprint": true, "resolveVersion": true,
 	"openVersion": true, "InitialStatus": true, "InitialStatuses": true, "SprintEnterStatus": true,
@@ -64,8 +62,6 @@ func TestNoCreateTxInStore(t *testing.T) {
 	}
 }
 
-// Решения правки и переходов — в internal/issue: в хранилище нет ни updateTx, ни проверок графа процесса,
-// ни правила «спринт ⇔ статус», ни проверки DoR/DoD.
 var updateDecisions = map[string]bool{
 	"updateTx": true, "CanMove": true, "TransitionErr": true, "ReachesCategory": true,
 	"SprintLeaveStatus": true, "SprintEnterStatus": true, "checkTransition": true,
@@ -73,8 +69,7 @@ var updateDecisions = map[string]bool{
 	"applyChecks": true, "ApplyChecks": true,
 }
 
-// Переезд проекта на другой процесс (workflow.go) раскладывает карточки по статусам нового — это решение
-// миграции процессов, оно уходит из хранилища вместе с ней.
+// Переезд проекта на другой процесс — решение миграции процессов, уйдёт из хранилища вместе с ней.
 var migrationOnly = map[string]map[string]bool{
 	"workflow.go": {"MapTo": true, "UnknownStatusErr": true},
 }
@@ -96,7 +91,6 @@ func TestStoreHasNoUpdateDecisions(t *testing.T) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
-				// issue.SprintMoveStatus — правило из пакета issue, его зовут планы и отчёты.
 				if id, ok := x.X.(*ast.Ident); ok && id.Name == "issue" && x.Sel.Name == "SprintMoveStatus" {
 					return false
 				}

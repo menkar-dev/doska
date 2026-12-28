@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// DoskaFlow — процесс как у «Doska»: To Do — первый статус категории active,
-// в бэклог возвращаются только из To Do, Blocked и Waiting for Owner.
 func DoskaFlow() WorkflowInput {
 	return WorkflowInput{
 		Name: "Doska test",
@@ -35,8 +33,6 @@ func DoskaFlow() WorkflowInput {
 	}
 }
 
-// D46Store — проект doska на процессе doskaFlow, идущий спринт «Sprint 4» и
-// запланированные «Sprint 6» (позже) и «Sprint 5» (раньше).
 func D46Store(t *testing.T) (*Store, *Sprint, *Sprint, *Sprint) {
 	t.Helper()
 	s := NewTestStore(t)

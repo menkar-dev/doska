@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// База в UTF-8, а lower()/upper()/ILIKE понимают кириллицу: от этого зависят поиск и JQL по
-// тексту. Тест падает, если базу развернули с локалью C/POSIX.
+// Падает, если базу развернули с локалью C/POSIX.
 func TestPGLocaleFoldsCyrillic(t *testing.T) {
 	raw := PgAdminURL(t)
 	_, admin, err := PgTemplate(raw)

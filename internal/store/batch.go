@@ -5,7 +5,6 @@ import "strings"
 // batchRows — строк в одной многострочной вставке: 15 колонок укладываются в пределы параметров обеих баз.
 const batchRows = 500
 
-// valuesRows — «(?,?),(?,?)» для многострочной вставки.
 func valuesRows(rows, cols int) string {
 	one := "(" + marks(cols) + ")"
 	return strings.TrimSuffix(strings.Repeat(one+",", rows), ",")

@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Удалённое имя не возвращается после повторного открытия базы (миграции и посев при старте).
 func TestDeletedAgentStaysDeletedAfterRestart(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "board.db")

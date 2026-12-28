@@ -24,20 +24,20 @@ type GroupInputDTO struct {
 	Members []int64
 }
 
-// GroupPatchDTO — nil — поле не меняется; Members — состав целиком.
+// nil — не меняется; Members — состав целиком
 type GroupPatchDTO struct {
 	Name    *string       `json:"name"`
 	Members *[]int64      `json:"members"`
 	IfSeen  *GroupSeenDTO `json:"if_seen"`
 }
 
-// GroupSeenDTO — значения, которые видел клиент: изменённое с тех пор — отказ 409; nil — без проверки.
+// изменённое с тех пор — 409; nil — без проверки
 type GroupSeenDTO struct {
 	Name    *string  `json:"name"`
 	Members *[]int64 `json:"members"`
 }
 
-// SchemeDTO — схема прав: право -> роли; права без ролей в Grants не попадают.
+// права без ролей в Grants не попадают
 type SchemeDTO struct {
 	ID      int64               `json:"id"`
 	Name    string              `json:"name"`
@@ -50,7 +50,7 @@ type SchemeInputDTO struct {
 	Grants map[string][]string
 }
 
-// SchemePatchDTO — nil — не меняется; Grants — выдача целиком.
+// nil — не меняется; Grants — целиком
 type SchemePatchDTO struct {
 	Name    *string             `json:"name"`
 	Default *bool               `json:"is_default"`
@@ -58,10 +58,9 @@ type SchemePatchDTO struct {
 	IfSeen  *SchemeSeenDTO      `json:"if_seen"`
 }
 
-// SchemeSeenDTO — как GroupSeenDTO.
 type SchemeSeenDTO struct {
 	Name    *string             `json:"name"`
-	Default *int64              `json:"default_scheme"` // номер схемы, которая была схемой по умолчанию
+	Default *int64              `json:"default_scheme"` // номер схемы, бывшей по умолчанию
 	Grants  map[string][]string `json:"grants"`
 }
 
@@ -71,14 +70,13 @@ type ProjectMemberDTO struct {
 	Role        string `json:"role"`
 }
 
-// ProjectAccessDTO — схема проекта (0 — по умолчанию) и участники.
+// 0 — по умолчанию
 type ProjectAccessDTO struct {
 	Project string              `json:"project"`
 	Scheme  int64               `json:"permission_scheme"`
 	Members []*ProjectMemberDTO `json:"members"`
 }
 
-// PersonDTO — участник или кандидат: пользователь или группа с именем для показа.
 type PersonDTO struct {
 	SubjectKind string
 	Subject     string
@@ -90,21 +88,20 @@ type PersonDTO struct {
 	Disabled    bool
 }
 
-// SchemeRefDTO — схема без выдачи: для выбора.
 type SchemeRefDTO struct {
 	ID      int64
 	Name    string
 	Default bool
 }
 
-// ViewerDTO — кто видит проект: глобальный администратор или по ролям (их названия).
+// названия ролей
 type ViewerDTO struct {
 	Label string
 	Admin bool
 	Roles []string
 }
 
-// ProjectPeopleDTO — страница участников проекта; Scheme 0 — схема по умолчанию.
+// Scheme 0 — по умолчанию
 type ProjectPeopleDTO struct {
 	Scheme     int64
 	SchemeName string
@@ -115,7 +112,7 @@ type ProjectPeopleDTO struct {
 	Viewers    []ViewerDTO
 }
 
-// ProjectMemberInputDTO — пустая роль снимает участие.
+// пустая роль снимает участие
 type ProjectMemberInputDTO struct {
 	SubjectKind string         `json:"subject_kind"`
 	Subject     string         `json:"subject"`
@@ -123,7 +120,7 @@ type ProjectMemberInputDTO struct {
 	IfSeen      *MemberSeenDTO `json:"if_seen"`
 }
 
-// MemberSeenDTO — роль, которую видел клиент; пустая — участника не было. Другая сейчас — отказ 409.
+// пустая — участника не было; другая сейчас — 409
 type MemberSeenDTO struct {
 	Role *string `json:"role"`
 }
@@ -135,7 +132,7 @@ func (s *MemberSeenDTO) model() *issue.MemberSeen {
 	return &issue.MemberSeen{Role: s.Role}
 }
 
-// ProjectSchemeInputDTO — Scheme 0 — схема по умолчанию.
+// 0 — по умолчанию
 type ProjectSchemeInputDTO struct {
 	Scheme int64                 `json:"scheme"`
 	IfSeen *ProjectSchemeSeenDTO `json:"if_seen"`

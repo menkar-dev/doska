@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// projRepo — хранение проектов в памяти: правила чтения проверяются без базы.
 type projRepo struct {
 	ProjectRepo
 	byKey map[string]*Project

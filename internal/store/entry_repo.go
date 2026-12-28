@@ -12,10 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Журнал задач и комментарии: весь SQL таблиц entries и entry_revisions и сборка модели. Правил нет — они в
-// internal/issue (comments.go, entry_read.go); событие в журнал пишут обработчики эффектов через entryTx.
-
-// Модели журнала живут в internal/issue; здесь их прежние имена.
 type (
 	Entry          = issue.Entry
 	Revision       = issue.Revision
@@ -26,10 +22,8 @@ type (
 
 const entryCols = `SELECT id, task_id, kind, author, text, at, edited_at, deleted_at, deleted_by FROM entries WHERE id = ?`
 
-// entryRepo — чтения журнала: запросы и сборка модели. Записей у него нет по типу: пишет только entryTx.
 type entryRepo struct{ q Querier }
 
-// entryTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type entryTx struct {
 	entryRepo
 	tx    *sql.Tx
@@ -41,12 +35,10 @@ var (
 	_ issue.EntryTx   = entryTx{}
 )
 
-// EntryRepo — чтения журнала для сервисного слоя.
 func (s *Store) EntryRepo() issue.EntryRepo { return entryRepo{q: s.DB} }
 
 func (s *Store) entryTx(tx *sql.Tx) entryTx { return entryTx{entryRepo{q: tx}, tx, s.Stamp} }
 
-// CommentUnits — граница транзакции сценариев комментариев.
 func (s *Store) CommentUnits() issue.CommentUnits { return commentUnits{s} }
 
 func (r entryRepo) Entry(ctx context.Context, id int64) (*issue.Entry, bool, error) {
@@ -124,7 +116,6 @@ func (r entryRepo) TaskEntries(ctx context.Context, task int64) ([]issue.Entry, 
 	return log, nil
 }
 
-// Feed — свежие записи журнала задач сверху; видимость — предикат из принципала запроса.
 func (r entryRepo) Feed(ctx context.Context, f issue.FeedQuery) ([]*issue.Activity, int, error) {
 	var cond []string
 	var args []any
@@ -204,7 +195,7 @@ func (t entryTx) AppendEvent(ctx context.Context, task int64, author string, e i
 		task, author, evPlain(e), t.stamp(), e.Key, marshalArgs(ctx, t.tx, e.Args))
 }
 
-// AppendImported — записи импорта пачками; аргументы — только тексты, номера статусов не ищутся.
+// Номера статусов в аргументах не ищутся: только тексты.
 func (t entryTx) AppendImported(ctx context.Context, author string, events []issue.ImportEvent) error {
 	at := t.stamp()
 	for part := range slices.Chunk(events, batchRows) {
@@ -220,7 +211,6 @@ func (t entryTx) AppendImported(ctx context.Context, author string, events []iss
 	return nil
 }
 
-// AppendReturning — события журнала поштучно; отдаёт номера записей.
 func (t entryTx) AppendReturning(ctx context.Context, author string, events []issue.ImportEvent) ([]int64, error) {
 	ids := make([]int64, 0, len(events))
 	for _, x := range events {
@@ -283,8 +273,6 @@ func (r commentUnits) Write(ctx context.Context, fn func(issue.CommentUnit) erro
 	return r.s.Write(ctx, func(tx Tx) error { return fn(commentUnit{r.s, tx}) })
 }
 
-// commentUnit — единица работы комментариев: раздаёт репозиторий журнала, пишет updated_at задачи и уведомления,
-// события выпускает через обработчики эффектов.
 type commentUnit struct {
 	s  *Store
 	tx *sql.Tx

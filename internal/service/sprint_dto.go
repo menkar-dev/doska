@@ -5,20 +5,17 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// SprintDTO — спринт наружу (REST, MCP, страницы, отчёты).
 type SprintDTO struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	Goal        string `json:"goal"`
-	State       string `json:"state"` // planned | active | closed
+	State       string `json:"state"`
 	StartDate   string `json:"start_date,omitempty"`
 	EndDate     string `json:"end_date,omitempty"`
-	Capacity    *int   `json:"capacity,omitempty"` // ёмкость, SP
+	Capacity    *int   `json:"capacity,omitempty"`
 	StartedAt   string `json:"started_at,omitempty"`
 	CompletedAt string `json:"completed_at,omitempty"`
-	Committed   *int   `json:"committed,omitempty"` // SP на момент старта
+	Committed   *int   `json:"committed,omitempty"`
 	Tasks       int    `json:"tasks"`
 	Done        int    `json:"done"`
 	Demo        bool   `json:"demo,omitempty"` // демо рядом с настоящими проектами
@@ -26,18 +23,17 @@ type SprintDTO struct {
 	DonePoints  int    `json:"done_points"`
 	Unestimated int    `json:"unestimated"`
 	DaysLeft    *int   `json:"days_left,omitempty"`
-	Partial     bool   `json:"partial,omitempty"` // часть задач спринта скрыта: числа — по видимым
-	// Только в ответе на создание: отмеченные «следующий спринт», перешедшие в ближайший запланированный
-	// (AdoptedInto, не обязательно этот) и не пущенные его правилами.
+	Partial     bool   `json:"partial,omitempty"` // часть задач скрыта: числа по видимым
+	// Только в ответе на создание; AdoptedInto — не обязательно этот спринт.
 	AdoptedInto string      `json:"adopted_into,omitempty"`
 	Adopted     []issue.Ref `json:"adopted,omitempty"`
 	Skipped     []issue.Ref `json:"adopted_skipped,omitempty"`
-	// Over и Percent — для шаблонов страниц; в JSON их не было.
+	// для шаблонов; в JSON их не было
 	Over    bool `json:"-"`
 	Percent int  `json:"-"`
 }
 
-// SprintInputDTO — создание и правка спринта, как их присылает клиент; nil — не трогать. Capacity 0 — снять.
+// nil — не трогать; Capacity 0 — снять
 type SprintInputDTO struct {
 	Name      *string `json:"name"`
 	Goal      *string `json:"goal"`
@@ -45,50 +41,46 @@ type SprintInputDTO struct {
 	EndDate   *string `json:"end_date"`
 	Capacity  *int    `json:"capacity"`
 	Author    string  `json:"author"`
-	// IfSeen — значения полей, которые видел клиент: изменённое с тех пор — отказ 409. Пусто — без проверки.
+	// изменённое с тех пор — 409; пусто — без проверки
 	IfSeen map[string]string `json:"if_seen,omitempty"`
 }
 
-// CompleteInputDTO — завершение: куда незакрытые ("next", "new", "backlog", номер или имя запланированного).
+// "next", "new", "backlog", номер или имя запланированного
 type CompleteInputDTO struct {
 	MoveTo string `json:"move_to"`
 	Author string `json:"author"`
-	// NewSprint — при move_to=new: имя, цель, даты и ёмкость нового спринта вместо «<имя> (continued)».
+	// при move_to=new, вместо «<имя> (continued)»
 	NewSprint *SprintInputDTO `json:"new_sprint,omitempty"`
 }
 
-// CompleteResultDTO — итог завершения: спринт после закрытия, перенесённый хвост и куда он ушёл.
 type CompleteResultDTO struct {
 	Sprint  *SprintDTO  `json:"sprint"`
 	Moved   []issue.Ref `json:"moved"`
-	MovedTo string      `json:"moved_to,omitempty"` // имя спринта или пусто — бэклог
-	// NextSprint — хвост помечен «следующий спринт»; остальное — см. SprintDTO (move_to=new).
+	MovedTo string      `json:"moved_to,omitempty"` // имя спринта, пусто — бэклог
+	// хвост помечен отметкой «следующий спринт»
 	NextSprint  bool        `json:"moved_to_next,omitempty"`
 	AdoptedInto string      `json:"adopted_into,omitempty"`
 	Adopted     []issue.Ref `json:"adopted,omitempty"`
 	Skipped     []issue.Ref `json:"adopted_skipped,omitempty"`
 }
 
-// PlanInputDTO — состав спринта одним пакетом; Add и Remove клиент присылает ссылками, адаптер разбирает их в номера.
+// Add и Remove клиент присылает ссылками, адаптер разбирает их в номера.
 type PlanInputDTO struct {
 	Add         []int64           `json:"-"`
 	Remove      []int64           `json:"-"`
 	DryRun      bool              `json:"dry_run"`
 	Author      string            `json:"author"`
-	IfUpdatedAt map[string]string `json:"if_updated_at"` // updated_at, которые видел клиент, по номеру задачи
-	// Undo — отмена прошлого действия: начатая задача выходит из спринта без смены статуса; принимается только
-	// вместе с if_updated_at на каждую задачу из remove.
+	IfUpdatedAt map[string]string `json:"if_updated_at"`
+	// принимается только с if_updated_at на каждую задачу из remove
 	Undo        bool `json:"undo"`
 	AckWarnings bool `json:"ack_warnings"`
 }
 
-// SprintLoadDTO — объём спринта: SP и число задач.
 type SprintLoadDTO struct {
 	Points int `json:"points"`
 	Tasks  int `json:"tasks"`
 }
 
-// PlanResultDTO — итог планирования: спринт до правки, объём после, velocity, затронутые задачи.
 type PlanResultDTO struct {
 	Sprint   *SprintDTO           `json:"sprint"`
 	Velocity float64              `json:"velocity"`
@@ -100,7 +92,6 @@ type PlanResultDTO struct {
 	Warnings []store.TaskWarnings `json:"warnings,omitempty"`
 }
 
-// BurnDayDTO — день спринта: объём и остаток (nil — день ещё не наступил) и идеальная линия.
 type BurnDayDTO struct {
 	Day       string  `json:"day"`
 	Scope     *int    `json:"scope,omitempty"`
@@ -108,7 +99,7 @@ type BurnDayDTO struct {
 	Ideal     float64 `json:"ideal"`
 }
 
-// CarriedOverDTO — не законченное к завершению спринта: сколько ушло дальше и ключи задач (удалённые — только в числах).
+// удалённые — только в числах
 type CarriedOverDTO struct {
 	Tasks  int      `json:"tasks"`
 	Points int      `json:"points"`

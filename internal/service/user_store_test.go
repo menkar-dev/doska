@@ -12,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Сервисы пользователей и входа на настоящей базе: права, JSON-форма DTO без секретов, вход и сессии.
 // Пароли выдуманные.
 
 const fakePW = "fake-pass-1234"
@@ -59,7 +58,6 @@ func TestUserServiceLifecycle(t *testing.T) {
 		t.Errorf("пароль owner из окружения: %v %v", set, err)
 	}
 
-	// Участники: проект должен существовать, роль — из списка.
 	ps := svc.Projects()
 	_, err = ps.Create(ctx, ProjectInputDTO{Key: "web", Name: store.Ptr("Веб"), Author: "claude-a"})
 	store.Must(t, err)
@@ -72,7 +70,6 @@ func TestUserServiceLifecycle(t *testing.T) {
 	store.Must(t, us.SetMember(ctx, "web", u.ID, "editor"))
 	ms, err := us.Members(ctx, "web")
 	store.Must(t, err)
-	// Владелец — участник нового проекта по умолчанию (администратор).
 	roles := map[string]string{}
 	for _, m := range ms {
 		roles[m.Username] = m.Role
@@ -85,7 +82,7 @@ func TestUserServiceLifecycle(t *testing.T) {
 	}
 }
 
-// Не администратор не видит и не правит пользователей; список и участники отвечают отказом, а не пустотой.
+// отказом, а не пустотой
 func TestUserServiceAdminOnly(t *testing.T) {
 	defer store.FastPasswords()()
 	st, err := store.OpenMem(t, 0)
@@ -153,14 +150,14 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if _, ok := auth.UserForIdentity(ctx, ProviderBuiltin, "ghost"); ok {
 		t.Error("неизвестный логин провайдера")
 	}
-	// Владельца называют только встроенные провайдеры.
+	// только встроенные провайдеры
 	if _, ok := auth.UserForIdentity(ctx, "ldap", OwnerUser); ok {
 		t.Error("чужой провайдер назвал владельца")
 	}
 	if _, ok := auth.UserForIdentity(ctx, ProviderBuiltin, OwnerUser); !ok {
 		t.Error("встроенный провайдер не назвал владельца")
 	}
-	// Пока у owner нет пароля, общий токен — вход владельца; с паролем — нет.
+	// с паролем — уже не вход
 	if o := auth.LegacyOwner(ctx, "fake-service-token", token); o == nil || o.Username != OwnerUser {
 		t.Errorf("общий токен: %+v", o)
 	}
@@ -175,7 +172,7 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	now := time.Now()
 	id, err := auth.OpenSession(ctx, u.ID, now, now.Add(time.Hour))
 	store.Must(t, err)
-	// Истёкший проверяется до живого: обращение к живому входу отодвигает срок.
+	// обращение к живому входу отодвигает срок, поэтому истёкший проверяется первым
 	if _, ok := auth.SessionUser(ctx, id, now.Add(2*time.Hour)); ok {
 		t.Error("истёкший вход жив")
 	}
@@ -186,7 +183,6 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if err != nil || p.UserID != u.ID || p.Admin || p.Name != "dana" {
 		t.Errorf("принципал: %+v %v", p, err)
 	}
-	// Смена пароля гасит входы пользователя; выход отзывает один.
 	store.Must(t, us.SetPassword(ctx, "dana", "another-pass-1234", true))
 	if _, ok := auth.SessionUser(ctx, id, now); ok {
 		t.Error("вход пережил смену пароля")
@@ -196,7 +192,6 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if _, ok := auth.SessionUser(ctx, id2, now); ok {
 		t.Error("вход пережил выход")
 	}
-	// Отключение гасит входы и закрывает вход паролем.
 	yes := true
 	id3, _ := auth.OpenSession(ctx, u.ID, now, now.Add(time.Hour))
 	_, err = us.Update(ctx, u.ID, UserPatchDTO{Disabled: &yes})

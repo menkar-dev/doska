@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// Решений пакетной правки в хранилище нет: они в internal/issue (Bulk, RunBatch). Отказ пакета строит
-// только issue, а здесь остаются точка сохранения, чтения итогов и сборка ответа.
 var batchDecisions = map[string]bool{
 	"bulk": true, "statusForCategory": true, "sprintDeltas": true, "sprintPoints": true, "sprintLoad": true,
 	"failureOf": true, "errDryRun": true,
@@ -38,8 +36,6 @@ func TestStoreHasNoBulkDecisions(t *testing.T) {
 	}
 }
 
-// Репозиторий задач (task_tx.go) пишет точку сохранения пакета и читает итоги: ни проверок процесса и категории,
-// ни отказов invalid в нём нет.
 var batchForbidden = map[string]bool{
 	"ValidCategory": true, "AllowedFrom": true, "FirstOf": true, "LoadWorkflow": true,
 	"Invalid": true, "NotFound": true, "Conflict": true, "Forbidden": true, "FailureOf": true,

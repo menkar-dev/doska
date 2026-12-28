@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// Соответствие, предпросмотр и итог импорта с комментариями, связями, версиями и спринтом. Снимки — с IMPORT_SHOTS.
+// снимки — с IMPORT_SHOTS
 func TestBrowserImportContentDOSKA312(t *testing.T) {
 	shots := os.Getenv("IMPORT_SHOTS")
 	for _, lang := range []string{"en", "ru"} {

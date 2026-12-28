@@ -2,10 +2,9 @@ package issue
 
 import "context"
 
-// DefaultAuditLimit — сколько записей отдаёт журнал, если число не задано.
 const DefaultAuditLimit = 50
 
-// ReadAudit — страница журнала: лишняя запись сверх limit говорит, что есть ещё.
+// Лишняя запись сверх limit говорит, что есть ещё.
 func ReadAudit(ctx context.Context, r AuditRepo, q AuditQuery) (AuditPage, error) {
 	var p AuditPage
 	if q.WithTotal {
@@ -26,7 +25,6 @@ func ReadAudit(ctx context.Context, r AuditRepo, q AuditQuery) (AuditPage, error
 	return p, nil
 }
 
-// RecentAudit — последние записи, новые первыми; limit <= 0 — DefaultAuditLimit.
 func RecentAudit(ctx context.Context, r AuditRepo, limit int) ([]AuditEntry, error) {
 	if limit <= 0 {
 		limit = DefaultAuditLimit

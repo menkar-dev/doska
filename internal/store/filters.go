@@ -9,10 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Поиск задач по JQL и сохранённому фильтру. Хранение самих фильтров — filter_repo.go, правила — issue/filter_*.go;
-// запуск запроса по задачам остаётся здесь до переноса домена задач.
-
-// SearchInput — поиск: запрос или сохранённый фильтр.
 type SearchInput struct {
 	JQL              string
 	Filter           *issue.SavedFilter // сохранённый фильтр: ссылку разрешает FilterService; его запрос заменяет JQL
@@ -22,24 +18,19 @@ type SearchInput struct {
 	All bool
 }
 
-// SearchResult — найденное и сам выполненный запрос.
 type SearchResult struct {
-	JQL    string             `json:"jql"`
-	Filter *issue.SavedFilter `json:"-"`
-	Tasks  []*Task            `json:"tasks"`
-	Count  int                `json:"count"`  // сколько вернулось
-	Points int                `json:"points"` // SP вернувшихся
-	// Truncated — нашлось больше лимита; Total — сколько всего.
-	Truncated bool `json:"truncated,omitempty"`
-	Total     int  `json:"total"`
+	JQL       string             `json:"jql"`
+	Filter    *issue.SavedFilter `json:"-"`
+	Tasks     []*Task            `json:"tasks"`
+	Count     int                `json:"count"`
+	Points    int                `json:"points"`
+	Truncated bool               `json:"truncated,omitempty"`
+	Total     int                `json:"total"`
 }
 
-// SearchMax — потолок выдачи поиска; больше — Truncated и Total.
 const SearchMax = 1000
 
-// Search выполняет запрос. Закрытые задачи не прячутся (запрос сам решает,
-// нужны ли они); задачи проектов в архиве — только с ArchivedProjects или
-// если запрос называет проект.
+// Закрытые задачи не прячутся; задачи архивных проектов — только с ArchivedProjects или если запрос называет проект.
 func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, error) {
 	res := &SearchResult{JQL: strings.TrimSpace(in.JQL)}
 	run := res.JQL // что исполнять: у сохранённого фильтра — его запрос с номерами статусов
@@ -75,7 +66,7 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	}
 	res.Total = len(ts)
 	if len(ts) > in.Limit {
-		// Обрезано: молча — нельзя, отдаём и честный итог.
+		// Обрезать молча нельзя: отдаём и честный итог.
 		ts, res.Truncated = ts[:in.Limit], true
 		f.Limit, f.CountInto = 0, &res.Total
 		if _, err := s.List(ctx, f); err != nil {
@@ -91,8 +82,6 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	return res, nil
 }
 
-// FilterCounts — сколько задач находит каждый фильтр. Не выполнившийся фильтр в карту не
-// попадает: панель покажет его без числа.
 func (s *Store) FilterCounts(ctx context.Context, fs []*issue.SavedFilter, archivedProjects bool) map[int64]int {
 	out := make(map[int64]int, len(fs))
 	for _, f := range fs {

@@ -11,9 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// PermissionService — роли, группы, схемы прав, участники проектов и решатель прав Can/VisibleProjects.
-// Правила записи — internal/issue/permission_write.go; правка — глобальному администратору, участники
-// проекта — ещё и тому, у кого в проекте administer.
+// Правка — глобальному администратору, участники проекта — ещё и тому, у кого в проекте administer.
 type PermissionService struct {
 	repo  issue.PermissionRepo
 	units issue.PermissionUnits
@@ -21,7 +19,6 @@ type PermissionService struct {
 	acl   Access
 }
 
-// Права, по которым интерфейс показывает действия.
 const (
 	PermBrowse        = issue.PermBrowse
 	PermCreate        = issue.PermCreate
@@ -33,10 +30,9 @@ const (
 	PermAdminister    = issue.PermAdminister
 )
 
-// Permissions — словарь прав по порядку показа.
 func Permissions() []string { return slices.Clone(issue.Permissions) }
 
-// BuiltinRole — роль посева: её можно переименовать, но не удалить.
+// можно переименовать, но не удалить
 func BuiltinRole(key string) bool { return slices.Contains(issue.BuiltinRoles, key) }
 
 func NewPermissionService(repo issue.PermissionRepo, units issue.PermissionUnits, users issue.UserRepo, acl Access) *PermissionService {
@@ -49,7 +45,6 @@ func (s *PermissionService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// rightsCache — права, посчитанные за один запрос: пользователь -> права.
 type rightsCache struct {
 	mu sync.Mutex
 	m  map[int64]*issue.Rights
@@ -57,12 +52,12 @@ type rightsCache struct {
 
 type rightsCacheKey struct{}
 
-// WithRightsCache — права в этом контексте считаются один раз на пользователя; ставит адаптер на входе запроса.
+// ставит адаптер на входе запроса
 func WithRightsCache(ctx context.Context) context.Context {
 	return context.WithValue(ctx, rightsCacheKey{}, &rightsCache{m: map[int64]*issue.Rights{}})
 }
 
-// Rights — права пользователя; неизвестный пользователь — без прав.
+// неизвестный пользователь — без прав
 func (s *PermissionService) Rights(ctx context.Context, userID int64) (*issue.Rights, error) {
 	c, _ := ctx.Value(rightsCacheKey{}).(*rightsCache)
 	if c != nil {
@@ -86,7 +81,7 @@ func (s *PermissionService) Rights(ctx context.Context, userID int64) (*issue.Ri
 	return r, nil
 }
 
-// Can — есть ли у пользователя право в проекте (NoProject — задачи без проекта). Сбой чтения — отказ.
+// сбой чтения — отказ
 func (s *PermissionService) Can(ctx context.Context, userID int64, perm, project string) bool {
 	r, err := s.Rights(ctx, userID)
 	if err != nil {
@@ -98,7 +93,6 @@ func (s *PermissionService) Can(ctx context.Context, userID int64, perm, project
 	return r.Can(perm, project)
 }
 
-// VisibleProjects — проекты, которые пользователь видит, и NoProject; сбой чтения — пусто.
 func (s *PermissionService) VisibleProjects(ctx context.Context, userID int64) map[string]bool {
 	r, err := s.Rights(ctx, userID)
 	if err != nil {
@@ -110,7 +104,6 @@ func (s *PermissionService) VisibleProjects(ctx context.Context, userID int64) m
 	return r.VisibleProjects()
 }
 
-// requireProjectAdmin — участниками проекта распоряжается глобальный администратор или тот, у кого там administer.
 func (s *PermissionService) requireProjectAdmin(ctx context.Context, project string) error {
 	if s.acl.IsAdmin(ctx) {
 		return nil
@@ -191,7 +184,7 @@ func (s *PermissionService) Schemes(ctx context.Context) ([]*SchemeDTO, error) {
 	return schemeDTOs(xs), err
 }
 
-// SchemeOfProjects — действующая схема каждого проекта: своя или схема по умолчанию.
+// своя или по умолчанию
 func (s *PermissionService) SchemeOfProjects(ctx context.Context) (map[string]int64, error) {
 	schemes, err := s.Schemes(ctx)
 	if err != nil {
@@ -234,8 +227,7 @@ func (s *PermissionService) DeleteScheme(ctx context.Context, id int64) error {
 	return issue.DeleteScheme(ctx, s.units, id)
 }
 
-// SetProjectScheme — схема проекта; 0 — схема по умолчанию. Только глобальному администратору: схема
-// решает права всех участников.
+// схема решает права всех участников, поэтому только глобальному администратору; 0 — по умолчанию
 func (s *PermissionService) SetProjectScheme(ctx context.Context, project string, in ProjectSchemeInputDTO) error {
 	if err := s.requireAdmin(ctx); err != nil {
 		return err
@@ -243,7 +235,6 @@ func (s *PermissionService) SetProjectScheme(ctx context.Context, project string
 	return issue.SetProjectScheme(ctx, s.units, project, in.Scheme, in.IfSeen.model())
 }
 
-// ProjectAccess — схема и участники проекта.
 func (s *PermissionService) ProjectAccess(ctx context.Context, project string) (*ProjectAccessDTO, error) {
 	if err := s.requireProjectAdmin(ctx, project); err != nil {
 		return nil, err
@@ -262,8 +253,7 @@ func (s *PermissionService) ProjectAccess(ctx context.Context, project string) (
 	return &ProjectAccessDTO{Project: project, Scheme: id, Members: projectMemberDTOs(ms)}, nil
 }
 
-// ProjectPeople — всё для страницы участников: они сами, роли и кандидаты по именам, схема и кто видит проект.
-// Администратору проекта из справочника достаются только имена и вид записи.
+// администратору проекта из справочника достаются только имена и вид записи
 func (s *PermissionService) ProjectPeople(ctx context.Context, project string) (*ProjectPeopleDTO, error) {
 	acc, err := s.ProjectAccess(ctx, project)
 	if err != nil {

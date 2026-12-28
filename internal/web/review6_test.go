@@ -20,7 +20,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// raw — запрос без проверки кода: код и тело ответа.
 func raw(t *testing.T, url, method, path string, body any) (int, string) {
 	t.Helper()
 	var rd io.Reader
@@ -39,7 +38,6 @@ func raw(t *testing.T, url, method, path string, body any) (int, string) {
 	return resp.StatusCode, string(out)
 }
 
-// Ошибка #93: неизвестные поля молча пропускались, а PATCH отвечал 200.
 func TestUnknownFieldsRefused(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x"}, 201)
@@ -52,7 +50,6 @@ func TestUnknownFieldsRefused(t *testing.T) {
 			t.Fatalf("%s %s с неизвестным полем: %d %s", c.method, c.path, code, out)
 		}
 	}
-	// MCP: неизвестный аргумент инструмента — ошибка, а не тишина.
 	res := mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task", "arguments": map[string]any{"id": 1, "author": "claude-a", "colour": "red"}})
 	if out := fmt.Sprint(res); !strings.Contains(out, "colour") {
 		t.Fatalf("MCP с неизвестным аргументом: %s", out)
@@ -82,7 +79,6 @@ func TestPatchParent(t *testing.T) {
 	if p := parentOf(); p != "2" {
 		t.Fatalf("родитель после смены: %s", p)
 	}
-	// Цикл и несуществующий — отказ, родитель прежний.
 	call(t, srv, "PATCH", "/api/tasks/2", map[string]any{"parent": 3, "author": "claude-a"}, 400)
 	call(t, srv, "PATCH", "/api/tasks/3", map[string]any{"parent": 99, "author": "claude-a"}, 404)
 	if p := parentOf(); p != "2" {
@@ -92,7 +88,6 @@ func TestPatchParent(t *testing.T) {
 	if p := parentOf(); p != "-" {
 		t.Fatalf("родитель после снятия: %s", p)
 	}
-	// То же через MCP.
 	if txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "update_task",
 		"arguments": map[string]any{"id": 3, "author": "claude-a", "parent": "1"}})); isErr {
 		t.Fatalf("update_task parent: %s", txt)
@@ -102,9 +97,7 @@ func TestPatchParent(t *testing.T) {
 	}
 }
 
-// Каждая форма интерфейса шлёт только поля, которые сервер знает: строгий
-// разбор не должен сломать ни одну. Коды не проверяются — только что отказ
-// (если он есть) не про неизвестное поле.
+// коды не проверяются — только что отказ не про неизвестное поле
 func TestUIPayloadsKnown(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -160,8 +153,6 @@ func TestUIPayloadsKnown(t *testing.T) {
 	send("PATCH", "/api/comments/1", map[string]any{"text": "x"})
 }
 
-// Ревью: автор из тела и из адреса — один; расходятся — 400; DELETE берёт
-// автора из тела так же, как из адреса.
 func TestOneAuthor(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -172,12 +163,11 @@ func TestOneAuthor(t *testing.T) {
 	}
 	var wf struct{ ID int64 }
 	json.Unmarshal([]byte(out), &wf)
-	// Охрана видела бы «bot», журнал записал бы владельца.
+	// охрана видела бы «bot», журнал записал бы владельца
 	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, store.Owner()), `{"author":"bot"}`, bearer(testToken), json1)
 	if resp.StatusCode != 400 || !strings.Contains(out, "differ") {
 		t.Fatalf("автор в адресе и теле разный: %d %s", resp.StatusCode, out)
 	}
-	// Автор только в теле DELETE — его и пишут в журнал настроек.
 	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d", srv.URL, wf.ID), `{"author":"claude-del"}`, bearer(testToken), json1)
 	if resp.StatusCode != 200 {
 		t.Fatalf("удаление с автором в теле: %d %s", resp.StatusCode, out)
@@ -187,7 +177,6 @@ func TestOneAuthor(t *testing.T) {
 	if len(audit) == 0 || audit[0].Author != "claude-del" {
 		t.Fatalf("журнал настроек: %+v", audit)
 	}
-	// Автор только в адресе — его получает и тело (комментарий).
 	id := store.Mk(t, st, "x")
 	resp, out = do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/comments?author=claude-q", srv.URL, id), `{"text":"привет"}`, bearer(testToken), json1)
 	if resp.StatusCode != 201 || !strings.Contains(out, `"author":"claude-q"`) {
@@ -195,8 +184,7 @@ func TestOneAuthor(t *testing.T) {
 	}
 }
 
-// Ревью: квота — по строкам. Файл без строк (его держат старые снимки) не
-// даёт обойти её повторной загрузкой того же содержимого.
+// файл без строк держат старые снимки: квота по строкам
 func TestQuotaByRowsNotDisk(t *testing.T) {
 	s, _ := filesStore(t, 4096)
 	s.Files.Total = 1000
@@ -213,8 +201,7 @@ func TestQuotaByRowsNotDisk(t *testing.T) {
 	}
 }
 
-// Ревью: откат одной загрузки не удаляет файл, на который ссылается
-// параллельная загрузка того же содержимого.
+// параллельная загрузка того же содержимого ссылается на тот же файл
 func TestConcurrentSameContentRollback(t *testing.T) {
 	s, _ := filesStore(t, 4096)
 	ctx := context.Background()
@@ -240,8 +227,7 @@ func TestConcurrentSameContentRollback(t *testing.T) {
 	}
 }
 
-// Ревью: снимок базы цел, а вложения к нему не легли — ротация идёт,
-// last_ok ставится, ошибка видна в статусе.
+// ротация идёт и last_ok ставится, ошибка видна в статусе
 func TestBackupAttachFailureStillRotates(t *testing.T) {
 	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	s, _ := filesStore(t, 1024)
@@ -253,7 +239,7 @@ func TestBackupAttachFailureStillRotates(t *testing.T) {
 	b := store.NewBackups(s, dir, 2)
 	for i := 0; i < 3; i++ {
 		b.Now = func() time.Time { return time.Date(2026, 1, 1+i, 3, 0, 0, 0, time.UTC) }
-		// Каталог файлов снимка занят обычным файлом — ссылки лечь не могут.
+		// ссылки лечь не могут: каталог файлов снимка занят файлом
 		name := store.BackupPrefix + b.Now().Format(store.BackupStamp) + store.BackupSuffix
 		store.Must(t, os.WriteFile(filepath.Join(dir, store.FilesDir(name)), []byte("x"), 0o640))
 		st, err := b.Run(ctx)

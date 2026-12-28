@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// Мастер импорта переживает автообновление на каждом шаге, а фокус при переходе остаётся в шаге.
 func TestBrowserImportWizardDOSKA309(t *testing.T) {
 	uiTest(t, func(u *U) {
 		csv := filepath.Join(t.TempDir(), "issues.csv")

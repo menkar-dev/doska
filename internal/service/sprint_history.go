@@ -10,37 +10,31 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Закрытый спринт как история. Состав замораживается при завершении целиком (sprint_tasks: задача,
-// SP и категория на тот момент, включая хвост, уехавший дальше), поэтому читать надо только его.
+// Состав замораживается при завершении целиком (sprint_tasks, включая уехавший хвост), поэтому читать надо только его.
 
-// histHitsMax — сколько найденных задач показывать у спринта; остальные — «ещё N».
 const histHitsMax = 5
 
-// ClosedHit — найденная задача и её исход в этом спринте.
 type ClosedHit struct {
 	Task *store.Task
 	Done bool
 }
 
-// ClosedSprintDTO — закрытый спринт в списке: сводка и, при поиске, найденные в нём задачи.
 type ClosedSprintDTO struct {
 	*SprintDTO
 	Hits []ClosedHit
-	More int  // найдено сверх histHitsMax
-	Hit  bool // совпало название или цель
+	More int // сверх histHitsMax
+	Hit  bool
 }
 
-// HistRow — строка задачи на странице закрытого спринта.
 type HistRow struct {
 	ID     int64
 	Task   *store.Task // nil — задача удалена
-	Points *int        // SP на момент закрытия
+	Points *int        // на момент закрытия
 	Done   bool
 	Open   bool // не закончена при закрытии и ушла дальше
 	Cancel bool
 }
 
-// HistFilter — отбор на странице спринта; пустые поля не применяются.
 type HistFilter struct {
 	Q, Project, Assignee, Type string
 }
@@ -49,22 +43,17 @@ func (f HistFilter) any() bool {
 	return f.Q != "" || f.Project != "" || f.Assignee != "" || f.Type != ""
 }
 
-// SprintHistoryDTO — страница закрытого спринта: сам спринт (сводка по составу), соседи по порядку
-// закрытия, все закрытые для выбора и две группы строк (после отбора).
 type SprintHistoryDTO struct {
 	Sprint                           *SprintDTO
-	Prev, Next                       *SprintDTO // Prev — закрытый раньше, Next — позже
+	Prev, Next                       *SprintDTO // Prev — закрытый раньше
 	Closed                           []*SprintDTO
 	Done, Undone                     []*HistRow
-	Total                            int // состав без отбора, без отменённых
+	Total                            int // без отбора и без отменённых
 	Shown                            int
 	DoneN, DoneSP, UndoneN, UndoneSP int // по строкам после отбора
-	UndoneCancelled                  int // отменённые в «Не сделано»: в счёт не входят
+	UndoneCancelled                  int // в счёт не входят
 }
 
-// ClosedList — закрытые спринты со сводкой по составу. q — поиск без учёта регистра по названию
-// и цели (в Go: lower() SQLite не знает кириллицы) и по задачам состава (ключ, номер, текст),
-// отменённые тоже.
 func (s *SprintService) ClosedList(ctx context.Context, q string) ([]*ClosedSprintDTO, error) {
 	closed, err := s.repo.ClosedSprints(ctx)
 	if err != nil {
@@ -123,7 +112,7 @@ func (s *SprintService) ClosedList(ctx context.Context, q string) ([]*ClosedSpri
 	return kept, nil
 }
 
-// History собирает страницу закрытого спринта; не закрытый отдаёт как «не найден».
+// не закрытый — «не найден»
 func (s *SprintService) History(ctx context.Context, id int64, f HistFilter) (*SprintHistoryDTO, error) {
 	closed, err := s.repo.ClosedSprints(ctx)
 	if err != nil {
@@ -205,7 +194,7 @@ func (s *SprintService) History(ctx context.Context, id int64, f HistFilter) (*S
 	return h, nil
 }
 
-// taskRank — порядок строк: по рангу задачи, удалённые в конце.
+// удалённые в конце
 func taskRank(t *store.Task) string {
 	if t == nil {
 		return "\xff"
@@ -213,7 +202,7 @@ func taskRank(t *store.Task) string {
 	return t.Rank
 }
 
-// admits — строка проходит отбор. Удалённая задача (nil) не отвечает ни на какой отбор.
+// Удалённая задача (nil) не отвечает ни на какой отбор.
 func (f HistFilter) admits(t *store.Task, match map[int64]bool) bool {
 	if t == nil {
 		return false
@@ -233,7 +222,6 @@ func (f HistFilter) admits(t *store.Task, match map[int64]bool) bool {
 	return true
 }
 
-// histCounts — число задач и SP группы без отменённых.
 func histCounts(rows []*HistRow) (n, pts int) {
 	for _, r := range rows {
 		if r.Cancel {
@@ -247,7 +235,7 @@ func histCounts(rows []*HistRow) (n, pts int) {
 	return
 }
 
-// carriedTotals — перенесённое по закрытым спринтам, без ключей: тот же состав, что у CarriedOver.
+// тот же состав, что у CarriedOver
 func (s *SprintService) carriedTotals(ctx context.Context) (map[int64]CarriedOverDTO, error) {
 	by, err := s.repo.ClosedMembers(ctx, 0)
 	if err != nil {
@@ -273,7 +261,7 @@ func (c *CarriedOverDTO) add(m issue.HistMember) {
 	}
 }
 
-// CarriedOver — перенесённое из закрытого спринта; у незакрытого — nil.
+// у незакрытого — nil
 func (s *SprintService) CarriedOver(ctx context.Context, sp *SprintDTO) (*CarriedOverDTO, error) {
 	if sp.State != "closed" {
 		return nil, nil

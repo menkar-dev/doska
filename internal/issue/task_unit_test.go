@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// accTasks — проекты задач по номеру; обращения считаются: без принципала их быть не должно.
 type accTasks struct {
 	byID  map[int64]string
 	looks int
@@ -20,7 +19,6 @@ func (a *accTasks) ProjectOf(_ context.Context, id int64) (string, bool, error) 
 	return p, ok, nil
 }
 
-// accRights — принципал в памяти: что видно и что можно писать.
 type accRights struct {
 	scoped          bool
 	visible, writes map[string]bool
@@ -35,7 +33,6 @@ func (r accRights) Writer(context.Context) *Principal {
 	return legacyPrincipal(r.visible, r.writes)
 }
 
-// legacyPrincipal — принципал на прежних ролях: видимый — читатель, пишущий — редактор.
 func legacyPrincipal(see, write map[string]bool) *Principal {
 	roles := map[string]string{}
 	for p, ok := range see {
@@ -68,7 +65,6 @@ func newAccess(scoped bool) (TaskAccess, *accTasks) {
 	return TaskAccess{Tasks: tasks, Rights: rights, Resolve: resolve}, tasks
 }
 
-// okOr — код отказа; пусто, если отказа нет.
 func okOr(err error) string {
 	if err == nil {
 		return ""
@@ -76,7 +72,7 @@ func okOr(err error) string {
 	return code(err)
 }
 
-// Порядок отказов — часть контракта: проект, затем родитель, затем блокеры; в правке — задача, затем цели.
+// Порядок отказов — часть контракта.
 func TestTaskAccessRefusalOrder(t *testing.T) {
 	ctx := context.Background()
 	acc, _ := newAccess(true)
@@ -106,7 +102,6 @@ func TestTaskAccessRefusalOrder(t *testing.T) {
 	}
 }
 
-// Без принципала (токен, внутренний вызов) права не проверяются и задачу не ищут.
 func TestTaskAccessFreeWithoutPrincipal(t *testing.T) {
 	ctx := context.Background()
 	acc, tasks := newAccess(false)
@@ -124,7 +119,6 @@ func TestTaskAccessFreeWithoutPrincipal(t *testing.T) {
 	}
 }
 
-// unitLog — вызовы репозиториев единицы работы по именам: так видно, куда scope раздаёт методы Tx.
 type unitLog struct{ calls []string }
 
 func (l *unitLog) add(s string) { l.calls = append(l.calls, s) }
@@ -206,8 +200,6 @@ func (f fakeUnit) Audit(context.Context, string, string, i18n.M) error {
 	return nil
 }
 
-// Tx собирается из репозиториев: методы, которые есть и у задач, и у связей, идут в репозиторий задач,
-// сквозной номер и ключ — в проекты, имя версии — в версии, имя спринта — в спринты.
 func TestScopeRoutesToRepositories(t *testing.T) {
 	ctx := context.Background()
 	log := &unitLog{}
@@ -252,7 +244,6 @@ func (r *batchRepo) List(_ context.Context, f TaskFilter) ([]*Task, error) {
 	return r.got, nil
 }
 
-// Итог пакета: пробный прогон отдаёт задачи из своей транзакции, настоящий — перечитывает в порядке ids и пропускает исчезнувших.
 func TestBatchedTasks(t *testing.T) {
 	ctx := context.Background()
 	repo := &batchRepo{got: []*Task{{ID: 3}, {ID: 1}}}

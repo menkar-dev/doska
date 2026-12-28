@@ -38,7 +38,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if sp, _ := s.Sprint(ctx, s1.ID); sp.Points != 16 || !sp.Over() {
 		t.Fatalf("ёмкость: %+v", sp)
 	}
-	// спринт общий — задача другого проекта в него тоже ложится.
 	oth := Mk(t, s, "чужая", func(n *NewTask) { n.Project = "other" })
 	if _, err := s.Update(ctx, oth, Patch{Sprint: Ptr(Itoa(s1.ID)), Author: "test"}); err != nil {
 		t.Fatalf("задача другого проекта в общий спринт: %v", err)
@@ -51,7 +50,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	}
 	Must(t, ErrOnly(s.Update(ctx, c, Patch{Sprint: Ptr(""), Author: "test"})))
 
-	// Старт: обязательство — SP на момент старта; второй идущий — конфликт.
 	st, err := s.StartSprint(ctx, s1.ID, SprintInput{Goal: Ptr("доставить X"), Author: "test"})
 	if err != nil || st.State != "active" || *st.Committed != 8 || st.StartDate != "2026-12-01" || st.EndDate != "2026-12-15" || st.Goal != "доставить X" {
 		t.Fatalf("старт: %v %+v", err, st)
@@ -63,7 +61,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatal("индекс пропустил второй идущий спринт")
 	}
 
-	// Burndown по дням: 2-го закрыли 3 SP, 3-го добавили 8 SP, 4-го ничего.
 	day = day.AddDate(0, 0, 1)
 	SetStatus(t, s, b, "done")
 	day = day.AddDate(0, 0, 1)
@@ -86,7 +83,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("будущее и идеальная линия: %+v %+v", days[4], days[14])
 	}
 
-	// Завершение: без выбора — отказ; new — новый спринт с хвостом.
 	_, err = s.CompleteSprint(ctx, s1.ID, CompleteInput{Author: "test"})
 	var ce *ConfirmError
 	if !errors.As(err, &ce) || ce.Count != 2 || !strings.Contains(ce.Msg, "\"Спринт 2\"") {
@@ -105,7 +101,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if tk, _ := s.Get(ctx, b); tk.SprintName != "Спринт 1" || tk.SprintState != "closed" {
 		t.Fatalf("сделанная ушла из закрытого спринта: %+v", tk)
 	}
-	// Закрытый — только история.
 	if _, err := s.UpdateSprint(ctx, s1.ID, SprintInput{Goal: Ptr("другая"), Author: "test"}); err == nil {
 		t.Fatal("правка закрытого спринта")
 	}
@@ -119,12 +114,10 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("burndown закрытого: %+v", closedDays)
 	}
 
-	// спринт общий — перенос задачи в другой проект оставляет её в спринте.
 	moved, err := s.Update(ctx, a, Patch{Project: Ptr("other"), Author: "test"})
 	if err != nil || moved.SprintID == nil {
 		t.Fatalf("перенос в другой проект вынул из общего спринта: %v %+v", err, moved)
 	}
-	// Удаление запланированного: задачи — в бэклог с подтверждением.
 	cont, _ := s.SprintRef(ctx, "Спринт 1 (continued)")
 	if err := s.DeleteSprint(ctx, cont, 0, "test"); !errors.As(err, &ce) || ce.Count != 2 {
 		t.Fatalf("удаление без подтверждения: %v", err)
@@ -134,14 +127,13 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 		t.Fatalf("удаление спринта: %+v", tk)
 	}
 
-	// Next без запланированных — отметка; архивный проект — только чтение.
 	s3 := MkSprint(t, s, "other", "Чужой 2", 0)
 	Must(t, ErrOnly(s.Update(ctx, a, Patch{Sprint: Ptr("Чужой 2"), Author: "test"})))
 	if _, err := s.StartSprint(ctx, s3.ID, SprintInput{Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
 	Must(t, s.DeleteSprint(ctx, so.ID, 0, "test"))
-	Must(t, s.DeleteSprint(ctx, s2.ID, 0, "test")) // планируемых больше нет: спринты общие
+	Must(t, s.DeleteSprint(ctx, s2.ID, 0, "test"))
 	s4 := MkSprint(t, s, "other", "Чужой 3", 0)
 	if _, err := s.CompleteSprint(ctx, s3.ID, CompleteInput{MoveTo: "backlog", Author: "test"}); err != nil {
 		t.Fatal(err)
@@ -149,7 +141,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	if _, err := s.ArchiveProject(ctx, "other", true, "test"); err != nil {
 		t.Fatal(err)
 	}
-	// Спринт общий: архив одного проекта его не замораживает.
 	if _, err := s.UpdateSprint(ctx, s4.ID, SprintInput{Goal: Ptr("x"), Author: "test"}); err != nil {
 		t.Fatalf("правка общего спринта после архива проекта: %v", err)
 	}
@@ -158,7 +149,6 @@ func TestSprintLifecycleAndBurndown(t *testing.T) {
 	}
 }
 
-// Закрытый спринт — история: со стороны задачи его не меняют.
 func TestClosedSprintIsHistory(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -186,7 +176,6 @@ func TestClosedSprintIsHistory(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	// Остальное — можно: заголовок, комментарий, статус по переходам.
 	if _, err := s.Update(ctx, done, Patch{Title: Ptr("сделана (уточнено)"), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +184,6 @@ func TestClosedSprintIsHistory(t *testing.T) {
 	}
 }
 
-// Общий бэклог не содержит задач открытых спринтов; вынутые и вернувшиеся из закрытого — снова в нём.
 func TestBacklogFilterSkipsOpenSprintTasks(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -205,7 +193,7 @@ func TestBacklogFilterSkipsOpenSprintTasks(t *testing.T) {
 	inAct := Mk(t, s, "в активном", func(n *NewTask) { n.Project = "infra"; n.Sprint = "Акт"; n.Points = PtrInt(2) })
 	inPlan := Mk(t, s, "в плане", func(n *NewTask) { n.Project = "infra"; n.Sprint = "План" })
 	tail := Mk(t, s, "хвост", func(n *NewTask) { n.Project = "infra"; n.Sprint = "Акт" })
-	// В процессе владельца статус «в спринте, не начато» — категории backlog; воспроизводим это напрямую.
+	// В процессе владельца «в спринте, не начато» — категории backlog.
 	for _, id := range []int64{inAct, inPlan, tail} {
 		RawSetStatus(t, s.DB, id, "todo")
 	}
@@ -233,7 +221,6 @@ func TestBacklogFilterSkipsOpenSprintTasks(t *testing.T) {
 	if got := ids(); !got[tail] || got[inPlan] {
 		t.Fatalf("после закрытия спринта: %v", got)
 	}
-	// Задача с неснятой ссылкой на закрытый спринт (вернулась в бэклог, sprint не обнулён) — в бэклоге.
 	stuck := Mk(t, s, "осталась в закрытом", func(n *NewTask) { n.Project = "infra" })
 	MustExec(t, s.DB, `UPDATE tasks SET sprint = ? WHERE id = ?`, act.ID, stuck)
 	RawSetStatus(t, s.DB, stuck, "todo")

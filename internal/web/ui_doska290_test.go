@@ -4,7 +4,6 @@ package web
 
 import "testing"
 
-// Страница пользователей: роль в пуле, срок имени, объединение и удаление агентов с предпросмотром.
 func TestBrowserAgentPool(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()

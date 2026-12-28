@@ -12,8 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Статус в сохранённом фильтре лежит номером: литерал #12 или #12/15 (один ключ в нескольких процессах). Ввод и
-// показ остаются ключами, поэтому переименование ключа фильтр не ломает. Литерал годится и в обычном запросе.
+// Статус в сохранённом фильтре лежит номером (#12, #12/15 — один ключ в нескольких процессах), ввод и показ — ключами: переименование ключа фильтр не ломает.
 
 func init() {
 	store.RewriteJQLStatuses = RewriteStatuses
@@ -46,17 +45,15 @@ type edit struct {
 	text     string
 }
 
-// statusRewrite — замены, которые условия status просят сделать в исходном тексте.
 type statusRewrite struct {
-	toID  bool // true — ключи в номера (сохранение), false — номера в ключи (показ)
+	toID  bool // true — ключи в номера (сохранение), false — обратно (показ)
 	edits []edit
-	// sight — видимое читающему вместо номера (store.NarrowJQLStatuses); задан только в NarrowStatuses.
+	// задан только в NarrowStatuses
 	sight func(id int64) (int64, bool)
 	facts store.JQLFacts
 }
 
-// RewriteStatuses переписывает значения status в запросе: toID — ключи и подписи в номера, иначе номера в ключи.
-// Остальной текст не трогается; запрос, который не разбирается, возвращается ошибкой.
+// Не разбирающийся запрос — ошибка.
 func RewriteStatuses(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time, toID bool) (string, error) {
 	trimmed := strings.TrimSpace(src)
 	if !toID && !strings.Contains(trimmed, "#") {
@@ -69,8 +66,7 @@ func RewriteStatuses(ctx context.Context, q store.Querier, d store.Dialect, src 
 	return rw.apply(trimmed), nil
 }
 
-// NarrowStatuses оставляет в запросе только видимые статусы: чужой номер уходит, а если у ключа есть видимый статус —
-// заменяется его номером. Условие без видимых статусов и всё, что под читающим не разбирается, — ошибка.
+// Чужой номер уходит или заменяется видимым статусом того же ключа. Условие без видимых статусов — ошибка.
 func NarrowStatuses(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time, sight func(int64) (int64, bool)) (string, store.JQLFacts, error) {
 	rw := &statusRewrite{sight: sight}
 	trimmed := strings.TrimSpace(src)
@@ -82,7 +78,7 @@ func NarrowStatuses(ctx context.Context, q store.Querier, d store.Dialect, src s
 	return rw.apply(trimmed), rw.facts, nil
 }
 
-// narrowStatuses — правки NarrowStatuses для значений одного условия. Номер удалённого статуса остаётся как есть.
+// Номер удалённого статуса остаётся.
 func (c *jqlCompiler) narrowStatuses(ctx context.Context, vals []jqlVal) error {
 	if c.rw == nil || c.rw.sight == nil {
 		return nil
@@ -137,7 +133,7 @@ func (rw *statusRewrite) apply(src string) string {
 	return b.String()
 }
 
-// note записывает замену значения v; при показе нескольких ключей у = и != оператор становится in / not in.
+// при показе нескольких ключей = и != становятся in / not in
 func (c *jqlCompiler) noteStatus(op string, v jqlVal, ids []int64, keys []string) {
 	rw := c.rw
 	if rw == nil || v.fn {

@@ -12,8 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Картинки вложений в описании (вставка из буфера): только путь
-// вложения, подпись экранирована, чужой адрес картинкой не становится.
+// чужой адрес картинкой не становится
 func TestMarkdownAttachmentImage(t *testing.T) {
 	out := string(renderMarkdown(`см. ![shot.png](/api/attachments/12/raw) и дальше`))
 	want := `<a href="/api/attachments/12/raw" target="_blank" rel="noopener"><img src="/api/attachments/12/raw" alt="shot.png" loading="lazy"></a>`
@@ -65,9 +64,6 @@ func TestIssueFormats(t *testing.T) {
 	}
 }
 
-// Страница задачи: панель полей с выбором на месте, разрешённые переходы,
-// спринты по порядку без закрытых, исходный текст для правки на месте
-// экранирован, архивный проект — без правки.
 func TestIssuePageFieldsPanel(t *testing.T) {
 	srv, s, _ := flowServer(t)
 	ctx := context.Background()
@@ -75,7 +71,6 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 		n.Description = "**жирный** и <img src=x onerror=alert(1)>"
 	})
 	store.SetStatus(t, s, id, "doing")
-	// Спринты: закрытый, идущий, запланированный без даты и с датой.
 	closed, err := s.CreateSprint(ctx, store.SprintInput{Name: store.Ptr("Старый"), Author: "test"})
 	store.Must(t, err)
 	_, err = s.StartSprint(ctx, closed.ID, store.SprintInput{Author: "test"})
@@ -118,7 +113,6 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 		t.Fatalf("закрытый спринт в выборе или нет групп: %s", sp)
 	}
 
-	// Архивный проект: значения видны, правки на месте нет.
 	store.Must(t, store.ErrOnly(s.CompleteSprint(ctx, active.ID, store.CompleteInput{MoveTo: "backlog", Author: "test"})))
 	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "strict", true, "test")))
 	page = string(call(t, srv, "GET", "/browse/"+store.Itoa(id), nil, 200))
@@ -128,8 +122,6 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 	}
 }
 
-// Кандидаты в родители: задаче — открытые эпики проекта, подзадаче — задачи,
-// эпику — никого.
 func TestIssueParentCandidates(t *testing.T) {
 	srv := newTestServer(t)
 	mkT := func(body map[string]any) int64 {
@@ -157,11 +149,8 @@ func TestIssueParentCandidates(t *testing.T) {
 	}
 }
 
-// лента активности — события одной правки складываются, поля по-английски,
-// составное событие спринта со статусом разбирается на два поля, «Списано» — во
-// вкладке Time записью журнала работ, а не в истории.
+// «Списано» — во вкладке Time, а не в истории
 func TestIssueActivity(t *testing.T) {
-	// Разбор событий журнала.
 	got := store.ParseEvent("Спринт: — → Sprint 4, Статус: Backlog → To Do")
 	if len(got) != 2 || got[0].Field != "Sprint" || got[0].From != "—" || got[0].To != "Sprint 4" ||
 		got[1].Field != "State" || got[1].From != "Backlog" || got[1].To != "To Do" {
@@ -186,7 +175,6 @@ func TestIssueActivity(t *testing.T) {
 	srv, s, _ := flowServer(t)
 	ctx := context.Background()
 	id := store.Mk(t, s, "лента", store.InStrict)
-	// Одна правка, два поля — одна запись «2 changes».
 	call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"title": "Лента", "priority": "P0", "author": "claude-a"}, 200)
 	store.Must(t, store.ErrOnly(s.Comment(ctx, id, "owner", "Первый **комментарий**")))
 	store.Must(t, store.ErrOnly(s.LogWork(ctx, id, store.LogWorkInput{Time: "1h 30m", Comment: "разбор", Author: "claude-a"})))
@@ -228,7 +216,6 @@ func TestIssueActivity(t *testing.T) {
 			t.Fatalf("лента на странице: нет %q", want)
 		}
 	}
-	// Порядок журнала на странице — по времени (переворота больше нет): комментарий раньше описания.
 	if strings.Index(page, "Первый <strong>комментарий</strong>") > strings.Index(page, `<span class="f">Description</span>`) {
 		t.Fatalf("лента на странице не по возрастанию времени")
 	}

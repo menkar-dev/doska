@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// BurndownSVGLang рисует burndown простым SVG: идеальная линия пунктиром,
-// остаток — ступенькой, объём — тонкой линией сверху. Без JS.
+// идеальная линия пунктиром, остаток — ступенькой, объём — тонкой линией сверху; без JS
 func BurndownSVGLang(lang string, days []service.BurnDayDTO) template.HTML {
 	if len(days) == 0 {
 		return template.HTML(`<p class="muted small">` + store.Esc(i18n.Tr(lang, "burn.empty")) + `</p>`)
@@ -33,7 +32,6 @@ func BurndownSVGLang(lang string, days []service.BurnDayDTO) template.HTML {
 	y := func(v float64) float64 { return t + (h-t-b)*(1-v/float64(top)) }
 	var sb strings.Builder
 	fmt.Fprintf(&sb, `<svg class="burndown" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, store.Esc(i18n.Tr(lang, "burn.aria")))
-	// Оси и сетка: 0, половина, верх.
 	for _, v := range []int{0, top / 2, top} {
 		fmt.Fprintf(&sb, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="grid"/><text x="%.1f" y="%.1f" class="ax" text-anchor="end">%d</text>`,
 			l, y(float64(v)), w-r, y(float64(v)), l-4, y(float64(v))+4, v)
@@ -50,7 +48,7 @@ func BurndownSVGLang(lang string, days []service.BurnDayDTO) template.HTML {
 		if d.Remaining == nil {
 			continue
 		}
-		if len(rem) > 0 && i > 0 { // ступенька: сперва по горизонтали до дня
+		if len(rem) > 0 && i > 0 { // сперва по горизонтали до дня
 			rem = append(rem, fmt.Sprintf("%.1f,%s", x(i), strings.Split(rem[len(rem)-1], ",")[1]))
 			scope = append(scope, fmt.Sprintf("%.1f,%s", x(i), strings.Split(scope[len(scope)-1], ",")[1]))
 		}

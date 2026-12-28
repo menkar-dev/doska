@@ -18,7 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Создание задачи по REST и MCP: каждый отказ корпуса и несколько удач; тексты и дамп таблиц — байт в байт.
+// Тексты и дамп таблиц — байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestCreateCorpus (на SQLite и с -tags pg).
 func TestCreateCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)

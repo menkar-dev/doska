@@ -13,7 +13,7 @@ var priorities = map[string]string{
 	"low": "P3", "lowest": "P3", "minor": "P3", "trivial": "P3", "p3": "P3",
 }
 
-// Priority — предложение приоритета; known = false — значение незнакомо, предложен P2.
+// known=false — значение незнакомо, предложен P2
 func Priority(v string) (p string, known bool) {
 	if p, ok := priorities[strings.ToLower(strings.TrimSpace(v))]; ok {
 		return p, true
@@ -27,7 +27,6 @@ var types = map[string]string{
 	"задача": "task", "баг": "bug", "ошибка": "bug", "история": "story", "эпик": "epic", "подзадача": "subtask",
 }
 
-// Type — предложение типа Doska по названию.
 func Type(v string) string {
 	if t, ok := types[strings.ToLower(strings.TrimSpace(v))]; ok {
 		return t
@@ -35,8 +34,7 @@ func Type(v string) string {
 	return "task"
 }
 
-// Estimate — оценка из allowed (по возрастанию): точная берётся как есть, иначе следующая большая; выше наибольшей,
-// ноль и не число — пусто.
+// allowed по возрастанию: иначе следующая большая; выше наибольшей, ноль и не число — пусто
 func Estimate(v string, allowed []int) string {
 	n, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(v), ",", "."), 64)
 	if err != nil || math.IsNaN(n) || n <= 0 {

@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Сценарии спринта и ранга для тестов хранилища: прод идёт через service.
-
 func (s *Store) CreateSprint(ctx context.Context, in SprintInput) (*Sprint, error) {
 	if err := issue.RequireAdmin(IsAdmin(ctx)); err != nil {
 		return nil, err
@@ -88,7 +86,6 @@ func (s *Store) Move(ctx context.Context, id, before, after int64, author string
 	return s.Get(ctx, id)
 }
 
-// kitPlan — порт планирования для тестов хранилища: пакет правок с правами плюс чтения.
 type kitPlan struct {
 	issue.Repo
 	issue.PlanReads

@@ -1,8 +1,6 @@
 package store
 
-// Драйвер Postgres для общего кода запросов: pgx/v5 в тонкой обёртке, закрывающей расхождения,
-// которые нельзя решить в самих запросах: timestamptz и date читаются строками прежних форматов
-// (timeLayout / dateLayout), как в SQLite, сеанс — в UTC.
+// Расхождения с SQLite, не решаемые в запросах: timestamptz и date читаются строками прежних форматов, сеанс — в UTC.
 
 import (
 	"context"
@@ -17,14 +15,10 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-// pgNative — маркер запроса на родном SQL Postgres: уходит в pgx как есть, параметры — $1, $2.
-// Нужен, где ? — оператор (jsonb ?, ?|, ?&). Ставится первым в тексте; фрагмент, встроенный в
-// общий запрос, маркера не имеет и пишется с ?.
+// Нужен, где ? — оператор (jsonb ?, ?|, ?&): текст уходит как есть, параметры $1. Ставится первым; у фрагмента общего запроса маркера нет.
 const pgNative = "/*pg*/"
 
-// rebind переводит ? и ?N в $n. Не трогаются строки '...' и "...", комментарии -- и
-// /* */, а также $$...$$. «??» — литеральный «?»; голый «?» получает номер на единицу больше
-// наибольшего встреченного, как в SQLite. Запрос с маркером pgNative возвращается как есть.
+// «??» — литеральный «?»; голый «?» получает номер на единицу больше наибольшего, как в SQLite.
 func rebind(q string) string {
 	if strings.HasPrefix(strings.TrimLeft(q, " \t\r\n"), pgNative) || !strings.Contains(q, "?") {
 		return q
@@ -39,7 +33,7 @@ func rebind(q string) string {
 			j := i + 1
 			for j < len(q) {
 				if q[j] == c {
-					if j+1 < len(q) && q[j+1] == c { // удвоенная кавычка внутри строки
+					if j+1 < len(q) && q[j+1] == c {
 						j += 2
 						continue
 					}
@@ -116,7 +110,6 @@ func (c pgConnector) Connect(ctx context.Context) (driver.Conn, error) {
 
 func (c pgConnector) Driver() driver.Driver { return c.inner.Driver() }
 
-// pgConn перенаправляет всё в соединение pgx, подменяя текст запроса и обёртывая строки результата.
 type pgConn struct{ inner driver.Conn }
 
 func (c *pgConn) Prepare(q string) (driver.Stmt, error) {
@@ -177,7 +170,6 @@ func (c *pgConn) CheckNamedValue(nv *driver.NamedValue) error {
 	return c.inner.(driver.NamedValueChecker).CheckNamedValue(nv)
 }
 
-// pgStmt — подготовленный запрос: его строки проходят ту же обёртку, что и у обычных запросов.
 type pgStmt struct{ driver.Stmt }
 
 func (s *pgStmt) Query(args []driver.Value) (driver.Rows, error) {
@@ -202,8 +194,8 @@ func (s *pgStmt) ExecContext(ctx context.Context, args []driver.NamedValue) (dri
 
 type pgRows struct {
 	driver.Rows
-	names func(int) string // имя типа колонки из драйвера
-	kinds []byte           // 't' — момент, 'd' — календарный день, 0 — как есть
+	names func(int) string
+	kinds []byte // 't' — момент, 'd' — календарный день, 0 — как есть
 }
 
 func newPGRows(r driver.Rows) driver.Rows {
@@ -222,7 +214,6 @@ func newPGRows(r driver.Rows) driver.Rows {
 	return p
 }
 
-// ColumnTypeDatabaseTypeName пробрасывается, чтобы rows.ColumnTypes() не беднел.
 func (p *pgRows) ColumnTypeDatabaseTypeName(i int) string {
 	if p.names == nil {
 		return ""
@@ -247,13 +238,12 @@ func (p *pgRows) Next(dest []driver.Value) error {
 	return nil
 }
 
-// openPGDB открывает пул соединений с Postgres по URL.
 func openPGDB(url string) (*sql.DB, error) {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
 		return nil, fmt.Errorf("DATABASE_URL cannot be parsed") // сама ошибка могла бы напечатать пароль
 	}
-	// Сеанс в UTC: даты и моменты без зоны в запросах не должны зависеть от часового пояса сервера.
+	// Даты и моменты без зоны в запросах не должны зависеть от пояса сервера.
 	if cfg.RuntimeParams == nil {
 		cfg.RuntimeParams = map[string]string{}
 	}

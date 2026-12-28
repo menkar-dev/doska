@@ -10,15 +10,13 @@ import (
 	"time"
 )
 
-// firstBlin — спринт вида живого «Первого блина»: 121 сделанная (243 SP), 7 хвостовых по 13 SP,
-// объём 334. Состав приведён к виду до заморозки целиком: хвоста в sprint_tasks нет, события
-// переноса без ключа (русским текстом), оценка двух хвостовых менялась уже после закрытия.
+// Как у живого спринта до заморозки состава: хвоста в sprint_tasks нет, события переноса без ключа, оценка двух хвостовых менялась уже после закрытия.
 type firstBlin struct {
 	S         *Store
 	Sp        *Sprint
 	Tail      []int64
 	deleted   int64
-	estChange map[int64]int // хвостовая задача → оценка при закрытии
+	estChange map[int64]int
 }
 
 func LegacyFirstBlin(t *testing.T, withDeleted bool) *firstBlin {
@@ -58,7 +56,6 @@ func legacyFirstBlinOn(t *testing.T, s *Store, withDeleted bool) *firstBlin {
 	if _, err := s.CompleteSprint(ctx, sp.ID, CompleteInput{MoveTo: "backlog", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	// Оценка хвоста после закрытия: у одной задачи событие с ключом, у другой — прежний текст.
 	for i, id := range w.Tail[:2] {
 		w.estChange[id] = 13
 		if _, err := s.Update(ctx, id, Patch{Points: PtrInt(5 + i*3), Author: "test"}); err != nil {
@@ -70,15 +67,12 @@ func legacyFirstBlinOn(t *testing.T, s *Store, withDeleted bool) *firstBlin {
 			t.Fatal(err)
 		}
 	}
-	// До заморозки целиком: хвоста в составе не было, а события — без ключа.
 	MustExec(t, s.DB, `DELETE FROM sprint_tasks WHERE category NOT IN ('done', 'cancelled')`)
 	legacyEvents(t, s, w.Tail[1])
 	w.Sp = sp
 	return w
 }
 
-// legacyEvents переписывает события переноса и изменения оценки в прежний вид — без ключа, русским
-// текстом; журнал не даёт менять записи, поэтому они пересоздаются в том же порядке.
 func legacyEvents(t *testing.T, s *Store, textEstimate int64) {
 	ctx := context.Background()
 	t.Helper()

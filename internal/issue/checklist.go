@@ -1,7 +1,5 @@
 package issue
 
-// Списки DoR/DoD: типы, которыми правка и правила переходов говорят с хранилищем, и правка пунктов.
-
 import (
 	"context"
 	"crypto/rand"
@@ -20,13 +18,11 @@ const (
 	checklistMaxText  = 200
 )
 
-// ChecklistCfg — настройка списка в проекте. Проект без записи — выключен, режим none.
 type ChecklistCfg struct {
 	Enabled bool   `json:"enabled"`
-	Mode    string `json:"mode"` // none | warn | block
+	Mode    string `json:"mode"`
 }
 
-// ChecklistItemState — пункт списка задачи, так же он и хранится в tasks.custom.
 type ChecklistItemState struct {
 	ID       string `json:"id"`
 	Text     string `json:"text"`
@@ -36,7 +32,6 @@ type ChecklistItemState struct {
 	At       string `json:"at,omitempty"`
 }
 
-// ChecklistOps — правка списка задачи: PATCH /api/tasks/{id} {"fields": {"cf_dod": {...}}}.
 // Порядок применения: add, edit, check, uncheck, move, remove.
 type ChecklistOps struct {
 	Add     []ChecklistNew  `json:"add,omitempty"`
@@ -58,13 +53,11 @@ type ChecklistEdit struct {
 	Required *bool   `json:"required,omitempty"`
 }
 
-// ChecklistMove — новая позиция пункта, с нуля.
 type ChecklistMove struct {
 	ID string `json:"id"`
 	To int    `json:"to"`
 }
 
-// ParseCustom разбирает tasks.custom; пустая строка — пустой объект.
 func ParseCustom(raw string) (map[string]json.RawMessage, error) {
 	m := map[string]json.RawMessage{}
 	if strings.TrimSpace(raw) == "" {
@@ -76,7 +69,6 @@ func ParseCustom(raw string) (map[string]json.RawMessage, error) {
 	return m, nil
 }
 
-// ItemsOf — пункты списка задачи. Прежний формат (объект отметок по шаблону) читается как пустой список.
 func ItemsOf(custom map[string]json.RawMessage, key string) ([]ChecklistItemState, error) {
 	raw, ok := custom[key]
 	if !ok || !strings.HasPrefix(strings.TrimSpace(string(raw)), "[") {
@@ -106,8 +98,7 @@ func checkItemText(k, text string) (string, error) {
 	return text, nil
 }
 
-// ApplyChecks применяет правки списков к tasks.custom и возвращает новое значение и события журнала.
-// Поля идут по возрастанию ключа; at — метка отметки пункта.
+// Поля идут по возрастанию ключа.
 func ApplyChecks(ctx context.Context, l Lists, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []i18n.M, error) {
 	custom, err := ParseCustom(customRaw)
 	if err != nil {

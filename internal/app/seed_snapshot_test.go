@@ -13,9 +13,6 @@ import (
 	"testing"
 )
 
-// Снимок работы импортёра: всё, что runSeed отправляет на доску (проекты, метки,
-// статусы, оценки, связи) и что печатает.
-
 var seedDateRE = regexp.MustCompile(`\(импорт \d\d\.\d\d\.\d{4}\)`)
 
 func seedRecord(t *testing.T, dry bool) string {
@@ -39,7 +36,7 @@ func seedRecord(t *testing.T, dry bool) string {
 			if d, ok := body["description"].(string); ok {
 				body["description"] = seedDateRE.ReplaceAllString(d, "(импорт <дата>)")
 			}
-			nb, _ := json.Marshal(body) // ключи сортируются — вывод стабилен
+			nb, _ := json.Marshal(body) // вывод стабилен
 			fmt.Fprintf(&log, "%s %s %s\n", r.Method, r.URL.Path, nb)
 			if r.Method == "POST" && r.URL.Path == "/api/v1/issues" {
 				next++

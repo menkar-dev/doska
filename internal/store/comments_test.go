@@ -20,7 +20,6 @@ func TestCommentEditDeleteRules(t *testing.T) {
 	var event int64
 	s.DB.QueryRow(`SELECT id FROM entries WHERE task_id = ? AND kind = 'event' LIMIT 1`, id).Scan(&event)
 
-	// По токену: своё — да; чужое и владельца — 403; событие — 400.
 	if _, err := s.EditComment(ctx, mine.ID, "claude-b", "чужое", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("чужое: %v", err)
 	}
@@ -31,7 +30,7 @@ func TestCommentEditDeleteRules(t *testing.T) {
 		t.Fatalf("событие: %v", err)
 	}
 	other := Mk(t, s, "другая")
-	s.Comment(ctx, other, "claude-z", "я есть на доске") // упоминают только известных
+	s.Comment(ctx, other, "claude-z", "я есть на доске")
 	e, err := s.EditComment(ctx, mine.ID, "claude-a", "второй вариант, @claude-z", false)
 	Must(t, err)
 	if e.Text != "второй вариант, @claude-z" || e.EditedAt == "" || e.Revisions != 1 {
@@ -40,7 +39,6 @@ func TestCommentEditDeleteRules(t *testing.T) {
 	if ns := inbox(t, s, "claude-z"); len(ns) != 1 || ns[0].Kind != "mention" {
 		t.Fatalf("новое упоминание при правке: %+v", ns)
 	}
-	// Владелец: чужое править нельзя, удалить — можно.
 	if _, err := s.EditComment(ctx, mine.ID, Owner(), "владелец правит", true); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("владелец правит чужое: %v", err)
 	}
@@ -62,11 +60,9 @@ func TestCommentEditDeleteRules(t *testing.T) {
 		got.History[0].Text != "первый вариант" || got.History[1].Action != "delete" || !strings.Contains(got.History[1].Text, "второй") {
 		t.Fatalf("удалённый в журнале: %+v", got)
 	}
-	// База сама не даёт переписать событие.
 	if _, err := s.DB.Exec(`UPDATE entries SET text = 'x' WHERE id = ?`, event); err == nil {
 		t.Fatal("событие переписано мимо кода")
 	}
-	// Архивный проект: свои комментарии править можно (комментировать — можно).
 	aid := Mk(t, s, "a", func(n *NewTask) { n.Project = "infra" })
 	c, _ := s.Comment(ctx, aid, "claude-a", "в архиве")
 	Must(t, ErrOnly(s.ArchiveProject(ctx, "infra", true, "test")))

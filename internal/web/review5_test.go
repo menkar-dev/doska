@@ -18,9 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// загрузка с Content-Type: application/json по токену. Автор — только из ?author=
-// (тело «JSON» с другим автором не подменяет владельца), а файл больше 1 МБ
-// хранится целиком, не обрезается.
+// тело «JSON» с другим автором не подменяет владельца; файл больше 1 МБ хранится целиком
 func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	srv, st := newSecureServer(t)
 	f, _ := store.NewFiles(t.TempDir(), 4<<20, time.Hour)
@@ -28,16 +26,13 @@ func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	id := store.Mk(t, st, "x")
 	tok, js := bearer(testToken), header("Content-Type", "application/json")
 	fname := header("X-Filename", "data.json")
-	// Владелец в запросе, «бот» в теле — отказ: подменить владельца нельзя.
 	body := `{"author":"claude-bot","data":"x"}`
 	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=владелец", srv.URL, id), body, tok, js, fname); resp.StatusCode != 403 {
 		t.Fatalf("владелец в запросе по токену: %d %s", resp.StatusCode, out)
 	}
-	// Без автора в запросе — тоже отказ, что бы ни было в теле.
 	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments", srv.URL, id), body, tok, js, fname); resp.StatusCode != 403 {
 		t.Fatalf("без author по токену: %d", resp.StatusCode)
 	}
-	// 2 МБ «JSON» — хранится целиком.
 	big := `{"author":"владелец","pad":"` + strings.Repeat("a", 2<<20) + `"}`
 	resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=claude-a", srv.URL, id), big, tok, js, fname)
 	if resp.StatusCode != 201 {
@@ -48,7 +43,6 @@ func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	if a.Size != int64(len(big)) || a.Author != "claude-a" {
 		t.Fatalf("файл обрезан или автор подменён: %d из %d, %s", a.Size, len(big), a.Author)
 	}
-	// Обычный JSON больше 1 МБ — понятный отказ, а не обрезанный разбор.
 	huge := `{"author":"claude-a","text":"` + strings.Repeat("a", 1<<20) + `"}`
 	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/comments", srv.URL, id), huge, tok, js); resp.StatusCode != 400 || !strings.Contains(out, "1024 KB") {
 		t.Fatalf("JSON больше 1 МБ: %d %.200s", resp.StatusCode, out)
@@ -86,7 +80,6 @@ func TestAttachTotalQuota(t *testing.T) {
 	if n := filesIn(t, s.Files.Dir); n != 1 {
 		t.Fatalf("отвергнутый файл остался: %d файлов", n)
 	}
-	// Тот же файл ещё раз — места не занимает, принимается.
 	if _, err := s.Attach(ctx, id, "a-copy.bin", "claude-a", bytes.NewReader(bytes.Repeat([]byte("a"), 1000))); err != nil {
 		t.Fatalf("дубль сверх квоты: %v", err)
 	}
@@ -120,7 +113,7 @@ func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 			t.Fatalf("%s удалён: %v", keep, err)
 		}
 	}
-	// Срок — не меньше возраста самого старого снимка.
+	// не меньше возраста самого старого снимка
 	write(hexName("c"), time.Now().Add(-5*24*time.Hour))
 	s.Files.Oldest = func() time.Time { return time.Now().Add(-10 * 24 * time.Hour) }
 	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 0 {
@@ -155,7 +148,6 @@ func TestBackupCarriesAttachments(t *testing.T) {
 	if o := b.Oldest(); !o.Equal(at.Truncate(time.Second)) {
 		t.Fatalf("самый старый снимок: %v", o)
 	}
-	// Ротация уносит и каталог файлов.
 	at = at.Add(time.Hour)
 	if _, err := b.Run(ctx); err != nil {
 		t.Fatal(err)
@@ -176,7 +168,7 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 	var event int64
 	st.DB.QueryRow(`SELECT id FROM entries WHERE task_id = ? AND kind = 'event' LIMIT 1`, id).Scan(&event)
 
-	// Мимо кода: историю не переписать и не удалить, время записи не сдвинуть.
+	// мимо кода
 	for _, q := range []string{
 		`UPDATE entry_revisions SET text = 'подмена'`,
 		`UPDATE entry_revisions SET author = 'кто-то'`,
@@ -189,7 +181,6 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 		}
 	}
 
-	// Стереть по токену нельзя никогда.
 	if resp, _ := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d/history?author=claude-a", srv.URL, c.ID), "", bearer(testToken)); resp.StatusCode != 403 {
 		t.Fatalf("стирание по токену: %d", resp.StatusCode)
 	}
@@ -221,7 +212,7 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 	if !strings.Contains(page, "text erased by the owner") || strings.Contains(page, "data-history-purge") {
 		t.Fatal("страница после стирания")
 	}
-	// Удаление проекта уносит историю каскадом — триггер этому не мешает.
+	// триггер каскаду не мешает
 	store.Must(t, st.DeleteProject(ctx, "infra", 1, "test"))
 	var n int
 	st.DB.QueryRow(`SELECT COUNT(*) FROM entry_revisions`).Scan(&n)

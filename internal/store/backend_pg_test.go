@@ -11,9 +11,6 @@ import (
 
 const testBackendPG = true
 
-// applyStandardStep прогоняет шаг №4 миграций Postgres на открытой базе: версия
-// схемы отматывается на шаг назад, и migratePG накатывает его заново — как на живой
-// базе.
 func applyStandardStep(t testing.TB, s *Store) {
 	t.Helper()
 	u, ok := pgURLs.Load(s)

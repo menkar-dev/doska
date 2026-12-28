@@ -7,12 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Отчёты, только чтение:
-//
-//	GET /api/reports/burndown?sprint=&project= — номер, имя или active (пусто — идущий)
-//	GET /api/reports/velocity?project=&n=
-//	GET /api/reports/flow?project=&days=&unit=tasks|points
-//	GET /api/reports/releases?project=
 func (a *app) routesReports(mux *router) {
 	mux.api("GET /reports/burndown", a.apiReportBurndown)
 	mux.api("GET /reports/velocity", a.apiReportVelocity)
@@ -22,13 +16,13 @@ func (a *app) routesReports(mux *router) {
 	mux.api("GET /status", a.apiStatus)
 }
 
-// GET /api/dashboard?assignee= — сводка: пусто — владелец.
+// без assignee — владелец
 func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
 	d, err := a.svc.Reports().Dashboard(r.Context(), r.URL.Query().Get("assignee"))
 	reply(w, r, http.StatusOK, d, err)
 }
 
-// intParam — необязательное целое из запроса; мусор — отказ, а не тихий ноль.
+// мусор — отказ, а не тихий ноль
 func intParam(v, name string) (int, error) {
 	if v == "" {
 		return 0, nil
@@ -72,7 +66,6 @@ func (a *app) apiReportReleases(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, rs, err)
 }
 
-// GET /api/status?project=&label= — сводка экрана статуса (status.go).
 func (a *app) apiStatus(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	rep, err := a.svc.Reports().Status(r.Context(), q.Get("project"), q.Get("label"))

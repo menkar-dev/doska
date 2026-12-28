@@ -6,14 +6,12 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// TaskType — тип задачи с подписью для интерфейса.
 type TaskType struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
 }
 
-// Подписи типов — из каталога (ключи type.<ключ>), на языке по умолчанию: второго списка
-// подписей в коде нет. Для языка запроса — TypeName.
+// Подписи — из каталога: второго списка в коде нет. Для языка запроса — TypeName.
 var TaskTypes = func() []TaskType {
 	keys := []string{"task", "bug", "story", "epic", "subtask"}
 	out := make([]TaskType, len(keys))
@@ -23,7 +21,6 @@ var TaskTypes = func() []TaskType {
 	return out
 }()
 
-// TypeName — подпись типа на языке lang; незнакомый ключ возвращается как есть.
 func TypeName(lang, t string) string {
 	if !validType(t) {
 		return t
@@ -40,7 +37,7 @@ func validType(t string) bool {
 	return false
 }
 
-// NormType принимает ключ типа и русские подписи. Пусто — пусто: решает вызывающий.
+// Принимает и русские подписи. Пусто — пусто: решает вызывающий.
 func NormType(v string) (string, error) {
 	v = strings.ToLower(strings.TrimSpace(v))
 	switch v {

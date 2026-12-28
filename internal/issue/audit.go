@@ -1,6 +1,5 @@
 package issue
 
-// AuditEntry — запись журнала настроек; Text — на языке читателя.
 type AuditEntry struct {
 	ID      int64
 	At      string
@@ -9,7 +8,7 @@ type AuditEntry struct {
 	Text    string
 }
 
-// AuditQuery — страница журнала: After — id последней выданной записи (0 — с начала), Asc — от старых.
+// After — id последней выданной записи (0 — с начала).
 type AuditQuery struct {
 	After     int64
 	Asc       bool
@@ -17,7 +16,6 @@ type AuditQuery struct {
 	WithTotal bool
 }
 
-// AuditPage — страница журнала: More — есть ли ещё записи, Total — число всех (если просили).
 type AuditPage struct {
 	Entries []AuditEntry
 	More    bool

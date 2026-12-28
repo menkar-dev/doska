@@ -19,8 +19,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// importScenario наполняет доску на SQLite записью через REST: задачи, связи, спринт, журнал,
-// уведомления, работы, чеклисты, релиз, сохранённый фильтр, правка комментария.
 func importScenario(t *testing.T, srv *httptest.Server, day *time.Time) {
 	t.Helper()
 	var a, b, c service.TaskDTO
@@ -56,7 +54,7 @@ func importScenario(t *testing.T, srv *httptest.Server, day *time.Time) {
 	call(t, srv, "PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"status": "done", "author": "claude-dev"}, 200)
 	*day = day.Add(24 * time.Hour)
 	call(t, srv, "POST", fmt.Sprintf("/api/sprints/%d/complete", sp.ID), map[string]any{"move_to": "backlog", "author": "claude-dev"}, 200)
-	// Последний спринт удалён: его номер в SQLite выдаётся заново, и Postgres обязан продолжить так же.
+	// номер в SQLite выдаётся заново, и Postgres обязан продолжить так же
 	var gone struct {
 		ID int64 `json:"id"`
 	}
@@ -103,8 +101,6 @@ func serve(t *testing.T, st *store.Store, day *time.Time) *httptest.Server {
 	return srv
 }
 
-// Перенос SQLite → Postgres: доска на Postgres отвечает на чтения так же, как на исходном файле,
-// и продолжает нумерацию; пробный прогон цель не меняет; сверка ловит правку после переноса.
 func TestImportSQLiteBoardAnswersTheSame(t *testing.T) {
 	ctx := context.Background()
 	raw := store.PgAdminURL(t)
@@ -198,7 +194,7 @@ func TestImportSQLiteBoardAnswersTheSame(t *testing.T) {
 		t.Errorf("из %d чтений 200 ответили %d — сценарий сверяет отказы, а не данные", len(importReads), ok)
 	}
 
-	// Запись после переноса: номер продолжает ряд источника, а не начинается с начала.
+	// номер продолжает ряд источника
 	var next, liteNext service.TaskDTO
 	json.Unmarshal(call(t, pgSrv, "POST", "/api/tasks", map[string]any{"title": "После переноса", "project": "infra", "author": "claude-dev"}, 201), &next)
 	json.Unmarshal(call(t, liteSrv, "POST", "/api/tasks", map[string]any{"title": "После переноса", "project": "infra", "author": "claude-dev"}, 201), &liteNext)
@@ -209,7 +205,6 @@ func TestImportSQLiteBoardAnswersTheSame(t *testing.T) {
 	lite.Close()
 	pg.Close()
 
-	// Базы разошлись: сверка это видит, перенос поверх задач без явного согласия отказывает.
 	rep, err = store.VerifySQLite(ctx, path, pgURL)
 	if !errors.Is(err, store.ErrImportMismatch) || rep == nil || rep.OK() {
 		t.Fatalf("сверка разошедшихся баз: %v", err)

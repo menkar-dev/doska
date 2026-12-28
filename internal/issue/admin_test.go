@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-type fakeProjects map[string]bool // ключ → в архиве
+type fakeProjects map[string]bool
 
 func (f fakeProjects) ProjectState(ctx context.Context, key string) (bool, bool, error) {
 	arch, ok := f[key]

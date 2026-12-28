@@ -13,19 +13,17 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Личные API-токены. Токен — «dsk_<prefix>_<secret>»: prefix ищет строку, secret — 32 случайных байта, хранится
-// только его SHA-256 и сравнивается за постоянное время. Сам токен показывается один раз при выдаче.
+// Токен — «dsk_<prefix>_<secret>»: prefix ищет строку, secret — 32 случайных байта, хранится только его SHA-256 и сравнивается за постоянное время.
 
 const (
 	TokenScheme  = "dsk_"
-	tokenPrefix  = 6  // байт префикса (12 hex)
-	tokenSecret  = 32 // байт секрета (64 hex)
+	tokenPrefix  = 6  // байт (12 hex)
+	tokenSecret  = 32 // байт (64 hex)
 	maxTokenName = 64
-	// TokenTouchEvery — last_used_at пишется не чаще: иначе каждый запрос агента стал бы записью в базу.
+	// Иначе каждый запрос агента стал бы записью в базу.
 	TokenTouchEvery = time.Minute
 )
 
-// APIToken — личный токен без секрета и хэша.
 type APIToken struct {
 	ID         int64
 	UserID     int64
@@ -37,13 +35,11 @@ type APIToken struct {
 	RevokedAt  string
 }
 
-// IssuedToken — выданный токен; Secret — весь токен целиком, существует только в ответе на выдачу.
 type IssuedToken struct {
 	Token  *APIToken
 	Secret string
 }
 
-// LegacyUse — запросы по общему токену под одним автором.
 type LegacyUse struct {
 	Author    string
 	Requests  int64
@@ -51,10 +47,9 @@ type LegacyUse struct {
 	LastSeen  string
 }
 
-// LooksLikePersonalToken — строка в форме личного токена: общий токен так не проверяется.
+// Общий токен так не проверяется.
 func LooksLikePersonalToken(v string) bool { return strings.HasPrefix(v, TokenScheme) }
 
-// parseToken разбирает «dsk_<prefix>_<secret>».
 func parseToken(v string) (prefix, secret string, ok bool) {
 	rest, ok := strings.CutPrefix(v, TokenScheme)
 	if !ok {
@@ -67,7 +62,7 @@ func parseToken(v string) (prefix, secret string, ok bool) {
 	return prefix, secret, true
 }
 
-// hashSecret — SHA-256 секрета в hex: секрет случайный и длинный, соль и медленный хэш ему не нужны.
+// Секрет случайный и длинный: соль и медленный хэш не нужны.
 func hashSecret(secret string) string {
 	h := sha256.Sum256([]byte(secret))
 	return hex.EncodeToString(h[:])
@@ -81,8 +76,7 @@ func randHex(n int) (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// IssueToken выдаёт токен пользователю. Владельцу токен не выдаётся: от его имени пишет только интерфейс.
-// expires — пусто или время в TimeLayout/DateLayout; в прошлом — отказ.
+// Владельцу токен не выдаётся: от его имени пишет только интерфейс. expires в прошлом — отказ.
 func IssueToken(ctx context.Context, units UserUnits, r UserRepo, userID int64, name, expires string, now time.Time) (*IssuedToken, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > maxTokenName {
@@ -95,7 +89,7 @@ func IssueToken(ctx context.Context, units UserUnits, r UserRepo, userID int64, 
 			if t, err = time.Parse(DateLayout, expires); err != nil {
 				return nil, i18n.Invalid("err.tokens.expires", expires)
 			}
-			t = t.Add(24 * time.Hour) // дата — включительно: токен живёт до конца дня (UTC)
+			t = t.Add(24 * time.Hour) // дата — включительно, до конца дня (UTC)
 		}
 		if !t.After(now) {
 			return nil, i18n.Invalid("err.tokens.expires", expires)
@@ -122,7 +116,7 @@ func IssueToken(ctx context.Context, units UserUnits, r UserRepo, userID int64, 
 	}
 	t := &APIToken{UserID: u.ID, Name: name, Prefix: prefix, CreatedAt: now.UTC().Format(TimeLayout), ExpiresAt: exp}
 	err = units.Write(ctx, func(w UserUnit) error {
-		// Псевдоним не пишет сам: токен на его имя обошёл бы объединение.
+		// Токен на имя псевдонима обошёл бы объединение.
 		if u.Kind == KindAgent {
 			a, found, err := w.AgentTx().AgentByID(ctx, u.ID)
 			if err != nil {
@@ -143,7 +137,6 @@ func IssueToken(ctx context.Context, units UserUnits, r UserRepo, userID int64, 
 	return &IssuedToken{Token: t, Secret: TokenScheme + prefix + "_" + secret}, nil
 }
 
-// RevokeToken отзывает токен пользователя; чужой или уже отозванный номер — NotFound.
 func RevokeToken(ctx context.Context, units UserUnits, userID, tokenID int64, now time.Time) error {
 	return units.Write(ctx, func(w UserUnit) error {
 		t, found, err := w.TokenTx().TokenByID(ctx, tokenID)
@@ -160,8 +153,7 @@ func RevokeToken(ctx context.Context, units UserUnits, userID, tokenID int64, no
 	})
 }
 
-// TokenUser — пользователь живого личного токена: не отозван, не истёк, пользователь не отключён. Неизвестный и
-// не тот секрет неотличимы для вызывающего. Последнее использование пишется не чаще TokenTouchEvery.
+// Неизвестный токен и не тот секрет неотличимы.
 func TokenUser(ctx context.Context, units UserUnits, tokens TokenRepo, users UserRepo, raw string, now time.Time) (*User, bool) {
 	prefix, secret, ok := parseToken(raw)
 	if !ok {
@@ -185,7 +177,7 @@ func TokenUser(ctx context.Context, units UserUnits, tokens TokenRepo, users Use
 		return nil, false
 	}
 	if last, err := time.Parse(TimeLayout, t.LastUsedAt); err != nil || now.Sub(last) >= TokenTouchEvery {
-		// Сбой отметки не отказывает во входе: токен проверен.
+		// Сбой отметки во входе не отказывает: токен проверен.
 		_ = units.Write(ctx, func(w UserUnit) error { return w.TokenTx().TouchToken(ctx, t.ID, now.UTC().Format(TimeLayout)) })
 	}
 	return u, true

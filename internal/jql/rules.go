@@ -7,9 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// jqlChecklist — условие по списку: met (список включён и все обязательные пункты
-// задачи отмечены, пустой список тоже met), unmet (включён и есть неотмеченный
-// обязательный), IS EMPTY (список выключен в проекте задачи или пунктов нет).
+// met — включён и все обязательные отмечены (пустой список тоже), unmet — есть неотмеченный обязательный, IS EMPTY — выключен или пунктов нет.
 func jqlChecklist(field string) jqlFieldFn {
 	return func(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 		if err := eqOnly(name, op, pos); err != nil {

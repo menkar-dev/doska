@@ -36,8 +36,6 @@ func journalArgs(t *testing.T, db *sql.DB, table string, id int64) string {
 	return a
 }
 
-// Миграция №33: статусы в аргументах журнала и настроек — номером; рендер не меняется ни на байт; запись, чей статус
-// не находится, остаётся с пометкой; повторный запуск ничего не меняет; после переименования ключа записи показывают новый.
 func TestMigration33JournalStatusIDs(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite и файл базы")
 	dir := t.TempDir()
@@ -58,7 +56,7 @@ func TestMigration33JournalStatusIDs(t *testing.T) {
 	}
 	eChg, eRemap, eGhost := ins("ev.chg", chg), ins("ev.status_remap", remap), ins("ev.chg", ghost)
 	eStale := ins("ev.status_remap", stale)
-	ins("ev.chg", `[{"$":"f","v":"Title"},"a","b",{"$":"p","a":[]}]`) // без статусов — не трогается
+	ins("ev.chg", `[{"$":"f","v":"Title"},"a","b",{"$":"p","a":[]}]`)
 	MustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'event', 'a', 'Статус: A → B', 'x')`)
 	audit := `[{"$":"m","k":"au.wf_changed","a":["n",{"$":"m","k":"au.wf_status_renamed","a":["todo","a","b"]}]},""]`
 	res, err := db.Exec(`INSERT INTO audit(at, author, subject, text, key, args) VALUES ('x', 'a', 'workflow:1', 'запас', 'au.wf_saved', ?)`, audit)
@@ -105,7 +103,6 @@ func TestMigration33JournalStatusIDs(t *testing.T) {
 		t.Errorf("аудит: %s", a)
 	}
 
-	// Повторный запуск ничего не меняет.
 	tx, err := s.DB.Begin()
 	Must(t, err)
 	st, err := journalStatusIDs(sqlRunner{context.Background(), tx})
@@ -115,7 +112,6 @@ func TestMigration33JournalStatusIDs(t *testing.T) {
 		t.Errorf("повторный запуск: %+v", st)
 	}
 
-	// Переименование ключа: переведённая запись показывает новый, непереведённая — как записана.
 	MustExec(t, s.DB, `PRAGMA foreign_keys = OFF`)
 	MustExec(t, s.DB, `UPDATE workflow_statuses SET key = 'planned', label = 'Запланировано' WHERE id = ?`, todoID)
 	r := newRenderer(i18n.WithLang(context.Background(), "ru"), s.DB)
@@ -130,7 +126,6 @@ func TestMigration33JournalStatusIDs(t *testing.T) {
 	}
 }
 
-// Новое событие записывает статус номером; ключ при чтении берётся у статуса.
 func TestEventWritesStatusID(t *testing.T) {
 	s, err := OpenMem(t, 0)
 	Must(t, err)

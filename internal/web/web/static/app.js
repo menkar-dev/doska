@@ -1,9 +1,7 @@
-// taskboard: немного ванильного JS поверх серверных страниц.
-// Всё меняется через REST /api, после чего #main перечитывается с сервера —
-// своего состояния у страницы нет, поэтому и рассинхрона нет.
+// Своего состояния у страницы нет: всё меняется через REST /api, после чего #main перечитывается с сервера.
 (function () {
   "use strict";
-  const T = window.t, Tn = window.tn; // сообщения каталога (i18n.js); имя t в замыканиях занято задачей
+  const T = window.t, Tn = window.tn; // имя t в замыканиях занято задачей
   const ME = document.body.dataset.me || "";
   const main = document.getElementById("main");
   const toast = document.getElementById("toast");
@@ -16,8 +14,6 @@
     say.t = setTimeout(() => { toast.className = ""; }, bad ? 6000 : 2500);
   }
 
-  // Общие диалоги на <dialog>: подтверждение и ввод строки вместо нативных окон,
-  // создание сущностей — openDialog. Esc и «Cancel» закрывают без действия.
   const askDlg = document.querySelector("[data-ask]");
   function openDialog(dlg, focusSel) {
     dlg.returnValue = "";
@@ -25,7 +21,7 @@
     const f = dlg.querySelector(focusSel || "[autofocus], input:not([type=hidden]):not([disabled]), textarea, select");
     if (f) { f.focus(); if (f.select && f.tagName !== "SELECT") f.select(); }
   }
-  // ask — null при отмене, иначе введённая строка (o.field) или true.
+  // null при отмене, иначе строка (o.field) или true
   function ask(text, o) {
     o = o || {};
     const d = askDlg, field = d.querySelector("[data-ask-field]"), inp = field.querySelector("input");
@@ -49,11 +45,10 @@
     const n = e.target.closest("[data-new]");
     if (n && creators[n.dataset.new]) { e.preventDefault(); creators[n.dataset.new](n); }
   });
-  // creators — «+ New …» по месту: data-new="вид" открывает диалог этого вида.
+  // data-new="вид" открывает диалог этого вида
   const creators = {};
 
-  // formDialog — диалог создания: submit(form) шлёт запрос, ошибка остаётся внутри
-  // (тост под модальным слоем не виден); промис — результат или null, если закрыли.
+  // ошибка остаётся внутри: тост под модальным слоем не виден. null — закрыли.
   function formDialog(dlg, o) {
     return new Promise((resolve) => {
       const f = dlg.querySelector("form"), err = dlg.querySelector("[data-dialog-err]");
@@ -62,7 +57,7 @@
         e.preventDefault();
         const btn = f.querySelector("button.primary");
         err.hidden = true;
-        for (const el of f.elements) { // required без пробелов: браузер пустое из пробелов пропускает
+        for (const el of f.elements) { // браузер пустое из пробелов пропускает
           if (el.required && /^(text|search)$|^textarea$/.test(el.type) && !el.value.trim()) {
             err.textContent = T("js.app.required");
             err.hidden = false;
@@ -85,7 +80,6 @@
     });
   }
 
-  // newSprint — общий диалог «New sprint»; o.name/title/ok меняют предзаполнение и надписи.
   async function nextSprintName() {
     const names = new Set(), all = await apiAll("/api/v1/sprints?closed=1");
     all.forEach((s) => names.add(s.name));
@@ -115,15 +109,14 @@
       },
     }).then((r) => (r && !o.collect ? adoptedNote(r).then(() => r) : r));
   }
-  // adoptedNote — что новый спринт взял из отмеченных «следующий»; окном, а не тостом: ключи надо успеть прочесть.
+  // окном, а не тостом: ключи надо успеть прочесть
   async function adoptedNote(r) {
     const keys = (l) => l.map((x) => x.key || "#" + x.id).join(", ");
     const lines = [["adopted", "js.app.next_adopted"], ["adopted_skipped", "js.app.next_skipped"]]
       .filter(([k]) => r && r[k] && r[k].length).map(([k, m]) => Tn(m, r[k].length, keys(r[k]), r.adopted_into));
     if (lines.length) await ask(lines.join("\n\n"), { notice: true });
   }
-  // newIssue — общий диалог «New issue». btn.dataset: parent, type, project, assignee —
-  // предустановки; hide — через запятую поля, которые не спрашивать (type, project, sprint).
+  // hide — через запятую поля, которые не спрашивать
   function newIssue(btn) {
     const o = btn ? btn.dataset : {};
     const d = document.getElementById("dlg-issue");
@@ -151,7 +144,6 @@
     }).then((t) => { if (t) refresh().then(() => (parent && o.hide ? say(T("js.app.subtask_created")) : announceCreated(t))); return t; });
   }
   creators.issue = newIssue;
-  // newRelease — диалог «New release»; project — проект по умолчанию (иначе из адреса).
   async function newRelease(project) {
     const d = document.getElementById("dlg-release");
     return formDialog(d, {
@@ -174,7 +166,6 @@
     say(T("js.app.release_created"));
     refresh();
   };
-  // keyedDialog — диалог создания с полем «ключ», выводимым из имени, пока его не правили руками.
   const slug = (v, sep) => v.toLowerCase().replace(/[^a-z0-9._-]+/g, sep).replace(/^[^a-z0-9]+|[-_]+$/g, "");
   const keyedDialog = (id, o) => formDialog(document.getElementById(id), {
     focus: "input[name=" + (o.focus || "name") + "]",
@@ -194,7 +185,6 @@
     },
   });
   const newProject = () => keyedDialog("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/v1/projects", d); } });
-  // Фильтр сохраняется с того места, где его набрали; без перехода на /search.
   creators.filter = async (btn) => {
     const q = main.querySelector("input[name=jql]");
     const jql = btn.dataset.jql !== undefined ? btn.dataset.jql : q ? q.value.trim() : "";
@@ -203,7 +193,6 @@
       focus: "input[name=name]",
       prepare(f) { f.elements.jql.value = jql; },
       async submit(f) {
-        // Ошибка запроса — рядом с полем, с вариантами; пустое сообщение прячет общий блок отказа.
         if (!await TBJql.checkField(f.elements.jql, () => f.requestSubmit())) throw new Error("");
         const b = {};
         new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
@@ -244,7 +233,6 @@
     return data;
   }
 
-  // apiAll — все страницы коллекции v1 одним списком: идёт по next_cursor, пока есть has_more.
   async function apiAll(url) {
     const items = [];
     let cursor = "";
@@ -256,11 +244,9 @@
     }
   }
 
-  // hooks — { save(): state, restore(state) } страниц со своим состоянием
-  // поверх серверной разметки (issue.js); refresh зовёт их вокруг подмены #main.
+  // страницы со своим состоянием поверх серверной разметки (issue.js): refresh зовёт их вокруг подмены #main
   const hooks = [];
 
-  // closeSprintEdit — заголовок спринта из режима правки обратно в просмотр.
   function closeSprintEdit(det, quiet) {
     if (!det) return;
     det.open = false;
@@ -277,33 +263,27 @@
     if (det) { e.preventDefault(); closeSprintEdit(det); }
   });
 
-  // writes — сколько своих записей (не GET) завершилось. Снимок страницы, за время
-  // загрузки которого прошла запись, мог быть отрисован до неё и вернул бы прежний
-  // updated_at задачи (ложный 409 на следующей правке): такой перечитываем заново.
+  // Снимок страницы, за время загрузки которого прошла запись, мог быть отрисован до неё и вернул бы прежний updated_at (ложный 409): перечитываем заново.
   let writes = 0;
 
-  // Автообновление ждёт, пока человек занят (typing), но не вечно: через IDLE_MS без щелчков и клавиш
-  // страница обновляется вокруг открытого. owed — обновление отложено, его ждут сразу после закрытия.
+  // Ждёт, пока человек занят, но не вечно: через IDLE_MS обновляется вокруг открытого. owed — отложенное.
   const IDLE_MS = 5 * 60 * 1000;
   let owed = false, lastInput = Date.now();
   for (const ev of ["pointerdown", "keydown", "input", "wheel"]) document.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
   const quiet = (ms) => Date.now() - lastInput >= ms;
   const inDrag = () => dragging || main.querySelector(".dragging");
   const selectOpen = () => { try { return !!main.querySelector("select:open"); } catch (_) { return false; } }; // :open знают не все браузеры
-  // Отмеченные строки и редактор процесса подмена стёрла бы: их ждём без срока, под пометкой «не обновляется».
+  // подмена стёрла бы отмеченные строки и редактор процесса
   const pinned = () => main.querySelector("[data-settings], input.pick:checked, .jql-err.pinned:not([hidden])");
   const held = () => inDrag() || (typing() && (pinned() || !quiet(IDLE_MS)));
 
-  // openPlace — открытый выбор поля или правка пункта списка и селектор того же места в свежей разметке.
   function openPlace() {
     const pop = main.querySelector(".yt-fields .fr > .yt-pop");
     if (pop) return [pop.parentElement, '.yt-fields .fr[data-field="' + pop.parentElement.dataset.field + '"]'];
     const at = main.querySelector(".cl-edit-in:focus"), li = at && at.closest("li[data-cl-id]");
     return li ? [li, 'li[data-cl-id="' + CSS.escape(li.dataset.clId) + '"]'] : null;
   }
-  // swapMain подменяет содержимое #main. Открытое место и его предки остаются теми же узлами, меняется всё
-  // вокруг: выбор не закрывается и не теряет фокус. Версия задачи (data-updated на предке) остаётся прежней,
-  // поэтому чужую правку этого поля выбор не затрёт молча. Места в свежей странице нет — подмена целиком.
+  // Открытое место и предки остаются теми же узлами: выбор не закрывается и не теряет фокус. data-updated на предке прежний, чужую правку этого поля выбор не затрёт молча.
   function swapMain(fresh) {
     const place = openPlace();
     const pairs = [];
@@ -319,8 +299,7 @@
     owed = true; // само открытое место осталось прежним
   }
 
-  // refresh перечитывает текущую страницу и подменяет #main. auto — не по действию человека: если он за время
-  // запроса что-то открыл или начал набирать, ответ выбрасываем и перечитаем, когда закончит.
+  // auto — не по действию человека: открыл что-то за время запроса — ответ выбрасываем и перечитаем после
   async function refresh(auto) {
     if (selfKept()) return;
     let r, html;
@@ -328,7 +307,7 @@
       const seen = writes;
       try { r = await TBErr.fetch(location.href, { cache: "no-store" }); } catch (e) { return; }
       if (r.redirected && new URL(r.url).pathname === "/login") { TBErr.signedOut(); return; }
-      // 400 — обычная страница с неразобранным запросом. Остальные отказы страницу не подменяют.
+      // 400 — страница с неразобранным запросом; остальные отказы страницу не подменяют
       if (!r.ok && r.status !== 400) { TBErr.banner("stale", T("js.app.err_stale") + " " + TBErr.text(r)); return; }
       TBErr.hide("stale");
       html = await r.text();
@@ -346,15 +325,13 @@
     const sets = seenSets();
     const board = main.querySelector(".board");
     const left = board ? board.scrollLeft : 0, top = board ? board.scrollTop : 0;
-    // Страница может держать то, что живёт поверх отрисованного сервером
-    // (правка на месте на странице задачи): снять до подмены, вернуть после.
+    // снять до подмены, вернуть после
     const kept = hooks.map((h) => h.save());
     const focus = document.activeElement, at = focusedField(focus);
     swapMain(fresh);
     snapshot(main);
     hooks.forEach((h, i) => h.restore(kept[i]));
-    // Доска — свой контейнер прокрутки (вбок и вниз): без этого обновление
-    // возвращало её к первой колонке и первой карточке.
+    // доска — свой контейнер прокрутки: без этого обновление возвращало её к началу
     const nb = (left || top) && main.querySelector(".board");
     if (nb) { nb.scrollLeft = left; nb.scrollTop = top; }
     for (const d of main.querySelectorAll("details")) if (open.includes(detailsKey(d))) d.open = true;
@@ -367,41 +344,36 @@
     if (focus.isConnected && focus !== document.body) focus.focus({ preventScroll: true });
     else if (at && document.activeElement === document.body) refocusField(at);
     document.title = doc.title;
-    // Шапка: значок непрочитанных входящих мог измениться.
     const nav = document.querySelector("header.top nav"), freshNav = doc.querySelector("header.top nav");
     if (nav && freshNav) nav.innerHTML = freshNav.innerHTML;
   }
 
-  // detailsKey — раскрывашка по месту: класс плюс ближайший владелец
-  // (спринт, запись, задача, релиз). Одинаковых «Изменить» на странице много.
+  // одинаковых «Изменить» на странице много
   function detailsKey(d) {
     const own = d.parentElement && d.parentElement.closest("[data-sprint], [data-entry], [data-id], [data-version], [data-task]");
     const id = own ? [...own.attributes].filter((a) => a.name.startsWith("data-")).map((a) => a.name + "=" + a.value).join("&") : "";
     return d.className + "|" + id;
   }
 
-  // fieldValue — значение поля одной строкой: для сравнения с отрисованным.
   function fieldValue(el) {
     if (el.type === "checkbox" || el.type === "radio") return el.checked ? "1" : "0";
     if (el.tagName === "SELECT" && el.multiple) return [...el.options].filter((o) => o.selected).map((o) => o.value).join(",");
     return el.value;
   }
-  // snapshot — запомнить в data-init значения полей, как их отрисовал сервер.
-  // «Изменено» — только отличие от этого снимка: ни пустой скрытый список, ни
-  // textarea без placeholder, ни поле JQL с запросом не держат автообновление.
+  // «изменено» — только отличие от этого снимка, иначе пустые поля и JQL с запросом держали бы автообновление
   const fieldSel = "input, textarea, select";
   function snapshot(root) {
     for (const el of root.querySelectorAll(fieldSel)) el.dataset.init = fieldValue(el);
   }
   snapshot(main);
-  // saveOnChange — списки, которые сохраняют выбор сразу: они не бывают «изменены».
+  // они не бывают «изменены»
   const saveOnChange = "select[data-status-of], select[data-priority-of], select[data-sprint-of], select[data-filter-pick]";
   function isDirty(el) {
     if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || (el.form && el.form.matches("form[data-autosubmit]") && !el.matches("[data-jql-suggest]"))) return false;
     return el.dataset.init !== undefined && fieldValue(el) !== el.dataset.init;
   }
 
-  // formKey — форма по её атрибутам, где бы ни стояла; открытая правка комментария — та же форма, что скрытая.
+  // открытая правка комментария — та же форма, что скрытая
   function formKey(form) {
     const c = form.cloneNode(false);
     c.hidden = false;
@@ -413,10 +385,9 @@
     form.closest("li.entry").querySelector(".entry-text").hidden = on;
   }
 
-  // seenValue — значение, которое человек видел, когда начал править поле: перечитывание страницы его не меняет.
+  // перечитывание его не меняет
   const seenValue = (el) => (el.dataset.seen !== undefined ? el.dataset.seen : el.defaultValue);
-  // editedForm — тело правки: только изменённые поля и что на их месте видел человек (if_seen). Чужую правку
-  // другого поля такая запись не трогает, а этого — получает 409.
+  // только изменённые поля и if_seen: чужая правка другого поля не задета, этого — 409
   function editedForm(form) {
     const d = {}, seen = {};
     for (const el of form.elements) {
@@ -427,8 +398,7 @@
     if (Object.keys(d).length) d.if_seen = seen;
     return d;
   }
-  // Набор галочек (состав группы, матрица прав): перечитывание подставляет чужой набор под своё набранное, и форма
-  // меняется под рукой — рядом пишем, что именно. note.seen — набор до первой такой подмены.
+  // перечитывание меняет чужой набор под своим набранным — пишем, что именно. note.seen — набор до первой подмены.
   const setBox = "input[data-member], input[data-grant]";
   function boxStates(form) {
     const label = (c) => c.getAttribute("aria-label") || c.closest("label").textContent.replace(/\s+/g, " ").trim();
@@ -462,7 +432,7 @@
     return p;
   }
 
-  // resetEdit — отбросить набранное: значения с сервера, без пометок о чужой правке.
+  // значения с сервера
   function resetEdit(form) {
     form.reset();
     for (const el of form.elements) delete el.dataset.seen;
@@ -473,7 +443,7 @@
     form.append(p);
     if (form.dataset.form === "comment-edit") form.closest("li.entry").querySelector(".entry-text").hidden = false;
   }
-  // conflictText — что сохранили другие в полях, которые правит человек; пусто — его значение совпало с чужим.
+  // пусто — своё совпало с чужим
   function conflictText(form) {
     const out = [];
     for (const el of form.elements) {
@@ -486,8 +456,7 @@
     const cancel = form.querySelector("[data-sprint-edit-cancel], [data-version-edit-cancel], [data-comment-cancel]");
     return out.join(" ") + " " + T(cancel ? "js.app.conflict_cancel" : "js.app.conflict_again");
   }
-  // keepTyped — отправить правку формы (send(form)). Поле тем временем изменили: страница перечитывается вокруг
-  // набранного, рядом — что сохранили другие; повторное сохранение осознанно перезапишет.
+  // повторное сохранение осознанно перезапишет
   async function keepTyped(send, form) {
     const key = formKey(form);
     for (let again = false; ; again = true) {
@@ -500,7 +469,7 @@
         if (!e.data || e.data.code !== "err.conflict.seen") throw e;
         await refresh().catch(() => {});
         const now = formBy(key);
-        // Набор (состав, права): страница перечитана, своё легло поверх чужого — повторная запись чужого не отменит.
+        // своё легло поверх чужого — повторная запись чужого не отменит
         const text = now && (e.data.changes
           ? (now !== f && [...now.elements].some(isDirty) ? T("js.app.conflict_changes", e.data.changes.join("; ")) : "")
           : conflictText(now));
@@ -514,9 +483,7 @@
     }
   }
 
-  // dirtyFields — поля форм с несохранённым вводом (значение не то, что отрисовал
-  // сервер). Перечитывание страницы их не трогает: иначе набранное имя нового спринта
-  // молча пропадало, и спринт заводился «Спринтом N».
+  // перечитывание их не трогает: иначе набранное имя нового спринта молча пропадало
   function dirtyFields() {
     const out = [];
     for (const el of main.querySelectorAll(fieldSel)) {
@@ -525,16 +492,13 @@
     }
     return out;
   }
-  // selectChanged — список выбран не так, как отрисовал сервер. Без атрибута selected
-  // браузер выбирает первый пункт, а defaultSelected у него false: сравнивать по
-  // пунктам нельзя, иначе такой список «изменён» с загрузки и автообновление не идёт
-  // никогда.
+  // Без атрибута selected браузер выбирает первый пункт, а defaultSelected у него false: сравнивать по пунктам нельзя.
   function selectChanged(el) {
     if (el.multiple) return [...el.options].some((o) => o.selected !== o.defaultSelected);
     const def = [...el.options].findIndex((o) => o.defaultSelected);
     return el.selectedIndex !== (def < 0 ? 0 : def);
   }
-  // focusedField, refocusField — текстовое поле формы, где стоял курсор: подмена заменила его новым узлом.
+  // подмена заменила поле новым узлом
   function focusedField(el) {
     if (!main.contains(el) || !el.name || !el.form || !el.matches("textarea, input[type=text], input:not([type])")) return null;
     return { form: formKey(el.form), name: el.name, sel: [el.selectionStart, el.selectionEnd] };
@@ -560,8 +524,7 @@
     }
   }
 
-  // withLabels — запись с метками: если среди них есть незаведённые, сервер
-  // отвечает 400 с unknown_labels; спрашиваем и повторяем с create_labels.
+  // незаведённые метки — 400 unknown_labels: спрашиваем и повторяем с create_labels
   function withLabels(send, body) {
     return send(body).catch(async (e) => {
       const miss = e.data && e.data.unknown_labels;
@@ -571,15 +534,13 @@
     });
   }
 
-  // handleOf — ключ задачи из разметки страницы; без неё — «#номер».
+  // без ключа в разметке — «#номер»
   function handleOf(id) {
     const n = document.querySelector('[data-id="' + id + '"][data-handle]');
     return n ? n.dataset.handle : "#" + id;
   }
 
-  // unmetOf — предупреждения режима warn из 409: у одной задачи — unmet, у пакета — failures[].unmet
-  // ([{field, label, items}]). Конфликт версий или жёсткий отказ в пакете — не предупреждение:
-  // null, ошибка остаётся прежней.
+  // предупреждения режима warn из 409 (unmet, у пакета failures[].unmet); конфликт версий и жёсткий отказ — null
   function unmetOf(e) {
     const d = e.status === 409 && e.data;
     if (!d) return null;
@@ -592,7 +553,6 @@
     return rows.length ? rows : null;
   }
 
-  // confirmUnmet — диалог «N пунктов не отмечено — всё равно перевести?». Esc и «Cancel» — отказ.
   function confirmUnmet(rows) {
     return new Promise((resolve) => {
       const prev = document.activeElement;
@@ -639,13 +599,12 @@
       yes.addEventListener("click", () => close(true));
       wrap.addEventListener("mousedown", (e) => { if (e.target === wrap) close(false); });
       document.body.append(wrap);
-      wrap.showModal(); // в top layer: поверх открытого модального диалога создания
+      wrap.showModal(); // в top layer: поверх открытого модального диалога
       no.focus();
     });
   }
 
-  // ack — send(extra) шлёт запрос; на 409 с предупреждениями режима warn спрашивает
-  // и повторяет с ack_warnings. Отказ человека — ошибка с cancelled: run её не показывает.
+  // отказ человека — ошибка с cancelled: run её не показывает
   async function ack(send) {
     try {
       return await send({});
@@ -661,9 +620,7 @@
     }
   }
 
-  // trigger — кнопка или селект, с которых начато действие: пока запрос идёт,
-  // они недоступны и показывают индикатор (второй клик не шлёт запрос дважды).
-  // Запоминается на время обработки события, run забирает его синхронно.
+  // пока запрос идёт, недоступны; запоминается на время события, run забирает синхронно
   let trigger = null;
   function remember(el) { trigger = el; setTimeout(() => { if (trigger === el) trigger = null; }); }
   document.addEventListener("submit", (e) => {
@@ -676,10 +633,7 @@
   document.addEventListener("change", (e) => {
     if (e.target.matches && e.target.matches("select[data-status-of], select[data-sprint-of], select[data-priority-of]")) remember(e.target);
   }, true);
-  // selectorsOf — как найти тот же элемент после refresh(): #main подменяется
-  // целиком, и прежний узел уже не в документе. Сначала по всем data-атрибутам
-  // и name, затем только по первому (у переключателей вроде «Следить» второй
-  // атрибут — состояние, и он меняется); кнопку формы — через форму.
+  // прежний узел уже не в документе: по всем data-атрибутам и name, затем по первому (второй у переключателей — состояние)
   function selectorsOf(el) {
     const tag = el.tagName.toLowerCase();
     const attrs = [...el.attributes].filter((a) => a.name.startsWith("data-") || a.name === "name")
@@ -688,19 +642,18 @@
     if (el.form) return selectorsOf(el.form).map((f) => f + " " + tag + ":not([type=button])");
     return [];
   }
-  // busy выключает элемент на время запроса; возвращает функцию, которая включает
-  // его обратно и возвращает фокус, если он был на нём (или на его копии после refresh).
+  // возвращает функцию, которая включает обратно и возвращает фокус
   function busy(el) {
     if (!el || el.disabled) return () => {};
     const focused = document.activeElement === el;
     const sels = focused ? selectorsOf(el) : [];
-    el.disabled = true; // disabled снимает фокус — вернём его в конце
+    el.disabled = true; // disabled снимает фокус — вернём в конце
     el.setAttribute("aria-busy", "true");
     return () => {
       el.disabled = false;
       el.removeAttribute("aria-busy");
       if (!focused) return;
-      // Человек за время запроса ушёл в другое поле — фокус не отнимаем.
+      // ушёл в другое поле — фокус не отнимаем
       const now = document.activeElement;
       if (now && now !== document.body && now !== el && now.isConnected) return;
       let t = el.isConnected ? el : null;
@@ -709,8 +662,7 @@
     };
   }
 
-  // Липкие панели (массовая правка, колонка задачи) встают под шапку; шапка
-  // переносит меню на второй ряд на средней ширине, поэтому её высоту меряем.
+  // шапка на средней ширине переносит меню на второй ряд: высоту меряем
   const head = document.querySelector("header.top");
   if (head && window.ResizeObserver) {
     new ResizeObserver(() => {
@@ -719,11 +671,7 @@
     }).observe(head);
   }
 
-  // run показывает итог и перечитывает страницу. При конфликте (409) — не
-  // перечитывает: иначе пропал бы набранный в форме текст, а он ещё нужен.
-  // Отправленная форма после успеха сбрасывается до отрисованного сервером:
-  // иначе refresh() принял бы отправленный текст за несохранённый и вернул его
-  // в поле (комментарий, связь, массовая правка).
+  // на 409 не перечитываем: пропал бы набранный текст. Форму после успеха сбрасываем, иначе refresh() счёл бы отправленный текст несохранённым.
   function run(p, ok) {
     const from = trigger;
     const done = busy(trigger);
@@ -734,20 +682,19 @@
       if (ok) say(ok);
       if (form && form.isConnected) {
         form.reset();
-        if (form.contains(document.activeElement)) document.activeElement.blur(); // отправлено: курсор обновление не держит
+        if (form.contains(document.activeElement)) document.activeElement.blur(); // курсор обновление не держит
         if (form.closest(".yt-pop") && window.TBIssue) TBIssue.closePop(false);
       }
       return refresh().then(() => res);
     }).catch((e) => {
-      // Ничего не менялось: перечитываем только ради селекта, иначе он показывал бы выбранное, а не серверное.
+      // селект иначе показывал бы выбранное, а не серверное
       if (e.cancelled) return from && from.matches && from.matches("select") ? refresh() : undefined;
       say(e.message, true);
       if (e.status !== 409) return refresh();
     }).finally(done);
   }
 
-  // submitted — форма, чья отправка обрабатывается сейчас; run() забирает её
-  // синхронно, в том же событии. Слушатель — раньше всех обработчиков отправки.
+  // run() забирает синхронно; слушатель раньше всех обработчиков отправки
   let submitted = null;
   main.addEventListener("submit", (e) => {
     const f = e.target;
@@ -755,10 +702,9 @@
     setTimeout(() => { if (submitted === f) submitted = null; }, 0);
   }, true);
 
-  // stale — пометка «страница не обновляется»: автообновление пропускает тики,
-  // пока есть несохранённый ввод, и без пометки доска молча застывала.
+  // без пометки доска молча застывала
   let skipped = 0;
-  // Мастер импорта весь живёт в странице: с сервера перечитывать нечего, а подмена стёрла бы файл и выбор.
+  // подмена стёрла бы файл и выбор
   const selfKept = () => !!main.querySelector("[data-import]");
   function stale(on) {
     let b = document.getElementById("stale");
@@ -781,25 +727,21 @@
     b.hidden = false;
   }
 
-  // Автообновление раз в 15 с — только когда пользователь ничего не набирает,
-  // не тащит карточку и ничего не выбрал: иначе обновление съело бы ввод.
-  // Пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется».
+  // пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется»
   function typing() {
     if (selectOpen()) return true;
     if (main.querySelector(".jql-err.pinned:not([hidden])")) return true;
     if (document.querySelector(".combo, .yt-cmd")) return true; // открыт выбор спринта или окно команды
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
-    if (main.querySelector("details.rel-edit[open]")) return true; // правка релиза или спринта
-    // Фокус в текстовом поле — человек вот-вот наберёт: перечитывание отняло
-    // бы фокус. Список в фокусе — не ввод (после смены статуса фокус
-    // возвращается на него), он держит обновление, только если изменён.
+    if (main.querySelector("details.rel-edit[open]")) return true;
+    // список в фокусе — не ввод (после смены статуса фокус возвращается на него)
     const a = document.activeElement;
     if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|hidden)$/.test(a.type)))) return true;
     if (a && a.tagName === "SELECT" && isDirty(a)) return true;
-    if (main.querySelector(".yt-pop, [data-editing], .cl-edit-in[data-conflict]")) return true; // выбор поля или правка на месте (страница задачи)
+    if (main.querySelector(".yt-pop, [data-editing], .cl-edit-in[data-conflict]")) return true;
     if (main.querySelector("details.edit[open]")) return true;
     if (main.querySelector("input.pick:checked")) return true;
-    return dirtyFields().length > 0; // в какой-то форме набрано и не сохранено
+    return dirtyFields().length > 0; // набрано и не сохранено
   }
   setInterval(() => {
     if (document.hidden || inDrag() || selfKept()) return;
@@ -810,7 +752,7 @@
     }
     refresh(true);
   }, 15000);
-  // Отложенное — вскоре после того, как человек закончил; секунда тишины, чтобы не подменить страницу посреди щелчка.
+  // секунда тишины, чтобы не подменить страницу посреди щелчка
   setInterval(() => {
     if (!owed || document.hidden || !quiet(1000) || inDrag() || typing()) return;
     owed = false;
@@ -829,7 +771,6 @@
     return out;
   }
 
-  // changedFields — поля формы, которые отличаются от отрисованных сервером.
   function changedFields(form) {
     const out = {};
     for (const el of form.elements) {
@@ -848,7 +789,6 @@
     new FormData(form).forEach((v, k) => { d[k] = String(v).trim(); });
     return d;
   }
-  // Правка и удаление комментариев.
   main.addEventListener("click", async (e) => {
     const ed = e.target.closest("button[data-comment-edit]");
     if (ed) {
@@ -910,7 +850,6 @@
     }
   }, true);
 
-  // Наблюдение и входящие.
   main.addEventListener("click", (e) => {
     const w = e.target.closest("button[data-watch]");
     if (w) {
@@ -931,7 +870,6 @@
       run(api("POST", "/api/v1/notifications/read", { ids: [Number(one.dataset.read)] }), T("js.app.read"));
       return;
     }
-    // Переход из входящих к задаче отмечает уведомление прочитанным.
     const go = e.target.closest("a[data-notif]");
     if (go && go.closest(".notif.unread")) {
       fetch("/api/v1/notifications/read", {
@@ -942,8 +880,7 @@
     }
   }, true);
 
-  // Вложения: файл уходит телом запроса, имя — в X-Filename (нестандартный
-  // заголовок: чужой сайт без разрешения такой запрос не пошлёт).
+  // нестандартный X-Filename: чужой сайт такой запрос не пошлёт
   main.addEventListener("change", async (e) => {
     const inp = e.target.closest("input[data-attach]");
     if (!inp || !inp.files.length) return;
@@ -977,7 +914,7 @@
     run(api("DELETE", "/api/v1/attachments/" + b.dataset.attachDelete), T("js.app.att_deleted"));
   }, true);
 
-  // Массовая правка полей выбранных: всё или ничего.
+  // всё или ничего
   main.addEventListener("submit", async (e) => {
     const f = e.target.closest("form[data-bulk-fields]");
     if (!f) return;
@@ -988,7 +925,7 @@
     const d = plainForm(f);
     const body = { ids };
     const what = [];
-    // Поля панели рисуются из реестра (fields.go): подпись и вид значения — в data-атрибутах.
+    // поля из реестра (fields.go): подпись и вид в data-атрибутах
     for (const el of f.elements) {
       const v = el.name && d[el.name];
       if (!v) continue;
@@ -1005,7 +942,6 @@
     }), T("js.app.changed", ids.length));
   }, true);
 
-  // Поиск: выбрать или удалить сохранённый фильтр (сохранение — диалог creators.filter).
   main.addEventListener("change", (e) => {
     const s = e.target.closest("select[data-filter-pick]");
     if (s && s.value) location.href = "/search?filter=" + encodeURIComponent(s.value);
@@ -1069,7 +1005,7 @@
       } else if (!await yes(T("js.app.sprint_complete") + what)) return;
       run(api("POST", "/api/v1/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed")).then(adoptedNote);
     } else if (f.dataset.sprintEdit) {
-      // Сохранено — заголовок снова в режиме просмотра (закрыть до перерисовки, иначе refresh откроет форму обратно).
+      // закрыть до перерисовки, иначе refresh откроет форму обратно
       run(keepTyped((x) => api("PATCH", "/api/v1/sprints/" + x.dataset.sprintEdit, edited(x)).then((r) => { closeSprintEdit(x.closest("details.rel-edit"), true); return r; }), f), T("js.app.sprint_saved"));
     }
   }, true);
@@ -1094,8 +1030,7 @@
     const q = new URLSearchParams({ confirm: n });
     run(api("DELETE", "/api/v1/sprints/" + b.dataset.sprintDelete + "?" + q), T("js.app.sprint_deleted"));
   }, true);
-  // Один путь на сервере (PATCH sprint): правило «спринт ⇔ статус» там же —
-  // из бэклога в спринт задача встаёт в To Do, обратно — в Backlog.
+  // правило «спринт ⇔ статус» на сервере
   let undoKey = null;
   function sayUndo(msg, undo) {
     say(msg);
@@ -1118,7 +1053,6 @@
     say.t = setTimeout(() => { off(); toast.className = ""; }, 10000);
   }
 
-  // moveSprint — одна задача в спринт (sprint — номер) или из него ("").
   function moveSprint(pick, sprint, el) {
     const d = pick.dataset, id = d.pickOf;
     const done = busy(el || trigger);
@@ -1129,8 +1063,7 @@
         : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
         : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
       return refresh().then(() => sayUndo(msg, () => {
-        // Обратный переход статуса матрица может не разрешать (Blocked → Backlog → Blocked
-        // нет): тогда возвращается только спринт, а статус ставит правило «спринт ⇔ статус».
+        // матрица может не разрешать обратный переход: тогда возвращается только спринт, статус ставит правило «спринт ⇔ статус»
         const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at };
         run(api("PATCH", "/api/v1/issues/" + id, back).catch((e) => {
           if (e.status !== 400) throw e;
@@ -1151,7 +1084,6 @@
   }
   function pickedIDs() { return [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value)); }
 
-  // bulkSprint — выбранные в спринт по имени или из спринтов (backlog). Сначала пробный прогон: итог по спринтам.
   async function bulkSprint(sprint, el) {
     const ids = pickedIDs();
     if (!ids.length) return;
@@ -1159,7 +1091,7 @@
     try {
       const body = { ids, sprint };
       let acked = {};
-      // Пробный прогон тоже проверяет DoR: подтверждение берём здесь и переносим на настоящий.
+      // пробный прогон тоже проверяет DoR: подтверждение берём здесь и переносим на настоящий
       const dry = await ack((x) => { acked = x; return api("POST", "/api/v1/issues/bulk", { ...body, ...x, dry_run: true }); }).catch(bulkFail);
       const lines = (dry.sprints || []).map((s) => T("js.app.dry_line", s.name, s.points_before, s.points_after) +
         (s.capacity != null ? T("js.app.dry_capacity", s.capacity) : "") + (s.velocity ? T("js.app.dry_velocity", s.velocity) : "") +
@@ -1189,9 +1121,6 @@
     await refresh();
   }
 
-  // Выбор спринта — ARIA combobox + listbox: поиск по имени, группы Active и
-  // Planned, закрытых нет; стрелки, Enter, Esc, фокус возвращается на кнопку.
-  // Пустой запрос: идущий и ближайшие запланированные по дате начала — сверху.
   let combo = null;
   function closeCombo(focusBack) {
     if (!combo) return;
@@ -1207,10 +1136,7 @@
   }
   const ymd = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) : "";
   const NEW_SPRINT = "__new";
-  // openPicker — общий комбобокс у кнопки btn. spec: listLabel, placeholder, inputLabel;
-  // load(q) -> { groups: [{ title, items: [{ value, name, info }] }], empty } (можно промисом;
-  // delay — задержка набора, мс); extra — { value, label } пункт «+ New…» в конце;
-  // choose(o) — выбранный <li> (o.dataset.value).
+  // spec: listLabel, placeholder, inputLabel; load(q) -> { groups: [{ title, items: [{ value, name, info }] }], empty } (можно промисом; delay, мс); extra — { value, label }, пункт «+ New…»; choose получает <li> (o.dataset.value).
   function openPicker(btn, spec) {
     closeCombo(false);
     const box = document.createElement("div");
@@ -1331,10 +1257,9 @@
     closeCombo(false);
     const mode = btn.dataset.sprintPick;
     const bulk = mode === "bulk";
-    // plan, plan-bulk — экран планирования (plan.js): значение — номер спринта, выбор отдаётся ему.
+    // значение — номер спринта, выбор отдаётся plan.js
     const plan = mode === "plan" || mode === "plan-bulk";
     const pick = bulk || plan ? null : btn.closest(".sprint-pick");
-    // Спринты общие для всех проектов: один список на всех.
     let list0;
     try {
       list0 = await apiAll("/api/v1/sprints");
@@ -1360,7 +1285,7 @@
             return { value: bulk ? s.name : String(s.id), name: s.name, info: dates + s.points + (s.capacity != null ? " / " + s.capacity : "") + " SP" };
           }),
         }));
-        // «Следующий спринт» есть всегда и стоит последним: Enter по-прежнему берёт идущий.
+        // «Следующий» всегда последний: Enter берёт идущий
         const label = T("js.app.next_sprint"), planned = all.find((s) => s.state === "planned" && !s.demo);
         if ((bulk || plan || pick.dataset.pickSprint !== "next") && label.toLowerCase().includes(q)) {
           groups.push({ title: "", items: [{ value: "next", name: label, info: planned ? planned.name : T("js.app.next_wait") }] });
@@ -1374,7 +1299,7 @@
           if (!sp) return;
           v = bulk ? sp.name : String(sp.id);
         }
-        // «Следующий» на экране планирования разрешает сервер: пакетной правкой, а не номером.
+        // на планировании «следующий» разрешает сервер пакетной правкой, а не номером
         if (plan && v === "next") markNext(btn.dataset.planOf ? [Number(btn.dataset.planOf)] : pickedIDs());
         else if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, v); }
         else if (bulk) bulkSprint(v, btn);
@@ -1383,8 +1308,6 @@
     });
   }
 
-  // «Add link»: кнопка выбора задачи открывает тот же комбобокс с поиском по API;
-  // выбранный ключ уходит в скрытое поле формы.
   function openLinkPick(btn) {
     const form = btn.closest("form");
     openPicker(btn, {
@@ -1437,7 +1360,6 @@
     const brm = e.target.closest("button[data-bulk-sprint-remove]");
     if (brm) { e.preventDefault(); bulkSprint("backlog", brm); }
   });
-  // Клавиши s / Shift+S на выбранной строке (keys.js): «→ Sprint N» и выбор спринта.
   document.addEventListener("tb:sprint", (e) => {
     const row = e.detail.row;
     const b = row && row.querySelector(e.detail.choose ? "button[data-sprint-pick]" : "button[data-sprint-quick]");
@@ -1445,9 +1367,7 @@
     else say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
   });
 
-  // announceCreated — тост «Created KEY Title in Backlog / in Sprint N — Open» со
-  // ссылкой на задачу и подсветка новой строки: новая задача не должна «пропадать» из
-  // списка, в который смотрел владелец.
+  // новая задача не должна «пропадать» из списка, в который смотрел владелец
   function announceCreated(t) {
     const title = t.title.length > 60 ? t.title.slice(0, 59) + "…" : t.title;
     toast.textContent = T("js.app.created");
@@ -1474,8 +1394,7 @@
     const id = taskID();
     switch (form.dataset.form) {
       case "edit": {
-        // Только изменённые поля и updated_at, который видела форма: правка не
-        // затрёт то, что агент записал, пока форма была открыта.
+        // updated_at формы: то, что агент записал, пока она открыта, не затрётся
         const changed = changedFields(form);
         if (!Object.keys(changed).length) { say(T("js.app.nothing_to_save")); break; }
         changed.if_updated_at = form.dataset.updated;
@@ -1509,12 +1428,11 @@
     if (d.matches && d.matches("details.yt-add") && d.open) { const b = d.querySelector("[data-link-pick]"); if (b) openLinkPick(b); }
   }, true);
 
-  // Страница из bfcache возвращается с последним выбором в фильтрах, а список — по адресу.
+  // bfcache возвращает последний выбор в фильтрах, а список — по адресу
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) document.querySelectorAll("form[data-autosubmit][autocomplete=off]").forEach((f) => f.reset());
   });
 
-  // Фильтры применяются сразу, без кнопки.
   main.addEventListener("change", (e) => {
     const f = e.target.closest("form[data-autosubmit]") || (e.target.form && e.target.form.matches("form[data-autosubmit]") ? e.target.form : null);
     if (f) { f.requestSubmit ? f.requestSubmit() : f.submit(); return; }
@@ -1532,8 +1450,6 @@
     if (e.target.matches("form[data-form=edit] [name=project]")) projectChanged(e.target);
   });
 
-  // projectChanged — перенос в проект с другим процессом: если там нет
-  // текущего статуса, предлагаем выбрать новый (по умолчанию — той же категории).
   async function projectChanged(sel) {
     const form = sel.form;
     const box = form.querySelector("[data-status-map]");
@@ -1592,8 +1508,6 @@
     }
   });
 
-  // Общее для скриптов отдельных страниц (issue.js): тот же API, тот же
-  // индикатор и перечитывание, то же правило про несохранённый ввод.
   window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
@@ -1611,7 +1525,6 @@
     if (sp) sp.textContent = T("js.app.add_n_sprint", n);
   }
 
-  // Доска: карточку в колонку — смена статуса. Бэклог: строку на строку — новый ранг.
   main.addEventListener("dragstart", (e) => {
     const el = e.target.closest("[draggable=true][data-id]");
     if (!el) return;
@@ -1629,8 +1542,7 @@
     main.querySelectorAll(".drop-before, .drop-after, .drop-col, .can-drop").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-col", "can-drop"));
   });
 
-  // dropTarget — в какой статус уйдёт карточка, брошенная в колонку, или null,
-  // если процесс задачи такого перехода не разрешает (сервер всё равно проверит).
+  // сервер всё равно проверит
   function dropTarget(card, col) {
     const allowed = (card.dataset.allowed || "").split(" ").filter(Boolean);
     if (col.dataset.dropStatus) return allowed.includes(col.dataset.dropStatus) ? col.dataset.dropStatus : null;
@@ -1642,7 +1554,7 @@
     }
     return null;
   }
-  // В сгруппированном списке порядок меняется только внутри группы: чужой эпик перетаскиванием не назначается.
+  // чужой эпик перетаскиванием не назначается
   const sameGroup = (a, b) => a.closest("[data-group]") === b.closest("[data-group]");
   main.addEventListener("dragover", (e) => {
     if (!dragging) return;

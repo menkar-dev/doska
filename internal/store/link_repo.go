@@ -9,16 +9,10 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Связи: весь SQL записи таблицы task_links и чтения графа; правила (виды, циклы, один родитель, типы, архив) — в
-// internal/issue. Чтения задач для этих правил (проект, категория, блокеры) — в taskTx.
-
-// LinkTypes — что принимают REST и MCP, с подписями для интерфейса.
 var LinkTypes = issue.LinkTypes
 
-// linkRepo — чтения связей: запросы и сборка модели. Записей у него нет по типу: пишет только linkTx.
 type linkRepo struct{ q Querier }
 
-// linkTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type linkTx struct {
 	linkRepo
 	tx    *sql.Tx
@@ -30,7 +24,6 @@ var (
 	_ issue.LinkTx   = linkTx{}
 )
 
-// LinkUnits — граница транзакции сценариев связей.
 func (s *Store) LinkUnits() issue.LinkUnits { return linkUnits{s} }
 
 type linkUnits struct{ s *Store }
@@ -39,7 +32,6 @@ func (r linkUnits) Write(ctx context.Context, fn func(issue.LinkScope) error) er
 	return r.s.Write(ctx, func(tx Tx) error { return fn(newLinkUnit(r.s, tx)) })
 }
 
-// linkUnit — единица работы связей: репозиторий связей, чтения задач и события журнала через обработчики эффектов.
 type linkUnit struct {
 	issue.LinkTaskReads
 	issue.LinkTx

@@ -9,8 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Длинный ключ (PRILAVOK-11, префикс до 10 букв) не наезжает на заголовок в списках экрана статуса и дашборда:
-// колонка ключа — по самому длинному ключу списка, а не фиксированные 74px.
+// префикс до 10 букв: колонка ключа по самому длинному ключу, а не фиксированные 74px
 func TestBrowserDashKeyDoesNotOverlapTitle(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.api("POST", "/api/projects", map[string]any{"key": "longprefix", "name": "Long prefix", "prefix": "PRILAVOKXY"}, nil)

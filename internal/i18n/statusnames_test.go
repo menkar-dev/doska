@@ -6,22 +6,17 @@ import (
 	"testing"
 )
 
-// Значения каталога не содержат имён статусов процесса по умолчанию (и слов «бэклог»/«backlog» как
-// места назначения): имя берётся из процесса токеном {sn:роль}. Запасные подписи — cat.*, role.*,
-// подписи JSON API — api.*; DoR/DoD — не статусы.
+// имя берётся из процесса токеном {sn:роль}; DoR/DoD — не статусы
 var literalStatusName = regexp.MustCompile(`(?:^|[^\p{L}])(Done|Won't Do|Code Review|Testing|Waiting for [Oo]wner|Waiting for [Dd]evice|Готово|Отменено|Ревью|Тестирование|К выполнению)(?:[^\p{L}]|$)|(?i:(?:^|[^\p{L}])(backlog|to do|in progress|бэклог[а-я]*|в работе)(?:[^\p{L}]|$))`)
 
 var snTokenInText = regexp.MustCompile(`\{(?:sn|place):[a-z:]+\}`)
 
-// catalogAllow — ключи, где слово названо не как имя статуса: категория как слово движка,
-// синтаксис команды, отмена действия, подсказка про «ждёт владельца».
+// слово здесь не имя статуса
 var catalogAllow = map[string]bool{
 	"bulk.take_hint": true, "bulk.sprint_hint": true, "bulk.state_hint": true, "set.st_wait_hint": true,
 	"js.settings.queue_hint": true, "js.app.ack_cancelled": true, "js.app.undone": true,
 	"meta.subtasks_hint": true, "iss.prog": true, "brd.done_pct": true, "st.done_pct": true,
-	// Ошибки сервера: backlog здесь — значение параметра API или категория, а «бэклог» — понятие,
-	// а не имя статуса процесса.
-	// Единственный источник названия места «общий бэклог» (токен {place:backlog}), не имя статуса процесса.
+	// backlog — значение параметра API или категория
 	"place.backlog": true, "place.backlog.mid": true, "place.backlog.gen": true, "place.backlog.acc": true, "place.backlog.prep": true,
 	"err.plan.move_to_sprint": true, "err.wf.need_backlog": true, "err.sprint.hint_base": true,
 	"err.sprint.delete_confirm": true, "err.sprint.no_planned": true, "err.project.archive_confirm": true,
@@ -29,7 +24,7 @@ var catalogAllow = map[string]bool{
 	"err.settings.show_backlog": true, "err.sprint.no_way_back": true, "err.rank.not_backlog": true,
 	"err.sprint.not_planned": true, "err.task.create_backlog": true,
 	"hint.cmd_sprint": true, "hint.dod": true,
-	// События журнала: бэклог — место в очереди, а не имя статуса.
+	// бэклог — место в очереди
 	"ev.v.backlog": true, "ev.backlog_before": true, "ev.backlog_after": true, "au.sprint_deleted": true,
 	"au.board_settings": true, "au.sp_to_backlog": true,
 }
@@ -48,7 +43,7 @@ func TestCatalogHasNoLiteralStatusNames(t *testing.T) {
 	}
 }
 
-// {place:…} берёт название места из ключей place.*: форма, затем mid, затем основное имя; правка ключа меняет все строки.
+// форма, затем mid, затем основное имя
 func TestPlaceTokenExpandsFromCatalog(t *testing.T) {
 	old := map[string]string{}
 	for k, v := range Catalogs["ru"] {

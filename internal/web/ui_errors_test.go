@@ -6,7 +6,6 @@ import "testing"
 
 const jqlAlert = `.jql-err.pinned:not([hidden])`
 
-// Enter с неверным запросом не уводит со страницы; вариант кнопкой подставляется и ищется.
 func TestBrowserJqlErrorPopup(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
@@ -36,7 +35,6 @@ func TestBrowserJqlErrorPopup(t *testing.T) {
 	})
 }
 
-// Щелчок мимо закрывает сообщение, не открывает его снова, а обновление страницы не стирает набранное.
 func TestBrowserJqlErrorClickAwayKeepsText(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
@@ -59,7 +57,6 @@ func TestBrowserJqlErrorClickAwayKeepsText(t *testing.T) {
 	})
 }
 
-// Действие при истёкшем входе не уводит со страницы.
 func TestBrowserSessionExpiredKeepsPage(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()

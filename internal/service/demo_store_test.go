@@ -15,7 +15,7 @@ import (
 
 func demoBoard(t *testing.T) (*store.Store, *Service) {
 	t.Helper()
-	// Без проектов и задач тестового набора: такой выходит новая доска.
+	// такой выходит новая доска
 	s, err := store.OpenMem(t, 7*24*time.Hour)
 	store.Must(t, err)
 	files, err := store.NewFiles(t.TempDir(), 1<<20, time.Hour)
@@ -26,7 +26,7 @@ func demoBoard(t *testing.T) (*store.Store, *Service) {
 
 func pending(t *testing.T, s *store.Store) {
 	t.Helper()
-	// Тестовая база открыта «с нуля», но хелпер мог уже что-то в неё положить: пометка ставится явно.
+	// helper мог уже что-то положить в базу, поэтому пометка ставится явно
 	_, err := s.DB.Exec(`INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', '2026-01-01') ON CONFLICT DO NOTHING`)
 	store.Must(t, err)
 }
@@ -37,7 +37,7 @@ func count(t *testing.T, s *store.Store, query string) (n int) {
 	return n
 }
 
-// Таблицы, которые установка демо заполняет: после удаления в них столько же строк, сколько было.
+// после удаления строк столько же, сколько было
 var demoTables = []string{"tasks", "task_tags", "task_links", "task_keys", "entries", "entry_revisions", "watchers",
 	"notifications", "worklogs", "attachments", "projects", "project_members", "project_role_members", "workflows",
 	"workflow_statuses", "workflow_transitions", "labels", "versions", "sprints", "sprint_burndown", "sprint_tasks",
@@ -75,7 +75,7 @@ func TestDemoFreshBoard(t *testing.T) {
 		store.Must(t, svc.Demo().Remove(ctx, 0))
 		store.Must(t, svc.Demo().AutoInstall(ctx, true))
 		for tb, n := range rows(t, s) {
-			// Стандартный процесс, владелец и агенты из миграций были и до демо.
+			// были и до демо
 			switch tb {
 			case "workflows", "workflow_statuses", "workflow_transitions", "users":
 				continue
@@ -171,7 +171,6 @@ func demoReports(t *testing.T, s *store.Store, svc *Service, project string) {
 			t.Errorf("фильтр %q ничего не находит", f.Name)
 		}
 	}
-	// Журнал читается: статусы и спринты названы словами.
 	id, err := svc.Resolve(ctx, "DEMO-12")
 	store.Must(t, err)
 	det, err := svc.Tasks().Detail(ctx, id)
@@ -226,8 +225,6 @@ func TestDemoStaysAway(t *testing.T) {
 	})
 }
 
-// Демо кнопкой на живой доске: префикс DEMO занят, идёт свой спринт, общие отчёты демо не видят, удаление не
-// трогает чужого.
 func TestDemoNextToRealProject(t *testing.T) {
 	ctx := context.Background()
 	s, svc := demoBoard(t)
@@ -297,7 +294,6 @@ func TestDemoNextToRealProject(t *testing.T) {
 	}
 }
 
-// Демо кнопкой рядом с настоящими спринтами: выборки по всей доске отвечают то же, что без него.
 func TestDemoLeavesRealSprints(t *testing.T) {
 	ctx := context.Background()
 	s, svc := demoBoard(t)
@@ -342,7 +338,6 @@ func TestDemoLeavesRealSprints(t *testing.T) {
 	}
 }
 
-// Демо встало само, а свой спринт заведён позже: отказ называет демо, после удаления спринт запускается.
 func TestDemoSprintRefusalNamesDemo(t *testing.T) {
 	ctx := context.Background()
 	s, svc := demoBoard(t)
@@ -360,7 +355,6 @@ func TestDemoSprintRefusalNamesDemo(t *testing.T) {
 	store.Must(t, store.ErrOnly(svc.Sprints().Start(ctx, own.ID, SprintInputDTO{Author: "test"})))
 }
 
-// Удаление не забирает чужое молча: заведённую в демо карточку, процесс по умолчанию, учётку в группе.
 func TestDemoRemoveKeepsForeign(t *testing.T) {
 	ctx := context.Background()
 	s, svc := demoBoard(t)

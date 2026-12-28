@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// счётчики, маркер Blocked, матрица и фильтр по проекту.
 func TestStatusReport(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

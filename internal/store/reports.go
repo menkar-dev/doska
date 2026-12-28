@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// VelocityAvg — среднее «сделано» n последних закрытых спринтов проекта (0 — закрытых нет).
+// 0 — закрытых спринтов нет.
 func (s *Store) VelocityAvg(ctx context.Context, q Querier, n int) (float64, error) {
 	all, err := sprintRepo{q: q}.ClosedSprints(ctx)
 	if err != nil {
@@ -38,9 +38,7 @@ func (s *Store) VelocityAvg(ctx context.Context, q Querier, n int) (float64, err
 
 func Esc(v string) string { return template.HTMLEscapeString(v) }
 
-// FlowCatSQL — категория задачи для срезов: очередь отдельно от работы.
 const FlowCatSQL = `CASE WHEN st.category = 'active' AND st.queue THEN 'queue' ELSE st.category END`
 
-// flowSnapSelect — срез по проектам и категориям на день (параметр — день).
 const flowSnapSelect = `SELECT COALESCE(t.project, ''), ?, ` + FlowCatSQL + `, COUNT(*), COALESCE(SUM(t.points), 0), false
 	FROM tasks t JOIN task_state st ON st.task_id = t.id GROUP BY COALESCE(t.project, ''), ` + FlowCatSQL

@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Сервис проектов на настоящей базе: JSON-форма DTO, настройки доски и чеклистов, видимость.
-
 func TestProjectServiceLifecycle(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -36,7 +34,6 @@ func TestProjectServiceLifecycle(t *testing.T) {
 		t.Errorf("дубль ключа — конфликт: %v", err)
 	}
 
-	// Настройки доски: умолчание, частичная запись, неизвестный проект.
 	if c, err := ps.BoardSettings(ctx, "web"); err != nil || !c.ShowBacklog || c.CollapseGroups {
 		t.Errorf("умолчание: %+v, %v", c, err)
 	}
@@ -54,7 +51,6 @@ func TestProjectServiceLifecycle(t *testing.T) {
 		t.Error("панель: без проекта и видимых — показана, у web выключена")
 	}
 
-	// Чеклисты проекта.
 	v, err := ps.SetChecklists(ctx, "web", map[string]ChecklistCfgDTO{store.FieldDoD: {Enabled: true, Mode: "warn"}}, "claude-a")
 	if err != nil || !v[store.FieldDoD].Enabled || v[store.FieldDoD].Mode != "warn" || v[store.FieldDoR].Mode != "none" {
 		t.Errorf("чеклисты: %+v, %v", v, err)
@@ -63,7 +59,6 @@ func TestProjectServiceLifecycle(t *testing.T) {
 		t.Errorf("неизвестное поле: %v", err)
 	}
 
-	// Архив: правки и настройки заперты, из архива можно вернуть.
 	if a, err := ps.Archive(ctx, "web", false, "claude-a"); err != nil || !a.Archived || a.ArchivedAt == "" {
 		t.Errorf("архив: %+v, %v", a, err)
 	}
@@ -80,7 +75,7 @@ func TestProjectServiceLifecycle(t *testing.T) {
 		t.Errorf("из архива: %+v, %v", u, err)
 	}
 
-	// Удаление уносит настройки: новый проект с тем же ключом стартует с умолчаний.
+	// новый проект с тем же ключом стартует с умолчаний
 	store.Must(t, ps.Delete(ctx, "web", 0, "claude-a"))
 	if _, err := ps.Get(ctx, "web"); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("после удаления: %v", err)

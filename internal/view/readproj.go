@@ -14,8 +14,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Проекции чтения: fields — какие поля вернуть, comments/log_kinds — сколько записей
-// журнала, max_text — до скольки символов резать description и тексты комментариев.
 // Общие для MCP и REST; умолчания у них разные (lean).
 
 type ReadOpts struct {
@@ -24,14 +22,14 @@ type ReadOpts struct {
 	Comments *int // nil — не задано
 	LogKinds []string
 	MaxText  int
-	// RoleOf — роль агента по имени (данные пула); имя вне него судится по виду claude-<роль>.
+	// имя вне пула судится по виду claude-<роль>
 	RoleOf map[string]string
 
-	reports    []string // из view: роли, чей последний комментарий добавить к журналу
-	commentMax int      // из view: обрезка комментариев, когда max_text не задан
+	reports    []string // роли, чей последний комментарий добавить к журналу
+	commentMax int      // когда max_text не задан
 }
 
-// defaultLogTail — сколько комментариев отдаёт "log" в fields без явного comments.
+// без явного comments
 const defaultLogTail = 5
 
 var (
@@ -39,7 +37,7 @@ var (
 	fieldCacheMu sync.Mutex
 )
 
-// jsonFields — имена JSON-полей типа (встроенные структуры раскрыты), по алфавиту.
+// встроенные структуры раскрыты; по алфавиту
 func jsonFields(t reflect.Type) []string {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -78,7 +76,6 @@ func jsonFields(t reflect.Type) []string {
 	return out
 }
 
-// checkFields — нормализует список и отвергает неизвестные поля со списком допустимых.
 func checkFields(fields []string, t reflect.Type) ([]string, error) {
 	var out []string
 	allowed := jsonFields(t)
@@ -114,7 +111,6 @@ func (o ReadOpts) validate() error {
 	return nil
 }
 
-// ReadOptsFromQuery — fields, comments, log_kinds, max_text из query REST.
 func ReadOptsFromQuery(q url.Values) (ReadOpts, error) {
 	var o ReadOpts
 	if q.Get("view") != "" { // наборы по ролям — только MCP
@@ -166,7 +162,7 @@ func (o ReadOpts) viewSpec() (*readView, error) {
 	return &v, nil
 }
 
-// withView подмешивает умолчания представления: явные fields/comments/max_text их заменяют.
+// явные fields/comments/max_text их заменяют
 func (o ReadOpts) withView() (ReadOpts, error) {
 	v, err := o.viewSpec()
 	if err != nil || v == nil {
@@ -198,7 +194,7 @@ func ToMap(v any) (map[string]any, error) {
 	return m, dec.Decode(&m)
 }
 
-// cutText режет по символам; второй результат — резали ли.
+// по символам
 func cutText(s string, max int) (string, bool) {
 	if max <= 0 || len(s) <= max {
 		return s, false
@@ -210,8 +206,7 @@ func cutText(s string, max int) (string, bool) {
 	return string(r[:max]), true
 }
 
-// keepFields оставляет перечисленное; ключ (у задачи без проекта — id) и служебные
-// пометки обрезки остаются всегда.
+// ключ и пометки обрезки остаются всегда
 func keepFields(m map[string]any, fields []string) {
 	keep := map[string]bool{"key": true, "truncated": true, "log_total": true}
 	if _, ok := m["key"]; !ok {
@@ -227,8 +222,7 @@ func keepFields(m map[string]any, fields []string) {
 	}
 }
 
-// ReadDetail собирает ответ по карточке. lean — экономные умолчания MCP (без журнала).
-// Без lean и без параметров возвращается сама карточка: ответ прежний байт-в-байт.
+// lean — без журнала; без lean и параметров ответ прежний байт-в-байт.
 func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
@@ -331,13 +325,11 @@ func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 	return m, nil
 }
 
-// ReadTasks применяет fields (и max_text к description) к списку задач типа T.
-// Без параметров возвращает список как есть.
 func ReadTasks[T any](ts []T, o ReadOpts) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
-	if o.View != "" { // представления — только у карточки
+	if o.View != "" { // только у карточки
 		return nil, i18n.Invalid("err.read.bad_param", "view", o.View)
 	}
 	fields, err := checkFields(o.Fields, reflect.TypeOf((*T)(nil)).Elem())

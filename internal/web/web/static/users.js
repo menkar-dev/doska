@@ -1,5 +1,3 @@
-// «Пользователи»: люди и агенты, роль, пароль, отключение, токены; свой пароль на странице аккаунта.
-// Всё через REST /api, после изменения список перечитывается.
 (function () {
   "use strict";
   const T = window.t;
@@ -13,7 +11,7 @@
       const u = await formDialog(dlg(id), { focus: "input[name=" + focus + "]", submit: (f) => api("POST", "/api/v1/users", body(f)) });
       if (u) { say(T(done, u.author)); refresh(); }
     };
-    // Администратору пароль нужен длиннее: поле в диалоге следует за выбранной ролью.
+    // администратору пароль нужен длиннее
     const newUser = document.querySelector("#dlg-user form");
     if (newUser) {
       newUser.elements.role.addEventListener("change", () => {
@@ -26,7 +24,7 @@
       new FormData(f).forEach((v, k) => { b[k] = k === "password" ? String(v) : String(v).trim(); });
       return b;
     }, "js.users.created");
-    // Роль выдаётся вторым запросом: при его отказе агент уже заведён, поэтому диалог не держим.
+    // агент уже заведён при отказе второго запроса: диалог не держим
     window.TB.creators.agent = async () => {
       let project = "", role = "";
       const u = await formDialog(dlg("dlg-agent"), {
@@ -90,7 +88,6 @@
         .then(() => { say(T("js.users.identity_unlinked")); return loadIdentities(); }).catch(fail);
     });
 
-    // Чистка справочника: фильтр по простою, выбор строк, предпросмотр и применение.
     const picked = () => [...document.querySelectorAll("[data-users] [data-pick]:checked")].map((c) => c.closest("tr"));
     const pickChanged = () => {
       const none = !picked().length;
@@ -165,7 +162,7 @@
       if (sel.value === "admin" && "agent" in sel.dataset) {
         const ok = await yes(T("js.users.confirm_agent_admin", row.dataset.login), { danger: true });
         if (ok) { patch(row, { role: "admin" }, T("js.users.saved")); return; }
-        // Пока диалог открыт, автообновление могло заменить строку, сохранив в ней выбранное.
+        // автообновление могло заменить строку, пока диалог открыт
         const live = main.querySelector('tr[data-user="' + row.dataset.user + '"] [data-role]');
         if (live) { live.value = "member"; live.focus(); }
         return;

@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Уведомления и наблюдатели по REST и MCP: отметка прочитанным, подписка, отказы по каждому решению на en и ru
-// и дамп таблиц — байт в байт.
+// дамп таблиц байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestNotifyCorpus|TestNotifyRightsCorpus' (на SQLite и с -tags pg).
 
 var notifyTables = []struct{ name, order string }{
@@ -54,7 +53,6 @@ func TestNotifyCorpus(t *testing.T) {
 	h.both("list unread limit", "GET", "/api/notifications?who=claude-ba&unread=1&limit=2", nil)
 	h.both("list nobody", "GET", "/api/notifications?who=claude-zz", nil)
 
-	// Отметка прочитанным.
 	rd := "/api/notifications/read"
 	h.both("read no author", "POST", rd, map[string]any{"ids": []int64{1}})
 	h.both("read blank author", "POST", rd, map[string]any{"author": "  ", "ids": []int64{1}})
@@ -71,7 +69,6 @@ func TestNotifyCorpus(t *testing.T) {
 	h.one("read all", "POST", rd, map[string]any{"author": "claude-ba", "all": true})
 	h.both("list ba after", "GET", "/api/notifications?who=claude-ba&unread=1", nil)
 
-	// Подписка.
 	wp := func(id int64) string { return fmt.Sprintf("/api/tasks/%d/watch", id) }
 	h.both("watch no author", "POST", wp(t1), map[string]any{})
 	h.both("watch service name", "POST", wp(t1), map[string]any{"author": "api"})
@@ -88,7 +85,6 @@ func TestNotifyCorpus(t *testing.T) {
 	h.one("unwatch", "POST", wp(t1), map[string]any{"author": "claude-qa", "watch": false})
 	h.one("unwatch absent", "POST", wp(t1), map[string]any{"author": "claude-qa", "watch": false})
 
-	// MCP.
 	h.mcpBoth("mcp inbox", "my_notifications", map[string]any{"author": "claude-ba", "all": true})
 	h.mcpBoth("mcp inbox no author", "my_notifications", map[string]any{"author": ""})
 	h.mcpOne("mcp inbox mark", "my_notifications", map[string]any{"author": "claude-qa", "mark_read": true})
@@ -108,7 +104,6 @@ func TestNotifyCorpus(t *testing.T) {
 	compareAdminGolden(t, "notify", stableStamps(res))
 }
 
-// Права: участник видит и подписывается только на свои проекты, читатель не подписывается.
 func TestNotifyRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t, "doska", "tracker")
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
@@ -129,13 +124,12 @@ func TestNotifyRightsCorpus(t *testing.T) {
 	alice := mustLogin(t, srv, "alice", corpusPasswords[0])
 	bob := mustLogin(t, srv, "bob", corpusPasswords[1])
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
-	// Упоминание будит только тех, кто уже был на доске: alice и bob пишут по комментарию.
+	// упоминание будит только тех, кто уже был на доске
 	for _, who := range []string{"alice", "bob"} {
 		if _, err := st.Comment(ctx, d1, who, "привет"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// Упоминания рождают уведомления участникам и владельцу; задачи другого проекта — вне видимости alice.
 	for _, c := range []struct {
 		id   int64
 		text string

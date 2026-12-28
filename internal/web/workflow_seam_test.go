@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// Охрана шва: перебор статусов ради входа в спринт и начального статуса
-// живёт только в workflow.go.
+// перебор статусов ради входа в спринт и начального статуса живёт только в workflow.go
 func TestNoSprintStatusLoopsOutsideWorkflow(t *testing.T) {
 	files := goSources()
 	if len(files) == 0 {

@@ -12,15 +12,13 @@ import (
 	"testing"
 )
 
-// sqlCalls — методы database/sql, за которыми стоит запрос. Вызов без аргументов (r.URL.Query(),
-// bufio.Scanner.Scan()) — не SQL: у запроса и у Scan аргументы есть всегда.
+// у SQL-вызова и Scan аргументы есть всегда (в отличие от r.URL.Query())
 var sqlCalls = map[string]bool{
 	"Query": true, "QueryContext": true, "QueryRow": true, "QueryRowContext": true,
 	"Exec": true, "ExecContext": true, "Scan": true, "Prepare": true, "PrepareContext": true,
 }
 
-// registry — места вне internal/store, где ещё ходят в базу или сканируют строки: "файл:функция" (метод — Тип.Метод)
-// от корня internal. Пуст; новое место сюда не добавляют, а пишут в store.
+// "файл:функция" (метод — Тип.Метод) от internal. Пуст; сюда не добавляют, а пишут в store.
 var registry = set()
 
 func set(names ...string) map[string]bool {
@@ -51,7 +49,6 @@ func funcName(fn *ast.FuncDecl) string {
 	return fn.Name.Name
 }
 
-// places — "файл:функция" всех мест с запросом или Scan в исходнике src.
 func places(t *testing.T, name string, src any) map[string]bool {
 	t.Helper()
 	f, err := parser.ParseFile(token.NewFileSet(), name, src, 0)
@@ -86,7 +83,6 @@ func places(t *testing.T, name string, src any) map[string]bool {
 	return out
 }
 
-// isSQLCall — запрос/Scan или обращение к полю DB (так адаптер отдаёт базу хелперам store с Querier).
 func isSQLCall(n ast.Node) bool {
 	if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "DB" {
 		return true
@@ -99,7 +95,6 @@ func isSQLCall(n ast.Node) bool {
 	return ok && sqlCalls[sel.Sel.Name]
 }
 
-// check возвращает сообщения о новых местах и об устаревших записях реестра.
 func check(found, reg map[string]bool) []string {
 	var out []string
 	for p := range found {

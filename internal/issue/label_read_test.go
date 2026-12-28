@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// lblRepo — хранение меток в памяти: правила проверяются без базы.
 type lblRepo struct {
 	LabelRepo
 	list map[string]*Label
@@ -32,7 +31,6 @@ func TestLoadLabel(t *testing.T) {
 	}
 }
 
-// lblTx — единица работы: считает «быстрые» метки и записи журнала.
 type lblTx struct {
 	lblRepo
 	quick, audit []string

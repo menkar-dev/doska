@@ -12,11 +12,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// События журнала задач и журнала настроек хранятся как ключ каталога (ev.*, au.*) и JSON-аргументы,
-// текст собирается при чтении на языке читателя. Прежние записи без ключа показываются как были.
+// События хранятся ключом каталога и JSON-аргументами, текст собирается при чтении; записи без ключа — как были.
 
-// Аргументы событий (Fld, Typ, St, Cat, Paren) и сборка события живут в internal/issue: правила правки
-// складывают события сами, хранилище только кодирует их в JSON и читает обратно.
 type (
 	Fld   = issue.Fld
 	Typ   = issue.Typ
@@ -27,7 +24,6 @@ type (
 	StKey = issue.StKey
 )
 
-// evPlain — текст события на языке по умолчанию: запасной в колонке text.
 func evPlain(e i18n.M) string { return e.Text(i18n.DefaultLng) }
 
 func encodeArg(a any) any {
@@ -74,14 +70,12 @@ func encodeArgs(args []any) []any {
 	return out
 }
 
-// marshalArgs — аргументы события как JSON для колонки args. Статусы записываются номером: он переживает
-// переименование ключа; q читает статусы в той же транзакции, где пишется событие.
+// Статус записывается номером: он переживает переименование ключа. q — транзакция, где пишется событие.
 func marshalArgs(ctx context.Context, q Querier, args []any) string {
 	b, _ := json.Marshal(encodeArgs(withStatusIDs(ctx, q, args)))
 	return string(b)
 }
 
-// withStatusIDs ставит номера статусам (WF, Key) из аргументов; не нашлось — номера нет, запись читается по ключу.
 func withStatusIDs(ctx context.Context, q Querier, args []any) []any {
 	out := make([]any, len(args))
 	find := func(wf int64, key string) int64 {
@@ -168,7 +162,6 @@ func decodeArg(v any) any {
 	return v
 }
 
-// unmarshalArgs — обратное marshalArgs; битый JSON — ошибка, запись показывается запасным текстом.
 func unmarshalArgs(raw string) ([]any, error) {
 	var l []any
 	dec := json.NewDecoder(strings.NewReader(raw))
@@ -182,8 +175,7 @@ func unmarshalArgs(raw string) ([]any, error) {
 	return l, nil
 }
 
-// evRender — чтение событий на языке читателя. Процессы читаются сразу, до запросов записей:
-// база с одним соединением не отвечает, пока открыты строки.
+// Процессы читаются до запросов записей: база с одним соединением не отвечает, пока открыты строки.
 type evRender struct {
 	lang string
 	wfs  map[int64]*workflow.Workflow
@@ -207,7 +199,6 @@ func newRenderer(ctx context.Context, q Querier) *evRender {
 	return r
 }
 
-// live подставляет в статусы текущие подписи процесса.
 func (r *evRender) live(args []any) []any {
 	out := make([]any, len(args))
 	for i, a := range args {
@@ -238,7 +229,6 @@ func (r *evRender) live(args []any) []any {
 
 func (r *evRender) workflow(id int64) *workflow.Workflow { return r.wfs[id] }
 
-// text — текст записи: по ключу и аргументам, иначе (прежняя запись или битые аргументы) — как записан.
 func (r *evRender) text(key, args, stored string) string {
 	return r.textIn(r.lang, key, args, stored)
 }
@@ -262,7 +252,6 @@ func (r *evRender) textIn(lang, key, args, stored string) (out string) {
 	return out
 }
 
-// fill заполняет запись журнала: Ev и Text на языке читателя; прежняя запись (без ключа) остаётся как есть.
 func (r *evRender) fill(e *Entry, key, args sql.NullString) {
 	if !key.Valid || !knownKey(key.String) || e.Kind != "event" {
 		return
@@ -280,18 +269,15 @@ func (r *evRender) fill(e *Entry, key, args sql.NullString) {
 	e.Ev, e.Text, e.Changes = &m, text, evChanges(r.lang, m)
 }
 
-// knownKey — ключ есть в каталоге; неизвестный (запись от более нового бинаря) показывается сохранённым текстом.
 func knownKey(key string) bool {
 	_, ok := i18n.Catalogs[i18n.DefaultLng][key]
 	return key != "" && ok
 }
 
-// unfit — аргументы не подошли строке каталога: их нет при глаголах в строке или fmt пожаловался.
 func unfit(key string, args []any, out string) bool {
 	return strings.Contains(out, "%!") || len(args) == 0 && strings.Contains(i18n.Catalogs[i18n.DefaultLng][key], "%")
 }
 
-// nullKey — значение колонки key/args: пусто — NULL.
 func nullKey(s string) any {
 	if s == "" {
 		return nil

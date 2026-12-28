@@ -1,14 +1,10 @@
-// Подсказка JQL по мере набора. Поле помечено data-jql-suggest; сервер говорит, что предложить и
-// какой отрезок заменить, клиент только подставляет Insert на место [from, to). Позиции у сервера —
-// в рунах, у DOM — в единицах UTF-16: переводим на границе. Запросы идут с задержкой, устаревший
-// запрос отменяется (AbortController), устаревший ответ отбрасывается по номеру.
+// Позиции у сервера в рунах, у DOM в UTF-16. Устаревший запрос отменяется, устаревший ответ отбрасывается по номеру.
 (function () {
   "use strict";
   const T = window.t;
   const DEBOUNCE_MS = 150;
   let seqId = 0;
 
-  // Позиция в символах <-> индекс в строке UTF-16.
   const toRunes = (s, u) => Array.from(s.slice(0, u)).length;
   const toUnits = (s, n) => Array.from(s).slice(0, n).join("").length;
 
@@ -20,9 +16,9 @@
   }
 
   const CHECK_MS = 1500;
-  const boxes = new WeakMap(); // поле -> всплывающее сообщение об ошибке
-  let shownBox = null;         // закреплённое сообщение: { wrap, unpin }; одно на страницу
-  let forced = null;           // поле, где нажали Enter или взяли вариант: проверить, даже если не менялось
+  const boxes = new WeakMap(); // поле -> сообщение об ошибке
+  let shownBox = null;         // одно на страницу
+  let forced = null;           // поле с Enter или вариантом: проверить, даже если не менялось
 
   async function askServer(q, pos, signal) {
     const r = await TBErr.fetch("/api/v1/jql/suggest?q=" + encodeURIComponent(q) + "&pos=" + pos, { signal, headers: { Accept: "application/json" } });
@@ -30,7 +26,6 @@
     return r.json();
   }
 
-  // fill — текст ошибки, место в запросе и варианты (кнопками, если есть pick).
   function fill(box, e, q, pick) {
     box.textContent = "";
     const msg = el("span", "msg", e.pos > 0 ? T("js.jqlsuggest.err_at", e.pos, e.message) : e.message);
@@ -63,7 +58,6 @@
     field.setSelectionRange(u, u);
   }
 
-  // Стрелки ходят по вариантам, Esc закрывает; Enter на кнопке — её щелчок.
   function boxKeys(box, field, close) {
     box.addEventListener("keydown", (e) => {
       const all = [...box.querySelectorAll("button")], i = all.indexOf(document.activeElement);
@@ -79,7 +73,7 @@
     });
   }
 
-  // checkField — поле вне форм поиска (диалог сохранения фильтра): false — ошибка показана под полем.
+  // false — ошибка под полем
   async function checkField(field, retry) {
     const q = field.value;
     if (!q.trim()) return true;
@@ -87,8 +81,8 @@
     try {
       res = await askServer(q, 0, AbortSignal.timeout(CHECK_MS));
     } catch (e) {
-      if (e.status === 0) throw e; // нет связи — это и скажет диалог
-      return true;                 // долго или отказ: решит сама запись
+      if (e.status === 0) throw e; // про связь скажет диалог
+      return true;                 // решит сама запись
     }
     if (field.value !== q) return false;
     if (!res.error) return true;
@@ -116,8 +110,7 @@
 
   document.addEventListener("pointerdown", (e) => { if (shownBox && !shownBox.wrap.contains(e.target)) shownBox.unpin(300); });
 
-  // Отправка формы с запросом: сперва проверка. Ошибка — страница остаётся; долгий ответ — как обычно.
-  const state = new WeakMap(); // форма -> { busy, shown }: ключи проверяемых и показанных значений
+  const state = new WeakMap(); // ключи проверяемых и показанных значений
   document.addEventListener("submit", (e) => {
     const form = e.target;
     if (e.defaultPrevented || form.method === "dialog") return;
@@ -150,7 +143,7 @@
       const signal = AbortSignal.timeout(CHECK_MS);
       answers = await Promise.all(asked.map((i) => askServer(i.value, 0, signal)));
     } catch (e) {
-      // Нет связи — переход увёл бы на страницу браузера. Долгий ответ живой доски — отправляем как обычно.
+      // без связи переход увёл бы на страницу браузера
       if (e.status === 0 || (!e.status && !await alive())) { st.busy = ""; return; }
     }
     if (st.busy !== key) return;
@@ -163,8 +156,7 @@
     boxes.get(field).show(answers[bad].error, field.value, !!urgent || document.activeElement === field, () => { st.shown = ""; });
   }
 
-  // Страницы перечитываются целиком (автообновление #main заменяет разметку): новые поля
-  // подхватываем наблюдателем, а не однократным обходом.
+  // автообновление заменяет разметку: новые поля ловит наблюдатель
   const done = new WeakSet();
   function scan() {
     document.querySelectorAll("input[data-jql-suggest]").forEach((input) => {
@@ -180,8 +172,7 @@
   function attach(input, n) {
     const wrap = input.closest(".yt-query") || input.parentElement;
     const listId = "jql-sg-" + n;
-    // Класс yt-pop у открытого списка — ради общих стилей списка выбора. Автообновление страницы
-    // он не блокирует: список открыт только при фокусе в поле, а это ловит typing() в app.js.
+    // автообновление не блокирует: список открыт только при фокусе в поле, а это ловит typing()
     const pop = el("div", "jql-pop");
     pop.hidden = true;
     const list = el("div");
@@ -208,19 +199,19 @@
     input.setAttribute("aria-expanded", "false");
 
     let items = [];
-    let active = -1;     // подсвеченный пункт
+    let active = -1;
     let explicit = false; // выбран стрелкой/мышью: Enter вставляет, а не ищет
     let timer = 0;
     let ctl = null;
     let mySeq = 0;
     let lastErr = null;
     let lastFrom = 0;
-    let askQ = null;     // строка и каретка (UTF-16) последнего запроса
+    let askQ = null;     // каретка в UTF-16
     let askSel = 0;
-    let shownQ = null;   // для какой строки и каретки нарисован список
+    let shownQ = null;
     let shownSel = 0;
-    let pinned = null;   // ошибка отправленного запроса: держится, пока не исправят или не закроют
-    const described = input.getAttribute("aria-describedby"); // сообщение сервера под полем
+    let pinned = null;   // держится, пока не исправят или не закроют
+    const described = input.getAttribute("aria-describedby");
 
     const isOpen = () => !pop.hidden;
 
@@ -298,13 +289,12 @@
       return g;
     }
 
-    // Ошибку разбора показываем, когда она позади набираемого слова (или поле потеряло фокус):
-    // «status = » посреди набора ошибкой не считается.
+    // «status = » посреди набора ошибкой не считается
     function showError(res) {
       lastErr = res && res.error ? { e: res.error, from: lastFrom, q: res.q, asked: askQ } : null;
       paintError();
     }
-    // later — щелчок мимо: следом поле шлёт change, и сообщение открылось бы снова.
+    // следом поле шлёт change, и сообщение открылось бы снова
     function unpin(later) {
       if (!pinned) return;
       const done = pinned.done;
@@ -342,7 +332,7 @@
         wrap.classList.add("bad");
         input.setAttribute("aria-invalid", "true");
         input.setAttribute("aria-describedby", err.id + "-msg");
-        if (pinned.drawn) return; // перерисовка (уход фокуса) сняла бы фокус с кнопки варианта
+        if (pinned.drawn) return; // перерисовка сняла бы фокус с кнопки варианта
         pinned.drawn = true;
         fill(err, pinned.e, pinned.q, (fixed) => {
           unpin();
@@ -385,7 +375,7 @@
         if (e.name !== "AbortError" && me === mySeq) close();
         return;
       }
-      if (me !== mySeq || input.value !== q) return; // пока ждали, строку набрали дальше
+      if (me !== mySeq || input.value !== q) return;
       render(res);
       showError(res);
     }
@@ -398,8 +388,7 @@
     function accept(i) {
       const it = items[i];
       if (!it) return;
-      // Список нарисован для другой строки или каретки (набрали дальше, пока ждали ответ):
-      // from/to устарели, вставка испортила бы запрос — просим свежий список.
+      // from/to устарели, вставка испортила бы запрос
       if (input.value !== shownQ || input.selectionStart !== shownSel) {
         mySeq++;
         if (ctl) ctl.abort();
@@ -413,7 +402,7 @@
       const caret = a + it.insert.length;
       input.setSelectionRange(caret, caret);
       close();
-      ask(); // дальше по грамматике: после поля — оператор, после оператора — значения
+      ask(); // после поля — оператор, после оператора — значения
     }
 
     function move(d) {
@@ -428,10 +417,10 @@
       close();
       mySeq++;
       if (ctl) ctl.abort();
-      if (lastErr && lastErr.asked !== input.value) lastErr = null; // ошибка прошлой строки не висит
+      if (lastErr && lastErr.asked !== input.value) lastErr = null;
       paintError();
     });
-    // Каретку сдвинули (стрелки, Home/End, щелчок), строка та же: список под старое место устарел.
+    // список под старое место устарел
     const caretMoved = () => {
       if (pinned || input.value !== askQ || input.selectionStart === askSel) return;
       mySeq++;
@@ -472,7 +461,7 @@
         mySeq++;
         if (ctl) ctl.abort();
         close();
-        // Отправляем сами: на доске два поля в форме, и браузер по Enter её не отправляет.
+        // на доске два поля в форме: по Enter браузер её не отправляет
         e.preventDefault();
         forced = input;
         input.form.requestSubmit();
@@ -483,14 +472,13 @@
         if (ctl) ctl.abort();
         close();
       } else if (e.key === "Escape") {
-        // Список закрыт, но запрос мог уйти: отменяем, страница обрабатывает Esc как прежде.
+        // запрос мог уйти — отменяем
         mySeq++;
         if (ctl) ctl.abort();
         clearTimeout(timer);
       }
     });
-    // Мышь: mousedown не отбирает фокус у поля, click вставляет; наведение меняет только подсветку
-    // (Enter остаётся «искать», пока пункт не выбран стрелкой).
+    // mousedown не отбирает фокус; наведение меняет только подсветку
     pop.addEventListener("mousedown", (e) => e.preventDefault());
     pop.addEventListener("click", (e) => {
       const o = e.target.closest(".opt");

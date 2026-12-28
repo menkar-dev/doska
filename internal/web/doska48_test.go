@@ -40,7 +40,6 @@ func TestPlanRESTAndMCP(t *testing.T) {
 		t.Fatalf("REST: %s", out)
 	}
 	out = call(t, srv, "POST", path, map[string]any{"remove": []any{a}}, 200)
-	// Отказ: 400 и failures по задаче.
 	out = call(t, srv, "POST", path, map[string]any{"remove": []any{a}}, 400)
 	var e struct{ Failures []store.BulkFailure }
 	store.Must(t, json.Unmarshal(out, &e))
@@ -50,7 +49,6 @@ func TestPlanRESTAndMCP(t *testing.T) {
 	call(t, srv, "POST", path, map[string]any{}, 400)
 	call(t, srv, "POST", "/api/sprints/999/plan", map[string]any{"add": []any{a}}, 404)
 
-	// MCP отдаёт тот же JSON.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "plan_sprint", "arguments": map[string]any{
 		"sprint": "current", "add": []any{a}, "dry_run": true, "author": "claude-test"}}))
 	if isErr || !strings.Contains(txt, `"dry_run": true`) || !strings.Contains(txt, `"after"`) || !strings.Contains(txt, `"velocity"`) {
@@ -67,7 +65,6 @@ func TestPlanRESTAndMCP(t *testing.T) {
 	}
 }
 
-// без поля sprint задача идёт в общий Backlog (REST и MCP); спринт — только явным выбором, и тогда To Do.
 func TestCreateDefaultsToBacklog(t *testing.T) {
 	s, cur, _, _ := store.D46Store(t)
 	srv := d48Server(t, s)

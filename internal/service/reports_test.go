@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Правила отчётов на фейках портов: ни базы, ни store.
-
 type fakeReportRepo struct {
 	issue.ReportRepo
 	kinds   map[string]int

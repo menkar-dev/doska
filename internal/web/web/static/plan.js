@@ -1,9 +1,7 @@
-// Экран планирования спринта. Свой код поверх app.js; своего состояния страница не держит —
-// каждое действие идёт через POST /api/v1/sprints/{id}/plan (всё или ничего), затем #main
-// перечитывается с сервера. Пока стоит галка input.pick, автообновление не идёт.
+// Всё через POST /api/v1/sprints/{id}/plan (всё или ничего). Пока стоит input.pick, автообновление не идёт.
 (function () {
   "use strict";
-  const T = window.t, Tn = window.tn; // сообщения каталога (i18n.js)
+  const T = window.t, Tn = window.tn;
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-plan]")) return;
@@ -16,8 +14,7 @@
   const checked = () => [...main.querySelectorAll("input.pick:checked")];
   const rowOf = (id) => main.querySelector('li.sp-row[data-id="' + id + '"]');
 
-  // Те же числа и формула шкалы, что на сервере (plan.go capScale): запас 15%.
-  // add — SP выбранного слева, штриховка и строка «With the N selected…».
+  // та же формула, что plan.go capScale
   function layout(add, n) {
     const box = main.querySelector("[data-cap-box]");
     if (!box) return;
@@ -68,7 +65,7 @@
     for (const b of bar.querySelectorAll("[data-side]")) b.hidden = b.dataset.side !== side;
     bar.querySelector("[data-plan-count]").textContent = T("js.app.selected", sel.length) + " · " + spOf(sel) + " SP";
     for (const r of main.querySelectorAll("li.sp-row")) r.classList.toggle("sel", !!boxOf(r) && boxOf(r).checked);
-    // Штриховка «+N»: объём выбранного слева; точное число даёт пробный прогон.
+    // точное число даёт пробный прогон
     clearTimeout(dryTimer);
     const ids = side === "backlog" ? sel.map((c) => Number(c.value)) : [];
     if (!ids.length) { dryToken++; layout(0, 0); return; }
@@ -82,7 +79,7 @@
       res = await TB.api("POST", "/api/v1/sprints/" + sprintID() + "/plan", { add: ids, dry_run: true, ack_warnings: true });
     } catch (e) {
       if (t !== dryToken) return;
-      // Сервер отказал бы: покажем причину сразу, до щелчка.
+      // сервер отказал бы: причину показываем до щелчка
       const warn = main.querySelector("[data-cap-warn]");
       if (warn) { warn.hidden = false; warn.style.color = ""; warn.textContent = T("js.plan.cannot_add", failText(e)); }
       return;
@@ -100,14 +97,13 @@
   main.addEventListener("click", (e) => {
     const c = e.target.closest("input.pick");
     if (!c) return;
-    // Shift+щелчок — диапазон от прошлой отметки в том же списке.
     if (e.shiftKey && lastBox && lastBox !== c && lastBox.isConnected && lastBox.closest("[data-plan-list]") === c.closest("[data-plan-list]")) {
       const all = [...c.closest("[data-plan-list]").querySelectorAll("input.pick:not(:disabled)")].filter((x) => !x.closest(".grp.collapsed"));
       const a = all.indexOf(lastBox), b = all.indexOf(c);
       for (const x of all.slice(Math.min(a, b), Math.max(a, b) + 1)) x.checked = c.checked;
     }
     lastBox = c;
-    // Выбор живёт на одной стороне: добавить и вынуть одним действием нельзя.
+    // добавить и вынуть одним действием нельзя
     if (c.checked) for (const o of checked()) if (sideOf(o.closest("li")) !== sideOf(c.closest("li"))) o.checked = false;
     sync();
   });
@@ -118,7 +114,7 @@
     if (f && f.length) e.message = T("js.app.nothing_changed") + failText(e);
     throw e;
   }
-  // Соседняя строка: после перерисовки фокус возвращается на неё (как busy() для кнопки).
+  // после перерисовки фокус возвращается на соседнюю
   function neighbour(ids) {
     for (const id of ids) {
       const r = rowOf(id);
@@ -137,14 +133,13 @@
     if (first) first.focus();
   }
 
-  // add — задачи в спринт target (по умолчанию выбранный справа); remove — из него в бэклог.
   async function perform(kind, ids, target) {
     if (!ids.length) return;
     const sid = target || sprintID();
     const side = kind === "add" ? "backlog" : "sprint";
     const prev = ids.map((id) => { const r = rowOf(id); return r ? { id, handle: r.dataset.handle, label: r.dataset.statusLabel, status: r.dataset.status, updated: r.dataset.updated } : { id, handle: "#" + id, label: "", status: "", updated: "" }; });
     const near = neighbour(ids);
-    // if_updated_at — версия строки, которую видел владелец: тронутую с тех пор задачу сервер отклонит (409).
+    // тронутую с тех пор задачу сервер отклонит (409)
     const seen = {};
     prev.forEach((it) => { if (it.updated) seen[it.id] = it.updated; });
     const body = planBody(Object.assign(kind === "add" ? { add: ids } : { remove: ids }, Object.keys(seen).length ? { if_updated_at: seen } : {}));
@@ -163,11 +158,7 @@
     refocus(near, side);
     return rec;
   }
-  // Отмена последнего действия — одним вызовом того же эндпоинта плана: обратное
-  // add/remove всей группы, всё или ничего, с if_updated_at из ответа действия
-  // (тронули за это время — 409, и ничего не изменено). «undo» разрешает начатой
-  // задаче, которую только что добавили, выйти из спринта без смены статуса. Статус, который
-  // правило «спринт ⇔ статус» вернуло не тот, ставится вторым шагом: отказ процесса здесь не ошибка.
+  // «undo» разрешает только что добавленной начатой выйти без смены статуса. Не тот статус по правилу «спринт ⇔ статус» ставится вторым шагом; отказ процесса здесь не ошибка.
   function undo(rec) {
     const stamps = {};
     rec.res.tasks.forEach((t) => { stamps[t.id] = t.updated_at; });
@@ -197,14 +188,11 @@
     if (e.target.closest("button[data-plan-clear]")) { e.preventDefault(); clearSel(); return; }
   });
 
-  // «Add to sprint…»: выбор спринта по имени (app.js openCombo) отдаёт сюда номер.
   TB.onPlanPick = (btn, target) => {
     const ids = btn.dataset.planOf ? [Number(btn.dataset.planOf)] : checked().map((c) => Number(c.value));
     addIDs(ids, target);
   };
 
-  // x — отметить строку под курсором (j/k из keys.js), a — в выбранный спринт,
-  // Shift+A — выбор спринта, Delete — из спринта, Esc — снять выбор.
   const textual = (el) => el && (el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "SELECT" ||
     (el.tagName === "INPUT" && !/^(checkbox|radio|button|submit)$/.test(el.type)));
   document.addEventListener("keydown", (e) => {
@@ -213,7 +201,7 @@
     if (e.code === "Escape") { if (checked().length) clearSel(); return; }
     if (e.code === "KeyX" && cur && boxOf(cur) && !boxOf(cur).disabled) {
       e.preventDefault();
-      // click сам переключает галку и проходит тот же обработчик, что щелчок мышью (Shift — диапазон)
+      // click проходит тот же обработчик, что мышь (Shift — диапазон)
       boxOf(cur).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: e.shiftKey }));
       return;
     }
@@ -234,8 +222,6 @@
     }
   });
 
-  // Ускоритель, а не единственный путь: кнопки и клавиши делают то же. Строку (или
-  // группу отмеченных) тянут из бэклога в спринт и обратно; внутри бэклога — меняют ранг.
   let drag = null;
   const panel = (side) => main.querySelector('[data-plan-side="' + side + '"]');
   function dragEnd() {
@@ -289,7 +275,7 @@
     else if (t.kind === "remove") removeIDs(d.ids);
     else rankMove(d.ids, Number(t.row.dataset.id), after);
   });
-  // rankMove — ранг внутри бэклога: /move, как в бэклоге проекта. Группа встаёт подряд, в прежнем порядке.
+  // группа встаёт подряд, в прежнем порядке
   function rankMove(ids, anchor, after) {
     let chain = Promise.resolve();
     let prev = anchor, first = true;

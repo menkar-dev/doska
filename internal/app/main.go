@@ -1,7 +1,4 @@
-// Doska — маленькая доска задач владельца и агентов: веб-интерфейс, REST под /api и
-// MCP на /mcp. Данные — Postgres (DATABASE_URL) или файл SQLite. Люди входят логином и
-// паролем, агенты — общим токеном (auth.go, issue/user_*.go); проверяются Host и Origin. Без токена сервис
-// стартует только на loopback.
+// Doska — доска задач владельца и агентов. Без токена стартует только на loopback.
 package app
 
 import (
@@ -107,7 +104,6 @@ func Main() {
 	if cfg.Token != "" && len(cfg.Token) < 16 {
 		log.Fatalf("TASKBOARD_TOKEN короче 16 символов — сгенерируйте случайный (docs/setup.ru.md)")
 	}
-	// doska -migrate: накатить миграции Postgres владельцем схемы и выйти.
 	if *migrate {
 		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
 		if url == "" {
@@ -129,7 +125,7 @@ func Main() {
 	if err != nil || keep < 1 {
 		log.Fatalf("BACKUP_KEEP=%q: ожидается число снимков, не меньше 1", os.Getenv("BACKUP_KEEP"))
 	}
-	// Бэкенд — по DATABASE_URL, как у menkar-web: задан — Postgres, пуст — файл SQLite.
+	// задан — Postgres, пуст — файл SQLite
 	dbURL := os.Getenv("DATABASE_URL")
 	var st *store.Store
 	dbDesc := dbPath
@@ -137,7 +133,7 @@ func Main() {
 		st, err = store.OpenPG(dbURL, time.Duration(days)*24*time.Hour)
 		dbDesc = "postgres"
 	} else {
-		// Данные уехали в Postgres: старт на этом файле без DATABASE_URL молча расщепил бы доску надвое.
+		// старт на этом файле без DATABASE_URL молча расщепил бы доску надвое
 		if at, moved := movedToPostgres(dbPath); moved {
 			log.Fatalf("база %s перенесена в Postgres (%s), а DATABASE_URL не задан: доска на устаревшем файле не стартует. "+
 				"Верните DATABASE_URL в .env; осознанный откат на SQLite — doska -back-to-sqlite (docs/setup.ru.md)", dbPath, at)
@@ -168,7 +164,7 @@ func Main() {
 		if err != nil {
 			log.Fatalf("-token-for: %v", err)
 		}
-		// Токен — только в stdout и только один раз: в лог он не пишется.
+		// только в stdout и один раз: в лог не пишется
 		fmt.Println(t.Token)
 		log.Printf("выдан токен %s… пользователю %s", t.Prefix, *tokenFor)
 		if t.NewAgent {
@@ -202,7 +198,7 @@ func Main() {
 		log.Fatalf("каталог вложений %s: %v", attachDir, err)
 	}
 	st.Files.Total = int64(totalMB) << 20
-	// Снимки (VACUUM INTO) — только у SQLite; копии Postgres снимает pg_dump снаружи.
+	// копии Postgres снимает pg_dump снаружи
 	var bk *store.Backups
 	if dbURL == "" {
 		bk = store.NewBackups(st, backupDir, keep)
@@ -219,7 +215,7 @@ func Main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	// После -snapshot и CLI-команд: демо — только у запускаемой доски, когда вложения уже настроены.
+	// после -snapshot и CLI-команд, когда вложения уже настроены
 	if err := svc.Demo().AutoInstall(ctx, env("DOSKA_DEMO", "on") != "off"); err != nil {
 		log.Printf("демо-проект не создан: %v", err)
 	}
@@ -242,8 +238,7 @@ func Main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Таймауты — чтобы медленный клиент не держал соединения вечно. Запись —
-	// с запасом на POST /api/admin/backup, который отвечает после снимка.
+	// Запись — с запасом на POST /api/admin/backup, который отвечает после снимка.
 	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
 		MaxHeaderBytes: 64 << 10}
@@ -254,7 +249,7 @@ func Main() {
 		log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
 		go bk.Loop(ctx)
 	}
-	go func() { // уборка файлов удалённых вложений — раз в сутки
+	go func() {
 		t := time.NewTicker(24 * time.Hour)
 		defer t.Stop()
 		for {
@@ -279,7 +274,7 @@ func Main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Файл — после занятого порта: неудачный второй запуск не затрёт секрет работающего.
+	// после занятого порта: неудачный второй запуск не затрёт секрет работающего
 	if healthFile != "" {
 		if err := writeSecret(healthFile, cfg.HealthSecret); err != nil {
 			log.Printf("ПРЕДУПРЕЖДЕНИЕ: секрет проверки состояния не записан, doska -health не пройдёт: %v", err)
@@ -302,11 +297,10 @@ func Main() {
 	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	srv.Shutdown(sctx)
-	<-legacyDone // последний сброс учёта общего токена — до закрытия базы
+	<-legacyDone // до закрытия базы
 	log.Print("остановлен")
 }
 
-// readPassword читает пароль со стандартного ввода: одна строка, без перевода строки.
 func readPassword(in io.Reader) (string, error) {
 	b, err := io.ReadAll(io.LimitReader(in, 1<<10))
 	if err != nil {

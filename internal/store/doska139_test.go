@@ -5,17 +5,15 @@ import (
 	"testing"
 )
 
-// sort=score в SQL и scoreOf в Go — одна формула. Порядок списка не возрастает по
-// scoreOf (равные после округления — вперемешку), задачи без ценности или оценки
-// идут в конце.
+// Равные после округления — вперемешку, без ценности или оценки — в конце.
 func TestScoreOrderMatchesScoreOf(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
 	cases := []struct{ value, points int }{
 		{5, 13}, {3, 8}, // 0.3846 и 0.375 — оба 0.38 после округления
-		{1, 3}, {2, 5}, // 0.33 и 0.4
+		{1, 3}, {2, 5},
 		{5, 1}, {4, 2}, {2, 2}, {1, 13}, {3, 5},
-		{0, 0}, // без значений
+		{0, 0},
 	}
 	for i, c := range cases {
 		c := c
@@ -28,7 +26,6 @@ func TestScoreOrderMatchesScoreOf(t *testing.T) {
 			}
 		})
 	}
-	// одна задача только с ценностью, одна только с оценкой — тоже в конец
 	Mk(t, s, "only-value", func(n *NewTask) { v := 5; n.Value = &v })
 	Mk(t, s, "only-points", WithPoints(1))
 

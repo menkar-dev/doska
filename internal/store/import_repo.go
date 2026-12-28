@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Репозиторий импорта: пишет task_imports, остальные записи — репозиториями своих таблиц.
-
 type importReads struct {
 	s *Store
 	q Querier
@@ -23,7 +21,6 @@ type importTx struct {
 
 var _ issue.ImportTx = importTx{}
 
-// ImportReads — чтения предпросмотра вне единицы работы.
 func (s *Store) ImportReads() issue.ImportReads { return importReads{s, s.DB} }
 
 func (r importReads) projects() projectRepo { return projectRepo{q: r.q, d: r.s.Dialect} }

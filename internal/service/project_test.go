@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Сервис проектов на фейках портов: ни базы, ни store.
-
 type fakeProjRepo struct {
 	issue.ProjectRepo
 	list []*issue.Project

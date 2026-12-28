@@ -9,10 +9,9 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Роли, группы и схемы прав (SQLite №35, Postgres schema_pg_011 + шаг project-roles). Прежняя project_members
-// (editor|viewer) остаётся как есть: по ней работают нынешние проверки, пока их не переведут на Can.
+// Прежняя project_members остаётся: по ней работают проверки, пока их не переведут на Can.
 
-// rolesSQL — №35 без столбца projects.permission_scheme: повторный накат ничего не меняет.
+// Без столбца projects.permission_scheme: повторный накат ничего не меняет.
 const rolesSQL = `
 	CREATE TABLE IF NOT EXISTS roles (
 		key  TEXT PRIMARY KEY CHECK (length(key) BETWEEN 2 AND 32),
@@ -50,8 +49,7 @@ const rolesSQL = `
 	);
 	CREATE INDEX IF NOT EXISTS project_role_members_role ON project_role_members(role);`
 
-// seedRoleGrants — посев ролей и схемы по умолчанию и перенос сегодняшних прав. Только пока схем нет:
-// повторный накат не возвращает снятых администратором участников.
+// Только пока схем нет: повторный накат не возвращает снятых администратором участников.
 var seedRoleGrants = map[string][]string{
 	issue.RoleKeyViewer:        {issue.PermBrowse},
 	issue.RoleKeyDeveloper:     {issue.PermBrowse, issue.PermCreate, issue.PermEdit, issue.PermTransition, issue.PermComment},
@@ -82,19 +80,17 @@ func seedRoles(r migRunner) error {
 	if err := r.exec(`UPDATE projects SET permission_scheme = ? WHERE permission_scheme IS NULL`, id); err != nil {
 		return err
 	}
-	// Владелец — администратор везде.
 	if err := r.exec(`INSERT INTO project_role_members(project, subject_kind, subject, role)
 		SELECT p.key, 'user', CAST(u.id AS TEXT), ? FROM projects p, users u WHERE u.kind = 'owner' ON CONFLICT DO NOTHING`,
 		issue.RoleKeyAdministrator); err != nil {
 		return err
 	}
-	// Люди — как в прежней таблице участников: редактор — разработчик, читатель — читатель.
 	if err := r.exec(`INSERT INTO project_role_members(project, subject_kind, subject, role)
 		SELECT m.project, 'user', CAST(m.user_id AS TEXT), CASE m.role WHEN 'editor' THEN ? ELSE ? END
 		FROM project_members m WHERE true ON CONFLICT DO NOTHING`, issue.RoleKeyDeveloper, issue.RoleKeyViewer); err != nil {
 		return err
 	}
-	// Агенты пишут общим токеном во все проекты — разработчики везде.
+	// Агенты пишут общим токеном во все проекты.
 	if err := r.exec(`INSERT INTO project_role_members(project, subject_kind, subject, role)
 		SELECT p.key, 'user', CAST(u.id AS TEXT), ? FROM projects p, users u WHERE u.kind = 'agent' ON CONFLICT DO NOTHING`,
 		issue.RoleKeyDeveloper); err != nil {
@@ -103,12 +99,11 @@ func seedRoles(r migRunner) error {
 	return nil
 }
 
-// migrateRolesSQLite — №35: таблицы прав, столбец схемы у проекта и посев.
 func migrateRolesSQLite(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, rolesSQL); err != nil {
 		return err
 	}
-	// Защита повторного наката: после №37 столбцов subject нет.
+	// После №37 столбцов subject нет.
 	var n int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('project_role_members') WHERE name = 'subject_kind'`).Scan(&n); err != nil {
 		return err

@@ -2,7 +2,6 @@ package store
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// Арифметика ранга живёт в internal/issue; тесты хранилища зовут её прежними именами.
 const (
 	rankMaxLen      = issue.RankMaxLen
 	rankAppendWidth = issue.RankAppendWidth

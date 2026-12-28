@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Сборка образа копирует исходники выборочно: всё, что встраивает go:embed, обязано попадать в COPY.
+// всё, что встраивает go:embed, обязано попадать в COPY
 func TestDockerfileCopiesEmbeddedFiles(t *testing.T) {
 	df, err := os.ReadFile("../../Dockerfile")
 	if err != nil {

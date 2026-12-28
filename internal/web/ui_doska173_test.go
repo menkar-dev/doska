@@ -13,7 +13,6 @@ import (
 
 const popOpt = `.yt-pop .opt.new[data-create="%s"]`
 
-// «+ New project…» в выборе проекта: общий диалог, затем подтверждение переноса и сама задача в новом проекте.
 func TestBrowserNewProjectFromPickerDOSKA173(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -41,7 +40,6 @@ func TestBrowserNewProjectFromPickerDOSKA173(t *testing.T) {
 	})
 }
 
-// «+ New release…» в выборе релиза: диалог с проектом задачи, созданный релиз встаёт в поле.
 func TestBrowserNewReleaseFromPickerDOSKA173(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -63,7 +61,6 @@ func TestBrowserNewReleaseFromPickerDOSKA173(t *testing.T) {
 	})
 }
 
-// «Add link»: тот же комбобокс, что у спринта; свой списка подсказок больше нет, без выбора связь не уходит.
 func urlQ(s string) string { return url.QueryEscape(s) }
 
 func TestBrowserLinkViaComboDOSKA173(t *testing.T) {
@@ -107,7 +104,6 @@ func TestBrowserLinkNeedsPickDOSKA173(t *testing.T) {
 	})
 }
 
-// Клавиша n на странице задачи: у обычной задачи — «подзадача» с родителем, у подзадачи — ещё одна в том же родителе.
 func TestBrowserNewKeyOnIssuePageDOSKA173(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -140,7 +136,6 @@ func TestBrowserNewKeyOnIssuePageDOSKA173(t *testing.T) {
 	})
 }
 
-// Клавиша n в поле ввода пишет букву, а не открывает диалог.
 func TestBrowserNewKeyTypingOnIssuePageDOSKA173(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -153,7 +148,6 @@ func TestBrowserNewKeyTypingOnIssuePageDOSKA173(t *testing.T) {
 	})
 }
 
-// «+ New sprint» с поля спринта идёт через ack: DoR в режиме warn спрашивает подтверждение настоящим щелчком.
 func TestBrowserNewSprintFromIssueAcksDOSKA173(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "dor", nil, nil)
@@ -177,7 +171,7 @@ func TestBrowserNewSprintFromIssueAcksDOSKA173(t *testing.T) {
 	})
 }
 
-// У новой задачи нет отмеченных пунктов DoR, поэтому создание сразу в спринт на warn обходится без подтверждения.
+// нет отмеченных пунктов DoR, поэтому создание в спринт на warn обходится без подтверждения
 func TestBrowserCreateIntoSprintDoRWarnDOSKA173(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "dor", clOn("warn", "AC written", "Estimated"), nil)
@@ -193,7 +187,6 @@ func TestBrowserCreateIntoSprintDoRWarnDOSKA173(t *testing.T) {
 	})
 }
 
-// «Save filter…» с исполнителем agents сохраняет условие, и сохранённый запрос отбирает тех же людей.
 func TestBrowserSaveFilterAgentsDOSKA173(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -223,7 +216,7 @@ func TestBrowserSaveFilterAgentsDOSKA173(t *testing.T) {
 	})
 }
 
-// Имя нового спринта считается при открытии диалога, а не берётся из страницы: спринт, заведённый после загрузки, учтён.
+// спринт, заведённый после загрузки, учтён
 func TestBrowserSprintNameFreshDOSKA173(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -232,7 +225,7 @@ func TestBrowserSprintNameFreshDOSKA173(t *testing.T) {
 		if u.jsBool(`document.querySelector("#dlg-sprint").hasAttribute("data-next")`) {
 			t.Fatal("имя спринта снова считается на сервере при каждом показе страницы")
 		}
-		// Закрытые спринты тоже занимают имена: сервер считает по всем.
+		// сервер считает по всем, включая закрытые
 		for _, n := range []string{"Sprint 1", "Sprint 2"} {
 			sp := u.sprint("alpha", n, nil)
 			u.startSprint(sp.ID)

@@ -2,8 +2,6 @@
 
 package store
 
-// Тесты базовой схемы Postgres. Без PG_TEST_URL тесты пропускаются.
-
 import (
 	"context"
 	"crypto/rand"
@@ -21,7 +19,6 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-// pgFreshDB создаёт пустую базу в сервере из PG_TEST_URL и отдаёт соединение с ней.
 func pgFreshDB(t *testing.T) *sql.DB {
 	t.Helper()
 	raw := os.Getenv("PG_TEST_URL")
@@ -62,7 +59,6 @@ func pgApplySchema(t *testing.T, db *sql.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Без аргументов pgx шлёт простым протоколом — несколько операторов за раз.
 	if _, err := db.Exec(string(src)); err != nil {
 		t.Fatalf("schema_pg.sql: %v", err)
 	}
@@ -101,7 +97,6 @@ func pgQueryStrings(t *testing.T, db *sql.DB, q string, args ...any) []string {
 	return out
 }
 
-// pgCatalog — отпечаток каталога: таблицы, колонки, индексы, ограничения.
 func pgCatalog(t *testing.T, db *sql.DB) string {
 	t.Helper()
 	var parts []string
@@ -123,7 +118,6 @@ func pgCount(t *testing.T, db *sql.DB, table string) int {
 	return n
 }
 
-// Схема применяется дважды подряд: второй прогон не падает и ничего не меняет.
 func TestPgSchemaIdempotent(t *testing.T) {
 	db := pgFreshDB(t)
 	pgApplySchema(t, db)
@@ -142,13 +136,11 @@ func TestPgSchemaIdempotent(t *testing.T) {
 	if pgCount(t, db, "labels") != 1 {
 		t.Error("повторный прогон тронул данные")
 	}
-	// Идентичность workflows не должна отставать от явного id=1 из начальных данных.
 	var id int
 	if err := db.QueryRow(`INSERT INTO workflows(name,created_at,updated_at) VALUES ('Второй',now(),now()) RETURNING id`).Scan(&id); err != nil || id != 2 {
 		t.Errorf("следующий id процесса = %d, %v; ждали 2", id, err)
 	}
-	// Живая база: процесс переименован, статус удалён, №1 заменён другим, последний
-	// процесс удалён.
+	// Живая база: №1 заменён другим процессом.
 	for _, q := range []string{
 		`INSERT INTO workflows(id,name,is_default,created_at,updated_at) VALUES (5,'Основной',false,now(),now())`,
 		`INSERT INTO workflow_statuses(workflow_id,key,label,category,pos) VALUES (5,'ready','Ready','active',0)`,
@@ -180,37 +172,26 @@ func TestPgSchemaIdempotent(t *testing.T) {
 	}
 }
 
-// Осознанные отличия от SQLite v25. Всё остальное обязано совпасть.
+// Осознанные отличия; всё остальное обязано совпасть.
 var (
-	// Таблицы SQLite, которых нет в Postgres.
 	pgDroppedTables = map[string]string{}
-	// Таблицы Postgres, которых нет в SQLite. Пусто: новые таблицы — позже.
-	pgAddedTables = map[string]string{}
-	// Строки, а не таблицы: в audit свежей SQLite лежат записи миграций, в Postgres схема их не
-	// пишет. Колонки Postgres, которых нет в SQLite.
-	pgAddedColumns = map[string]string{}
-	// Колонки, у которых nullability другая: SQLite NOT NULL, Postgres NULL.
+	pgAddedTables   = map[string]string{}
+	// В audit свежей SQLite лежат записи миграций, схема Postgres их не пишет.
+	pgAddedColumns    = map[string]string{}
 	pgNullableColumns = map[string]string{}
-	// Колонки, у которых DEFAULT другой.
-	pgDefaultDiffs = map[string]string{}
-	// Внешние ключи SQLite, которых нет в таком виде (они заменены, см. pgAddedFKs).
-	pgReplacedFKs = map[string]string{
+	pgDefaultDiffs    = map[string]string{}
+	pgReplacedFKs     = map[string]string{
 		"tasks: fix_version->versions(id) n": "заменён составным (fix_version, project) -> versions(id, project): версия — из проекта задачи (триггеры tasks_version_*)",
 	}
-	// Внешние ключи Postgres, которых нет в SQLite.
 	pgAddedFKs = map[string]string{
 		"tasks: fix_version,project->versions(id,project) n": "вместо триггеров «версия — из другого проекта»",
 	}
-	// Индексы Postgres (явные, не от ограничений), которых нет в SQLite.
 	pgAddedIndexes = map[string]string{
 		"tasks_custom": "GIN jsonb_path_ops по tasks.custom, §4.3",
 	}
-	// CHECK SQLite, не перенесённые в Postgres (проверяются в TestPgSchemaBehavior): tasks.type,
-	// priority, points, value — код проверяет сам; date(x) IS x — тип date; «начало позже срока» —
-	// теперь CHECK вместо триггера.
+	// CHECK SQLite, не перенесённые в Postgres: tasks.type, priority, points, value проверяет код; date(x) IS x — тип date; «начало позже срока» — CHECK вместо триггера.
 )
 
-// pgExpectedType — таблица соответствия типов SQLite -> Postgres (information_schema data_type).
 func pgExpectedType(col, sqliteType string) string {
 	switch strings.ToUpper(sqliteType) {
 	case "REAL":
@@ -233,7 +214,7 @@ func pgExpectedType(col, sqliteType string) string {
 		if strings.HasSuffix(col, "_at") {
 			return "timestamp with time zone"
 		}
-		if col == "custom" || col == "config" { // JSON-текст в SQLite, jsonb в Postgres
+		if col == "custom" || col == "config" {
 			return "jsonb"
 		}
 		return "text"
@@ -243,17 +224,12 @@ func pgExpectedType(col, sqliteType string) string {
 
 type sqliteCol struct {
 	name, typ string
-	dflt      string // dflt_value как есть; "" — без значения по умолчанию
+	dflt      string
 	notnull   bool
 	pk        int
 }
 
-// pgNormDefault приводит значение по умолчанию к общему виду. Таблица соответствия выражений:
-//
-//	SQLite 0 / 1 (флаг)            Postgres false / true
-//	SQLite 'x'                     Postgres 'x'::text  (приведение типа отбрасывается)
-//	SQLite CURRENT_TIMESTAMP       Postgres now() / CURRENT_TIMESTAMP
-//	SQLite 2, 1 (числа)            Postgres 2, 1
+// Приведения типа отбрасываются; SQLite 0/1 у флага = Postgres false/true.
 func pgNormDefault(v string, isBool bool) string {
 	v = strings.TrimSpace(v)
 	for _, c := range []string{"::text", "::jsonb", "::character varying"} {
@@ -274,7 +250,6 @@ func pgNormDefault(v string, isBool bool) string {
 	return v
 }
 
-// pgApplyStandardStep прогоняет шаг №4 (standardWorkflowPG) на базе, куда накатана только schema_pg.sql.
 func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 	t.Helper()
 	ctx := context.Background()
@@ -302,22 +277,21 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
 	pgApplySchema(t, pg)
-	pgApplyStandardStep(t, pg)                           // шаг №4 миграций: та же форма «Standard», что у SQLite №26
-	pgApplyFile(t, pg, "schema_pg_005_fields.sql")       // №5: fields, как SQLite №27
-	pgApplyFile(t, pg, "schema_pg_006_users.sql")        // №6: users, как SQLite №28
-	pgApplyFile(t, pg, "schema_pg_007_events.sql")       // №7: key/args журнала, как SQLite №29
-	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql")   // №8: номера статусов, как SQLite №31
-	pgApplyFile(t, pg, "schema_pg_009_drop_status.sql")  // №9: без текстового статуса, как SQLite №32
-	pgApplyFile(t, pg, "schema_pg_010_directory.sql")    // №12: справочник и токены, как SQLite №34
-	pgApplyFile(t, pg, "schema_pg_011_roles.sql")        // №14: роли, группы и схемы прав, как SQLite №35
-	pgApplyFile(t, pg, "schema_pg_012_demo.sql")         // №16: состояние демо, как SQLite №36
-	pgApplyFile(t, pg, "schema_pg_013_member_refs.sql")  // №17: участники на внешних ключах, как SQLite №37
-	pgApplyFile(t, pg, "schema_pg_014_identities.sql")   // №18: привязки личностей, как SQLite №38
-	pgApplyFile(t, pg, "schema_pg_015_agents.sql")       // №19: пул агентов, как SQLite №39
-	pgApplyFile(t, pg, "schema_pg_016_next_sprint.sql")  // №20: отметка «следующий спринт», как SQLite №41
-	pgApplyFile(t, pg, "schema_pg_017_task_imports.sql") // №21: след импорта, как SQLite №42
+	pgApplyStandardStep(t, pg)
+	pgApplyFile(t, pg, "schema_pg_005_fields.sql")
+	pgApplyFile(t, pg, "schema_pg_006_users.sql")
+	pgApplyFile(t, pg, "schema_pg_007_events.sql")
+	pgApplyFile(t, pg, "schema_pg_008_status_ids.sql")
+	pgApplyFile(t, pg, "schema_pg_009_drop_status.sql")
+	pgApplyFile(t, pg, "schema_pg_010_directory.sql")
+	pgApplyFile(t, pg, "schema_pg_011_roles.sql")
+	pgApplyFile(t, pg, "schema_pg_012_demo.sql")
+	pgApplyFile(t, pg, "schema_pg_013_member_refs.sql")
+	pgApplyFile(t, pg, "schema_pg_014_identities.sql")
+	pgApplyFile(t, pg, "schema_pg_015_agents.sql")
+	pgApplyFile(t, pg, "schema_pg_016_next_sprint.sql")
+	pgApplyFile(t, pg, "schema_pg_017_task_imports.sql")
 
-	// Свежая SQLite-база: все миграции до v25.
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -356,8 +330,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		}
 	}
 
-	// Триггеры SQLite: каждый обязан быть в карте «куда уедет» (и в шапке
-	// schema_pg.sql).
+	// Каждый триггер SQLite обязан быть в карте «куда уедет».
 	liteTriggers := pgLiteStrings(t, lite, `SELECT name FROM sqlite_master WHERE type='trigger'`)
 	for _, name := range liteTriggers {
 		if pgTriggerFate[name] == "" {
@@ -377,7 +350,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		}
 	}
 
-	// rank сравнивается побайтово, как в SQLite: колонка и её уникальный индекс — COLLATE "C".
 	var colColl, idxColl string
 	if err := pg.QueryRow(`SELECT collation_name FROM information_schema.columns WHERE table_schema='public' AND table_name='tasks' AND column_name='rank'`).Scan(&colColl); err != nil || colColl != "C" {
 		t.Errorf("tasks.rank: collation %q (%v), ждали C", colColl, err)
@@ -396,9 +368,8 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		if _, dropped := pgDroppedTables[tb]; dropped {
 			continue
 		}
-		// --- колонки и типы ---
 		cols := liteColumns(t, lite, tb)
-		pgCols := map[string][4]string{} // имя -> тип, nullable, identity, default
+		pgCols := map[string][4]string{}
 		rows, err := pg.Query(`SELECT column_name, data_type, is_nullable, is_identity||':'||coalesce(identity_generation,''), coalesce(column_default,'')
 			FROM information_schema.columns WHERE table_schema='public' AND table_name=$1`, tb)
 		if err != nil {
@@ -425,7 +396,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			if want := pgExpectedType(c.name, c.typ); p[0] != want {
 				t.Errorf("%s.%s: SQLite %s -> ждали %s, в Postgres %s", tb, c.name, c.typ, want, p[0])
 			}
-			// NOT NULL: у INTEGER PRIMARY KEY SQLite notnull=0, в Postgres PK всегда NOT NULL.
 			wantNull := !c.notnull && c.pk == 0
 			if _, ok := pgNullableColumns[tb+"."+c.name]; ok {
 				wantNull = true
@@ -433,14 +403,12 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			if gotNull := p[1] == "YES"; gotNull != wantNull {
 				t.Errorf("%s.%s: nullable SQLite-модель=%v, Postgres=%v", tb, c.name, wantNull, gotNull)
 			}
-			// DEFAULT: сверяется через таблицу соответствия выражений (pgNormDefault).
 			if _, skip := pgDefaultDiffs[tb+"."+c.name]; !skip {
 				got, want := pgNormDefault(p[3], p[0] == "boolean"), pgNormDefault(c.dflt, p[0] == "boolean")
 				if got != want {
 					t.Errorf("%s.%s: DEFAULT SQLite %q, Postgres %q", tb, c.name, c.dflt, p[3])
 				}
 			}
-			// INTEGER PRIMARY KEY (кроме flow_rev с id = 1) — идентичность BY DEFAULT.
 			if pkCols == 1 && c.pk == 1 && strings.EqualFold(c.typ, "INTEGER") && tb != "flow_rev" && tb != "agent_profiles" && tb != "task_imports" {
 				if p[2] != "YES:BY DEFAULT" {
 					t.Errorf("%s.%s: ждали identity BY DEFAULT, в Postgres %q", tb, c.name, p[2])
@@ -457,7 +425,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			}
 		}
 
-		// --- первичный ключ ---
 		sort.Slice(cols, func(i, j int) bool { return cols[i].pk < cols[j].pk })
 		var litePK []string
 		for _, c := range cols {
@@ -469,7 +436,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			t.Errorf("%s: первичный ключ SQLite (%s), Postgres (%s)", tb, strings.Join(litePK, ","), got)
 		}
 
-		// --- индексы ---
 		irows, err := lite.Query(`SELECT name, "unique", origin, partial FROM pragma_index_list(?)`, tb)
 		if err != nil {
 			t.Fatal(err)
@@ -490,7 +456,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		for _, x := range lis {
 			cs := strings.Join(pgLiteStrings0(t, lite, `SELECT name FROM pragma_index_info(?) ORDER BY seqno`, x.name), ",")
 			switch x.origin {
-			case "c": // явный CREATE INDEX: то же имя, уникальность, колонки, частичность
+			case "c":
 				p, ok := pgIdx.named[x.name]
 				if !ok {
 					t.Errorf("%s: индекса %s нет в Postgres", tb, x.name)
@@ -510,14 +476,13 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 						t.Errorf("индекс %s: предикат SQLite %q, Postgres %q", x.name, want, got)
 					}
 				}
-			case "u": // UNIQUE-ограничение: уникальный индекс на тех же колонках, имя не важно
+			case "u":
 				if !pgIdx.uniqueCols[tb+"("+cs+")"] {
 					t.Errorf("%s: UNIQUE (%s) нет в Postgres", tb, cs)
 				}
 			}
 		}
 
-		// --- внешние ключи ---
 		for _, fk := range liteForeignKeys(t, lite, tb) {
 			if !pgFKs[fk] {
 				if _, replaced := pgReplacedFKs[fk]; !replaced {
@@ -555,13 +520,11 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 		}
 	}
 
-	// GIN на custom: класс операторов jsonb_path_ops.
 	def := pgIdx.named["tasks_custom"].def
 	if !strings.Contains(def, "USING gin") || !strings.Contains(def, "custom jsonb_path_ops") {
 		t.Errorf("tasks_custom: %q", def)
 	}
 
-	// Начальные данные: те же строки, что у свежей SQLite.
 	for _, q := range []string{
 		`SELECT name, CAST(is_default AS integer) FROM workflows ORDER BY id`,
 		`SELECT workflow_id, key, label, color, category, coalesce(wip, 0), pos, CAST(waits_owner AS integer), CAST(queue AS integer) FROM workflow_statuses ORDER BY workflow_id, key`,
@@ -570,7 +533,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 			t.Errorf("начальные строки (%s):\nSQLite:   %s\nPostgres: %s", q, l, p)
 		}
 	}
-	// Начальные данные: те же счётчики, что у свежей SQLite.
 	for _, tb := range []string{"workflows", "workflow_statuses", "flow_rev", "projects", "labels"} {
 		var ln int
 		if err := lite.QueryRow(`SELECT count(*) FROM ` + tb).Scan(&ln); err != nil {
@@ -582,7 +544,6 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	}
 }
 
-// pgTry выполняет операторы в транзакции и откатывает её; отдаёт ошибку последнего оператора.
 func pgTry(t *testing.T, db *sql.DB, stmts ...string) error {
 	t.Helper()
 	tx, err := db.BeginTx(context.Background(), nil)
@@ -616,14 +577,12 @@ func TestPgSchemaBehavior(t *testing.T) {
 	cases := []struct {
 		name  string
 		stmts []string
-		code  string // SQLSTATE; пусто — успех
+		code  string
 	}{
-		// Сняты: код проверяет сам, словари — позже.
 		{"снят CHECK приоритета", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,priority,created_at,updated_at) VALUES ('t','p','a1',9,now(),now())`}, ""},
 		{"снят CHECK типа", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,type,created_at,updated_at) VALUES ('t','p','a1','вообще-другой',now(),now())`}, ""},
 		{"снят CHECK шкалы SP", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,points,created_at,updated_at) VALUES ('t','p','a1',4,now(),now())`}, ""},
 		{"снят CHECK ценности", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,value,created_at,updated_at) VALUES ('t','p','a1',99,now(),now())`}, ""},
-		// Внешние ключи вместо триггеров.
 		{"нет такого проекта", []string{`INSERT INTO tasks(title,project,rank,created_at,updated_at) VALUES ('t','нет','a1',now(),now())`}, "23503"},
 		{"задача без проекта", []string{`INSERT INTO tasks(title,rank,created_at,updated_at) VALUES ('t','a1',now(),now())`}, ""},
 		{"в проекте есть задачи", []string{pgSetupProjects, pgSetupTask, `DELETE FROM projects WHERE key='p'`}, "23503"},
@@ -631,7 +590,6 @@ func TestPgSchemaBehavior(t *testing.T) {
 		{"версия своего проекта", []string{pgSetupProjects, pgSetupVersionP, `INSERT INTO tasks(title,project,rank,fix_version,created_at,updated_at) VALUES ('t','p','a1',11,now(),now())`}, ""},
 		{"версия у задачи без проекта", []string{pgSetupProjects, pgSetupVersionP, `INSERT INTO tasks(title,rank,fix_version,created_at,updated_at) VALUES ('t','a1',11,now(),now())`}, "23514"},
 		{"смена проекта при чужой версии", []string{pgSetupProjects, pgSetupVersionP, `INSERT INTO tasks(id,title,project,rank,fix_version,created_at,updated_at) VALUES (1,'t','p','a1',11,now(),now())`, `UPDATE tasks SET project='q' WHERE id=1`}, "23503"},
-		// Оставшиеся CHECK и уникальные индексы.
 		{"начало позже срока", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,start_date,due,created_at,updated_at) VALUES ('t','p','a1','2026-12-05','2026-12-04',now(),now())`}, "23514"},
 		{"ранг на нуль", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,created_at,updated_at) VALUES ('t','p','a10',now(),now())`}, "23514"},
 		{"ранг с заглавной", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,created_at,updated_at) VALUES ('t','p','A1',now(),now())`}, "23514"},
@@ -716,7 +674,6 @@ func TestPgSchemaBehavior(t *testing.T) {
 		if _, err := tx.Exec(`SET LOCAL ROLE taskboard_app`); err != nil {
 			t.Fatal(err)
 		}
-		// DML и последовательности работают.
 		for _, s := range []string{
 			`INSERT INTO sprints(name,created_at) VALUES ('s',now())`,
 			`UPDATE sprints SET goal='g'`,
@@ -727,7 +684,7 @@ func TestPgSchemaBehavior(t *testing.T) {
 				t.Errorf("приложению нужно: %s: %v", s, err)
 			}
 		}
-		// DDL и чужие права — нет. Каждая попытка в точке сохранения: ошибка рвёт транзакцию.
+		// Каждая попытка в точке сохранения: ошибка рвёт транзакцию.
 		for _, s := range []string{
 			`CREATE TABLE zz(i int)`,
 			`DROP TABLE tasks`,
@@ -801,7 +758,6 @@ func liteColumns(t *testing.T, db *sql.DB, table string) []sqliteCol {
 	return out
 }
 
-// liteForeignKeys — «таблица: колонки->родитель(колонки) действие» (действие: a r c n).
 func liteForeignKeys(t *testing.T, db *sql.DB, table string) []string {
 	t.Helper()
 	rows, err := db.Query(`SELECT id, "table", "from", "to", on_delete FROM pragma_foreign_key_list(?) ORDER BY id, seq`, table)
@@ -842,8 +798,8 @@ type pgIndexInfo struct {
 }
 
 type pgIndexSet struct {
-	named      map[string]pgIndexInfo // явные индексы (не создаваемые ограничениями)
-	uniqueCols map[string]bool        // «таблица(колонки)» уникальных индексов, включая ограничения
+	named      map[string]pgIndexInfo
+	uniqueCols map[string]bool
 	pk         map[string][]string
 }
 
@@ -909,15 +865,13 @@ func pgForeignKeys(t *testing.T, db *sql.DB) map[string]bool {
 	return out
 }
 
-// pgNormPredicate приводит предикат частичного индекса к общему виду:
-// без скобок, пробелов и приведений типа; флаг is_default = 1 ~ is_default.
+// Флаг is_default = 1 ~ is_default.
 func pgNormPredicate(v string) string {
 	v = strings.ReplaceAll(v, "::text", "")
 	v = strings.NewReplacer("(", "", ")", "", " ", "").Replace(strings.ToLower(v))
 	return strings.ReplaceAll(v, "is_default=1", "is_default")
 }
 
-// pgRowsText — строки запроса одним текстом (для сравнения начальных данных).
 func pgRowsText(t *testing.T, db *sql.DB, q string) string {
 	t.Helper()
 	rows, err := db.Query(q)
@@ -945,7 +899,6 @@ func pgQueryStrings0(t *testing.T, db *sql.DB, q string, args ...any) []string {
 	return pgLiteStrings0(t, db, q, args...)
 }
 
-// pgSchemaHeader — шапка schema_pg.sql (всё до первого оператора).
 func pgSchemaHeader(t *testing.T) string {
 	t.Helper()
 	src, err := os.ReadFile("schema_pg.sql")
@@ -959,7 +912,6 @@ func pgSchemaHeader(t *testing.T) string {
 	return string(src[:i])
 }
 
-// pgTriggerFate — все 22 триггера SQLite v25 и то, куда каждый уехал или уедет.
 var pgTriggerFate = map[string]string{
 	"projects_delete":        "внешний ключ tasks.project RESTRICT (сделано в DOSKA-124)",
 	"tasks_version_insert":   "составной внешний ключ (fix_version, project) (сделано в DOSKA-124)",
@@ -983,8 +935,7 @@ var pgTriggerFate = map[string]string{
 	"flow_rev_proj_del":      "то же (DOSKA-125)",
 }
 
-// №12–13 Postgres: справочник как у SQLite №34 — вид и подпись у owner и людей, агенты из данных, псевдонимы
-// владельца агентами не становятся; файл и шаг повторяются без последствий. Данные выдуманные.
+// Псевдонимы владельца агентами не становятся; повтор без последствий.
 func TestPgDirectoryMigration(t *testing.T) {
 	db := pgFreshDB(t)
 	pgApplySchema(t, db)
@@ -1033,8 +984,7 @@ func TestPgDirectoryMigration(t *testing.T) {
 	}
 }
 
-// №14 + шаг project-roles: посев ролей и схемы по умолчанию и перенос сегодняшних прав; повторный накат ничего
-// не меняет и не возвращает снятых участников. Данные выдуманные.
+// Повторный накат не возвращает снятых участников.
 func TestPgRolesMigration(t *testing.T) {
 	db := pgFreshDB(t)
 	pgApplySchema(t, db)

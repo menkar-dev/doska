@@ -15,8 +15,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// refusal — отказ в том виде, как его видит клиент канала: код (у REST и у отказа транспорта MCP)
-// и текст.
 type refusal struct {
 	code, text string
 }
@@ -71,8 +69,7 @@ func mcpRefusal(t *testing.T, srv *httptest.Server, tool string, args map[string
 	return refusal{text: out.Result.Content[0].Text}
 }
 
-// TestRefusalsSameOnRESTAndMCP — один отказ, один текст: REST и MCP отдают одно и то же.
-// Код у MCP виден только у отказа транспорта; у отказа инструмента совпадает текст, собранный по тому же ключу.
+// у отказа инструмента MCP кода нет — сверяется текст
 func TestRefusalsSameOnRESTAndMCP(t *testing.T) {
 	srv, st := usersServer(t, "infra", "old")
 	ctx := context.Background()
@@ -215,8 +212,7 @@ func TestRefusalsSameOnRESTAndMCP(t *testing.T) {
 	}
 }
 
-// Права ролей решаются только в интерфейсе (cookie): у токена роли нет, у MCP они недостижимы.
-// Тест держит ключи отказов viewer / не участник / не админ, общие с REST.
+// роли есть только в интерфейсе, у токена и MCP они недостижимы
 func TestRoleRefusalKeys(t *testing.T) {
 	srv, st := usersServer(t, "infra", "closed")
 	ctx := context.Background()

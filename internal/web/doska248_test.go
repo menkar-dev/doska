@@ -9,8 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// DOSKA-248: смена ключа статуса по номеру. Карточки, журнал и сохранённые фильтры идут за новым ключом, старый
-// ключ отказывается списком допустимых; без номера прежнее поведение — «удалить и добавить».
+// без номера — «удалить и добавить»
 func TestWorkflowStatusKeyRename(t *testing.T) {
 	srv := newTestServer(t)
 	var wf service.WorkflowView
@@ -32,7 +31,7 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 		return string(call(t, srv, "GET", "/api/search?jql="+strings.ReplaceAll(jql, " ", "%20"), nil, code))
 	}
 
-	// put присылает процесс как его отдал GET, с правкой mut; переходы идут за новыми ключами своих статусов.
+	// переходы идут за новыми ключами своих статусов
 	put := func(mut func(ss []map[string]any) []map[string]any, dry bool, code int) []byte {
 		t.Helper()
 		var cur struct {
@@ -84,7 +83,6 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 		return ss
 	}, false, 200)
 
-	// Предпросмотр: переименование видно, ничего не переезжает, ничего не записано.
 	var plan service.WorkflowPlanDTO
 	json.Unmarshal(put(rekey("working248", "doing", true), true, 200), &plan)
 	if len(plan.Moves) != 0 || plan.Moved != 0 || len(plan.Changes) != 1 || !strings.Contains(plan.Changes[0], "«working248»") || !strings.Contains(plan.Changes[0], "«doing»") {
@@ -94,7 +92,6 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 		t.Fatalf("предпросмотр записал статус: %s", got)
 	}
 
-	// Применение: карточка, JQL, журнал, фильтр и аудит.
 	plan = service.WorkflowPlanDTO{}
 	json.Unmarshal(put(rekey("working248", "doing", true), false, 200), &plan)
 	if !plan.Applied || plan.Moved != 0 {
@@ -115,7 +112,6 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	if got := string(call(t, srv, "GET", taskPath+"/events", nil, 200)); !strings.Contains(got, "Backlog → Working") {
 		t.Fatalf("запись журнала карточки пропала: %s", got)
 	}
-	// Старая запись настроек, написанная под прежним ключом, читается под новым.
 	if got := string(call(t, srv, "GET", "/api/audit?limit=10", nil, 200)); !strings.Contains(got, "status doing renamed: «Working» → «Working hard»") || strings.Contains(got, "status working248") {
 		t.Fatalf("старая запись настроек: %s", got)
 	}
@@ -123,7 +119,6 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 		t.Fatalf("журнал настроек: %s", got)
 	}
 
-	// Ключи меняются местами одним сохранением: статус и карточка те же, ключ другой.
 	swap := func(ss []map[string]any) []map[string]any {
 		for _, s := range ss {
 			switch s["key"] {
@@ -141,7 +136,6 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	}
 	put(swap, false, 200)
 
-	// Чужой номер, ключ из удаляемого статуса и кривой ключ отказывают.
 	refuse := func(mut func([]map[string]any) []map[string]any, want string) {
 		t.Helper()
 		if got := string(put(mut, true, 400)); !strings.Contains(got, want) {
@@ -164,7 +158,7 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	}, "dropped")
 	refuse(rekey("doing", "Bad Key", true), "Bad Key")
 
-	// Без номера — прежнее поведение: старый ключ уходит со своими карточками, новый добавляется, нужен mapping.
+	// нужен mapping
 	var np service.WorkflowPlanDTO
 	json.Unmarshal(put(rekey("doing", "doing_two", false), true, 200), &np)
 	if len(np.Moves) != 1 || !np.Moves[0].Required || np.Moves[0].Count != 1 {

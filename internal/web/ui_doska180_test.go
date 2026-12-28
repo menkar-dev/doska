@@ -27,7 +27,6 @@ func (u *U) visibleRows(sel string) int {
 	return u.jsInt(`[...document.querySelectorAll('` + sel + `')].filter((e) => e.offsetParent !== null).length`)
 }
 
-// Переключатель группировки в адресе, сворачивание заголовком и «Collapse all» переживают перезагрузку.
 func TestBrowserBacklogGroupingDOSKA180(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, _ := u.epicFixture()
@@ -63,7 +62,6 @@ func TestBrowserBacklogGroupingDOSKA180(t *testing.T) {
 		if u.visibleRows(`section.grp li.row`) != 4 {
 			u.Errorf("после перезагрузки видны %d задач, ждали 4 из других групп (задача второго эпика, два эпика и одна без эпика)", u.visibleRows(`section.grp li.row`))
 		}
-		// одна кнопка: часть групп раскрыта — сворачивает все, все свёрнуты — разворачивает
 		u.click(`button[data-group-fold]`)
 		u.wait("«Collapse all»", `document.querySelectorAll('section.grp.collapsed').length === 3`)
 		u.click(`button[data-group-fold]`)
@@ -72,11 +70,10 @@ func TestBrowserBacklogGroupingDOSKA180(t *testing.T) {
 		u.wait("«Collapse all» снова", `document.querySelectorAll('section.grp.collapsed').length === 3`)
 		u.open("/backlog?group=epic")
 		u.wait("все свёрнуты и после перезагрузки", `document.querySelectorAll('section.grp.collapsed').length === 3`)
-		// клавиатура: фокус на кнопке, Enter разворачивает
 		u.js(`document.querySelector('`+first+` .grp-toggle').focus()`, nil)
 		u.key("Enter")
 		u.wait("Enter разворачивает", `!document.querySelector('`+first+`').classList.contains("collapsed")`)
-		// режим исполнителя не наследует свёрнутость эпиков, а свёртка в нём не стирает эпики
+		// свёртка исполнителей не стирает свёрнутые эпики
 		epicOff := u.count("section.grp.collapsed")
 		u.open("/backlog?group=assignee")
 		if n := u.count("section.grp.collapsed"); n != 0 {
@@ -95,7 +92,6 @@ func TestBrowserBacklogGroupingDOSKA180(t *testing.T) {
 	})
 }
 
-// Задачи спринта и результаты фильтра группируются так же.
 func TestBrowserGroupingSprintAndSearchDOSKA180(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()

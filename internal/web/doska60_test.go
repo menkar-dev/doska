@@ -7,7 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// JQL: is: blocked, blocked = true и прежний status = blocked читаются одинаково.
 func TestJQLIsBlocked(t *testing.T) {
 	s := store.NewTestStore(t)
 	in := func(n *store.NewTask) { n.Project = "infra" }
@@ -31,12 +30,10 @@ func TestJQLIsBlocked(t *testing.T) {
 	if _, err := s.Search(context.Background(), store.SearchInput{JQL: "is: stuck"}); err == nil {
 		t.Error("is: stuck принято")
 	}
-	// Закрыли блокер — признак ушёл.
 	store.SetStatus(t, s, blk, "done")
 	if got := searchIDs(t, s, "is: blocked"); len(got) != 0 {
 		t.Errorf("после закрытия блокера: %v", got)
 	}
-	// Filter.Blocked — только открытые блокеры.
 	if l := store.MustList(t, s, store.Filter{Blocked: true}); len(l) != 0 {
 		t.Errorf("filter blocked: %d", len(l))
 	}

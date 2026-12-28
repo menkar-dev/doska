@@ -17,14 +17,10 @@ import (
 	"modernc.org/sqlite"
 )
 
-// Язык запросов — подмножество JQL. Запрос компилируется в условие SQL поверх того же
-// соединения, что и List: значения идут параметрами, имена полей и сортировок — только
-// из белого списка ниже.
+// Значения идут параметрами, имена полей и сортировок — только из белого списка ниже.
 
 const JqlMaxLen = 2000
 
-// Пределы формы запроса: SQLite откажет на глубине выражения ~1000 уже при
-// выполнении, а сохранённый фильтр так и лежал бы сломанным.
 const (
 	jqlMaxDepth   = 50
 	jqlMaxClauses = 100
@@ -46,7 +42,7 @@ type jqlTok struct {
 	kind jqlKind
 	S    string `json:"-"`
 	pos  int    // позиция в символах, с 1
-	end  int    // индекс символа после токена, с 0 (срез исходника — rs[pos-1:end])
+	end  int    // индекс символа после токена, с 0: срез — rs[pos-1:end]
 }
 
 func (t jqlTok) is(kw string) bool { return t.kind == jWord && strings.EqualFold(t.S, kw) }
@@ -121,7 +117,6 @@ func LexJQL(src string) ([]jqlTok, error) {
 	return append(out, jqlTok{jEOF, "", len(rs) + 1, len(rs)}), nil
 }
 
-// jqlVal — значение в условии: слово, строка в кавычках или функция.
 type jqlVal struct {
 	s      string
 	quoted bool
@@ -138,7 +133,6 @@ type jqlParser struct {
 	clauses int
 }
 
-// enter — на шаг глубже (NOT или скобка); выход — p.depth--.
 func (p *jqlParser) enter(t jqlTok) error {
 	p.depth++
 	if p.depth > jqlMaxDepth {
@@ -153,7 +147,6 @@ func (p *jqlParser) next() jqlTok { t := p.toks[p.i]; p.i++; return t }
 
 func init() { store.CompileJQL = CompileJQL }
 
-// CompileJQL — запрос в условие и порядок SQL.
 func CompileJQL(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time) (*store.JQLQuery, error) {
 	return compileJQL(ctx, q, d, src, now, nil)
 }
@@ -283,8 +276,7 @@ func (p *jqlParser) notExpr(ctx context.Context) (string, []any, error) {
 	return p.clause(ctx)
 }
 
-// jqlNot — отрицание, при котором NULL считается «нет» (иначе NOT NULL
-// выкинуло бы задачу из обеих половин).
+// NULL считается «нет»: иначе NOT NULL выкинуло бы задачу из обеих половин.
 func jqlNot(cond string) string { return "NOT COALESCE((" + cond + "), false)" }
 
 func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
@@ -295,7 +287,7 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 	if ft.kind != jWord && ft.kind != jStr {
 		return "", nil, jqlErr(ft.pos, "err.jql.expected_field", JqlFieldNames, ft.show())
 	}
-	// is: blocked / is:blocked — у задачи есть открытые блокеры.
+	// is: blocked / is:blocked
 	if low := strings.ToLower(ft.S); low == "is:" || strings.HasPrefix(low, "is:") {
 		val := ft.S[3:]
 		pos := ft.pos
@@ -315,7 +307,6 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 	if !ok {
 		return "", nil, jqlErr(ft.pos, "err.jql.no_field", ft.S, JqlFieldNames)
 	}
-	// Оператор.
 	var op string
 	t := p.next()
 	switch {
@@ -349,7 +340,7 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 	switch op {
 	case "empty", "not empty":
 	case "in", "not in":
-		// IN openSprints() — функция вместо списка.
+		// IN openSprints() — функция вместо списка
 		if n := p.peek(); n.kind == jWord && p.toks[p.i+1].kind == jLP && p.toks[p.i+2].kind == jRP {
 			v, err := p.value()
 			if err != nil {
@@ -427,13 +418,11 @@ type jqlCompiler struct {
 	now      time.Time
 	projects bool
 	neg      int // сколько NOT над текущим условием
-	// rw собирает замены статусов, когда запрос разбирается ради перезаписи (RewriteStatuses); op — оператор
-	// текущего условия: =/!= с несколькими значениями при показе превращается в in/not in.
+	// op: =/!= с несколькими значениями при показе превращается в in/not in.
 	rw *statusRewrite
 	op jqlTok
 }
 
-// note — сведения о значениях запроса; собираются только при разборе ради перезаписи.
 func (c *jqlCompiler) note(fn func(*store.JQLFacts)) {
 	if c.rw != nil {
 		fn(&c.rw.facts)
@@ -442,20 +431,17 @@ func (c *jqlCompiler) note(fn func(*store.JQLFacts)) {
 
 type jqlFieldFn func(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error)
 
-// jqlFlagNames — признаки после is:.
+// признаки после is:
 const jqlFlagNames = "is: blocked"
 
-// jqlOrderTerm — выражение ORDER BY поля. nullFlag идёт первым без направления, чтобы пустые
-// были в конце при любом направлении; text сравнивается побайтово (dialect.byteOrder).
+// nullFlag идёт первым без направления: пустые в конце при любом направлении; text сравнивается побайтово.
 type jqlOrderTerm struct {
 	expr           string
 	text, nullFlag bool
 }
 
 func init() {
-	// ulower — lower() с Юникодом: встроенный в SQLite понижает только ASCII,
-	// и «Вложения» не находилось бы по «вложения». Только в запросах — в
-	// схеме (индексах, CHECK) его нет, иначе базу не открыл бы sqlite3.
+	// Встроенный в SQLite lower() понижает только ASCII. Только в запросах: в схеме его нет, иначе базу не открыл бы sqlite3.
 	sqlite.MustRegisterDeterministicScalarFunction("ulower", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 		switch v := args[0].(type) {
 		case string:
@@ -467,7 +453,6 @@ func init() {
 	})
 }
 
-// eqOnly — для полей-перечислений: =, !=, IN, NOT IN и EMPTY.
 func eqOnly(name, op string, pos int) error {
 	switch op {
 	case "=", "!=", "in", "not in", "empty", "not empty":
@@ -476,7 +461,6 @@ func eqOnly(name, op string, pos int) error {
 	return jqlErr(pos, "err.jql.field_ops_eq", name, op)
 }
 
-// anyOf собирает «одно из» по условию на значение; != и NOT IN — отрицание.
 func anyOf(op string, vals []jqlVal, one func(v jqlVal) (string, []any, error)) (string, []any, error) {
 	var conds []string
 	var args []any
@@ -495,7 +479,6 @@ func anyOf(op string, vals []jqlVal, one func(v jqlVal) (string, []any, error)) 
 	return cond, args, nil
 }
 
-// emptyCond — IS [NOT] EMPTY по условию пустоты.
 func emptyCond(op, isEmpty string) string {
 	if op == "empty" {
 		return "(" + isEmpty + ")"
@@ -507,8 +490,7 @@ func jqlProject(ctx context.Context, c *jqlCompiler, name, op string, vals []jql
 	if err := eqOnly(name, op, pos); err != nil {
 		return "", nil, err
 	}
-	// Архивные проекты открывает только положительное упоминание: project !=
-	// x, NOT IN или NOT (project = x) — не повод показывать весь архив.
+	// Архивные проекты открывает только положительное упоминание project.
 	c.projects = c.projects || (c.neg%2 == 0 && (op == "=" || op == "in"))
 	if op == "empty" || op == "not empty" {
 		return emptyCond(op, "COALESCE(t.project, '') = ''"), nil, nil
@@ -537,9 +519,7 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 			return c.statusByID(ctx, op, v)
 		}
 		keys := store.StatusKeysByName(ctx, c.q, v.s)
-		// Статуса blocked больше нет: старые запросы и сохранённые фильтры читаются
-		// как «есть открытые блокеры», а не падают — и в кавычках тоже. Статус с таким именем,
-		// заведённый владельцем позже, имеет приоритет.
+		// Статуса blocked больше нет: старые фильтры читаются как «есть открытые блокеры». Статус с таким именем, заведённый владельцем, имеет приоритет.
 		if len(keys) == 0 && !v.fn && strings.EqualFold(v.s, store.LegacyBlockedKey) {
 			return store.OpenBlockerSQL, nil, nil
 		}
@@ -563,8 +543,7 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	})
 }
 
-// statusByID — литерал #12/15: статусы по номеру. Исчезнувший статус не ломает запрос (задач в нём быть не может);
-// отказ только при сохранении, когда ни одного из названных номеров нет.
+// Исчезнувший статус не ломает запрос; отказ только при сохранении, когда нет ни одного из номеров.
 func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (string, []any, error) {
 	if c.rw != nil && c.rw.sight != nil {
 		return "true", nil, nil // разобрал narrowStatuses, условие не выполняется
@@ -588,7 +567,7 @@ func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (stri
 		if c.rw.toID && len(keys) == 0 {
 			return "", nil, jqlErr(v.pos, "err.jql.status_unknown", v.s, store.StatusKeysHint(ctx, c.q))
 		}
-		// Чужой номер рядом с видимым не сохраняется: в показе он потом назвал бы ключ.
+		// Чужой номер рядом с видимым не сохраняется: при показе он назвал бы ключ.
 		if c.rw.toID && len(live) < len(ids) && !issue.SeesAll(ctx) {
 			c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, statusLit(live)})
 		}
@@ -596,8 +575,7 @@ func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (stri
 			c.noteStatus(op, v, nil, keys)
 		}
 	}
-	// Номер — якорь переименования, ищется по-прежнему по ключу во всех процессах: новый процесс с тем же ключом
-	// попадает в выдачу. Ни одного живого номера — по номерам (ничего не найдётся, но запрос не падает).
+	// Ищется по ключу во всех процессах: новый процесс с тем же ключом попадает в выдачу. Без живых номеров — по номерам, чтобы запрос не упал.
 	col, vals := "st.status_id", make([]any, len(ids))
 	for i, id := range ids {
 		vals[i] = id
@@ -621,7 +599,7 @@ func jqlCategory(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		k := strings.ToLower(v.s)
 		for _, cat := range []string{"backlog", "active", "waiting", "done", "cancelled"} {
-			for _, l := range i18n.Langs { // подпись категории на любом языке каталога: «In progress», «В работе»
+			for _, l := range i18n.Langs { // подпись категории на любом языке каталога
 				if strings.EqualFold(i18n.Tr(l, "cat."+cat), v.s) {
 					k = cat
 				}
@@ -746,9 +724,7 @@ func jqlSprint(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	})
 }
 
-// jqlSprintCount — число спринтов задачи: закрытые из замороженного состава плюс нынешний, как поле sprints
-// карточки. Подзапрос не зависит от строки и считается один раз; задач без спринтов в нём нет, поэтому
-// условие, которому отвечает и ноль, ищется от обратного.
+// Подзапрос не зависит от строки; задач без спринтов в нём нет, поэтому условие, которому отвечает и ноль, ищется от обратного.
 func jqlSprintCount(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if err := cmpOp(name, op, pos); err != nil {
 		return "", nil, err
@@ -819,9 +795,7 @@ func jqlText(col string) jqlFieldFn {
 	}
 }
 
-// jqlWhen — момент из значения: YYYY-MM-DD[ HH:MM], относительный -7d/-2w/-3h/-30m
-// или функция now(), startOfDay(), startOfWeek(), startOfMonth(). dayOnly —
-// дата без времени (для «= день»).
+// YYYY-MM-DD[ HH:MM], -7d/-2w/-3h/-30m или now(), startOfDay/Week/Month(); dayOnly — дата без времени.
 func (c *jqlCompiler) when(v jqlVal) (t time.Time, dayOnly bool, err error) {
 	now := c.now
 	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -914,7 +888,6 @@ func jqlStart(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVa
 	return jqlDateCol(c, "t.start_date", name, op, vals, pos)
 }
 
-// jqlDateCol — сравнение столбца-даты (YYYY-MM-DD) с датой или функцией.
 func jqlDateCol(c *jqlCompiler, col, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if err := cmpOp(name, op, pos); err != nil {
 		return "", nil, err

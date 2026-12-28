@@ -12,18 +12,12 @@ import (
 	"testing"
 )
 
-// Решения спринта и ранга — в internal/issue: хранилище читает и пишет строки. Сторож ловит четыре обхода:
-// возврат функции-сценария в store, правило из issue в исходниках хранилища, запись в таблицы спринта и
-// в ранг мимо репозитория, перенос по рангу мимо сервиса.
-
-// sprintScenarioFuncs — имена, которым в store нет места: сценарии (они в issue) и прежние правила.
 var sprintScenarioFuncs = map[string]bool{
 	"insertSprintTx": true, "applySprintInput": true, "sprintChanges": true, "checkSprintName": true,
 	"sprintWritable": true, "nextSprint": true,
 	"rankBetween": true, "rankAfter": true, "spacedRanks": true,
 }
 
-// issueRules — правила спринта и ранга из issue: зовут их только сценарии, не хранилище.
 var issueRules = map[string]bool{
 	"CheckSprintName": true, "SprintChanges": true, "CheckSprintWritable": true, "CheckRunningEdit": true,
 	"StartDates": true, "ContinuedName": true, "ParseTailChoice": true, "AskTail": true, "CheckTailTarget": true,
@@ -31,15 +25,13 @@ var issueRules = map[string]bool{
 	"CreateSprint": true, "UpdateSprint": true, "StartSprint": true, "CompleteSprint": true, "DeleteSprint": true,
 }
 
-// allowedRule — где хранилищу разрешено звать правило ранга: ключ в конец бэклога при создании и
-// ключи пересчёта; выбор ключа переноса — только в issue.MoveInBacklog.
+// Выбор ключа переноса — только в issue.MoveInBacklog.
 var allowedRule = map[string]map[string]bool{
 	"task_tx.go": {"RankAfter": true, "SpacedRanks": true},
 }
 
 var rankRules = map[string]bool{"RankAfter": true, "SpacedRanks": true}
 
-// writeTables — что пишут запросы со строкой-литералом, и в каких файлах это разрешено.
 var writeTables = []struct {
 	re    *regexp.Regexp
 	files map[string]bool
@@ -49,7 +41,6 @@ var writeTables = []struct {
 	{regexp.MustCompile(`(?i)\bset\b[^;]*\brank\s*=`), map[string]bool{"task_tx.go": true, "schema.go": true}},
 }
 
-// issueName — имя, под которым файл импортирует internal/issue; пусто — не импортирует.
 func issueName(t *testing.T, f *ast.File) string {
 	t.Helper()
 	for _, im := range f.Imports {
@@ -69,7 +60,6 @@ func issueName(t *testing.T, f *ast.File) string {
 	return ""
 }
 
-// sprintViolations — нарушения в исходнике одного файла хранилища.
 func sprintViolations(t *testing.T, fset *token.FileSet, name string, f *ast.File) []string {
 	t.Helper()
 	var out []string
@@ -108,7 +98,6 @@ func sprintViolations(t *testing.T, fset *token.FileSet, name string, f *ast.Fil
 	return out
 }
 
-// kitSprintWrites — тестовые помощники, которым разрешено писать спринты напрямую.
 var kitSprintWrites = map[string]string{
 	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
 }
@@ -139,7 +128,6 @@ func TestStoreHasNoSprintDecisions(t *testing.T) {
 		seen[p] = true
 		v := sprintViolations(t, fset, p, f)
 		if strings.HasSuffix(p, "_kit.go") {
-			// В тестовых помощниках правила issue допустимы, запись SQL — только из перечня.
 			v = kitSQLOnly(p, v)
 		}
 		if p == seedFile {
@@ -157,7 +145,6 @@ func TestStoreHasNoSprintDecisions(t *testing.T) {
 	}
 }
 
-// Сторож видит каждый из обходов; без этого он мог бы молчать, глядя не туда.
 func TestSprintGuardCatches(t *testing.T) {
 	const src = `package store
 

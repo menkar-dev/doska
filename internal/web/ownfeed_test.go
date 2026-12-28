@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Лента уведомлений по личному токену — только своя; общий токен и администратор читают как прежде. Имена выдуманные.
+// Имена выдуманные.
 
 type feedPage struct {
 	Items  []*service.NotificationDTO
@@ -26,7 +26,6 @@ func (p feedPage) text() string {
 	return b.String()
 }
 
-// feedOf — непрочитанное по токену; query — «&who=…» или пусто.
 func feedOf(t *testing.T, srv *httptest.Server, token, query string) feedPage {
 	t.Helper()
 	code, out := withToken(t, srv, token, "GET", "/api/v1/notifications?unread=1"+query, nil)
@@ -37,7 +36,6 @@ func feedOf(t *testing.T, srv *httptest.Server, token, query string) feedPage {
 	return p
 }
 
-// wantFeed — в ленте ровно одна запись с текстом mark.
 func wantFeed(t *testing.T, what string, p feedPage, mark string) {
 	t.Helper()
 	if len(p.Items) != 1 || p.Unread != 1 || !strings.Contains(p.text(), mark) {
@@ -79,19 +77,16 @@ func TestPersonalTokenReadsOwnFeed(t *testing.T) {
 			}
 		}
 	}
-	// Страница и значок в шапке по токену агента — тоже его, а не владельца.
 	code, out := withToken(t, srv, ana, "GET", "/inbox", nil)
 	if code != 200 || strings.Contains(string(out), "note-owner") || !strings.Contains(string(out), "note-bot-ana") || !strings.Contains(string(out), `class="badge"`) {
 		t.Errorf("страница входящих по токену агента: %d, владелец %v, своё %v", code, strings.Contains(string(out), "note-owner"), strings.Contains(string(out), "note-bot-ana"))
 	}
 
-	// Администратор и общий токен — как прежде.
 	wantFeed(t, "администратор", feedOf(t, srv, people["root2"], ""), "note-root2")
 	wantFeed(t, "администратор с чужим who", feedOf(t, srv, people["root2"], "&who=bot-ben"), "note-root2")
 	wantFeed(t, "общий токен без who", feedOf(t, srv, usersToken, ""), "note-owner")
 	wantFeed(t, "общий токен с who", feedOf(t, srv, usersToken, "&who=bot-ben"), "note-bot-ben")
 
-	// Чужой номер по личному токену не отмечается, чужое имя — отказ.
 	ben := feedOf(t, srv, usersToken, "&who=bot-ben").Items[0].ID
 	if code, out := withToken(t, srv, ana, "POST", "/api/v1/notifications/read", map[string]any{"ids": []int64{ben}}); code != 200 || !strings.Contains(string(out), `"marked":0`) {
 		t.Errorf("чужой номер: %d %s", code, out)
@@ -116,7 +111,7 @@ func TestPersonalTokenReadsOwnFeed(t *testing.T) {
 	if p := feedOf(t, srv, ana, ""); p.Unread != 0 {
 		t.Errorf("своё прочитано, осталось %d", p.Unread)
 	}
-	// Общий токен отмечает за названного агента (так читает входящие пейсер).
+	// так читает входящие пейсер
 	if code, out := asAgent(t, srv, "POST", "/api/v1/notifications/read", map[string]any{"author": "bot-ben", "ids": []int64{ben}}); code != 200 || !strings.Contains(string(out), `"marked":1`) {
 		t.Errorf("общий токен, отметка: %d %s", code, out)
 	}

@@ -7,7 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// fakeRepo — справочники из памяти: подсказки идут через порт, без базы.
 type fakeRepo struct{ issue.SuggestRepo }
 
 func (fakeRepo) ValidateJQL(context.Context, string) error { return nil }

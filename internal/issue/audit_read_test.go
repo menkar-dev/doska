@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// memAudit — журнал в памяти по возрастанию id: правила страницы проверяются без базы.
 type memAudit struct {
 	AuditRepo
 	n int

@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Meta — словари для клиентов; общий для REST и MCP.
+// общий для REST и MCP
 func Meta(ctx context.Context, s *store.Store, svc *service.Service, archived bool, lang string) (map[string]any, error) {
 	projects, err := svc.Projects().List(ctx, archived)
 	if err != nil {

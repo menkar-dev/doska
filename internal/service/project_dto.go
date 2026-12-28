@@ -2,12 +2,9 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// ProjectDTO — проект наружу.
 type ProjectDTO struct {
 	Key        string `json:"key"`
-	Prefix     string `json:"prefix"` // префикс ключей задач: TSK → TSK-12
+	Prefix     string `json:"prefix"` // TSK → TSK-12
 	Name       string `json:"name"`
 	Color      string `json:"color"`
 	WorkflowID int64  `json:"workflow_id"`
@@ -34,7 +31,6 @@ func projectDTOs(ps []*issue.Project) []*ProjectDTO {
 	return out
 }
 
-// ProjectInputDTO — вход создания и правки проекта; nil-поля не трогаются.
 type ProjectInputDTO struct {
 	Key        string  `json:"key"`
 	Prefix     *string `json:"prefix"`
@@ -48,7 +44,6 @@ func (in ProjectInputDTO) model() issue.ProjectInput {
 	return issue.ProjectInput{Key: in.Key, Prefix: in.Prefix, Name: in.Name, Color: in.Color, WorkflowID: in.WorkflowID, Author: in.Author}
 }
 
-// BoardCfgDTO — настройка доски проекта наружу.
 type BoardCfgDTO struct {
 	ShowBacklog    bool `json:"show_backlog"`
 	CollapseGroups bool `json:"collapse_groups"`
@@ -58,13 +53,11 @@ func boardCfgDTO(c issue.BoardCfg) BoardCfgDTO {
 	return BoardCfgDTO{ShowBacklog: c.ShowBacklog, CollapseGroups: c.CollapseGroups}
 }
 
-// ChecklistCfgDTO — настройка списка DoR/DoD в проекте: наружу и на вход.
 type ChecklistCfgDTO struct {
 	Enabled bool   `json:"enabled"`
 	Mode    string `json:"mode"` // none | warn | block
 }
 
-// ChecklistViewDTO — настройка вместе с именем поля.
 type ChecklistViewDTO struct {
 	Name string `json:"name"`
 	ChecklistCfgDTO

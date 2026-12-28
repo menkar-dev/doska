@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// Удалённая задача в составе закрытого спринта — не скрытая: «частично» только при невидимых.
 func TestDeletedMemberIsNotHiddenDOSKA116(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

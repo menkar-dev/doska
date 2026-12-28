@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// fltRepo — хранение фильтров в памяти: правила чтения проверяются без базы.
 type fltRepo struct{ fs []*SavedFilter }
 
 func (r fltRepo) Filters(context.Context) ([]*SavedFilter, error) { return r.fs, nil }
@@ -56,7 +55,6 @@ func TestFilterReadRules(t *testing.T) {
 	if _, err := LoadFilter(ctx, r, "99"); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("нет номера — NotFound: %v", err)
 	}
-	// Имя строго по имени: «12» — не фильтр №12.
 	if f, found, err := FilterNamed(ctx, r, " баги "); err != nil || !found || f != bugs {
 		t.Errorf("по имени: %v %v %v", f, found, err)
 	}

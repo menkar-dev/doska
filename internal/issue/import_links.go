@@ -1,7 +1,5 @@
 package issue
 
-// Связи и комментарии плана импорта.
-
 import (
 	"slices"
 	"strconv"
@@ -11,19 +9,17 @@ import (
 	"github.com/menkar-dev/doska/internal/intake"
 )
 
-// Виды связей в task_links, которые восстанавливает импорт.
 const (
 	linkRelates    = "relates_to"
 	linkDuplicates = "duplicates"
 )
 
-// LinkSkip — решение «не переносить» для прочих типов связей; иначе они становятся «relates to».
+// прочие типы иначе становятся «relates to»
 const LinkSkip = "skip"
 
-// linkWalkBudget — сколько шагов по графу тратится на поиск циклов: враждебный файл не должен стоить квадрата.
+// Враждебный файл не должен стоить квадрата.
 const linkWalkBudget = 2_000_000
 
-// LinkKind — вид связи по названию типа Jira; пусто — прочий.
 func LinkKind(typ string) string {
 	switch strings.ToLower(strings.TrimSpace(typ)) {
 	case "blocks", "blocker":
@@ -36,7 +32,6 @@ func LinkKind(typ string) string {
 	return ""
 }
 
-// ImportEnd — конец связи: запись этого файла (Row ≥ 0) или задача прошлого импорта (Task).
 type ImportEnd struct {
 	Row  int
 	Task int64
@@ -49,13 +44,12 @@ func (e ImportEnd) node() int64 {
 	return e.Task
 }
 
-// ImportEdge — связь плана в каноническом направлении.
 type ImportEdge struct {
 	Kind     string
 	Src, Dst ImportEnd
 }
 
-// planLinks восстанавливает связи: хотя бы один конец — создаваемая задача, связь с обеих сторон — одна.
+// Хотя бы один конец — создаваемая задача; связь с обеих сторон — одна.
 func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 	at := map[string]int{}
 	for i := range p.Issues {
@@ -69,7 +63,6 @@ func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 			earlier[r.Key] = r.Task
 		}
 	}
-	// end — задача с этим ключом: из файла или прошлого импорта в этот проект.
 	end := func(key string) (ImportEnd, bool) {
 		if j, ok := at[key]; ok {
 			switch out := &p.Issues[j]; {
@@ -112,7 +105,7 @@ func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 			}
 			other, ok := end(l.Key)
 			if self.Row < 0 && (!ok || other.Row < 0) {
-				continue // обе стороны уже на доске или связывать не с чем: пропущенным связей не добавляется
+				continue
 			}
 			kind := LinkKind(l.Type)
 			if kind == "" {
@@ -158,7 +151,7 @@ func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 		return
 	}
 
-	// Цикл может замкнуть только ребро внутри одной компоненты сильной связности общего графа.
+	// Цикл может замкнуть только ребро внутри одной компоненты сильной связности.
 	all := map[int64][]int64{}
 	adj := map[int64][]int64{}
 	for _, e := range f.Blocks {
@@ -184,7 +177,6 @@ func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 	}
 }
 
-// noteEarlier называет обоими ключами связи, которые получают задачи прежних импортов.
 func noteEarlier(p *ImportPlan, f ImportFacts) {
 	seq := map[int64]int64{}
 	for _, r := range f.Imported {
@@ -208,7 +200,7 @@ func noteEarlier(p *ImportPlan, f ImportFacts) {
 	}
 }
 
-// leads — ведут ли рёбра компоненты от from к to; кончился бюджет — считается, что ведут.
+// Кончился бюджет — считается, что ведут.
 func leads(adj map[int64][]int64, comp map[int64]int, from, to int64, budget *int) bool {
 	seen := map[int64]bool{from: true}
 	queue := []int64{from}
@@ -231,7 +223,7 @@ func leads(adj map[int64][]int64, comp map[int64]int, from, to int64, budget *in
 	return false
 }
 
-// components — номера компонент сильной связности (Тарьян без рекурсии) для всего достижимого из nodes.
+// Тарьян без рекурсии.
 func components(adj map[int64][]int64, nodes []int64) map[int64]int {
 	index, low, comp := map[int64]int{}, map[int64]int{}, map[int64]int{}
 	on := map[int64]bool{}
@@ -284,7 +276,7 @@ func components(adj map[int64][]int64, nodes []int64) map[int64]int {
 			}
 		}
 	}
-	// Узел без рёбер наружу мог не попасть в обход: он сам себе компонента.
+	// Узел без рёбер наружу сам себе компонента.
 	for _, out := range adj {
 		for _, w := range out {
 			if comp[w] == 0 {
@@ -296,7 +288,6 @@ func components(adj map[int64][]int64, nodes []int64) map[int64]int {
 	return comp
 }
 
-// comments переносит комментарии записи в порядке дат; без даты — после датированных, в порядке колонок.
 func comments(out *ImportIssue, it *intake.Item, source, now string, note func(kind, detail string)) {
 	if len(it.Comments) == 0 {
 		return

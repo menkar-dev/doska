@@ -8,8 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Личные API-токены и учёт общего токена: строки api_tokens и legacy_token_usage. Секрета здесь нет вовсе,
-// хэш отдаёт только TokenByPrefix.
+// Секрет не хранится; хэш отдаёт только TokenByPrefix.
 
 type tokenRepo struct{ q Querier }
 
@@ -23,7 +22,6 @@ var (
 	_ issue.TokenTx   = tokenTx{}
 )
 
-// TokenRepo — чтения токенов для сервисного слоя.
 func (s *Store) TokenRepo() issue.TokenRepo { return tokenRepo{s.DB} }
 
 const tokenCols = `id, user_id, name, prefix, created_at, last_used_at, expires_at, revoked_at`

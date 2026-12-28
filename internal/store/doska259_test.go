@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// without — процесс StrictFlow без статусов keys и без переходов.
 func without(keys ...string) WorkflowInput {
 	in := StrictFlow()
 	in.Transitions = nil
@@ -35,8 +34,6 @@ func remapEvents(t *testing.T, s *Store, id int64) int {
 	return n
 }
 
-// Удаление статуса с карточками: без цели — отказ 409 с числом, ничего не меняется; с целью — перенос
-// с событием на каждой карточке; пустой статус уходит без цели.
 func TestDeleteStatusMovesCardsDOSKA259(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -62,7 +59,6 @@ func TestDeleteStatusMovesCardsDOSKA259(t *testing.T) {
 			t.Fatalf("карточка %d: статус %s, событий переноса %d", id, Status(t, s, id), remapEvents(t, s, id))
 		}
 	}
-	// Пустой статус — без цели и без переездов.
 	if plan, err = s.SaveWorkflow(ctx, wf.ID, without("doing", "dropped")); err != nil || plan.Moved != 0 || len(plan.Moves) != 0 {
 		t.Fatalf("пустой статус: %v %+v", err, plan)
 	}
@@ -71,7 +67,6 @@ func TestDeleteStatusMovesCardsDOSKA259(t *testing.T) {
 	}
 }
 
-// Два статуса с карточками уходят одним сохранением: цель нужна обоим, переезд — одной записью.
 func TestDeleteTwoStatusesAtOnceDOSKA259(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -92,8 +87,6 @@ func TestDeleteTwoStatusesAtOnceDOSKA259(t *testing.T) {
 	}
 }
 
-// Последний статус категории backlog: предпросмотр отдаёт план с need_backlog, сохранить без такого статуса
-// нельзя, а с новым backlog-статусом карточки переезжают.
 func TestDeleteLastBacklogStatusDOSKA259(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -110,7 +103,7 @@ func TestDeleteLastBacklogStatusDOSKA259(t *testing.T) {
 		t.Fatalf("сохранение без backlog-статуса: %v", err)
 	}
 	in = without("new")
-	in.Statuses[0].Category = "backlog" // doing принимает новые карточки
+	in.Statuses[0].Category = "backlog"
 	in.Mapping = map[string]string{"new": "doing"}
 	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Moved != 1 || plan.NeedBacklog || Status(t, s, a) != "doing" {
 		t.Fatalf("с новым backlog-статусом: %v %+v", err, plan)
@@ -120,8 +113,6 @@ func TestDeleteLastBacklogStatusDOSKA259(t *testing.T) {
 	}
 }
 
-// Карточки архивного проекта уезжают из удаляемого статуса вместе с остальными; в плане их число отдельно,
-// проект остаётся архивным.
 func TestDeleteStatusMovesArchivedCardsDOSKA259(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
@@ -157,15 +148,13 @@ func TestDeleteStatusMovesArchivedCardsDOSKA259(t *testing.T) {
 	}
 }
 
-// Цель в том же сохранении меняет категорию: приехавшая карточка получает одно событие — о переносе, а событие о
-// смене категории — только та, что уже лежала в целевом статусе.
 func TestDeleteStatusIntoRecategorizedDOSKA259(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()
 	moved, resident := Mk(t, s, "едет", InStrict), Mk(t, s, "уже там", InStrict)
 	SetStatus(t, s, resident, "doing")
 	in := without("new")
-	in.Statuses[0].Category = "backlog" // doing
+	in.Statuses[0].Category = "backlog"
 	in.Mapping = map[string]string{"new": "doing"}
 	plan, err := s.SaveWorkflow(ctx, wf.ID, in)
 	if err != nil || plan.Moved != 2 {
@@ -187,7 +176,6 @@ func TestDeleteStatusIntoRecategorizedDOSKA259(t *testing.T) {
 	}
 }
 
-// Закрытая карточка архивного проекта не переоткрывается: открытая цель — отказ, закрытая — перенос.
 func TestDeleteClosedStatusKeepsArchivedClosedDOSKA259(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()

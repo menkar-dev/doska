@@ -1,6 +1,5 @@
 ﻿# Подключает Claude Code к доске: MCP-сервер doska (уровень пользователя) и скилл doska
-# (~/.claude/skills/doska). Повторный запуск безопасен. Токен — личный токен агента из $env:DOSKA_TOKEN, без него
-# общий TASKBOARD_TOKEN из .env рядом с compose.yaml; на экран не выводится. Адрес доски — $env:TASKBOARD_URL (по умолчанию http://127.0.0.1:8095).
+# (~/.claude/skills/doska). Повторный запуск безопасен. Токен — $env:DOSKA_TOKEN, без него TASKBOARD_TOKEN из .env рядом с compose.yaml; на экран не выводится. Адрес — $env:TASKBOARD_URL (по умолчанию http://127.0.0.1:8095).
 # $env:DOSKA_TOOLS — набор инструментов (dev, review, qa, analyst, designer, lead, admin); без неё — все (docs/setup.ru.md).
 $ErrorActionPreference = "Stop"
 if ($env:DOSKA_TOOLS -and $env:DOSKA_TOOLS -notin "dev", "review", "qa", "analyst", "designer", "lead", "admin", "all") { throw "неизвестный набор DOSKA_TOOLS: $env:DOSKA_TOOLS" }
@@ -10,7 +9,7 @@ $Url = if ($env:TASKBOARD_URL) { $env:TASKBOARD_URL } else { "http://127.0.0.1:8
 $line = Get-Content (Join-Path $Root ".env") -ErrorAction SilentlyContinue | Where-Object { $_ -match '^TASKBOARD_TOKEN=' } | Select-Object -First 1
 $tok = if ($env:DOSKA_TOKEN) { $env:DOSKA_TOKEN.Trim() } elseif ($line) { $line.Substring("TASKBOARD_TOKEN=".Length).Trim() } else { "" }
 if (-not $tok) { throw "нет токена: задайте `$env:DOSKA_TOKEN (личный токен агента) или TASKBOARD_TOKEN в .env (образец — .env.example)" }
-# Отказ доски (общий токен отключён, личный отозван) — до правки настроек Claude. Доска не запущена — не помеха.
+# Отказ доски по токену — до правки настроек Claude. Не запущена — не помеха.
 $code = 0
 try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Headers @{ Authorization = "Bearer $tok" } "$Url/api/v1/projects?limit=1" | Out-Null }
 catch { if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode } }

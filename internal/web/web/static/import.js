@@ -1,5 +1,4 @@
-// Импорт из CSV (/settings/import). Файл держит страница и шлёт его заново на каждый запрос: сервер ничего не
-// хранит. Всё из файла выводится только через textContent.
+// Файл держит страница и шлёт на каждый запрос: сервер не хранит. Из файла выводим только через textContent.
 (function () {
   "use strict";
   const T = window.t, Tn = window.tn;
@@ -11,7 +10,7 @@
   const errBox = $("[data-error]"), state = $("[data-state]");
 
   let step = 1, file = null, info = null, preview = null, result = null, busy = false, seq = 0;
-  // Решения человека переживают повторный разбор: ключ — значение файла.
+  // ключ — значение файла
   let chosen = { statuses: {}, types: {}, priorities: {}, estimates: {}, people: {}, link_types: {} };
   let columns = null, dateFormat = "", createLabels = true, textFormat = "", sprintLabel = false;
   const MANY = ["labels", "parent", "comment", "link", "version", "sprint", "attachment"];
@@ -67,7 +66,7 @@
     return data;
   }
 
-  // Разбор файла; ответ на устаревший запрос отбрасывается.
+  // ответ на устаревший запрос отбрасывается
   async function analyze() {
     if (!file) return;
     const mine = ++seq;
@@ -92,20 +91,20 @@
     footer();
   }
 
-  // Ключ из названия выходит только латиницей: без неё его вводит человек.
+  // ключ только латиницей: без неё вводит человек
   function keyHint() {
     const why = $("[data-key-why]");
     why.textContent = isNew() && field("name").value.trim() && !field("key").value.trim() ? T("js.import.need_key") : "";
   }
 
-  // Шаг сменился: фокус на нём, иначе он упал бы на начало страницы.
+  // иначе фокус упал бы в начало страницы
   function focusStep() {
     steps[step - 1].focus();
   }
 
   const targetReady = () => (isNew() ? field("key").value.trim() !== "" : field("project").value !== "");
 
-  // Что мешает предпросмотру: пустая строка — ничего.
+  // пустая строка — ничего
   function unresolved() {
     if (!info) return "-";
     if (!info.columns.some((c) => c.field === "title")) return T("js.import.need_title");
@@ -192,7 +191,6 @@
       const s = select({ name: "col" + i, "aria-label": T("js.import.col_aria", c.name) }, fieldOptions, c.field);
       s.addEventListener("change", () => {
         columns = info.columns.map((x) => x.field);
-        // Остальные поля берутся из одной колонки.
         if (s.value && !MANY.includes(s.value)) columns = columns.map((f) => (f === s.value ? "" : f));
         columns[i] = s.value;
         preview = null;
@@ -345,7 +343,7 @@
   ["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
   drop.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
 
-  // Разбор заново: другой разделитель или кодировка — другие колонки, другой проект — другие статусы и номера.
+  // другой разделитель или кодировка — другие колонки, другой проект — другие статусы и номера
   ["delimiter", "encoding"].forEach((n) => field(n).addEventListener("change", () => { columns = null; dateFormat = ""; preview = null; analyze(); }));
   root.querySelectorAll('[name="target"]').forEach((r) => r.addEventListener("change", () => {
     $("[data-new-fields]").hidden = !isNew();
@@ -404,7 +402,7 @@
     } catch (e) {
       setBusy("");
       showError(e.message);
-      // Доска изменилась: прежний предпросмотр не годится, его надо построить заново.
+      // прежний предпросмотр не годится
       if (running && e.status === 409) {
         preview = null;
         step = 2;

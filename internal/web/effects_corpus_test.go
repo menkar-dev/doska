@@ -19,8 +19,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Побочные эффекты записи — журнал, упоминания, блокеры, наблюдатели, уведомления — и их откат при
-// отказе. Сверка дампов entries, notifications, watchers и связей байт в байт, с номерами записей.
+// Дампы entries, notifications, watchers и связей байт в байт, с номерами записей.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestEffectsCorpus (на SQLite и с -tags pg).
 func TestEffectsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -57,11 +56,10 @@ func TestEffectsCorpus(t *testing.T) {
 	type obj struct {
 		ID int64 `json:"id"`
 	}
-	// do пишет запрос и ответ в эталон; отказ — тоже часть эталона.
 	do := func(name, method, path string, body map[string]any) []byte {
 		t.Helper()
 		fmt.Fprintf(&out, "## %s\n", name)
-		// Минута на запрос: updated_at зависимых задач различим между шагами.
+		// чтобы updated_at зависимых задач различался между шагами
 		day = day.Add(time.Minute)
 		if body != nil {
 			if _, ok := body["author"]; !ok {
@@ -107,12 +105,10 @@ func TestEffectsCorpus(t *testing.T) {
 	path := func(id int64) string { return fmt.Sprintf("/api/tasks/%d", id) }
 	patch := func(name string, id int64, body map[string]any) { do(name, "PATCH", path(id), body) }
 
-	// Имена, которых будят: адресат известен доске, если он исполнитель, автор записи или наблюдатель.
 	mk("seed qa", "infra", "Исполнитель QA", map[string]any{"assignee": "claude-qa"})
 	mk("seed review", "infra", "Исполнитель ревью", map[string]any{"assignee": "claude-review"})
 	do("comment by known author", "POST", path(1)+"/comments", map[string]any{"text": "первая заметка", "author": "claude-ba"})
 
-	// Создание: упоминания в описании, родитель, блокеры, исполнитель.
 	epic := mk("create epic with mentions", "infra", "Эпик", map[string]any{"type": "epic",
 		"description": "Смотрят @claude-qa и @claude-ba, не @ghost; автор @claude-dev; `@claude-review` в коде; почта a@b.c; @owner",
 		"assignee":    "claude-qa"})
@@ -132,14 +128,12 @@ func TestEffectsCorpus(t *testing.T) {
 	g := mk("create G assigned to service name", "infra", "Блокируемая G", map[string]any{"blocked_by": []int64{a}, "assignee": "api"})
 	_ = g
 
-	// Откат создания: событие и упоминание уже записаны, когда отказывает проверка типов или связь.
 	story := mk("create plain parent", "infra", "Обычная", nil)
 	sub := mk("create subtask", "infra", "Подзадача", map[string]any{"type": "subtask", "parent": story})
 	mk("create under subtask refused", "infra", "Под подзадачей @claude-qa", map[string]any{"parent": sub, "type": "task", "description": "@claude-review"})
 	mk("create with unknown blocker refused", "infra", "С неизвестным блокером", map[string]any{"description": "@claude-qa", "blocked_by": []int64{a, 99999}})
 	mk("create under archived parent refused", "infra", "Под архивным", map[string]any{"description": "@claude-qa", "parent": e})
 
-	// Правка: упоминание только нового, переход, комментарий с упоминанием, смена родителя.
 	patch("description new mention", a, map[string]any{"description": "Теперь @claude-qa и @claude-review"})
 	patch("description keeps old mention", a, map[string]any{"description": "Снова @claude-qa и @claude-review, плюс @claude-ba"})
 	patch("transition and comment mention", a, map[string]any{"status": "in_progress", "comment": "Беру, @claude-review глянь", "title": "Блокер A (правка)"})
@@ -148,13 +142,11 @@ func TestEffectsCorpus(t *testing.T) {
 	patch("comment only", a, map[string]any{"comment": "заметка @claude-qa", "author": "claude-ba"})
 	patch("self mention", a, map[string]any{"comment": "сам себя @claude-dev"})
 
-	// Откат правки: ошибка после записи событий — записей и уведомлений нет.
 	patch("update with unknown parent refused", c, map[string]any{"description": "Новое @claude-review", "parent": "99999", "comment": "@claude-qa"})
 	patch("update parent archived refused", c, map[string]any{"description": "Новое @claude-ba", "parent": fmt.Sprint(e), "comment": "@claude-qa"})
 	patch("update remove archived parent refused", oc, map[string]any{"description": "Новое @claude-qa", "comment": "@claude-review", "parent": ""})
 	patch("update epic cycle refused", epic, map[string]any{"title": "Эпик 2", "description": "@claude-review", "parent": fmt.Sprint(sub)})
 
-	// Блокеры: закрытие одного из двух, последнего, переоткрытие, архивный и закрытый зависимые пропущены.
 	patch("close A: B stays blocked, C unblocked", a, map[string]any{"status": "done"})
 	patch("reopen A", a, map[string]any{"status": "in_progress"})
 	patch("close A by assignee of C", a, map[string]any{"status": "done", "author": "claude-qa"})
@@ -166,7 +158,6 @@ func TestEffectsCorpus(t *testing.T) {
 	do("unlink A blocks B", "DELETE", path(a)+"/links?type=blocks&to="+fmt.Sprint(b)+"&author=claude-dev", nil)
 	do("unlink D blocks B", "DELETE", path(d)+"/links?type=blocks&to="+fmt.Sprint(b)+"&author=claude-dev", nil)
 
-	// Закрытие блокера пакетом и командой.
 	a2 := mk("create blocker A2", "infra", "Блокер A2", nil)
 	h1 := mk("create H1", "infra", "Зависимая H1", map[string]any{"blocked_by": []int64{a2}, "assignee": "claude-review"})
 	h2 := mk("create H2", "infra", "Зависимая H2", map[string]any{"blocked_by": []int64{a2, d}, "assignee": "claude-qa"})
@@ -176,7 +167,6 @@ func TestEffectsCorpus(t *testing.T) {
 	do("command close A2 and D", "POST", "/api/command", map[string]any{"ids": []int64{a2, d}, "command": "state done"})
 	do("command reopen A2", "POST", "/api/command", map[string]any{"ids": []int64{a2}, "command": "state todo"})
 
-	// Смена процесса проекта закрывает блокер по соответствию статусов.
 	m1 := mk("create blocker in mig", "mig", "Блокер в mig", nil)
 	patch("mig blocker to work", m1, map[string]any{"status": "in_progress"})
 	m2 := mk("create dependent of mig", "infra", "Зависимая от mig", map[string]any{"blocked_by": []int64{m1}, "assignee": "claude-review"})
@@ -185,7 +175,6 @@ func TestEffectsCorpus(t *testing.T) {
 		"mapping": map[string]string{"todo": "open", "ready": "open", "in_progress": "closed", "review": "work", "qa": "work",
 			"waiting_owner": "work", "waiting_device": "work", "done": "closed", "cancelled": "closed"}})
 
-	// Комментарии и наблюдатели.
 	cm := mk("create watched", "infra", "Наблюдаемая", map[string]any{"assignee": "claude-review"})
 	do("watch by qa", "POST", path(cm)+"/watch", map[string]any{"author": "claude-qa"})
 	do("watch by owner", "POST", path(cm)+"/watch", map[string]any{"author": "owner"})
@@ -199,14 +188,12 @@ func TestEffectsCorpus(t *testing.T) {
 	do("unwatch qa", "POST", path(cm)+"/watch", map[string]any{"author": "claude-qa", "watch": false})
 	patch("transition after unwatch", cm, map[string]any{"status": "done"})
 
-	// DoR: события чек-листов и подтверждение предупреждений.
 	do("dor checklist on", "PUT", "/api/projects/dor/checklists", map[string]any{"cf_dor": map[string]any{"enabled": true, "mode": "warn"}})
 	r1 := mk("create dor task", "dor", "DoR задача", map[string]any{"assignee": "claude-qa"})
 	patch("dor add items", r1, map[string]any{"fields": map[string]any{"cf_dor": map[string]any{"add": []map[string]any{{"text": "Спека", "required": true}, {"text": "Макет"}}}}})
 	patch("dor warn without ack", r1, map[string]any{"status": "in_progress"})
 	patch("dor warn with ack", r1, map[string]any{"status": "in_progress", "ack_warnings": true, "comment": "двигаю @claude-review"})
 
-	// MCP: те же эффекты по другому каналу.
 	mcp("create with mention", "create_task", map[string]any{"title": "MCP", "project": "infra", "description": "@claude-qa @claude-review", "blocked_by": []int64{d}})
 	mcp("comment", "add_comment", map[string]any{"id": cm, "text": "из MCP @claude-ba"})
 	mcp("close blocker", "update_task", map[string]any{"id": d, "status": "done"})
@@ -239,7 +226,7 @@ func TestEffectsCorpus(t *testing.T) {
 
 var reStamp = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z`)
 
-// stableStamps заменяет метки настоящего времени: since у наблюдателей ставит триггер базы, а не st.Now.
+// since у наблюдателей ставит триггер базы, а не st.Now
 func stableStamps(s string) string {
 	return reStamp.ReplaceAllStringFunc(s, func(m string) string {
 		if m == "2026-12-01T10:00:00.000Z" {
@@ -249,7 +236,7 @@ func stableStamps(s string) string {
 	})
 }
 
-// stableTickStamps — как stableStamps, но метки шагающих часов корпуса (2026-12-01T10:xx) остаются.
+// метки шагающих часов корпуса (2026-12-01T10:xx) остаются
 func stableTickStamps(s string) string {
 	return reStamp.ReplaceAllStringFunc(s, func(m string) string {
 		if strings.HasPrefix(m, "2026-12-01T10:") {

@@ -13,8 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Цена условия видимости на 50 000 задач: доска и поиск не дороже чтения без фильтра на 20 %. Те же строки в обоих
-// случаях — скрытый проект пуст. Замер шумит, поэтому не в обычном прогоне: DOSKA_PERF=1.
+// Видимость не дороже чтения без фильтра на 20 % (скрытый проект пуст, строки те же). Замер шумит: только с DOSKA_PERF=1.
 func TestVisibilityFilterCost(t *testing.T) {
 	if os.Getenv("DOSKA_PERF") == "" {
 		t.Skip("замер по требованию: DOSKA_PERF=1")
@@ -59,8 +58,8 @@ func TestVisibilityFilterCost(t *testing.T) {
 		"поиск редкого": read(store.Filter{Limit: 50, JQL: "text ~ rarity"}),
 		"проект":        read(store.Filter{Limit: 500, JQL: "project = p1"}),
 	} {
-		run(ctx)         // прогрев
-		const batch = 10 // одно чтение короче шага часов и шума соседей
+		run(ctx) // прогрев
+		const batch = 10
 		var all, vis []time.Duration
 		for range 15 {
 			for _, c := range []struct {

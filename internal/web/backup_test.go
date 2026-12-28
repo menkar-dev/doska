@@ -45,7 +45,7 @@ func TestBackupEndpoint(t *testing.T) {
 		t.Fatalf("в снимке %d задач", got)
 	}
 
-	// /healthz открыт всем: ни имени снимка, ни текста ошибки — только «ok».
+	// /healthz открыт всем: только «ok»
 	if body := string(healthz(t, srv)); body != "ok\n" {
 		t.Fatalf("healthz: %q", body)
 	}
@@ -62,7 +62,7 @@ func TestBackupEndpoint(t *testing.T) {
 	}
 }
 
-// Ошибка копии в подвале и API — на языке читателя и без путей сервера; исходная — в логе.
+// без путей сервера; исходная ошибка — в логе
 func TestBackupErrorLocalized(t *testing.T) {
 	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
 	var buf bytes.Buffer

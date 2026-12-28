@@ -1,7 +1,4 @@
-// Группы списков: сворачивание заголовком, кнопка и клавиша Z «свернуть/развернуть все».
-// В localStorage под страницей лежат два списка: tb.groups.<стр> — свёрнутые вручную (прежний формат),
-// tb.groups.<стр>.open — развёрнутые вручную; у остальных групп состояние берётся из настройки доски.
-// Режим входит в id, чтобы «none» эпиков не гасил «none» исполнителей.
+// localStorage: tb.groups.<стр> — свёрнутые вручную (прежний формат), .open — развёрнутые; остальные берут настройку доски. Режим входит в id, чтобы «none» эпиков не гасил «none» исполнителей.
 (() => {
   const page = document.querySelector("[data-groups]");
   if (!page) return;
@@ -9,7 +6,7 @@
   const storeOpen = store + ".open";
   const mode = (document.querySelector("[data-group-current]") || {}).dataset?.groupCurrent || "none";
   if (mode === "none") return;
-  // Каждый раз заново: refresh подменяет #main, прежние узлы отцеплены.
+  // refresh подменяет #main: прежние узлы отцеплены
   const groups = () => [...document.querySelectorAll("[data-group]")];
   const id = (g) => mode + "/" + g.dataset.group;
   const defaultCollapsed = () => (document.querySelector("[data-group-current]") || {}).dataset?.groupDefault === "collapsed";
@@ -18,14 +15,14 @@
 
   const apply = (g, collapsed) => {
     g.classList.toggle("collapsed", collapsed);
-    // Свёрнутое не должно оставаться выбранным: массовое действие задело бы невидимые задачи.
+    // иначе массовое действие задело бы невидимые задачи
     if (collapsed) for (const c of g.querySelectorAll("input.pick:checked")) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }
     const b = g.querySelector("[data-group-toggle]");
     if (b) b.setAttribute("aria-expanded", String(!collapsed));
   };
 
   const fold = () => document.querySelector("[data-group-fold]");
-  // Подпись — следующее действие; «свёрнуто N из M» только в смешанном состоянии.
+  // подпись — следующее действие
   const paint = () => {
     const b = fold();
     if (!b) return;
@@ -56,9 +53,9 @@
     paint();
   };
   setup();
-  // Серверная разметка после refresh приходит развёрнутой — состояние возвращаем из хранилища.
+  // после refresh разметка приходит развёрнутой
   if (window.TB && window.TB.hooks) window.TB.hooks.push({ save: () => null, restore: setup });
-  // Пишем только тронутые группы: остальные следуют настройке доски. Состояния других режимов и спринтов не теряются.
+  // пишем только тронутые: остальные следуют настройке доски
   const persist = (list) => {
     const off = load(store), on = load(storeOpen);
     for (const g of list) {
@@ -87,7 +84,7 @@
     persist([g]);
   });
 
-  // По e.code: на русской раскладке это «я». В полях ввода и с модификаторами не срабатывает.
+  // e.code: на русской раскладке это «я»
   document.addEventListener("keydown", (e) => {
     if (e.code !== "KeyZ" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     if (e.getModifierState && e.getModifierState("AltGraph")) return;

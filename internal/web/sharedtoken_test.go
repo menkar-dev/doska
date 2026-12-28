@@ -18,9 +18,9 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Режимы общего токена (TASKBOARD_SHARED_TOKEN_MODE) и необязательный author в схемах MCP. Имена выдуманные.
+// Имена выдуманные.
 
-// syncBuf — лог пишут горутины сервера, читает тест.
+// лог пишут горутины сервера, читает тест
 type syncBuf struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -96,8 +96,6 @@ func TestParseSharedTokenMode(t *testing.T) {
 	}
 }
 
-// Режим не задан: несколько агентов с одним токеном и author в теле работают как прежде — чтения и записи REST и
-// MCP, каждая подпись своя, ничего лишнего в логе и учёте.
 func TestSharedTokenDefaultKeepsTodaysAgents(t *testing.T) {
 	logs := captureLog(t)
 	srv, st := sharedServer(t, "", nil)
@@ -127,7 +125,6 @@ func TestSharedTokenDefaultKeepsTodaysAgents(t *testing.T) {
 	if a := taskAuthors(t, st, task.ID); len(a) != 3 || !a["bot-a"] || !a["bot-b"] || !a["bot-c"] {
 		t.Fatalf("подписи: %v", a)
 	}
-	// Без author — отказ, как раньше, а не запись без подписи.
 	if code, _ := asAgent(t, srv, "PATCH", "/api/v1/issues/"+task.Key, map[string]any{"priority": 2}); code != 403 {
 		t.Fatalf("REST без author: %d", code)
 	}
@@ -171,7 +168,6 @@ func TestSharedTokenWarn(t *testing.T) {
 		t.Fatal("страница пользователей без режима warn или учёта")
 	}
 
-	// Личный токен в этом режиме не предупреждение.
 	it := issueToken(t, admin, userByAuthor(t, admin, "bot-a").ID)
 	if code, _ := withToken(t, srv, it.Token, "GET", "/api/v1/issues", nil); code != 200 {
 		t.Fatalf("личный токен: %d", code)
@@ -187,7 +183,7 @@ func TestSharedTokenOff(t *testing.T) {
 	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Project = "infra" })
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 
-	// Отказов больше, чем жетонов лимитера: непереведённый агент видит подсказку, а не 429.
+	// отказов больше, чем жетонов лимитера: агент видит подсказку, а не 429
 	for i := 0; i < 4; i++ {
 		code, out := asAgent(t, srv, "GET", "/api/v1/issues", nil)
 		if code != 401 || !strings.Contains(string(out), "err.auth.shared_off") || !strings.Contains(string(out), "doska -token-for") {
@@ -200,12 +196,10 @@ func TestSharedTokenOff(t *testing.T) {
 	if got := logs.String(); strings.Count(got, "общий токен (принят: false)") != 5 || strings.Contains(got, usersToken) {
 		t.Fatalf("лог: %s", got)
 	}
-	// Проверка состояния от режима общего токена не зависит.
 	if resp, body := do(t, "GET", srv.URL+"/healthz", ""); resp.StatusCode != 404 {
 		t.Fatalf("healthz без секрета: %d %s", resp.StatusCode, body)
 	}
 
-	// Новый агент: учётка и токен из интерфейса, дальше REST и MCP без author.
 	var bot service.UserDTO
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/users", map[string]any{"kind": "agent", "name": "bot-new"}, 201), &bot)
 	admin.want(t, "PUT", "/api/v1/projects/infra/access/members", map[string]any{"subject_kind": "user", "subject": fmt.Sprint(bot.ID), "role": "developer"}, 200)
@@ -221,7 +215,7 @@ func TestSharedTokenOff(t *testing.T) {
 	}
 }
 
-// Мост «пустой логин + общий токен» (owner без пароля) при off закрыт, при on и warn открыт.
+// «пустой логин + общий токен» — owner без пароля
 func TestSharedTokenOffClosesLoginBridge(t *testing.T) {
 	for mode, want := range map[SharedTokenMode]bool{"": true, SharedWarn: true, SharedOff: false} {
 		st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -241,7 +235,6 @@ func TestSharedTokenOffClosesLoginBridge(t *testing.T) {
 	}
 }
 
-// author необязателен и помечен устаревшим у каждого подписываемого инструмента; без него по общему токену — отказ.
 func TestMCPAuthorOptional(t *testing.T) {
 	srv, st := sharedServer(t, "", nil)
 	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Project = "infra" })

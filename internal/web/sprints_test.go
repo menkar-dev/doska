@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Имена-выборы зарезервированы; имя по умолчанию — первое свободное.
+// имя по умолчанию — первое свободное
 func TestReservedNamesAndDefaultSprintName(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -30,7 +30,6 @@ func TestReservedNamesAndDefaultSprintName(t *testing.T) {
 	if err != nil || b.Name != "Sprint 4" {
 		t.Fatalf("второе имя по умолчанию: %v %+v", err, b)
 	}
-	// Неизвестный ?project — страница, а не ошибка шаблона.
 	srv := newTestServer(t)
 	call(t, srv, "GET", "/sprints?project=nope", nil, 200)
 	for _, path := range []string{"/releases?project=nope"} {
@@ -74,7 +73,6 @@ func TestSprintsOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("list_sprints: %s", txt)
 	}
 
-	// Интерфейс: страница спринтов с burndown и доска спринта с колонкой бэклога.
 	page := string(call(t, srv, "GET", "/sprints?project=infra", nil, 200))
 	for _, w := range []string{`<svg class="burndown"`, "Goal: цель", "Complete sprint", "New sprint", "committed 3 SP"} {
 		if !strings.Contains(page, w) {

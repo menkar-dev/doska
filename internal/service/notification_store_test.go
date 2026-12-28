@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Входящее и подписки на настоящей базе: сервис, репозиторий и сценарии вместе.
 func TestNotificationServiceWithStore(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)

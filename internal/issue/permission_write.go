@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Правила записи ролей, групп, схем прав и участников проектов. Каждая правка — запись журнала настроек
-// «было → стало»; права вызывающего проверяет сервис.
+// Права вызывающего проверяет сервис.
 
 const maxPermName = 64
 
@@ -23,7 +22,6 @@ func permName(name string) (string, error) {
 	return name, nil
 }
 
-// listOrDash — список для журнала; пустой — «—».
 func listOrDash(xs []string) string {
 	if len(xs) == 0 {
 		return "—"
@@ -111,11 +109,10 @@ func RenameRole(ctx context.Context, units PermissionUnits, key, name string) (*
 	return out, err
 }
 
-// BuiltinRoles — роли посева: на них стоят перенос прежних участников (editor → Developer, viewer → Viewer) и
-// схема по умолчанию, поэтому они не удаляются (переименовать можно).
+// Не удаляются (переименовать можно): на них стоят перенос прежних участников и схема по умолчанию.
 var BuiltinRoles = []string{RoleKeyAdministrator, RoleKeyDeveloper, RoleKeyViewer}
 
-// DeleteRole — роль посева и роль, выданная в схеме или участнику проекта, не удаляются.
+// Роль, выданная в схеме или участнику, тоже не удаляется.
 func DeleteRole(ctx context.Context, units PermissionUnits, key string) error {
 	if slices.Contains(BuiltinRoles, key) {
 		return i18n.Conflict("err.perm.role_builtin", key)
@@ -181,7 +178,7 @@ func CreateGroup(ctx context.Context, units PermissionUnits, key, name string, m
 	})
 }
 
-// GroupPatch — правка группы: nil — поле не меняется; Members — новый состав целиком.
+// nil — поле не меняется; Members — новый состав целиком.
 type GroupPatch struct {
 	Name    *string
 	Members *[]int64
@@ -233,7 +230,6 @@ func UpdateGroup(ctx context.Context, units PermissionUnits, key string, p Group
 	return out, err
 }
 
-// DeleteGroup — группа, участвующая в проекте, не удаляется.
 func DeleteGroup(ctx context.Context, units PermissionUnits, key string) error {
 	return units.Write(ctx, func(w PermissionUnit) error {
 		tx := w.PermissionTx()
@@ -255,7 +251,7 @@ func DeleteGroup(ctx context.Context, units PermissionUnits, key string) error {
 	})
 }
 
-// normGrants проверяет словарь и роли и приводит выдачу к виду «право -> отсортированные роли» без пустых.
+// «право -> отсортированные роли» без пустых
 func normGrants(ctx context.Context, r PermissionRepo, in map[string][]string) (map[string][]string, error) {
 	out := map[string][]string{}
 	for perm, roles := range in {
@@ -277,7 +273,6 @@ func normGrants(ctx context.Context, r PermissionRepo, in map[string][]string) (
 	return out, nil
 }
 
-// grantsText — выдача схемы для журнала: «право: роли; …» в порядке словаря.
 func grantsText(g map[string][]string) string {
 	var xs []string
 	for _, p := range Permissions {
@@ -315,7 +310,6 @@ func CreateScheme(ctx context.Context, units PermissionUnits, name string, grant
 	})
 }
 
-// schemeNameFree — имя схемы не занято другой схемой (без учёта регистра).
 func schemeNameFree(ctx context.Context, r PermissionRepo, id int64, name string) error {
 	all, err := r.Schemes(ctx)
 	if err != nil {
@@ -331,7 +325,7 @@ func schemeNameFree(ctx context.Context, r PermissionRepo, id int64, name string
 
 func schemeSubject(id int64) string { return fmt.Sprintf("scheme:%d", id) }
 
-// SchemePatch — правка схемы: nil — не меняется; Grants — выдача целиком; Default снять нельзя, только назначить другую.
+// Default снять нельзя, только назначить другую.
 type SchemePatch struct {
 	Name    *string
 	Default *bool
@@ -416,7 +410,6 @@ func UpdateScheme(ctx context.Context, units PermissionUnits, id int64, p Scheme
 	return out, err
 }
 
-// DeleteScheme — схема по умолчанию и схема, назначенная проекту, не удаляются.
 func DeleteScheme(ctx context.Context, units PermissionUnits, id int64) error {
 	return units.Write(ctx, func(w PermissionUnit) error {
 		tx := w.PermissionTx()
@@ -446,7 +439,6 @@ func loadProjectScheme(ctx context.Context, r PermissionRepo, project string) (i
 	return id, err
 }
 
-// schemeLabel — имя схемы для журнала; 0 — схема по умолчанию.
 func schemeLabel(ctx context.Context, r PermissionRepo, id int64) (string, error) {
 	if id == 0 {
 		return "(default)", nil
@@ -458,7 +450,6 @@ func schemeLabel(ctx context.Context, r PermissionRepo, id int64) (string, error
 	return s.Name, nil
 }
 
-// SetProjectScheme назначает проекту схему; 0 — схема по умолчанию.
 func SetProjectScheme(ctx context.Context, units PermissionUnits, project string, id int64, seen *ProjectSchemeSeen) error {
 	if err := seenPair(seen != nil, seen != nil && seen.Scheme != nil, "scheme"); err != nil {
 		return err
@@ -487,8 +478,7 @@ func SetProjectScheme(ctx context.Context, units PermissionUnits, project string
 	})
 }
 
-// SetProjectMember задаёт роль пользователя или группы в проекте; пустая роль снимает участие. seen отличает смену роли от
-// добавления; nil — без сверки.
+// Пустая роль снимает участие; seen nil — без сверки.
 func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMember, seen *MemberSeen) error {
 	if err := seenPair(seen != nil, seen != nil && seen.Role != nil, "role"); err != nil {
 		return err

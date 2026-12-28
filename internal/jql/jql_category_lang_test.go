@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Подпись категории принимается на любом языке каталога, а не только на текущем.
 func TestJQLCategoryAcceptsLabelInAnyLanguage(t *testing.T) {
 	s := store.NewTestStore(t)
 	for _, l := range i18n.Langs {

@@ -18,9 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Пакетная правка и командное окно: REST (/api/tasks/bulk, /api/command) и MCP (bulk_update, apply_command),
-// на английском и русском. Каждый отказ и удача корпуса, откат при частичном отказе, пробный прогон,
-// потолок пакета, ошибки разбора команды и эффекты (журнал, блокеры, уведомления) — ответы и дамп таблиц байт в байт.
+// Ответы и дамп таблиц байт в байт.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestBulkCorpus (на SQLite и с -tags pg).
 func TestBulkCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -64,7 +62,7 @@ func TestBulkCorpus(t *testing.T) {
 	type obj struct {
 		ID int64 `json:"id"`
 	}
-	// rest пишет запрос и ответ в эталон; lang=ru — кука tb_lang.
+	// lang=ru — кука tb_lang
 	rest := func(name, method, path string, body any, lang string) []byte {
 		t.Helper()
 		fmt.Fprintf(&out, "## %s [%s]\n", name, lang)
@@ -87,7 +85,6 @@ func TestBulkCorpus(t *testing.T) {
 		fmt.Fprintf(&out, "-- %s %s %d\n%s\n", method, path, resp.StatusCode, raw)
 		return raw
 	}
-	// restBoth — тот же запрос на обоих языках: тексты отказов в эталоне и по-английски, и по-русски.
 	restBoth := func(name, method, path string, body map[string]any) {
 		t.Helper()
 		rest(name, method, path, body, "en")
@@ -141,7 +138,6 @@ func TestBulkCorpus(t *testing.T) {
 		return b
 	}
 
-	// Спринты: закрытый с одной сделанной задачей, идущий и запланированный.
 	var closed, active, plan obj
 	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Closed", "start_date": "2026-12-01", "end_date": "2026-12-02", "author": "claude-dev", "capacity": 10}, 201), &closed)
 	inClosed := mk("infra", "Сделана в закрытом", map[string]any{"estimate": 3})
@@ -172,7 +168,6 @@ func TestBulkCorpus(t *testing.T) {
 	}
 	ghost := int64(99999)
 
-	// Хорошие: поля, метки (у t2 уже есть), комментарий с упоминанием.
 	restBoth("good fields", "POST", "/api/tasks/bulk", bulk([]int64{t1, t2, t3}, map[string]any{"priority": "P2", "assignee": "claude-qa", "add_labels": []string{"known"}, "comment": "массово, @claude-review"}))
 	rest("good remove labels", "POST", "/api/tasks/bulk", bulk([]int64{t2}, map[string]any{"remove_labels": []string{"other"}}), "en")
 	rest("good add and remove labels", "POST", "/api/tasks/bulk", bulk([]int64{t1, t2}, map[string]any{"add_labels": []string{"other"}, "remove_labels": []string{"known"}}), "en")
@@ -190,7 +185,6 @@ func TestBulkCorpus(t *testing.T) {
 	rest("good parent set", "POST", "/api/tasks/bulk", bulk([]int64{t8, t5}, map[string]any{"parent": fmt.Sprint(t7)}), "en")
 	rest("good parent clear", "POST", "/api/tasks/bulk", bulk([]int64{t5}, map[string]any{"parent": "none"}), "en")
 
-	// Одна плохая среди хороших: ни одна из хороших не меняется, отказ называет плохую.
 	restBoth("one bad: transition refused", "POST", "/api/tasks/bulk", bulk([]int64{t1, t7, t3}, map[string]any{"status": "in_progress", "priority": "P1", "comment": "не должно остаться"}))
 	restBoth("one bad: unknown status", "POST", "/api/tasks/bulk", bulk([]int64{t1, t2}, map[string]any{"status": "nope"}))
 	restBoth("one bad: closed sprint", "POST", "/api/tasks/bulk", bulk([]int64{t4, inClosed}, map[string]any{"sprint": fmt.Sprint(closed.ID), "priority": "P2"}))
@@ -206,11 +200,9 @@ func TestBulkCorpus(t *testing.T) {
 	restBoth("one bad: category unknown", "POST", "/api/tasks/bulk", bulk([]int64{t4}, map[string]any{"category": "weird"}))
 	restBoth("category waiting", "POST", "/api/tasks/bulk", bulk([]int64{t4, t5}, map[string]any{"category": "waiting"}))
 
-	// Все плохие.
 	restBoth("all bad", "POST", "/api/tasks/bulk", bulk([]int64{t7, ghost, inArchive, inClosed}, map[string]any{"status": "done"}))
 	restBoth("all bad parent", "POST", "/api/tasks/bulk", bulk([]int64{t7, t8}, map[string]any{"parent": "99999"}))
 
-	// DoR/DoD: предупреждение пакетом, подтверждение, блок.
 	d1 := mk("dor", "DoR раз", nil)
 	d2 := mk("dor", "DoR два", nil)
 	d3 := mk("dor", "DoR три, без пунктов", nil)
@@ -222,7 +214,6 @@ func TestBulkCorpus(t *testing.T) {
 	rest("dor warn with ack", "POST", "/api/tasks/bulk", bulk([]int64{d1, d2, d3}, map[string]any{"status": "ready", "ack_warnings": true}), "en")
 	rest("dor warn with ack short", "POST", "/api/tasks/bulk?short=1", bulk([]int64{d1}, map[string]any{"priority": "P0"}), "en")
 
-	// Пробный прогон: те же проверки, ничего не пишется; итоги спринтов.
 	rest("dry good sprint", "POST", "/api/tasks/bulk", bulk([]int64{t1, t2, t3}, map[string]any{"sprint": fmt.Sprint(plan.ID), "dry_run": true}), "en")
 	rest("dry good status short", "POST", "/api/tasks/bulk?short=1", bulk([]int64{t1, t2}, map[string]any{"status": "in_progress", "dry_run": true}), "en")
 	rest("dry good labels", "POST", "/api/tasks/bulk", bulk([]int64{t1, t2}, map[string]any{"add_labels": []string{"brandnew"}, "create_labels": true, "dry_run": true}), "en")
@@ -230,7 +221,6 @@ func TestBulkCorpus(t *testing.T) {
 	rest("dry category", "POST", "/api/tasks/bulk", bulk([]int64{t1, t2, t3}, map[string]any{"category": "done", "dry_run": true}), "en")
 	rest("dry warn with ack", "POST", "/api/tasks/bulk", bulk([]int64{d1, d2, d3}, map[string]any{"status": "in_progress", "ack_warnings": true, "dry_run": true}), "en")
 
-	// Потолок и предпосылки пакета.
 	many := make([]int64, 501)
 	for i := range many {
 		many[i] = int64(i + 1)
@@ -249,7 +239,6 @@ func TestBulkCorpus(t *testing.T) {
 	restBoth("bad priority", "POST", "/api/tasks/bulk", bulk([]int64{t1}, map[string]any{"priority": "urgent"}))
 	restBoth("bad parent value", "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{t1}, "parent": true, "author": "claude-dev"})
 
-	// Команда: разбор, удачи, отказы, пробный прогон, потолок.
 	restBoth("command parse error word", "POST", "/api/command", cmd([]int64{t1}, "colour red", nil))
 	restBoth("command parse error value", "POST", "/api/command", cmd([]int64{t1}, "priority urgent", nil))
 	restBoth("command parse error position", "POST", "/api/command", cmd([]int64{t1}, "state ready priority", nil))
@@ -270,7 +259,6 @@ func TestBulkCorpus(t *testing.T) {
 	restBoth("command empty list", "POST", "/api/command", cmd([]int64{}, "priority P1", nil))
 	rest("command dor ack", "POST", "/api/command", cmd([]int64{d3}, "state in progress", map[string]any{"ack_warnings": true}), "en")
 
-	// Эффекты пакета: журнал, блокеры, упоминания, уведомления.
 	blk := mk("side", "Блокер", map[string]any{"assignee": "claude-review"})
 	dep1 := mk("side", "Зависимая раз", map[string]any{"blocked_by": []int64{blk}, "assignee": "claude-qa"})
 	dep2 := mk("side", "Зависимая два", map[string]any{"blocked_by": []int64{blk}, "assignee": "claude-review"})
@@ -284,7 +272,6 @@ func TestBulkCorpus(t *testing.T) {
 	rest("effects assignee change notifies", "POST", "/api/tasks/bulk", bulk([]int64{dep1, dep2}, map[string]any{"assignee": "claude-ba", "comment": "переназначены @claude-qa"}), "en")
 	rest("effects refused batch leaves no events", "POST", "/api/tasks/bulk", bulk([]int64{dep1, ghost}, map[string]any{"assignee": "claude-qa", "comment": "не должно остаться @claude-review"}), "en")
 
-	// MCP.
 	mcpBoth("mcp bulk good", "bulk_update", map[string]any{"ids": []any{t1, t2}, "priority": "P2", "add_labels": []string{"known"}, "comment": "из MCP"})
 	mcp("mcp bulk good verbose", "bulk_update", map[string]any{"ids": []any{t1, t2}, "assignee": "claude-qa", "verbose": true}, "en")
 	mcp("mcp bulk good keys", "bulk_update", map[string]any{"ids": []any{"INF-5", fmt.Sprint(t5)}, "priority": "P1"}, "en")
@@ -360,8 +347,7 @@ func anyIDs(ids []int64) []any {
 	return out
 }
 
-// Права принципала в пакете и команде: проект назначения, новый родитель, чужой проект. Только REST:
-// сессии нет у MCP, там принципала нет.
+// только REST: у MCP сессии, а значит и принципала, нет
 func TestBulkRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t)
 	ctx := context.Background()

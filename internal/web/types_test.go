@@ -38,7 +38,6 @@ func TestKeysOverRESTAndMCP(t *testing.T) {
 	call(t, srv, "POST", "/api/tasks/INF-3/links", map[string]any{"type": "relates_to", "to": "INF-2", "author": "владелец"}, 200)
 	call(t, srv, "DELETE", "/api/tasks/INF-3/links?type=relates_to&to=INF-2&author=владелец", nil, 200)
 
-	// MCP: ключ и номер — везде.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": "INF-2"}}))
 	if isErr || !strings.Contains(txt, `"key": "INF-2"`) {
 		t.Fatalf("get_task по ключу: %s", txt)
@@ -68,7 +67,6 @@ func TestKeysOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("неизвестный ключ: %s", txt)
 	}
 
-	// Интерфейс: ключ, иконка типа и фильтр типа.
 	page := string(call(t, srv, "GET", "/backlog?type=story", nil, 200))
 	if !strings.Contains(page, ">INF-3<") || !strings.Contains(page, "ti-story") || strings.Contains(page, ">INF-2<") {
 		t.Fatal("бэклог с фильтром типа: нет ключа/иконки или лишняя задача")

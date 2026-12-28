@@ -7,24 +7,19 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Principal — кто выполняет запрос; модель прав читающего и пишущего. Его нет в контексте у общего токена, у открытого
-// loopback и у внутренних вызовов: они видят всё. Принципал есть у каждого входа по cookie и у личного токена.
+// Нет в контексте у общего токена, открытого loopback и внутренних вызовов: они видят всё.
 type Principal struct {
 	UserID int64
 	Name   string
-	// Author — подпись пользователя в данных: у агента это его имя, а не логин.
+	// у агента — его имя, а не логин
 	Author string
 	Admin  bool
-	// Owner — вошёл владелец (kind = owner): его записи подписываются Owner(), а не логином.
-	Owner bool
-	// Rights — права по схемам проектов: по ним решаются чтения (browse) и записи.
+	Owner  bool
 	Rights *Rights
-	// Roles — проект -> editor|viewer: только для принципала без Rights (тестовые помощники), права выводятся
-	// так, как их перенесла миграция ролей.
+	// Только для принципала без Rights (тестовые помощники).
 	Roles map[string]string
 }
 
-// PrincipalKey — ключ принципала в контексте; кладёт его адаптер аутентификации.
 type PrincipalKey struct{}
 
 func WithPrincipal(ctx context.Context, p *Principal) context.Context {
@@ -36,24 +31,22 @@ func PrincipalOf(ctx context.Context) *Principal {
 	return p
 }
 
-// CanSee — видит ли принципал проект (право browse); без принципала видно всё. Задачи без проекта видны каждому.
+// Задачи без проекта видны каждому.
 func (p *Principal) CanSee(project string) bool { return p.Can(PermBrowse, project) }
 
-// SeesAll — от читающего ничего не скрыто: чтениям не нужны ни условие видимости, ни скрытие событий.
+// Тогда не нужны ни условие видимости, ни скрытие событий.
 func (p *Principal) SeesAll() bool {
 	return p == nil || p.Admin || (p.Rights != nil && p.Rights.SeesAll())
 }
 
-// CanWrite — правка полей задач проекта (право edit).
 func (p *Principal) CanWrite(project string) bool { return p.Can(PermEdit, project) }
 
-// legacyPerms — права прежних ролей участника, как их перенесла миграция ролей.
 var legacyPerms = map[string][]string{
 	RoleEditor: {PermBrowse, PermCreate, PermEdit, PermTransition, PermComment},
 	RoleViewer: {PermBrowse},
 }
 
-// Can — право perm в проекте; без принципала проверок нет.
+// без принципала проверок нет
 func (p *Principal) Can(perm, project string) bool {
 	switch {
 	case p == nil || p.Admin:
@@ -66,7 +59,6 @@ func (p *Principal) Can(perm, project string) bool {
 	return p.Rights.Can(perm, project)
 }
 
-// Anywhere — право perm есть хотя бы в одном проекте.
 func (p *Principal) Anywhere(perm string) bool {
 	if p == nil || p.Admin {
 		return true
@@ -82,7 +74,7 @@ func (p *Principal) Anywhere(perm string) bool {
 	return false
 }
 
-// Require — запись с правом perm в проект: невидимый — 404, без права — 403 с именем права.
+// Невидимый — 404, без права — 403.
 func (p *Principal) Require(perm, project string) error {
 	if !p.CanSee(project) {
 		return i18n.NotFound("err.nf.project", project)
@@ -95,7 +87,7 @@ func (p *Principal) Require(perm, project string) error {
 
 func (p *Principal) IsAdmin() bool { return p == nil || p.Admin }
 
-// VisibleKeys — ключи видимых проектов вместе с NoProject; nil — ограничения нет, пустой — не видно ничего.
+// nil — ограничения нет, пустой — не видно ничего.
 func (p *Principal) VisibleKeys() []string {
 	if p.SeesAll() {
 		return nil
@@ -115,17 +107,14 @@ func (p *Principal) VisibleKeys() []string {
 	return out
 }
 
-// writerKey — агент по личному токену.
 type writerKey struct{}
 
-// WithWriter — агент по личному токену: чтения и записи — по его правам, но вошедшим в интерфейс (PrincipalOf) он
-// не считается.
+// Вошедшим в интерфейс (PrincipalOf) такой агент не считается.
 func WithWriter(ctx context.Context, p *Principal) context.Context {
 	return context.WithValue(ctx, writerKey{}, p)
 }
 
-// WriterOf — чьи права решают чтения и записи: агент из WithWriter, иначе принципал; nil — проверок нет
-// (общий токен, открытый loopback, внутренние вызовы).
+// nil — проверок нет.
 func WriterOf(ctx context.Context) *Principal {
 	if p, _ := ctx.Value(writerKey{}).(*Principal); p != nil {
 		return p
@@ -137,7 +126,7 @@ func SeesAll(ctx context.Context) bool { return WriterOf(ctx).SeesAll() }
 
 func CanSee(ctx context.Context, project string) bool { return WriterOf(ctx).CanSee(project) }
 
-// AuditWho — кто меняет настройки: вошедший или пусто (токен, CLI — «владелец»).
+// пусто — токен или CLI
 func AuditWho(ctx context.Context) string {
 	if p := PrincipalOf(ctx); p != nil {
 		return p.Name

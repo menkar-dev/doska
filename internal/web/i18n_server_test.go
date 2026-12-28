@@ -13,9 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// серверные тексты — английские.
-
-// cyrillicIn обходит значение JSON рекурсивно и возвращает пути строк с кириллицей.
 func cyrillicIn(v any, path string, out *[]string) {
 	switch x := v.(type) {
 	case string:
@@ -44,14 +41,12 @@ func TestMCPToolsListAndInstructionsAreEnglish(t *testing.T) {
 	if len(bad) > 0 {
 		t.Fatalf("кириллица в MCP (%d): %s", len(bad), strings.Join(bad[:min(5, len(bad))], "\n"))
 	}
-	// Заготовки перечислений раскрыты везде.
 	raw, _ := json.Marshal(tools)
 	if strings.Contains(string(raw), "{types}") || strings.Contains(string(raw), "{points}") ||
 		strings.Contains(string(raw), "{priorities}") || strings.Contains(string(raw), "{links}") ||
 		strings.Contains(string(raw), "{categories}") || strings.Contains(string(raw), "{prioritynames}") {
 		t.Fatal("в схемах инструментов осталась заготовка перечисления")
 	}
-	// ...и берутся из списков кода: шкала SP, типы, виды связей.
 	for _, want := range []string{"1, 2, 3, 5, 8, 13", "task, bug, story, epic, subtask", "P0, P1, P2 or P3",
 		"blocks, blocked_by, relates_to, parent_of, subtask_of, duplicates, duplicated_by", "P0 critical, P1 high, P2 normal, P3 low"} {
 		if !strings.Contains(string(raw), want) {
@@ -63,8 +58,6 @@ func TestMCPToolsListAndInstructionsAreEnglish(t *testing.T) {
 	}
 }
 
-// TestLabelsEnRu — подписи типов, приоритетов и категорий идут из каталога: en и ru разные,
-// ключи в обоих каталогах есть, второго списка в коде нет.
 func TestLabelsEnRu(t *testing.T) {
 	for _, tt := range store.TaskTypes {
 		en, ru := store.TypeNameLang("en", tt.Key), store.TypeNameLang("ru", tt.Key)

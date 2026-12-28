@@ -8,17 +8,16 @@ import (
 	"strings"
 )
 
-// SharedTokenMode — что делать с общим TASKBOARD_TOKEN в REST и MCP (TASKBOARD_SHARED_TOKEN_MODE). Подпись cookie
-// интерфейса от режима не зависит: токен нужен сервису и при off.
+// cookie интерфейса от режима не зависит: токен нужен сервису и при off
 type SharedTokenMode string
 
 const (
-	SharedOn   SharedTokenMode = "on"   // работает, записи считаются по author
-	SharedWarn SharedTokenMode = "warn" // работает, каждый запрос — в лог и в учёт
+	SharedOn   SharedTokenMode = "on"   // записи считаются по author
+	SharedWarn SharedTokenMode = "warn" // каждый запрос — в лог и в учёт
 	SharedOff  SharedTokenMode = "off"  // 401 с подсказкой про личный токен
 )
 
-// ParseSharedTokenMode — значение из окружения; пусто — on.
+// пусто — on
 func ParseSharedTokenMode(v string) (SharedTokenMode, error) {
 	switch m := SharedTokenMode(strings.ToLower(strings.TrimSpace(v))); m {
 	case "":
@@ -36,7 +35,6 @@ func (c Config) sharedMode() SharedTokenMode {
 	return c.SharedMode
 }
 
-// sharedRefused — запрос пришёл с верным общим токеном, а режим его больше не принимает.
 func (c Config) sharedRefused(r *http.Request) bool {
 	if c.Token == "" || c.sharedMode() != SharedOff {
 		return false
@@ -45,7 +43,7 @@ func (c Config) sharedRefused(r *http.Request) bool {
 	return ok && equalSecret(strings.TrimSpace(v), c.Token)
 }
 
-// sharedUse — кто и чем пишет по общему токену: заполняют guard'ы, разобравшие тело, пишет в лог requireAuth.
+// заполняют guard'ы, разобравшие тело; пишет в лог requireAuth
 type sharedUse struct{ authors, tools []string }
 
 type sharedUseKey struct{}
@@ -63,7 +61,7 @@ func noteShared(ctx context.Context, author, tool string) {
 	}
 }
 
-// logShared — строка лога о запросе по общему токену; %q — чтобы присланное не подделало соседнюю строку.
+// %q — чтобы присланное не подделало соседнюю строку
 func (c Config) logShared(accepted bool, r *http.Request, u *sharedUse) {
 	log.Printf("общий токен (принят: %t): %s %q, author %q, инструменты %q, клиент %q, %s",
 		accepted, r.Method, cut(r.URL.Path, 200), cut(strings.Join(u.authors, ","), 200), cut(strings.Join(u.tools, ","), 200),

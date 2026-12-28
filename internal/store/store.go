@@ -16,9 +16,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Статусов здесь нет: их задаёт процесс проекта (workflow.go). Логика доски
-// идёт по категории статуса.
-
 var PointScale = issue.PointScale
 
 const (
@@ -29,7 +26,7 @@ const (
 	MaxText  = issue.MaxText
 )
 
-// Разбор JQL, правка полей REST и текст отказа пакетной правки подставляет пакет jql (init): реестр полей живёт выше хранилища.
+// Подставляет пакет jql (init): реестр полей живёт выше хранилища.
 var (
 	CompileJQL = func(context.Context, Querier, Dialect, string, time.Time) (*JQLQuery, error) {
 		panic(hookUnset("CompileJQL", "jql.go"))
@@ -37,8 +34,7 @@ var (
 	RewriteJQLStatuses = func(context.Context, Querier, Dialect, string, time.Time, bool) (string, error) {
 		panic(hookUnset("RewriteJQLStatuses", "status_rewrite.go"))
 	}
-	// NarrowJQLStatuses — сохранённый запрос глазами читающего: sight по номеру статуса даёт номер видимого статуса с
-	// тем же ключом (0 — такого нет) и существует ли сам номер. Ошибка — запрос держится за невидимое.
+	// sight по номеру статуса даёт номер видимого статуса с тем же ключом (0 — нет) и существует ли сам номер. Ошибка — запрос держится за невидимое.
 	NarrowJQLStatuses = func(_ context.Context, _ Querier, _ Dialect, _ string, _ time.Time, sight func(int64) (int64, bool)) (string, JQLFacts, error) {
 		panic(hookUnset("NarrowJQLStatuses", "status_rewrite.go"))
 	}
@@ -57,7 +53,6 @@ func init() {
 
 func taskNotFound(id int64) error { return i18n.NotFound("err.nf.issue_id", id) }
 
-// Модели задачи живут в internal/issue; здесь — их прежние имена.
 type (
 	Task       = issue.Task
 	Rollup     = issue.Rollup
@@ -66,24 +61,17 @@ type (
 	Ref        = issue.Ref
 )
 
-// TaskDetail — карточка задачи, собранная сервисом; наружу уходит service.TaskDetailDTO.
 type TaskDetail struct {
 	Task
-	Relations Relations
-	Log       []Entry
-	// Allowed — куда можно перевести задачу из текущего статуса.
-	Allowed []workflow.WStatus
-	// Worklog — журнал работ, свежие сверху.
-	Worklog []*Worklog
-	// Attachments — вложения.
+	Relations   Relations
+	Log         []Entry
+	Allowed     []workflow.WStatus
+	Worklog     []*Worklog
 	Attachments []*Attachment
-	// Watchers — кто следит.
-	Watchers []Watcher
-	// Sprints — все спринты задачи по порядку: закрытые, затем нынешний.
-	Sprints []issue.TaskSprint
+	Watchers    []Watcher
+	Sprints     []issue.TaskSprint
 }
 
-// Filter и Summary — модели чтения задач из internal/issue.
 type (
 	Filter  = issue.TaskFilter
 	Summary = issue.Summary
@@ -94,30 +82,23 @@ var Summarize = issue.Summarize
 type StatusPoints = issue.StatusPoints
 
 type Store struct {
-	DB *sql.DB
-	// Dialect — диалект: расхождения SQLite и Postgres (dialect.go).
+	DB      *sql.DB
 	Dialect Dialect
-	// f — Features: возможности, у которых SQL и аргументы разные (dialect.go). Тот же объект, что и d.
+	// Тот же объект, что и d.
 	f Features
-	// mu сериализует запись: проверка цикла и вставка связи должны видеть одно
-	// и то же состояние, а соединение у нас всё равно одно.
+	// Проверка цикла и вставка связи должны видеть одно и то же состояние.
 	mu           sync.Mutex
 	Now          func() time.Time
 	archiveAfter time.Duration
-	// Snapshot — резервная копия перед миграцией карточек и удалением
-	// проекта (backup.go). nil — без копии (тесты).
-	Snapshot func(context.Context) error
-	// schemaBackupDir — каталог снимка перед миграцией схемы.
+	// nil — без копии (тесты).
+	Snapshot        func(context.Context) error
 	schemaBackupDir string
-	// Files — содержимое вложений (attachments.go); nil — вложения выключены.
-	Files *Files
+	Files           *Files
 }
 
-// OpenStore открывает базу и доводит схему до текущей. schemaBackupDir — куда класть снимок
-// перед миграцией (пусто — без снимка).
+// Пустой schemaBackupDir — без снимка.
 func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...string) (*Store, error) {
-	// secure_delete: стёртое (история комментария, удалённые записи) затирается
-	// нулями в файле базы, а не лежит в свободных страницах до перезаписи.
+	// secure_delete: стёртое затирается нулями в файле базы, а не лежит в свободных страницах.
 	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=secure_delete(1)"
 	if path != ":memory:" {
 		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
@@ -126,8 +107,7 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 	if err != nil {
 		return nil, err
 	}
-	// Одно соединение: SQLite всё равно пишет по одному, а :memory: в тестах
-	// иначе была бы своей базой на каждое соединение.
+	// :memory: иначе была бы своей базой на каждое соединение.
 	db.SetMaxOpenConns(1)
 	s := &Store{DB: db, Dialect: sqliteDialect{}, f: sqliteDialect{}, Now: time.Now, archiveAfter: archiveAfter}
 	if len(schemaBackupDir) > 0 && path != ":memory:" {
@@ -146,7 +126,6 @@ func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...strin
 
 func (s *Store) Close() error { return s.DB.Close() }
 
-// Ping — база отвечает.
 func (s *Store) Ping(ctx context.Context) error { return s.DB.PingContext(ctx) }
 
 func (s *Store) Stamp() string { return s.Now().UTC().Format(TimeLayout) }
@@ -157,7 +136,6 @@ func PriorityLabel(p int) string { return issue.PriorityLabel(p) }
 
 func NormAssignee(a string) string { return issue.NormAssignee(a) }
 
-// Owner — имя подписи владельца из справочника пользователей.
 func Owner() string { return issue.Owner() }
 
 func searchText(title, desc, refs, project string) string {
@@ -168,25 +146,18 @@ func authorOr(a string) string {
 	return issue.AuthorOr(a)
 }
 
-// Маркер «Blocked» — одно определение: связь вида linkBlocks, чей блокер (src) ещё
-// не в закрытой категории.
+// Связь linkBlocks, чей блокер (src) ещё не в закрытой категории.
 const (
-	// linkBlocks — вид связи «src блокирует dst» в task_links (CHECK в схеме).
-	linkBlocks = "blocks"
-	// closedCategoriesSQL — закрытые категории для SQL; то же, что isClosed в Go.
+	linkBlocks          = "blocks"
 	closedCategoriesSQL = `'done', 'cancelled'`
-	// LegacyBlockedKey — ключ удалённого статуса Blocked: `status = blocked` в старых запросах и
-	// фильтрах читается как «есть открытые блокеры». Статус с таким ключом, заведённый владельцем
-	// позже, имеет приоритет.
+	// `status = blocked` в старых запросах и фильтрах читается как «есть открытые блокеры». Статус с таким ключом, заведённый владельцем позже, имеет приоритет.
 	LegacyBlockedKey = "blocked"
 )
 
 const OpenBlockerSQL = `EXISTS (SELECT 1 FROM task_links l JOIN task_state bs ON bs.task_id = l.src
 	WHERE l.kind = '` + linkBlocks + `' AND l.dst = t.id AND bs.category NOT IN (` + closedCategoriesSQL + `))`
 
-// scoreOf — score задачи: value / estimate, округлённый до сотых. scoreOrderSQL —
-// тот же порядок в SQL для sort=score (без значения или оценки — в конец). Они
-// обязаны совпадать: правя формулу, правьте обе (стережёт TestScoreOrderMatchesScoreOf).
+// Обязан совпадать с scoreOrderSQL: правя формулу, правьте обе.
 func scoreOf(value, points int) float64 {
 	sc := float64(value) / float64(points)
 	return float64(int(sc*100+0.5)) / 100
@@ -194,8 +165,7 @@ func scoreOf(value, points int) float64 {
 
 const scoreOrderSQL = `(t.value IS NULL OR t.points IS NULL), CAST(t.value AS REAL) / t.points DESC`
 
-// TextMatch — условие «col содержит v»; и col, и v приходят в нижнем регистре. LIKE … ESCAPE —
-// единственный оператор, который ходит в триграммный GIN Postgres (strpos индекс не использует).
+// col и v приходят в нижнем регистре. LIKE … ESCAPE — единственный оператор, который ходит в триграммный GIN Postgres (strpos индекс не использует).
 func TextMatch(col, v string) (string, []any) {
 	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
 }
@@ -205,7 +175,6 @@ func likeEscape(s string) string {
 	return r.Replace(s)
 }
 
-// Patch — частичное изменение задачи; правила его применения — в internal/issue.
 type Patch = issue.Patch
 
 func optID(p *int64) string { return issue.OptID(p) }
@@ -216,7 +185,6 @@ func textChange(field Fld, old string, reason Paren) i18n.M {
 	return issue.TextChange(field, old, reason)
 }
 
-// Пакетная правка — её решения и ошибки живут в internal/issue; здесь только имена для адаптеров.
 type (
 	BulkFailure  = issue.BulkFailure
 	BulkError    = issue.BulkError
@@ -228,14 +196,11 @@ type (
 
 const BulkMax = issue.BulkMax
 
-// BulkResult — итог пакета: задачи после правки и спринты, чей состав
-// изменился, — SP до и после, ёмкость, velocity.
 type BulkResult struct {
-	Tasks   []*Task       `json:"tasks"`
-	Count   int           `json:"count"`
-	DryRun  bool          `json:"dry_run,omitempty"`
-	Sprints []SprintDelta `json:"sprints,omitempty"`
-	// Warnings — принятые (ack_warnings) предупреждения режима warn по задачам.
+	Tasks    []*Task        `json:"tasks"`
+	Count    int            `json:"count"`
+	DryRun   bool           `json:"dry_run,omitempty"`
+	Sprints  []SprintDelta  `json:"sprints,omitempty"`
 	Warnings []TaskWarnings `json:"warnings,omitempty"`
 }
 

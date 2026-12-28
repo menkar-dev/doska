@@ -207,7 +207,6 @@ func TestNextSprintName(t *testing.T) {
 	if got := NextSprintName(context.Background(), fakeNames{count: 2}); got != "Sprint 3" {
 		t.Errorf("%q", got)
 	}
-	// После удаления запланированного счёт совпал бы с занятым именем.
 	if got := NextSprintName(context.Background(), fakeNames{count: 2, taken: map[string]bool{"Sprint 3": true, "Sprint 4": true}}); got != "Sprint 5" {
 		t.Errorf("%q", got)
 	}
@@ -222,7 +221,7 @@ func TestSprintDetachedEvent(t *testing.T) {
 	}
 }
 
-// Сценарии без базы: решения идут по порту в памяти, записи копятся списком вызовов.
+// Решения идут по порту в памяти.
 
 type fakeSprintTx struct {
 	SprintTx
@@ -309,14 +308,13 @@ func (f *fakeSprintTx) Remove(ctx context.Context, id int64) error {
 func (f *fakeSprintTx) ResolveSprint(context.Context, string) (*int64, bool, error) {
 	return nil, false, nil
 }
-func (f *fakeSprintTx) Tasks() Tx                                        { return nil }
+func (f *fakeSprintTx) Tasks() Tx { return nil }
 func (f *fakeSprintTx) SetNextSprint(_ context.Context, id int64, on, _ bool) error {
 	f.call("next %d %v", id, on)
 	return nil
 }
-func (f *fakeSprintTx) NextMarked(context.Context, bool) ([]Ref, error)  { return nil, nil }
+func (f *fakeSprintTx) NextMarked(context.Context, bool) ([]Ref, error) { return nil, nil }
 
-// fakeSprintUnit — единица работы над теми же записями: репозиторий спринтов отдаёт тот же fakeSprintTx.
 type fakeSprintUnit struct{ *fakeSprintTx }
 
 func (u fakeSprintUnit) SprintTx() SprintTx { return u.fakeSprintTx }

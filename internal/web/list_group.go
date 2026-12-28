@@ -1,8 +1,5 @@
 package web
 
-// Группировка списков задач (бэклог, задачи спринтов, результаты фильтра): по эпику,
-// исполнителю или статусу. Выбор — параметр адреса group=, как lanes у доски.
-
 import (
 	"context"
 	"log"
@@ -15,21 +12,20 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// listGroup — одна группа списка.
 type listGroup struct {
-	Kind   string // epic | assignee | status | none (последняя группа «без эпика» / «не назначены»)
-	Key    string // стабильный ключ для свёрнутого состояния
+	Kind   string // последняя группа — «без эпика» / «не назначены»
+	Key    string // стабильный ключ свёрнутого состояния
 	Epic   *store.Task
-	Name   string // исполнитель или имя статуса
+	Name   string
 	Color  string
 	Tasks  []*store.Task
 	Points int
-	// Прогресс эпика целиком: все его подзадачи, а не только попавшие в список.
+	// все подзадачи, а не только попавшие в список
 	EpicDone, EpicTotal int
 	epicDoneN, epicN    int
 }
 
-// Pct — прогресс эпика: по очкам, а без оценок — по числу задач.
+// по очкам, а без оценок — по числу задач
 func (g *listGroup) Pct() int {
 	if g.EpicTotal > 0 {
 		return g.EpicDone * 100 / g.EpicTotal
@@ -40,7 +36,6 @@ func (g *listGroup) Pct() int {
 	return 0
 }
 
-// listGroupMode — режим из адреса; незнакомое значение — без группировки.
 func listGroupMode(v string) string {
 	switch v {
 	case "epic", "assignee", "status":
@@ -49,7 +44,7 @@ func listGroupMode(v string) string {
 	return "none"
 }
 
-// groupURL — адрес страницы с другим режимом; остальные параметры сохраняются.
+// остальные параметры сохраняются
 func groupURL(path string, q url.Values, mode string) string {
 	n := url.Values{}
 	for k, v := range q {
@@ -74,8 +69,7 @@ func groupSummary(gs []*listGroup) (tasks, points int) {
 	return
 }
 
-// groupTasks раскладывает задачи по группам; mode none отдаёт nil. Порядок задач
-// внутри группы — как в списке. Группа «без эпика» / «не назначены» всегда последняя.
+// none отдаёт nil; порядок внутри группы — как в списке
 func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, mode string) []*listGroup {
 	if mode == "none" || len(tasks) == 0 {
 		return nil
@@ -167,8 +161,7 @@ func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, mode string) 
 	return order
 }
 
-// epicsOf — эпики-родители задач одним запросом; родитель не эпик (история под
-// историей) группу не заводит.
+// родитель не эпик группу не заводит
 func (a *app) epicsOf(ctx context.Context, tasks []*store.Task) map[int64]*store.Task {
 	seen := map[int64]bool{}
 	var ids []int64

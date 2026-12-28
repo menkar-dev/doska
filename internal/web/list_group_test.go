@@ -19,7 +19,7 @@ func groupKeys(page string) []string {
 	return out
 }
 
-// Порядок групп, «без эпика» последней, прогресс эпика по всем его задачам, а не по видимым.
+// прогресс по всем задачам эпика, а не по видимым
 func TestListGroupsEpicOrderAndProgress(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -49,7 +49,6 @@ func TestListGroupsEpicOrderAndProgress(t *testing.T) {
 	}
 	i := strings.Index(page, `data-group="e`+store.Itoa(e1.ID)+`"`)
 	head := page[i : i+strings.Index(page[i:], "</section>")]
-	// закрытые 3 SP из 8 по эпику целиком: 37%, хотя в списке виден только один открытый
 	if !strings.Contains(head, "37%") {
 		t.Fatalf("прогресс эпика должен считаться по всем его задачам (37%%):\n%s", head)
 	}

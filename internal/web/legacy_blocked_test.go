@@ -10,11 +10,9 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// ключ удалённого статуса Blocked записан один раз — константой
-// legacyBlockedKey; в прочих несистемных .go его нет ни в сравнениях, ни в SQL.
+// константой legacyBlockedKey; в прочих несистемных .go его нет ни в сравнениях, ни в SQL
 func TestLegacyBlockedKeyDefinedOnce(t *testing.T) {
 	files := goSources()
-	// сравнение со статусом по литералу: EqualFold(..., "blocked") и status = 'blocked'
 	re := regexp.MustCompile(`EqualFold\([^)]*"blocked"\)|status\s*=\s*'blocked'`)
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") || filepath.Base(f) == "schema.go" || filepath.Base(f) == "seed.go" {

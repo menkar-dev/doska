@@ -11,9 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Плюс: Apply применяет показанное, а не заново прочитанное, и окно — настоящий диалог
-// (aria-modal, ловушка фокуса, Esc, возврат фокуса).
-
 func init() {
 	keyDefs["Ctrl+Alt+J"] = struct {
 		key, code, text string
@@ -35,7 +32,6 @@ func init() {
 
 const cmdBox = `.yt-cmd`
 
-// cmdSeed — проект на строгом процессе: из Backlog в In Progress нельзя, из To Do можно.
 func (u *U) cmdSeed() (ready, backlog *service.TaskDTO) {
 	wf := u.ytWorkflow()
 	u.projectWithWorkflow("cm", "Command", wf)
@@ -74,7 +70,6 @@ func TestBrowserCommandPreviewRefusal(t *testing.T) {
 		u.cmdPick(ready.ID, backlog.ID)
 		u.key("Ctrl+Alt+J")
 		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)
-		// Диалог: роль, aria-modal, имя, фокус в поле команды.
 		if got := u.jsStr(`(() => { const b = document.querySelector("` + cmdBox + `"); return [b.getAttribute("role"), b.getAttribute("aria-modal"), !!document.getElementById(b.getAttribute("aria-labelledby"))].join(",") })()`); got != "dialog,true,true" {
 			u.Errorf("роль окна: %s", got)
 		}
@@ -96,13 +91,12 @@ func TestBrowserCommandPreviewRefusal(t *testing.T) {
 		if !u.jsBool(`document.querySelector("` + cmdBox + ` footer .primary").disabled`) {
 			u.Errorf("Apply активна при отказе")
 		}
-		// Ctrl+Enter при отказе не применяет; пробный прогон ничего не записал.
 		u.key("Ctrl+Enter")
 		time.Sleep(300 * time.Millisecond)
 		if got := u.get(ready.ID); got.Status != "ready" {
 			u.Errorf("пробный прогон записал: %s", got.Status)
 		}
-		// Поправили команду: из Backlog разрешён только To Do — отказ уходит, и это видно сразу.
+		// из Backlog разрешён только To Do
 		u.cmdType("sprint current state to do")
 		u.wait("проходит", `document.getElementById("cmd-root").dataset.state === "ok"`)
 		if u.jsBool(`document.querySelector("` + cmdBox + ` footer .primary").disabled`) {
@@ -111,7 +105,6 @@ func TestBrowserCommandPreviewRefusal(t *testing.T) {
 		if got := u.get(backlog.ID); got.Status != "todo" || got.SprintName != "" {
 			u.Errorf("пробный прогон записал: %s / %q", got.Status, got.SprintName)
 		}
-		// Ошибка разбора: позиция и выделенное слово.
 		u.cmdType("sprint current stat in progress")
 		u.wait("ошибка разбора", `document.getElementById("cmd-root").dataset.state === "error"`)
 		if txt := u.text(cmdBox + " .prev .note"); !strings.Contains(txt, "Position") {
@@ -134,23 +127,19 @@ func TestBrowserCommandApplyBulk(t *testing.T) {
 		u.open("/search?jql=project+%3D+cm+ORDER+BY+title")
 		u.wait("список", `document.querySelectorAll("table.yt-tbl tbody tr.yt-row").length === 3`)
 		u.cmdPick(ready.ID, backlog.ID)
-		// Кнопка панели выбора открывает то же окно.
 		u.click(`.yt-selbar [data-command-open]`)
 		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)
 		u.cmdType("sprint current state in progress tag fresh")
-		// Метки «fresh» нет: без явного выбора это отказ с подсказкой, а не молчаливое создание.
 		u.wait("метки нет", `document.getElementById("cmd-root").dataset.state === "error"`)
 		if txt := u.text(cmdBox + " .prev .note"); !strings.Contains(txt, "fresh") || !strings.Contains(txt, "create label") {
 			u.Errorf("объяснение про метку: %q", txt)
 		}
-		// Явный выбор пункта «+ create label» — и прогон проходит.
 		u.wait("пункт создания", `[...document.querySelectorAll("`+cmdBox+` [role=option]")].some((o) => o.textContent.includes("create label"))`)
 		u.js(`[...document.querySelectorAll("`+cmdBox+` [role=option]")].find((o) => o.textContent.includes("create label")).click()`, nil)
 		u.wait("прогон с меткой", `document.getElementById("cmd-root").dataset.state === "ok"`)
 		if got := u.jsStr(`document.querySelector("` + cmdBox + ` footer .primary").textContent`); got != "Apply to 2" {
 			u.Errorf("подпись Apply: %q", got)
 		}
-		// Изменения по задачам видны: статус «было → стало» и новая метка.
 		if txt := u.text(cmdBox + " .prev ul"); !strings.Contains(txt, "In Progress") || !strings.Contains(txt, "+#fresh") {
 			u.Errorf("изменения в предпросмотре: %q", txt)
 		}
@@ -181,7 +170,6 @@ func TestBrowserCommandApplyBulk(t *testing.T) {
 		if got := u.get(other.ID); got.Status != "todo" || got.SprintName != "" {
 			u.Errorf("не выбранная задача тронута: %s / %q", got.Status, got.SprintName)
 		}
-		// Выбор снят, страница перечитана.
 		if n := u.jsInt(`document.querySelectorAll("#main input.pick:checked").length`); n != 0 {
 			u.Errorf("выбор остался: %d", n)
 		}
@@ -196,7 +184,6 @@ func TestBrowserCommandSprintNext(t *testing.T) {
 		u.sprint("", "Sprint Nxt", nil)
 		u.login()
 		u.viewport(1440, 900)
-		// Нет выбора — цель открытая задача.
 		u.open("/browse/" + backlog.Handle())
 		u.key("Ctrl+Alt+J")
 		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)
@@ -213,7 +200,6 @@ func TestBrowserCommandSprintNext(t *testing.T) {
 		if got := u.get(backlog.ID); got.SprintName != "Sprint Nxt" {
 			u.Errorf("sprint next: %q", got.SprintName)
 		}
-		// Ctrl+Alt+K — то же окно с последней командой и сразу с прогоном.
 		u.key("Ctrl+Alt+K")
 		u.wait("окно с последней", `!!document.querySelector("`+cmdBox+` input") && document.querySelector("`+cmdBox+` input").value === "sprint next"`)
 		u.wait("прогон последней", `document.getElementById("cmd-root").dataset.state === "ok"`)
@@ -222,7 +208,6 @@ func TestBrowserCommandSprintNext(t *testing.T) {
 	})
 }
 
-// Apply применяет показанное: пока строка ушла вперёд предпросмотра, он гаснет и ничего не пишется.
 func TestBrowserCommandApplyIsWhatPreviewShowed(t *testing.T) {
 	uiTest(t, func(u *U) {
 		ready, _ := u.cmdSeed()
@@ -231,7 +216,7 @@ func TestBrowserCommandApplyIsWhatPreviewShowed(t *testing.T) {
 		u.open("/search?jql=project+%3D+cm")
 		u.wait("список", `document.querySelectorAll("table.yt-tbl tbody tr.yt-row").length === 2`)
 		u.cmdPick(ready.ID)
-		// Журнал запросов команды; пробные прогоны замедлены, чтобы поймать окно между вводом и ответом.
+		// замедленные пробные прогоны открывают окно между вводом и ответом
 		u.js(`(() => { window.__cmd = []; window.__slow = 0; const f = window.fetch; window.fetch = async (url, o) => {
   if (String(url) === "/api/v1/command") { const b = JSON.parse(o.body); window.__cmd.push(b); if (b.dry_run && window.__slow) await new Promise((r) => setTimeout(r, window.__slow)); }
   return f(url, o); }; })()`, nil)
@@ -243,13 +228,12 @@ func TestBrowserCommandApplyIsWhatPreviewShowed(t *testing.T) {
 		if u.jsBool(primary + `.disabled`) {
 			u.Fatalf("Apply неактивна при чистом предпросмотре")
 		}
-		// Строку тронули: Apply гаснет сразу, не дожидаясь прогона.
 		u.key("Backspace")
 		if !u.jsBool(primary + `.disabled`) {
 			u.Errorf("Apply осталась активной, хотя строка изменилась")
 		}
 		u.key("Ctrl+Enter")
-		// Строку вернули, но прогон ещё в пути: применять нельзя.
+		// прогон ещё в пути: применять нельзя
 		u.js(`window.__slow = 700`, nil)
 		u.cmdType("priority P0")
 		u.key("Ctrl+Enter")
@@ -258,7 +242,6 @@ func TestBrowserCommandApplyIsWhatPreviewShowed(t *testing.T) {
 		if got := u.get(ready.ID); got.Priority != 2 {
 			u.Errorf("записано до Apply: приоритет %d", got.Priority)
 		}
-		// Apply шлёт ровно показанную команду.
 		u.click(cmdBox + ` footer .primary`)
 		u.wait("применено", `window.__cmd.some((b) => !b.dry_run)`)
 		if got := u.jsStr(`JSON.stringify(window.__cmd.filter((b) => !b.dry_run).map((b) => [b.command, b.ids.length, b.create_labels]))`); got != `[["priority P0",1,false]]` {
@@ -271,7 +254,6 @@ func TestBrowserCommandApplyIsWhatPreviewShowed(t *testing.T) {
 	})
 }
 
-// Окно — настоящий диалог: фокус заперт, Esc закрывает (первым — список подсказок), фокус возвращается.
 func TestBrowserCommandDialogFocus(t *testing.T) {
 	uiTest(t, func(u *U) {
 		ready, _ := u.cmdSeed()
@@ -291,11 +273,10 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 		if !u.jsBool(inside) {
 			u.Errorf("после Shift+Tab фокус вне окна")
 		}
-		// Страница под окном недоступна.
 		if !u.jsBool(`document.getElementById("main").hasAttribute("inert")`) {
 			u.Errorf("страница под окном не inert")
 		}
-		// Первый Esc закрывает список подсказок, окно остаётся; второй — окно.
+		// первый Esc закрывает подсказки, второй — окно
 		u.cmdType("sta")
 		u.wait("подсказка", `!!document.querySelector("`+cmdBox+` [role=option]") && !document.querySelector("`+cmdBox+` .cmd-pop").hidden`)
 		if u.jsStr(`document.querySelector("`+cmdBox+` input").getAttribute("aria-expanded")`) != "true" {
@@ -313,7 +294,6 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 		if u.jsBool(`document.getElementById("main").hasAttribute("inert")`) {
 			u.Errorf("inert остался после закрытия")
 		}
-		// Нет цели — сообщение, окно не открывается.
 		u.open("/search?jql=project+%3D+cm")
 		u.key("Ctrl+Alt+J")
 		u.waitToast("Select issues", true)
@@ -323,8 +303,7 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 	})
 }
 
-// Ревью: у задачи с родителем предпросмотр не рисует «Parent → none» (dry-run отдаёт задачи без decorate),
-// показывает только названное в команде; Ctrl+Alt+K работает и внутри окна.
+// dry-run отдаёт задачи без decorate
 func TestBrowserCommandPreviewShowsOnlyNamedFields(t *testing.T) {
 	uiTest(t, func(u *U) {
 		ready, _ := u.cmdSeed()
@@ -347,7 +326,6 @@ func TestBrowserCommandPreviewShowsOnlyNamedFields(t *testing.T) {
 	})
 }
 
-// Ревью B2: щелчок по пустому месту окна не отдаёт клавиши странице под ним; Esc закрывает.
 func TestBrowserCommandKeysDoNotReachPage(t *testing.T) {
 	uiTest(t, func(u *U) {
 		ready, _ := u.cmdSeed()

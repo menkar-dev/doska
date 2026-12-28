@@ -28,7 +28,6 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 	if !strings.Contains(page, `class="badge"`) || strings.Contains(page, "<img src=x") || !strings.Contains(page, "&lt;img src=x") || strings.Contains(page, "<b>t</b>") {
 		t.Fatal("входящие: значок или экранирование")
 	}
-	// Подписка и отписка.
 	var ws struct{ Watchers []service.WatcherDTO }
 	json.Unmarshal(call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/watch", task.ID), map[string]any{"author": store.Owner(), "watch": true}, 200), &ws)
 	if len(ws.Watchers) != 2 || ws.Watchers[0].Who != store.Owner() || ws.Watchers[1].Who != "claude-a" { // создатель следит сам
@@ -50,7 +49,6 @@ func TestNotificationsByBearer(t *testing.T) {
 	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Author = store.Owner() })
 	st.Comment(context.Background(), id, "claude-a", "@владелец")
 	tok := bearer(testToken)
-	// Агент не отмечает за владельца и не подписывает владельца.
 	if resp, _ := do(t, "POST", srv.URL+"/api/notifications/read", `{"author":"владелец","all":true}`, tok, header("Content-Type", "application/json")); resp.StatusCode != 403 {
 		t.Fatalf("прочитано за владельца по токену: %d", resp.StatusCode)
 	}

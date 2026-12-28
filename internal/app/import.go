@@ -13,8 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// runImport — перенос SQLite → Postgres или сверка; возвращает код выхода: 0 — сошлось,
-// 2 — сверка разошлась, 1 — отказ или сбой.
+// код выхода: 0 — сошлось, 2 — сверка разошлась, 1 — отказ или сбой
 func runImport(importPath, verifyPath string, dry, replace bool) int {
 	url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
 	if url == "" {
@@ -59,8 +58,7 @@ func runImport(importPath, verifyPath string, dry, replace bool) int {
 	return 0
 }
 
-// movedMarker — метка рядом с файлом SQLite: его данные перенесены в Postgres. Сам файл перенос не
-// меняет, поэтому метка лежит отдельно.
+// Сам файл перенос не меняет, поэтому метка отдельно.
 func movedMarker(dbPath string) string { return dbPath + ".moved-to-postgres" }
 
 func movedToPostgres(dbPath string) (at string, moved bool) {

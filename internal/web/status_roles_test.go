@@ -15,7 +15,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// ключ «ревью» читает только помощник ролей — остальной код не сравнивает ключи статусов.
 func TestReviewKeyOnlyInRoleHelper(t *testing.T) {
 	cmp := regexp.MustCompile(`[!=]=\s*"review"|"review"\s*[!=]=|case\s+"review"|[!=]=\s*(?:workflow\.)?RoleReview|(?:workflow\.)?RoleReview\s*[!=]=`)
 	files := goSources()
@@ -48,8 +47,6 @@ func TestReviewKeyOnlyInRoleHelper(t *testing.T) {
 	}
 }
 
-// Ключ в двух процессах — active в первом, waiting + waits_owner во втором. Задача второго — в
-// «device», и число совпадает с выдачей своей ссылки.
 func TestStatusSharedKeyAcrossWorkflows(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -87,7 +84,6 @@ func TestStatusSharedKeyAcrossWorkflows(t *testing.T) {
 	}
 }
 
-// инструкция MCP берёт ключи из процесса по умолчанию.
 func TestMCPInstructionsFromRoles(t *testing.T) {
 	std := workflow.RoleWF(
 		workflow.WStatus{Key: "in_progress", Category: "active"},
@@ -120,7 +116,6 @@ func TestMCPInstructionsFromRoles(t *testing.T) {
 			t.Errorf("в инструкции остался литерал %q", k)
 		}
 	}
-	// Нет ролей — оговорки опущены, а не оставлены литералом.
 	got = mcp.McpInstructions("Min", workflow.RoleWF(workflow.WStatus{Key: "wip", Category: "active"}).Roles())
 	if strings.Contains(got, "waiting_") || strings.ContainsAny(got, "{}") || strings.Contains(got, "waiting (") {
 		t.Errorf("процесс без ждущих статусов: %q", got)
@@ -130,7 +125,6 @@ func TestMCPInstructionsFromRoles(t *testing.T) {
 	}
 }
 
-// настоящий процесс по умолчанию отдаёт ключи «Стандартного».
 func TestMCPInstructionsDefaultWorkflow(t *testing.T) {
 	s := store.NewTestStore(t)
 	got := mcp.McpInstructions(mcp.DefaultRoles(service.New(s)))
@@ -147,7 +141,6 @@ func TestMCPInstructionsDefaultWorkflow(t *testing.T) {
 	}
 }
 
-// подписи счётчиков — ключи каталога, не английские литералы.
 func TestCounterLabelsAreCatalogKeys(t *testing.T) {
 	var keys []string
 	for _, k := range service.DashCountKeys {
@@ -168,7 +161,6 @@ func TestCounterLabelsAreCatalogKeys(t *testing.T) {
 	}
 }
 
-// codeUses — сколько строк кода (не комментариев) называют идентификатор.
 func codeUses(src, id string) int {
 	n := 0
 	for _, l := range strings.Split(src, "\n") {

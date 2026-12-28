@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// Сервис работает под ролью taskboard_app (только DML) при уже накатанной схеме: OpenPG DDL не
-// выполняет; отстающая схема — понятный отказ, а не молчаливый DDL.
 func TestPGRunsUnderAppRole(t *testing.T) {
 	raw := PgAdminURL(t)
 	tpl, admin, err := PgTemplate(raw)
@@ -45,10 +43,9 @@ func TestPGRunsUnderAppRole(t *testing.T) {
 		t.Fatalf("запись под ролью приложения: %v", err)
 	}
 	id := Mk(t, s, "под ролью приложения")
-	if _, err := s.Comment(ctx, id, "claude-a", "комментарий"); err != nil { // триггеры plpgsql
+	if _, err := s.Comment(ctx, id, "claude-a", "комментарий"); err != nil {
 		t.Fatal(err)
 	}
-	// DDL роли недоступен.
 	if _, err := s.DB.Exec(`CREATE TABLE evil (id int)`); err == nil {
 		t.Fatal("роль приложения выполнила DDL")
 	}
@@ -56,7 +53,6 @@ func TestPGRunsUnderAppRole(t *testing.T) {
 		t.Fatal("роль приложения выполнила DROP")
 	}
 
-	// Схема отстаёт: отказ с подсказкой, ничего не создано.
 	empty := PgRandName("tb_e_")
 	if _, err := admin.Exec(`CREATE DATABASE ` + empty); err != nil {
 		t.Fatal(err)

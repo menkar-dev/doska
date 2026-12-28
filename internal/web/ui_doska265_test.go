@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// Настройки и их диалоги не шире экрана телефона; логин и ключ роли не рвутся посреди слова.
 func TestBrowserSettingsPhoneDOSKA265(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -19,7 +18,7 @@ func TestBrowserSettingsPhoneDOSKA265(t *testing.T) {
 		u.send("POST", "/api/v1/groups", fmt.Sprintf(`{"key":"quality","name":"Quality","members":[%d]}`, lena.ID))
 		u.role("alpha", lena.ID, "administrator")
 		dir := shotDir()
-		// Чем страница или диалог шире положенного; пусто — всё помещается.
+		// пусто — всё помещается
 		wide := `(() => {
 			const w = window.innerWidth, out = [];
 			if (document.documentElement.scrollWidth > screen.width || w > screen.width) out.push("страница " + document.documentElement.scrollWidth);

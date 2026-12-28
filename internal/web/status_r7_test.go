@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// statusWF — процесс с очередью, ревью, двумя «ждёт» и двумя активными.
 func statusWF(t *testing.T, s *store.Store, project string) {
 	t.Helper()
 	ctx := context.Background()

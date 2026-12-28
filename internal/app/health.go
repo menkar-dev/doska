@@ -16,15 +16,14 @@ import (
 
 const healthSecretEnv = "TASKBOARD_HEALTH_SECRET"
 
-// healthSecretPath — куда сервис без заданного секрета кладёт сгенерированный: рядом с базой, где
-// процесс заведомо может писать, а читает его только он сам (doska -health).
+// Рядом с базой, где процесс заведомо может писать; читает только он сам (doska -health).
 func healthSecretPath(dbPath string) string {
 	return filepath.Join(filepath.Dir(dbPath), "health.secret")
 }
 
 func newHealthSecret() string { return rand.Text() }
 
-// writeSecret пишет файл заново: права прежнего не переживают перезапись.
+// права прежнего файла не переживают перезапись
 func writeSecret(path, secret string) error {
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return err
@@ -37,7 +36,6 @@ func writeSecret(path, secret string) error {
 	return errors.Join(err, f.Close())
 }
 
-// runHealth — doska -health: секрет из окружения или из файла работающего сервиса.
 func runHealth() int {
 	secret := os.Getenv(healthSecretEnv)
 	if secret == "" {

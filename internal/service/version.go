@@ -9,19 +9,17 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// TaskLister — чтение списка задач: версии берут у домена задач свой состав, пока он не перенесён.
 type TaskLister interface {
 	List(ctx context.Context, f store.Filter) ([]*store.Task, error)
 }
 
-// VersionService — сценарии версий (релизов) над портами.
 type VersionService struct {
-	repo     issue.VersionRepo   // чтения вне транзакции
-	units    issue.AdminRepo     // граница транзакции записей
-	projects issue.ProjectReader // есть ли проект
-	tasks    TaskLister          // состав версии
+	repo     issue.VersionRepo
+	units    issue.AdminRepo
+	projects issue.ProjectReader
+	tasks    TaskLister
 	acl      Access
-	today    func() string // «сегодня» хранилища: от него зависит просрочка
+	today    func() string // от него зависит просрочка
 }
 
 func NewVersionService(repo issue.VersionRepo, units issue.AdminRepo, projects issue.ProjectReader, tasks TaskLister, acl Access, today func() string) *VersionService {
@@ -34,7 +32,7 @@ func (s *VersionService) canSee(ctx context.Context) func(string) bool {
 	return func(p string) bool { return s.acl.CanSee(ctx, p) }
 }
 
-// mark ставит просрочку на сегодня: репозиторий её не знает.
+// репозиторий просрочку не знает
 func (s *VersionService) mark(vs ...*issue.Version) {
 	today := s.today()
 	for _, v := range vs {
@@ -51,7 +49,7 @@ func (s *VersionService) version(ctx context.Context, id int64) (*issue.Version,
 	return v, nil
 }
 
-// Get — версия с прогрессом; чужой проект — как будто её нет.
+// чужой проект — как будто версии нет
 func (s *VersionService) Get(ctx context.Context, id int64) (*VersionDTO, error) {
 	v, err := s.version(ctx, id)
 	if err != nil {
@@ -60,7 +58,7 @@ func (s *VersionService) Get(ctx context.Context, id int64) (*VersionDTO, error)
 	return versionDTO(v), nil
 }
 
-// List — версии проекта в порядке выпуска; released — и выпущенные.
+// released — и выпущенные
 func (s *VersionService) List(ctx context.Context, project string, released bool) ([]*VersionDTO, error) {
 	vs, err := issue.ProjectVersions(ctx, s.projects, s.repo, s.canSee(ctx), project, released)
 	if err != nil {
@@ -70,12 +68,11 @@ func (s *VersionService) List(ctx context.Context, project string, released bool
 	return versionDTOs(vs), nil
 }
 
-// Tasks — задачи версии по рангу, вместе с закрытыми.
 func (s *VersionService) Tasks(ctx context.Context, id int64) ([]*store.Task, error) {
 	return s.tasks.List(ctx, store.Filter{FixVersion: strconv.FormatInt(id, 10), IncludeArchived: true, ArchivedProject: true, Sort: "rank"})
 }
 
-// ReleaseTargets — куда можно унести хвост версии: сначала ближайшая невыпущенная, потом остальные.
+// сначала ближайшая невыпущенная
 func (s *VersionService) ReleaseTargets(ctx context.Context, id int64) ([]*VersionDTO, error) {
 	v, err := s.version(ctx, id)
 	if err != nil {
@@ -89,7 +86,6 @@ func (s *VersionService) ReleaseTargets(ctx context.Context, id int64) ([]*Versi
 	return versionDTOs(issue.ReleaseTargets(open, v)), nil
 }
 
-// ID — номер версии по номеру или по имени в проекте: для инструментов MCP.
 func (s *VersionService) ID(ctx context.Context, project, ref string) (int64, error) {
 	return issue.VersionRef(ctx, s.repo, func(id int64) error {
 		_, err := issue.LoadVisibleVersion(ctx, s.repo, s.canSee(ctx), id)
@@ -97,12 +93,12 @@ func (s *VersionService) ID(ctx context.Context, project, ref string) (int64, er
 	}, project, ref)
 }
 
-// requireAdminister — релизами проекта распоряжается тот, у кого в нём administer.
+// administer в проекте
 func (s *VersionService) requireAdminister(ctx context.Context, project string) error {
 	return s.acl.Writer(ctx).Require(issue.PermAdminister, project)
 }
 
-// requireVersion — то же по номеру версии; невидимая версия отвечает как несуществующая.
+// невидимая версия отвечает как несуществующая
 func (s *VersionService) requireVersion(ctx context.Context, id int64) error {
 	w := s.acl.Writer(ctx)
 	if w == nil {
@@ -121,7 +117,6 @@ func (s *VersionService) requireVersion(ctx context.Context, id int64) error {
 	return nil
 }
 
-// Create — новая версия; наружу — перечитанный DTO.
 func (s *VersionService) Create(ctx context.Context, project string, in VersionInputDTO) (*VersionDTO, error) {
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return nil, err
@@ -133,7 +128,6 @@ func (s *VersionService) Create(ctx context.Context, project string, in VersionI
 	return s.Get(ctx, id)
 }
 
-// Update правит имя, описание и даты.
 func (s *VersionService) Update(ctx context.Context, id int64, in VersionInputDTO) (*VersionDTO, error) {
 	if err := s.requireVersion(ctx, id); err != nil {
 		return nil, err
@@ -144,7 +138,6 @@ func (s *VersionService) Update(ctx context.Context, id int64, in VersionInputDT
 	return s.Get(ctx, id)
 }
 
-// Release выпускает версию; хвост уходит туда, куда выбрано.
 func (s *VersionService) Release(ctx context.Context, id int64, in ReleaseInputDTO) (*ReleaseResultDTO, error) {
 	if err := s.requireVersion(ctx, id); err != nil {
 		return nil, err

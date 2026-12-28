@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// Решатель прав на фактах: прямая выдача, выдача через группу, нет выдачи, отключённый, глобальный администратор,
-// проект без участников, область без проекта. Имена выдуманные.
+// Имена выдуманные.
 
 func rightsFacts(members ...ProjectMember) RightsFacts {
 	return RightsFacts{
@@ -19,7 +18,6 @@ func rightsFacts(members ...ProjectMember) RightsFacts {
 				RoleKeyViewer:    {PermBrowse},
 				RoleKeyDeveloper: {PermBrowse, PermCreate, PermEdit, PermTransition, PermComment},
 			},
-			// Схема, где у разработчика нет browse: остальные его права без видимости не действуют.
 			2: {RoleKeyDeveloper: {PermEdit}},
 		},
 	}

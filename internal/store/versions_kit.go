@@ -9,14 +9,12 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Типы и чтения версий для тестов хранилища: прод читает через service.VersionService.
 type (
 	Version      = issue.Version
 	VersionInput = issue.VersionInput
 	ReleaseInput = issue.ReleaseInput
 )
 
-// ReleaseResult — итог выпуска с перечитанной версией.
 type ReleaseResult struct {
 	issue.ReleaseResult
 	Version *Version

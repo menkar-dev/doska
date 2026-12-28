@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Пул агентов: users вида agent и agent_profiles (роль, псевдоним, выдача имени), срок выдачи — в fields.
-
 const fieldAgentLease = "agent_lease"
 
 type agentRepo struct{ q Querier }
@@ -209,7 +207,6 @@ func (r agentTx) DeleteAgent(ctx context.Context, id int64) error {
 	return syncLegacyMembers(ctx, r.tx)
 }
 
-// AgentRepo — чтения пула агентов вне транзакции.
 func (s *Store) AgentRepo() issue.AgentRepo { return agentRepo{s.DB} }
 
 func (u userUnit) AgentTx() issue.AgentTx { return agentTx{agentRepo{u.tx}, u.tx} }

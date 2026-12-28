@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// TokenService — личные API-токены (выдача, список, отзыв, проверка) и учёт запросов по общему токену.
-// Правила — internal/issue/token.go; секрет живёт только в ответе на выдачу.
+// Секрет живёт только в ответе на выдачу.
 type TokenService struct {
 	users  issue.UserRepo
 	tokens issue.TokenRepo
@@ -19,7 +18,7 @@ type TokenService struct {
 	now    func() time.Time
 
 	mu     sync.Mutex
-	legacy map[string]*issue.LegacyUse // ещё не записанные в базу запросы по общему токену
+	legacy map[string]*issue.LegacyUse // ещё не записанные в базу
 }
 
 func NewTokenService(users issue.UserRepo, tokens issue.TokenRepo, units issue.UserUnits) *TokenService {
@@ -28,7 +27,6 @@ func NewTokenService(users issue.UserRepo, tokens issue.TokenRepo, units issue.U
 
 func (s *Service) Tokens() *TokenService { return s.tokens }
 
-// selfOrAdmin — токенами пользователя распоряжается он сам или администратор.
 func selfOrAdmin(ctx context.Context, userID int64) error {
 	if p := PrincipalOf(ctx); p != nil && p.UserID == userID {
 		return nil
@@ -36,7 +34,7 @@ func selfOrAdmin(ctx context.Context, userID int64) error {
 	return RequireAdmin(ctx)
 }
 
-// Issue выдаёт токен; ответ — единственное место, где виден секрет.
+// ответ — единственное место, где виден секрет
 func (s *TokenService) Issue(ctx context.Context, userID int64, in TokenInputDTO) (*IssuedTokenDTO, error) {
 	if err := selfOrAdmin(ctx, userID); err != nil {
 		return nil, err
@@ -45,7 +43,7 @@ func (s *TokenService) Issue(ctx context.Context, userID int64, in TokenInputDTO
 	return issuedTokenDTO(t), err
 }
 
-// IssueFor — выдача при запуске (doska -token-for): права не проверяет, нового агента заводит без ролей, как интерфейс.
+// права не проверяет; нового агента заводит без ролей
 func (s *TokenService) IssueFor(ctx context.Context, author, name string) (*IssuedTokenDTO, error) {
 	u, created, err := s.userFor(ctx, author)
 	if err != nil {
@@ -60,7 +58,6 @@ func (s *TokenService) IssueFor(ctx context.Context, author, name string) (*Issu
 	return out, nil
 }
 
-// userFor — пользователь с этим логином или именем подписи; нет — новый агент (created).
 func (s *TokenService) userFor(ctx context.Context, author string) (u *issue.User, created bool, err error) {
 	author = strings.TrimSpace(author)
 	if issue.NormAssignee(author) == issue.Owner() {
@@ -100,23 +97,22 @@ func (s *TokenService) Revoke(ctx context.Context, userID, tokenID int64) error 
 	return issue.RevokeToken(ctx, s.units, userID, tokenID, s.now())
 }
 
-// Authenticate — пользователь живого личного токена; ok == false — токен не годится (любая причина).
+// ok == false — токен не годится (любая причина)
 func (s *TokenService) Authenticate(ctx context.Context, raw string) (*UserDTO, bool) {
 	u, ok := issue.TokenUser(ctx, s.units, s.tokens, s.users, raw, s.now())
 	return userDTO(u), ok
 }
 
-// Пределы учёта общего токена: ключей в памяти до сброса и срок строки в базе без запросов.
+// ключей в памяти до сброса и срок строки в базе без запросов
 const (
 	legacyMaxKeys = 1000
 	legacyOther   = "(other)"
 	LegacyKeep    = 90 * 24 * time.Hour
-	// LegacyAll — строка учёта «все запросы, и чтения» режима warn; остальные строки — только записи.
+	// «все запросы, и чтения» режима warn; остальные строки — только записи
 	LegacyAll = "(all requests)"
 )
 
-// CountLegacy — ещё одна запись по общему токену под этим автором. Ключей в памяти не больше legacyMaxKeys:
-// сверх них — общий «(other)».
+// сверх legacyMaxKeys — общий «(other)»
 func (s *TokenService) CountLegacy(author string) {
 	if r := []rune(author); len(r) > 200 {
 		author = string(r[:200])
@@ -136,7 +132,7 @@ func (s *TokenService) CountLegacy(author string) {
 	u.LastSeen = at
 }
 
-// FlushLegacy пишет накопленный учёт в базу; не записанное возвращается в счётчик.
+// не записанное возвращается в счётчик
 func (s *TokenService) FlushLegacy(ctx context.Context) error {
 	s.mu.Lock()
 	batch := s.legacy
@@ -169,7 +165,7 @@ func (s *TokenService) FlushLegacy(ctx context.Context) error {
 	return err
 }
 
-// LoopLegacy сбрасывает учёт в базу раз в every и при остановке.
+// и при остановке
 func (s *TokenService) LoopLegacy(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -188,8 +184,7 @@ func (s *TokenService) LoopLegacy(ctx context.Context, every time.Duration) {
 	}
 }
 
-// LegacyUsage — кто ещё пишет с общим токеном: по автору, с последней записью. Право (админ в интерфейсе)
-// проверяет адаптер; здесь — RequireAdmin, как у прочих настроек.
+// право (админ в интерфейсе) проверяет адаптер
 func (s *TokenService) LegacyUsage(ctx context.Context) ([]*LegacyUseDTO, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
@@ -205,5 +200,4 @@ func (s *TokenService) LegacyUsage(ctx context.Context) ([]*LegacyUseDTO, error)
 	return out, err
 }
 
-// LooksLikePersonalToken — строка в форме личного токена.
 func LooksLikePersonalToken(v string) bool { return issue.LooksLikePersonalToken(v) }

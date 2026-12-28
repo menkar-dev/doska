@@ -14,24 +14,19 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Единая пагинация коллекций REST: limit, sort, cursor и конверт ответа.
-//
-// Курсор — keyset: значения ключа сортировки последней выданной записи и её id как
-// тай-брейк. Он непрозрачный и привязан к sort и к хэшу фильтров (путь + параметры
-// выборки): с другими sort или фильтрами не принимается (400).
+// Keyset-курсор (ключ сортировки и id) непрозрачный и привязан к sort и хэшу фильтров: с другими — 400.
 
-// pageSpec — правила коллекции: Sorts[0] — порядок по умолчанию, "-x" — по убыванию.
+// Sorts[0] — по умолчанию, "-x" — по убыванию
 type pageSpec struct {
 	DefaultLimit, MaxLimit int
 	Sorts                  []string
 }
 
-// stdPaging — пределы по умолчанию для всех коллекций; sorts задаёт ресурс.
 func stdPaging(sorts ...string) pageSpec {
 	return pageSpec{DefaultLimit: 50, MaxLimit: 500, Sorts: sorts}
 }
 
-// pageReq — разобранные параметры страницы; HasAfter — в запросе был курсор (K, AfterID — из него).
+// HasAfter — в запросе был курсор
 type pageReq struct {
 	Limit    int
 	Sort     string
@@ -43,13 +38,12 @@ type pageReq struct {
 
 func (p pageReq) Desc() bool { return strings.HasPrefix(p.Sort, "-") }
 
-// After — id из курсора числом (коллекции с числовым id).
 func (p pageReq) After() int64 {
 	n, _ := strconv.ParseInt(p.AfterID, 10, 64)
 	return n
 }
 
-// pageOf — конверт ответа коллекции; Total — nil (null), когда посчитать дорого или нельзя.
+// Total nil (null) — посчитать дорого или нельзя
 type pageOf struct {
 	Items      any     `json:"items"`
 	NextCursor *string `json:"next_cursor"`
@@ -59,8 +53,7 @@ type pageOf struct {
 
 func intp(n int) *int { return &n }
 
-// foreignParams — параметры постраничности прежних схем: молча игнорировать их нельзя,
-// клиент решил бы, что листает.
+// параметры прежних схем: молча игнорировать нельзя, клиент решил бы, что листает
 var foreignParams = []string{"before", "after", "offset", "page", "next_before"}
 
 func nonNegParam(q url.Values, name string, def int) (int, error) {
@@ -75,7 +68,7 @@ func nonNegParam(q url.Values, name string, def int) (int, error) {
 	return n, nil
 }
 
-// enumParam проверяет значение перечислимого фильтра (пустое — не задан) без учёта регистра.
+// пустое — не задан; без учёта регистра
 func enumParam(q url.Values, name string, allowed ...string) error {
 	for _, raw := range q[name] {
 		for _, v := range strings.Split(raw, ",") {
@@ -95,7 +88,7 @@ func enumParam(q url.Values, name string, allowed ...string) error {
 	return nil
 }
 
-// parsePage разбирает limit/sort/cursor; filterKey — всё, что меняет выборку и должно совпасть с курсором.
+// filterKey — всё, что меняет выборку и должно совпасть с курсором
 func parsePage(q url.Values, spec pageSpec, filterKey string) (pageReq, error) {
 	p := pageReq{Sort: spec.Sorts[0], filter: filterHash(filterKey)}
 	for _, name := range foreignParams {
@@ -142,12 +135,11 @@ func (p pageReq) cursor(k []string, id string) *string {
 	return &c
 }
 
-// Envelope собирает ответ коллекции, листаемой по одному id (журнал, SQL-keyset по id).
+// коллекции по одному id (SQL-keyset)
 func (p pageReq) Envelope(items any, hasMore bool, total int, lastID int64) pageOf {
 	return p.EnvelopeTotal(items, hasMore, intp(total), lastID)
 }
 
-// EnvelopeTotal — то же с необязательным total.
 func (p pageReq) EnvelopeTotal(items any, hasMore bool, total *int, lastID int64) pageOf {
 	out := pageOf{Items: items, HasMore: hasMore, Total: total}
 	if hasMore {
@@ -171,19 +163,15 @@ func decodeCursor(c string, p *pageReq) error {
 	return nil
 }
 
-// Кодировщики ключей сортировки: порядок кортежа строк совпадает с порядком записей,
-// поэтому «после курсора» — обычное сравнение строк, без знания типа поля.
+// порядок кортежа строк совпадает с порядком записей: «после курсора» — обычное сравнение строк
 
-// kn — целое по возрастанию.
 func kn(n int64) string { return fmt.Sprintf("%020d", uint64(n)^(1<<63)) }
 
-// knd — целое по убыванию.
 func knd(n int64) string { return fmt.Sprintf("%020d", ^(uint64(n) ^ (1 << 63))) }
 
-// ks — строка по возрастанию без учёта регистра.
 func ks(s string) string { return strings.ToLower(s) }
 
-// ksd — строка по убыванию: байты инвертируются, терминатор 0xFF ставит короткую строку после длинной.
+// байты инвертируются, терминатор 0xFF ставит короткую строку после длинной
 func ksd(s string) string {
 	b := []byte(s)
 	out := make([]byte, 0, len(b)+1)
@@ -193,7 +181,7 @@ func ksd(s string) string {
 	return hex.EncodeToString(append(out, 255))
 }
 
-// kz — «пусто в конец» (v == "") при возрастании: пустое значение сортируется после любого.
+// пустое — после любого
 func kz(v string) string {
 	if v == "" {
 		return "z"
@@ -201,7 +189,7 @@ func kz(v string) string {
 	return "a" + v
 }
 
-// cmpID сравнивает id: числа — как числа, остальное — как строки.
+// числа — как числа, остальное — как строки
 func cmpID(a, b string) int {
 	x, e1 := strconv.ParseInt(a, 10, 64)
 	y, e2 := strconv.ParseInt(b, 10, 64)
@@ -226,10 +214,7 @@ func cmpKeys(a, b []string, ida, idb string) int {
 	return cmpID(ida, idb)
 }
 
-// paginate упорядочивает items по keys (nil — оставить порядок источника, например
-// ORDER BY из JQL), отрезает страницу после курсора и собирает конверт. Хранилище
-// отдаёт коллекцию целиком: годится для справочников и списков, помещающихся в память;
-// растущие по id (активность, уведомления, аудит) листаются в SQL.
+// nil — порядок источника. Коллекция целиком в памяти; растущие по id (активность, уведомления, аудит) листаются в SQL.
 func paginate[T any](p pageReq, items []T, id func(T) string, keys func(T) []string) ([]T, pageOf, error) {
 	type rec struct {
 		it T
@@ -259,7 +244,7 @@ func paginate[T any](p pageReq, items []T, id func(T) string, keys func(T) []str
 		start = -1
 		if off > 0 && off <= len(rs) && rs[off-1].id == p.AfterID {
 			start = off
-		} else { // состав сдвинулся: ищем опорную запись, нет её — остаёмся на смещении
+		} else { // состав сдвинулся: нет опорной записи — остаёмся на смещении
 			for i := range rs {
 				if rs[i].id == p.AfterID {
 					start = i + 1
@@ -294,7 +279,7 @@ func paginate[T any](p pageReq, items []T, id func(T) string, keys func(T) []str
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
-// numAfter — id из курсора числом для коллекций, листаемых в SQL; нечисловой — подмена курсора.
+// нечисловой — подмена курсора
 func (p pageReq) numAfter() (int64, error) {
 	if !p.HasAfter {
 		return 0, nil

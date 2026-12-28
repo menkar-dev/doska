@@ -12,12 +12,10 @@ import (
 
 const langCookie = "tb_lang"
 
-// jsPrefix — ключи с этим префиксом уезжают в браузер для скриптов.
+// уезжают в браузер для скриптов
 const jsPrefix = "js."
 
-// langOf — язык запроса: кука tb_lang, иначе английский. Accept-Language
-// намеренно не смотрим: по решению владельца интерфейс английский, пока не
-// выбрано обратное.
+// Accept-Language намеренно не смотрим: интерфейс английский, пока не выбрано обратное.
 func langOf(r *http.Request) string {
 	if ck, err := r.Cookie(langCookie); err == nil && i18n.ValidLang(ck.Value) {
 		return ck.Value
@@ -25,11 +23,9 @@ func langOf(r *http.Request) string {
 	return i18n.DefaultLng
 }
 
-// jsAlways — группы ключей, нужные каждой странице: общий app.js и клавиши (keys.js).
 var jsAlways = []string{"js.app.", "js.keys.", "js.go.", "js.help.", "js.jqlsuggest.", "js.command."}
 
-// jsGroups — префиксы ключей страницы: общие плюс по одному на подключённый скрипт
-// («/static/plan.js» — js.plan.).
+// общие плюс по группе на скрипт («/static/plan.js» — js.plan.)
 func jsGroups(scripts []string) []string {
 	out := append([]string(nil), jsAlways...)
 	for _, s := range scripts {
@@ -39,8 +35,7 @@ func jsGroups(scripts []string) []string {
 	return out
 }
 
-// jsMessages — ключи js.* выбранного языка (с откатом на английский) одним
-// JSON-ом для data-атрибута страницы: скрипты читают его, inline-кода нет.
+// одним JSON в data-атрибуте: inline-кода нет
 func jsMessages(lang string, scripts []string, names i18n.Names) string {
 	groups := jsGroups(scripts)
 	m := map[string]string{}
@@ -63,12 +58,10 @@ func jsMessages(lang string, scripts []string, names i18n.Names) string {
 	return string(b)
 }
 
-// T — перевод для шаблонов: {{$.Tr "nav.board"}}.
 func (c common) Tr(key string, args ...any) string {
 	return i18n.TrWith(c.Lang, key, c.names(), args...)
 }
 
-// OtherLang — язык, на который переключает кнопка в шапке.
 func (c common) OtherLang() string {
 	if c.Lang == i18n.LangEN {
 		return i18n.LangRU
@@ -76,13 +69,10 @@ func (c common) OtherLang() string {
 	return i18n.LangEN
 }
 
-// OtherLangUpper — подпись кнопки: «RU» на английском интерфейсе и «EN» на русском.
 func (c common) OtherLangUpper() string { return strings.ToUpper(c.OtherLang()) }
 
-// JSON — каталог для скриптов (см. jsMessages).
 func (c common) JSON() string { return jsMessages(c.Lang, c.Scripts, c.names()) }
 
-// Date — календарная дата (ГГГГ-ММ-ДД) в формате языка: «Jan 2, 2006» / «02.01.2006».
 func (c common) Date(d string) string {
 	t, err := time.Parse(store.DateLayout, d)
 	if err != nil {
@@ -91,7 +81,6 @@ func (c common) Date(d string) string {
 	return formatDate(c.Lang, t)
 }
 
-// Stamp — момент времени (RFC3339) в местном часовом поясе, в формате языка.
 func (c common) Stamp(v string) string {
 	t, err := time.Parse(time.RFC3339, v)
 	if err != nil {
@@ -114,7 +103,7 @@ func formatStamp(lang string, t time.Time) string {
 	return t.Format("2006-01-02 15:04")
 }
 
-// PageTitle — заголовок страницы: готовая строка Title (с именем проекта, задачи), иначе сообщение по TitleKey.
+// Title, иначе сообщение по TitleKey
 func (c common) PageTitle() string {
 	if c.Title != "" {
 		return c.Title
@@ -122,8 +111,7 @@ func (c common) PageTitle() string {
 	return i18n.TrWith(c.Lang, c.TitleKey, c.names())
 }
 
-// routesLang — POST /lang: запомнить язык в куке и вернуться на страницу.
-// Только после входа; страница входа меняет язык своим параметром (GET /login?lang=).
+// только после входа; страница входа меняет язык своим параметром (GET /login?lang=)
 func routesLang(mux Mux, secure func(*http.Request) bool) {
 	mux.HandleFunc("POST /lang", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)

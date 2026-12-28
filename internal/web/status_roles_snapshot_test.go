@@ -12,8 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Снимок экрана статуса и счётчиков дашборда. Снят с master до рефакторинга ролей:
-// после него ключи, числа, подписи и JQL строк те же.
+// Снят с master до рефакторинга ролей: ключи, числа, подписи и JQL строк те же.
 func TestStatusRolesSnapshot(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

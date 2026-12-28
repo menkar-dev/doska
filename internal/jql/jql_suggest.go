@@ -13,41 +13,33 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Подсказка JQL по мере набора: GET /api/jql/suggest?q=&pos=. Сервер разбирает запрос до курсора
-// терпимым сканером (незакрытая кавычка при наборе — обычное дело) и решает по состоянию
-// грамматики, что предложить; клиент ничего не угадывает, а подставляет Insert на место [From, To).
-// Позиции — в рунах, с нуля; исключение — error.pos, он с единицы, как у компилятора.
+// Позиции — в рунах, с нуля; исключение — error.pos, он с единицы, как у компилятора. Незакрытая кавычка при наборе — обычное дело.
 
-// SuggestMax — потолок выдачи; последний пункт у статуса — «category = active».
 const SuggestMax = 20
 
-// SuggestItem — один вариант.
 type SuggestItem struct {
-	Text     string `json:"text"`               // что показать
-	Insert   string `json:"insert"`             // чем заменить [from, to): с кавычками, пробелами
-	Kind     string `json:"kind"`               // field | operator | keyword | function | value | shortcut
-	Category string `json:"category,omitempty"` // у статуса — категория процесса; у прочих значений — что это (project, label…)
+	Text     string `json:"text"`
+	Insert   string `json:"insert"` // с кавычками и пробелами, на место [from, to)
+	Kind     string `json:"kind"`
+	Category string `json:"category,omitempty"` // у статуса — категория процесса, у прочих — что это
 	Count    *int   `json:"count,omitempty"`    // сколько задач с этим значением
 	Hint     string `json:"hint,omitempty"`
 	Color    string `json:"color,omitempty"`
 	From     int    `json:"from"`
 	To       int    `json:"to"`
 
-	Named bool `json:"-"` // Hint — имя из данных (проект, процесс): не переводится
+	Named bool `json:"-"` // имя из данных: не переводится
 }
 
-// SuggestError — ошибка разбора всего запроса.
 type SuggestError struct {
-	Pos     int    `json:"pos"` // с единицы; 0 — позиции нет
+	Pos     int    `json:"pos"`
 	Message string `json:"message"`
-	Fixes   []Fix  `json:"fixes,omitempty"` // разбираются все; нет уверенного варианта — поля нет
+	Fixes   []Fix  `json:"fixes,omitempty"` // нет уверенного варианта — поля нет
 	Key     string `json:"-"`
 	Args    []any  `json:"-"`
 	err     i18n.Localized
 }
 
-// HintKeys — английский текст подсказки → ключ hint.* каталога. Подсказки в коде остаются
-// английскими, а ответ переводит их; незнакомый текст (имя процесса, заголовок) идёт как есть.
 var HintKeys = func() map[string]string {
 	m := map[string]string{}
 	for k, v := range i18n.Catalogs[i18n.LangEN] {
@@ -58,7 +50,6 @@ var HintKeys = func() map[string]string {
 	return m
 }()
 
-// localHint — подсказка на языке запроса; «имя (archived)» переводится по частям.
 func localHint(lang, h string) string {
 	if k, ok := HintKeys[h]; ok {
 		return i18n.Tr(lang, k)
@@ -66,7 +57,6 @@ func localHint(lang, h string) string {
 	return h
 }
 
-// Localize — подсказки и ошибка разбора на языке запроса; заголовки задач остаются как есть.
 func (s *Suggestion) Localize(lang string) {
 	if s == nil {
 		return
@@ -90,7 +80,6 @@ func (s *Suggestion) Localize(lang string) {
 	s.Error.Localize(lang)
 }
 
-// Localize — текст на языке запроса, если у ошибки есть ключ каталога.
 func (e *SuggestError) Localize(lang string) {
 	switch {
 	case e == nil:
@@ -101,7 +90,6 @@ func (e *SuggestError) Localize(lang string) {
 	}
 }
 
-// suggestErr — SuggestError из ошибки: ключ и аргументы без префикса класса.
 func suggestErr(pos int, err error) *SuggestError {
 	var me *i18n.MsgError
 	if errors.As(err, &me) {
@@ -114,18 +102,16 @@ func suggestErr(pos int, err error) *SuggestError {
 	return &SuggestError{Pos: pos, Message: err.Error()}
 }
 
-// Suggestion — ответ подсказки.
 type Suggestion struct {
 	Query   string        `json:"q"`
 	Pos     int           `json:"pos"`
-	Context string        `json:"context"` // field | operator | value | keyword | order | none
+	Context string        `json:"context"`
 	Field   string        `json:"field,omitempty"`
 	Prefix  string        `json:"prefix"`
 	Items   []SuggestItem `json:"items"`
 	Error   *SuggestError `json:"error,omitempty"`
 }
 
-// sTok — токен терпимого сканера; start/end — символы, [start, end).
 type sTok struct {
 	kind  jqlKind
 	s     string
@@ -186,39 +172,36 @@ func scanSuggest(rs []rune) []sTok {
 	return out
 }
 
-// Состояния грамматики на месте курсора.
 type sState int
 
 const (
-	sField      sState = iota // начало условия
-	sOp                       // после поля
-	sNotKw                    // поле NOT …
-	sIsKw                     // поле IS …
-	sIsNot                    // поле IS NOT …
-	sIsFlag                   // is: …
-	sIn                       // поле IN …
-	sFnOpen                   // имя функции, ждём «(»
-	sFnClose                  // «(» функции, ждём «)»
-	sValue                    // после оператора
-	sList                     // в списке IN: после «(» или «,»
-	sListAfter                // в списке IN: после значения
-	sAfter                    // условие закончено
-	sOrderBy                  // после ORDER
-	sOrderField               // после ORDER BY или «,»
-	sOrderDir                 // после поля сортировки
+	sField sState = iota
+	sOp
+	sNotKw
+	sIsKw
+	sIsNot
+	sIsFlag
+	sIn
+	sFnOpen  // имя функции, ждём «(»
+	sFnClose // «(» функции, ждём «)»
+	sValue
+	sList
+	sListAfter
+	sAfter
+	sOrderBy
+	sOrderField
+	sOrderDir
 )
 
-// sPos — где курсор: состояние, поле и оператор текущего условия.
 type sPos struct {
 	state      sState
-	field      string // имя поля в нижнем регистре
-	fieldStart int    // с какого символа начинается условие (для «category = active»)
+	field      string
+	fieldStart int // с какого символа начинается условие
 	op         string
-	depth      int // открытых групповых скобок
+	depth      int // открытых скобок
 	afterFn    sState
 }
 
-// suggestWalk проходит токены до курсора и возвращает состояние грамматики.
 func suggestWalk(toks []sTok) sPos {
 	p := sPos{state: sField}
 	for i := 0; i < len(toks); i++ {
@@ -383,7 +366,7 @@ func opsFor(c fieldClass) []opDef {
 	return nil
 }
 
-// QuoteJQL — значение для вставки: слово как есть, остальное в двойных кавычках.
+// слово как есть, остальное в двойных кавычках
 func QuoteJQL(s string) string {
 	plain := s != "" && !strings.ContainsAny(s, "()=!~<>,\"' \t\r\n\\")
 	if plain {
@@ -400,7 +383,6 @@ func QuoteJQL(s string) string {
 
 func PtrCount(n int) *int { return &n }
 
-// JQLSuggest — подсказки к запросу q на позиции pos (в символах; <0 — в конце).
 func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
 	if len(q) > JqlMaxLen {
 		return nil, i18n.Invalid("err.jql.too_long", JqlMaxLen)
@@ -417,7 +399,7 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 	}
 
 	toks := scanSuggest(rs)
-	// Токен под курсором: слово — пока курсор в нём или сразу за ним; строка — между кавычками.
+	// слово — пока курсор в нём или сразу за ним; строка — между кавычками
 	var cur *sTok
 	for i := range toks {
 		t := toks[i]
@@ -432,7 +414,7 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 			}
 		}
 	}
-	// До курсора — всё, что закончилось раньше токена под курсором (или самого курсора).
+	// всё, что закончилось раньше токена под курсором
 	limit := pos
 	from, to, prefix := pos, pos, ""
 	quoted := false
@@ -440,7 +422,7 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 		limit, from, to = cur.start, cur.start, cur.end
 		quoted = cur.kind == jStr
 		if quoted {
-			prefix = string(rs[cur.start+1 : pos]) // строка до курсора без открывающей кавычки
+			prefix = string(rs[cur.start+1 : pos]) // без открывающей кавычки
 		} else {
 			prefix = string(rs[cur.start:pos])
 		}
@@ -529,7 +511,7 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 	return res, nil
 }
 
-// sepFor — после значения в списке пробел не нужен (дальше «,» или «)»), после одиночного — нужен.
+// дальше «,» или «)» — пробел не нужен
 func sepFor(s sState) string {
 	if s == sList {
 		return ""
@@ -537,9 +519,7 @@ func sepFor(s sState) string {
 	return " "
 }
 
-// finishSuggest фильтрует по префиксу (сначала начало слова, потом вхождение),
-// ставит [from, to) и пробелы вокруг вставки и режет до suggestMax: «shortcut»
-// остаётся последним и место ему оставлено.
+// Сначала начало слова, потом вхождение; «shortcut» остаётся последним, место ему оставлено.
 func finishSuggest(items []SuggestItem, prefix string, rs []rune, from, to int, st sPos) []SuggestItem {
 	lp := strings.ToLower(prefix)
 	var head, tail, shortcut []SuggestItem
@@ -579,7 +559,6 @@ func finishSuggest(items []SuggestItem, prefix string, rs []rune, from, to int, 
 	return all
 }
 
-// altName — запасное имя для сопоставления с префиксом: у проекта это его название при ключе в Text.
 func (it SuggestItem) altName() string {
 	if it.Kind == "value" && it.Category == "project" {
 		return strings.TrimSuffix(it.Hint, " (archived)")
@@ -587,8 +566,7 @@ func (it SuggestItem) altName() string {
 	return it.Text
 }
 
-// spaceItem добавляет пробел перед вставкой, если она прилипла к слову, и убирает
-// хвостовой, если за ней и так пробел.
+// не даёт вставке прилипнуть к слову и не удваивает пробел
 func spaceItem(it *SuggestItem, rs []rune) {
 	punct := it.Insert == "(" || strings.HasPrefix(it.Insert, ",") || strings.HasPrefix(it.Insert, ")")
 	if it.From > 0 && !punct {
@@ -601,8 +579,7 @@ func spaceItem(it *SuggestItem, rs []rune) {
 	}
 }
 
-// splitJQLError — позиция и текст ошибки компилятора. shift — сколько пробелов
-// компилятор отрезал спереди (его позиции считаются от обрезанной строки).
+// shift — сколько пробелов компилятор отрезал спереди
 func splitJQLError(err error, shift int) *SuggestError {
 	var me *i18n.MsgError
 	if errors.As(err, &me) && me.Key == "err.jql.pos" && len(me.Args) == 2 {
@@ -615,7 +592,6 @@ func splitJQLError(err error, shift int) *SuggestError {
 	return suggestErr(0, err)
 }
 
-// suggestFuncs — функции, годящиеся как значение поля.
 func suggestFuncs(field string) []SuggestItem {
 	fn := func(name, hint string) SuggestItem {
 		return SuggestItem{Text: name + "()", Insert: name + "() ", Kind: "function", Hint: hint}
@@ -635,7 +611,6 @@ func suggestFuncs(field string) []SuggestItem {
 	return nil
 }
 
-// suggestValues — значения поля из справочников. sep — что дописать после значения.
 func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, projects []string) ([]SuggestItem, error) {
 	val := func(text string, cat string, n int) SuggestItem {
 		return SuggestItem{Text: text, Insert: QuoteJQL(text) + sep, Kind: "value", Category: cat, Count: PtrCount(n)}
@@ -760,7 +735,6 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		}
 		return out, nil
 	case "epic", "issue":
-		// Эпики (для parent) или последние тронутые задачи (для key): ключ и название.
 		is, err := g.repo.Issues(ctx, valuesOf(st.field) == "epic")
 		if err != nil {
 			return nil, err
@@ -773,7 +747,6 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 	return nil, nil
 }
 
-// queryProjects — значения из условий project = x и project IN (x, y) во всём запросе.
 func queryProjects(toks []sTok) []string {
 	var out []string
 	for i := 0; i+2 < len(toks); i++ {
@@ -794,10 +767,7 @@ func queryProjects(toks []sTok) []string {
 	return out
 }
 
-// suggestStatuses — статусы процессов по подписи (jqlStatus читает и подпись, и ключ),
-// с категорией и числом задач. Если в запросе есть project, берутся процессы этих проектов,
-// иначе все: общий ключ в двух процессах иначе показал бы подпись первого по id.
-// fallback — проект в запросе не найден: подпись общего ключа одна (DOSKA-134); без проекта — каждая подпись (DOSKA-132).
+// Без project общий ключ в двух процессах показал бы подпись первого по id. fallback — проект в запросе не найден.
 func (g *Suggester) suggestStatuses(ctx context.Context, st sPos, sep string, projects []string, fallback bool) ([]SuggestItem, error) {
 	counts, err := g.repo.TaskCounts(ctx, issue.CountByStatus)
 	if err != nil {

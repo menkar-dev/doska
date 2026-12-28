@@ -11,9 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Участники проекта со ссылками (SQLite №37, Postgres шаг member-refs): вместо subject_kind + subject —
-// user_id и group_key с внешними ключами.
-
 const memberRefsSQLite = `
 	CREATE TABLE project_role_members_new (
 		project   TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
@@ -43,7 +40,6 @@ const danglingMembersSQL = `SELECT m.project, m.subject_kind, m.subject, m.role 
 		OR (m.subject_kind = 'group' AND NOT EXISTS (SELECT 1 FROM user_groups g WHERE g.key = m.subject))
 	ORDER BY m.project, m.subject_kind, m.subject`
 
-// reportDanglingMembers записывает строки, которые перенос отбросит: в лог миграции и в журнал настроек.
 func reportDanglingMembers(r migRunner, stamp string) error {
 	rows, err := r.rows(danglingMembersSQL)
 	if err != nil || len(rows) == 0 {
@@ -59,7 +55,7 @@ func reportDanglingMembers(r migRunner, stamp string) error {
 	return r.exec(`INSERT INTO audit(at, author, subject, text) VALUES (?, 'миграция', 'project_role_members', ?)`, stamp, text)
 }
 
-// migrateMemberRefsSQLite — №37. Повторный накат (откат user_version) видит новую таблицу и ничего не делает.
+// Повторный накат видит новую таблицу и ничего не делает.
 func migrateMemberRefsSQLite(ctx context.Context, tx *sql.Tx) error {
 	var old int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('project_role_members') WHERE name = 'subject_kind'`).Scan(&old); err != nil || old == 0 {

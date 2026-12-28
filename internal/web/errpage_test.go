@@ -16,7 +16,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// uiRoutes — все GET-адреса интерфейса из кода, с заведомо отсутствующим объектом на месте {…}.
 func uiRoutes(t *testing.T) []string {
 	t.Helper()
 	files, _ := filepath.Glob("*.go")
@@ -51,7 +50,6 @@ func uiRoutes(t *testing.T) []string {
 		"/settings/workspace?wf=999999", "/login/nosuch", "/logout", "/lang")
 }
 
-// noText — отказ браузеру всегда страницей: ни text/plain, ни JSON.
 func noText(t *testing.T, who, target string, resp *http.Response, body string) {
 	t.Helper()
 	ct := resp.Header.Get("Content-Type")
@@ -78,7 +76,6 @@ func TestNoPlainTextForBrowser(t *testing.T) {
 			noText(t, who, "POST "+p, resp, body)
 		}
 	}
-	// Отказы до маршрутов: чужое имя хоста и чужой сайт.
 	resp, body := do(t, "POST", srv.URL+"/lang", "lang=ru", header("Origin", "http://evil.example"), header("Sec-Fetch-Site", "cross-site"))
 	noText(t, "чужой сайт", "/lang", resp, body)
 	if resp.StatusCode != http.StatusForbidden {
@@ -107,13 +104,12 @@ func TestErrorPageKeepsMenuAndStatus(t *testing.T) {
 			t.Errorf("%s: нет русского текста", p)
 		}
 	}
-	// Без входа меню и данных проекта нет.
 	if _, body := do(t, "GET", srv.URL+"/static/nosuch.js", ""); strings.Contains(body, "infra") || strings.Contains(body, `href="/sprints"`) {
 		t.Errorf("без входа на странице ошибки меню: %.300s", body)
 	}
 }
 
-// База не отвечает: раскладке неоткуда взять данные — страница всё равно есть и не выдаёт внутренних текстов.
+// без внутренних текстов
 func TestErrorPageWithDatabaseDown(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -151,7 +147,7 @@ func TestJqlProblemPages(t *testing.T) {
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
 	cookie := func(r *http.Request) { r.AddCookie(owner.cookie) }
 	q := url.QueryEscape("statsu = done")
-	// Коды прежние: доска и бэклог отвечали 400, панель бэклога и поиск — 200.
+	// коды прежние
 	for _, c := range []struct {
 		p, param string
 		code     int
@@ -174,7 +170,6 @@ func TestJqlProblemPages(t *testing.T) {
 			t.Errorf("%s: запрос не экранирован", p)
 		}
 	}
-	// Сохранённый фильтр, ставший неверным: страница поиска с его запросом в поле.
 	f, err := st.CreateFilter(context.Background(), store.FilterInput{Name: store.Ptr("мой"), JQL: store.Ptr("project = infra"), Author: "test"})
 	if err != nil {
 		t.Fatal(err)

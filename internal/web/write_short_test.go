@@ -27,7 +27,6 @@ func hasAll(got []string, want ...string) bool {
 	return true
 }
 
-// TestMCPWriteShort — пять записывающих инструментов отвечают коротко, verbose возвращает прежний ответ.
 func TestMCPWriteShort(t *testing.T) {
 	srv := newTestServer(t)
 	run := func(name string, args map[string]any) (map[string]any, string, bool) {
@@ -59,7 +58,7 @@ func TestMCPWriteShort(t *testing.T) {
 		t.Fatalf("create_task verbose: %v", cv)
 	}
 
-	// changed — применённое (в т.ч. следствие), ignored — переданное без эффекта.
+	// changed — в т.ч. следствие, ignored — без эффекта
 	u, txt, isErr := run("update_task", map[string]any{"author": a, "id": "INF-1", "assignee": "claude-dev", "priority": "P0", "comment": "беру"})
 	if isErr || u["key"] != "INF-1" {
 		t.Fatalf("update_task short: %s", txt)
@@ -121,7 +120,6 @@ func TestMCPWriteShort(t *testing.T) {
 	}
 }
 
-// TestMCPWriteShortSize — замер: ответ update_task на карточке с длинным журналом.
 func TestMCPWriteShortSize(t *testing.T) {
 	srv := newTestServer(t)
 	tool := func(name string, args map[string]any) string {
@@ -145,7 +143,6 @@ func TestMCPWriteShortSize(t *testing.T) {
 	}
 }
 
-// TestRESTWriteDefaultUnchanged — REST без short отвечает прежней карточкой, с short — коротко.
 func TestRESTWriteDefaultUnchanged(t *testing.T) {
 	srv := newTestServer(t)
 	var task map[string]any
@@ -202,7 +199,6 @@ func TestRESTWriteDefaultUnchanged(t *testing.T) {
 	}
 }
 
-// Ошибка перехода со списком допустимых — прежняя, verbose её не меняет.
 func TestMCPWriteTransitionError(t *testing.T) {
 	m := newAdminMCP(t)
 	w := func(kv map[string]any) map[string]any { kv["author"] = "claude-a"; return kv }

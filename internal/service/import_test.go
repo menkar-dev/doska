@@ -26,7 +26,7 @@ func importBoard(t *testing.T) (*store.Store, *Service, context.Context) {
 		_, err := s.EnsureAgent(ctx, who)
 		store.Must(t, err)
 	}
-	// Человек с логином: упоминание его будит, и тишина импорта этим проверяется.
+	// упоминание его будит — так проверяется тишина импорта
 	svc := New(s)
 	_, err = svc.Users().Create(ctx, UserInputDTO{Username: "watcher.one", Password: "watcher-password-1", Role: "member"})
 	store.Must(t, err)
@@ -74,7 +74,7 @@ func taskByKey(t *testing.T, s *store.Store, svc *Service, ctx context.Context, 
 	return g
 }
 
-// stamp — время колонки без различий записи SQLite и Postgres.
+// без различий записи SQLite и Postgres
 func stamp(v string) string {
 	for _, f := range []string{issue.TimeLayout, "2006-01-02 15:04:05.999999999-07"} {
 		if d, err := time.Parse(f, v); err == nil {
@@ -155,7 +155,7 @@ func TestImportJira(t *testing.T) {
 		t.Errorf("метки: %d", n)
 	}
 
-	// Тишина: ни уведомлений, ни упоминаний, ни автора среди наблюдателей, ни спринтов.
+	// ни спринтов, ни автора среди наблюдателей
 	if n := count(t, s, "SELECT COUNT(*) FROM notifications"); n != 0 {
 		t.Errorf("уведомлений %d", n)
 	}
@@ -186,13 +186,11 @@ func TestImportJira(t *testing.T) {
 	if n := count(t, s, "SELECT COUNT(*) FROM task_keys"); n != 0 {
 		t.Errorf("номера сохранены, прежних ключей не нужно: %d", n)
 	}
-	// Тот же текст своим комментарием будит: имя доске известно.
 	_, err = s.Comment(ctx, sub.id, "importer", "@watcher.one please look")
 	store.Must(t, err)
 	if n := count(t, s, "SELECT COUNT(*) FROM notifications WHERE who = 'watcher.one'"); n != 1 {
 		t.Errorf("контроль упоминания: %d", n)
 	}
-	// Следующая своя задача — после наибольшего номера.
 	c, err := svc.Tasks().Create(ctx, TaskCreateDTO{Project: "acme", Title: "native"})
 	store.Must(t, err)
 	if id, _ := svc.Resolve(ctx, "ACME-8"); id != c.ID {
@@ -223,7 +221,7 @@ func TestImportRepeatAndDeleted(t *testing.T) {
 		}
 	}
 
-	// Удалённая создаётся заново, остальные пропускаются; свободный номер возвращается к ней.
+	// свободный номер возвращается к пересозданной
 	bug := taskByKey(t, s, svc, ctx, "ACME-3")
 	_, err = s.DB.Exec("DELETE FROM tasks WHERE id = ?", bug.id)
 	store.Must(t, err)
@@ -256,7 +254,6 @@ func TestImportOriginalKeyElsewhere(t *testing.T) {
 	if r.Imported != 5 {
 		t.Fatal(r.Imported)
 	}
-	// Исходный ключ находит задачу и занимает префикс.
 	id, err := svc.Resolve(ctx, "ACME-2")
 	store.Must(t, err)
 	if other, _ := svc.Resolve(ctx, "NEW-2"); other != id {
@@ -266,7 +263,7 @@ func TestImportOriginalKeyElsewhere(t *testing.T) {
 	if _, err := svc.Projects().Create(ctx, ProjectInputDTO{Key: "late", Name: &name, Prefix: &prefix}); err == nil {
 		t.Error("префикс ACME должен быть занят")
 	}
-	// Префикс уже чужой — ключи только показываются, предпросмотр об этом говорит.
+	// предпросмотр об этом говорит
 	o = newTarget("second")
 	p, _ := runImport(t, svc, ctx, jiraFile(t), o)
 	if len(p.Hints) < 2 || !strings.Contains(strings.Join(p.Hints, "\n"), "prefix ACME") {
@@ -299,7 +296,6 @@ func TestImportBoardChanged(t *testing.T) {
 			t.Errorf("отказ изменил %s", tb)
 		}
 	}
-	// Проект с тем же ключом появился после предпросмотра нового.
 	o = newTarget("taken")
 	p, err = svc.Import().Preview(ctx, data, o)
 	store.Must(t, err)
@@ -311,7 +307,7 @@ func TestImportBoardChanged(t *testing.T) {
 	}
 }
 
-// failingUnits роняет запись с номером at уже после того, как та выполнилась.
+// роняет запись с номером at уже после того, как она выполнилась
 type failingUnits struct {
 	issue.AdminRepo
 	at, n *int
@@ -433,7 +429,6 @@ func TestImportAllOrNothing(t *testing.T) {
 				broken := NewImportService(s.ImportReads(), failingUnits{s.AdminRepo(), &at, &n})
 				_, err := broken.Run(ctx, c.data, o)
 				if err == nil {
-					// Сбоить больше нечему: все виды записей пройдены.
 					if at < c.steps {
 						t.Errorf("шагов записи всего %d", at-1)
 					}
@@ -450,7 +445,7 @@ func TestImportAllOrNothing(t *testing.T) {
 	}
 }
 
-// changingUnits правит доску между планом вне блокировки и записью.
+// между планом вне блокировки и записью
 type changingUnits struct {
 	issue.AdminRepo
 	change func()
@@ -495,7 +490,7 @@ func TestImportLaterFileKeepsNumbers(t *testing.T) {
 	runImport(t, svc, ctx, []byte("Summary,Issue key,Issue Type\none,KK-1,Task\ntwo,KK-2,Task\n"), newTarget("kk"))
 	native, err := svc.Tasks().Create(ctx, TaskCreateDTO{Project: "kk", Title: "native KK-3"})
 	store.Must(t, err)
-	// Выгрузка «новые сверху»: свободные номера остаются своими, занятый KK-3 — следующий после всех.
+	// Выгрузка «новые сверху»: свободные номера остаются своими, занятый — следующий после всех.
 	data := []byte("Summary,Issue key,Issue Type\nn150,KK-150,Task\nn101,KK-101,Task\nn3,KK-3,Task\n")
 	p, r := runImport(t, svc, ctx, data, intoExisting("kk"))
 	if r.Imported != 3 || notesOf(r.Notes)["number_taken"] != 1 {
@@ -518,7 +513,7 @@ func TestImportLaterFileKeepsNumbers(t *testing.T) {
 	if id, _ := svc.Resolve(ctx, "KK-152"); id != c.ID {
 		t.Error("следующий номер не KK-152")
 	}
-	// Тот же ключ под другими заголовками (уже не Jira) — та же задача.
+	// уже не Jira
 	p, err = svc.Import().Preview(ctx, []byte("title,key\nn101,KK-101\n"), intoExisting("kk"))
 	store.Must(t, err)
 	if p.Skip != 1 || p.Create != 0 || count(t, s, "SELECT COUNT(*) FROM task_imports WHERE source = 'jira'") == 0 {
@@ -537,12 +532,12 @@ func TestImportMovedIssue(t *testing.T) {
 	_, err = svc.Tasks().Update(ctx, id, TaskPatchDTO{Project: &other}, false)
 	store.Must(t, err)
 
-	// Повтор в прежний проект: не дубль, и переехавшая не становится родителем через проект.
+	// переехавшая не становится родителем через проект
 	_, r := runImport(t, svc, ctx, []byte("Summary,Issue key,Issue Type,Parent\nparent,MM-1,Epic,\nchild,MM-2,Task,MM-1\n"), intoExisting("mm"))
 	if r.Imported != 1 || r.Skipped != 1 || notesOf(r.Notes)["parent_missing"] != 1 {
 		t.Fatalf("%+v", r)
 	}
-	// Импорт туда, куда задача переехала, её тоже не повторяет.
+	// переехавшая не повторяется
 	p, err := svc.Import().Preview(ctx, data, intoExisting(other))
 	store.Must(t, err)
 	if p.Skip != 1 || p.Create != 0 || count(t, s, "SELECT COUNT(*) FROM task_links") != 0 {
@@ -756,7 +751,6 @@ func TestImportHierarchyRules(t *testing.T) {
 	if n := count(t, s, "SELECT COUNT(*) FROM task_links WHERE kind = 'parent'"); n != 3 {
 		t.Error(n)
 	}
-	// Родитель, импортированный раньше в тот же проект.
 	o := newTarget("h")
 	o.Target = ImportTargetDTO{Key: "h"}
 	_, r = runImport(t, svc, ctx, []byte("Summary,Issue key,Issue Type,Parent\nlate child,H-9,Task,H-2\n"), o)
@@ -765,7 +759,7 @@ func TestImportHierarchyRules(t *testing.T) {
 	}
 }
 
-// Десять тысяч задач — меньше двадцати секунд и на SQLite, и на Postgres.
+// 10 000 задач — меньше 20 секунд на обеих базах
 func TestImportSpeed(t *testing.T) {
 	if testing.Short() {
 		t.Skip("долгий")

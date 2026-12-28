@@ -12,8 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// CheckSeen сверяет значения полей, которые видел клиент (if_seen), с нынешними: поле изменили после того, как
-// правку открыли, — отказ, а не молчаливая перезапись. Пустой seen — без проверки.
+// Пустой seen — без проверки.
 func CheckSeen(seen, now map[string]string) error {
 	norm := func(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n")) }
 	for _, k := range slices.Sorted(maps.Keys(seen)) {
@@ -28,14 +27,12 @@ func CheckSeen(seen, now map[string]string) error {
 	return nil
 }
 
-// SeenError — отказ по if_seen для настроек: Changes — что изменили другие после того, как правку открыли.
 type SeenError struct {
 	*i18n.MsgError
 	Changes []i18n.M
-	Now     *workflow.Workflow // нынешний процесс: редактор повторяет правку относительно него
+	Now     *workflow.Workflow // редактор повторяет правку относительно него
 }
 
-// Code — тот же, что у отказа по одному полю: клиенту разбирать один случай.
 func (e *SeenError) Code() string { return "err.conflict.seen" }
 
 func seenErr(changes []i18n.M, now *workflow.Workflow) error {
@@ -45,7 +42,7 @@ func seenErr(changes []i18n.M, now *workflow.Workflow) error {
 	return &SeenError{MsgError: i18n.NewMsg(i18n.ErrConflict, "err.conflict.seen_changes", []any{joinWith("; ", changes...)}), Changes: changes, Now: now}
 }
 
-// seenPair — if_seen есть, а прежнего значения изменяемого поля в нём нет: сверять не с чем, это ошибка клиента.
+// Сверять не с чем — ошибка клиента.
 func seenPair(edited, seen bool, field string) error {
 	if edited && !seen {
 		return i18n.Invalid("err.body.seen_missing", "if_seen."+field)
@@ -53,15 +50,13 @@ func seenPair(edited, seen bool, field string) error {
 	return nil
 }
 
-// permTitle — название права на языке читателя.
 type permTitle string
 
 func (p permTitle) Text(lang string) string { return i18n.Tr(lang, "perm."+string(p)) }
 
-// seenMost — сколько имён называет отказ.
 const seenMost = 10
 
-// seenList — перечень для отказа: длинный обрывается числом остальных.
+// Длинный обрывается числом остальных.
 type seenList []string
 
 func (l seenList) Text(lang string) string {
@@ -71,7 +66,6 @@ func (l seenList) Text(lang string) string {
 	return i18n.Tr(lang, "ev.seen_more", strings.Join(l[:seenMost], ", "), len(l)-seenMost)
 }
 
-// setDiff — чего в now нет из seen и что в нём новое.
 func setDiff[T comparable](seen, now []T) (gone, added []T) {
 	for _, x := range seen {
 		if !slices.Contains(now, x) && !slices.Contains(gone, x) {
@@ -94,7 +88,7 @@ func names[T comparable](xs []T, name func(T) string) seenList {
 	return out
 }
 
-// GroupSeen — группа, какой её видел клиент; nil — поле не сверяется.
+// nil — поле не сверяется
 type GroupSeen struct {
 	Name    *string
 	Members *[]int64
@@ -114,7 +108,7 @@ func checkGroupSeen(ctx context.Context, r PermissionRepo, p GroupPatch, now *Gr
 	}
 	if seen.Members != nil {
 		gone, added := setDiff(*seen.Members, now.Members)
-		// Имена — только тем, кого отказ назовёт: номера приходят из тела запроса, их может быть сколько угодно.
+		// Номера приходят из тела запроса, их может быть сколько угодно.
 		authors, err := r.UserAuthors(ctx, slices.Concat(gone[:min(len(gone), seenMost)], added[:min(len(added), seenMost)]))
 		if err != nil {
 			return err
@@ -135,8 +129,7 @@ func checkGroupSeen(ctx context.Context, r PermissionRepo, p GroupPatch, now *Gr
 	return seenErr(ch, nil)
 }
 
-// SchemeSeen — схема прав, какой её видел клиент; nil — поле не сверяется. Default — номер схемы, которая была
-// схемой по умолчанию.
+// Default — номер схемы, бывшей по умолчанию; nil — не сверяется.
 type SchemeSeen struct {
 	Name    *string
 	Default *int64
@@ -205,12 +198,11 @@ func defaultScheme(all []*PermissionScheme) int64 {
 	return 0
 }
 
-// byDefault — «по умолчанию (имя)» на языке читателя.
 type byDefault string
 
 func (s byDefault) Text(lang string) string { return i18n.Tr(lang, "ppl.scheme_default", string(s)) }
 
-// schemeTitle — схема для отказа; 0 — схема по умолчанию, удалённая — номером.
+// 0 — схема по умолчанию; удалённая называется номером.
 func schemeTitle(all []*PermissionScheme, id int64) any {
 	find := func(id int64) string {
 		for _, s := range all {
@@ -226,7 +218,6 @@ func schemeTitle(all []*PermissionScheme, id int64) any {
 	return find(id)
 }
 
-// ProjectSchemeSeen — схема проекта, какой её видел клиент (0 — по умолчанию).
 type ProjectSchemeSeen struct{ Scheme *int64 }
 
 func checkProjectSchemeSeen(ctx context.Context, r PermissionRepo, seen *ProjectSchemeSeen, now int64) error {
@@ -240,10 +231,10 @@ func checkProjectSchemeSeen(ctx context.Context, r PermissionRepo, seen *Project
 	return seenErr([]i18n.M{Ev("ev.seen_project_scheme", schemeTitle(all, *seen.Scheme), schemeTitle(all, now))}, nil)
 }
 
-// MemberSeen — роль участника, какой её видел клиент; пустая — в проекте его не было.
+// пустая — в проекте его не было
 type MemberSeen struct{ Role *string }
 
-// checkMemberSeen не даёт смене роли стать добавлением: участника убрали, пока у клиента он ещё в списке.
+// Участника убрали, пока у клиента он ещё в списке: смена роли не должна стать добавлением.
 func checkMemberSeen(ctx context.Context, r PermissionRepo, seen *MemberSeen, m ProjectMember, now string) error {
 	if seen == nil || *seen.Role == now {
 		return nil
@@ -284,7 +275,7 @@ func checkMemberSeen(ctx context.Context, r PermissionRepo, seen *MemberSeen, m 
 	return seenErr([]i18n.M{ch}, nil)
 }
 
-// WorkflowSeen — процесс, каким его видел клиент. Процесс пишется целиком, поэтому нужны все три поля.
+// Процесс пишется целиком, поэтому нужны все три поля.
 type WorkflowSeen struct {
 	Name        *string
 	Statuses    *[]workflow.WStatus
@@ -312,16 +303,16 @@ func checkWorkflowSeen(seen *WorkflowSeen, now *workflow.Workflow) error {
 	return seenErr(workflowChanges(withRenames(&was, ren), now, ren), now)
 }
 
-// workflowChanges — чем now отличается от was (ключи статусов в was уже нынешние, ren — их переименования).
+// Ключи статусов в was уже нынешние.
 func workflowChanges(was, now *workflow.Workflow, ren []StatusRename) []i18n.M {
-	// Переходы — своими строками: журнал пишет их списками «было → стало».
+	// Журнал пишет переходы списками «было → стало».
 	ch := append(renameEvents(now.ID, ren), diffWorkflow(was, &WorkflowInput{Name: now.Name, Statuses: now.Statuses, Transitions: was.Transitions})...)
 	for _, st := range now.Statuses {
 		old := was.Status(st.Key)
 		if old == nil {
 			continue
 		}
-		if old.ID != 0 && old.ID != st.ID { // удалили и завели заново под тем же ключом
+		if old.ID != 0 && old.ID != st.ID {
 			ch = append(ch, Ev("au.wf_status_removed", st.Key, old.Label), Ev("au.wf_status_added", st.Key, st.Label, Cat(st.Category)))
 		}
 		if old.WaitsOwner != st.WaitsOwner {

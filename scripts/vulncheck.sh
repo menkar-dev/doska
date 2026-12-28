@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# govulncheck тем же Go, которым собирается образ (версия — из Dockerfile). Код возврата: 0 — чисто,
-# 3 — найдена достижимая уязвимость, 2 — проверить не удалось. И то и другое останавливает выкат.
-# Нужна сеть: база уязвимостей и, на чистой машине, сам Go и govulncheck.
+# govulncheck тем же Go, что в Dockerfile. 0 — чисто, 3 — достижимая уязвимость, 2 — проверить не удалось; оба останавливают выкат. Нужна сеть.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 unchecked() {
@@ -16,7 +14,7 @@ tools=$(mktemp -d)
 trap 'rm -rf "$tools"' EXIT
 gov=$(go env GOVERSION) || unchecked "Go $ver недоступен"
 echo "govulncheck $GOVULNCHECK_VERSION на $gov"
-# Не go run: он заменяет код возврата программы своим.
+# go run заменяет код возврата своим
 GOBIN=$(cd "$tools" && pwd -W 2>/dev/null || pwd) go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ||
 	unchecked "govulncheck не установился"
 rc=0

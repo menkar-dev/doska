@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// /sprints?project= показывает в спринтах только задачи проекта; без фильтра — сортирует их по проекту.
 func TestSprintsPageProjectFilter(t *testing.T) {
 	_, srv := checklistBoard(t)
 	call(t, srv, "POST", "/api/sprints", map[string]any{"name": "S"}, 201)

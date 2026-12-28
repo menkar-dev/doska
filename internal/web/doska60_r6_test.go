@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// status = "Blocked" в кавычках читается как маркер, как и без них.
 func TestJQLStatusBlockedQuotedR6(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -21,7 +20,6 @@ func TestJQLStatusBlockedQuotedR6(t *testing.T) {
 	}
 	for _, q := range []string{`status = "Blocked"`, `status = "blocked"`, `status = blocked`, `status IN ("Blocked", "nothing-here")`} {
 		if q == `status IN ("Blocked", "nothing-here")` {
-			// второе значение — настоящая ошибка, а не маркер
 			if _, err := s.Search(ctx, store.SearchInput{JQL: q}); err == nil {
 				t.Errorf("%s: ждали ошибку про nothing-here", q)
 			}
@@ -34,7 +32,6 @@ func TestJQLStatusBlockedQuotedR6(t *testing.T) {
 	if got := searchIDs(t, s, `status != "Blocked"`); sameSet(got, want) || len(got) != 2 {
 		t.Errorf(`status != "Blocked": %v`, got)
 	}
-	// Сохранённый фильтр с кавычками работает.
 	f, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("held"), JQL: store.Ptr(`status = "Blocked"`), Author: "test"})
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +39,6 @@ func TestJQLStatusBlockedQuotedR6(t *testing.T) {
 	if res, err := s.Search(ctx, store.SearchInput{Filter: f}); err != nil || res.Count != 1 {
 		t.Errorf("фильтр: %+v %v", res, err)
 	}
-	// REST/MCP status=blocked: ошибка подсказывает, чем заменить.
 	if _, err := s.List(ctx, store.Filter{Status: []string{"blocked"}}); err == nil || !strings.Contains(err.Error(), "is: blocked") {
 		t.Errorf("status=blocked: %v", err)
 	}

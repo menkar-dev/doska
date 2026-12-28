@@ -1,7 +1,6 @@
 package issue
 
-// Version — версия (релиз) проекта с прогрессом по задачам. Модель домена: без JSON-тегов, форма наружу —
-// service.VersionDTO.
+// Без JSON-тегов: форма наружу — service.VersionDTO.
 type Version struct {
 	ID          int64
 	Project     string
@@ -9,9 +8,9 @@ type Version struct {
 	Description string
 	StartDate   string
 	ReleaseDate string
-	Status      string // unreleased | released
+	Status      string
 	ReleasedAt  string
-	// Прогресс: отменённые не считаются ни в итог, ни в готовое.
+	// Отменённые не считаются ни в итог, ни в готовое.
 	Tasks       int
 	Done        int
 	Open        int
@@ -21,7 +20,7 @@ type Version struct {
 	Overdue     bool
 }
 
-// Percent — доля готовых SP (а без оценок — доля готовых задач).
+// Без оценок — по числу задач.
 func (v *Version) Percent() int {
 	if v.Points > 0 {
 		return v.DonePoints * 100 / v.Points
@@ -32,7 +31,6 @@ func (v *Version) Percent() int {
 	return 0
 }
 
-// MarkOverdue ставит Overdue: невыпущенная версия с прошедшей датой выпуска на день today.
 func (v *Version) MarkOverdue(today string) {
 	v.Overdue = v.Status == "unreleased" && v.ReleaseDate != "" && v.ReleaseDate < today
 }

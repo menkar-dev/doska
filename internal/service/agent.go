@@ -10,14 +10,12 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// AgentService — пул агентов: выдача свободных имён, подпись по общему токену и чистка справочника.
-// Правила — internal/issue/agent.go.
 type AgentService struct {
 	repo  issue.AgentRepo
 	users issue.UserRepo
 	units issue.UserUnits
 	acl   Access
-	now   func() time.Time // часы хранилища: по ним истекает выдача имени
+	now   func() time.Time // по часам хранилища истекает выдача имени
 }
 
 func NewAgentService(repo issue.AgentRepo, users issue.UserRepo, units issue.UserUnits, acl Access, now func() time.Time) *AgentService {
@@ -30,19 +28,19 @@ func (s *AgentService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// Signer — под каким именем ляжет запись по общему токену; неизвестное имя и отключённый агент — отказ.
+// неизвестное имя и отключённый агент — отказ
 func (s *AgentService) Signer(ctx context.Context, name string) (string, error) {
 	return issue.SignerName(ctx, s.repo, s.users, name)
 }
 
-// Touch продлевает выдачу после удавшейся записи; сбой записи не портит.
+// сбой записи не портит
 func (s *AgentService) Touch(ctx context.Context, name string) {
 	if err := issue.TouchLease(ctx, s.units, s.repo, s.now(), name); err != nil && !i18n.Abandoned(ctx, err) {
 		log.Printf("срок имени агента не продлён: %v", err)
 	}
 }
 
-// Claim выдаёт свободное имя роли. Берёт обладатель общего токена или администратор: личный токен называет себя сам.
+// Личный токен называет себя сам: берёт только общий токен или администратор.
 func (s *AgentService) Claim(ctx context.Context, in ClaimInputDTO) (*LeaseDTO, error) {
 	if PrincipalOf(ctx) != nil {
 		if err := s.requireAdmin(ctx); err != nil {
@@ -56,7 +54,6 @@ func (s *AgentService) Claim(ctx context.Context, in ClaimInputDTO) (*LeaseDTO, 
 	return &LeaseDTO{Name: l.Name, Role: l.Role, Card: l.Card, Until: l.Until}, nil
 }
 
-// Release освобождает имя сразу; освобождение администратором попадает в журнал настроек.
 func (s *AgentService) Release(ctx context.Context, name string) error {
 	p := PrincipalOf(ctx)
 	if p != nil {
@@ -67,7 +64,6 @@ func (s *AgentService) Release(ctx context.Context, name string) error {
 	return issue.ReleaseAgent(ctx, s.units, name, p != nil)
 }
 
-// List — агенты справочника со сведениями для чистки; только администратору.
 func (s *AgentService) List(ctx context.Context) ([]*AgentDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -111,7 +107,7 @@ func (s *AgentService) List(ctx context.Context) ([]*AgentDTO, error) {
 	return out, nil
 }
 
-// RoleOf — роль агента по имени подписи (псевдоним без своей роли берёт роль основного): для отчётов по ролям.
+// псевдоним без своей роли берёт роль основного
 func (s *AgentService) RoleOf(ctx context.Context) (map[string]string, error) {
 	all, err := s.repo.Agents(ctx)
 	if err != nil {
@@ -155,7 +151,7 @@ func (s *AgentService) SetRole(ctx context.Context, id int64, role string) error
 	return issue.SetAgentRole(ctx, s.units, id, role)
 }
 
-// Cleanup объединяет или удаляет агентов; DryRun — предпросмотр без изменений. lang — язык причин отказа.
+// lang — язык причин отказа
 func (s *AgentService) Cleanup(ctx context.Context, in CleanupInputDTO, lang string) (*CleanupDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err

@@ -12,13 +12,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Вложения: размер и тип, квота, число на задачу, права удаления. Содержимое хранит каталог файлов
-// под именем — SHA-256, в базе — строка с метаданными; ввод-вывод — в хранилище.
-
-// AttachPerTask — сколько вложений может быть у задачи.
 const AttachPerTask = 100
 
-// HumanSize — размер для сообщений.
 func HumanSize(n int64) string {
 	switch {
 	case n >= 1<<20:
@@ -29,7 +24,7 @@ func HumanSize(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
-// CheckFileName — имя для показа и для Content-Disposition: без путей, управляющих символов и кавычек.
+// Имя идёт и в Content-Disposition.
 func CheckFileName(v string) (string, error) {
 	v = strings.TrimSpace(filepath.Base(strings.ReplaceAll(v, `\`, "/")))
 	if v == "" || v == "." || v == "/" {
@@ -46,7 +41,7 @@ func CheckFileName(v string) (string, error) {
 	return v, nil
 }
 
-// DetectMime — тип по началу содержимого; параметры (charset) остаются только у text/*.
+// charset остаётся только у text/*.
 func DetectMime(head []byte) string {
 	mime := http.DetectContentType(head)
 	if i := strings.IndexByte(mime, ';'); i > 0 && !strings.HasPrefix(mime, "text/") {
@@ -55,11 +50,10 @@ func DetectMime(head []byte) string {
 	return mime
 }
 
-// AttachLimits — пределы хранилища файлов: на один файл и на все вместе (0 — без предела).
+// 0 — без предела.
 type AttachLimits struct{ Max, Total int64 }
 
-// Attach — новое вложение задачи; возвращает номер строки. Права записи в задачу проверяет вызывающий.
-// Задача архивного проекта — только чтение.
+// Права записи в задачу проверяет вызывающий.
 func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name, author string, body io.Reader) (int64, error) {
 	lim, ok := f.Limits()
 	if !ok {
@@ -103,8 +97,7 @@ func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name,
 		if err := tx.ProjectWritable(ctx, project); err != nil {
 			return err
 		}
-		// Новое ли содержимое — по строкам, а не по файлу на диске: файл без строк (его держат старые
-		// снимки) квоту не обходит.
+		// Новизна — по строкам, а не по файлу на диске: файл без строк (его держат старые снимки) квоту не обходит.
 		if lim.Total > 0 {
 			known, err := tx.HasContent(ctx, up.Sum)
 			if err != nil {
@@ -144,7 +137,7 @@ func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name,
 	return id, nil
 }
 
-// CanDeleteAttachment — по токену только своё и никогда не владельца; администратор в интерфейсе удаляет любое.
+// По токену только своё и никогда не владельца.
 func CanDeleteAttachment(a *Attachment, author string, anyAuthor bool) error {
 	if anyAuthor {
 		return nil
@@ -158,8 +151,7 @@ func CanDeleteAttachment(a *Attachment, author string, anyAuthor bool) error {
 	return nil
 }
 
-// DeleteAttachment удаляет вложение; файл уходит, когда на него больше никто не ссылается. Права записи в задачу
-// проверяет вызывающий.
+// Права записи в задачу проверяет вызывающий.
 func DeleteAttachment(ctx context.Context, u AttachUnits, f AttachFiles, id int64, author string, anyAuthor bool) error {
 	author = AuthorOr(author)
 	err := u.Write(ctx, func(tx AttachScope) error {
@@ -198,10 +190,8 @@ func DeleteAttachment(ctx context.Context, u AttachUnits, f AttachFiles, id int6
 	return nil
 }
 
-// ErrNoFiles — каталог вложений не настроен.
 var ErrNoFiles = i18n.Invalid("err.attach.disabled")
 
-// CheckAttachmentDelete — удаление вложения: правила checkItem.
 func CheckAttachmentDelete(ctx context.Context, r AttachRepo, tasks TaskProjects, rights ProjectRights, id int64, author string, ui bool) (bool, error) {
 	if checked(ctx, rights) == nil {
 		return ui, nil
@@ -216,7 +206,7 @@ func CheckAttachmentDelete(ctx context.Context, r AttachRepo, tasks TaskProjects
 	return checkItem(ctx, tasks, rights, a.Task, id, a.Author, author, true, ui)
 }
 
-// LoadAttachment — вложение; вложение невидимой задачи отвечает как несуществующее.
+// Вложение невидимой задачи отвечает как несуществующее.
 func LoadAttachment(ctx context.Context, r AttachRepo, tasks TaskProjects, rights ProjectRights, id int64) (*Attachment, error) {
 	a, found, err := r.Attachment(ctx, id)
 	if err != nil {
@@ -236,7 +226,7 @@ func LoadAttachment(ctx context.Context, r AttachRepo, tasks TaskProjects, right
 	return a, nil
 }
 
-// TaskAttachmentList — вложения задачи; невидимая и несуществующая задача отвечают одинаково.
+// Невидимая и несуществующая задача отвечают одинаково.
 func TaskAttachmentList(ctx context.Context, r AttachRepo, tasks TaskRepo, rights ProjectRights, task int64) ([]*Attachment, error) {
 	if rights.Scoped(ctx) {
 		if _, err := seeTask(ctx, tasks, rights, task); err != nil {

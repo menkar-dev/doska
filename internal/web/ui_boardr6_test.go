@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// запомненные дорожки приходят от сервера без
-// перезагрузки страницы, подпись «Cards» не нажимает S, фокус не теряется при
-// сворачивании колонки, свёрнутая дорожка эпиков не сворачивает «Unassigned».
 func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Дорожки", laneStatuses, nil)
@@ -21,7 +18,6 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 		u.open("/?project=r6&sprint=")
 		u.wait("доска", u.inCol(a.ID, "ready"))
 
-		// S5: щелчок по тексту подписи не нажимает первую кнопку группы.
 		u.js(`document.querySelector(".yt-lbl:nth-of-type(2), .yt-tools > .yt-lbl:last-child").click()`, nil)
 		if u.jsBool(`document.querySelector('button[data-size="s"]').classList.contains("on")`) || u.jsStr(`localStorage.getItem("tb.board.size") || ""`) != "" {
 			u.Errorf("щелчок по слову «Cards» выбрал размер S")
@@ -30,7 +26,6 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 			u.Errorf("группа кнопок внутри <label>")
 		}
 
-		// S3: режим дорожек запомнен кукой — открытие без lanes отдаёт его сразу, без редиректа.
 		u.nav(func() { u.click(`.yt-seg a[data-lanes="epic"]`) })
 		u.open("/?project=r6&sprint=")
 		u.wait("дорожки по эпикам", `document.querySelector(".board").dataset.lanes === "epic" && !!document.querySelector(".yt-lane")`)
@@ -38,7 +33,7 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 			u.Errorf("страница перезагрузила себя с lanes в адресе: %s", u.url())
 		}
 
-		// N4: свёрнутая «Uncategorized» эпик-режима не трогает «Unassigned» режима исполнителей.
+		// «Uncategorized» эпик-режима не трогает «Unassigned» режима исполнителей
 		u.clickJS(`[data-lane-toggle="uncat"]`)
 		u.wait("свёрнута", `document.querySelector('.yt-lane[data-lane="uncat"]').classList.contains("collapsed")`)
 		u.nav(func() { u.click(`.yt-seg a[data-lanes="assignee"]`) })
@@ -47,7 +42,6 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 			u.Errorf("«Unassigned» свёрнута вместе с «Uncategorized cards»")
 		}
 
-		// S4: фокус переходит на парную кнопку заголовка колонки.
 		u.js(`document.querySelector('.colh[data-col="ready"] .cc').focus()`, nil)
 		u.clickJS(`.colh[data-col="ready"] .cc`)
 		u.wait("фокус на .vt", `document.activeElement === document.querySelector('.colh[data-col="ready"] .vt')`)

@@ -63,14 +63,12 @@ func TestHTTPSOnlyCookieAndHSTS(t *testing.T) {
 	if resp, _ := do(t, "GET", srv.URL+"/api/v1/ping", "", ext, tls, with(authCookie)); resp.StatusCode != 401 {
 		t.Errorf("имя без префикса по https принято: %d", resp.StatusCode)
 	}
-	// Без признака TLS на внешнем имени вход по cookie не выдаётся и не принимается.
 	if resp := postLogin(t, srv, ext); resp.StatusCode != 403 || len(resp.Cookies()) != 0 {
 		t.Errorf("вход по http: %d %v", resp.StatusCode, resp.Cookies())
 	}
 	if resp, _ := do(t, "GET", srv.URL+"/api/v1/ping", "", ext, with(authCookie)); resp.StatusCode != 401 {
 		t.Errorf("cookie по http: %d", resp.StatusCode)
 	}
-	// С самой машины вход работает как раньше.
 	local := postLogin(t, srv)
 	if local.StatusCode != 303 || len(local.Cookies()) != 1 || local.Cookies()[0].Secure || local.Cookies()[0].Name != authCookie ||
 		local.Header.Get("Strict-Transport-Security") != "" {
@@ -107,7 +105,6 @@ func TestExternalHostWarning(t *testing.T) {
 	}
 }
 
-// Ни один ответ REST и MCP не разрешает себя хранить — ни удачный, ни отказ.
 func TestAPIResponsesAreNotStored(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -188,7 +185,7 @@ func TestSessionIdleTimeout(t *testing.T) {
 	_, exp = sessionTimes(t, st)
 	near("обращение продлевает", exp, time.Now().Add(service.SessionIdle))
 
-	// Вход, открытый до появления срока простоя, живёт 30 дней: первое обращение ставит общий срок.
+	// вход без срока простоя живёт 30 дней: первое обращение ставит общий срок
 	setSession(t, st, time.Now().Add(-time.Hour), time.Now().Add(service.SessionTTL-time.Hour))
 	owner.want(t, "GET", "/api/v1/ping", nil, 204)
 	_, exp = sessionTimes(t, st)

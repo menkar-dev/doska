@@ -33,12 +33,10 @@ func settingsProject(u *U, key string) service.ProjectDTO {
 	return service.ProjectDTO{}
 }
 
-// settingsState — подпись состояния секции.
 func settingsState(u *U, sec string) string {
 	return u.jsStr(`document.querySelector("` + sec + ` [data-state]").textContent.trim()`)
 }
 
-// DOSKA-171: /settings ведёт на страницу проекта, проект выбирается один раз в шапке.
 func TestBrowserSettingsProjectPickerDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("aaa", "Aaa")
@@ -64,7 +62,6 @@ func TestBrowserSettingsProjectPickerDOSKA171(t *testing.T) {
 	})
 }
 
-// Архивный проект: страница работает (нет кнопок сохранения), Unarchive и выбор проекта живы.
 func TestBrowserSettingsArchivedDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("arc", "Arc")
@@ -78,14 +75,13 @@ func TestBrowserSettingsArchivedDOSKA171(t *testing.T) {
 		}
 		u.click("[data-act=unarchive]")
 		u.waitToast("Project restored", false)
-		// complete: до конца загрузки обработчик select ещё не повешен, и change уходит в пустоту.
+		// до конца загрузки обработчик select не повешен, и change уходит в пустоту
 		u.wait("перечитано", `document.readyState === "complete" && !document.querySelector("[data-act=unarchive]") && !!document.querySelector("[data-act=archive]")`)
 		u.nav(func() { u.setValue("select[data-project-pick]", "live") })
 		u.wait("выбор проекта работает", `location.pathname === "/settings/projects/live"`)
 	})
 }
 
-// Ошибка сохранения секции — «Save failed»; несохранённое при уходе со страницы спрашивает; ?cl= ведёт на проект.
 func TestBrowserSettingsFailAndGuardDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("flr", "Flr")
@@ -118,7 +114,6 @@ func TestBrowserSettingsFailAndGuardDOSKA171(t *testing.T) {
 	})
 }
 
-// General: состояние No changes → Unsaved → Saved, без перезагрузки; Ctrl+S сохраняет секцию.
 func TestBrowserSettingsGeneralDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("gen", "Gen")
@@ -143,21 +138,19 @@ func TestBrowserSettingsGeneralDOSKA171(t *testing.T) {
 		if p.Name != "Gen two" {
 			t.Fatalf("имя %q", p.Name)
 		}
-		// Клавиатура: поле → Ctrl+S.
 		u.fill("#g-name", "Gen three")
 		u.key("Ctrl+S")
 		u.wait("сохранено с клавиатуры", `/^Saved \d/.test(document.querySelector("#general [data-state]").textContent.trim()) && document.querySelector("#g-name").value === "Gen three"`)
 		if p = settingsProject(u, "gen"); p.Name != "Gen three" {
 			t.Fatalf("Ctrl+S: имя %q", p.Name)
 		}
-		// Деструктивное — отдельно и красным (button.danger вне подвала с Save).
+		// button.danger вне подвала с Save
 		if !u.jsBool(`!!document.querySelector("#general .ps-zone button.danger[data-act=delete-project]") && !document.querySelector("#general > footer button.danger")`) {
 			t.Fatal("удаление не вынесено в отдельный блок")
 		}
 	})
 }
 
-// Workflow: текущий процесс и превью цепочкой, смена с сопоставлением статусов.
 func TestBrowserSettingsWorkflowDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		a := u.workflow("Flow A", laneStatuses, nil)
@@ -182,7 +175,6 @@ func TestBrowserSettingsWorkflowDOSKA171(t *testing.T) {
 	})
 }
 
-// Board: показ бэклога сохраняется кнопкой секции, лимиты WIP — только чтение с именами из процесса.
 func TestBrowserSettingsBoardDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Flow W", laneStatuses, nil)
@@ -212,7 +204,6 @@ func TestBrowserSettingsBoardDOSKA171(t *testing.T) {
 	})
 }
 
-// DoR/DoD: переключатель и режим на одной строке, режим недоступен у выключенного списка.
 func TestBrowserSettingsChecklistsDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "chk", nil, nil)
@@ -237,7 +228,6 @@ func TestBrowserSettingsChecklistsDOSKA171(t *testing.T) {
 	})
 }
 
-// Workspace: метка сохраняется строкой без перезагрузки, процесс — секцией; создание — по месту.
 func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("wsp", "Wsp")
@@ -253,7 +243,6 @@ func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 		if u.count("[data-project-pick]") != 0 {
 			t.Fatal("в Workspace есть выбор проекта")
 		}
-		// Метка.
 		u.fill(`tr[data-label=bug] input[name=name]`, "Bug fix")
 		u.wait("несохранённое", `document.querySelector("#labels [data-state]").classList.contains("dirty")`)
 		u.click(`tr[data-label=bug] button[data-act=save-label]`)
@@ -262,7 +251,6 @@ func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 		if !u.jsBool(`window.__keep === 1`) {
 			t.Fatal("страница перезагрузилась при сохранении метки")
 		}
-		// Ctrl+S сохраняет строку метки с фокусом.
 		u.fill(`tr[data-label=bug] input[name=name]`, "Bug fix 2")
 		u.key("Ctrl+S")
 		u.wait("метка сохранена с клавиатуры", `/^Saved \d/.test(document.querySelector("#labels [data-state]").textContent.trim())`)
@@ -273,7 +261,6 @@ func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 		if len(ls.Labels) == 0 || ls.Labels[0].Name != "Bug fix 2" {
 			t.Fatalf("Ctrl+S не сохранил метку: %+v", ls.Labels)
 		}
-		// Процесс: правка статуса → Unsaved → Save → Saved, без перезагрузки.
 		u.wait("редактор", `document.querySelectorAll("[data-statuses] tr").length > 0`)
 		if s := settingsState(u, "#workflows"); s != "No changes" {
 			t.Fatalf("процесс до правок %q", s)
@@ -292,7 +279,6 @@ func TestBrowserSettingsWorkspaceDOSKA171(t *testing.T) {
 	})
 }
 
-// Мобильный вид: страница не едет вбок, боковая навигация — лентой.
 func TestBrowserSettingsMobileDOSKA171(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("mob", "Mob")
@@ -311,7 +297,7 @@ func TestBrowserSettingsMobileDOSKA171(t *testing.T) {
 	})
 }
 
-// Снимки 1440 светлая/тёмная и мобильный; только с DOSKA171_SHOTS=каталог.
+// только с DOSKA171_SHOTS=каталог
 func TestBrowserSettingsShotsDOSKA171(t *testing.T) {
 	dir := os.Getenv("DOSKA171_SHOTS")
 	if dir == "" {

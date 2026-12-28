@@ -16,13 +16,10 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Разовый импорт из docs/status-current.md трекера через REST: таблицы разбираются из файла,
-// остальное (заголовок, проект, метки, оценка, связи) — в seed_plan.json (go:embed).
-// Идемпотентно по заголовку.
+// Таблицы разбираются из docs/status-current.md, остальное — в seed_plan.json. Идемпотентно по заголовку.
 
 const seedAuthor = "seed"
 
-// seedItem — запись плана из seed_plan.json (рядом с этим файлом).
 type seedItem struct {
 	Title    string     `json:"title"`
 	Project  string     `json:"project"`
@@ -31,8 +28,8 @@ type seedItem struct {
 	Value    int        `json:"value"`
 	Tags     []string   `json:"tags"`
 	Assignee string     `json:"assignee"`
-	Status   string     `json:"status"`      // если пусто — из эмодзи в файле
-	Desc     string     `json:"description"` // для задач, которых в файле нет строкой
+	Status   string     `json:"status"`      // пусто — из эмодзи в файле
+	Desc     string     `json:"description"` // для задач, которых нет строкой в файле
 	Links    []seedLink `json:"links"`
 }
 
@@ -41,7 +38,6 @@ type seedLink struct {
 	To   string `json:"to"`
 }
 
-// seedPlanFile — план импорта: порядок и записи по ключам.
 type seedPlanFile struct {
 	Order []string            `json:"order"`
 	Items map[string]seedItem `json:"items"`
@@ -50,8 +46,6 @@ type seedPlanFile struct {
 //go:embed seed_plan.json
 var seedPlanJSON []byte
 
-// loadSeedPlan разбирает встроенный план строго: неизвестное поле, ключ порядка
-// без записи и связь на несуществующий ключ — ошибка, а не молчаливый пропуск.
 func loadSeedPlan(raw []byte) (seedPlanFile, error) {
 	var p seedPlanFile
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -76,7 +70,7 @@ func loadSeedPlan(raw []byte) (seedPlanFile, error) {
 	return p, nil
 }
 
-// statusFromEmoji: если в ячейке несколько значков, побеждает самый «стоящий».
+// из нескольких значков побеждает самый «стоящий»
 func statusFromEmoji(cell string) string {
 	for _, m := range []struct{ e, s string }{
 		{"⏸", "todo"}, {"❓", "waiting_owner"}, {"📱", "waiting_device"},
@@ -96,7 +90,6 @@ type seedRow struct {
 	Refs   string
 }
 
-// parseStatusDoc разбирает три таблицы файла в строки по ключам.
 func parseStatusDoc(r io.Reader, source string) (map[string]seedRow, error) {
 	out := map[string]seedRow{}
 	section := ""
@@ -212,7 +205,7 @@ func runSeed(file, base string, dry bool) error {
 	for _, t := range tasks {
 		byTitle[t.Title] = t.ID
 	}
-	// Проекты теперь сущности: недостающие заводятся (с процессом по умолчанию).
+	// недостающие проекты заводятся
 	var projs []service.ProjectDTO
 	if err := seedAll(cl, "/api/v1/projects?include_archived=1", &projs); err != nil {
 		return err
@@ -263,7 +256,7 @@ func runSeed(file, base string, dry bool) error {
 		}
 		ids[key] = t.ID
 		created++
-		// Создаётся задача только в бэклоге; статус из файла — обычным переходом.
+		// создаётся только в бэклоге; статус — обычным переходом
 		patch := map[string]any{"priority": plan.Prio, "value": plan.Value, "author": seedAuthor, "reason": "оценка агента"}
 		if status != "" && status != t.Status {
 			patch["status"] = status
@@ -303,7 +296,7 @@ func runSeed(file, base string, dry bool) error {
 	return nil
 }
 
-// seedAll читает коллекцию v1 до конца: страницы по 500, пока есть next_cursor.
+// страницы по 500, пока есть next_cursor
 func seedAll[T any](cl *seedClient, path string, out *[]T) error {
 	cursor := ""
 	for {

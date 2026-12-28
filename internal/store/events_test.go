@@ -25,7 +25,6 @@ func logTexts(t *testing.T, s *Store, id int64, lang string) []string {
 	return out
 }
 
-// История одной задачи читается на языке читателя; переименованный статус виден в уже записанных событиях.
 func TestEventHistoryLanguageAndStatusRename(t *testing.T) {
 	s, err := OpenMem(t, 0)
 	if err != nil {
@@ -56,7 +55,6 @@ func TestEventHistoryLanguageAndStatusRename(t *testing.T) {
 	}
 }
 
-// Записи прежнего формата (без ключа) показываются как записаны на любом языке; колонки key/args — NULL.
 func TestLegacyEntriesRenderAsStored(t *testing.T) {
 	s, err := OpenMem(t, 0)
 	if err != nil {
@@ -91,7 +89,6 @@ func TestLegacyEntriesRenderAsStored(t *testing.T) {
 	}
 }
 
-// Аргументы событий переживают JSON: вложенные сообщения, статусы, типы, числа.
 func TestEventArgsRoundTrip(t *testing.T) {
 	in := ev("ev.chg", Fld("State"), St{WF: 3, Key: "k", Lab: "L"}, Typ("bug"), Paren{ev("ev.why_release", "1.0"), "r"})
 	s, err := OpenMem(t, 0)
@@ -111,7 +108,6 @@ func TestEventArgsRoundTrip(t *testing.T) {
 	}
 }
 
-// Миграция №29 повторно ничего не ломает и колонки на месте.
 func TestEventColumnsMigrationIdempotent(t *testing.T) {
 	SkipPG(t, "user_version и файл — только SQLite")
 	path := t.TempDir() + "/m.db"
@@ -136,7 +132,6 @@ func TestEventColumnsMigrationIdempotent(t *testing.T) {
 	}
 }
 
-// Аргументы не той формы и ключ, которого нет в каталоге, страницу не роняют: показывается сохранённый текст.
 func TestEventBadArgsRenderAsStored(t *testing.T) {
 	s, err := OpenMem(t, 0)
 	if err != nil {

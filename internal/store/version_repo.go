@@ -15,7 +15,7 @@ const versionCols = `v.id, v.project, v.name, v.description, v.start_date, v.rel
 	(SELECT COALESCE(SUM(t.points), 0) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.fix_version = v.id AND st.category = 'done'),
 	(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.fix_version = v.id AND st.category <> 'cancelled' AND t.points IS NULL)`
 
-// Порядок версий: по дате выпуска (без даты — в конце), затем по заведению.
+// без даты — в конце
 const (
 	versionsFrom    = `SELECT ` + versionCols + ` FROM versions v WHERE `
 	versionOrder    = ` ORDER BY v.release_date IS NULL, v.release_date, v.id`
@@ -25,11 +25,8 @@ const (
 	qVersionsExcept = versionsFrom + `v.project = ? AND v.status = 'unreleased' AND v.id <> ?` + versionOrder
 )
 
-// versionRepo — чтения версий: запросы и сборка модели, правил нет. Записей у него нет по типу: пишет только
-// versionTx.
 type versionRepo struct{ q Querier }
 
-// versionTx — репозиторий над транзакцией единицы работы: чтения видят её записи, записи идут в неё.
 type versionTx struct {
 	versionRepo
 	tx    *sql.Tx
@@ -41,7 +38,6 @@ var (
 	_ issue.VersionTx   = versionTx{}
 )
 
-// VersionRepo — чтения версий для сервисного слоя.
 func (s *Store) VersionRepo() issue.VersionRepo { return versionRepo{q: s.DB} }
 
 func scanVersions(rows *sql.Rows, err error) ([]*issue.Version, error) {
@@ -125,7 +121,6 @@ func (r versionRepo) VersionTasks(ctx context.Context, id int64, openOnly bool) 
 	return refsTx(ctx, r.q, `t.fix_version = ?`, id)
 }
 
-// versionName — имя версии для журнала задачи; «—», если версии не прочитать.
 func (r versionRepo) versionName(ctx context.Context, id int64) string {
 	name := "—"
 	r.q.QueryRowContext(ctx, `SELECT name FROM versions WHERE id = ?`, id).Scan(&name)

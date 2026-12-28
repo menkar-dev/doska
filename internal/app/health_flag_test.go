@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// -health берёт секрет из файла работающего сервиса, а заданный в окружении — в первую очередь.
+// заданный в окружении секрет — в первую очередь
 func TestHealthSecretSources(t *testing.T) {
 	var got string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -15,11 +15,10 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Пользователи, пароли, участники проектов и уведомления по REST и MCP: удачи и отказы по каждому решению
-// на en и ru, дамп таблиц и счётчики сессий — байт в байт. Пароли и хэши в эталон не попадают: тест это проверяет.
+// Дамп таблиц и счётчики сессий байт в байт; пароли и хэши в эталон не попадают.
 // Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestUsersCorpus|TestUsersRightsCorpus|TestNotifyCorpus' (на SQLite и с -tags pg).
 
-// Выдуманные пароли корпуса: ни один не должен встретиться в ответах и эталонах.
+// выдуманные пароли
 var corpusPasswords = []string{"corpus-pass-alice-1", "corpus-pass-bob-22", "corpus-pass-new-333", "corpus-pass-own-4444", "corpus-pass-owner-5", "owner-password-1"}
 
 func noSecrets(t *testing.T, res string) {
@@ -36,7 +35,7 @@ func noSecrets(t *testing.T, res string) {
 	}
 }
 
-// dumpUsers — таблицы пользователей без хэша: только есть ли он; сессии — счётчиком (идентификаторы случайны).
+// только есть ли хэш; сессии счётчиком — идентификаторы случайны
 func dumpUsers(t *testing.T, db *sql.DB, out *strings.Builder) {
 	t.Helper()
 	q := func(title, query string) {
@@ -97,7 +96,6 @@ func TestUsersCorpus(t *testing.T) {
 	if err := st.EnsureOwner(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// Имя, под которым уже пишет агент, занять учётной записью нельзя.
 	h.task("infra", "Задача агента", nil)
 	sessions := func(label string) {
 		var n int
@@ -121,7 +119,6 @@ func TestUsersCorpus(t *testing.T) {
 		fmt.Fprintf(&h.out, "## authenticate %s: %v\n", label, err == nil)
 	}
 
-	// Создание.
 	u := func(extra map[string]any) map[string]any {
 		b := map[string]any{"password": corpusPasswords[0]}
 		for k, v := range extra {
@@ -144,7 +141,6 @@ func TestUsersCorpus(t *testing.T) {
 	carol := h.id(h.one("create carol", "POST", "/api/users", u(map[string]any{"username": "carol", "role": "member"})))
 	h.both("users list", "GET", "/api/users", nil)
 
-	// Правка: роль, имя, отключение, последний администратор.
 	ap := func(id int64) string { return fmt.Sprintf("/api/users/%d", id) }
 	h.both("update unknown", "PATCH", ap(999), map[string]any{"name": "x"})
 	h.both("update bad role", "PATCH", ap(alice), map[string]any{"role": "root"})
@@ -169,7 +165,6 @@ func TestUsersCorpus(t *testing.T) {
 	h.one("disable bob again", "PATCH", ap(bob), map[string]any{"disabled": true, "role": "member"})
 	h.one("enable bob", "PATCH", ap(bob), map[string]any{"disabled": false, "role": "admin"})
 
-	// Отключение гасит сессии; смена пароля тоже.
 	login("alice", corpusPasswords[0])
 	login("alice", corpusPasswords[0])
 	login("bob", corpusPasswords[1])
@@ -194,7 +189,6 @@ func TestUsersCorpus(t *testing.T) {
 	canLogin("alice new password", "alice", corpusPasswords[3])
 	h.both("own password no principal", "POST", "/api/account/password", map[string]any{"current": corpusPasswords[3], "password": corpusPasswords[4]})
 
-	// Участники проектов.
 	mp := func(key string) string { return "/api/projects/" + key + "/members" }
 	h.both("members unknown project", "GET", mp("ghost"), nil)
 	h.both("members empty", "GET", mp("infra"), nil)
@@ -215,7 +209,6 @@ func TestUsersCorpus(t *testing.T) {
 	compareAdminGolden(t, "users", stableStamps(res))
 }
 
-// Права: администратор по cookie, участник, общий токен агентов и свой пароль.
 func TestUsersRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t, "infra")
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
@@ -271,7 +264,6 @@ func TestUsersRightsCorpus(t *testing.T) {
 		fmt.Fprintf(&out, "-- %s %s %d\n%s\n", c.method, c.path, code, raw)
 	}
 
-	// Свой пароль: чужой текущий, короткий, удачный; входы пользователя отзываются.
 	count("alice before", ua.ID)
 	do("own password wrong current", alice, "POST", "/api/account/password", map[string]any{"current": "corpus-wrong-pass-9", "password": corpusPasswords[2]})
 	do("own password short", alice, "POST", "/api/account/password", map[string]any{"current": corpusPasswords[0], "password": "short"})
@@ -292,7 +284,6 @@ func TestUsersRightsCorpus(t *testing.T) {
 	compareAdminGolden(t, "users_rights", stableStamps(res))
 }
 
-// doLang — запрос с cookie входа и языком, ответ как есть.
 func doLang(t *testing.T, srv *httptest.Server, s *sess, lang, method, path string, body any) (int, []byte) {
 	t.Helper()
 	var rd io.Reader
@@ -314,7 +305,7 @@ func doLang(t *testing.T, srv *httptest.Server, s *sess, lang, method, path stri
 	return resp.StatusCode, raw
 }
 
-// fixOwnerStamp — владельца заводит OpenMem до того, как корпус зафиксировал часы.
+// владельца заводит OpenMem до того, как корпус зафиксировал часы
 func fixOwnerStamp(t *testing.T, st *store.Store) {
 	t.Helper()
 	if _, err := st.DB.Exec(`UPDATE users SET created_at = ? WHERE username = ?`, st.Stamp(), store.OwnerUser); err != nil {

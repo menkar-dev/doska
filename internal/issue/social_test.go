@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// memLinks — граф связей в памяти: правила связей проверяются без базы.
 type memLinks struct {
 	LinkScope
 	tasks   map[int64]memTask
@@ -123,7 +122,7 @@ func TestAddLinkRules(t *testing.T) {
 		from  int64
 		typ   string
 		to    int64
-		key   string // ключ отказа; пусто — удача
+		key   string // пусто — удача
 		added bool
 	}
 	cases := []struct {
@@ -317,7 +316,6 @@ func TestAttachDeleteRights(t *testing.T) {
 	}
 }
 
-// memAttach — хранилище вложений в памяти: лимиты и отказы проверяются без базы и файлов.
 type memAttach struct {
 	AttachTx
 	lim       AttachLimits

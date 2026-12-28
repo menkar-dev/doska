@@ -6,9 +6,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// AttachmentDTO — вложение наружу.
 type AttachmentDTO struct {
 	ID        int64  `json:"id"`
 	TaskID    int64  `json:"task_id"`
@@ -18,12 +15,11 @@ type AttachmentDTO struct {
 	SHA256    string `json:"sha256"`
 	Author    string `json:"author"`
 	CreatedAt string `json:"created_at"`
-	// Image — безопасная растровая картинка: у неё превью, остальное только скачивается.
+	// безопасная растровая картинка
 	Image bool   `json:"image"`
 	URL   string `json:"url"`
 }
 
-// AttachInputDTO — вход загрузки: имя файла, автор и тело как есть.
 type AttachInputDTO struct {
 	Name   string
 	Author string
@@ -43,7 +39,7 @@ func attachmentDTOs(as []*issue.Attachment) []*AttachmentDTO {
 	return out
 }
 
-// model — то, что нужно каталогу файлов, чтобы найти содержимое.
+// чтобы каталог файлов нашёл содержимое
 func (a *AttachmentDTO) model() *issue.Attachment {
 	return &issue.Attachment{ID: a.ID, Task: a.TaskID, Name: a.Name, Mime: a.Mime, Size: a.Size, SHA256: a.SHA256}
 }

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Отказ переноса — код 1 и ни одного обращения к базе: нет URL, оба режима разом, нет файла.
+// без единого обращения к базе
 func TestRunImportRefusals(t *testing.T) {
 	t.Setenv("MIGRATE_DATABASE_URL", "")
 	t.Setenv("DATABASE_URL", "")
@@ -24,7 +24,7 @@ func TestRunImportRefusals(t *testing.T) {
 	}
 }
 
-// Перенос не поднимает сервис: ему не нужен токен, и до проверок сервера дело не доходит.
+// ему не нужен токен
 func TestImportFlagRunsWithoutToken(t *testing.T) {
 	if os.Getenv("TASKBOARD_TEST_IMPORT_CHILD") == "1" {
 		os.Args = []string{"doska", "-verify-sqlite", "нет.db"}
@@ -43,7 +43,7 @@ func TestImportFlagRunsWithoutToken(t *testing.T) {
 	}
 }
 
-// Файл SQLite с меткой переноса: без DATABASE_URL доска на нём не стартует; -back-to-sqlite снимает метку.
+// -back-to-sqlite снимает метку
 func TestMovedSQLiteRefusesToStart(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "board.db")
 	if os.Getenv("TASKBOARD_TEST_MOVED_CHILD") == "1" {

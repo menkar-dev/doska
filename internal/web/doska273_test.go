@@ -15,7 +15,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// brokenBoard — доска без одной таблицы: любое её чтение даёт сырую ошибку базы с её именем.
+// любое чтение даёт сырую ошибку базы с именем таблицы
 func brokenBoard(t *testing.T, table string) (*store.Store, *httptest.Server) {
 	t.Helper()
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -114,7 +114,6 @@ func TestAbandonedRequestIsNotLogged(t *testing.T) {
 	}
 }
 
-// Превышение размера тела — не сбой: текст остаётся.
 func TestOversizedBodyKeepsItsText(t *testing.T) {
 	err := &http.MaxBytesError{Limit: 1}
 	if got := i18n.ErrText("ru", err); got != err.Error() {

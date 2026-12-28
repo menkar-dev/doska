@@ -14,7 +14,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// doska259Delete убирает строку статуса key в редакторе процесса и нажимает «Сохранить»; возвращает тосты-ошибки.
 func (u *U) doska259Delete(wf int64, key, shot string) []string {
 	row := fmt.Sprintf(`[...document.querySelectorAll("[data-statuses] tr")].findIndex((r) => r.querySelector("input[data-f=key]").value === %q)`, key)
 	u.login()
@@ -38,7 +37,6 @@ func (u *U) doska259Delete(wf int64, key, shot string) []string {
 	return bad
 }
 
-// doska259Modal — после удаления статуса с карточками открыта модалка с их числом и выбором статуса.
 func (u *U) doska259Modal(n int) {
 	const modal = `(() => { const d = [...document.querySelectorAll("dialog[open]")].find((x) => x.querySelector("select")); return d ? d.innerText : ""; })()`
 	txt := u.jsStr(modal)
@@ -49,7 +47,6 @@ func (u *U) doska259Modal(n int) {
 	}
 }
 
-// DOSKA-259: карточки статуса — в действующем проекте. Ждём модалку переноса без ошибки.
 func TestBrowserDeleteStatusActiveCardsDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -63,8 +60,7 @@ func TestBrowserDeleteStatusActiveCardsDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259: удаляется единственный статус категории backlog (в процессах доски это todo) с карточками —
-// модалка спрашивает, куда их перенести.
+// в процессах доски это todo
 func TestBrowserDeleteLastBacklogStatusDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -78,8 +74,6 @@ func TestBrowserDeleteLastBacklogStatusDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259: на том же процессе есть архивный проект с карточкой в удаляемом статусе — модалка
-// открывается, карточки действующего проекта можно перенести.
 func TestBrowserDeleteStatusArchivedCardsDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -96,7 +90,6 @@ func TestBrowserDeleteStatusArchivedCardsDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259, REST: удаление статуса с карточками без mapping — 409 с их числом, с mapping — перенос.
 func TestBrowserDeleteStatusRESTDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -134,7 +127,6 @@ func TestBrowserDeleteStatusRESTDOSKA259(t *testing.T) {
 
 const doska259Dlg = "#dlg-wf-move"
 
-// doska259Moved — сколько событий переноса в журнале карточки.
 func (u *U) doska259Moved(id int64) int {
 	var d service.TaskDetailDTO
 	u.api("GET", fmt.Sprintf("/api/tasks/%d", id), nil, &d)
@@ -147,7 +139,6 @@ func (u *U) doska259Moved(id int64) int {
 	return n
 }
 
-// doska259Flow — ключ → категория статусов процесса.
 func (u *U) doska259Flow(wf int64) map[string]string {
 	var cur struct {
 		Statuses []struct{ Key, Category string } `json:"statuses"`
@@ -165,7 +156,6 @@ func (u *U) doska259Confirm() {
 	u.wait("процесс сохранён", `!document.querySelector("dialog[open]") && document.querySelector("#workflows [data-state]").classList.contains("saved")`)
 }
 
-// DOSKA-259: подтверждение в модалке переносит карточки в выбранный статус, пишет событие каждой и удаляет статус.
 func TestBrowserDeleteStatusConfirmDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -192,7 +182,6 @@ func TestBrowserDeleteStatusConfirmDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259: отмена в модалке ничего не меняет — ни карточки, ни журнал, ни процесс.
 func TestBrowserDeleteStatusCancelDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -212,7 +201,6 @@ func TestBrowserDeleteStatusCancelDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259: пустой статус удаляется сразу, без модалки; карточки других статусов на месте.
 func TestBrowserDeleteEmptyStatusDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -234,8 +222,6 @@ func TestBrowserDeleteEmptyStatusDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259: вместе с единственным backlog-статусом модалка спрашивает, какой статус принимает новые карточки;
-// выбранный получает категорию backlog.
 func TestBrowserDeleteLastBacklogConfirmDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -261,8 +247,7 @@ func TestBrowserDeleteLastBacklogConfirmDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259: два статуса с карточками удаляются одним сохранением — у каждого свой выбор; архивная карточка
-// едет вместе с остальными, её число названо отдельно.
+// число архивных названо отдельно
 func TestBrowserDeleteTwoStatusesDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -299,8 +284,7 @@ func TestBrowserDeleteTwoStatusesDOSKA259(t *testing.T) {
 	})
 }
 
-// DOSKA-259: пока диалог открыт, карточка попала в другой удаляемый статус (409). Диалог остаётся, спрашивает и о
-// нём, выбор статуса для новых карточек не пропадает, повторное подтверждение проходит.
+// 409
 func TestBrowserDeleteStatusConflictDOSKA259(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)

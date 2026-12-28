@@ -15,12 +15,9 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Миграция №35: роли, группы и схемы прав. Данные выдуманные; копия живой базы — только по DOSKA_LIVE_DB_COPY.
+// Копия живой базы — только по DOSKA_LIVE_DB_COPY.
 
-// todayCan — что пользователь может сегодня: администратор и владелец — всё, агент (общий токен) — работу
-// разработчика везде, человек — по прежней роли участника (редактор пишет, читатель видит), отключённый — ничего.
-// delete, manage_sprints и administer действующими проверками не выражаются: спринты сегодня правит только
-// администратор (service/sprint.go), удаления задач нет — отсюда false всем, кроме администратора и владельца.
+// delete, manage_sprints и administer действующими проверками не выражаются: false всем, кроме администратора и владельца.
 func todayCan(u *issue.User, p *issue.Principal, perm, project string) bool {
 	work := slices.Contains([]string{issue.PermCreate, issue.PermEdit, issue.PermTransition, issue.PermComment}, perm)
 	switch {
@@ -38,7 +35,6 @@ func todayCan(u *issue.User, p *issue.Principal, perm, project string) bool {
 	return false
 }
 
-// checkTodaysAbilities — решатель после миграции даёт каждому пользователю ровно сегодняшние права в каждом проекте.
 func checkTodaysAbilities(t *testing.T, s *Store) (users, projects int) {
 	t.Helper()
 	ctx := context.Background()
@@ -56,7 +52,7 @@ func checkTodaysAbilities(t *testing.T, s *Store) (users, projects int) {
 	for _, u := range us {
 		p, err := issue.PrincipalFor(ctx, s.PermissionRepo(), u)
 		Must(t, err)
-		p.Rights = nil // сверка с прежними ролями, а не с самими собой
+		p.Rights = nil
 		p.Roles, err = s.UserRepo().Memberships(ctx, u.ID)
 		Must(t, err)
 		f, found, err := s.PermissionRepo().RightsFacts(ctx, u.ID)
@@ -76,7 +72,6 @@ func checkTodaysAbilities(t *testing.T, s *Store) (users, projects int) {
 	return len(us), len(keys)
 }
 
-// wipeRoles — база как до №35: таблиц прав нет в данных, схема у проектов не назначена.
 func wipeRoles(t *testing.T, s *Store) {
 	t.Helper()
 	for _, q := range []string{`DROP TABLE project_role_members`, `DELETE FROM group_members`, `DELETE FROM user_groups`,
@@ -142,7 +137,6 @@ func TestMigration35KeepsTodaysAbilities(t *testing.T) {
 		t.Fatalf("проектов без схемы: %d", unset)
 	}
 
-	// Повторный накат не возвращает снятого администратором участника.
 	MustExec(t, s.DB, `DELETE FROM project_role_members WHERE user_id = ?`, eve)
 	MustExec(t, s.DB, `PRAGMA user_version = 34`)
 	Must(t, s.Close())
@@ -156,8 +150,7 @@ func TestMigration35KeepsTodaysAbilities(t *testing.T) {
 	}
 }
 
-// Копия живой базы (файл SQLite любой версии схемы): после миграции у каждого — сегодняшние права. Сама копия
-// в репозиторий не попадает: путь задаётся DOSKA_LIVE_DB_COPY, файл копируется во временный каталог.
+// Сама копия в репозиторий не попадает: путь задаётся DOSKA_LIVE_DB_COPY.
 func TestMigration35OnLiveCopy(t *testing.T) {
 	src := os.Getenv("DOSKA_LIVE_DB_COPY")
 	if src == "" {
@@ -188,8 +181,6 @@ func TestMigration35OnLiveCopy(t *testing.T) {
 
 func itoa64(v int64) string { return strconv.FormatInt(v, 10) }
 
-// checkLegacyAgrees — прежняя project_members совпадает с тем, что выводится из project_role_members: правка
-// роли — editor, только просмотр — viewer, иначе строки нет (глобальный admin и владелец здесь не в счёт). Без агентов.
 func checkLegacyAgrees(t *testing.T, s *Store) {
 	t.Helper()
 	ctx := context.Background()
@@ -220,8 +211,6 @@ func checkLegacyAgrees(t *testing.T, s *Store) {
 	}
 }
 
-// Правка участников обоими путями — прежним (editor|viewer) и новым (роль, группа, схема) — держит таблицы
-// согласованными в той же транзакции.
 func TestLegacyMembersFollowRoles(t *testing.T) {
 	defer FastPasswords()()
 	s, err := OpenMem(t, 0)
@@ -252,7 +241,6 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	for _, m := range ms {
 		got[m.Subject] = m.Role
 	}
-	// Второй — владелец: администратор нового проекта по умолчанию.
 	if len(ms) != 2 || got[itoa64(eve)] != issue.RoleKeyDeveloper {
 		t.Fatalf("прежний путь не записал роль: %v", got)
 	}
@@ -265,10 +253,10 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	member("alfa", issue.SubjectUser, itoa64(eve), "")
 	_, err = issue.CreateRole(ctx, units, "ghost", "Ghost")
 	Must(t, err)
-	member("alfa", issue.SubjectUser, itoa64(vic), "ghost") // роль без browse — не участник
+	member("alfa", issue.SubjectUser, itoa64(vic), "ghost")
 	sc, err := issue.CreateScheme(ctx, units, "Read only", map[string][]string{issue.PermBrowse: {issue.RoleKeyDeveloper}})
 	Must(t, err)
-	Must(t, issue.SetProjectScheme(ctx, units, "bravo", sc.ID, nil)) // разработчик в bravo теперь только читает
+	Must(t, issue.SetProjectScheme(ctx, units, "bravo", sc.ID, nil))
 	checkLegacyAgrees(t, s)
 	_, err = issue.UpdateGroup(ctx, units, "qa", issue.GroupPatch{Members: &[]int64{vic}})
 	Must(t, err)
@@ -277,7 +265,6 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Fatalf("eve без участия осталась в прежней таблице: %v", old)
 	}
 
-	// Два пути в один проект — сам и через группу, затем через две группы: берётся сильнейший.
 	Must(t, issue.SetProjectScheme(ctx, units, "bravo", 0, nil))
 	member("bravo", issue.SubjectUser, itoa64(vic), issue.RoleKeyViewer)
 	if old, _ := s.UserRepo().Memberships(ctx, vic); old["bravo"] != RoleEditor {
@@ -296,8 +283,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Fatalf("eve через группу Viewer: %q", old["bravo"])
 	}
 
-	// Владелец с ролью участника (строка от прежних версий: теперь роль владельца не меняется) — его строки в
-	// прежней таблице выводятся тоже.
+	// Строка роли у владельца осталась от прежних версий: теперь роль владельца не меняется.
 	owner, found, err := s.UserRepo().OwnerRow(ctx)
 	Must(t, err)
 	if found {
@@ -311,7 +297,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Error("в базе нет владельца")
 	}
 
-	// Роли посева не удаляются: на них стоит перенос прежних участников.
+	// На них стоит перенос прежних участников.
 	for _, k := range issue.BuiltinRoles {
 		if err := issue.DeleteRole(ctx, units, k); !errors.Is(err, i18n.ErrConflict) {
 			t.Errorf("удаление роли посева %s: %v", k, err)
@@ -339,8 +325,6 @@ func legacyRows(t *testing.T, db *sql.DB, humans bool) []string {
 	return out
 }
 
-// checkMigrationKeepsLegacy — миграция прежнюю таблицу не меняет, а первая же правка прав (пересборка таблицы
-// из ролей) оставляет строки людей как были и сходится с решателем.
 func checkMigrationKeepsLegacy(t *testing.T, s *Store, before []string) {
 	t.Helper()
 	if after := legacyRows(t, s.DB, false); !slices.Equal(before, after) {
@@ -354,8 +338,6 @@ func checkMigrationKeepsLegacy(t *testing.T, s *Store, before []string) {
 	checkLegacyAgrees(t, s)
 }
 
-// База по форме живой: 85 пользователей (владелец, 60 людей, 24 агента), 12 проектов. После миграции таблица
-// та же, пересборка не лишает людей доступа; дальше — группы с пересекающимися путями.
 func TestMigration35LiveShaped(t *testing.T) {
 	SkipPG(t, "миграции схемы SQLite и файл базы")
 	defer FastPasswords()()
@@ -433,8 +415,7 @@ func TestMigration35LiveShaped(t *testing.T) {
 	checkLegacyAgrees(t, s)
 }
 
-// Признак администратора у принципала, решателя и списка «кто видит» один: владелец — администратор и с ролью
-// member (строка могла остаться от прежних версий), отключённый — никто.
+// Строка member у владельца могла остаться от прежних версий; отключённый — никто.
 func TestAdminPredicateAgrees(t *testing.T) {
 	defer FastPasswords()()
 	s, err := OpenMem(t, 0)

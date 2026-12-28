@@ -8,11 +8,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// JSON-форма DTO — контракт API, её стерегут эталоны.
-
-// StatusDTO — статус процесса наружу.
 type StatusDTO struct {
-	ID         int64  `json:"id,omitempty"` // номер статуса: во входе правки процесса признак переименования ключа
+	ID         int64  `json:"id,omitempty"` // во входе правки процесса признак переименования ключа
 	Key        string `json:"key"`
 	Label      string `json:"label"`
 	Color      string `json:"color"`
@@ -22,13 +19,11 @@ type StatusDTO struct {
 	Queue      bool   `json:"queue,omitempty"`
 }
 
-// TransitionDTO — разрешённый переход наружу.
 type TransitionDTO struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 }
 
-// WorkflowDTO — процесс наружу: статусы в порядке процесса, переходы, проекты.
 type WorkflowDTO struct {
 	ID          int64           `json:"id"`
 	Name        string          `json:"name"`
@@ -39,19 +34,17 @@ type WorkflowDTO struct {
 	UpdatedAt   string          `json:"updated_at"`
 }
 
-// WorkflowView — процесс со справочниками для редактора и клиентов.
 type WorkflowView struct {
 	WorkflowDTO
 	Allowed    map[string][]string `json:"allowed"`
 	Free       bool                `json:"free"`
 	Categories []map[string]string `json:"categories"`
-	// Counts — карточек в каждом статусе по всем проектам процесса; только администратору.
+	// только администратору
 	Counts map[string]int `json:"counts,omitempty"`
-	// ArchivedCounts — то же в архивных проектах: их карточки миграция не трогает.
+	// их карточки миграция не трогает
 	ArchivedCounts map[string]int `json:"archived_counts,omitempty"`
 }
 
-// StatusInfo — статус глазами всех процессов (список статусов без проекта).
 type StatusInfo struct {
 	Key       string   `json:"key"`
 	Label     string   `json:"label"`
@@ -77,7 +70,6 @@ func workflowView(w *workflow.Workflow) WorkflowView {
 	return WorkflowView{WorkflowDTO: workflowDTO(w), Allowed: w.AllowedMap(), Free: w.Free(), Categories: workflow.CategoryViews(i18n.DefaultLng)}
 }
 
-// WorkflowInputDTO — процесс целиком, как его присылает редактор или агент.
 type WorkflowInputDTO struct {
 	Name        string            `json:"name"`
 	Statuses    []StatusDTO       `json:"statuses"`
@@ -86,13 +78,13 @@ type WorkflowInputDTO struct {
 	DryRun      bool              `json:"dry_run"`
 	Author      string            `json:"author"`
 	CopyFrom    int64             `json:"copy_from"` // только при создании
-	// NoMoves — применять, только если ни одна карточка не переезжает (ставит MCP, REST — нет).
+	// ставит MCP, REST — нет
 	NoMoves bool `json:"-"`
-	// IfSeen — процесс, каким его видел клиент: изменённый с тех пор — отказ 409 с нынешним; nil — без проверки.
+	// изменённый с тех пор — 409 с нынешним; nil — без проверки
 	IfSeen *WorkflowSeenDTO `json:"if_seen,omitempty"`
 }
 
-// WorkflowSeenDTO — процесс целиком: без любого из полей — отказ 400.
+// без любого из полей — 400
 type WorkflowSeenDTO struct {
 	Name        *string          `json:"name"`
 	Statuses    *[]StatusDTO     `json:"statuses"`
@@ -115,7 +107,7 @@ func (in *WorkflowSeenDTO) model() *issue.WorkflowSeen {
 	return out
 }
 
-// SeenConflict — подробности отказа по if_seen: что изменили другие и, для процесса, каков он сейчас.
+// что изменили другие и, для процесса, каков он сейчас
 func SeenConflict(lang string, err error) (changes []string, now *WorkflowDTO) {
 	var se *issue.SeenError
 	if !errors.As(err, &se) {
@@ -131,7 +123,6 @@ func SeenConflict(lang string, err error) (changes []string, now *WorkflowDTO) {
 	return changes, now
 }
 
-// ProjectWorkflowInputDTO — смена процесса проекта.
 type ProjectWorkflowInputDTO struct {
 	WorkflowID int64             `json:"workflow_id"`
 	Mapping    map[string]string `json:"mapping"` // статус старого процесса -> статус нового
@@ -140,7 +131,6 @@ type ProjectWorkflowInputDTO struct {
 	NoMoves    bool              `json:"-"`
 }
 
-// MoveDTO — сколько карточек переедет из статуса в статус.
 type MoveDTO struct {
 	From         string      `json:"from"`
 	FromLabel    string      `json:"from_label"`
@@ -154,21 +144,19 @@ type MoveDTO struct {
 	ToCategory   string      `json:"to_category"`
 }
 
-// WorkflowPlanDTO — предпросмотр (и итог) изменения процесса.
 type WorkflowPlanDTO struct {
 	Changes []string  `json:"changes"`
 	Moves   []MoveDTO `json:"moves"`
 	Moved   int       `json:"moved"`
 	Applied bool      `json:"applied"`
 	Backup  string    `json:"backup,omitempty"`
-	// Skipped — карточки архивных проектов: изменение их не касается.
+	// карточки архивных проектов: изменение их не касается
 	Skipped int `json:"skipped_archived"`
-	// NeedBacklog — статуса категории backlog не осталось: назначьте её одному из оставшихся.
+	// назначьте категорию backlog одному из оставшихся
 	NeedBacklog bool `json:"need_backlog,omitempty"`
 	moves       []issue.Move
 }
 
-// NoMovesCheck — отказ, если план переносит хоть одну карточку.
 func (p *WorkflowPlanDTO) NoMovesCheck() error { return issue.NoMovesCheck(p.moves) }
 
 // Срезы сохраняют nil: JSON различает null и [].

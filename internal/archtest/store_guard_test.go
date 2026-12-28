@@ -11,8 +11,7 @@ import (
 	"testing"
 )
 
-// storeInfra — файлы internal/store вне репозиториев, где запросы допустимы: схема и миграции, посев, бэкап,
-// драйвер и диалект pg. Тестовые помощники (*_kit.go, под !prod) в проде не живут. Список только убывает.
+// Список только убывает. Помощники *_kit.go (под !prod) в проде не живут.
 var storeInfra = map[string]string{
 	"schema.go":                 "схема и миграции",
 	"sprint_tails_migration.go": "миграция хвостов закрытых спринтов",
@@ -27,7 +26,7 @@ var storeInfra = map[string]string{
 	"transfer.go":               "разовый перенос SQLite → Postgres: читает и пишет все таблицы по каталогу, мимо репозиториев",
 }
 
-// storeSQLCalls — методы запроса и Scan; обращение к полю DB (передача базы хелперу) здесь не запрос.
+// обращение к полю DB (передача базы хелперу) не запрос
 func storeSQLCalls(n ast.Node) bool {
 	c, ok := n.(*ast.CallExpr)
 	if !ok || len(c.Args) == 0 {
@@ -37,8 +36,6 @@ func storeSQLCalls(n ast.Node) bool {
 	return ok && sqlCalls[sel.Sel.Name]
 }
 
-// storeFileOK — файл репозитория (*_repo.go, *_tx.go), тестовый помощник вне прод-сборки или запись списка
-// инфраструктуры.
 func storeFileOK(name string, f *ast.File) bool {
 	if strings.HasSuffix(name, "_kit.go") {
 		return notInProd(f)
@@ -47,7 +44,6 @@ func storeFileOK(name string, f *ast.File) bool {
 		strings.HasSuffix(name, "_test.go") || storeInfra[name] != ""
 }
 
-// notInProd — файл исключён из сборки с тегом prod (//go:build ... !prod ...).
 func notInProd(f *ast.File) bool {
 	for _, g := range f.Comments {
 		if g.Pos() > f.Package {
@@ -67,7 +63,6 @@ func notInProd(f *ast.File) bool {
 	return false
 }
 
-// isUnitType — тип единицы работы: она раздаёт репозитории над своей tx и сама SQL не пишет.
 func isUnitType(name string) bool {
 	return strings.HasSuffix(name, "Unit") || strings.HasSuffix(name, "Units")
 }
@@ -86,7 +81,6 @@ func recvTypeName(fn *ast.FuncDecl) string {
 	return ""
 }
 
-// storeFindings — нарушения в одном файле store: запрос вне файла репозитория и метод единицы работы с запросом.
 func storeFindings(t *testing.T, name string, src any) []string {
 	t.Helper()
 	f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.ParseComments)
@@ -166,7 +160,7 @@ func TestStoreGuardSelf(t *testing.T) {
 	if len(got) != 2 || !strings.Contains(got[0]+got[1], "mix.go:fooUnit.Read") || !strings.Contains(got[0]+got[1], "mix.go:helper") {
 		t.Fatalf("ловит не то: %v", got)
 	}
-	// репозиторий и инфраструктура допустимы, но метод единицы работы с запросом — нет и там
+	// метод единицы работы с запросом запрещён и там
 	got = storeFindings(t, "foo_repo.go", storeFixture)
 	if len(got) != 1 || !strings.Contains(got[0], "единицы работы") {
 		t.Fatalf("метод единицы в репозитории не пойман: %v", got)
@@ -174,7 +168,7 @@ func TestStoreGuardSelf(t *testing.T) {
 	if got = storeFindings(t, "schema.go", storeFixture); len(got) != 1 {
 		t.Fatalf("инфраструктура: %v", got)
 	}
-	// помощник *_kit.go допустим только вне прод-сборки
+	// допустим только вне прод-сборки
 	if got = storeFindings(t, "foo_kit.go", storeFixture); len(got) != 2 {
 		t.Fatalf("kit без !prod пропущен: %v", got)
 	}

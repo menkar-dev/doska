@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// `doska -snapshot` снимает копию рядом с открытой базой работающего сервиса без токена: так её берёт deploy.sh в
-// любом режиме общего токена.
 func TestSnapshotFlag(t *testing.T) {
 	if os.Getenv("TASKBOARD_TEST_SNAPSHOT_CHILD") == "1" {
 		os.Args = []string{"doska", "-snapshot"}

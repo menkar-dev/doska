@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пользователи, пароли, участники и входы: решения на фейках портов, без базы. Пароли выдуманные.
+// Пароли выдуманные.
 
 type fakeUsers struct {
 	rows       map[int64]*fakeUser
@@ -34,7 +34,6 @@ func newFakeUsers() *fakeUsers {
 
 func (f *fakeUsers) call(s string) { f.calls = append(f.calls, s) }
 
-// PasswordHasher
 func (f *fakeUsers) Hash(pw string) (string, error) {
 	f.hashed = append(f.hashed, pw)
 	return "h:" + pw, nil
@@ -42,7 +41,6 @@ func (f *fakeUsers) Hash(pw string) (string, error) {
 func (f *fakeUsers) Verify(hash, pw string) bool { return hash == "h:"+pw }
 func (f *fakeUsers) Burn(string)                 { f.burned++ }
 
-// UserUnits, UserUnit
 func (f *fakeUsers) Write(_ context.Context, fn func(UserUnit) error) error { return fn(f) }
 func (f *fakeUsers) UserTx() UserTx                                         { return f }
 func (f *fakeUsers) SessionTx() SessionTx                                   { return fakeSessions{f} }
@@ -68,7 +66,6 @@ func (f *fakeUsers) model(id int64, u *fakeUser) *User {
 	return &User{ID: id, Username: u.name, Author: author, Kind: kind, Role: u.role, Disabled: u.disabled, HasPassword: u.hash != ""}
 }
 
-// UserRepo
 func (f *fakeUsers) Users(context.Context) ([]*User, error) { return nil, nil }
 func (f *fakeUsers) UserByName(_ context.Context, name string) (*User, bool, error) {
 	for id, u := range f.rows {
@@ -125,7 +122,6 @@ func (f *fakeUsers) AuthorTaken(_ context.Context, name string) (bool, error) {
 }
 func (f *fakeUsers) LastSeen(context.Context) (map[int64]string, error) { return nil, nil }
 
-// UserTx
 func (f *fakeUsers) InsertUser(_ context.Context, name, _, hash, role string) (int64, error) {
 	id := int64(len(f.rows) + 1)
 	f.rows[id] = &fakeUser{name: name, role: role, hash: hash}
@@ -357,7 +353,6 @@ func TestPrincipalRights(t *testing.T) {
 	}
 }
 
-// CreateAgent: без пароля и проектов, имя не пересекается ни с агентом, ни с человеком, ни с владельцем.
 func TestCreateAgent(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()

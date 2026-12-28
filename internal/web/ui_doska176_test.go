@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// tn в браузере выбирает ту же форму числа, что trn на сервере, у каждого ключа скриптов с формами.
 func TestBrowserPluralFormsDOSKA176(t *testing.T) {
 	src, err := webFS.ReadFile("web/static/i18n.js")
 	if err != nil {

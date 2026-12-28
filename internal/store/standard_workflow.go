@@ -1,7 +1,6 @@
 package store
 
-// «Standard» по умолчанию: форма живой доски из standard_workflow.json, общая для SQLite №26 и
-// шага №4 Postgres; достраивает посев только если процесс №1 не правили.
+// Форма живой доски, общая для SQLite №26 и шага №4 Postgres; достраивает посев, только если процесс №1 не правили.
 
 import (
 	"context"
@@ -29,9 +28,7 @@ type stdStatus struct {
 	WaitsOwner bool   `json:"waits_owner"`
 }
 
-// stdWorkflow — разобранный standard_workflow.json. Untouched — отпечаток начального посева
-// (то, что считается «нетронутым»), Statuses — целевой порядок статусов (позиция = индекс),
-// Transitions — разрешённые переходы по статусам-источникам.
+// Untouched — отпечаток начального посева; позиция статуса = индекс.
 type stdWorkflow struct {
 	Name        string              `json:"name"`
 	Untouched   []stdStatus         `json:"untouched"`
@@ -50,18 +47,15 @@ func loadStandardWorkflow() (stdWorkflow, error) {
 	return w, nil
 }
 
-// stdTx — то, что нужно шагу от транзакции: SQLite даёт *sql.Tx, Postgres — pgx.Tx (см. pgstore.go).
-// Запросы пишутся с ?; бэкенд сам переводит их в свой стиль.
+// Запросы пишутся с ?; бэкенд переводит их сам.
 type stdTx interface {
 	exec(q string, args ...any) error
-	// column — первый столбец всех строк запроса, текстом.
 	column(q string, args ...any) ([]string, error)
 }
 
-// stdDialect — расхождения двух баз внутри шага.
 type stdDialect struct {
-	boolean bool   // Postgres: флаги — boolean, SQLite: 0/1
-	nowExpr string // выражение «сейчас» в формате колонки audit.at
+	boolean bool // Postgres: флаги — boolean, SQLite: 0/1
+	nowExpr string
 }
 
 func (d stdDialect) flag(b bool) any {
@@ -74,7 +68,7 @@ func (d stdDialect) flag(b bool) any {
 	return 0
 }
 
-// stdFingerprint — отпечаток статуса: все колонки, по которым посев сравнивается с правкой руками.
+// Все колонки, по которым посев сравнивается с правкой руками.
 func stdFingerprint(s stdStatus) string {
 	wo, q := 0, 0
 	if s.WaitsOwner {
@@ -86,8 +80,6 @@ func stdFingerprint(s stdStatus) string {
 	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d|%d", s.Key, s.Label, s.Color, s.Category, s.WIP, s.Pos, wo, q)
 }
 
-// standardWorkflowUntouched — процесс №1 это ровно начальный посев: имя, поля
-// статусов, ноль переходов.
 func standardWorkflowUntouched(tx stdTx, w stdWorkflow) (bool, error) {
 	names, err := tx.column(`SELECT name FROM workflows WHERE id = 1`)
 	if err != nil || len(names) != 1 || names[0] != w.Name {
@@ -112,9 +104,7 @@ func standardWorkflowUntouched(tx stdTx, w stdWorkflow) (bool, error) {
 	return strings.Join(got, "\n") == strings.Join(want, "\n"), nil
 }
 
-// applyStandardWorkflow приводит нетронутый «Standard» (workflow №1) к целевой
-// форме. Идемпотентна: после неё отпечаток уже не совпадает с посевом, повторный
-// прогон ничего не делает.
+// Идемпотентна: после неё отпечаток уже не совпадает с посевом.
 func applyStandardWorkflow(tx stdTx, d stdDialect) error {
 	w, err := loadStandardWorkflow()
 	if err != nil {
@@ -129,7 +119,6 @@ func applyStandardWorkflow(tx stdTx, d stdDialect) error {
 		if s.WIP > 0 {
 			wip = s.WIP
 		}
-		// Ключ уже в посеве — правим по месту (пустая выборка у новых), иначе вставляем.
 		if err := tx.exec(`UPDATE workflow_statuses SET label = ?, color = ?, category = ?, wip = ?, pos = ?, waits_owner = ?, queue = ?
 			WHERE workflow_id = 1 AND key = ?`,
 			s.Label, s.Color, s.Category, wip, s.Pos, d.flag(s.WaitsOwner), d.flag(s.Queue), s.Key); err != nil {
@@ -141,7 +130,6 @@ func applyStandardWorkflow(tx stdTx, d stdDialect) error {
 			return err
 		}
 	}
-	// Порядок переходов не важен, но для воспроизводимости — по порядку статусов.
 	for _, s := range w.Statuses {
 		for _, to := range w.Transitions[s.Key] {
 			if err := tx.exec(`INSERT INTO workflow_transitions (workflow_id, from_key, to_key) VALUES (1, ?, ?)`, s.Key, to); err != nil {
@@ -153,7 +141,6 @@ func applyStandardWorkflow(tx stdTx, d stdDialect) error {
 		'Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144)')`)
 }
 
-// verifyStandardWorkflow сверяет процесс №1 с описанием; ошибка называет первое расхождение. Для тестов.
 func verifyStandardWorkflow(tx stdTx) error {
 	w, err := loadStandardWorkflow()
 	if err != nil {
@@ -192,7 +179,6 @@ func verifyStandardWorkflow(tx stdTx) error {
 	return nil
 }
 
-// sqlStdTx — stdTx поверх *sql.Tx (SQLite).
 type sqlStdTx struct {
 	ctx context.Context
 	tx  *sql.Tx
@@ -220,12 +206,11 @@ func (t sqlStdTx) column(q string, args ...any) ([]string, error) {
 	return out, rows.Err()
 }
 
-// standardWorkflowSQLite — миграция №26: данные, схемы не трогает.
+// №26: данные, схемы не трогает.
 func standardWorkflowSQLite(ctx context.Context, tx *sql.Tx) error {
 	return applyStandardWorkflow(sqlStdTx{ctx, tx}, stdDialect{nowExpr: `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`})
 }
 
-// pgStdTx — stdTx поверх pgx.Tx (Postgres).
 type pgStdTx struct {
 	ctx context.Context
 	tx  pgx.Tx
@@ -253,7 +238,7 @@ func (t pgStdTx) column(q string, args ...any) ([]string, error) {
 	return out, rows.Err()
 }
 
-// standardWorkflowPG — шаг №4 миграций Postgres; flow_rev сдвигают триггеры.
+// flow_rev сдвигают триггеры.
 func standardWorkflowPG(ctx context.Context, tx pgx.Tx) error {
 	return applyStandardWorkflow(pgStdTx{ctx, tx}, stdDialect{boolean: true, nowExpr: `now()`})
 }

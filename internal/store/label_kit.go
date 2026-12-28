@@ -8,8 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Типы, чтения и записи меток для тестов хранилища: прод идёт через service.LabelService, права проверяет он;
-// здесь тот же отказ.
 type (
 	Label      = issue.Label
 	LabelInput = issue.LabelInput
@@ -42,7 +40,6 @@ func (s *Store) UpdateLabel(ctx context.Context, key string, in LabelInput) (*La
 	return s.Label(ctx, key)
 }
 
-// MergeLabel — слияние; второй результат — сколько задач архивных проектов оно не тронуло.
 func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*MergedLabel, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
@@ -58,7 +55,6 @@ func (s *Store) MergeLabel(ctx context.Context, from, into, author string) (*Mer
 	return &MergedLabel{Label: l, Skipped: skipped}, nil
 }
 
-// MergedLabel — метка после слияния и число нетронутых задач архивных проектов.
 type MergedLabel struct {
 	*Label
 	Skipped int

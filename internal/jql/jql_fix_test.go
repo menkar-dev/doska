@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// want — запрос, который обязан быть среди вариантов; пусто — вариантов быть не должно.
+// пусто — вариантов быть не должно
 var fixCases = []struct{ name, q, want string }{
 	{"поле", `statsu = done`, `status = done`},
 	{"поле с пробелами", `  priorty = P1`, `priority = P1`},
@@ -56,7 +56,6 @@ func TestJqlFixes(t *testing.T) {
 	}
 }
 
-// Любой предложенный вариант разбирается — и на изуродованных запросах тоже.
 func TestJqlFixesAlwaysParse(t *testing.T) {
 	s, _ := jqlStore(t)
 	g, ctx := suggester(s), context.Background()

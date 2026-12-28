@@ -10,13 +10,13 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// rightFuncs — права смотрящего для шаблонов: по ним прячутся кнопки. Решает всё равно сервер.
+// решает всё равно сервер
 func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 	p := service.PrincipalOf(ctx)
 	return template.FuncMap{
 		"can":    p.Can,
 		"canAny": p.Anywhere,
-		// canSprint — управляет ли смотрящий спринтом; 0 — вправе ли завести новый.
+		// 0 — вправе ли завести новый
 		"canSprint":     func(id int64) bool { return a.svc.Sprints().CanManage(ctx, id) },
 		"isOwner":       func() bool { return p == nil || p.Owner },
 		"isGlobalAdmin": func() bool { return service.IsAdmin(ctx) },
@@ -25,7 +25,7 @@ func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 	}
 }
 
-// writePerms — права, без единого из которых интерфейс работает только на чтение.
+// без единого из них интерфейс только на чтение
 var writePerms = []string{service.PermCreate, service.PermEdit, service.PermTransition, service.PermComment,
 	service.PermDelete, service.PermManageSprints, service.PermAdminister}
 
@@ -33,7 +33,7 @@ func readOnly(ctx context.Context) bool {
 	return !slices.ContainsFunc(writePerms, service.PrincipalOf(ctx).Anywhere)
 }
 
-// settingsProjects — проекты, настройки которых открыты смотрящему; ни одного — отказ как не администратору.
+// ни одного — отказ как не администратору
 func (a *app) settingsProjects(ctx context.Context) ([]*service.ProjectDTO, error) {
 	all, err := a.svc.Projects().List(ctx, true)
 	if err != nil || service.IsAdmin(ctx) {
@@ -57,16 +57,14 @@ type userRow struct {
 	Seen string
 }
 
-// Tokens — у владельца токенов не бывает.
+// у владельца токенов не бывает
 func (u userRow) Tokens() bool { return u.Kind != service.KindOwner }
 
-// agentRow — строка агента: пользователь и сведения пула.
 type agentRow struct {
 	userRow
 	A *service.AgentDTO
 }
 
-// pageUsers — справочник: люди и агенты (только администратор).
 func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	all, err := a.svc.Users().List(ctx)
@@ -94,7 +92,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var people []userRow
-	// Отключённые и псевдонимы свёрнуты отдельно.
+	// отключённые и псевдонимы свёрнуты отдельно
 	var agents, retired []agentRow
 	for _, u := range all {
 		row := userRow{UserDTO: u, Seen: seen[u.ID]}
@@ -112,7 +110,6 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 			agents = append(agents, agentRow{row, x})
 		}
 	}
-	// Логин агента служебный: по порядку — имя.
 	for _, list := range [][]agentRow{agents, retired} {
 		slices.SortFunc(list, func(a, b agentRow) int { return strings.Compare(a.Author, b.Author) })
 	}
@@ -137,21 +134,20 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		Retired []agentRow
 		Lease   int
 		Roles   []*service.RoleDTO
-		// Общий токен: режим (пусто — токена нет), учёт и имя строки «все запросы».
+		// пусто — токена нет
 		SharedMode  string
 		SharedUsage []*service.LegacyUseDTO
 		SharedAll   string
-		// Внешнее имя без HTTPS_ONLY — предупреждение.
+		// внешнее имя без HTTPS_ONLY
 		PlainExternal bool
 	}{c, people, agents, retired, lease, roles, string(a.sharedMode), usage, service.LegacyAll, a.plainExternal})
 }
 
 type schemeRow struct {
 	*service.SchemeDTO
-	Projects []*service.ProjectDTO // с этой схемой; у схемы по умолчанию — и проекты без своей
+	Projects []*service.ProjectDTO // у схемы по умолчанию — и проекты без своей
 }
 
-// pagePermissions — роли, группы и схемы прав (только администратор).
 func (a *app) pagePermissions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	users, err := a.svc.Users().List(ctx)
@@ -205,7 +201,6 @@ func (a *app) pagePermissions(w http.ResponseWriter, r *http.Request) {
 	}{c, roles, groups, rows, service.Permissions(), users})
 }
 
-// pageAccount — свой пароль, токены и язык.
 func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
 	c := a.common(r, "account", "title.account")
 	c.Scripts = []string{"/static/tokens.js", "/static/users.js"}

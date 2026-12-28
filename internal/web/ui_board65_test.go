@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// панель бэклога слева.
 func TestBrowserBoardBacklogDragInDOSKA65(t *testing.T) {
 	uiTest(t, func(u *U) {
 		tr := []workflow.Transition{{From: "todo", To: "ready"}, {From: "ready", To: "doing"}, {From: "doing", To: "review"}, {From: "review", To: "done"}, {From: "doing", To: "ready"}}
@@ -56,15 +55,13 @@ func TestBrowserBoardBacklogDragInDOSKA65(t *testing.T) {
 		}
 		u.waitToast(toDoing.Handle()+" added to Sprint P", false)
 		u.wait("в спринте, In Progress", u.inCol(toDoing.ID, "doing"))
-		// Отказ: из To Do в Done перехода нет. Задача остаётся в спринте в To Do,
-		// причину видно тостом.
+		// из To Do в Done перехода нет
 		rowDrag(toDone.ID, "done")
 		u.waitToast("cannot go to that column", true)
 		if got := u.get(toDone.ID); got.Status != "ready" {
 			u.Errorf("после отказа статус %q, ждали ready (в спринте, To Do)", got.Status)
 		}
 
-		// Выбор карточки: панель действий, Esc снимает.
 		if u.jsBool(`!document.querySelector("[data-board-bar]").hidden`) {
 			u.Errorf("панель выбора видна без выбора")
 		}

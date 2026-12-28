@@ -10,8 +10,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Сценарии пользователей для тестов хранилища: прод идёт через service, а тесты пакета не могут
-// его импортировать (service зависит от store). Права проверяет сервис, поэтому обёртки зовут RequireAdmin сами.
+// Тесты пакета не могут импортировать service: он зависит от store. Права проверяет сервис, поэтому обёртки зовут RequireAdmin сами.
 
 const (
 	roleAdmin  = issue.RoleAdmin
@@ -40,7 +39,7 @@ func NormUsername(v string) string { return issue.NormUsername(v) }
 
 func RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
-// FastPasswords — самый дешёвый bcrypt, для тестов других пакетов; возвращает прежнюю цену.
+// Для тестов других пакетов.
 func FastPasswords() (restore func()) {
 	old := bcryptCost
 	bcryptCost = bcrypt.MinCost
@@ -121,7 +120,7 @@ func (s *Store) RevokeSession(ctx context.Context, id string) error {
 	return issue.CloseSession(ctx, s.UserUnits(), id)
 }
 
-// EnsureAgent — агент с ролью Developer во всех проектах, без записи в журнал настроек; есть такой — он же.
+// Без записи в журнал настроек.
 func (s *Store) EnsureAgent(ctx context.Context, author string) (*User, error) {
 	if u, found, err := s.UserRepo().UserByAuthor(ctx, author); err != nil || found {
 		return u, err

@@ -12,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// sg — подсказка к запросу, где «|» — курсор.
 func sg(t *testing.T, s *store.Store, q string) *Suggestion {
 	t.Helper()
 	rs := []rune(q)
@@ -136,38 +135,34 @@ func TestSuggestStatusValues(t *testing.T) {
 	if multi == nil || multi.Insert != `"In Progress" ` || multi.Category != "active" {
 		t.Errorf("статус с пробелом без кавычек: %+v", multi)
 	}
-	// Последний — «category = active» вместо перечисления, от начала условия.
 	last := r.Items[len(r.Items)-1]
 	if last.Kind != "shortcut" || last.Text != "category = active" || last.From != 0 || last.To != len("status = ") {
 		t.Errorf("последний пункт: %+v", last)
 	}
-	// Счётчик у статуса без задач — 0, а не пропуск.
+	// 0, а не пропуск
 	for _, it := range r.Items {
 		if it.Kind == "value" && it.Count == nil {
 			t.Errorf("%s: нет счётчика", it.Text)
 		}
 	}
-	// Отрицание — «category != active».
 	if r := sg(t, s, "status != |"); r.Items[len(r.Items)-1].Text != "category != active" {
 		t.Errorf("при != : %+v", r.Items[len(r.Items)-1])
 	}
 	if r := sg(t, s, "status NOT IN (|"); r.Items[len(r.Items)-1].Text != "category != active" {
 		t.Errorf("при NOT IN: %+v", r.Items[len(r.Items)-1])
 	}
-	// Фильтр по префиксу — по подписи и по началу слова.
 	r = sg(t, s, "status = in|")
 	if len(r.Items) < 2 || r.Items[0].Text != "In Progress" {
 		t.Errorf("префикс «in»: %v", texts(r))
 	}
-	// Вхождение идёт после начала слова: «Waiting for Owner» содержит «in», но стоит после «In Progress».
+	// «Waiting for Owner» содержит «in», но стоит после «In Progress».
 	if it := find(r, "Waiting for Owner"); it == nil || r.Items[0].Text != "In Progress" {
 		t.Errorf("вхождение после префикса: %v", texts(r))
 	}
-	// Нет совпадений — пусто, ярлык «category = active» тоже не навязывается.
 	if r = sg(t, s, "status = zzz|"); len(r.Items) != 0 {
 		t.Errorf("zzz: %v", texts(r))
 	}
-	// В списке IN пробела после значения нет, ярлык заменяет весь список.
+	// ярлык заменяет весь список
 	r = sg(t, s, `status IN ("Backlog", |`)
 	if r.Context != "value" {
 		t.Fatalf("контекст в списке: %q", r.Context)
@@ -182,7 +177,7 @@ func TestSuggestStatusValues(t *testing.T) {
 
 func TestSuggestPositions(t *testing.T) {
 	s, _ := jqlStore(t)
-	// Курсор внутри кавычек: заменяется вся строка, префикс — до курсора.
+	// префикс — до курсора
 	r := sg(t, s, `status = "In Pr|ogress" AND type = bug`)
 	if r.Prefix != "In Pr" || r.Context != "value" {
 		t.Fatalf("внутри кавычек: prefix %q, контекст %q", r.Prefix, r.Context)
@@ -191,14 +186,12 @@ func TestSuggestPositions(t *testing.T) {
 	if it == nil || it.From != 9 || it.To != 22 {
 		t.Fatalf("In Progress: %+v", it)
 	}
-	// Тот же запрос — вставка даёт целую строку и не ломает хвост.
 	q := `status = "In Progress" AND type = bug`
 	rs := []rune(`status = "In Pr` + `ogress" AND type = bug`)
 	got := string(rs[:it.From]) + strings.TrimRight(it.Insert, " ") + string(rs[it.To:])
 	if got != q {
 		t.Errorf("после вставки: %q", got)
 	}
-	// Незакрытая кавычка при наборе — не ошибка подсказки.
 	r = sg(t, s, `status = "In P|`)
 	if r.Context != "value" || find(r, "In Progress") == nil {
 		t.Errorf("незакрытая кавычка: %v %s", texts(r), r.Context)
@@ -206,12 +199,11 @@ func TestSuggestPositions(t *testing.T) {
 	if it := find(r, "In Progress"); it.From != 9 || it.To != 14 {
 		t.Errorf("незакрытая кавычка, span: %+v", it)
 	}
-	// Курсор сразу за закрытой строкой — дальше AND/OR, а не значения.
 	r = sg(t, s, `status = "Backlog"|`)
 	if r.Context != "keyword" || find(r, "AND") == nil {
 		t.Errorf("за закрытой строкой: %s %v", r.Context, texts(r))
 	}
-	// Курсор в середине слова: заменяется слово целиком, префикс — до курсора.
+	// заменяется слово целиком
 	r = sg(t, s, "sta|tus = done")
 	if r.Context != "field" || r.Prefix != "sta" {
 		t.Errorf("в середине слова: %s %q", r.Context, r.Prefix)
@@ -219,18 +211,17 @@ func TestSuggestPositions(t *testing.T) {
 	if it := find(r, "status"); it == nil || it.From != 0 || it.To != 6 {
 		t.Errorf("span слова: %+v", it)
 	}
-	// Всё после курсора не влияет на контекст.
 	r = sg(t, s, "status = |  AND bogus bogus")
 	if r.Context != "value" {
 		t.Errorf("хвост после курсора: %s", r.Context)
 	}
-	// Позиция считается в символах: кириллица до курсора.
+	// позиция в символах: кириллица до курсора
 	r = sg(t, s, `text ~ "миграция вложений" AND sta|`)
 	it = find(r, "status")
 	if r.Context != "field" || it == nil || it.From != 31 || it.To != 34 {
 		t.Errorf("юникод: %s %+v", r.Context, it)
 	}
-	// pos вне запроса — в конец; pos 0 — до всего.
+	// pos вне запроса — в конец
 	res, err := suggester(s).JQLSuggest(context.Background(), "status = ", 999)
 	if err != nil || res.Context != "value" || res.Pos != 9 {
 		t.Errorf("pos за краем: %+v %v", res, err)
@@ -239,7 +230,7 @@ func TestSuggestPositions(t *testing.T) {
 	if res.Context != "field" {
 		t.Errorf("pos 0: %s", res.Context)
 	}
-	// Пробелы вокруг вставки: прилипшую вставку отделяем, лишний хвост не добавляем.
+	// прилипшую вставку отделяем
 	r = sg(t, s, "status =|")
 	if it := find(r, "Done"); it == nil || it.Insert != " Done " {
 		t.Errorf("прилипшая вставка: %+v", it)
@@ -256,7 +247,6 @@ func TestSuggestPositions(t *testing.T) {
 
 func TestSuggestValuesByField(t *testing.T) {
 	s, _ := jqlStore(t)
-	// Проекты: ключ, название в подписи, число задач; больше задач — выше.
 	r := sg(t, s, "project = |")
 	infra, web := find(r, "infra"), find(r, "web")
 	if infra == nil || web == nil || *infra.Count != 3 || *web.Count != 1 || infra.Category != "project" || web.Hint != "Веб-сайт" {
@@ -265,17 +255,15 @@ func TestSuggestValuesByField(t *testing.T) {
 	if r.Items[0].Text != "infra" {
 		t.Errorf("порядок проектов: %v", texts(r))
 	}
-	// Найти проект можно и по названию.
 	if r = sg(t, s, "project = веб|"); find(r, "web") == nil || find(r, "infra") != nil {
 		t.Errorf("проект по названию: %v", texts(r))
 	}
-	// Метки с числом.
 	r = sg(t, s, "label IN (|")
 	ui, api := find(r, "ui"), find(r, "api")
 	if ui == nil || api == nil || *ui.Count != 2 || *api.Count != 1 || ui.Category != "label" || ui.Insert != "ui" {
 		t.Fatalf("метки: %+v %+v", ui, api)
 	}
-	// Исполнители: currentUser() сверху, у каждого счётчик.
+	// currentUser() сверху
 	r = sg(t, s, "assignee = |")
 	if r.Items[0].Text != "currentUser()" || r.Items[0].Kind != "function" {
 		t.Errorf("assignee: первым currentUser(): %v", texts(r))
@@ -286,18 +274,15 @@ func TestSuggestValuesByField(t *testing.T) {
 	if it := find(r, store.Owner()); it == nil || it.Hint != "owner" {
 		t.Errorf("владелец: %+v", it)
 	}
-	// Спринты: функции и именные; идущий с состоянием и числом.
 	r = sg(t, s, "sprint = |")
 	sp := find(r, "Спринт 1")
 	if sp == nil || sp.Hint != "active" || *sp.Count != 1 || sp.Insert != `"Спринт 1" ` || find(r, "openSprints()") == nil {
 		t.Errorf("спринты: %+v %v", sp, texts(r))
 	}
-	// Релизы.
 	r = sg(t, s, "fixVersion = |")
 	if it := find(r, "1.0"); it == nil || it.Category != "release" || *it.Count != 1 || !strings.HasPrefix(it.Hint, "unreleased") || find(r, "releasedVersions()") == nil {
 		t.Errorf("релизы: %+v %v", it, texts(r))
 	}
-	// Тип, приоритет, категория со счётчиками.
 	r = sg(t, s, "type = |")
 	if it := find(r, "bug"); it == nil || *it.Count != 1 || len(r.Items) != len(store.TaskTypes) {
 		t.Errorf("типы: %+v %v", it, texts(r))
@@ -310,15 +295,14 @@ func TestSuggestValuesByField(t *testing.T) {
 	if it := find(r, "done"); it == nil || *it.Count != 1 || len(r.Items) != 5 {
 		t.Errorf("категории: %+v %v", it, texts(r))
 	}
-	// parent — эпики, key — последние задачи; ключ и название.
+	// parent — эпики, key — последние задачи
 	r = sg(t, s, "key = |")
 	if len(r.Items) == 0 || r.Items[0].Category != "issue" || r.Items[0].Hint == "" {
 		t.Errorf("key: %+v", r.Items)
 	}
 }
 
-// Каждая подсказка, вставленная в запрос, должна оставлять его разбираемым или
-// хотя бы не ломать то, что было до неё: проверяем на значениях всех полей.
+// вставка не должна ломать то, что было до неё
 func TestSuggestInsertCompiles(t *testing.T) {
 	s, _ := jqlStore(t)
 	for _, f := range []string{"project", "status", "category", "type", "label", "assignee", "priority", "sprint", "fixVersion"} {
@@ -335,7 +319,6 @@ func TestSuggestInsertCompiles(t *testing.T) {
 			}
 		}
 	}
-	// Ярлык «category = active» заменяет условие и тоже разбирается.
 	r := sg(t, s, "status = |")
 	last := r.Items[len(r.Items)-1]
 	rs := []rune("status = ")
@@ -350,7 +333,7 @@ func TestSuggestError(t *testing.T) {
 	if r.Error == nil || r.Error.Pos != 11 || !strings.Contains(r.Error.Message, "nosuch") {
 		t.Errorf("project = nosuch: %+v", r.Error)
 	}
-	// Ошибка называет позицию и после ведущих пробелов — в символах исходной строки.
+	// в символах исходной строки
 	r = sg(t, s, "   project = nosuch")
 	if r.Error == nil || r.Error.Pos != 14 {
 		t.Errorf("со сдвигом: %+v", r.Error)
@@ -359,23 +342,19 @@ func TestSuggestError(t *testing.T) {
 	if r.Error == nil || r.Error.Pos != 1 {
 		t.Errorf("неизвестное поле: %+v", r.Error)
 	}
-	// Недописанный запрос — ошибка в конце, подсказка при этом работает.
 	r = sg(t, s, "status =|")
 	if r.Error == nil || r.Error.Pos != 9 || r.Context != "value" || len(r.Items) == 0 {
 		t.Errorf("недописанный: %+v %s %d", r.Error, r.Context, len(r.Items))
 	}
-	// Незакрытая кавычка — тоже с позицией.
 	r = sg(t, s, `type = "bu|`)
 	if r.Error == nil || r.Error.Pos != 8 {
 		t.Errorf("кавычка: %+v", r.Error)
 	}
-	// Хороший запрос и пустой — без ошибки.
 	for _, q := range []string{"type = bug|", "|", "   |", "project = infra ORDER BY priority DESC|"} {
 		if r := sg(t, s, q); r.Error != nil {
 			t.Errorf("%q: ошибка %+v", q, r.Error)
 		}
 	}
-	// Слишком длинный запрос — отказ, а не подсказка.
 	if _, err := suggester(s).JQLSuggest(context.Background(), strings.Repeat("a", JqlMaxLen+1), -1); i18n.ErrCode(err) != 400 {
 		t.Errorf("длинный запрос: %v", err)
 	}
@@ -391,12 +370,11 @@ func TestSuggestLimitAndPrefixOrder(t *testing.T) {
 	if len(r.Items) != SuggestMax {
 		t.Errorf("при 32 метках: %d вариантов, ждали %d", len(r.Items), SuggestMax)
 	}
-	// Префикс сначала: «ui» в начале слова идёт раньше вхождения.
+	// начало слова раньше вхождения
 	r = sg(t, s, "label = l|")
 	if len(r.Items) != SuggestMax || !strings.HasPrefix(r.Items[0].Text, "lbl") {
 		t.Errorf("префикс «l»: %d %v", len(r.Items), texts(r))
 	}
-	// Статусов с shortcut тоже не больше 20, а ярлык остаётся последним.
 	wf := []workflow.WStatus{}
 	for i := 0; i < 25; i++ {
 		cat := "active"
@@ -414,7 +392,7 @@ func TestSuggestLimitAndPrefixOrder(t *testing.T) {
 	}
 }
 
-// ≤ 50 мс на базе стенда (≈ 200 задач): берём вдвое больше и лучшее из трёх.
+// берём вдвое больше 200 задач и лучшее из трёх
 func TestSuggestSpeed(t *testing.T) {
 	s, _ := jqlStore(t)
 	for i := 0; i < 250; i++ {

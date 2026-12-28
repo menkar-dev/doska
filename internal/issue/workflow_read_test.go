@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// wfRepo — хранение процессов в памяти: правила чтения проверяются без базы.
 type wfRepo struct {
 	byID     map[int64]*workflow.Workflow
 	projects map[string]int64

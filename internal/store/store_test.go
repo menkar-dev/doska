@@ -36,7 +36,6 @@ func TestRankBetweenKeepsOrder(t *testing.T) {
 	if !sort.StringsAreSorted(keys) {
 		t.Fatal("ключи не по порядку")
 	}
-	// Худший случай — всё время вставлять в начало: ключи растут, но не ломаются.
 	k := "i"
 	for i := 0; i < 500; i++ {
 		n := rankBetween("", k)
@@ -71,10 +70,10 @@ func TestMoveWritesOneRow(t *testing.T) {
 	for _, x := range MustList(t, s, Filter{Backlog: true}) {
 		before[x.ID] = x.Rank
 	}
-	if _, err := s.Move(ctx, ids[4], ids[0], 0, "владелец"); err != nil { // e перед a
+	if _, err := s.Move(ctx, ids[4], ids[0], 0, "владелец"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Move(ctx, ids[1], 0, ids[3], "владелец"); err != nil { // b после d
+	if _, err := s.Move(ctx, ids[1], 0, ids[3], "владелец"); err != nil {
 		t.Fatal(err)
 	}
 	got := backlogIDs(t, s)
@@ -87,7 +86,6 @@ func TestMoveWritesOneRow(t *testing.T) {
 			t.Fatalf("у #%d поменялся ранг: %s → %s — перенос не должен трогать соседей", x.ID, before[x.ID], x.Rank)
 		}
 	}
-	// Ставим в самый конец и обратно в середину — и сотню раз между одной парой.
 	for i := 0; i < 100; i++ {
 		if _, err := s.Move(ctx, ids[2], ids[3], 0, "test"); err != nil {
 			t.Fatal(err)
@@ -130,7 +128,7 @@ func TestBlocksCycleRefused(t *testing.T) {
 	if err := s.Link(ctx, a, "blocks", b, "test"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Link(ctx, c, "blocked_by", b, "test"); err != nil { // b блокирует c
+	if err := s.Link(ctx, c, "blocked_by", b, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Link(ctx, c, "blocks", a, "test"); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "cycle") {
@@ -142,7 +140,6 @@ func TestBlocksCycleRefused(t *testing.T) {
 	if err := s.Link(ctx, a, "blocks", a, "test"); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("связь с собой: %v", err)
 	}
-	// relates_to не направленная, цикла в ней не бывает.
 	if err := s.Link(ctx, c, "relates_to", a, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -156,11 +153,11 @@ func TestLinkStoredOnceShownBothSides(t *testing.T) {
 	ctx := context.Background()
 	a, b, epic, d := Mk(t, s, "a"), Mk(t, s, "b"), Mk(t, s, "epic"), Mk(t, s, "dup")
 	Must(t, s.Link(ctx, a, "blocks", b, "test"))
-	Must(t, s.Link(ctx, b, "blocked_by", a, "test")) // то же самое с другой стороны — не вторая связь
+	Must(t, s.Link(ctx, b, "blocked_by", a, "test"))
 	Must(t, s.Link(ctx, a, "subtask_of", epic, "test"))
 	Must(t, s.Link(ctx, d, "duplicates", b, "test"))
 	Must(t, s.Link(ctx, b, "relates_to", epic, "test"))
-	Must(t, s.Link(ctx, epic, "relates_to", b, "test")) // relates_to симметрична
+	Must(t, s.Link(ctx, epic, "relates_to", b, "test"))
 
 	var n int
 	s.DB.QueryRow(`SELECT COUNT(*) FROM task_links`).Scan(&n)
@@ -195,7 +192,6 @@ func TestLinkStoredOnceShownBothSides(t *testing.T) {
 	if !strings.Contains(LogText(t, s, b), "blocked by #1") || !strings.Contains(LogText(t, s, a), "blocks #2") {
 		t.Fatal("событие связи не записано на обеих сторонах")
 	}
-	// Снятие обратным именем снимает ту же связь.
 	Must(t, s.Unlink(ctx, b, "blocked_by", a, "test"))
 	db, _ = s.Detail(ctx, b)
 	if len(db.Relations.BlockedBy) != 0 || len(db.OpenBlockers) != 0 {
@@ -225,7 +221,7 @@ func TestLastBlockerDoneLogsEventKeepsStatus(t *testing.T) {
 	if strings.Contains(log1, "Unblocked") {
 		t.Fatal("рано сообщили, что блокеров нет")
 	}
-	SetStatus(t, s, y, "cancelled") // отменённый блокер — тоже не блокер
+	SetStatus(t, s, y, "cancelled")
 	log2 := LogText(t, s, b)
 	if !strings.Contains(log2, "Unblocked: #2 блокер y is Won't Do") {
 		t.Fatalf("после последнего блокера журнал:\n%s", log2)
@@ -280,7 +276,7 @@ func TestSubtaskRollupAndHierarchy(t *testing.T) {
 	if err := s.Link(ctx, a, "parent_of", epic, "test"); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("цикл в иерархии: %v", err)
 	}
-	// Эпик без своей оценки не считается неоценённым — у него сумма подзадач.
+	// У эпика без своей оценки — сумма подзадач.
 	un := MustList(t, s, Filter{Unestimated: true})
 	for _, x := range un {
 		if x.ID == epic {
@@ -289,7 +285,7 @@ func TestSubtaskRollupAndHierarchy(t *testing.T) {
 	}
 	sum, err := s.Summary(ctx, false)
 	Must(t, err)
-	// Открыты: b(5), c(—), другой эпик(—), эпик(—); a done, z cancelled.
+	// a done, z cancelled.
 	if sum.Remaining != 5 || sum.Unestimated != 2 || sum.PointsByStatus["done"] != 3 {
 		t.Fatalf("сводка бэклога %+v", sum)
 	}
@@ -316,7 +312,6 @@ func TestUpdateLogsFieldsAndRules(t *testing.T) {
 	if _, err := s.Update(ctx, id, Patch{Points: &bad}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("4 SP не из шкалы: %v", err)
 	}
-	// Пустая правка не пишет в журнал.
 	before := strings.Count(LogText(t, s, id), "\n")
 	_, err = s.Update(ctx, id, Patch{Priority: &p1})
 	Must(t, err)

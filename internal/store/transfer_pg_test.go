@@ -15,7 +15,6 @@ import (
 	"testing"
 )
 
-// xferSource — файл SQLite с проектом, задачей и комментарием; tweak правит его в обход доски.
 func xferSource(t *testing.T, tweak ...string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "board.db")
@@ -28,7 +27,6 @@ func xferSource(t *testing.T, tweak ...string) string {
 		s.Close()
 		t.Fatal(err)
 	}
-	// Агент с выданным именем: перенос несёт и профиль.
 	if _, err := s.EnsureAgent(ctx, "bot-kilo"); err != nil {
 		s.Close()
 		t.Fatal(err)
@@ -65,7 +63,6 @@ func xferSource(t *testing.T, tweak ...string) string {
 	return path
 }
 
-// xferTarget — свежая база Postgres с накатанной схемой; отдаёт её адрес и соединение владельца.
 func xferTarget(t *testing.T) (string, *sql.DB) {
 	t.Helper()
 	raw := PgAdminURL(t)
@@ -88,7 +85,7 @@ func xferTarget(t *testing.T) (string, *sql.DB) {
 	return PgDBURL(raw, name), db
 }
 
-// xferState — отпечаток цели: строки всех таблиц, последовательности и состояние триггеров.
+// отпечаток цели: строки всех таблиц и последовательности
 func xferState(t *testing.T, db *sql.DB) string {
 	t.Helper()
 	var parts []string
@@ -111,8 +108,6 @@ func fileSum(t *testing.T, path string) string {
 	return fmt.Sprintf("%x", sha256.Sum256(b))
 }
 
-// Пробный прогон ничего не оставляет в цели — ни строк, ни сдвинутых последовательностей, ни
-// выключенных триггеров; источник не меняется ни им, ни настоящим переносом.
 func TestImportDryRunAndSourceUntouched(t *testing.T) {
 	ctx := context.Background()
 	path := xferSource(t)
@@ -133,7 +128,6 @@ func TestImportDryRunAndSourceUntouched(t *testing.T) {
 	if fileSum(t, path) != srcBefore {
 		t.Fatal("перенос изменил файл SQLite")
 	}
-	// Свои -wal/-shm убирает только настоящий перенос; оставленные пробным прогоном он уже не считает своими.
 	clean := xferSource(t)
 	if rep, err := ImportSQLite(ctx, clean, url, ImportOptions{Replace: true}); err != nil || !rep.Committed {
 		t.Fatalf("перенос чистого файла: %v", err)
@@ -145,7 +139,6 @@ func TestImportDryRunAndSourceUntouched(t *testing.T) {
 	if err := db.QueryRow(`SELECT (SELECT count(*) FROM tasks), (SELECT count(*) FROM notifications)`).Scan(&tasks, &notes); err != nil {
 		t.Fatal(err)
 	}
-	// Уведомление одно — перенесённое: триггер notify_watchers при вставке журнала молчал.
 	var imported int
 	if err := db.QueryRow(`SELECT count(*) FROM task_imports WHERE orig_key = 'OLD-1'`).Scan(&imported); err != nil || imported != 1 {
 		t.Fatalf("след импорта не перенесён: %d %v", imported, err)
@@ -206,7 +199,6 @@ func TestImportRefusals(t *testing.T) {
 	}
 }
 
-// Доска, подключённая к цели под своей ролью, переносу мешает: отказ до TRUNCATE.
 func TestImportRefusesWhileBoardConnected(t *testing.T) {
 	ctx := context.Background()
 	path := xferSource(t)
@@ -235,7 +227,6 @@ func TestImportRefusesWhileBoardConnected(t *testing.T) {
 	}
 }
 
-// Сверка видит каждую разновидность порчи копии и называет таблицу и ключ.
 func TestVerifyNamesWhatDiffers(t *testing.T) {
 	ctx := context.Background()
 	path := xferSource(t, `UPDATE tasks SET created_at = '2026-12-01 10:00:00', custom = '{"b": 1.0, "a": [1e2]}'`)
@@ -280,13 +271,11 @@ func TestVerifyNamesWhatDiffers(t *testing.T) {
 				rep.Print(&b)
 				t.Errorf("в отчёте нет %s «%s»:\n%s", c.table, c.diff, b.String())
 			}
-			// Вернуть копию в исходное состояние для следующего случая.
 			if rep, err := ImportSQLite(ctx, path, url, ImportOptions{Replace: true}); err != nil || !rep.Committed {
 				t.Fatalf("повторный перенос: %v", err)
 			}
 		})
 	}
-	// Последовательность позади номеров: следующая запись доски упёрлась бы в занятый id.
 	if _, err := db.Exec(`SELECT setval(pg_get_serial_sequence('entries', 'id'), 1, false)`); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +285,6 @@ func TestVerifyNamesWhatDiffers(t *testing.T) {
 	}
 }
 
-// Цель без задач, но с пользователем: TRUNCATE стёр бы его молча — отказ, пока замену не разрешили явно.
 func TestImportRefusesTargetWithUsersOnly(t *testing.T) {
 	ctx := context.Background()
 	path := xferSource(t)
@@ -323,12 +311,11 @@ func TestImportRefusesTargetWithUsersOnly(t *testing.T) {
 	}
 }
 
-// Доска под другой ролью: защита от переноса под работающей доской смотрит на названную роль.
 func TestImportAppRoleIsConfigurable(t *testing.T) {
 	ctx := context.Background()
 	path := xferSource(t)
 	target, db := xferTarget(t)
-	if err := db.Ping(); err != nil { // соединение теста под ролью postgres открыто и держится в пуле
+	if err := db.Ping(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ImportSQLite(ctx, path, target, ImportOptions{DryRun: true, AppRole: "postgres"}); err == nil || !strings.Contains(err.Error(), "role postgres") {
@@ -336,8 +323,6 @@ func TestImportAppRoleIsConfigurable(t *testing.T) {
 	}
 }
 
-// Каждая таблица, непустая сразу после миграций, обязана быть в xferSeeded: иначе перенос в свежую
-// базу откажет. Проверка сама найдёт посев будущей миграции.
 func TestImportKnowsSeededTables(t *testing.T) {
 	_, db := xferTarget(t)
 	exists := map[string]bool{}
@@ -358,7 +343,6 @@ func TestImportKnowsSeededTables(t *testing.T) {
 	}
 }
 
-// Права источника приезжают вместо посева цели — без потерь и без второго набора строк.
 func TestImportReplacesRoleSeed(t *testing.T) {
 	path := xferSource(t,
 		`INSERT INTO roles(key, name) VALUES ('tester', 'Tester')`,
@@ -375,7 +359,7 @@ func TestImportReplacesRoleSeed(t *testing.T) {
 		`SELECT string_agg(name, ',') FROM permission_schemes`:                                        "Default",
 		`SELECT string_agg(permission, ',') FROM scheme_grants WHERE role = 'tester'`:                 "comment",
 		`SELECT count(*)::text FROM scheme_grants WHERE role = 'developer' AND permission = 'create'`: "0",
-		grants: seeded, // одно право снято, одно добавлено
+		grants: seeded,
 	} {
 		if got := pgQueryStrings(t, db, q)[0]; got != want {
 			t.Errorf("%s: %q, ожидалось %q", q, got, want)
@@ -383,7 +367,7 @@ func TestImportReplacesRoleSeed(t *testing.T) {
 	}
 }
 
-// Права, настроенные в цели, — уже данные: без замены перенос их не стирает.
+// Права, настроенные в цели, — уже данные.
 func TestImportRefusesChangedRoleSeed(t *testing.T) {
 	path := xferSource(t)
 	for table, q := range map[string]string{

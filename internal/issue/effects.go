@@ -9,21 +9,15 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Побочные эффекты записи — журнал, упоминания, блокеры, уведомления — выпускаются сценариями
-// событиями; обработчики пишут их в той же единице работы и в том порядке, в каком они выпущены.
-// Хранилище только пишет записи (Ports) и не решает, какие они; Sink — шов, за которым позже
-// встанет журнал task_events.
+// Отказ обработчика откатывает единицу работы целиком.
 
-// Sink принимает события внутри единицы работы; отказ обработчика откатывает её целиком.
 type Sink interface {
 	Emit(ctx context.Context, e Event) error
 }
 
-// Event — событие-эффект.
 type Event interface{ event() }
 
-// EntryAppended — запись в журнал задачи: событие Event или комментарий Comment (непустой текст).
-// Комментарий будит упомянутых в нём. Touch сдвигает updated_at задачи до записи. ID заполняет обработчик.
+// Комментарий будит упомянутых. Touch сдвигает updated_at задачи до записи. ID заполняет обработчик.
 type EntryAppended struct {
 	Task    int64
 	Author  string
@@ -33,23 +27,20 @@ type EntryAppended struct {
 	ID      int64
 }
 
-// Mentioned — текст записи Entry задачи Task, в котором упомянуты люди; Prev — прежний текст
-// (при правке): уже упомянутых он не будит снова.
+// Prev — прежний текст при правке: уже упомянутых не будят снова.
 type Mentioned struct {
 	Task, Entry int64
 	Author      string
 	Text, Prev  string
 }
 
-// BlockerStateChanged — блокер закрылся (Closed) или открылся снова: зависимым задачам пишется
-// событие, а исполнителя последней разблокированной будят.
+// Будят исполнителя только последней разблокированной.
 type BlockerStateChanged struct {
 	Blocker int64
 	Closed  bool
 	Author  string
 }
 
-// WatchNotify — уведомить исполнителя задачи о её последней записи журнала.
 type WatchNotify struct {
 	Task   int64
 	Author string
@@ -60,32 +51,27 @@ func (*Mentioned) event()           {}
 func (*BlockerStateChanged) event() {}
 func (*WatchNotify) event()         {}
 
-// Dependent — задача, которую блокирует блокер, с категорией её статуса и признаком архивного проекта.
 type Dependent struct {
 	ID       int64
 	Category string
 	Archived bool
 }
 
-// Ports — записи и чтения, которыми обработчики пользуются; решений в них нет.
 type Ports interface {
-	// Журнал.
 	AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error)
 	AppendComment(ctx context.Context, task int64, author, text string) (int64, error)
 	TouchTask(ctx context.Context, task int64) error
-	// Уведомления. Seen — имя известно: действующий пользователь доски или след на ней (наблюдатель, автор, исполнитель).
+	// Известно имя действующего пользователя или со следом на доске.
 	Seen(ctx context.Context, who string) (bool, error)
 	NotifyMention(ctx context.Context, who string, task, entry int64) error
 	NotifyWatch(ctx context.Context, who string, task, entry int64) error
-	// WatchTarget — исполнитель задачи и номер её последней записи журнала (0 — записей нет).
+	// entry 0 — записей нет.
 	WatchTarget(ctx context.Context, task int64) (assignee string, entry int64, err error)
-	// Блокеры.
 	Dependents(ctx context.Context, blocker int64) ([]Dependent, error)
 	OpenBlockers(ctx context.Context, task int64) ([]int64, error)
 	BlockerFacts(ctx context.Context, blocker int64) BlockerFacts
 }
 
-// BlockerFacts — то, что событие о блокере говорит о нём: названия читаются, когда они нужны.
 type BlockerFacts interface {
 	State(ctx context.Context) (St, error)
 	Name(ctx context.Context) string
@@ -93,7 +79,6 @@ type BlockerFacts interface {
 	Labels(ctx context.Context, ids []int64) string
 }
 
-// Effects — обработчики событий над Ports.
 type Effects struct{ p Ports }
 
 func NewEffects(p Ports) *Effects { return &Effects{p} }
@@ -193,8 +178,7 @@ func (e *Effects) blocker(ctx context.Context, b *BlockerStateChanged) error {
 	return nil
 }
 
-// BlockedDependents — зависимые, которым пишется событие: открытые и не из архивного проекта
-// (архивные задачи только для чтения). Порядок — как у хранилища.
+// Архивные задачи только для чтения.
 func BlockedDependents(deps []Dependent) []int64 {
 	var out []int64
 	for _, d := range deps {
@@ -205,9 +189,7 @@ func BlockedDependents(deps []Dependent) []int64 {
 	return out
 }
 
-// BlockerEntry — запись зависимой задаче при закрытии или повторном открытии блокера и нужно ли
-// будить её исполнителя: будят, только когда закрыт последний из открытых блокеров (open — открытые
-// блокеры зависимой после изменения).
+// Будят, только когда закрыт последний из открытых блокеров; open — блокеры зависимой после изменения.
 func BlockerEntry(ctx context.Context, closed bool, open []int64, f BlockerFacts) (i18n.M, bool, error) {
 	switch {
 	case closed && len(open) == 0:
@@ -222,26 +204,20 @@ func BlockerEntry(ctx context.Context, closed bool, open []int64, f BlockerFacts
 	return Ev("ev.blocker_reopened", f.Label(ctx)), false, nil
 }
 
-// serviceNames — служебные подписи, не адресаты и не наблюдатели.
 var serviceNames = map[string]bool{"api": true, "неизвестно": true}
 
-// IsServiceName — служебная подпись: её не будят и за задачей она не следит.
 func IsServiceName(who string) bool { return serviceNames[who] }
 
-// WakesAssignee — стоит ли уведомлять исполнителя о записи entry автора author: не себя, не служебное
-// имя, и запись есть.
+// Не себя и не служебное имя.
 func WakesAssignee(assignee, author string, entry int64) bool {
 	return assignee != "" && assignee != author && !IsServiceName(assignee) && entry != 0
 }
 
-// mentionRe — @имя: буквы, цифры, «.», «_», «-»; перед @ не буква и не цифра
-// (почта user@host — не упоминание).
+// Почта user@host — не упоминание.
 var mentionRe = regexp.MustCompile(`(?:^|[^\pL\pN_.@/-])@([\pL\pN][\pL\pN._-]{0,63})`)
 
 const mentionMax = 20
 
-// Mentions — упомянутые в тексте имена (нормализованные, без повторов).
-// Блоки кода и `код` не считаются.
 func Mentions(text string) []string {
 	text = stripCode(text)
 	seen := map[string]bool{}
@@ -260,7 +236,6 @@ func Mentions(text string) []string {
 	return out
 }
 
-// stripCode убирает ```блоки``` и `код`: @ внутри них — не упоминание.
 func stripCode(s string) string {
 	var b strings.Builder
 	inFence := false

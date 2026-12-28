@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Форма JSON входов записи — контракт REST и MCP: DTO читает то же, что модель сценария, и отдаёт её без потерь.
+// DTO читает то же, что модель сценария, и отдаёт без потерь.
 
 func TestTaskPatchDTOReadsLikeModel(t *testing.T) {
 	for _, body := range []string{
