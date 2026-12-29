@@ -89,7 +89,8 @@ what (context, scope, what is out); every checkable result is its own `cf_dod` i
 
 - `create_task` takes no checklist, so it is two calls: `create_task`, then
   `update_task checklist={"cf_dod": {"add": [{"text": "…", "required": true}, …]}}`.
-- One item = one result that can be checked, one sentence. `required: true` unless it is optional.
+- Over REST the same operations go in `fields`: `PATCH /api/v1/issues/<KEY>` with `{"fields": {"cf_dod": {"add": […]}}}`.
+- One item = one result that can be checked, one sentence, at most 200 characters (longer: split it). `required: true` unless it is optional.
 - Do not repeat the items in the description: no «Acceptance criteria», «AC», «Done when» or `- [ ]` lists there.
 - Preconditions of starting (a decision, access, a mock-up) are `cf_dor` items, if that list is on.
 - A list that is off in the project is refused. Check `get_workflow(project)` → `checklists`; only then write the
@@ -98,6 +99,13 @@ what (context, scope, what is out); every checkable result is its own `cf_dod` i
   past an unchecked required item: verify it, or ask.
 - An older issue with criteria in the description: when it is taken into work, move them to `cf_dod` and remove them
   from the description, wording unchanged.
+
+**Keep the description short and lightly marked up**, up to about 1500 characters; longer goes into a document, with a
+link in the card.
+
+- Use: short lists, `code` for names and paths, links, a bold word now and then.
+- Do not use: headings, `- [ ]` checklists, bold in every line. A table only to compare by several attributes.
+- Older issues are not rewritten for style.
 
 ## 4. Authorship and limits
 
