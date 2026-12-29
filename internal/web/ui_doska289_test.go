@@ -20,9 +20,9 @@ func TestBrowserReadyMatrixDOSKA289(t *testing.T) {
 		olga, kim, vera := u.person("olga"), u.person("kim"), u.person("vera")
 		mine := u.task("alpha", "Check the export", map[string]any{"assignee": "kim"})
 		other := u.task("alpha", "Write release notes", map[string]any{"assignee": "olga"})
+		u.login()
 		u.role("alpha", olga.ID, "administrator")
 		u.role("alpha", kim.ID, "developer")
-		u.login()
 		if got := u.send("POST", "/api/v1/users", `{"kind":"agent","name":"bot-docs"}`); got != "201" {
 			u.Fatalf("agent: %s", got)
 		}

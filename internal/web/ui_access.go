@@ -30,9 +30,13 @@ func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 var writePerms = []string{service.PermCreate, service.PermEdit, service.PermAssign, service.PermTake, service.PermPlan, service.PermTransition, service.PermComment,
 	service.PermDelete, service.PermManageSprints, service.PermAdminister}
 
-func readOnly(ctx context.Context) bool {
-	p := service.PrincipalOf(ctx)
-	return !slices.ContainsFunc(writePerms, p.Anywhere) && !(p != nil && p.Rights.OwnAnywhere())
+// Rights on one's own issues count only once there is such an issue: a viewer without one sees a read-only board.
+func (a *app) readOnly(ctx context.Context) bool {
+	if slices.ContainsFunc(writePerms, service.PrincipalOf(ctx).Anywhere) {
+		return false
+	}
+	own, err := a.svc.Tasks().HasOwnIssue(ctx)
+	return err != nil || !own
 }
 
 // ни одного — отказ как не администратору

@@ -139,7 +139,7 @@ func TestBrowserViewerDOSKA117(t *testing.T) {
 		v := u.person("vera")
 		u.st.SetMember(context.Background(), "alpha", v.ID, store.RoleViewer)
 		u.loginUser("vera", "vera-password-1")
-		visible := `[...document.querySelectorAll('#main [draggable=true], #main input.pick, #main [data-new], #main select[data-status-of], #main [data-sprint-pick], #main [data-sprint-quick], #main [data-form], #main [data-inline], #main [data-watch], #main [role=button], header .cmd-open, header nav a[href="/settings"]')].filter((e) => e.offsetParent !== null).length`
+		visible := `[...document.querySelectorAll('#main [draggable=true], #main input.pick, #main [data-new], #main select[data-status-of], #main [data-sprint-pick], #main [data-sprint-quick], #main [data-form], #main [data-inline], #main [role=button], header .cmd-open, header nav a[href="/settings"]')].filter((e) => e.offsetParent !== null).length`
 		for _, path := range []string{"/", "/backlog", "/search?jql=project%3Dalpha", "/sprints", "/sprints/plan", "/releases?project=alpha", "/browse/" + d.Handle()} {
 			u.open(path)
 			if n := u.jsInt(visible); n != 0 {

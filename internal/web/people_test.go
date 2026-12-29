@@ -213,8 +213,6 @@ func TestProjectAdministratorPages(t *testing.T) {
 	ls.want(t, "GET", "/settings/projects/infra", nil, 404)
 }
 
-var rowSprintPick = regexp.MustCompile(`data-sprint-pick="[0-9]`)
-
 func TestViewerIsReadOnly(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -224,19 +222,15 @@ func TestViewerIsReadOnly(t *testing.T) {
 	vera, vs := newUser(t, admin, "vera")
 	setRole(t, admin, "infra", vera.ID, "viewer")
 
-	controls := []string{`draggable="true"`, `class="pick`, `data-new="issue"`, `data-new="sprint"`, `data-new="release"`, "data-status-of",
+	controls := []string{`draggable="true"`, `class="pick`, `data-new="issue"`, `data-new="sprint"`, `data-new="release"`, "data-status-of", "data-sprint-pick",
 		"data-sprint-quick", "data-sprint-edit", "data-sprint-start", "data-form=", "data-inline", "data-comment-delete", `data-reply="`, "data-attach=",
-		"data-history-purge", `role="button"`, "data-plan-add", "data-version-edit", `href="/settings"`, "data-move="}
+		"data-history-purge", `role="button"`, "data-plan-add", "data-version-edit", `href="/settings"`, "data-bulk-apply", "data-move="}
 	for _, path := range []string{"/", "/backlog", "/search?jql=project%3Dinfra", "/sprints", "/sprints/plan", "/releases?project=infra", "/browse/INF-1"} {
 		page := string(vs.want(t, "GET", path, nil, 200))
 		for _, c := range controls {
 			if strings.Contains(page, c) {
 				t.Errorf("%s: у viewer есть %s", path, c)
 			}
-		}
-		// the bulk bar stays hidden without checkboxes; no row offers a sprint
-		if rowSprintPick.MatchString(page) {
-			t.Errorf("%s: у viewer есть выбор спринта у задачи", path)
 		}
 	}
 	vs.want(t, "GET", "/settings", nil, 403)

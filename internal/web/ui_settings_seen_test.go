@@ -84,12 +84,12 @@ func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
 			u.click(form + ` button.primary`)
 			u.waitToast("Developer", true)
 			u.wait("пометка", note(form, "Developer"))
-			if got := grants(); got != "administrator/administrator,developer" {
+			if got := grants(); got != "administrator/administrator,contributor,developer" {
 				u.Fatalf("отозванное право вернулось: %s", got)
 			}
 			u.click(form + ` button.primary`)
 			u.waitToast("Saved", false)
-			if got := grants(); got != "administrator/administrator,developer,viewer" {
+			if got := grants(); got != "administrator/administrator,contributor,developer,viewer" {
 				u.Fatalf("после повторного сохранения: %s", got)
 			}
 		})
