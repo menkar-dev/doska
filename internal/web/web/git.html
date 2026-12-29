@@ -24,7 +24,7 @@
   <header><h2 id="h-git">{{tr "git.title"}}</h2><p>{{tr "set.git_hint"}}</p></header>
   {{with .Server}}{{if and .Refused (ne .Token "none")}}<p class="conflict git-note"><span>{{if .AsOf}}{{tr "git.err_token" .Name (whenEn .AsOf)}}{{else}}{{tr "git.err_token_new" .Name}}{{end}}</span>{{template "git-fix" (dict "Admin" $.Admin "Names" .Admins)}}</p>{{end}}
   {{if .KeyError}}<p class="conflict git-note"><span>{{tr "git.err_key" .Name}}</span>{{template "git-fix" (dict "Admin" $.Admin "Names" .Admins)}}</p>{{end}}
-  {{range .Missing}}<p class="conflict git-note"><span>{{tr (printf "git.miss_%s" .ID) .Name}}</span>{{template "git-fix" (dict "Admin" $.Admin "Names" $.Server.Admins)}}</p>{{end}}{{end}}
+  {{range .Missing}}<p class="conflict git-note"><span>{{tr (printf "git.miss_%s" .ID) $.Server.Name}}</span>{{template "git-fix" (dict "Admin" $.Admin "Names" $.Server.Admins)}}</p>{{end}}{{end}}
   <div class="body">
   {{if .Repos}}<div class="ps-opt ps-block">
     <table class="set-table git-tbl"><thead><tr><th>{{tr "git.th_repo"}}</th><th>{{tr "git.th_state"}}</th><th>{{tr "git.th_read"}}</th><th>{{tr "git.th_from"}}</th><th></th></tr></thead><tbody>

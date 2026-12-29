@@ -92,14 +92,14 @@ func (s *GitService) repoDTO(u *issue.GitUnit, token bool) GitRepoDTO {
 		d.State = "denied"
 	case m.Error != "":
 		d.State = "waiting"
+	case m.CheckedAt == "":
+		d.State = "waiting"
 	case lacks(gitserver.PermPulls):
 		d.State = "no_pulls"
 	case lacks(gitserver.PermBranches):
 		d.State = "no_branches"
 	case len(m.Missing) > 0:
 		d.State = "no_tests"
-	case m.CheckedAt == "":
-		d.State = "waiting"
 	default:
 		d.State = "ok"
 	}
