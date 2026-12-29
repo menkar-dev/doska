@@ -15,6 +15,7 @@ go | mcp/toolsets.go | * | то же: таблица наборов и инст�
 go | jql/fields.go | * | /api/fields: подсказки для агентов по полям
 go | jql/jql_suggest.go | * | то же: подсказки автодополнения JQL ищутся в каталоге по английскому тексту
 go | store/activity.go | * | разбор старых записей журнала, написанных по-русски до ключей событий
+go | issue/blocker.go | * | recognition of journal entries written in Russian before event keys
 go | app/main.go | * | ключи командной строки и вывод оператора в консоль: язык оператора — русский
 go | app/import.go | * | перенос SQLite → Postgres: вывод оператора в консоль, язык оператора — русский
 go | store/transfer.go | * | то же: отчёт и отказы разового переноса печатаются оператору, в интерфейс и API не попадают
