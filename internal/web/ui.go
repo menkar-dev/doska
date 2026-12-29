@@ -1534,7 +1534,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		LabelCount     int
 		People         *service.ProjectPeopleDTO
 		Launch         *service.LaunchSettingsDTO
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch})
+		Perms          []string
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, service.Permissions()})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {

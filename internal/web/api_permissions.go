@@ -189,7 +189,8 @@ func (a *app) apiProjectScheme(w http.ResponseWriter, r *http.Request) {
 	if !adminJSON(w, r, &in) {
 		return
 	}
-	reply(w, r, http.StatusOK, okReply, a.svc.Permissions().SetProjectScheme(r.Context(), r.PathValue("key"), in))
+	p, err := a.svc.Permissions().SetProjectScheme(r.Context(), r.PathValue("key"), in)
+	replyRights(w, r, p, err)
 }
 
 // пустая роль снимает участие
@@ -203,7 +204,17 @@ func (a *app) apiProjectMember(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	reply(w, r, http.StatusOK, okReply, a.svc.Permissions().SetProjectMember(r.Context(), r.PathValue("key"), in))
+	p, err := a.svc.Permissions().SetProjectMember(r.Context(), r.PathValue("key"), in)
+	replyRights(w, r, p, err)
+}
+
+// a dry run answers with its preview, a save with ok
+func replyRights(w http.ResponseWriter, r *http.Request, p *service.RightsPreviewDTO, err error) {
+	if p != nil {
+		reply(w, r, http.StatusOK, p, err)
+		return
+	}
+	reply(w, r, http.StatusOK, okReply, err)
 }
 
 // false — ответ уже записан

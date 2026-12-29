@@ -118,6 +118,8 @@ type ProjectMemberInputDTO struct {
 	Subject     string         `json:"subject"`
 	Role        string         `json:"role"`
 	IfSeen      *MemberSeenDTO `json:"if_seen"`
+	DryRun      bool           `json:"dry_run"`
+	IfPreview   string         `json:"if_preview"` // preview of the dry run the person confirmed
 }
 
 // пустая — участника не было; другая сейчас — 409
@@ -134,8 +136,40 @@ func (s *MemberSeenDTO) model() *issue.MemberSeen {
 
 // 0 — по умолчанию
 type ProjectSchemeInputDTO struct {
-	Scheme int64                 `json:"scheme"`
-	IfSeen *ProjectSchemeSeenDTO `json:"if_seen"`
+	Scheme    int64                 `json:"scheme"`
+	IfSeen    *ProjectSchemeSeenDTO `json:"if_seen"`
+	DryRun    bool                  `json:"dry_run"`
+	IfPreview string                `json:"if_preview"`
+}
+
+type RightsChangeDTO struct {
+	UserID    int64    `json:"user_id"`
+	Label     string   `json:"label"`
+	Name      string   `json:"name,omitempty"`
+	Kind      string   `json:"kind"`
+	Gained    []string `json:"gained,omitempty"`
+	Lost      []string `json:"lost,omitempty"`
+	OwnGained []string `json:"own_gained,omitempty"` // only on issues assigned to the account
+	OwnLost   []string `json:"own_lost,omitempty"`
+}
+
+type RightsPreviewDTO struct {
+	DryRun  bool               `json:"dry_run"`
+	Changes []*RightsChangeDTO `json:"changes"`
+	Preview string             `json:"preview"`
+}
+
+func rightsPreviewDTO(p *issue.RightsPreview) *RightsPreviewDTO {
+	if p == nil {
+		return nil
+	}
+	out := &RightsPreviewDTO{DryRun: true, Changes: []*RightsChangeDTO{}, Preview: p.Stamp}
+	for _, x := range p.Changes {
+		u := userDTO(x.User)
+		out.Changes = append(out.Changes, &RightsChangeDTO{UserID: u.ID, Label: u.Login(), Name: u.Name, Kind: u.Kind,
+			Gained: x.Gained, Lost: x.Lost, OwnGained: x.OwnGained, OwnLost: x.OwnLost})
+	}
+	return out
 }
 
 type ProjectSchemeSeenDTO struct {

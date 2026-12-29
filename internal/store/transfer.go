@@ -576,40 +576,62 @@ func writeTarget(ctx context.Context, ltx *sql.Tx, tx pgx.Tx, plan []*xferTable,
 	return nil
 }
 
+// Роли и схемы, с которыми доска родилась: свежая или обновлённая, но ещё пустая.
+func roleSeeds() []map[string][]string {
+	grants := func(scheme string, g map[string][]string) []string {
+		var out []string
+		for role, perms := range g {
+			for _, p := range perms {
+				out = append(out, scheme+"/"+p+"/"+role)
+			}
+		}
+		return out
+	}
+	roles := func(admin string) []string {
+		return []string{issue.RoleKeyAssignee + "/Issue assignee", issue.RoleKeyAdministrator + "/" + admin,
+			issue.RoleKeyDeveloper + "/Developer", issue.RoleKeyViewer + "/Viewer", issue.RoleKeyContributor + "/" + contributorRoleName}
+	}
+	return []map[string][]string{
+		{"roles": roles(projectOwnerName), "permission_schemes": {"Default/true"}, "scheme_grants": grants("Default", readyGrants())},
+		{"roles": roles("Administrator"), "permission_schemes": {"Default/true", limitedSchemeName + "/false"},
+			"scheme_grants": append(grants("Default", seededGrants()), grants(limitedSchemeName, readyGrants())...)},
+	}
+}
+
 // Настроенные администратором роли перенос без -import-replace не стирает.
 func changedRoleSeed(ctx context.Context, tx pgx.Tx) ([]string, error) {
-	var grants []string
-	for role, perms := range seededGrants() {
-		for _, p := range perms {
-			grants = append(grants, "Default/"+p+"/"+role)
-		}
-	}
-	var out []string
-	for _, c := range []struct {
-		table, query string
-		want         []string
-	}{
-		{"roles", `SELECT key || '/' || name FROM roles`, []string{issue.RoleKeyAssignee + "/Issue assignee", issue.RoleKeyAdministrator + "/Administrator",
-			issue.RoleKeyDeveloper + "/Developer", issue.RoleKeyViewer + "/Viewer"}},
-		{"permission_schemes", `SELECT name || '/' || is_default::text FROM permission_schemes`, []string{"Default/true"}},
+	got := map[string][]string{}
+	for _, c := range []struct{ table, query string }{
+		{"roles", `SELECT key || '/' || name FROM roles`},
+		{"permission_schemes", `SELECT name || '/' || is_default::text FROM permission_schemes`},
 		{"scheme_grants", `SELECT s.name || '/' || g.permission || '/' || g.role
-			FROM scheme_grants g JOIN permission_schemes s ON s.id = g.scheme_id`, grants},
+			FROM scheme_grants g JOIN permission_schemes s ON s.id = g.scheme_id`},
 	} {
 		rows, err := tx.Query(ctx, c.query)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", c.table, err)
 		}
-		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		list, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", c.table, err)
 		}
-		sort.Strings(got)
-		sort.Strings(c.want)
-		if !slices.Equal(got, c.want) {
-			out = append(out, c.table)
+		sort.Strings(list)
+		got[c.table] = list
+	}
+	var best []string
+	for i, seed := range roleSeeds() {
+		var out []string
+		for _, table := range []string{"roles", "permission_schemes", "scheme_grants"} {
+			sort.Strings(seed[table])
+			if !slices.Equal(got[table], seed[table]) {
+				out = append(out, table)
+			}
+		}
+		if i == 0 || len(out) < len(best) {
+			best = out
 		}
 	}
-	return out, nil
+	return best, nil
 }
 
 func insertRows(ctx context.Context, tx pgx.Tx, t *xferTable, rows []xferRow) error {

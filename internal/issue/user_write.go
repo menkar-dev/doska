@@ -270,6 +270,19 @@ func SetMember(ctx context.Context, units UserUnits, r UserRepo, checkProject fu
 		return err
 	}
 	return units.Write(ctx, func(u UserUnit) error {
+		if role != "" {
+			cur, seen, err := u.UserTx().DirectMember(ctx, project, userID)
+			if err != nil {
+				return err
+			}
+			// repeating what the legacy list shows must not rewrite a finer role
+			if cur != "" && role == seen {
+				return nil
+			}
+			if cur == RoleKeyContributor && role == RoleEditor {
+				return i18n.Conflict("err.users.contributor_editor")
+			}
+		}
 		if err := u.UserTx().ReplaceMember(ctx, project, userID, role); err != nil {
 			return err
 		}

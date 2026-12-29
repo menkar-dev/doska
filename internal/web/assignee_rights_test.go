@@ -21,6 +21,13 @@ func assigneeBoard(t *testing.T, own ...string) (*httptest.Server, *store.Store,
 	store.Must(t, err)
 	st.Files = files
 	base := seededGrants(t, admin)
+	delete(base, "edit")
+	delete(base, "transition")
+	for p, roles := range seededGrants(t, admin) {
+		if p == "edit" || p == "transition" {
+			base[p] = slices.DeleteFunc(roles, func(r string) bool { return r == "@assignee" })
+		}
+	}
 	var schemes struct{ Items []struct{ ID int64 } }
 	json.Unmarshal(admin.want(t, "GET", "/api/v1/permission-schemes", nil, 200), &schemes)
 	set := func(role []string, own ...string) {

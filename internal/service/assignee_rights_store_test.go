@@ -42,7 +42,8 @@ func TestAssigneeChangedBetweenCheckAndWrite(t *testing.T) {
 		`INSERT INTO users(id, username, author, name, created_at) VALUES (71, 'ivy', 'ivy', '', '2026-01-01T00:00:00.000Z')`,
 		`INSERT INTO project_role_members(project, user_id, role) VALUES ('inf', 71, 'viewer')`,
 		`INSERT INTO scheme_grants(scheme_id, permission, role)
-			SELECT id, p, '@assignee' FROM permission_schemes, (SELECT 'edit' AS p UNION SELECT 'comment') x`,
+			SELECT id, p, '@assignee' FROM permission_schemes, (SELECT 'edit' AS p UNION SELECT 'comment') x
+			WHERE true ON CONFLICT DO NOTHING`,
 	} {
 		_, err := st.DB.Exec(q)
 		store.Must(t, err)

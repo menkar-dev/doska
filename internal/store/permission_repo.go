@@ -243,6 +243,10 @@ func (r permissionRepo) ProjectMembers(ctx context.Context, project string) ([]*
 		WHERE project = ? ORDER BY subject_kind, subject`, project))
 }
 
+func (r permissionRepo) Accounts(ctx context.Context) ([]*issue.User, error) {
+	return userRepo{r.q}.Users(ctx)
+}
+
 func (r permissionRepo) MissingUsers(ctx context.Context, ids []int64) ([]int64, error) {
 	var out []int64
 	for _, id := range ids {
@@ -473,6 +477,24 @@ func addKindMembers(ctx context.Context, tx *sql.Tx, project, kind, role string)
 		return err
 	}
 	return syncLegacyMembers(ctx, tx)
+}
+
+func putUserMember(ctx context.Context, tx *sql.Tx, project, username, role string) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE username = ? AND disabled_at IS NULL`, username).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND user_id = ?`, project, id); err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_members(project, user_id, role) VALUES (?, ?, ?)`, project, id, role); err != nil {
+		return 0, err
+	}
+	return id, syncLegacyMembers(ctx, tx)
 }
 
 func dropUserRoles(ctx context.Context, tx *sql.Tx, userID int64) error {

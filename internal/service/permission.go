@@ -232,12 +232,17 @@ func (s *PermissionService) DeleteScheme(ctx context.Context, id int64) error {
 	return issue.DeleteScheme(ctx, s.units, id)
 }
 
-// схема решает права всех участников, поэтому только глобальному администратору; 0 — по умолчанию
-func (s *PermissionService) SetProjectScheme(ctx context.Context, project string, in ProjectSchemeInputDTO) error {
+// схема решает права всех участников, поэтому только глобальному администратору; 0 — по умолчанию.
+// DryRun returns what would change and writes nothing; otherwise the preview is nil.
+func (s *PermissionService) SetProjectScheme(ctx context.Context, project string, in ProjectSchemeInputDTO) (*RightsPreviewDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
-		return err
+		return nil, err
 	}
-	return issue.SetProjectScheme(ctx, s.units, project, in.Scheme, in.IfSeen.model())
+	if in.DryRun {
+		p, err := issue.PreviewProjectScheme(ctx, s.repo, project, in.Scheme, in.IfSeen.model())
+		return rightsPreviewDTO(p), err
+	}
+	return nil, issue.SetProjectScheme(ctx, s.units, project, in.Scheme, in.IfSeen.model(), in.IfPreview)
 }
 
 func (s *PermissionService) ProjectAccess(ctx context.Context, project string) (*ProjectAccessDTO, error) {
@@ -323,9 +328,14 @@ func (s *PermissionService) ProjectPeople(ctx context.Context, project string) (
 	return out, nil
 }
 
-func (s *PermissionService) SetProjectMember(ctx context.Context, project string, in ProjectMemberInputDTO) error {
+func (s *PermissionService) SetProjectMember(ctx context.Context, project string, in ProjectMemberInputDTO) (*RightsPreviewDTO, error) {
 	if err := s.requireProjectAdmin(ctx, project); err != nil {
-		return err
+		return nil, err
 	}
-	return issue.SetProjectMember(ctx, s.units, issue.ProjectMember{Project: project, SubjectKind: in.SubjectKind, Subject: in.Subject, Role: in.Role}, in.IfSeen.model())
+	m := issue.ProjectMember{Project: project, SubjectKind: in.SubjectKind, Subject: in.Subject, Role: in.Role}
+	if in.DryRun {
+		p, err := issue.PreviewProjectMember(ctx, s.repo, m, in.IfSeen.model())
+		return rightsPreviewDTO(p), err
+	}
+	return nil, issue.SetProjectMember(ctx, s.units, m, in.IfSeen.model(), in.IfPreview)
 }

@@ -136,4 +136,13 @@
 </div>
 {{end}}
 
-{{define "dialogs"}}{{if .IsAdmin}}{{template "dlg-project" .}}{{template "dlg-runner" .}}{{end}}{{end}}
+{{define "dialogs"}}<dialog class="modal" id="dlg-rights" aria-labelledby="dlg-rights-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-rights-h">{{tr "ppl.preview"}}</h2>
+    <p class="f-wide muted small ps-flat">{{tr "ppl.preview_hint"}}</p>
+    <div class="f-wide rights-list" data-rights></div>
+    <ul hidden>{{range .Perms}}<li data-perm="{{.}}">{{trk "perm." .}}</li>{{end}}</ul>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "prm.save"}}</button></div>
+  </form>
+</dialog>{{if .IsAdmin}}{{template "dlg-project" .}}{{template "dlg-runner" .}}{{end}}{{end}}
