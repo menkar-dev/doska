@@ -88,6 +88,9 @@ func TestBrowserRenameAgent(t *testing.T) {
 			u.Errorf("signature: %q", got)
 		}
 
+		sp := u.sprint("", "Now", nil)
+		u.patch(bot.ID, map[string]any{"sprint": id(sp.ID)})
+		u.startSprint(sp.ID)
 		u.open("/?project=alpha")
 		u.wait("the board", `document.querySelector('.yt-ava[title^="Night Writer (bot-docs)"]') !== null`)
 		u.open("/browse/" + bot.Key)
