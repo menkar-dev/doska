@@ -77,7 +77,7 @@ func (t taskTx) Tags(ctx context.Context, id int64) ([]string, error) {
 	return out, rows.Err()
 }
 
-func (t taskTx) ParentOf(ctx context.Context, id int64) (int64, error) {
+func (t taskRepo) ParentOf(ctx context.Context, id int64) (int64, error) {
 	var parent int64
 	err := t.q.QueryRowContext(ctx, `SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, id).Scan(&parent)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {

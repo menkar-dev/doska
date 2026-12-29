@@ -46,6 +46,7 @@ func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author stri
 }
 
 // Не новый: не пущенные правилами не должны перепрыгнуть ближайший.
+// Marked issues of projects whose sprints the writer does not manage keep the mark.
 func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, error) {
 	var out Adopted
 	tx := u.SprintTx()
@@ -75,6 +76,9 @@ func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, err
 		cur, err := tasks.Current(ctx, t.ID)
 		if err != nil {
 			return out, err
+		}
+		if w := WriterOf(ctx); !w.IsAdmin() && !w.Can(PermManageSprints, cur.Project) {
+			continue
 		}
 		if cur.ProjectArchived || workflow.IsClosed(cur.Category) {
 			if err := u.SetNextSprint(ctx, t.ID, false, !cur.ProjectArchived); err != nil {

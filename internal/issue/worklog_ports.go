@@ -43,6 +43,7 @@ type TaskProjects interface {
 	ProjectOf(ctx context.Context, id int64) (project string, found bool, err error)
 	// The text and the linked user, 0 for none.
 	Assignee(ctx context.Context, id int64) (name string, user int64, err error)
+	ParentOf(ctx context.Context, id int64) (int64, error)
 }
 
 // Scoped == false — чтения не фильтруются (токен, внутренний вызов); Writer == nil — записи не проверяются.
