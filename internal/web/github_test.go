@@ -319,7 +319,7 @@ func TestGitProjectTokenRetires(t *testing.T) {
 	if n := b.count(t, `SELECT COUNT(*) FROM git_project_tokens`); n != 0 {
 		t.Fatal("the project token is kept")
 	}
-	if n := b.count(t, `SELECT COUNT(*) FROM audit WHERE subject = 'project:infra' AND text LIKE '%git_project_token_removed%'`); n != 1 {
+	if n := b.count(t, `SELECT COUNT(*) FROM audit WHERE subject = 'project:infra' AND key = 'au.git_project_token_removed'`); n != 1 {
 		t.Fatalf("audit: %d", n)
 	}
 	if v := b.list(t); v.Servers[0].Token != "common" || v.Repos[0].State != "ok" {

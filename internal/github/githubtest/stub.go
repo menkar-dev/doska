@@ -113,7 +113,7 @@ func commit(c gitservertest.Commit) obj {
 	}
 	n, _ := strconv.ParseInt(c.SHA, 16, 64)
 	// later ids are later commits
-	date := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC).Add(time.Duration(n%100000) * time.Second).Format(time.RFC3339)
+	date := time.Date(2026, 3, 20, 10, 0, 0, 0, time.UTC).Add(time.Duration(n%100000) * time.Second).Format(time.RFC3339)
 	who := obj{"name": c.Author, "date": date, "email": "someone@example.com"}
 	return obj{"sha": c.SHA, "commit": obj{"message": c.Message, "author": who, "committer": who}, "parents": parents}
 }
