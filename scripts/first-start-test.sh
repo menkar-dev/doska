@@ -49,6 +49,7 @@ renamed() {
 }
 sources() { # <dir> <compose file>
 	mkdir -p "$1"
+	rm -rf "$1"/cmd "$1"/internal
 	cp -r cmd internal scripts go.mod go.sum Dockerfile .dockerignore "$1"/
 	find "$1" -type f \( -name '*.sh' -o -name Dockerfile \) -exec sed -i 's/\r$//' {} +
 	renamed "$2" "$1/compose.yaml"
@@ -93,7 +94,7 @@ no_leak() {
 	for pw in "$owner" "$app" "$OWNER_PW"; do
 		! grep -qF -- "$pw" "$WORK/logs" "$WORK/inspect" "$WORK/history" || die "a password in the log, inspect or layers"
 	done
-	! docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$P" | grep -q secret-owner || die "the board mounts the owner's secret"
+	! docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$P" | grep -q secret-owner || die "the board mounts the schema owner's secret"
 }
 
 step "fresh folder, no .env: docker compose up -d"
@@ -101,7 +102,7 @@ sources "$WORK/src" compose.yaml
 cd "$WORK/src"
 docker compose up -d
 healthy
-docker compose logs doska 2>&1 | grep -q 'set-password' || die "the log does not say how to set the owner's password"
+docker compose logs doska 2>&1 | grep -q 'set-password' || die "the log does not say how to set the password of the owner account"
 set_owner; signin; make_issue; has_issue; no_leak
 ok "up, sign-in, issue, no password in logs, inspect, layers"
 docker compose run --rm --no-deps -T --entrypoint sh approle -c 'stat -c "%a %u:%g %n" /secrets/*/*'

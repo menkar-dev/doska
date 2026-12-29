@@ -121,7 +121,7 @@ func wantOne(ok bool) int {
 	return 0
 }
 
-// member — ходить участником infra, не владельцем
+// member — ходить участником infra, не owner
 func sqlWorld(t *testing.T, member bool) sqlEnv {
 	t.Helper()
 	srv, st := usersServer(t, "infra", "hidden")
@@ -281,7 +281,7 @@ func sqlRun(t *testing.T, e sqlEnv) {
 		})
 
 		if e.member {
-			continue // MCP ходит по токену владельца
+			continue // MCP ходит по токену owner
 		}
 		t.Run("mcp/"+p, func(t *testing.T) {
 			e.t = t

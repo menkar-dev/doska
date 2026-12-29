@@ -216,7 +216,7 @@ func TestUIWriteIsSignedWithUsername(t *testing.T) {
 			found = true
 		}
 		if e.Author == store.Owner() {
-			t.Errorf("запись подписана владельцем: %+v", e)
+			t.Errorf("запись подписана owner: %+v", e)
 		}
 	}
 	if !found {

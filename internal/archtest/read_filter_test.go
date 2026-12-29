@@ -25,7 +25,7 @@ var unfiltered = reasons(map[string][]string{
 		"store/run_repo.go:runRepo.RunIssueOf",
 		"store/run_repo.go:runRepo.StaleRuns",
 	},
-	"входящие демо владельцу сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
+	"входящие демо owner сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",
 		"store/label_repo.go:labelSelect",
@@ -123,7 +123,7 @@ var unfiltered = reasons(map[string][]string{
 		"store/report_repo.go:reportRepo.FlowSeedDay",
 		"store/report_repo.go:reportRepo.FlowDays",
 	},
-	"флаг «ждёт владельца»: по нему отбирают из уже видимых": {
+	"флаг «ждёт owner»: по нему отбирают из уже видимых": {
 		"store/report_repo.go:reportRepo.WaitsOwnerTasks",
 	},
 	"точки всей доски: отдаёт их SprintBurndown только видящему всё": {

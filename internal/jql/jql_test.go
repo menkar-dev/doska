@@ -241,16 +241,16 @@ func TestSavedFilters(t *testing.T) {
 	if err != nil || res.Count != 1 || res.Tasks[0].ID != id["bug"] || res.Filter.ID != f.ID {
 		t.Fatalf("поиск по фильтру: %v %+v", err, res)
 	}
-	// по токену только свой; владельца — никогда
+	// по токену только свой; owner — никогда
 	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-b"}, false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("чужой фильтр по токену: %v", err)
 	}
 	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-a"}, false); err != nil {
 		t.Fatal(err)
 	}
-	own, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("Владельца"), JQL: store.Ptr("project = infra"), Author: "владелец"})
+	own, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("owner"), JQL: store.Ptr("project = infra"), Author: "владелец"})
 	if err := s.DeleteFilter(ctx, own.ID, "владелец", false); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("фильтр владельца по токену: %v", err)
+		t.Fatalf("фильтр owner по токену: %v", err)
 	}
 	store.Must(t, s.DeleteFilter(ctx, f.ID, "владелец", true))
 	if fs, _ := s.Filters(ctx); len(fs) != 1 {

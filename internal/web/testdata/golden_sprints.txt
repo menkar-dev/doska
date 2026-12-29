@@ -1057,7 +1057,7 @@ infra | 2026-12-03 | queue | 2 | 0 | false
 13 | 4 | <nil> | active
 14 | 4 | <nil> | active
 == audit (id, at, author, subject, text, key, args)
-1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144) | <nil> | <nil>
+1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов | <nil> | <nil>
 2 | 2026-12-01T10:00:00.000Z | test | workflow:2 | Workflow «Strict» created: todo «Backlog» [backlog], ready «To Do» [active], in_progress «In Progress» [active], review «Code Review» [active], qa «Testing» [active], waiting_owner «Waiting for Owner» [waiting], waiting_device «Waiting for Device» [waiting], done «Done» [done], cancelled «Won't Do» [cancelled] | au.wf_created | ["Strict","todo «Backlog» [backlog], ready «To Do» [active], in_progress «In Progress» [active], review «Code Review» [active], qa «Testing» [active], waiting_owner «Waiting for Owner» [waiting], waiting_device «Waiting for Device» [waiting], done «Done» [done], cancelled «Won't Do» [cancelled]"]
 3 | 2026-12-01T10:00:00.000Z | test | project:infra | Project created: «infra», keys INF-…, workflow «Strict» | au.project_created | ["infra","INF","Strict"]
 4 | 2026-12-01T10:00:00.000Z | test | project:free | Project created: «free», keys FRE-…, workflow «Standard» | au.project_created | ["free","FRE","Standard"]

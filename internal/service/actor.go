@@ -58,7 +58,7 @@ func (a Actor) speaks(name string) (who string, foreign bool) {
 	return a.Name, t != "" && t != a.Name
 }
 
-// у владельца и без входа — подпись владельца
+// у owner и без входа — подпись owner
 func UISignature(p *Principal) string {
 	if p == nil || p.Owner {
 		return store.Owner()
@@ -84,11 +84,11 @@ type AuthorVerdict int
 const (
 	AuthorOK    AuthorVerdict = iota
 	AuthorEmpty               // подписи нет, а канал её требует
-	AuthorOwner               // от имени владельца пишет только интерфейс
+	AuthorOwner               // от имени owner пишет только интерфейс
 	AuthorUser
 )
 
-// По токену нельзя писать от имени владельца или пользователя, иначе журнал врал бы. isUser nil — не проверять: так зовёт MCP, имена отсекает транспорт по всему батчу. У REST пустая подпись и есть владелец; у MCP автор обязателен и при OwnerBearer.
+// По токену нельзя писать от имени owner или пользователя, иначе журнал врал бы. isUser nil — не проверять: так зовёт MCP, имена отсекает транспорт по всему батчу. У REST пустая подпись и есть owner; у MCP автор обязателен и при OwnerBearer.
 func CheckAuthor(a Actor, author string, isUser func(string) bool) AuthorVerdict {
 	t := strings.TrimSpace(author)
 	owner := store.NormAssignee(t) == store.Owner()

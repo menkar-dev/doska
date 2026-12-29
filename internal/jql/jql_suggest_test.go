@@ -272,7 +272,7 @@ func TestSuggestValuesByField(t *testing.T) {
 		t.Errorf("исполнитель: %+v", it)
 	}
 	if it := find(r, store.Owner()); it == nil || it.Hint != "owner" {
-		t.Errorf("владелец: %+v", it)
+		t.Errorf("owner: %+v", it)
 	}
 	r = sg(t, s, "sprint = |")
 	sp := find(r, "Спринт 1")

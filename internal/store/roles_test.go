@@ -116,7 +116,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Fatalf("eve через группу Viewer: %q", old["bravo"])
 	}
 
-	// Строка роли у владельца осталась от прежних версий: теперь роль владельца не меняется.
+	// Строка роли у owner осталась от прежних версий: теперь роль owner не меняется.
 	owner, found, err := s.UserRepo().OwnerRow(ctx)
 	Must(t, err)
 	if found {
@@ -124,10 +124,10 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		Must(t, s.SetMember(ctx, "alfa", owner.ID, RoleViewer))
 		checkLegacyAgrees(t, s)
 		if old, _ := s.UserRepo().Memberships(ctx, owner.ID); old["alfa"] != RoleViewer {
-			t.Fatalf("владелец-участник без строки в прежней таблице: %v", old)
+			t.Fatalf("owner-участник без строки в прежней таблице: %v", old)
 		}
 	} else {
-		t.Error("в базе нет владельца")
+		t.Error("в базе нет owner")
 	}
 
 	// На них стоит перенос прежних участников.
@@ -138,7 +138,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	}
 }
 
-// Строка member у владельца могла остаться от прежних версий; отключённый — никто.
+// Строка member у owner могла остаться от прежних версий; отключённый — никто.
 func TestAdminPredicateAgrees(t *testing.T) {
 	defer FastPasswords()()
 	s, err := OpenMem(t, 0)

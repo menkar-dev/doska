@@ -49,7 +49,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	Must(t, err)
 	ns := inbox(t, s, Owner())
 	if len(ns) != 1 || ns[0].Kind != "mention" || ns[0].EntryKind != "comment" || ns[0].Author != "claude-b" {
-		t.Fatalf("упоминание владельца: %+v", ns)
+		t.Fatalf("упоминание owner: %+v", ns)
 	}
 	if !contains(whoWatches(t, s, id), "claude-b") {
 		t.Fatal("комментатор не следит")

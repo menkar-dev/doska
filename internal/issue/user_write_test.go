@@ -336,7 +336,7 @@ func TestOwnerFirstPassword(t *testing.T) {
 	f := newFakeUsers()
 	f.rows[1] = &fakeUser{name: OwnerUser, role: RoleAdmin, kind: KindOwner, author: DefaultOwnerAuthor}
 	for _, c := range []context.Context{ctx, WithPrincipal(ctx, &Principal{Owner: true, Admin: true, Name: "владелец"})} {
-		wantErr(t, SetPassword(c, f, f, OwnerUser, "fake-first-pass", true), i18n.ErrForbidden, "первый пароль владельца")
+		wantErr(t, SetPassword(c, f, f, OwnerUser, "fake-first-pass", true), i18n.ErrForbidden, "первый пароль owner")
 	}
 	if _, err := OpenSession(ctx, f, 1, true, time.Now(), time.Now().Add(time.Hour)); err != nil {
 		t.Fatalf("вход по токену, пока пароля нет: %v", err)
@@ -348,7 +348,7 @@ func TestOwnerFirstPassword(t *testing.T) {
 		t.Fatalf("вход по токену после пароля: %v", err)
 	}
 	if err := SetPassword(WithPrincipal(ctx, &Principal{Owner: true, Admin: true, Name: "владелец"}), f, f, OwnerUser, "fake-next-pass", true); err != nil {
-		t.Fatalf("владелец меняет свой пароль: %v", err)
+		t.Fatalf("owner меняет свой пароль: %v", err)
 	}
 	wantErr(t, SetPassword(ctx, f, f, OwnerUser, "fake-other-pass", true), i18n.ErrForbidden, "только он сам")
 }

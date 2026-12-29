@@ -78,7 +78,7 @@ func randHex(n int) (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// Владельцу токен не выдаётся: от его имени пишет только интерфейс. expires в прошлом — отказ.
+// Учётной записи owner токен не выдаётся: от его имени пишет только интерфейс. expires в прошлом — отказ.
 func IssueToken(ctx context.Context, units UserUnits, r UserRepo, userID int64, name, expires string, now time.Time) (*IssuedToken, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > maxTokenName {

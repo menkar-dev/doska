@@ -12,7 +12,7 @@ import (
 )
 
 // при создании спринта сверять не с чем
-func TestIfSeenConcurrentSavesDOSKA268(t *testing.T) {
+func TestIfSeenConcurrentSaves(t *testing.T) {
 	srv := newTestServer(t)
 	var sp service.SprintDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/v1/sprints", map[string]any{"name": "Прежний", "if_seen": map[string]string{"name": "x"}}, 201), &sp)

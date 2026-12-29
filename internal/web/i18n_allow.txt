@@ -1,5 +1,4 @@
 # Исключения охранного теста (i18n_guard_test.go). Формат: область | файл | литерал или * (весь файл) | причина.
-go | app/seed.go | * | сид и разовые миграции данных: данные, не интерфейс
 go | store/member_refs_migration.go | * | разовая миграция данных: запись журнала об отброшенных участниках
 go | store/assignee_migration.go | * | one-off data migration: audit entry about names left without a link
 go | store/plan_rights_migration.go | * | one-off data migration: audit entry about the granted rights
@@ -24,7 +23,7 @@ go | sharedtoken.go | TASKBOARD_SHARED_TOKEN_MODE=%q: ожидается on, war
 go | service/agent_session.go | doska agent session tokens v1 | label of the secret fingerprint, not text
 go | service/reports_status.go | No project | имя группы в данных отчёта (JSON, MCP); страница подменяет его через grpName
 go | service/reports_status.go | No epic | то же
-go | issue/helpers.go | владелец | имя владельца — данные: так он записан в базе
+go | issue/helpers.go | владелец | подпись учётной записи owner — данные: так она записана в базе
 go | issue/worklog.go | (?i)(\d+(?:[.,]\d+)?)\s*(часов|часа|час|ч|дн|д|мин|м|min|h|m|d)?  | разбор введённого времени: русские единицы на входе
 tpl | layout.html | · Doska | имя сервиса в заголовке вкладки
 tpl | layout.html | Doska | имя сервиса в шапке
@@ -52,8 +51,8 @@ go | store/pgstore.go | ПРЕДУПРЕЖДЕНИЕ: ulower() не понижа
 go | store/pgstore.go | нужна база в UTF-8 с локалью, знающей регистр (docs/setup.ru.md) | сообщение оператору при старте
 go | store/pgstore.go | ПРЕДУПРЕЖДЕНИЕ: pg_trgm не строит триграммы из кириллицы (LC_CTYPE базы C/POSIX?) — GIN-индекс поиска | сообщение оператору при старте
 go | store/pgstore.go | для русского текста бесполезен, поиск идёт последовательным чтением; нужна UTF-8 ctype (docs/setup.ru.md) | сообщение оператору при старте
-go | issue/sprint_rules.go | Sprint %d | имя нового спринта пишется в базу — данные, владелец переименовывает
-go | issue/sprint_rules.go | (continued) | имя нового спринта пишется в базу — данные, владелец переименовывает
+go | issue/sprint_rules.go | Sprint %d | имя нового спринта пишется в базу — данные, пользователь переименовывает
+go | issue/sprint_rules.go | (continued) | имя нового спринта пишется в базу — данные, пользователь переименовывает
 go | issue/user_read.go | bad username or password | внутренний признак; страница входа показывает login.bad
 tpl | settings_import.html | UTF-8 | название кодировки
 tpl | settings_import.html | Windows-1251 | название кодировки

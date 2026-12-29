@@ -365,7 +365,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	}{c, p.Items, next})
 }
 
-// без входа — владельца
+// без входа — owner
 func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	all := r.URL.Query().Get("all") != ""
 	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{UnreadOnly: !all, Limit: store.NotifyMax})
@@ -608,7 +608,7 @@ type common struct {
 	Scripts      []string
 	Versions     []*service.VersionDTO
 	Sprints      []*service.SprintDTO
-	Unread       int                // непрочитанные уведомления владельца
+	Unread       int                // непрочитанные уведомления owner
 	Quick        *service.SprintDTO // идущий, иначе ближайший запланированный
 	Lang         string
 	URI          string

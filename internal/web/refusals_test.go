@@ -139,7 +139,7 @@ func TestRefusalsSameOnRESTAndMCP(t *testing.T) {
 			func() refusal {
 				return mcpRefusal(t, srv, "edit_comment", map[string]any{"author": "claude-b", "id": byAgent.ID, "text": "x"})
 			}},
-		c{"edit владельца",
+		c{"edit owner",
 			func() refusal {
 				return restRefusal(t, srv, "PATCH", "/api/comments/"+id(byOwner.ID)+q("claude-a"), map[string]any{"text": "x"})
 			},
@@ -153,7 +153,7 @@ func TestRefusalsSameOnRESTAndMCP(t *testing.T) {
 			func() refusal {
 				return mcpRefusal(t, srv, "delete_comment", map[string]any{"author": "claude-b", "id": byAgent.ID})
 			}},
-		c{"delete владельца",
+		c{"delete owner",
 			func() refusal {
 				return restRefusal(t, srv, "DELETE", "/api/comments/"+id(byOwner.ID)+q("claude-a"), nil)
 			},
@@ -167,7 +167,7 @@ func TestRefusalsSameOnRESTAndMCP(t *testing.T) {
 			func() refusal {
 				return mcpRefusal(t, srv, "delete_worklog", map[string]any{"author": "claude-b", "id": wAgent.ID})
 			}},
-		c{"worklog владельца",
+		c{"worklog owner",
 			func() refusal {
 				return restRefusal(t, srv, "DELETE", "/api/worklog/"+id(wOwner.ID)+q("claude-a"), nil)
 			},

@@ -118,7 +118,7 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "log_work", "arguments": map[string]any{
 		"id": 1, "hours": 1, "author": "владелец"}}))
 	if !isErr {
-		t.Fatalf("log_work от имени владельца: %s", txt)
+		t.Fatalf("log_work от имени owner: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": "INF-1"}}))
 	if isErr || !strings.Contains(txt, `"worklog": [`) || !strings.Contains(txt, `"comment": "тесты"`) {

@@ -105,7 +105,7 @@ func TestOwnerLoginSurvivesForeignFailures(t *testing.T) {
 		l.login("10.0.1."+strconv.Itoa(i), "wrong-password")
 	}
 	if c := l.login("10.0.2.1", "owner-password-1"); c != 303 {
-		t.Errorf("владелец после %d чужих неудач: %d", 10*loginBurstFactor, c)
+		t.Errorf("owner после %d чужих неудач: %d", 10*loginBurstFactor, c)
 	}
 }
 

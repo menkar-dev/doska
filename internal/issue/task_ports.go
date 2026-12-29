@@ -11,7 +11,7 @@ type TaskFilter struct {
 	Project         string
 	Tag             string
 	Q               string // "#12" или "12" ищет и по номеру
-	Assignee        string // "mine" — владелец, "agents" — любой не-владелец, "none" — без исполнителя, иначе точное имя
+	Assignee        string // "mine" — owner, "agents" — любой кроме owner, "none" — без исполнителя, иначе точное имя
 	Priority        *int
 	Blocked         bool // по связям blocked_by (статуса blocked нет)
 	HasOpenBlockers bool // для прежних клиентов

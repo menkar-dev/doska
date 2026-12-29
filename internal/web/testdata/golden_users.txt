@@ -144,27 +144,27 @@
 
 ## last admin demote [en]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
+{"code":"err.conflict.owner_account","error":"conflict: the role and state of the owner account cannot be changed"}
 
 ## last admin demote [ru]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку владельца изменить нельзя"}
+{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку учётной записи owner изменить нельзя"}
 
 ## last admin disable [en]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
+{"code":"err.conflict.owner_account","error":"conflict: the role and state of the owner account cannot be changed"}
 
 ## last admin disable [ru]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку владельца изменить нельзя"}
+{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку учётной записи owner изменить нельзя"}
 
 ## last admin both [en]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
+{"code":"err.conflict.owner_account","error":"conflict: the role and state of the owner account cannot be changed"}
 
 ## last admin both [ru]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку владельца изменить нельзя"}
+{"code":"err.conflict.owner_account","error":"конфликт: роль и блокировку учётной записи owner изменить нельзя"}
 
 ## promote bob [en]
 -- PATCH /api/users/4 200
@@ -172,7 +172,7 @@
 
 ## demote owner while bob admin [en]
 -- PATCH /api/users/1 409
-{"code":"err.conflict.owner_account","error":"conflict: the owner's role and state cannot be changed"}
+{"code":"err.conflict.owner_account","error":"conflict: the role and state of the owner account cannot be changed"}
 
 ## last admin after swap [en]
 -- PATCH /api/users/4 200

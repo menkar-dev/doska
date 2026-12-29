@@ -503,7 +503,7 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 			return c.statusByID(ctx, op, v)
 		}
 		keys := store.StatusKeysByName(ctx, c.q, v.s)
-		// Статуса blocked больше нет: старые фильтры читаются как «есть открытые блокеры». Статус с таким именем, заведённый владельцем, имеет приоритет.
+		// Статуса blocked больше нет: старые фильтры читаются как «есть открытые блокеры». Статус с таким именем, заведённый на доске, имеет приоритет.
 		if len(keys) == 0 && !v.fn && strings.EqualFold(v.s, store.LegacyBlockedKey) {
 			return store.OpenBlockerSQL, nil, nil
 		}

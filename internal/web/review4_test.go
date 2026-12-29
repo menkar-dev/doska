@@ -123,7 +123,7 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 	agent := mkF(`{"name":"агента","jql":"type = bug","author":"claude-a"}`, tok)
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
-	own := mkF(`{"name":"владельца","jql":"type = bug","author":"владелец"}`, withCk(ck), org)
+	own := mkF(`{"name":"owner","jql":"type = bug","author":"владелец"}`, withCk(ck), org)
 	path := func(f service.FilterDTO) string { return fmt.Sprintf("%s/api/filters/%d", srv.URL, f.ID) }
 	for _, c := range []struct {
 		name, method, url, body string
@@ -132,13 +132,13 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 	}{
 		{"чужой PATCH по токену", "PATCH", path(agent), `{"jql":"type = story","author":"claude-b"}`, []reqOpt{tok, js}, 403},
 		{"чужой DELETE по токену", "DELETE", path(agent) + "?author=claude-b", "", []reqOpt{tok}, 403},
-		{"владельца PATCH по токену", "PATCH", path(own), `{"jql":"type = story","author":"claude-a"}`, []reqOpt{tok, js}, 403},
-		{"владельца DELETE по токену", "DELETE", path(own) + "?author=claude-a", "", []reqOpt{tok}, 403},
+		{"owner PATCH по токену", "PATCH", path(own), `{"jql":"type = story","author":"claude-a"}`, []reqOpt{tok, js}, 403},
+		{"owner DELETE по токену", "DELETE", path(own) + "?author=claude-a", "", []reqOpt{tok}, 403},
 		{"свой PATCH по токену", "PATCH", path(agent), `{"jql":"type = story","author":"claude-a"}`, []reqOpt{tok, js}, 200},
-		{"от владельца по токену", "PATCH", path(agent), `{"jql":"type = story","author":"владелец"}`, []reqOpt{tok, js}, 403},
-		{"владелец правит агентский", "PATCH", path(agent), `{"jql":"type = epic","author":"владелец"}`, []reqOpt{withCk(ck), org, js}, 200},
+		{"от owner по токену", "PATCH", path(agent), `{"jql":"type = story","author":"владелец"}`, []reqOpt{tok, js}, 403},
+		{"owner правит агентский", "PATCH", path(agent), `{"jql":"type = epic","author":"владелец"}`, []reqOpt{withCk(ck), org, js}, 200},
 		{"свой DELETE по токену", "DELETE", path(agent) + "?author=claude-a", "", []reqOpt{tok}, 200},
-		{"владелец удаляет свой", "DELETE", path(own) + "?author=владелец", "", []reqOpt{withCk(ck), org}, 200},
+		{"owner удаляет свой", "DELETE", path(own) + "?author=владелец", "", []reqOpt{withCk(ck), org}, 200},
 	} {
 		if resp, out := do(t, c.method, c.url, c.body, c.opts...); resp.StatusCode != c.want {
 			t.Errorf("%s: %d, ждали %d: %s", c.name, resp.StatusCode, c.want, out)
@@ -257,7 +257,7 @@ func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := store.Mk(t, s, "ждёт устройства", store.WithStatus("waiting_device"))
-	store.Mk(t, s, "ждёт владельца по ключу", store.WithStatus("waiting_owner"))
+	store.Mk(t, s, "ждёт owner по ключу", store.WithStatus("waiting_owner"))
 	d, err := service.New(s).Reports().Dashboard(ctx, "")
 	if err != nil || d.WaitingTotal != 1 || d.WaitingOnMe[0].Task.ID != a {
 		t.Fatalf("ждут меня по флагу: %v %+v", err, d.WaitingOnMe)

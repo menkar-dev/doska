@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-func TestBrowserOpenEditNeverOverwritesDOSKA268(t *testing.T) {
+func TestBrowserOpenEditNeverOverwrites(t *testing.T) {
 	const title, desc = `[data-inline-input=title]`, `textarea[data-inline-input=description]`
 	start := func(u *U) int64 {
 		clProject(u, "ow", nil, nil)

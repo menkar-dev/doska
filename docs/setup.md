@@ -23,6 +23,7 @@ Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example
 | `TASKBOARD_APP_PASSWORD` | made at first start | password of `taskboard_app`, the role the board works under |
 | `DATABASE_URL`, `MIGRATE_DATABASE_URL` | the `postgres` service | the URL of the board's role and of the schema owner; set them only to add connection parameters. The database is always the `postgres` service of this `compose.yaml` |
 | `PG_BACKUP_KEEP` | `14` | how many daily dumps to keep |
+| `TZ` | `UTC` | time zone of the board, an IANA name such as `Europe/Berlin`: dates and times in the journal, days of sprints and reports |
 
 Apply changes with `docker compose up -d`.
 
@@ -42,10 +43,10 @@ the `environment` of the `doska` service.
 
 Nobody has to set them. On every `up` the one-shot service `secrets` takes each password from `.env`, else keeps the one
 it already has, else makes a random one, and leaves it in a volume: `secret-owner` (the schema owner: `postgres`,
-`pgowner`, `migrate`, `approle`, `pgbackup`) and `secret-app` (`approle` and the board, which never sees the owner's).
+`pgowner`, `migrate`, `approle`, `pgbackup`) and `secret-app` (`approle` and the board, which never sees the schema owner's).
 
 - Passwords in `.env` win, so an installation that has them goes on as before. Removing the lines keeps the last values.
-- If the owner's password in use differs from the one the database holds (the volume is lost, `.env` changed), the
+- If the schema owner's password in use differs from the one the database holds (the volume is lost, `.env` changed), the
   service `pgowner` sets it in the database and says so in `docker compose logs pgowner`. The data is not touched:
   `docker compose up -d` is all it takes.
 
@@ -53,7 +54,7 @@ it already has, else makes a random one, and leaves it in a volume: `secret-owne
 
 - **Browser**: sign in as `owner`. The first password, and a forgotten one, is set only on the computer where the board
   runs: `echo 'PASSWORD' | docker exec -i doska /doska -set-password owner` (without Docker:
-  `./doska -set-password owner` with the board's `DB_PATH` and `DATABASE_URL`). While the owner has no password, nobody
+  `./doska -set-password owner` with the board's `DB_PATH` and `DATABASE_URL`). While the `owner` account has no password, nobody
   signs in. In `cmd.exe` leave the quotes out: there they become a part of the password. Or put `DOSKA_ADMIN_PASSWORD`
   into `.env` before the first start. Change the password later on the page of your account.
 - **Agents**: an agent works with a short-lived token it gets for the issuing secret ([agent tokens](#agent-tokens)),
@@ -73,8 +74,8 @@ it already has, else makes a random one, and leaves it in a volume: `secret-owne
 Without signing in the board serves only the sign-in page and its style sheet; `POST /api/v1/agent-tokens` answers
 to the issuing secret alone. Nothing about access depends on the client address, `Host` or `X-Forwarded-*`. The key
 that signs browser sessions is `session.key` next to the database (created at the first start). A session ends after 7 days without requests and lasts 30
-days at most. A new password needs 8 characters, 12 for an administrator and the owner (also
-`DOSKA_ADMIN_PASSWORD`: while the owner has no password, a shorter one stops the start with an error); existing passwords keep working. Changing or resetting a password revokes the
+days at most. A new password needs 8 characters, 12 for an administrator and `owner` (also
+`DOSKA_ADMIN_PASSWORD`: while `owner` has no password, a shorter one stops the start with an error); existing passwords keep working. Changing or resetting a password revokes the
 person's personal tokens unless you untick the box (`-keep-tokens` with `-set-password`).
 
 Failed sign-ins and wrong tokens are rate limited per address (IPv6: per /64) and per username. Correct credentials
@@ -87,14 +88,14 @@ do not use up the limit; under continuous guessing a password sign-in may answer
 ## Agent tokens
 
 Set `TASKBOARD_ISSUE_SECRET` (`openssl rand -hex 32`). The secret does one thing: it issues tokens to agents that have a
-pool role. It reads nothing, and it never gives a token of a person, of the owner or of an administrator agent.
+pool role. It reads nothing, and it never gives a token of a person, of `owner` or of an administrator agent.
 
 ```bash
 # the secret goes in a header; -K - keeps it out of the process list
 printf 'header = "X-Issue-Secret: %s"\n' "$SECRET" |
-  curl -s -K - -H 'Content-Type: application/json' -d '{"role":"dev","card":"DOSKA-1"}' \
+  curl -s -K - -H 'Content-Type: application/json' -d '{"role":"dev","card":"TSK-1"}' \
   http://127.0.0.1:8095/api/v1/agent-tokens
-# {"token":"dsa_…","name":"bot-dev-1","role":"dev","card":"DOSKA-1","expires_at":"…"}
+# {"token":"dsa_…","name":"bot-dev-1","role":"dev","card":"TSK-1","expires_at":"…"}
 ```
 
 - The token names one free agent of the role (`card`: the one that held the card last is preferred; `name` asks for a
@@ -321,7 +322,7 @@ The board can ask a program on your computer (the *runner*) to start an agent wh
 4. On the computer with your agents install the runner, `doska-runner`, run `doska-runner login` and paste the token (and, for your own sessions, a token of an agent), then
    `doska-runner add KEY FOLDER` and `doska-runner run`. Step by step: [runner.md](runner.md).
 
-Only the owner launches, and the administrators the owner allows there (**Who can launch**), and only from the browser: a change made through MCP, the API or by an agent
+Only the `owner` account launches, and the administrators it allows there (**Who can launch**), and only from the browser: a change made through MCP, the API or by an agent
 itself starts nothing. The runner connects to the board, so no port is opened on the computer. When the board is on
 another machine, put it behind TLS (above). States, limits and the runner's protocol: [agent-launch.md](agent-launch.md).
 
@@ -476,6 +477,12 @@ image does not start on a newer schema. After `scripts/deploy.sh` that is
 version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` and `doska_pgbackups`. A version from before
 [database passwords](#database-passwords) were generated also needs the `compose.yaml` of that time.
 
+### The default time zone is UTC
+
+The image and both compose files used to set another zone. A board that ran with that default shows times and counts
+days in UTC after the upgrade. To keep the former zone, set `TZ` in `.env` to its IANA name before `docker compose up`;
+`docker compose exec postgres printenv TZ` on the running board prints it.
+
 ### Upgrading to the Git settings without scripts
 
 The REST routes `GET/PUT/DELETE /api/v1/projects/{key}/git/github` and `PUT .../git/github/repos/{id}` are gone:
@@ -484,7 +491,7 @@ repositories are under `.../git/repos`, the token under `/api/v1/git/servers/{se
 ### Upgrading to agent tokens
 
 - **Everyone signs in again once**: the login key is no longer derived from `TASKBOARD_TOKEN`.
-- **Set the owner's password first** (`DOSKA_ADMIN_PASSWORD` or `doska -set-password owner`): the login form no longer
+- **Set the password of the `owner` account first** (`DOSKA_ADMIN_PASSWORD` or `doska -set-password owner`): the login form no longer
   takes the shared token with an empty username.
 - **A board without any token is no longer open**: sign in, or use a token, also on `127.0.0.1`.
 - The shared token keeps working: an unset `TASKBOARD_SHARED_TOKEN_MODE` is `warn` on an existing database. A `.env` or

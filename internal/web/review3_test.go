@@ -104,7 +104,7 @@ func TestWorklogDeleteByAuthor(t *testing.T) {
 	resp, body = do(t, "DELETE", srv.URL+"/api/worklog/"+store.Itoa(w2.ID)+"?author="+url.QueryEscape("владелец"), "", withCookie,
 		header("Origin", srv.URL), header("Sec-Fetch-Site", "same-origin"))
 	if resp.StatusCode != 200 {
-		t.Fatalf("владелец удаляет чужую запись: %d %s", resp.StatusCode, body)
+		t.Fatalf("owner удаляет чужую запись: %d %s", resp.StatusCode, body)
 	}
 	if ws, _ := st.Worklogs(ctx, id); len(ws) != 0 {
 		t.Fatalf("осталось записей: %d", len(ws))

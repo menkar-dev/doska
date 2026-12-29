@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
+func TestAPIMetaCategories(t *testing.T) {
 	srv := newTestServer(t)
 	var meta struct {
 		Categories []map[string]string `json:"categories"`
@@ -36,7 +36,7 @@ func TestAPIMetaCategoriesDOSKA141(t *testing.T) {
 }
 
 // снимок вывода старого шаблона: форма SVG не должна измениться
-func TestTypeIconSnapshotDOSKA141(t *testing.T) {
+func TestTypeIconSnapshot(t *testing.T) {
 	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs((*app)(nil).rightFuncs(context.Background())).Funcs(langFuncs("en", i18n.FallbackNames("en"))).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestTypeIconSnapshotDOSKA141(t *testing.T) {
 	}
 }
 
-func TestNoTypeIconChainInTemplatesDOSKA141(t *testing.T) {
+func TestNoTypeIconChainInTemplates(t *testing.T) {
 	ents, err := webFS.ReadDir("web")
 	if err != nil {
 		t.Fatal(err)

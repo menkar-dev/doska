@@ -8,7 +8,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "A comment in an issue's log: commits (hash, branch), test run numbers and results, conclusions, questions for the owner. The log is append-only. The answer is short: key, status, updated_at, comment_id; verbose=true — the whole entry.",
+   "description": "A comment in an issue's log: commits (hash, branch), test run numbers and results, conclusions, questions for the user. The log is append-only. The answer is short: key, status, updated_at, comment_id; verbose=true — the whole entry.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -52,7 +52,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Command over tasks, the same grammar as the owner's command window: pairs «word value», case-insensitive, values with spaces match the longest reference value. Words: state \u003cstatus\u003e, for me|\u003cname\u003e, assignee me|\u003cname\u003e|none, priority P0, P1, P2 or P3 or a name (P0 critical, P1 high, P2 normal, P3 low), sprint current|next|backlog|\u003cname\u003e, version \u003cname\u003e|none, tag \u003clabel\u003e, untag \u003clabel\u003e, type task, bug, story, epic, subtask, estimate 1, 2, 3, 5, 8, 13 or none, parent \u003ctask key\u003e|none (same rules as update_task). Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. «me» is the author. A new label is refused unless create_labels=true. A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; a refusal lists every failing task with the reason. The answer carries count, tasks, steps (how the command was read) and, for sprints, SP before/after.",
+   "description": "Command over tasks, the same grammar as the command window of the UI: pairs «word value», case-insensitive, values with spaces match the longest reference value. Words: state \u003cstatus\u003e, for me|\u003cname\u003e, assignee me|\u003cname\u003e|none, priority P0, P1, P2 or P3 or a name (P0 critical, P1 high, P2 normal, P3 low), sprint current|next|backlog|\u003cname\u003e, version \u003cname\u003e|none, tag \u003clabel\u003e, untag \u003clabel\u003e, type task, bug, story, epic, subtask, estimate 1, 2, 3, 5, 8, 13 or none, parent \u003ctask key\u003e|none (same rules as update_task). Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. «me» is the author. A new label is refused unless create_labels=true. A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; a refusal lists every failing task with the reason. The answer carries count, tasks, steps (how the command was read) and, for sprints, SP before/after.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -113,7 +113,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Archive a project: its issues become read-only. Requires confirm=true. Only at the owner's request.",
+   "description": "Archive a project: its issues become read-only. Requires confirm=true. Only when the user asks.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -425,7 +425,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint; none planned — they are marked next_sprint), new (a new sprint; a new sprint takes marked issues as create_sprint does), backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Only at the owner's request.",
+   "description": "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint; none planned — they are marked next_sprint), new (a new sprint; a new sprint takes marked issues as create_sprint does), backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Only when the user asks.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -532,7 +532,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Create a project (administrators only). Its workflow is workflow_id or the default one. Projects are the owner's decision: create them at his request.",
+   "description": "Create a project (administrators only). Its workflow is workflow_id or the default one. Projects are the user's decision: create them only when asked.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -587,7 +587,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Plan a sprint (state=planned; a sprint is shared by all projects). Issues marked next_sprint move at once into the nearest planned sprint (not necessarily the new one): the answer lists them in adopted, names that sprint in adopted_into (only issues you may plan move; adopted_skipped — refused by the rules or not yours to plan, still marked: whoever may plan one takes it in with update_task sprint=next; issues of projects you cannot see are not listed). Issues go into it with update_task sprint=\u003cnumber or name\u003e. Planning is the owner's decision: create sprints at his request.",
+   "description": "Plan a sprint (state=planned; a sprint is shared by all projects). Issues marked next_sprint move at once into the nearest planned sprint (not necessarily the new one): the answer lists them in adopted, names that sprint in adopted_into (only issues you may plan move; adopted_skipped — refused by the rules or not yours to plan, still marked: whoever may plan one takes it in with update_task sprint=next; issues of projects you cannot see are not listed). Issues go into it with update_task sprint=\u003cnumber or name\u003e. Planning is the user's decision: create sprints only when asked.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -818,7 +818,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Create a workflow (administrators only): name and statuses/transitions, or copy_from another workflow. It moves no issues. Workflows are the owner's decision: create them at his request.",
+   "description": "Create a workflow (administrators only): name and statuses/transitions, or copy_from another workflow. It moves no issues. Workflows are the user's decision: create them only when asked.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -870,7 +870,7 @@
          "type": "boolean"
         },
         "waits_owner": {
-         "description": "only category waiting: the issue waits for the owner",
+         "description": "only category waiting: the issue waits for a decision",
          "type": "boolean"
         },
         "wip": {
@@ -931,7 +931,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Delete an attachment. By token — only your own (the same author); the owner's and other people's — rejected. In an archived project — rejected.",
+   "description": "Delete an attachment. By token — only your own (the same author); the owner account's and other people's — rejected. In an archived project — rejected.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -967,7 +967,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Delete your own comment: the log keeps a \"deleted\" mark, the text stays in the history. Other people's and the owner's — rejected.",
+   "description": "Delete your own comment: the log keeps a \"deleted\" mark, the text stays in the history. Other people's and the owner account's — rejected.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1003,7 +1003,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Delete your own saved filter (name or number). Someone else's and the owner's — rejected.",
+   "description": "Delete your own saved filter (name or number). Someone else's and the owner account's — rejected.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1083,7 +1083,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Delete your own work log entry (id from get_task, worklog): its time goes back to the remaining estimate. Other people's and the owner's — rejected.",
+   "description": "Delete your own work log entry (id from get_task, worklog): its time goes back to the remaining estimate. Other people's and the owner account's — rejected.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1119,7 +1119,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Edit your own comment: the earlier text stays in the history, new @mentions notify the mentioned. Other people's and the owner's — rejected; log events are not editable.",
+   "description": "Edit your own comment: the earlier text stays in the history, new @mentions notify the mentioned. Other people's and the owner account's — rejected; log events are not editable.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1250,12 +1250,12 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "A summary for an assignee (your own name in assignee; empty — you with a personal token, else the owner): his open issues (in progress, waiting, backlog), who waits for him (for the owner — the status \"waiting for the owner\"; for anyone — issues held by his open issue), blockers (open issues holding others), running sprints and each project's nearest unreleased release.",
+   "description": "A summary for an assignee (your own name in assignee; empty — you with a personal token, else the owner account): their open issues (in progress, waiting, backlog), who waits for them (for the owner account — statuses that wait for a decision; for anyone — issues held by their open issue), blockers (open issues holding others), running sprints and each project's nearest unreleased release.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
      "assignee": {
-      "description": "for whom: your agent name; empty — you (the holder of the personal token; with the shared token the owner)",
+      "description": "for whom: your agent name; empty — you (the holder of the personal token; with the shared token the owner account)",
       "type": "string"
      },
      "lang": {
@@ -1435,7 +1435,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "The status screen: counters per status with SP (for \"done\" — also over 7 days), \"Blocked\" — a marker for open blockers, a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for the owner, waiting for a device, in review, blocked, in progress — with the age in status. Filters: project, label.",
+   "description": "The status screen: counters per status with SP (for \"done\" — also over 7 days), \"Blocked\" — a marker for open blockers, a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for a decision, waiting for a device, in review, blocked, in progress — with the age in status. Filters: project, label.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1815,16 +1815,16 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "List issues. Start your work here: without filters — everything open (not done/cancelled) by priority; backlog=true — the owner's queue (category backlog, not in an open sprint) in his order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task; fields=[…] narrows it further.",
+   "description": "List issues. Start your work here: without filters — everything open (not done/cancelled) by priority; backlog=true — the backlog (category backlog, not in an open sprint) in rank order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task; fields=[…] narrows it further.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
      "assignee": {
-      "description": "assignee: a name, mine or me (you: the holder of the personal token; with the shared token the owner), agents (anyone but the owner), none",
+      "description": "assignee: a name, mine or me (you: the holder of the personal token; with the shared token the owner account), agents (anyone but the owner account), none",
       "type": "string"
      },
      "backlog": {
-      "description": "the owner's backlog: category backlog, not in an open (active or planned) sprint, in rank order",
+      "description": "issues of category backlog that are not in an open (active or planned) sprint, in rank order",
       "type": "boolean"
      },
      "blocked": {
@@ -2094,7 +2094,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Move an issue in the backlog before (before) or after (after) another. The backlog order is set by the owner: call it only at his direct request, do not reorder on your own. Needs the plan right.",
+   "description": "Move an issue in the backlog before (before) or after (after) another. The backlog order is the user's decision: call it only on the user's direct request, do not reorder on your own. Needs the plan right.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2185,7 +2185,7 @@
       "type": "boolean"
      },
      "add": {
-      "description": "tasks to add: ids (12) or keys (DOSKA-12)",
+      "description": "tasks to add: ids (12) or keys (TSK-12)",
       "items": true,
       "type": [
        "null",
@@ -2389,7 +2389,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Release a version. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest unreleased version), none (clear the version) or the name/number of another version of the project; without a choice, unfinished issues cause a rejection with a list. Every moved issue gets an event. Release only at the owner's request.",
+   "description": "Release a version. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest unreleased version), none (clear the version) or the name/number of another version of the project; without a choice, unfinished issues cause a rejection with a list. Every moved issue gets an event. Release only when the user asks.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2437,7 +2437,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Save a JQL query under a name. If you already have a filter with this name, its query is replaced; someone else's or the owner's — rejected. The query is validated.",
+   "description": "Save a JQL query under a name. If you already have a filter with this name, its query is replaced; someone else's or the owner account's — rejected. The query is validated.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2478,7 +2478,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Save a workflow whole: name, statuses, transitions (administrators only). Without dry_run=false it is only a plan (changes, moves: how many issues go from where to where), nothing is written. A status with issues cannot be removed without mapping (the refusal names how many it holds). need_backlog=true in the plan: no status of category backlog is left — give that category to one of the remaining statuses, otherwise the workflow is not saved. To rename a status key pass the status with its id (get_workflow): it is renamed in place, issues stay; without id the old key is removed and the new one added. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
+   "description": "Save a workflow whole: name, statuses, transitions (administrators only). Without dry_run=false it is only a plan (changes, moves: how many issues go from where to where), nothing is written. A status with issues cannot be removed without mapping (the refusal names how many it holds). need_backlog=true in the plan: no status of category backlog is left — give that category to one of the remaining statuses, otherwise the workflow is not saved. To rename a status key pass the status with its id (get_workflow): it is renamed in place, issues stay; without id the old key is removed and the new one added. Applying is allowed here only when no issue moves; a change that moves issues is applied by an administrator in the UI after looking at the plan.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2544,7 +2544,7 @@
          "type": "boolean"
         },
         "waits_owner": {
-         "description": "only category waiting: the issue waits for the owner",
+         "description": "only category waiting: the issue waits for a decision",
          "type": "boolean"
         },
         "wip": {
@@ -2606,7 +2606,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "Search issues with a query language (a subset of JQL). Fields: project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount, branch, pr. Operators: =, !=, IN (…), NOT IN, ~ (contains; for text/title/description), \u003e, \u003e=, \u003c, \u003c= (dates, priority, estimate), IS [NOT] EMPTY; AND, OR, NOT, parentheses; ORDER BY field [ASC|DESC], … (rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved). Values with spaces go in quotes. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: currentUser() (you: the holder of the personal token; with the shared token the owner), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not hidden — exclude them yourself (status != done or category NOT IN (done, cancelled)). Instead of jql — filter: a saved filter.",
+   "description": "Search issues with a query language (a subset of JQL). Fields: project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount, branch, pr. Operators: =, !=, IN (…), NOT IN, ~ (contains; for text/title/description), \u003e, \u003e=, \u003c, \u003c= (dates, priority, estimate), IS [NOT] EMPTY; AND, OR, NOT, parentheses; ORDER BY field [ASC|DESC], … (rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved). Values with spaces go in quotes. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: currentUser() (you: the holder of the personal token; with the shared token the owner account), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not hidden — exclude them yourself (status != done or category NOT IN (done, cancelled)). Instead of jql — filter: a saved filter.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2782,7 +2782,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Move a project to another workflow (administrators only). Without dry_run=false it is only a plan (moves: how many issues go from which status to which), nothing is written. mapping — old status -\u003e new one. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
+   "description": "Move a project to another workflow (administrators only). Without dry_run=false it is only a plan (moves: how many issues go from which status to which), nothing is written. mapping — old status -\u003e new one. Applying is allowed here only when no issue moves; a change that moves issues is applied by an administrator in the UI after looking at the plan.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2837,7 +2837,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Start a planned sprint: only one sprint can be running on the whole board. The commitment is the SP of the sprint's issues at the moment of start. Only at the owner's request.",
+   "description": "Start a planned sprint: only one sprint can be running on the whole board. The commitment is the SP of the sprint's issues at the moment of start. Only when the user asks.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2969,7 +2969,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Take the release mark off a version. Only at the owner's request.",
+   "description": "Take the release mark off a version. Only when the user asks.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -3120,7 +3120,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Edit a planned or running sprint: name, goal, start_date, end_date, capacity (the same rules as in the UI and REST; closed sprints are refused, a running sprint keeps its start and its end). It cannot start or complete a sprint — that is start_sprint/complete_sprint, only at the owner's request.",
+   "description": "Edit a planned or running sprint: name, goal, start_date, end_date, capacity (the same rules as in the UI and REST; closed sprints are refused, a running sprint keeps its start and its end). It cannot start or complete a sprint — that is start_sprint/complete_sprint, only when the user asks.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {

@@ -46,7 +46,7 @@ type Revision struct {
 	Author string
 	At     string
 	Action string
-	// Стёрт владельцем навсегда: Text пуст.
+	// Стёрт из учётной записи owner навсегда: Text пуст.
 	PurgedAt string
 }
 

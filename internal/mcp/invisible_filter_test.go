@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// DOSKA-245 через MCP под участником: подсказки отказа чисты (DOSKA-207), чужие статусы и фильтры — тоже.
+// Через MCP под участником: подсказки отказа, чужие статусы и фильтры не раскрывают невидимого.
 
-func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
+func TestJQLHintsNameOnlyVisible(t *testing.T) {
 	w := invSeed(t, true)
 	for _, jql := range []string{"project = nope", "status = nope"} {
 		args := map[string]any{"jql": jql}
@@ -20,7 +20,7 @@ func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
 	}
 }
 
-func TestStatusAndFilterLeaksDOSKA245(t *testing.T) {
+func TestStatusAndFilterLeaks(t *testing.T) {
 	hid, clean := invSeed(t, true), invSeed(t, false)
 	t.Run("list_filters показывает ключ чужого статуса", func(t *testing.T) {
 		if txt, bad := hid.admin("save_filter", map[string]any{"name": "plain", "jql": "status = zqstate", "author": "seed"}); bad {

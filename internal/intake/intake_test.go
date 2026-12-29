@@ -119,7 +119,7 @@ func TestSuggestDates(t *testing.T) {
 }
 
 func TestParseDateZone(t *testing.T) {
-	loc, err := time.LoadLocation("Asia/Almaty")
+	loc, err := time.LoadLocation("Asia/Tashkent")
 	if err != nil {
 		t.Fatal(err)
 	}

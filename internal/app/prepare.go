@@ -35,7 +35,7 @@ func prepare(root string, getenv func(string) string) error {
 			return err
 		}
 		if p.key == "POSTGRES_PASSWORD" {
-			// libpq ignores a passfile that anyone but its owner can read
+			// libpq ignores a passfile that anyone but the file owner can read
 			line := "*:*:*:taskboard_owner:" + strings.NewReplacer(`\`, `\\`, `:`, `\:`).Replace(pw) + "\n"
 			if err := replaceFile(filepath.Join(root, p.dir, "pgpass"), []byte(line), 0o400); err != nil {
 				return err

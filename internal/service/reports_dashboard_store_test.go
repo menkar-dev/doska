@@ -23,7 +23,7 @@ func TestDashboard(t *testing.T) {
 	a := store.Mk(t, s, "<em>моя в работе</em>", in("infra"), who(store.Owner()), store.WithStatus("in_progress"))
 	b := store.Mk(t, s, "моя в бэклоге", in("infra"), who(store.Owner()), func(n *store.NewTask) { n.Priority = "P0" })
 	c := store.Mk(t, s, "ждёт мою", in("infra"), who("claude-a"), func(n *store.NewTask) { n.BlockedBy = []int64{a} })
-	w := store.Mk(t, s, "ждёт владельца", in("infra"), who("claude-a"), store.WithStatus("waiting_owner"))
+	w := store.Mk(t, s, "ждёт owner", in("infra"), who("claude-a"), store.WithStatus("waiting_owner"))
 	store.Mk(t, s, "моя готовая", in("infra"), who(store.Owner()), store.WithStatus("done"))
 	arch := store.Mk(t, s, "в архиве", in("web"), who(store.Owner()))
 	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "web", true, "test")))
@@ -65,7 +65,7 @@ func TestDashboard(t *testing.T) {
 		t.Fatalf("релизы: %+v", d.Releases)
 	}
 
-	// владельца в «ждут» нет
+	// owner в «ждут» нет
 	d, err = New(s).Reports().Dashboard(ctx, "claude-a")
 	if err != nil || d.MineTotal != 2 || len(d.WaitingOnMe) != 0 {
 		t.Fatalf("агент: %v %+v", err, d)

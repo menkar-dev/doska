@@ -135,7 +135,7 @@ func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
 		t.Fatal("посев не отличается от цели — тест ничего не проверяет")
 	}
 	audits := func() (n int) {
-		s.DB.QueryRow(`SELECT count(*) FROM audit WHERE subject = 'workflow:1' AND text LIKE '%DOSKA-144%'`).Scan(&n)
+		s.DB.QueryRow(`SELECT count(*) FROM audit WHERE subject = 'workflow:1' AND text LIKE '%доведён до формы живой доски%'`).Scan(&n)
 		return
 	}
 	a0 := audits()

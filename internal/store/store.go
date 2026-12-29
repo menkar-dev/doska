@@ -115,7 +115,7 @@ func authorOr(a string) string {
 const (
 	linkBlocks          = "blocks"
 	closedCategoriesSQL = `'done', 'cancelled'`
-	// `status = blocked` в старых запросах и фильтрах читается как «есть открытые блокеры». Статус с таким ключом, заведённый владельцем позже, имеет приоритет.
+	// `status = blocked` в старых запросах и фильтрах читается как «есть открытые блокеры». Статус с таким ключом, заведённый на доске позже, имеет приоритет.
 	LegacyBlockedKey = "blocked"
 )
 

@@ -1,4 +1,4 @@
-// Doska — доска задач владельца и агентов.
+// Doska — доска задач для людей и агентов.
 package app
 
 import (
@@ -26,7 +26,7 @@ import (
 
 	_ "time/tzdata"
 
-	"github.com/menkar-dev/doska/internal/store" // в distroless нет зоны, а время в журнале владелец читает местное
+	"github.com/menkar-dev/doska/internal/store" // в distroless нет зон, а TZ должен работать
 )
 
 const defaultHosts = "127.0.0.1:8095,localhost:8095"
@@ -40,9 +40,6 @@ func env(key, def string) string {
 
 func Main() {
 	health := flag.Bool("health", false, "проверить /healthz локального сервиса, напечатать ответ и выйти (для HEALTHCHECK: в distroless нет curl)")
-	seed := flag.String("seed", "", "импортировать задачи из status-current.md в работающий сервис и выйти")
-	seedURL := flag.String("url", "http://127.0.0.1:8095", "адрес сервиса для -seed")
-	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
 	prepareFirst := flag.Bool("prepare", false, "compose: make the database passwords and copy the backup script into the shared volumes, then exit")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
@@ -62,12 +59,6 @@ func Main() {
 	if *prepareFirst {
 		if err := prepare("/", os.Getenv); err != nil {
 			log.Fatalf("-prepare: %v", err)
-		}
-		return
-	}
-	if *seed != "" {
-		if err := runSeed(*seed, *seedURL, *dry); err != nil {
-			log.Fatalf("seed: %v", err)
 		}
 		return
 	}

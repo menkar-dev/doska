@@ -72,7 +72,7 @@ func TestMarkReadRules(t *testing.T) {
 	_, err = MarkRead(ctx, f, f, "claude-ba", make([]int64, NotifyMax*5+1), false)
 	wantErr(t, err, i18n.ErrInvalid, "слишком много")
 	if n, err := MarkRead(ctx, f, f, "me", []int64{1, 2}, false); err != nil || n != 2 || f.checked != Owner() {
-		t.Fatalf("me — владелец: %d %v %q", n, err, f.checked)
+		t.Fatalf("me — owner: %d %v %q", n, err, f.checked)
 	}
 	if _, err := MarkRead(ctx, f, f, "claude-ba", nil, true); err != nil {
 		t.Fatalf("all без номеров: %v", err)
@@ -88,7 +88,7 @@ func TestWatchRules(t *testing.T) {
 	}
 	ws, err := Watch(ctx, f, 1, "owner", true)
 	if err != nil || len(ws) != 1 || f.checked != Owner() {
-		t.Fatalf("owner — владелец: %v %v %q", ws, err, f.checked)
+		t.Fatalf("owner — owner: %v %v %q", ws, err, f.checked)
 	}
 	if _, err := Watch(ctx, f, 1, strings.Repeat("я", 64), true); err != nil {
 		t.Fatalf("64 символа допустимы: %v", err)

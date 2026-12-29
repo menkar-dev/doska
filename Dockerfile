@@ -13,14 +13,14 @@ RUN CGO_ENABLED=0 go build -tags prod -trimpath -ldflags="-s -w" -o /doska ./cmd
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /doska /doska
-# Каталог данных принадлежит nonroot: новый именованный том берёт владельца отсюда.
+# Каталог данных принадлежит nonroot: новый именованный том берёт uid и gid отсюда.
 COPY --from=build --chown=65532:65532 /data /data
 # The volumes of the compose service `secrets` (-prepare) take owner and mode from here; group 0 reads the passwords.
 COPY --from=build --chown=65532:0 /volumes/secrets /secrets
 COPY --from=build --chown=65532:0 /volumes/tools /tools
 COPY scripts/pg-backup.sh /pg-backup.sh
 # Зона времени в журнале; compose может переопределить.
-ENV TZ=Asia/Almaty
+ENV TZ=UTC
 USER nonroot:nonroot
 EXPOSE 8080
 VOLUME /data

@@ -180,7 +180,7 @@ func TestLoginCookie(t *testing.T) {
 
 func TestListenAndHealthAddr(t *testing.T) {
 	for addr, want := range map[string]string{":8080": "http://127.0.0.1:8080/healthz", "0.0.0.0:9000": "http://127.0.0.1:9000/healthz",
-		"10.99.1.10:8095": "http://10.99.1.10:8095/healthz", "[::]:8080": "http://127.0.0.1:8080/healthz"} {
+		"192.0.2.10:8095": "http://192.0.2.10:8095/healthz", "[::]:8080": "http://127.0.0.1:8080/healthz"} {
 		if got, err := HealthURL(addr); err != nil || got != want {
 			t.Errorf("healthURL(%q) = %q, %v; ждали %q", addr, got, err, want)
 		}
@@ -352,7 +352,7 @@ func TestMCPAuthorAndList(t *testing.T) {
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "add_comment", "arguments": map[string]any{
 		"author": "owner", "id": 1, "text": "x"}}))
 	if !isErr {
-		t.Fatalf("комментарий от имени владельца через MCP: %s", txt)
+		t.Fatalf("комментарий от имени owner через MCP: %s", txt)
 	}
 	for i := 0; i < 3; i++ {
 		toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{

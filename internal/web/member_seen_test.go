@@ -11,7 +11,7 @@ import (
 )
 
 // смена роли его не возвращает
-func TestMemberSeenDOSKA272(t *testing.T) {
+func TestMemberSeen(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	mia, _ := newUser(t, admin, "mia")
@@ -71,7 +71,7 @@ func TestMemberSeenDOSKA272(t *testing.T) {
 	}
 }
 
-func TestSchemeChoiceSeenDOSKA272(t *testing.T) {
+func TestSchemeChoiceSeen(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	scheme := func(name string) int64 {
@@ -126,7 +126,7 @@ func TestSchemeChoiceSeenDOSKA272(t *testing.T) {
 	})
 }
 
-func TestSeenIncompleteDOSKA272(t *testing.T) {
+func TestSeenIncomplete(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	mia, _ := newUser(t, admin, "mia")
@@ -163,7 +163,7 @@ func TestSeenIncompleteDOSKA272(t *testing.T) {
 	}
 }
 
-func TestGroupSeenManyNamesDOSKA272(t *testing.T) {
+func TestGroupSeenManyNames(t *testing.T) {
 	srv, _ := usersServer(t)
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	seen := []int64{}

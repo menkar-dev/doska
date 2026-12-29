@@ -107,7 +107,7 @@ func RemainingMin(explicit *int, hours *float64, spent int) *int {
 	return nil
 }
 
-// По токену — только записи того же автора и не владельца.
+// По токену — только записи того же автора и не owner.
 func CanDeleteWorklog(w *Worklog, author string, anyAuthor bool) error {
 	if !anyAuthor && NormAssignee(w.Author) == Owner() {
 		return i18n.Forbidden("err.forbidden.worklog_owner", w.ID)

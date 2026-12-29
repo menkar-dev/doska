@@ -109,7 +109,7 @@ func TestTokenRefusals(t *testing.T) {
 	f.rows[2] = &fakeUser{name: "~b", author: "bot-beta", kind: KindAgent, role: RoleMember}
 	f.rows[3] = &fakeUser{name: "~c", author: "bot-gamma", kind: KindAgent, role: RoleMember, disabled: true}
 	_, err := IssueToken(ctx, f, f, 1, "x", "", tokNow)
-	wantErr(t, err, i18n.ErrForbidden, "владельцу токен не выдаётся")
+	wantErr(t, err, i18n.ErrForbidden, "owner токен не выдаётся")
 	_, err = IssueToken(ctx, f, f, 3, "x", "", tokNow)
 	wantErr(t, err, i18n.ErrConflict, "отключённому — нет")
 	_, err = IssueToken(ctx, f, f, 2, " ", "", tokNow)
@@ -152,7 +152,7 @@ func TestOwnerSeedAndAgentLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := EnsureOwner(ctx, f, f); err != nil || len(f.rows) != 1 {
-		t.Fatalf("владелец заведён дважды: %d %v", len(f.rows), err)
+		t.Fatalf("owner заведён дважды: %d %v", len(f.rows), err)
 	}
 	id, err := CreateAgent(ctx, f, " bot-delta ", "")
 	if err != nil {

@@ -309,7 +309,7 @@ func expectedOf(vals []cmdVal) []string {
 	return out
 }
 
-// author — кому «me»: пусто — владельцу.
+// author — кому «me»: пусто — owner.
 func (g *Suggester) ParseCommand(ctx context.Context, text, author string) (*ParsedCommand, error) {
 	refs, err := g.loadCmdRefs(ctx)
 	if err != nil {

@@ -16,7 +16,7 @@ func (a *app) routesReports(mux *router) {
 	mux.api("GET /status", a.apiStatus)
 }
 
-// без assignee — владелец
+// без assignee — owner
 func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
 	d, err := a.svc.Reports().Dashboard(r.Context(), r.URL.Query().Get("assignee"))
 	reply(w, r, http.StatusOK, d, err)

@@ -161,7 +161,7 @@ func TestOneAuthor(t *testing.T) {
 	}
 	var wf struct{ ID int64 }
 	json.Unmarshal([]byte(out), &wf)
-	// охрана видела бы «bot», журнал записал бы владельца
+	// охрана видела бы «bot», журнал записал бы owner
 	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, store.Owner()), `{"author":"bot"}`, bearer(testToken), json1)
 	if resp.StatusCode != 400 || !strings.Contains(out, "differ") {
 		t.Fatalf("автор в адресе и теле разный: %d %s", resp.StatusCode, out)

@@ -319,12 +319,12 @@ func TestFakeProvidersPlugIn(t *testing.T) {
 	resp, _ = noRedirect().Get(srv.URL + "/login/fake/callback?sub=owner")
 	resp.Body.Close()
 	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
-		t.Errorf("владелец через чужой провайдер: %d", resp.StatusCode)
+		t.Errorf("owner через чужой провайдер: %d", resp.StatusCode)
 	}
 	resp, _ = noRedirect().PostForm(srv.URL+"/login", url.Values{"provider": {"ticket"}, "ticket": {"ticket-owner"}})
 	resp.Body.Close()
 	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
-		t.Errorf("владелец через пропуск: %d", resp.StatusCode)
+		t.Errorf("owner через пропуск: %d", resp.StatusCode)
 	}
 	resp, _ = noRedirect().Get(srv.URL + "/login/fake/callback?sub=nobody")
 	resp.Body.Close()
@@ -403,7 +403,7 @@ func TestTwoPasswordProviders(t *testing.T) {
 		t.Error("встроенный пароль принят ldap")
 	}
 	if try(url.Values{"provider": {"ldap"}, "username": {"owner"}, "password": {"ldap-owner"}}) {
-		t.Error("ldap назвал владельца")
+		t.Error("ldap назвал owner")
 	}
 	if try(url.Values{"provider": {"nope"}, "username": {"alice"}, "password": {"alice-password-1"}}) {
 		t.Error("неизвестный провайдер впустил")
