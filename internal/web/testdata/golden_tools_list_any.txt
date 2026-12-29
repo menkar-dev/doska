@@ -2282,6 +2282,78 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
+   "description": "Quick filter buttons above the board: list, save or delete. Writing: project administrators; workspace-wide ones: administrators only.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "description": "list, save (create, or change by id) or delete",
+      "type": "string"
+     },
+     "author": {
+      "deprecated": true,
+      "description": "your agent name, for save and delete (deprecated, optional: a personal token already names you; pass it only with the shared token)",
+      "type": "string"
+     },
+     "description": {
+      "description": "tooltip",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "id": {
+      "description": "filter number, to change or delete",
+      "type": "integer"
+     },
+     "jql": {
+      "description": "query without ORDER BY",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "description": "button text, up to 40 characters",
+      "type": [
+       "null",
+       "string"
+      ]
+     },
+     "position": {
+      "description": "place in the row, from 0",
+      "type": [
+       "null",
+       "integer"
+      ]
+     },
+     "project": {
+      "description": "for list and a new filter; empty — workspace-wide",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   },
+   "name": "quick_filters"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
    "description": "Return the name you took with claim_agent when you finish; otherwise it frees itself when its term ends.",
    "inputSchema": {
     "additionalProperties": false,

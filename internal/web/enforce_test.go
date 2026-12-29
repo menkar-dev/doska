@@ -227,7 +227,7 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 	common := map[string]any{"id": a.ID, "issue": a.ID, "task": a.ID, "from": a.ID, "to": b.ID, "before": b.ID, "blocked_by": []int64{b.ID},
 		"project": "infra", "key": "infra", "title": "x", "text": "x", "name": "x", "status": "in_progress",
 		"type": "blocked_by", "hours": 1, "version": "1.0", "sprint": "S1", "ids": []int64{a.ID, b.ID},
-		"add": []int64{a.ID}, "jql": "project = infra", "command": "state done", "confirm": true}
+		"add": []int64{a.ID}, "jql": "project = infra", "command": "state done", "confirm": true, "action": "save"}
 	byType := map[string]any{"string": "x", "integer": 1, "number": 1, "boolean": true, "array": []any{}, "object": map[string]any{}}
 	fits := func(v any, typ string) bool {
 		switch v.(type) {
