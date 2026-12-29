@@ -2992,8 +2992,6 @@
   "git.commits.few": "%d коммита",
   "git.commits.many": "%d коммитов",
   "git.commits.other": "%d коммита",
-  "git.shown": "Последние %d из %d",
-  "git.more": "Ещё %d",
   "git.badge": "Есть ветка",
   "git.add": "Подключить репозиторий",
   "git.step_script": "Скрипт",

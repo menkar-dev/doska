@@ -141,8 +141,8 @@ func TestGitReport(t *testing.T) {
 		t.Fatalf("get_task: %s", text)
 	}
 	page := string(e.admin.want(t, "GET", "/browse/"+k1, nil, 200))
-	if strings.Contains(page, "<script>alert") || !strings.Contains(page, "Threshold &lt;script&gt;") {
-		t.Fatal("the commit title is not shown as text")
+	if strings.Contains(page, shaA[:7]) || strings.Contains(page, "Threshold") {
+		t.Fatal("the card lists commits")
 	}
 
 	found := func(jql string) string {
@@ -223,7 +223,7 @@ func TestGitLimits(t *testing.T) {
 	}
 	repoID, token := gitConnect(t, e, "infra")
 
-	// the card says what it leaves out
+	// the number counts the commits the answer leaves out
 	var commits [][2]string
 	for i := range 25 {
 		commits = append(commits, [2]string{fmt.Sprintf("%040x", i+1), fmt.Sprintf("step %d", i)})
@@ -231,8 +231,8 @@ func TestGitLimits(t *testing.T) {
 	if code, out := gitPost(t, e.srv.URL, token, gitMsg("api", key+"-x", true, nil, commits...)); code != 204 {
 		t.Fatalf("report: %d %s", code, out)
 	}
-	if page := string(e.admin.want(t, "GET", "/browse/"+key, nil, 200)); !strings.Contains(page, "Last 20 of 25") {
-		t.Fatal("the list is cut without a word")
+	if page := string(e.admin.want(t, "GET", "/browse/"+key, nil, 200)); !strings.Contains(page, "25 commits") {
+		t.Fatal("not all commits are counted")
 	}
 
 	// an archived project: nothing is written, nothing is removed

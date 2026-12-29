@@ -1634,8 +1634,8 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .yt-code { container-type: inline-size; }
 .cd-repo { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); font-size: var(--fs-s); }
 .cd-repo + .cd-repo { margin-top: var(--s2); }
-.cd-h, .cd-br, .cd-c { display: flex; align-items: center; gap: var(--s2); padding: 5px 10px; min-height: 34px; }
-.cd-br, .cd-list, .cd-more { border-top: 1px solid var(--line-2); }
+.cd-h, .cd-br { display: flex; align-items: center; gap: var(--s2); padding: 5px 10px; min-height: 34px; }
+.cd-br { border-top: 1px solid var(--line-2); }
 .cd-h { background: var(--sunk); border-radius: var(--r-panel) var(--r-panel) 0 0; color: var(--ink-2); }
 .cd-h b { color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
 .cd-h time, .cd-n { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
@@ -1645,20 +1645,8 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .cd-copy:hover { background: var(--chip); color: var(--ink); }
 .run-st.st-old { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .run-st.st-when { background: var(--warn-bg); color: var(--warn); }
-.cd-list { list-style: none; margin: 0; padding: 3px 0; }
-.cd-c { min-height: 28px; padding: 3px 10px; }
-.cd-c code { background: none; padding: 0; color: var(--muted); flex: none; }
-.cd-c .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cd-who { min-width: 72px; color: var(--ink-2); font-size: var(--fs-xs); }
-.cd-c time { color: var(--muted); font-size: var(--fs-xs); min-width: 92px; text-align: right; white-space: nowrap; }
-.cd-more > summary { padding: 6px 10px; font-weight: 600; color: var(--ink-2); font-size: var(--fs-s); }
-.cd-more .cd-list { padding-top: 0; border-top: 0; }
-.cd-shown { margin: 0; padding: 0 10px 8px; color: var(--muted); font-size: var(--fs-s); }
 .cd-empty { margin: 0; font-size: var(--fs-s); color: var(--muted); }
 @container (max-width: 480px) {
-  .cd-c { display: grid; grid-template-columns: auto auto 1fr; gap: 0 var(--s2); padding: 5px 10px; }
-  .cd-c .t { grid-column: 1 / -1; order: -1; white-space: normal; line-height: 1.35; }
-  .cd-c code, .cd-who, .cd-c time { font-size: var(--fs-xs); min-width: 0; }
   .cd-br code { -webkit-line-clamp: 3; }
 }
 .cd-st { display: inline-flex; align-items: center; gap: 4px; }

@@ -100,17 +100,6 @@ func TaskGitDTOs(ws []*issue.GitWork) []TaskGitDTO {
 	return out
 }
 
-// the card shows the first commits and folds the rest
-const gitHeadCommits = 3
-
-func (b GitBranchDTO) Head() []GitCommitDTO {
-	return b.Commits[:min(len(b.Commits), gitHeadCommits)]
-}
-
-func (b GitBranchDTO) Rest() []GitCommitDTO {
-	return b.Commits[min(len(b.Commits), gitHeadCommits):]
-}
-
 // PullsOf lists the pull requests of a branch, "" those whose branch is not among the listed ones.
 func (d TaskGitDTO) PullsOf(branch string) []GitPullDTO {
 	var out []GitPullDTO
