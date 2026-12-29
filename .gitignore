@@ -10,3 +10,8 @@
 /doska.exe
 __pycache__/
 *.pyc
+
+/session.key
+/health.secret
+/backups/
+/attachments/
