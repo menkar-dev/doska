@@ -13,7 +13,7 @@
         <td>{{if .Seen}}<time datetime="{{.Seen}}" title="{{whenEn .Seen}}">{{agoEn .Seen}}</time>{{else}}<span class="muted">{{tr "users.never"}}</span>{{end}}</td>
         <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if and (not .HasPassword) (ne .Kind "agent")}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
         <td class="acts">
-          <button type="button" data-act="rename">{{tr "users.rename"}}</button>
+          {{if or (ne .Kind "owner") isOwner}}<button type="button" data-act="rename">{{tr "users.rename"}}</button>{{end}}
           {{if .Tokens}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
           {{if eq .Kind "human"}}<button type="button" data-act="identities">{{tr "users.identities"}}</button>{{end}}
           {{if or (eq .Kind "human") (and (eq .Kind "owner") isOwner .HasPassword)}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}

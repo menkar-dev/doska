@@ -144,7 +144,7 @@ func TestAgentDisplayName(t *testing.T) {
 	if got.Author != "bot-docs" || got.Username != bot.Username || got.Name != "Writer" {
 		t.Fatalf("renamed: %+v", got)
 	}
-	pageHas(t, admin, fmt.Sprintf("/browse/INF-%d", tk.ID), "Writer", `data-author="bot-docs"`)
+	pageHas(t, admin, fmt.Sprintf("/browse/INF-%d", tk.ID), "Writer (bot-docs)")
 	if f := titles(t, admin.want(t, "GET", "/api/v1/search?jql=assignee%20%3D%20bot-docs", nil, 200)); len(f) != 1 {
 		t.Errorf("filter by signature: %v", f)
 	}
