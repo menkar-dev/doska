@@ -3,7 +3,9 @@ package demo
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -201,6 +203,12 @@ type Link struct {
 type Attachment struct {
 	Name, Mime string
 	Data       []byte
+}
+
+// Builtin — содержимое, которое демо кладёт в любую новую доску, в том числе пустую по ошибке.
+func Builtin(sha string) bool {
+	sum := sha256.Sum256(screenshot)
+	return sha == hex.EncodeToString(sum[:])
 }
 
 type Set struct {

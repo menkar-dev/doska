@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Ворота (predeploy.sh), сборка, копия базы, миграции, подъём через compose, ожидание doska -health. До
-# `docker compose up -d` рабочий экземпляр не трогается. Обойти ворота флагом нельзя намеренно.
+# `docker compose up -d` рабочий экземпляр не трогается (на Postgres он останавливается перед копией).
+# Обойти ворота флагом нельзя намеренно.
 # Режим выбирает .env: DATABASE_URL задан -> Postgres, нет -> SQLite.
 #   BOARD_URL=http://127.0.0.1:8095 scripts/deploy.sh   # адрес доски для снимка через API
 # Проект и файл compose — COMPOSE_PROJECT_NAME / COMPOSE_FILE.
@@ -47,12 +48,17 @@ docker compose build -q
 # После миграции doska:previous на новой схеме не стартует (ErrNewerSchema): откат — это копия + прежний образ.
 PREDEPLOY_DUMP=""
 MIGRATING=""
+STOPPED=""
 hint() {
 	local rc=$?
+	# до миграций прежний контейнер годен как есть
+	if [ "$rc" -ne 0 ] && [ -z "$MIGRATING" ] && [ -n "$STOPPED" ]; then
+		docker start "$STOPPED" >/dev/null && echo "прежняя доска снова запущена" >&2
+	fi
 	if [ "$rc" -ne 0 ] && [ -n "$MIGRATING" ]; then
 		cat >&2 <<HINT
 
-ВЫКАТ УПАЛ ПОСЛЕ НАЧАЛА МИГРАЦИЙ. Прежний образ (doska:previous) на схеме новее не стартует
+ВЫКАТ УПАЛ ПОСЛЕ НАЧАЛА МИГРАЦИЙ, прежняя доска остановлена. Прежний образ (doska:previous) на схеме новее не стартует
 (ErrNewerSchema); миграции коммитятся по одной, так что схема могла уйти вперёд частично.
 Откат: восстановить базу из ${PREDEPLOY_DUMP:-последней predeploy-*.dump в томе pgbackups} (docs/setup.ru.md,
 «Postgres»), затем docker tag doska:previous doska:local && docker compose up -d.
@@ -68,6 +74,11 @@ if [ -n "$PG" ]; then
 	# initdb действует только на пустом томе: предупреждение, не отказ.
 	[ "$(docker compose exec -T postgres sh -c 'psql -X -qtA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select datlocprovider = '"'"'i'"'"' and pg_encoding_to_char(encoding) = '"'"'UTF8'"'"' from pg_database where datname = current_database()"')" = t ] ||
 		echo "ПРЕДУПРЕЖДЕНИЕ: база создана не с UTF-8 + ICU — lower()/ILIKE по кириллице могут не работать (docs/setup.ru.md)" >&2
+	# всё записанное после дампа пропало бы при откате на него
+	if [ -n "$live" ]; then
+		STOPPED=$live
+		docker stop "$live" >/dev/null
+	fi
 	out=$(docker compose run --rm --no-deps pgbackup once predeploy | tee /dev/stderr)
 	PREDEPLOY_DUMP=$(echo "$out" | grep -o 'predeploy-[0-9]*-[0-9]*\.dump' | head -n 1 || true)
 	echo "== Postgres: миграции под владельцем схемы"

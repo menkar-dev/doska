@@ -1103,36 +1103,69 @@ func (s *Store) migrate() error {
 	// Снимок перед миграцией существующей базы: есть куда вернуться.
 	if v > 0 && v < len(migrations) && s.schemaBackupDir != "" {
 		name := fmt.Sprintf("%sschema-v%d-%s%s", premigrationPrefix, v, time.Now().Format(premigrationStamp), BackupSuffix)
-		n, _, err := vacuumSnapshot(ctx, s.DB, s.schemaBackupDir, name)
+		kept, n, err := schemaSnapshot(ctx, s.DB, s.schemaBackupDir, name, v)
 		if err != nil {
 			return fmt.Errorf("snapshot before the schema migration failed, database untouched: %w", err)
 		}
-		log.Printf("снимок перед миграцией схемы v%d → v%d: %s, задач %d", v, len(migrations), name, n)
+		log.Printf("снимок перед миграцией схемы v%d → v%d: %s, задач %d", v, len(migrations), kept, n)
 	}
 	conn, err := s.DB.Conn(ctx)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
+	fresh := v == 0
+	if !fresh {
+		if err := conn.QueryRowContext(ctx, `SELECT COUNT(*) > 0 FROM sqlite_master WHERE name = 'fresh_init'`).Scan(&fresh); err != nil {
+			return err
+		}
+	}
 	for i := v; i < len(migrations); i++ {
 		if err := preflight(ctx, conn, i); err != nil {
 			return fmt.Errorf("data preparation for #%d: %w", i+1, err)
 		}
-		if err := applyMigration(ctx, conn, i, migrations[i]); err != nil {
+		m := migrations[i]
+		if fresh {
+			m = freshStep(m, i)
+		}
+		if err := applyMigration(ctx, conn, i, m); err != nil {
 			return fmt.Errorf("№%d: %w", i+1, err)
 		}
 	}
-	if v == 0 {
-		if err := adoptReadyMatrixSQLite(ctx, conn); err != nil {
+	return nil
+}
+
+// Новая доска помечена таблицей fresh_init с первой миграции до последней: прерванное
+// создание продолжается как новое, а не становится «доской старше этой версии».
+func freshStep(m migration, i int) migration {
+	fn, last := m.fn, i == len(migrations)-1
+	m.fn = func(ctx context.Context, tx *sql.Tx) error {
+		if fn != nil {
+			if err := fn(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if i == 0 {
+			if _, err := tx.ExecContext(ctx, `CREATE TABLE fresh_init(x INTEGER)`); err != nil {
+				return err
+			}
+		}
+		if !last {
+			return nil
+		}
+		if err := adoptReadyMatrix(sqlRunner{ctx, tx}); err != nil {
 			return err
 		}
-		if _, err := conn.ExecContext(ctx, freshSharedSQL); err != nil {
+		if _, err := tx.ExecContext(ctx, freshSharedSQL); err != nil {
 			return err
 		}
-		_, err := conn.ExecContext(ctx, demoPendingSQL, time.Now().UTC().Format(TimeLayout))
+		if _, err := tx.ExecContext(ctx, demoPendingSQL, time.Now().UTC().Format(TimeLayout)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DROP TABLE fresh_init`)
 		return err
 	}
-	return nil
+	return m
 }
 
 const demoPendingSQL = `INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', ?) ON CONFLICT DO NOTHING`
