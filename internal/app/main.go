@@ -330,6 +330,8 @@ func checkBoard(ctx context.Context, dbURL, dbPath string) error {
 	if !lite {
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	held, err := store.HoldsBoard(ctx, dbURL)
 	if err != nil {
 		return fmt.Errorf("the database does not respond: %w", err)

@@ -21,7 +21,7 @@
 | `TASKBOARD_HEALTH_SECRET` | пусто | секрет для `/healthz`, нужен только внешнему мониторингу |
 | `POSTGRES_PASSWORD` | обязателен | пароль `taskboard_owner`, владельца схемы базы |
 | `TASKBOARD_APP_PASSWORD` | обязателен | пароль `taskboard_app`, роли, под которой работает доска. Оба входят в URL: буквы и цифры (`openssl rand -hex 24`) |
-| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | собираются из паролей | задавайте, только если Postgres не из этого `compose.yaml`: роль доски и владелец схемы |
+| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | собираются из паролей | адрес роли доски и владельца схемы; задавайте, только чтобы добавить параметры соединения. База всегда из сервиса `postgres` этого `compose.yaml` |
 | `PG_BACKUP_KEEP` | `14` | сколько суточных дампов хранить |
 
 Применить изменения: `docker compose up -d`.
@@ -353,6 +353,9 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
 пустой базе не запускается; она ничего не меняет и не удаляет. Перенесите доску последней версией с переносом, git-тег
 `sqlite-last`:
 
+Если вы уже один раз запускали эту версию, созданная ею база мешает переносу. Она пустая; удалите её до первого шага:
+`docker compose down && docker volume rm doska_pgdata`. Никогда не делайте этого с доской, на которой работали.
+
 1. `git checkout sqlite-last`
 2. Выполните раздел «Postgres» из `docs/setup.ru.md` той версии (`scripts/pg-import.sh check`, `dry`, `apply`) и
    проверьте, что доска вся на месте.
@@ -407,11 +410,14 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
 ## Обновление
 
 ```bash
+docker compose stop doska
+docker compose run --rm --no-deps pgbackup once preupdate
 git pull && docker compose up -d --build
 ```
 
-`docker compose up` накатывает миграции базы до старта доски. `scripts/deploy.sh` ещё и останавливает доску и снимает
-перед этим дамп. Чтобы откатить обновление, восстановите этот дамп (см. «Резервные копии») и запустите прежний образ: на
+`docker compose up` накатывает миграции базы до старта доски, поэтому сначала остановите её и снимите дамп: миграцию
+отменяет только восстановление из дампа. С опубликованным образом последняя строка -
+`docker compose pull && docker compose up -d`. `scripts/deploy.sh` делает всё это сам. Чтобы откатить обновление, восстановите этот дамп (см. «Резервные копии») и запустите прежний образ: на
 схеме новее старый образ не стартует. После `scripts/deploy.sh` это
 `docker tag doska:previous doska:local && docker compose up -d`. С опубликованным образом задайте в `DOSKA_TAG` прежнюю
 версию; тома `deploy/compose.yaml` называются `doska-data`, `doska_pgdata` и `doska_pgbackups`.
