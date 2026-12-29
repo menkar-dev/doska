@@ -1704,6 +1704,8 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
   .git-tbl:not(.git-perm) td:nth-child(1) { flex: 1 1 calc(100% - 96px); min-width: 0; position: relative; padding-left: 26px; }
   .git-tbl:not(.git-perm) td:nth-child(5) { order: 1; margin-left: auto; }
   .git-tbl:not(.git-perm) td:nth-child(n+2):nth-child(-n+4) { order: 2; text-align: left; border-bottom: 0; }
+  .git-tbl:not(.git-perm) td:nth-child(5), .git-tbl:not(.git-perm) td:nth-child(1) { border-bottom: 0; }
+  .git-tbl:not(.git-perm) tr { border-bottom: 1px solid var(--line-2); }
   .git-tbl:not(.git-perm) td:nth-child(4) { margin-left: auto; }
   .git-tbl:not(.git-perm) td:nth-child(5):has(button + button) { order: 3; flex-basis: 100%; }
   .git-tbl:not(.git-perm) tr:has(td:nth-child(5) button + button) td:first-child { flex-basis: 100%; }
@@ -1718,9 +1720,10 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
   .git-steps li > :last-child { grid-column: 2; }
   .git-cmd { flex-wrap: wrap; }
   .git-cmd .ps-cmd { flex-basis: 100%; }
-  .git-tbl thead { display: none; }
-  .git-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--line-2); padding: 4px 0; }
-  .git-tbl tr:last-child { border: 0; }
-  .git-tbl td { border: 0 !important; padding: 3px 8px !important; }
-  .git-tbl td:nth-child(2) { grid-row: 2; } .git-tbl td:nth-child(3) { grid-row: 2; text-align: right; }
+  .git-perm thead { display: none; }
+  .git-perm tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--line-2); padding: 4px 0; }
+  .git-perm tr:last-child { border: 0; }
+  .git-perm td { border: 0; height: auto; padding: 3px 8px; }
+  .git-perm td:first-child { grid-column: 1 / -1; }
+  .git-perm td:last-child { width: auto; }
 }

@@ -35,7 +35,7 @@ func (s *GitService) List(ctx context.Context, project string) (*GitSettingsDTO,
 		if err != nil {
 			return nil, err
 		}
-		token[v.ID] = v.Token != "none"
+		token[v.ID] = v.Token != "none" && !v.Refused
 		out.Servers = append(out.Servers, *v)
 	}
 	// without a connector the list still shows what is connected
