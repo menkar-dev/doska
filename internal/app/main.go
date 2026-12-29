@@ -242,7 +242,7 @@ func Main() {
 	if err := svc.Agents().RevokeSessions(ctx, service.SecretGen(cfg.IssueSecret)); err != nil {
 		log.Fatalf("токены агентов: %v", err)
 	}
-	if cfg.SharedMode, err = sharedMode(ctx, st, os.Getenv("TASKBOARD_SHARED_TOKEN_MODE")); err != nil {
+	if cfg.SharedMode, err = sharedMode(ctx, st, os.Getenv("TASKBOARD_SHARED_TOKEN_MODE"), cfg.HTTPSOnly || web.ExternalHosts(cfg.AllowedHosts)); err != nil {
 		log.Fatal(err)
 	}
 	var newKey bool
