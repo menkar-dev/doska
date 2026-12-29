@@ -28,6 +28,7 @@ type app struct {
 	pingEvery     time.Duration
 	// empty — no launch tokens: the board has no issuing secret
 	issueGen string
+	backup   *backupWatch // nil: not checked
 }
 
 func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler, error) {
