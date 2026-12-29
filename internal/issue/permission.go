@@ -35,6 +35,7 @@ const (
 	RoleKeyAdministrator = "administrator"
 	RoleKeyDeveloper     = "developer"
 	RoleKeyViewer        = "viewer"
+	RoleKeyContributor   = "contributor"
 )
 
 // RoleKeyAssignee is not a role anyone holds: its grants act for the assignee of an issue, on that issue only.

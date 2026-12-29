@@ -307,7 +307,19 @@
       return o.submit(d);
     },
   });
-  const newProject = () => keyedDialog("dlg-project", { submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/v1/projects", d); } });
+  async function listOwners(f) {
+    const sel = f.elements.owner;
+    sel.length = 1;
+    const users = await apiAll("/api/v1/users");
+    sel.length = 1;
+    for (const u of users) {
+      if (u.kind !== "owner" && !u.disabled) sel.add(new Option(u.kind === "agent" ? u.author : u.username, u.username));
+    }
+  }
+  const newProject = () => keyedDialog("dlg-project", {
+    prepare: (f) => { listOwners(f).catch((e) => say(e.message, true)); },
+    submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/v1/projects", d); },
+  });
   creators.filter = async (btn) => {
     const q = main.querySelector("input[name=jql]");
     const jql = btn.dataset.jql !== undefined ? btn.dataset.jql : q ? q.value.trim() : "";

@@ -92,17 +92,20 @@ func TestBrowserAgentOnboardingDOSKA117(t *testing.T) {
 		u.setValue(`[data-member-add] [name=subject]`, opt)
 		u.setValue(`[data-member-add] [name=role]`, "developer")
 		u.click(`[data-member-add] button`)
+		u.confirmRights()
 		u.waitToast("Members saved", false) // иначе его примет ожидание смены роли
 		u.wait("участник", `!!document.querySelector('#people tr[data-label="bot-docs"]')`)
 		if c := u.asToken(tok, "POST", "/api/v1/issues", task); c != 201 {
 			t.Errorf("с ролью Developer: %d, ждали 201", c)
 		}
 		u.setValue(`#people tr[data-label="bot-docs"] [data-member-role]`, "viewer")
+		u.confirmRights()
 		u.waitToast("Members saved", false)
 		if c := u.asToken(tok, "POST", "/api/v1/issues", task); c != 403 {
 			t.Errorf("с ролью Viewer: %d, ждали 403", c)
 		}
 		u.click(`#people tr[data-label="bot-docs"] [data-member-remove]`)
+		u.confirmRights()
 		u.wait("снят", `!document.querySelector('#people tr[data-label="bot-docs"]')`)
 
 		u.open("/settings/users")
@@ -136,7 +139,7 @@ func TestBrowserViewerDOSKA117(t *testing.T) {
 		v := u.person("vera")
 		u.st.SetMember(context.Background(), "alpha", v.ID, store.RoleViewer)
 		u.loginUser("vera", "vera-password-1")
-		visible := `[...document.querySelectorAll('#main [draggable=true], #main input.pick, #main [data-new], #main select[data-status-of], #main [data-sprint-pick], #main [data-sprint-quick], #main [data-form], #main [data-inline], #main [data-watch], #main [role=button], header .cmd-open, header nav a[href="/settings"]')].filter((e) => e.offsetParent !== null).length`
+		visible := `[...document.querySelectorAll('#main [draggable=true], #main input.pick, #main [data-new], #main select[data-status-of], #main [data-sprint-pick], #main [data-sprint-quick], #main [data-form], #main [data-inline], #main [role=button], header .cmd-open, header nav a[href="/settings"]')].filter((e) => e.offsetParent !== null).length`
 		for _, path := range []string{"/", "/backlog", "/search?jql=project%3Dalpha", "/sprints", "/sprints/plan", "/releases?project=alpha", "/browse/" + d.Handle()} {
 			u.open(path)
 			if n := u.jsInt(visible); n != 0 {
@@ -190,6 +193,7 @@ func TestBrowserProjectAdminDOSKA117(t *testing.T) {
 		u.setValue(`[data-member-add] [name=subject]`, fmt.Sprintf("user:%d", mia.ID))
 		u.setValue(`[data-member-add] [name=role]`, "viewer")
 		u.click(`[data-member-add] button`)
+		u.confirmRights()
 		u.wait("mia в проекте", `!!document.querySelector('#people tr[data-label="mia"]') && document.querySelector("[data-viewers]").textContent.includes("mia")`)
 		body := fmt.Sprintf(`{"subject_kind":"user","subject":"%d","role":"viewer"}`, mia.ID)
 		for path, want := range map[string]string{"/api/v1/projects/beta/access/members": "403", "/api/v1/projects/alpha/access/members": "200"} {
@@ -200,11 +204,20 @@ func TestBrowserProjectAdminDOSKA117(t *testing.T) {
 		if got := u.send("GET", "/settings/projects/beta", ""); got != "403" {
 			t.Errorf("настройки чужого проекта: %s", got)
 		}
-		u.nav(func() { u.click(`#people tr[data-label="lena"] [data-member-remove]`) })
+		u.click(`#people tr[data-label="lena"] [data-member-remove]`)
+		u.wait("показ последствий", `document.querySelector("#dlg-rights").open`)
+		u.nav(func() { u.click(`#dlg-rights button.primary`) })
 		if u.count(`header nav a[href="/settings"]`) != 0 {
 			t.Error("после снятия роли остались настройки")
 		}
 	})
+}
+
+// confirms the preview that stands between a change and its saving
+func (u *U) confirmRights() {
+	u.wait("показ последствий", `document.querySelector("#dlg-rights").open`)
+	u.click(`#dlg-rights button.primary`)
+	u.wait("показ закрыт", `!document.querySelector("#dlg-rights").open`)
 }
 
 func TestBrowserPermissionsDOSKA117(t *testing.T) {

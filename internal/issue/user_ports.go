@@ -50,6 +50,8 @@ type UserTx interface {
 	DeleteIdentity(ctx context.Context, userID int64, provider, subject string) (removed bool, err error)
 	// Пустая роль снимает доступ.
 	ReplaceMember(ctx context.Context, project string, user int64, role string) error
+	// DirectMember is the role the user holds in person and how the legacy editor/viewer list names it; empty — none.
+	DirectMember(ctx context.Context, project string, user int64) (role, legacy string, err error)
 }
 
 type SessionRepo interface {

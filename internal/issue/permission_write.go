@@ -459,7 +459,8 @@ func schemeLabel(ctx context.Context, r PermissionRepo, id int64) (string, error
 	return s.Name, nil
 }
 
-func SetProjectScheme(ctx context.Context, units PermissionUnits, project string, id int64, seen *ProjectSchemeSeen) error {
+// preview is the stamp of PreviewProjectScheme the person confirmed; empty — no check.
+func SetProjectScheme(ctx context.Context, units PermissionUnits, project string, id int64, seen *ProjectSchemeSeen, preview string) error {
 	if err := seenPair(seen != nil, seen != nil && seen.Scheme != nil, "scheme"); err != nil {
 		return err
 	}
@@ -476,6 +477,9 @@ func SetProjectScheme(ctx context.Context, units PermissionUnits, project string
 		if err := checkProjectSchemeSeen(ctx, tx, seen, old); err != nil {
 			return err
 		}
+		if err := checkPreview(ctx, tx, project, schemeChange(id), preview); err != nil {
+			return err
+		}
 		from, err := schemeLabel(ctx, tx, old)
 		if err != nil {
 			return err
@@ -487,8 +491,48 @@ func SetProjectScheme(ctx context.Context, units PermissionUnits, project string
 	})
 }
 
+// Нормализует Subject и отвергает неизвестных участника и роль.
+func normMember(ctx context.Context, r PermissionRepo, m *ProjectMember) error {
+	switch m.SubjectKind {
+	case SubjectUser:
+		id, err := strconv.ParseInt(m.Subject, 10, 64)
+		if err != nil {
+			return i18n.Invalid("err.users.bad_number", m.Subject)
+		}
+		if _, err := normUsers(ctx, r, []int64{id}); err != nil {
+			return err
+		}
+		m.Subject = strconv.FormatInt(id, 10)
+	case SubjectGroup:
+		if _, err := loadGroup(ctx, r, m.Subject); err != nil {
+			return err
+		}
+	default:
+		return i18n.Invalid("err.perm.subject_kind", m.SubjectKind)
+	}
+	if m.Role == RoleKeyAssignee {
+		return i18n.Invalid("err.perm.role_assignee")
+	}
+	if m.Role != "" {
+		if _, err := loadRole(ctx, r, m.Role); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func memberRole(ctx context.Context, r PermissionRepo, m ProjectMember) (string, error) {
+	members, err := r.ProjectMembers(ctx, m.Project)
+	for _, x := range members {
+		if x.SubjectKind == m.SubjectKind && x.Subject == m.Subject {
+			return x.Role, err
+		}
+	}
+	return "", err
+}
+
 // Пустая роль снимает участие; seen nil — без сверки.
-func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMember, seen *MemberSeen) error {
+func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMember, seen *MemberSeen, preview string) error {
 	if err := seenPair(seen != nil, seen != nil && seen.Role != nil, "role"); err != nil {
 		return err
 	}
@@ -497,45 +541,17 @@ func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMembe
 		if _, err := loadProjectScheme(ctx, tx, m.Project); err != nil {
 			return err
 		}
-		switch m.SubjectKind {
-		case SubjectUser:
-			id, err := strconv.ParseInt(m.Subject, 10, 64)
-			if err != nil {
-				return i18n.Invalid("err.users.bad_number", m.Subject)
-			}
-			if _, err := normUsers(ctx, tx, []int64{id}); err != nil {
-				return err
-			}
-			m.Subject = strconv.FormatInt(id, 10)
-		case SubjectGroup:
-			if _, err := loadGroup(ctx, tx, m.Subject); err != nil {
-				return err
-			}
-		default:
-			return i18n.Invalid("err.perm.subject_kind", m.SubjectKind)
-		}
-		if m.Role == RoleKeyAssignee {
-			return i18n.Invalid("err.perm.role_assignee")
-		}
-		if m.Role != "" {
-			if _, err := loadRole(ctx, tx, m.Role); err != nil {
-				return err
-			}
-		}
-		members, err := tx.ProjectMembers(ctx, m.Project)
-		if err != nil {
+		if err := normMember(ctx, tx, &m); err != nil {
 			return err
 		}
-		old := ""
-		for _, x := range members {
-			if x.SubjectKind == m.SubjectKind && x.Subject == m.Subject {
-				old = x.Role
-			}
-		}
-		if old == m.Role {
-			return nil
+		old, err := memberRole(ctx, tx, m)
+		if err != nil || old == m.Role {
+			return err
 		}
 		if err := checkMemberSeen(ctx, tx, seen, m, old); err != nil {
+			return err
+		}
+		if err := checkPreview(ctx, tx, m.Project, roleChange(m), preview); err != nil {
 			return err
 		}
 		if err := tx.SetProjectMember(ctx, m); err != nil {

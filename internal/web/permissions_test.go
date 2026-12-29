@@ -18,7 +18,7 @@ func TestPermissionsREST(t *testing.T) {
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/users", map[string]any{"username": "mia", "password": "mia-password-1", "role": "member"}, 201), &mia)
 	var roles struct{ Items []*service.RoleDTO }
 	json.Unmarshal(admin.want(t, "GET", "/api/v1/roles", nil, 200), &roles)
-	if len(roles.Items) != 3 {
+	if len(roles.Items) != 4 {
 		t.Fatalf("роли посева: %+v", roles.Items)
 	}
 	admin.want(t, "POST", "/api/v1/roles", map[string]any{"key": "lead", "name": "Lead"}, 201)

@@ -84,12 +84,12 @@ func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
 			u.click(form + ` button.primary`)
 			u.waitToast("Developer", true)
 			u.wait("пометка", note(form, "Developer"))
-			if got := grants(); got != "administrator/administrator,developer" {
+			if got := grants(); got != "administrator/administrator,contributor,developer" {
 				u.Fatalf("отозванное право вернулось: %s", got)
 			}
 			u.click(form + ` button.primary`)
 			u.waitToast("Saved", false)
-			if got := grants(); got != "administrator/administrator,developer,viewer" {
+			if got := grants(); got != "administrator/administrator,contributor,developer,viewer" {
 				u.Fatalf("после повторного сохранения: %s", got)
 			}
 		})
@@ -166,22 +166,28 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 		u.waitToast("mia was removed", true)
 		u.wait("участника нет в списке", `!document.querySelector('`+row+`')`)
 
-		add := func(id int64, role string) {
+		add := func(id int64, role string, confirm bool) {
 			mark()
 			u.setValue(`[data-member-add] [name=subject]`, fmt.Sprintf("user:%d", id))
 			u.setValue(`[data-member-add] [name=role]`, role)
 			u.click(`[data-member-add] button`)
+			if confirm {
+				u.confirmRights()
+			}
 			u.wait("список перечитан", reread)
 		}
-		add(mia.ID, "viewer")
+		add(mia.ID, "viewer", true)
 		u.wait("mia в проекте", `!!document.querySelector('`+row+`')`)
 		// своя же правка — не чужая
 		mark()
 		u.js(`for (const v of ["administrator", "developer"]) { const s = document.querySelector('`+row+` [data-member-role]'); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }`, nil)
+		u.confirmRights()
+		u.confirmRights()
+		mark() // the second save is still on its way
 		u.wait("список перечитан", reread)
 		u.wait("роль сменилась", `fetch("/api/v1/projects/alpha/access").then((r) => r.json()).then((d) => d.members.some((m) => m.subject === "`+fmt.Sprint(mia.ID)+`" && m.role === "developer"))`)
 		u.role("alpha", noa.ID, "viewer")
-		add(noa.ID, "administrator")
+		add(noa.ID, "administrator", false)
 		u.waitToast("noa is already", true)
 		if got := access(); got != "developer/viewer/0" {
 			u.Fatalf("после добавления: %s", got)
@@ -192,12 +198,14 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 		u.wait("страница перечитана", `document.body.dataset.fresh === "1"`)
 		mark()
 		u.setValue(row+` [data-member-role]`, "viewer")
+		u.confirmRights()
 		u.wait("список перечитан", reread)
 		if got := access(); got != "viewer/viewer/0" {
 			u.Fatalf("роль после обновления страницы: %s", got)
 		}
 		mark()
 		u.setValue(row+` [data-member-role]`, "developer")
+		u.confirmRights()
 		u.wait("список перечитан", reread)
 
 		u.open("/settings/projects/alpha")

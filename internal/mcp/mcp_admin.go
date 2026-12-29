@@ -92,6 +92,7 @@ type createProjectIn struct {
 	Name       string `json:"name,omitempty"`
 	Color      string `json:"color,omitempty" jsonschema:"#rrggbb"`
 	WorkflowID int64  `json:"workflow_id,omitempty" jsonschema:"workflow number (list_workflows); the default one if omitted"`
+	Owner      string `json:"owner,omitempty" jsonschema:"user or agent name that gets the administrator role of the project"`
 }
 
 type updateProjectIn struct {
@@ -337,7 +338,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		pi := service.ProjectInputDTO{Key: in.Key, Name: &in.Name, WorkflowID: in.WorkflowID, Author: in.Author}
+		pi := service.ProjectInputDTO{Key: in.Key, Name: &in.Name, WorkflowID: in.WorkflowID, Author: in.Author, Owner: in.Owner}
 		if in.Prefix != "" {
 			pi.Prefix = &in.Prefix
 		}
