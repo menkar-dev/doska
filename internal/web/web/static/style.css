@@ -1672,7 +1672,7 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .git-cmd { display: flex; gap: var(--s2); align-items: center; min-width: 0; }
 .git-cmd .ps-cmd { margin: 0; flex: 1; min-width: 0; padding: 6px 10px; }
 .git-cmd .ps-cmd code { background: none; padding: 0; white-space: pre; overflow-wrap: normal; }
-.git-steps button { justify-self: start; }
+.git-steps button, .git-steps a { justify-self: start; }
 .git-off { margin-top: var(--s3); font-size: var(--fs-s); }
 .git-off .git-cmd { margin-top: var(--s2); }
 .git-tbl { margin-top: var(--s2); }

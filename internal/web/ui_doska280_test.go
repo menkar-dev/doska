@@ -64,7 +64,7 @@ func TestBrowserGitDOSKA280(t *testing.T) {
 		branch := main.Key + "-soil-moisture"
 		var commits [][2]string
 		for i, title := range []string{"Moisture threshold for each bed", "Keep the valve shut if the sensor is silent", "Read the sensor once a minute", "Average of three readings", "Draft of the watering rule <b>not bold</b>"} {
-			commits = append(commits, [2]string{fmt.Sprintf("%040x", 0xa41f9c2+i), title})
+			commits = append(commits, [2]string{fmt.Sprintf("%07x%033x", 0xa41f9c2+i*0x31c07, i), title})
 		}
 		report(token, gitMsg("greenhouse-api", branch, true, nil, commits...))
 		u.open("/browse/" + main.Key)
