@@ -49,6 +49,7 @@ renamed() {
 }
 sources() { # <dir> <compose file>
 	mkdir -p "$1"
+	rm -rf "$1"/cmd "$1"/internal
 	cp -r cmd internal scripts go.mod go.sum Dockerfile .dockerignore "$1"/
 	find "$1" -type f \( -name '*.sh' -o -name Dockerfile \) -exec sed -i 's/\r$//' {} +
 	renamed "$2" "$1/compose.yaml"

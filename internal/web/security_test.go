@@ -180,7 +180,7 @@ func TestLoginCookie(t *testing.T) {
 
 func TestListenAndHealthAddr(t *testing.T) {
 	for addr, want := range map[string]string{":8080": "http://127.0.0.1:8080/healthz", "0.0.0.0:9000": "http://127.0.0.1:9000/healthz",
-		"10.99.1.10:8095": "http://10.99.1.10:8095/healthz", "[::]:8080": "http://127.0.0.1:8080/healthz"} {
+		"192.0.2.10:8095": "http://192.0.2.10:8095/healthz", "[::]:8080": "http://127.0.0.1:8080/healthz"} {
 		if got, err := HealthURL(addr); err != nil || got != want {
 			t.Errorf("healthURL(%q) = %q, %v; ждали %q", addr, got, err, want)
 		}

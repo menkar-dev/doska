@@ -260,7 +260,7 @@ func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 		}
 	}
 	// стандартный и pc в выборку не попадают
-	for _, p := range []string{"pc", "tracker", "prilavok", "taskboard", "infra"} {
+	for _, p := range []string{"pc", "tracker", "warehouse", "taskboard", "infra"} {
 		_, _ = s.ArchiveProject(ctx, p, true, "test")
 	}
 	store.Mk(t, s, "без проекта: ждёт owner", store.WithStatus("waiting_owner"))

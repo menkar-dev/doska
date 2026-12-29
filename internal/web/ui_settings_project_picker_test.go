@@ -307,7 +307,7 @@ func TestBrowserSettingsShots(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Doska", laneStatuses, nil)
 		u.projectWithWorkflow("doska", "Doska", wf)
-		u.project("prilavok", "Prilavok")
+		u.project("warehouse", "Warehouse")
 		u.api("POST", "/api/labels", map[string]any{"key": "design", "name": "Design", "color": "#e64980"}, nil)
 		u.api("POST", "/api/labels", map[string]any{"key": "ui", "name": "UI", "color": "#3b5bdb"}, nil)
 		u.task("doska", "One", map[string]any{"status": "doing"})
