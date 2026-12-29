@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -91,7 +92,7 @@ const (
 // По токену нельзя писать от имени owner или пользователя, иначе журнал врал бы. isUser nil — не проверять: так зовёт MCP, имена отсекает транспорт по всему батчу. У REST пустая подпись и есть owner; у MCP автор обязателен и при OwnerBearer.
 func CheckAuthor(a Actor, author string, isUser func(string) bool) AuthorVerdict {
 	t := strings.TrimSpace(author)
-	owner := store.NormAssignee(t) == store.Owner()
+	owner := issue.ReservedSignature(t)
 	switch a.Via {
 	case ViaMCP:
 		if t == "" {

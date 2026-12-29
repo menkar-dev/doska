@@ -237,12 +237,12 @@ func TestWorklogOwnerEntryAndRestoreClamp(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
 	id := Mk(t, s, "a", func(n *NewTask) { n.Project = "infra"; n.Hours = PtrF(5) })
-	w, _ := s.LogWork(ctx, id, LogWorkInput{Time: "1h", Author: "владелец"})
-	if err := s.DeleteWorklog(ctx, w.ID, "владелец", false); !errors.Is(err, i18n.ErrForbidden) {
+	w, _ := s.LogWork(ctx, id, LogWorkInput{Time: "1h", Author: "owner"})
+	if err := s.DeleteWorklog(ctx, w.ID, "owner", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("запись owner по токену: %v", err)
 	}
 	Must(t, ErrOnly(s.Update(ctx, id, Patch{Remaining: PtrF(maxHours), Author: "test"})))
-	Must(t, s.DeleteWorklog(ctx, w.ID, "владелец", true))
+	Must(t, s.DeleteWorklog(ctx, w.ID, "owner", true))
 	if tk, _ := s.Get(ctx, id); *tk.ExplicitMin != maxHours*60 {
 		t.Fatalf("восстановление за потолок: %d", *tk.ExplicitMin)
 	}

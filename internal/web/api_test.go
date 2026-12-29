@@ -68,7 +68,7 @@ func TestRESTRoundTrip(t *testing.T) {
 	srv := newTestServer(t)
 	var a, b service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{
-		"title": "Первая", "project": "infra", "priority": 1, "estimate": "3", "tags": []string{"x, y"}, "create_labels": true, "author": "владелец",
+		"title": "Первая", "project": "infra", "priority": 1, "estimate": "3", "tags": []string{"x, y"}, "create_labels": true, "author": "owner",
 	}, 201), &a)
 	if a.ID == 0 || a.Status != "todo" || a.PriorityLabel != "P1" || a.Points == nil || *a.Points != 3 {
 		t.Fatalf("создана %+v", a)
@@ -99,7 +99,7 @@ func TestRESTRoundTrip(t *testing.T) {
 		t.Fatalf("tag+project %+v", list)
 	}
 
-	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"status": "in_progress", "assignee": "owner", "author": "владелец"}, 200)
+	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"status": "in_progress", "assignee": "owner", "author": "owner"}, 200)
 	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"status": "nope"}, 400)
 	call(t, srv, "PATCH", "/api/tasks/99", map[string]any{"title": "x"}, 404)
 	call(t, srv, "POST", "/api/tasks/1/comments", map[string]any{"author": "claude", "text": "коммит abc123, 42 теста зелёные"}, 201)

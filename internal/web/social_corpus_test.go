@@ -271,7 +271,7 @@ func TestSocialCorpus(t *testing.T) {
 	if _, err := st.Comment(ctx, g, store.Owner(), "слово owner"); err != nil {
 		t.Fatal(err)
 	}
-	rest("comment ok", "POST", fmt.Sprintf("/api/tasks/%d/comments", a), with(map[string]any{"text": "готово, @claude-qa и @claude-ba, @владелец, @неизвестный"}), "en")
+	rest("comment ok", "POST", fmt.Sprintf("/api/tasks/%d/comments", a), with(map[string]any{"text": "готово, @claude-qa и @claude-ba, @owner, @неизвестный"}), "en")
 	rest("comment short", "POST", fmt.Sprintf("/api/tasks/%d/comments?short=1", a), with(map[string]any{"text": "коротко `@claude-qa`"}), "en")
 	both("comment empty", "POST", fmt.Sprintf("/api/tasks/%d/comments", a), with(map[string]any{"text": "   "}))
 	both("comment too long", "POST", fmt.Sprintf("/api/tasks/%d/comments", a), with(map[string]any{"text": strings.Repeat("я", 40000)}))
@@ -551,7 +551,7 @@ func TestSocialRightsCorpus(t *testing.T) {
 	}
 	tk := func(id int64, tail string) string { return fmt.Sprintf("/api/tasks/%d%s", id, tail) }
 
-	ac := once("alice comments", alice, "POST", tk(d1, "/comments"), map[string]any{"text": "от alice @bob @владелец", "author": "alice"}, nil)
+	ac := once("alice comments", alice, "POST", tk(d1, "/comments"), map[string]any{"text": "от alice @bob @owner", "author": "alice"}, nil)
 	oc := once("owner comments", owner, "POST", tk(d1, "/comments"), map[string]any{"text": "от owner @alice", "author": "owner"}, nil)
 	do("viewer comments", bob, "POST", tk(d1, "/comments"), map[string]any{"text": "наблюдатель", "author": "bob"}, nil)
 	do("outsider comments", carol, "POST", tk(tr, "/comments"), map[string]any{"text": "чужой проект", "author": "carol"}, nil)

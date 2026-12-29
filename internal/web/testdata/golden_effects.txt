@@ -216,7 +216,7 @@
 
 ## watch by owner
 -- POST /api/tasks/23/watch 200
-{"watchers":[{"who":"владелец","since":"2026-12-01T10:55:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:53:00.000Z"},{"who":"claude-qa","since":"2026-12-01T10:54:00.000Z"},{"who":"claude-review","since":"<wall>"}]}
+{"watchers":[{"who":"owner","since":"2026-12-01T10:55:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:53:00.000Z"},{"who":"claude-qa","since":"2026-12-01T10:54:00.000Z"},{"who":"claude-review","since":"<wall>"}]}
 
 ## comment with mentions
 -- POST /api/tasks/23/comments 201
@@ -244,7 +244,7 @@
 
 ## unwatch qa
 -- POST /api/tasks/23/watch 200
-{"watchers":[{"who":"владелец","since":"2026-12-01T10:55:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:53:00.000Z"},{"who":"claude-review","since":"<wall>"}]}
+{"watchers":[{"who":"owner","since":"2026-12-01T10:55:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:53:00.000Z"},{"who":"claude-review","since":"<wall>"}]}
 
 ## transition after unwatch
 -- PATCH /api/tasks/23 200
@@ -543,7 +543,7 @@ infra | <wall> | <wall> | <nil> | task | 18 | <nil> | <nil> | <nil> | <nil> | {}
 4 | claude-dev | 1 | 3 | watch | 2026-12-01T10:03:00.000Z | <nil>
 5 | claude-qa | 3 | 4 | mention | 2026-12-01T10:04:00.000Z | <nil>
 7 | claude-ba | 3 | 4 | mention | 2026-12-01T10:04:00.000Z | <nil>
-8 | владелец | 3 | 4 | mention | 2026-12-01T10:04:00.000Z | <nil>
+8 | owner | 3 | 4 | mention | 2026-12-01T10:04:00.000Z | <nil>
 9 | claude-qa | 3 | 6 | watch | 2026-12-01T10:05:00.000Z | <nil>
 10 | claude-review | 5 | 8 | watch | 2026-12-01T10:06:00.000Z | <nil>
 11 | claude-review | 5 | 10 | watch | 2026-12-01T10:06:00.000Z | <nil>
@@ -614,12 +614,12 @@ infra | <wall> | <wall> | <nil> | task | 18 | <nil> | <nil> | <nil> | <nil> | {}
 94 | claude-review | 23 | 116 | watch | 2026-12-01T10:53:00.000Z | <nil>
 100 | claude-review | 23 | 118 | watch | 2026-12-01T10:57:00.000Z | <nil>
 101 | claude-dev | 23 | 118 | watch | 2026-12-01T10:57:00.000Z | <nil>
-102 | владелец | 23 | 118 | watch | 2026-12-01T10:57:00.000Z | <nil>
+102 | owner | 23 | 118 | watch | 2026-12-01T10:57:00.000Z | <nil>
 104 | claude-review | 23 | 119 | watch | <wall> | <nil>
 105 | claude-dev | 23 | 119 | watch | <wall> | <nil>
-106 | владелец | 23 | 119 | watch | <wall> | <nil>
+106 | owner | 23 | 119 | watch | <wall> | <nil>
 107 | claude-review | 23 | 120 | watch | <wall> | <nil>
-108 | владелец | 23 | 120 | watch | <wall> | <nil>
+108 | owner | 23 | 120 | watch | <wall> | <nil>
 109 | claude-qa | 24 | 121 | watch | <wall> | <nil>
 110 | claude-qa | 24 | 122 | watch | <wall> | <nil>
 111 | claude-qa | 24 | 123 | watch | <wall> | <nil>
@@ -630,7 +630,7 @@ infra | <wall> | <wall> | <nil> | task | 18 | <nil> | <nil> | <nil> | <nil> | {}
 116 | claude-qa | 25 | 127 | mention | <wall> | <nil>
 117 | claude-review | 25 | 127 | mention | <wall> | <nil>
 118 | claude-review | 23 | 130 | watch | <wall> | <nil>
-119 | владелец | 23 | 130 | watch | <wall> | <nil>
+119 | owner | 23 | 130 | watch | <wall> | <nil>
 120 | claude-ba | 23 | 130 | mention | <wall> | <nil>
 121 | claude-qa | 7 | 132 | mention | <wall> | <nil>
 122 | claude-qa | 20 | 133 | watch | <wall> | <nil>
@@ -668,7 +668,7 @@ infra | <wall> | <wall> | <nil> | task | 18 | <nil> | <nil> | <nil> | <nil> | {}
 22 | claude-review | <wall>
 23 | claude-dev | 2026-12-01T10:53:00.000Z
 23 | claude-review | <wall>
-23 | владелец | 2026-12-01T10:55:00.000Z
+23 | owner | 2026-12-01T10:55:00.000Z
 24 | claude-dev | <wall>
 24 | claude-qa | <wall>
 25 | claude-dev | <wall>

@@ -27,7 +27,7 @@ func shortTool(t *testing.T, m func(string, map[string]any) (string, bool), name
 func TestShortSprintMovesStatus(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": "infra", "author": "claude-test"}, 201)
-	call(t, srv, "POST", "/api/sprints", map[string]any{"goal": "g", "capacity": 5, "author": "владелец"}, 201)
+	call(t, srv, "POST", "/api/sprints", map[string]any{"goal": "g", "capacity": 5, "author": "owner"}, 201)
 	var out map[string]any
 	json.Unmarshal(call(t, srv, "PATCH", "/api/tasks/INF-1?short=1", map[string]any{"sprint": "next", "author": "claude-test"}, 200), &out)
 	if !hasAll(strs(out["changed"]), "sprint", "status") || out["status"] != "ready" {

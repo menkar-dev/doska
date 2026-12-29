@@ -23,7 +23,7 @@ go | sharedtoken.go | TASKBOARD_SHARED_TOKEN_MODE=%q: ожидается on, war
 go | service/agent_session.go | doska agent session tokens v1 | label of the secret fingerprint, not text
 go | service/reports_status.go | No project | имя группы в данных отчёта (JSON, MCP); страница подменяет его через grpName
 go | service/reports_status.go | No epic | то же
-go | issue/helpers.go | владелец | подпись учётной записи owner — данные: так она записана в базе
+go | issue/helpers.go | владелец | прежняя подпись owner — данные ранее заведённых досок
 go | issue/worklog.go | (?i)(\d+(?:[.,]\d+)?)\s*(часов|часа|час|ч|дн|д|мин|м|min|h|m|d)?  | разбор введённого времени: русские единицы на входе
 tpl | layout.html | · Doska | имя сервиса в заголовке вкладки
 tpl | layout.html | Doska | имя сервиса в шапке

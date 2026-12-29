@@ -11,8 +11,8 @@ import (
 func TestKeysOverRESTAndMCP(t *testing.T) {
 	srv := newTestServer(t)
 	var epic, task service.TaskDTO
-	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Эпик", "type": "epic", "project": "infra", "author": "владелец"}, 201), &epic)
-	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Баг", "type": "bug", "project": "infra", "parent": "INF-1", "author": "владелец"}, 201), &task)
+	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Эпик", "type": "epic", "project": "infra", "author": "owner"}, 201), &epic)
+	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Баг", "type": "bug", "project": "infra", "parent": "INF-1", "author": "owner"}, 201), &task)
 	if epic.Key != "INF-1" || task.Key != "INF-2" || task.Type != "bug" || task.Parent != epic.ID {
 		t.Fatalf("создание: %+v %+v", epic, task)
 	}
@@ -34,9 +34,9 @@ func TestKeysOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("поиск по ключу: %+v", list)
 	}
 	call(t, srv, "GET", "/api/tasks?type=feature", nil, 400)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "project": "infra", "author": "владелец"}, 201)
-	call(t, srv, "POST", "/api/tasks/INF-3/links", map[string]any{"type": "relates_to", "to": "INF-2", "author": "владелец"}, 200)
-	call(t, srv, "DELETE", "/api/tasks/INF-3/links?type=relates_to&to=INF-2&author=владелец", nil, 200)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "project": "infra", "author": "owner"}, 201)
+	call(t, srv, "POST", "/api/tasks/INF-3/links", map[string]any{"type": "relates_to", "to": "INF-2", "author": "owner"}, 200)
+	call(t, srv, "DELETE", "/api/tasks/INF-3/links?type=relates_to&to=INF-2&author=owner", nil, 200)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": "INF-2"}}))
 	if isErr || !strings.Contains(txt, `"key": "INF-2"`) {

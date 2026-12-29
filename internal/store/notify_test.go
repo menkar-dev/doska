@@ -45,7 +45,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if ns := inbox(t, s, Owner()); len(ns) != 0 {
 		t.Fatalf("автора будить не надо: %+v", ns)
 	}
-	_, err = s.Comment(ctx, id, "claude-b", "готово, @владелец посмотри")
+	_, err = s.Comment(ctx, id, "claude-b", "готово, @owner посмотри")
 	Must(t, err)
 	ns := inbox(t, s, Owner())
 	if len(ns) != 1 || ns[0].Kind != "mention" || ns[0].EntryKind != "comment" || ns[0].Author != "claude-b" {

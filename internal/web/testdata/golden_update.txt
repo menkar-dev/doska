@@ -1,30 +1,30 @@
 ## ok title and fields
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":[],"due":"2026-12-20","start_date":"2026-12-05","estimate":5,"estimate_hours":3,"value":4,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"remaining_hours":2,"priority_label":"P1","score":0.8,"blocked_by_open":[]}
+{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":[],"due":"2026-12-20","start_date":"2026-12-05","estimate":5,"estimate_hours":3,"value":4,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"remaining_hours":2,"priority_label":"P1","score":0.8,"blocked_by_open":[]}
 
 ## ok tags create labels
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"due":"2026-12-20","start_date":"2026-12-05","estimate":5,"estimate_hours":3,"value":4,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"remaining_hours":2,"priority_label":"P1","score":0.8,"blocked_by_open":[]}
+{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"due":"2026-12-20","start_date":"2026-12-05","estimate":5,"estimate_hours":3,"value":4,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"remaining_hours":2,"priority_label":"P1","score":0.8,"blocked_by_open":[]}
 
 ## ok no change
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"due":"2026-12-20","start_date":"2026-12-05","estimate":5,"estimate_hours":3,"value":4,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"remaining_hours":2,"priority_label":"P1","score":0.8,"blocked_by_open":[]}
+{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"due":"2026-12-20","start_date":"2026-12-05","estimate":5,"estimate_hours":3,"value":4,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"remaining_hours":2,"priority_label":"P1","score":0.8,"blocked_by_open":[]}
 
 ## ok comment only
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"due":"2026-12-20","start_date":"2026-12-05","estimate":5,"estimate_hours":3,"value":4,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"remaining_hours":2,"priority_label":"P1","score":0.8,"blocked_by_open":[]}
+{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"due":"2026-12-20","start_date":"2026-12-05","estimate":5,"estimate_hours":3,"value":4,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"remaining_hours":2,"priority_label":"P1","score":0.8,"blocked_by_open":[]}
 
 ## ok clear fields
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
+{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
 
 ## ok fix version
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","fix_version_id":1,"fix_version":"1.0","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
+{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","fix_version_id":1,"fix_version":"1.0","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
 
 ## ok clear fix version
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
+{"id":2,"key":"INF-2","type":"task","title":"Основная 2","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[]}
 
 ## ok parent
 -- PATCH /api/tasks/5 200
@@ -124,7 +124,7 @@
 
 ## fresh if_updated_at
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
+{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
 
 ## archived project task
 -- PATCH /api/tasks/6 400
@@ -156,15 +156,15 @@
 
 ## transition ok
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"ready","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
+{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"ready","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
 
 ## transition same status
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"ready","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
+{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"ready","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
 
 ## transition ok reason
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"in_progress","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
+{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"in_progress","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
 
 ## transition refused from in_progress
 -- PATCH /api/tasks/2 400
@@ -180,11 +180,11 @@
 
 ## blockers closed
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"cancelled","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","done_at":"2026-12-01T10:00:00.000Z","status_label":"Won't Do","category":"cancelled","status_color":"#adb5bd","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
+{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"cancelled","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","done_at":"2026-12-01T10:00:00.000Z","status_label":"Won't Do","category":"cancelled","status_color":"#adb5bd","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
 
 ## reopen
 -- PATCH /api/tasks/2 200
-{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"владелец","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
+{"id":2,"key":"INF-2","type":"task","title":"Свежее","description":"Описание @claude-qa","status":"todo","project":"infra","priority":1,"assignee":"owner","refs":"ветка","tags":["fresh","known"],"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P1","blocked_by_open":[],"subtasks_summary":{"total":1,"done":0,"points":0,"done_points":0,"unestimated":1}}
 
 ## sprint enter sets To Do
 -- PATCH /api/tasks/8 200
@@ -611,7 +611,7 @@ not found: issue #9999
 
 
 infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil>
-2 | Свежее | Описание @claude-qa | todo | infra | 1 | владелец | ветка | <nil> | <nil> | <nil> | <nil> | i001 | свежее
+2 | Свежее | Описание @claude-qa | todo | infra | 1 | owner | ветка | <nil> | <nil> | <nil> | <nil> | i001 | свежее
 описание @claude-qa
 ветка
 infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 | <nil> | <nil> | <nil> | <nil> | {} | 0 | 1
@@ -727,7 +727,7 @@ dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <
 13 | 2 | event | claude-dev | Summary: Основная → Основная 2 (оценка агента) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Summary"},"Основная","Основная 2",{"$":"p","a":["оценка агента"]}]
 14 | 2 | event | claude-dev | Description — added (оценка агента) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.text_added | [{"$":"f","v":"Description"},{"$":"p","a":["оценка агента"]}]
 15 | 2 | event | claude-dev | Priority: P2 → P1 (оценка агента) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P1",{"$":"p","a":["оценка агента"]}]
-16 | 2 | event | claude-dev | Assignee: — → владелец (оценка агента) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Assignee"},"—","владелец",{"$":"p","a":["оценка агента"]}]
+16 | 2 | event | claude-dev | Assignee: — → owner (оценка агента) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Assignee"},"—","owner",{"$":"p","a":["оценка агента"]}]
 17 | 2 | event | claude-dev | References — added (оценка агента) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.text_added | [{"$":"f","v":"References"},{"$":"p","a":["оценка агента"]}]
 18 | 2 | event | claude-dev | Due date: — → 2026-12-20 (оценка агента) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Due date"},"—","2026-12-20",{"$":"p","a":["оценка агента"]}]
 19 | 2 | event | claude-dev | Start date: — → 2026-12-05 (оценка агента) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Start date"},"—","2026-12-05",{"$":"p","a":["оценка агента"]}]
@@ -874,35 +874,35 @@ dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <
 160 | 4 | event | claude-dev | Link removed: subtask KAN-7 «MCP 2» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["KAN-7 «MCP 2»"],"k":"ev.lk.subtask"}]
 161 | 24 | event | claude-dev | Link removed: subtask of epic INF-4 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-4 «Эпик»"],"k":"ev.lk.subtask_of"}]
 == notifications (id, who, task_id, entry_id, kind, at, read_at)
-1 | владелец | 2 | 13 | watch | 2026-12-01T10:00:00.000Z | <nil>
-2 | владелец | 2 | 14 | watch | 2026-12-01T10:00:00.000Z | <nil>
-3 | владелец | 2 | 15 | watch | 2026-12-01T10:00:00.000Z | <nil>
-4 | владелец | 2 | 16 | watch | 2026-12-01T10:00:00.000Z | <nil>
-5 | владелец | 2 | 17 | watch | 2026-12-01T10:00:00.000Z | <nil>
-6 | владелец | 2 | 18 | watch | 2026-12-01T10:00:00.000Z | <nil>
-7 | владелец | 2 | 19 | watch | 2026-12-01T10:00:00.000Z | <nil>
-8 | владелец | 2 | 20 | watch | 2026-12-01T10:00:00.000Z | <nil>
-9 | владелец | 2 | 21 | watch | 2026-12-01T10:00:00.000Z | <nil>
-10 | владелец | 2 | 22 | watch | 2026-12-01T10:00:00.000Z | <nil>
-11 | владелец | 2 | 23 | watch | 2026-12-01T10:00:00.000Z | <nil>
-12 | владелец | 2 | 24 | watch | 2026-12-01T10:00:00.000Z | <nil>
-13 | владелец | 2 | 25 | watch | 2026-12-01T10:00:00.000Z | <nil>
-14 | владелец | 2 | 26 | watch | 2026-12-01T10:00:00.000Z | <nil>
-15 | владелец | 2 | 27 | watch | 2026-12-01T10:00:00.000Z | <nil>
-16 | владелец | 2 | 28 | watch | 2026-12-01T10:00:00.000Z | <nil>
-17 | владелец | 2 | 29 | watch | 2026-12-01T10:00:00.000Z | <nil>
-18 | владелец | 2 | 30 | watch | 2026-12-01T10:00:00.000Z | <nil>
-19 | владелец | 2 | 31 | watch | 2026-12-01T10:00:00.000Z | <nil>
-20 | владелец | 2 | 32 | watch | 2026-12-01T10:00:00.000Z | <nil>
-21 | владелец | 2 | 33 | watch | 2026-12-01T10:00:00.000Z | <nil>
-22 | владелец | 2 | 39 | watch | 2026-12-01T10:00:00.000Z | <nil>
-23 | владелец | 2 | 41 | watch | 2026-12-01T10:00:00.000Z | <nil>
-24 | владелец | 2 | 43 | watch | 2026-12-01T10:00:00.000Z | <nil>
-25 | владелец | 2 | 44 | watch | 2026-12-01T10:00:00.000Z | <nil>
-26 | владелец | 2 | 45 | watch | 2026-12-01T10:00:00.000Z | <nil>
-27 | владелец | 2 | 47 | watch | 2026-12-01T10:00:00.000Z | <nil>
-28 | владелец | 2 | 49 | watch | 2026-12-01T10:00:00.000Z | <nil>
-29 | владелец | 2 | 51 | watch | 2026-12-01T10:00:00.000Z | <nil>
+1 | owner | 2 | 13 | watch | 2026-12-01T10:00:00.000Z | <nil>
+2 | owner | 2 | 14 | watch | 2026-12-01T10:00:00.000Z | <nil>
+3 | owner | 2 | 15 | watch | 2026-12-01T10:00:00.000Z | <nil>
+4 | owner | 2 | 16 | watch | 2026-12-01T10:00:00.000Z | <nil>
+5 | owner | 2 | 17 | watch | 2026-12-01T10:00:00.000Z | <nil>
+6 | owner | 2 | 18 | watch | 2026-12-01T10:00:00.000Z | <nil>
+7 | owner | 2 | 19 | watch | 2026-12-01T10:00:00.000Z | <nil>
+8 | owner | 2 | 20 | watch | 2026-12-01T10:00:00.000Z | <nil>
+9 | owner | 2 | 21 | watch | 2026-12-01T10:00:00.000Z | <nil>
+10 | owner | 2 | 22 | watch | 2026-12-01T10:00:00.000Z | <nil>
+11 | owner | 2 | 23 | watch | 2026-12-01T10:00:00.000Z | <nil>
+12 | owner | 2 | 24 | watch | 2026-12-01T10:00:00.000Z | <nil>
+13 | owner | 2 | 25 | watch | 2026-12-01T10:00:00.000Z | <nil>
+14 | owner | 2 | 26 | watch | 2026-12-01T10:00:00.000Z | <nil>
+15 | owner | 2 | 27 | watch | 2026-12-01T10:00:00.000Z | <nil>
+16 | owner | 2 | 28 | watch | 2026-12-01T10:00:00.000Z | <nil>
+17 | owner | 2 | 29 | watch | 2026-12-01T10:00:00.000Z | <nil>
+18 | owner | 2 | 30 | watch | 2026-12-01T10:00:00.000Z | <nil>
+19 | owner | 2 | 31 | watch | 2026-12-01T10:00:00.000Z | <nil>
+20 | owner | 2 | 32 | watch | 2026-12-01T10:00:00.000Z | <nil>
+21 | owner | 2 | 33 | watch | 2026-12-01T10:00:00.000Z | <nil>
+22 | owner | 2 | 39 | watch | 2026-12-01T10:00:00.000Z | <nil>
+23 | owner | 2 | 41 | watch | 2026-12-01T10:00:00.000Z | <nil>
+24 | owner | 2 | 43 | watch | 2026-12-01T10:00:00.000Z | <nil>
+25 | owner | 2 | 44 | watch | 2026-12-01T10:00:00.000Z | <nil>
+26 | owner | 2 | 45 | watch | 2026-12-01T10:00:00.000Z | <nil>
+27 | owner | 2 | 47 | watch | 2026-12-01T10:00:00.000Z | <nil>
+28 | owner | 2 | 49 | watch | 2026-12-01T10:00:00.000Z | <nil>
+29 | owner | 2 | 51 | watch | 2026-12-01T10:00:00.000Z | <nil>
 == sprint_burndown (sprint_id, day, scope, remaining)
 1 | 2026-12-01 | 3 | 0
 3 | 2026-12-01 | 0 | 0

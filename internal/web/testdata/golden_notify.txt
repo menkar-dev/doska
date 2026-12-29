@@ -140,7 +140,7 @@
 
 ## watch owner alias [en]
 -- POST /api/tasks/1/watch 200
-{"watchers":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"2026-12-01T10:00:00.000Z"}]}
+{"watchers":[{"who":"owner","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"2026-12-01T10:00:00.000Z"}]}
 
 ## watch long ok [en]
 -- POST /api/tasks/2/watch 200
@@ -148,11 +148,11 @@
 
 ## watchers [en]
 -- GET /api/tasks/1/watchers 200
-{"items":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":3}
+{"items":[{"who":"owner","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":3}
 
 ## watchers [ru]
 -- GET /api/tasks/1/watchers 200
-{"items":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":3}
+{"items":[{"who":"owner","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-qa","since":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":3}
 
 ## list qa [en]
 -- GET /api/notifications?who=claude-qa 200
@@ -164,11 +164,11 @@
 
 ## unwatch [en]
 -- POST /api/tasks/1/watch 200
-{"watchers":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+{"watchers":[{"who":"owner","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
 
 ## unwatch absent [en]
 -- POST /api/tasks/1/watch 200
-{"watchers":[{"who":"владелец","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
+{"watchers":[{"who":"owner","since":"2026-12-01T10:00:00.000Z"},{"who":"claude-dev","since":"2026-12-01T10:00:00.000Z"}]}
 
 ## mcp mcp inbox [en]
 -- mcp my_notifications err=false
@@ -317,12 +317,12 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 2 |
 6 | 2 | comment | claude-dev | @owner | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 7 | 1 | comment | claude-dev | комментарий для наблюдателей | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 == notifications (id, who, task_id, entry_id, kind, at, read_at)
-1 | владелец | 1 | 3 | mention | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
-2 | владелец | 2 | 6 | mention | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+1 | owner | 1 | 3 | mention | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+2 | owner | 2 | 6 | mention | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
 3 | claude-qa | 1 | 7 | watch | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
-4 | владелец | 1 | 7 | watch | 2026-12-01T10:00:00.000Z | <nil>
+4 | owner | 1 | 7 | watch | 2026-12-01T10:00:00.000Z | <nil>
 == watchers (task_id, who, since)
 1 | claude-dev | 2026-12-01T10:00:00.000Z
-1 | владелец | 2026-12-01T10:00:00.000Z
+1 | owner | 2026-12-01T10:00:00.000Z
 2 | claude-dev | 2026-12-01T10:00:00.000Z
 2 | яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя | 2026-12-01T10:00:00.000Z

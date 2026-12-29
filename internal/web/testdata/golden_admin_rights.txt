@@ -364,7 +364,7 @@
 
 ## owner saves filter [en]
 -- POST /api/filters 201
-{"id":2,"name":"owner","jql":"project = tracker","author":"владелец","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
+{"id":2,"name":"owner","jql":"project = tracker","author":"owner","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z"}
 
 ## editor saves filter [en]
 -- POST /api/filters 201
@@ -519,16 +519,16 @@ tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1
 6 | 2026-12-01T10:00:00.000Z | api | user:bob | User created: bob, role member | au.user_created | ["bob","member"]
 7 | 2026-12-01T10:00:00.000Z | api | project:doska | Access of user #2: "editor" | au.user_access | [2,"editor"]
 8 | 2026-12-01T10:00:00.000Z | api | project:doska | Access of user #3: "viewer" | au.user_access | [3,"viewer"]
-9 | 2026-12-01T10:00:00.000Z | владелец | project:ops | Project created: «Ops», keys OPS-…, workflow «Standard» | au.project_created | ["Ops","OPS","Standard"]
-10 | 2026-12-01T10:00:00.000Z | владелец | version:1 | Version «1.0» created in project doska | au.version_created | ["1.0","doska",""]
-11 | 2026-12-01T10:00:00.000Z | владелец | version:1 | Version «1.0» released 2026-12-01 | au.version_released | ["1.0","2026-12-01",""]
-12 | 2026-12-01T10:00:00.000Z | владелец | version:1 | Version «1.0» is unreleased again | au.version_unreleased | ["1.0"]
+9 | 2026-12-01T10:00:00.000Z | owner | project:ops | Project created: «Ops», keys OPS-…, workflow «Standard» | au.project_created | ["Ops","OPS","Standard"]
+10 | 2026-12-01T10:00:00.000Z | owner | version:1 | Version «1.0» created in project doska | au.version_created | ["1.0","doska",""]
+11 | 2026-12-01T10:00:00.000Z | owner | version:1 | Version «1.0» released 2026-12-01 | au.version_released | ["1.0","2026-12-01",""]
+12 | 2026-12-01T10:00:00.000Z | owner | version:1 | Version «1.0» is unreleased again | au.version_unreleased | ["1.0"]
 13 | 2026-12-01T10:00:00.000Z | claude-a | filter:1 | Filter «Агентский» saved: project = doska | au.filter_saved | ["Агентский","project = doska"]
-14 | 2026-12-01T10:00:00.000Z | владелец | filter:2 | Filter «owner» saved: project = tracker | au.filter_saved | ["owner","project = tracker"]
+14 | 2026-12-01T10:00:00.000Z | owner | filter:2 | Filter «owner» saved: project = tracker | au.filter_saved | ["owner","project = tracker"]
 15 | 2026-12-01T10:00:00.000Z | alice | filter:3 | Filter «Алисин» saved: project = doska | au.filter_saved | ["Алисин","project = doska"]
 16 | 2026-12-01T10:00:00.000Z | claude-a | filter:1 | Filter: query: project = tracker | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["project = tracker"],"k":"au.filter_query"}],"k":"ev.join"}]
-17 | 2026-12-01T10:00:00.000Z | владелец | filter:1 | Filter: name «Агентский» → «Правка owner» | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["Агентский","Правка owner"],"k":"ev.name_change"}],"k":"ev.join"}]
-18 | 2026-12-01T10:00:00.000Z | владелец | filter:1 | Filter «Правка owner» deleted (was: project = tracker) | au.filter_deleted | ["Правка owner","project = tracker"]
+17 | 2026-12-01T10:00:00.000Z | owner | filter:1 | Filter: name «Агентский» → «Правка owner» | au.filter_changed | [{"$":"m","a":[{"$":"m","a":["Агентский","Правка owner"],"k":"ev.name_change"}],"k":"ev.join"}]
+18 | 2026-12-01T10:00:00.000Z | owner | filter:1 | Filter «Правка owner» deleted (was: project = tracker) | au.filter_deleted | ["Правка owner","project = tracker"]
 19 | 2026-12-01T10:00:00.000Z | claude-a | filter:4 | Filter «Агент mcp» saved: project = doska | au.filter_saved | ["Агент mcp","project = doska"]
 20 | 2026-12-01T10:00:00.000Z | claude-a | filter:4 | Filter «Агент mcp» deleted (was: project = doska) | au.filter_deleted | ["Агент mcp","project = doska"]
 21 | 2026-12-01T10:00:00.000Z | claude-a | label:mcp-l | Label created: «mcp-l» | au.label_created | ["mcp-l"]
@@ -543,7 +543,7 @@ tracker | tracker |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | TRC | 2 | <nil>
 == versions (id, project, name, description, start_date, release_date, status, released_at, created_at)
 1 | doska | 1.0 |  | <nil> | 2026-12-01 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
 == saved_filters (id, name, name_key, jql, author, created_at, updated_at)
-2 | owner | owner | project = tracker | владелец | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+2 | owner | owner | project = tracker | owner | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
 3 | Алисин | алисин | project = doska | alice | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
 == workflows (id, name, is_default, created_at, updated_at)
 1 | Standard | true | <wall> | <wall>

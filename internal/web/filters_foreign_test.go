@@ -179,7 +179,7 @@ func TestHiddenFilterNameConflictIsNeutral(t *testing.T) {
 				neutral = string(b)
 			}
 			if code != 409 || string(b) != neutral || strings.Contains(strings.ToLower(string(b)), strings.ToLower(name)) ||
-				strings.Contains(string(b), "#") || strings.Contains(string(b), "владелец") {
+				strings.Contains(string(b), "#") || strings.Contains(string(b), "owner") {
 				t.Errorf("%s %s %q: %d %s", r.method, r.path, name, code, b)
 			}
 		}

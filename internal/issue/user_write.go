@@ -174,7 +174,7 @@ func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int
 			return err
 		}
 		created := false
-		if !taken && NormAssignee(author) != Owner() {
+		if !taken && !ReservedSignature(author) {
 			if id, created, err = users.InsertAgent(ctx, author); err != nil {
 				return err
 			}

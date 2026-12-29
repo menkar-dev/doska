@@ -28,11 +28,11 @@ func TestSprintNameAndSingleEndField(t *testing.T) {
 	}
 	var sp service.SprintDTO
 	json.Unmarshal([]byte(send("POST", "/api/sprints",
-		`{"name":"Альфа","goal":"","start_date":"","end_date":"2099-01-10","capacity":0,"author":"владелец"}`, 201)), &sp)
+		`{"name":"Альфа","goal":"","start_date":"","end_date":"2099-01-10","capacity":0,"author":"owner"}`, 201)), &sp)
 	if sp.Name != "Альфа" {
 		t.Fatalf("создание с именем: %+v", sp)
 	}
-	send("PATCH", fmt.Sprintf("/api/sprints/%d", sp.ID), `{"name":"Альфа-2","start_date":"","end_date":"2099-01-10","capacity":0,"author":"владелец"}`, 200)
+	send("PATCH", fmt.Sprintf("/api/sprints/%d", sp.ID), `{"name":"Альфа-2","start_date":"","end_date":"2099-01-10","capacity":0,"author":"owner"}`, 200)
 	_, page := do(t, "GET", srv.URL+"/sprints?project=infra", "", withCk(ck))
 	art := page[strings.Index(page, fmt.Sprintf(`data-sprint="%d"`, sp.ID)):]
 	art = art[:strings.Index(art, "</article>")]
@@ -40,8 +40,8 @@ func TestSprintNameAndSingleEndField(t *testing.T) {
 		t.Fatalf("запланированный: имя и одно поле «конец»: %d полей", strings.Count(art, `name="end_date"`))
 	}
 
-	send("POST", fmt.Sprintf("/api/sprints/%d/start", sp.ID), `{"goal":"цель","author":"владелец"}`, 200)
-	out := send("PATCH", fmt.Sprintf("/api/sprints/%d", sp.ID), `{"name":"Бета","goal":"новая цель","end_date":"2099-01-20","author":"владелец"}`, 200)
+	send("POST", fmt.Sprintf("/api/sprints/%d/start", sp.ID), `{"goal":"цель","author":"owner"}`, 200)
+	out := send("PATCH", fmt.Sprintf("/api/sprints/%d", sp.ID), `{"name":"Бета","goal":"новая цель","end_date":"2099-01-20","author":"owner"}`, 200)
 	json.Unmarshal([]byte(out), &sp)
 	if sp.Name != "Бета" || sp.Goal != "новая цель" || sp.EndDate != "2099-01-20" || sp.State != "active" {
 		t.Fatalf("правка идущего: %+v", sp)

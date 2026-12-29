@@ -74,7 +74,7 @@ func TestSuggestCommandValues(t *testing.T) {
 	wantTexts(t, "sprint", cs(t, s, "sprint |"), "value", "current", "next", "backlog", "Спринт 1")
 	wantTexts(t, "version", cs(t, s, "version |"), "value", "none", "1.0")
 	wantTexts(t, "priority", cs(t, s, "priority |"), "value", "P0", "P3")
-	wantTexts(t, "for", cs(t, s, "for |"), "value", "me", "claude-a", "владелец")
+	wantTexts(t, "for", cs(t, s, "for |"), "value", "me", "claude-a", "owner")
 	wantTexts(t, "assignee", cs(t, s, "assignee |"), "value", "me", "none")
 	wantTexts(t, "tag", cs(t, s, "tag |"), "value", "ui", "api")
 	wantTexts(t, "type", cs(t, s, "type |"), "value", "bug", "epic")

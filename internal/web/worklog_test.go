@@ -62,7 +62,7 @@ func TestWorklogAndRemaining(t *testing.T) {
 		t.Fatalf("журнал работ: %+v", ws)
 	}
 	// запись уменьшила остаток только на 1 ч — удаление возвращает 1 ч, а не 4
-	store.Must(t, s.DeleteWorklog(ctx, ws[0].ID, "владелец", true))
+	store.Must(t, s.DeleteWorklog(ctx, ws[0].ID, "owner", true))
 	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 || !store.LogHas(t, s, id, "Work log entry deleted: 4 h for 2026-12-03 (claude-test); remaining 1 h") {
 		t.Fatalf("удаление записи: %+v", tk)
 	}
@@ -102,13 +102,13 @@ func TestWorklogAndRemaining(t *testing.T) {
 
 func TestWorklogOverRESTAndMCP(t *testing.T) {
 	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "estimate_hours": 4, "author": "владелец"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "estimate_hours": 4, "author": "owner"}, 201)
 	var w service.WorklogDTO
-	json.Unmarshal(call(t, srv, "POST", "/api/tasks/INF-1/worklog", map[string]any{"time": "1h", "comment": "старт", "author": "владелец"}, 201), &w)
-	if w.Minutes != 60 || w.Hours != 1 || w.Author != "владелец" {
+	json.Unmarshal(call(t, srv, "POST", "/api/tasks/INF-1/worklog", map[string]any{"time": "1h", "comment": "старт", "author": "owner"}, 201), &w)
+	if w.Minutes != 60 || w.Hours != 1 || w.Author != "owner" {
 		t.Fatalf("REST списание: %+v", w)
 	}
-	call(t, srv, "POST", "/api/tasks/INF-1/worklog", map[string]any{"time": "сколько-то", "author": "владелец"}, 400)
+	call(t, srv, "POST", "/api/tasks/INF-1/worklog", map[string]any{"time": "сколько-то", "author": "owner"}, 400)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "log_work", "arguments": map[string]any{
 		"id": "INF-1", "time": "30m", "comment": "тесты", "author": "claude-test"}}))
@@ -116,7 +116,7 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("log_work: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "log_work", "arguments": map[string]any{
-		"id": 1, "hours": 1, "author": "владелец"}}))
+		"id": 1, "hours": 1, "author": "owner"}}))
 	if !isErr {
 		t.Fatalf("log_work от имени owner: %s", txt)
 	}
@@ -131,8 +131,8 @@ func TestWorklogOverRESTAndMCP(t *testing.T) {
 	if len(got.Worklog) != 2 {
 		t.Fatalf("GET worklog: %+v", got)
 	}
-	call(t, srv, "DELETE", "/api/worklog/"+store.Itoa(got.Worklog[0].ID)+"?author=владелец", nil, 200)
-	call(t, srv, "DELETE", "/api/worklog/99999?author=владелец", nil, 404)
+	call(t, srv, "DELETE", "/api/worklog/"+store.Itoa(got.Worklog[0].ID)+"?author=owner", nil, 200)
+	call(t, srv, "DELETE", "/api/worklog/99999?author=owner", nil, 404)
 
 	page := string(call(t, srv, "GET", "/browse/INF-1", nil, 200))
 	for _, want := range []string{"Spent time", `data-form="worklog"`, "<b>1h</b>", "старт", `name="remaining_hours"`} {

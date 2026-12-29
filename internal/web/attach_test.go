@@ -75,24 +75,24 @@ func TestAttachmentsOverREST(t *testing.T) {
 	s, srv := filesStore(t, 1024)
 	id := store.Mk(t, s, "с файлами", func(n *store.NewTask) { n.Project = "infra" })
 	var png service.AttachmentDTO
-	json.Unmarshal(upload(t, srv, "INF-1", "screen.png", pngBytes, "владелец", 201), &png)
+	json.Unmarshal(upload(t, srv, "INF-1", "screen.png", pngBytes, "owner", 201), &png)
 	if png.Mime != "image/png" || !png.Image || png.Size != int64(len(pngBytes)) || png.Author != store.Owner() {
 		t.Fatalf("png: %+v", png)
 	}
 	var html service.AttachmentDTO
-	json.Unmarshal(upload(t, srv, id, "../../etc/x.html", []byte("<html><script>alert(1)</script></html>"), "владелец", 201), &html)
+	json.Unmarshal(upload(t, srv, id, "../../etc/x.html", []byte("<html><script>alert(1)</script></html>"), "owner", 201), &html)
 	if html.Name != "x.html" || html.Image {
 		t.Fatalf("html: %+v", html)
 	}
-	upload(t, srv, id, "again.png", pngBytes, "владелец", 201)
+	upload(t, srv, id, "again.png", pngBytes, "owner", 201)
 	if n := filesIn(t, s.Files.Dir); n != 2 {
 		t.Fatalf("файлов в каталоге: %d, ждали 2 (дубль хранится один раз)", n)
 	}
-	upload(t, srv, id, "", []byte("x"), "владелец", 400)
-	upload(t, srv, id, "big.bin", bytes.Repeat([]byte("a"), 1025), "владелец", 400)
-	upload(t, srv, id, "empty.txt", nil, "владелец", 400)
-	upload(t, srv, id, `bad"name.txt`, []byte("x"), "владелец", 400)
-	upload(t, srv, 999, "x.txt", []byte("x"), "владелец", 404)
+	upload(t, srv, id, "", []byte("x"), "owner", 400)
+	upload(t, srv, id, "big.bin", bytes.Repeat([]byte("a"), 1025), "owner", 400)
+	upload(t, srv, id, "empty.txt", nil, "owner", 400)
+	upload(t, srv, id, `bad"name.txt`, []byte("x"), "owner", 400)
+	upload(t, srv, 999, "x.txt", []byte("x"), "owner", 404)
 	if n := filesIn(t, s.Files.Dir); n != 2 {
 		t.Fatalf("после отказов в каталоге %d файлов", n)
 	}
@@ -123,7 +123,7 @@ func TestAttachmentsOverREST(t *testing.T) {
 	call(t, srv, "GET", "/api/attachments/abc", nil, 400)
 	call(t, srv, "GET", "/api/attachments/999", nil, 404)
 
-	upload(t, srv, id, "<img src=x onerror=alert(1)>.txt", []byte("hi"), "владелец", 201)
+	upload(t, srv, id, "<img src=x onerror=alert(1)>.txt", []byte("hi"), "owner", 201)
 	page := string(call(t, srv, "GET", "/browse/INF-1", nil, 200))
 	if !strings.Contains(page, `class="thumb" src="`+png.URL+`"`) || !strings.Contains(page, "&lt;img src=x onerror=alert(1)&gt;.txt") || strings.Contains(page, "<img src=x") {
 		t.Fatal("страница задачи: превью или экранирование")
@@ -132,14 +132,14 @@ func TestAttachmentsOverREST(t *testing.T) {
 		t.Fatal("нет события о вложении")
 	}
 
-	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=владелец", html.ID), nil, 200)
+	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=owner", html.ID), nil, 200)
 	if !store.LogHas(t, s, id, "Attachment removed: «x.html»") {
 		t.Fatal("нет события об удалении")
 	}
 
 	store.Must(t, store.ErrOnly(s.ArchiveProject(context.Background(), "infra", true, "test")))
-	upload(t, srv, id, "late.txt", []byte("x"), "владелец", 400)
-	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=владелец", png.ID), nil, 400)
+	upload(t, srv, id, "late.txt", []byte("x"), "owner", 400)
+	call(t, srv, "DELETE", fmt.Sprintf("/api/attachments/%d?author=owner", png.ID), nil, 400)
 }
 
 func TestAttachmentAuthorRulesAndGC(t *testing.T) {
@@ -198,7 +198,7 @@ func TestAttachmentsByBearerOverHTTP(t *testing.T) {
 		t.Fatalf("удаление вложения owner по токену: %d", resp.StatusCode)
 	}
 	ck := login(t, srv)
-	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=владелец", srv.URL, id), "x", withCk(ck), fname,
+	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=owner", srv.URL, id), "x", withCk(ck), fname,
 		header("Origin", "http://evil.example"), header("Sec-Fetch-Site", "cross-site")); resp.StatusCode != 403 {
 		t.Fatalf("загрузка с чужого сайта: %d", resp.StatusCode)
 	}

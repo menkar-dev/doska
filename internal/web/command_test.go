@@ -210,7 +210,7 @@ func TestCommandSprintBeforeState(t *testing.T) {
 func TestCommandOverRESTAndMCP(t *testing.T) {
 	srv, s, id := bulkServer(t)
 	ctx := context.Background()
-	out := call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1", "INF-2"}, "command": "priority P3 tag api", "dry_run": true, "author": "владелец"}, 200)
+	out := call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1", "INF-2"}, "command": "priority P3 tag api", "dry_run": true, "author": "owner"}, 200)
 	var ok struct {
 		Count  int
 		DryRun bool              `json:"dry_run"`
@@ -223,11 +223,11 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 	if tk, _ := s.Get(ctx, id["bug"]); tk.Priority != 0 {
 		t.Fatal("REST прогон записал")
 	}
-	call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1"}, "command": "priority P3", "author": "владелец"}, 200)
+	call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1"}, "command": "priority P3", "author": "owner"}, 200)
 	if tk, _ := s.Get(ctx, id["bug"]); tk.Priority != 3 {
 		t.Fatalf("REST не записал: %+v", tk)
 	}
-	out = call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1"}, "command": "state nowhere", "author": "владелец"}, 400)
+	out = call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1"}, "command": "state nowhere", "author": "owner"}, 400)
 	var pe struct {
 		Error    string
 		Offset   *int
@@ -238,14 +238,14 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 	if pe.Offset == nil || *pe.Offset != 6 || pe.Length != 7 || len(pe.Expected) == 0 || !strings.Contains(pe.Error, "position 7") {
 		t.Fatalf("REST ошибка разбора: %s", out)
 	}
-	out = call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1", "WEB-1"}, "command": "version 1.0", "author": "владелец"}, 400)
+	out = call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"INF-1", "WEB-1"}, "command": "version 1.0", "author": "owner"}, 400)
 	var fe struct{ Failures []store.BulkFailure }
 	json.Unmarshal(out, &fe)
 	if len(fe.Failures) != 1 {
 		t.Fatalf("REST отказ: %s", out)
 	}
-	call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"NOPE-1"}, "command": "priority P1", "author": "владелец"}, 404)
-	call(t, srv, "POST", "/api/command", map[string]any{"ids": make([]int, store.BulkMax+1), "command": "priority P1", "author": "владелец"}, 400)
+	call(t, srv, "POST", "/api/command", map[string]any{"ids": []any{"NOPE-1"}, "command": "priority P1", "author": "owner"}, 404)
+	call(t, srv, "POST", "/api/command", map[string]any{"ids": make([]int, store.BulkMax+1), "command": "priority P1", "author": "owner"}, 400)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "apply_command", "arguments": map[string]any{
 		"ids": []any{"INF-2"}, "command": "for me priority P0", "dry_run": true, "author": "claude-test"}}))
@@ -269,7 +269,7 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 		t.Fatalf("apply_command ошибка разбора: %s", txt)
 	}
 	_, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "apply_command", "arguments": map[string]any{
-		"ids": []any{"INF-2"}, "command": "priority P1", "author": "владелец"}}))
+		"ids": []any{"INF-2"}, "command": "priority P1", "author": "owner"}}))
 	if !isErr {
 		t.Fatal("apply_command от имени owner должен отклоняться")
 	}

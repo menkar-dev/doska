@@ -43,12 +43,12 @@ func TestReservedNamesAndDefaultSprintName(t *testing.T) {
 func TestSprintsOverRESTAndMCP(t *testing.T) {
 	srv := newTestServer(t)
 	var sp store.Sprint
-	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"goal": "цель", "capacity": 5, "author": "владелец"}, 201), &sp)
+	json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"goal": "цель", "capacity": 5, "author": "owner"}, 201), &sp)
 	if sp.Name != "Sprint 1" || sp.State != "planned" || *sp.Capacity != 5 {
 		t.Fatalf("создание: %+v", sp)
 	}
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "estimate": 3, "sprint": sp.ID, "author": "владелец"}, 201)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "b", "project": "infra", "estimate": 2, "author": "владелец"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "estimate": 3, "sprint": sp.ID, "author": "owner"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "b", "project": "infra", "estimate": 2, "author": "owner"}, 201)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "start_sprint", "arguments": map[string]any{
 		"sprint": "Sprint 1", "end_date": "2099-01-01", "author": "claude-test"}}))
@@ -84,7 +84,7 @@ func TestSprintsOverRESTAndMCP(t *testing.T) {
 		t.Fatal("доска спринта: нет шапки, колонки бэклога или задачи")
 	}
 
-	body := call(t, srv, "POST", "/api/sprints/"+store.Itoa(sp.ID)+"/complete", map[string]any{"author": "владелец"}, 409)
+	body := call(t, srv, "POST", "/api/sprints/"+store.Itoa(sp.ID)+"/complete", map[string]any{"author": "owner"}, 409)
 	if !strings.Contains(string(body), `"count":2`) {
 		t.Fatalf("завершение без выбора: %s", body)
 	}
