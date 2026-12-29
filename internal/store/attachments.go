@@ -139,7 +139,7 @@ func (f *Files) keptNote(ctx context.Context, q Querier) string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("; another %s in %d files of deleted attachments await snapshot rotation", HumanSize(total), n)
+	return fmt.Sprintf("; another %s in %d files of deleted attachments await the end of their term", HumanSize(total), n)
 }
 
 const AttachPerTask = issue.AttachPerTask

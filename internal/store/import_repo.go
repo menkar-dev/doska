@@ -198,6 +198,7 @@ func (t importTx) RecordImports(ctx context.Context, recs []issue.ImportRecord) 
 		for _, r := range part {
 			args = append(args, r.Task, r.Project, r.Source, r.Key, r.ID, at, r.Hashes)
 		}
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_imports(task_id, project, source, orig_key, orig_id, imported_at, hashes)
 			VALUES `+valuesRows(len(part), 7), args...); err != nil {
 			return err

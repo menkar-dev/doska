@@ -21,7 +21,7 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 | `TASKBOARD_HEALTH_SECRET` | empty | secret for `/healthz`, only for external monitoring |
 | `POSTGRES_PASSWORD` | required | password of `taskboard_owner`, the owner of the database schema |
 | `TASKBOARD_APP_PASSWORD` | required | password of `taskboard_app`, the role the board works under. Both go into URLs: use letters and digits (`openssl rand -hex 24`) |
-| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | built from the passwords | set them only for a Postgres outside this `compose.yaml`: the board's role and the schema owner |
+| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | built from the passwords | the URL of the board's role and of the schema owner; set them only to add connection parameters. The database is always the `postgres` service of this `compose.yaml` |
 | `PG_BACKUP_KEEP` | `14` | how many daily dumps to keep |
 
 Apply changes with `docker compose up -d`.
@@ -389,6 +389,10 @@ Older versions kept the board in the file `taskboard.db`. This version runs on P
 beside such a file while the database is empty; it changes and deletes nothing. Move the board with the last version that
 has the transfer, the git tag `sqlite-last`:
 
+If you have already started this version once, the database it created is in the way of the transfer. It is empty; remove
+it before the first step: `docker compose down && docker volume rm doska_pgdata`. Never do that to a board you have
+worked on.
+
 1. `git checkout sqlite-last`
 2. Follow "Postgres" in `docs/setup.md` of that version (`scripts/pg-import.sh check`, `dry`, `apply`) and check that the
    board is all there.
@@ -445,11 +449,14 @@ at all.
 ## Update
 
 ```bash
+docker compose stop doska
+docker compose run --rm --no-deps pgbackup once preupdate
 git pull && docker compose up -d --build
 ```
 
-`docker compose up` applies the database migrations before the board starts. `scripts/deploy.sh` also stops the board
-and makes a dump first. To undo an update, restore that dump (see Backups) and start the previous image: an older
+`docker compose up` applies the database migrations before the board starts, so stop it and make the dump first: a
+migration is undone only by restoring a dump. With the published image the last line is
+`docker compose pull && docker compose up -d`. `scripts/deploy.sh` does all of it in one go. To undo an update, restore that dump (see Backups) and start the previous image: an older
 image does not start on a newer schema. After `scripts/deploy.sh` that is
 `docker tag doska:previous doska:local && docker compose up -d`. With the published image set `DOSKA_TAG` to the previous
 version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` and `doska_pgbackups`.

@@ -806,7 +806,7 @@
   "iss.hist_was": "was:",
   "iss.hist_erased": "text erased by the owner %s",
   "iss.erase": "Erase for good",
-  "iss.erase_hint": "Previous texts are erased from the database for good; the log keeps a note that history was erased. Backups keep them until rotation (BACKUP_KEEP days)",
+  "iss.erase_hint": "Previous texts are erased from the database for good; the log keeps a note that history was erased. Backups keep them until rotation (PG_BACKUP_KEEP days)",
   "iss.changes.one": "%d change",
   "iss.changes.other": "%d changes",
   "iss.added": "added",
