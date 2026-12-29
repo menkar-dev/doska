@@ -153,8 +153,16 @@ func (s *Store) RedactLog(ctx context.Context, entries []Entry) ([]Entry, error)
 	if err != nil {
 		return nil, err
 	}
+	blockers, err := h.blockerEntries(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
 	out := entries[:0:0]
 	for _, e := range entries {
+		if b, ok := blockers[e.ID]; ok && e.Kind == "event" {
+			out = append(out, b)
+			continue
+		}
 		if e.Kind == "event" {
 			hidden, err := h.hides(ctx, e.Text)
 			if err != nil {
