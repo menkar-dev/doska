@@ -505,7 +505,7 @@ func TestGitRenamedBranch(t *testing.T) {
 func TestGitRequestBudget(t *testing.T) {
 	for _, c := range []struct {
 		pulls, first, idle, active int
-	}{{5, 800, 300, 80}, {100, 1600, 700, 200}} {
+	}{{5, 700, 280, 80}, {100, 800, 280, 80}} {
 		t.Run(fmt.Sprintf("%d pull requests", c.pulls), func(t *testing.T) { gitBudget(t, c.pulls, c.first, c.idle, c.active) })
 	}
 }
