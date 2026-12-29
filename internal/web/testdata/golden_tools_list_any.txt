@@ -1466,7 +1466,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "Backlog header totals as in GET /api/summary: SP by status and by project, remaining SP, open and unestimated issues. Without the backup status; get_status is a different screen (/api/status).",
+   "description": "Backlog header totals as in GET /api/summary: SP by status and by project, remaining SP, open and unestimated issues. get_status is a different screen (/api/status).",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {

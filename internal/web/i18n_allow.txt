@@ -1,5 +1,4 @@
 # Исключения охранного теста (i18n_guard_test.go). Формат: область | файл | литерал или * (весь файл) | причина.
-go | store/schema.go | * | миграции: записи прошлого и SQL, не интерфейс
 go | app/seed.go | * | сид и разовые миграции данных: данные, не интерфейс
 go | store/member_refs_migration.go | * | разовая миграция данных: запись журнала об отброшенных участниках
 go | store/assignee_migration.go | * | one-off data migration: audit entry about names left without a link
@@ -17,9 +16,6 @@ go | jql/jql_suggest.go | * | то же: подсказки автодополн
 go | store/activity.go | * | разбор старых записей журнала, написанных по-русски до ключей событий
 go | issue/blocker.go | * | recognition of journal entries written in Russian before event keys
 go | app/main.go | * | ключи командной строки и вывод оператора в консоль: язык оператора — русский
-go | app/import.go | * | перенос SQLite → Postgres: вывод оператора в консоль, язык оператора — русский
-go | store/transfer.go | * | то же: отчёт и отказы разового переноса печатаются оператору, в интерфейс и API не попадают
-go | store/transfer_values.go | * | то же: отказы по значениям источника
 go | handler.go | шаблоны: %w | ошибка запуска в журнал оператора, язык оператора — русский
 go | provider.go | провайдер входа %q: имя пустое, встроенное или повторяется | ошибка запуска в журнал оператора, язык оператора — русский
 go | provider.go | провайдер входа %q: открытый адрес %q вне /login/%s/ | ошибка запуска в журнал оператора, язык оператора — русский
@@ -34,8 +30,6 @@ tpl | layout.html | · Doska | имя сервиса в заголовке вк�
 tpl | layout.html | Doska | имя сервиса в шапке
 js | issue.js | Markdown · | название формата разметки
 go | store/attachments.go | corrupted hash of attachment #%d | внутренняя ошибка целостности, пользователю уходит как 500
-go | store/backup.go | not a snapshot | сообщения оператору о копиях, не интерфейс
-go | store/backup.go | , файлов вложений %d | сообщения оператору о копиях, не интерфейс
 go | jql/command.go | The running sprint | английский текст подсказки служит ключом hint.* (hintKeys); перевод — в ответе
 go | jql/command.go | The next sprint, created or not | английский текст подсказки служит ключом hint.* (hintKeys); перевод — в ответе
 go | jql/command.go | Take out of the sprint | английский текст подсказки служит ключом hint.* (hintKeys); перевод — в ответе
@@ -53,7 +47,8 @@ go | issue/links.go | is a subtask of | подписи типов связей �
 go | issue/links.go | is duplicated by | подписи типов связей в /api/meta и MCP — для агентов
 go | store/pgstore.go | the database schema is older than this binary | сообщение оператору при старте
 go | store/pgstore.go | the database does not respond: %w | сообщение оператору при старте
-go | store/pgstore.go | ПРЕДУПРЕЖДЕНИЕ: ulower() не понижает кириллицу — поиск по заголовку и описанию разойдётся с SQLite; | сообщение оператору при старте
+go | store/write.go | the database schema is newer than this binary | сообщение оператору при старте
+go | store/pgstore.go | ПРЕДУПРЕЖДЕНИЕ: ulower() не понижает кириллицу — поиск по заголовку и описанию не найдёт русский текст в другом регистре; | сообщение оператору при старте
 go | store/pgstore.go | нужна база в UTF-8 с локалью, знающей регистр (docs/setup.ru.md) | сообщение оператору при старте
 go | store/pgstore.go | ПРЕДУПРЕЖДЕНИЕ: pg_trgm не строит триграммы из кириллицы (LC_CTYPE базы C/POSIX?) — GIN-индекс поиска | сообщение оператору при старте
 go | store/pgstore.go | для русского текста бесполезен, поиск идёт последовательным чтением; нужна UTF-8 ctype (docs/setup.ru.md) | сообщение оператору при старте
