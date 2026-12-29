@@ -164,8 +164,8 @@ Only the board's clock counts. The runner receives durations (`lease_seconds`, `
   so runners have time to return.
 - **The board was restored from a backup.** Unfinished runs are stopped, runner tokens are revoked and the choice of who
   can launch is cleared: a backup may remember what was cancelled later. The runner gets `401`, ends its agents and
-  needs a new token. The board recognizes its own snapshots and a restored Postgres dump; mark any other copy with
-  `doska -restored` before the start ([setup.md](setup.md)). Moving to Postgres and back counts as a restore.
+  needs a new token. The board recognizes a restored dump; mark any other copy with
+  `doska -restored` before the start ([setup.md](setup.md)).
 - **Upgraded from a version without launching** that still holds launch data: the same reset happens once.
 - **The runner restarted.** It reads the saved claims: for a living agent it sends heartbeats, for a dead one it
   finishes the run as `failed`. Without the file the run becomes `lost` in 90 seconds.

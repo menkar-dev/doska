@@ -258,7 +258,7 @@ The program never merges, pushes or deploys.
 Run `doska-runner login`, type the new address and press Enter at the token to keep it. A running program notices within
 seconds, and the bridge goes to the new address too. Agents and sessions keep their settings.
 
-A board started from a backup or moved to Postgres revokes the tokens of runners. The program ends its agents and says that
+A board started from a backup revokes the tokens of runners. The program ends its agents and says that
 the token is refused: create a new one on the board and give it to `doska-runner login`.
 
 ## Security

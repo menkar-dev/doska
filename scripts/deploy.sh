@@ -52,7 +52,7 @@ hint() {
 ВЫКАТ УПАЛ ПОСЛЕ НАЧАЛА МИГРАЦИЙ, прежняя доска остановлена. Прежний образ (doska:previous) на схеме новее не стартует
 (ErrNewerSchema); миграции коммитятся по одной, так что схема могла уйти вперёд частично.
 Откат: восстановить базу из ${PREDEPLOY_DUMP:-последней predeploy-*.dump в томе pgbackups} (docs/setup.ru.md,
-«Postgres»), затем docker tag doska:previous doska:local && docker compose up -d.
+«Резервные копии»), затем docker tag doska:previous doska:local && docker compose up -d.
 Либо починить причину и повторить scripts/deploy.sh (миграции идемпотентны).
 HINT
 	fi

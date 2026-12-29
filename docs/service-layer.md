@@ -55,7 +55,7 @@ and codes are pinned by the golden files in `internal/web/testdata`.
 
 - `internal/service/guard_test.go`: adapters do not write to the store or call scenarios past the service.
 - `internal/archtest`: no queries outside `store`; inside it, only in repositories, test kits (`*_kit.go`) and a short
-  list of infrastructure files (schema, migrations, seeding, backup, the Postgres driver).
+  list of infrastructure files (migrations, seeding, the Postgres driver).
 - `internal/store/*_guard_test.go`: no decisions in the store. What has not been moved yet is listed with a reason, and
   a stale entry fails the test.
 - `internal/sqlguard`: dynamic SQL only as registered.

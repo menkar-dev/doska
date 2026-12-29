@@ -19,8 +19,10 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
 | `TASKBOARD_HEALTH_SECRET` | empty | secret for `/healthz`, only for external monitoring |
-| `DATABASE_URL` | empty | empty: SQLite; set: Postgres |
-| `PG_BACKUP_KEEP` | `14` | Postgres only: how many daily dumps to keep |
+| `POSTGRES_PASSWORD` | required | password of `taskboard_owner`, the owner of the database schema |
+| `TASKBOARD_APP_PASSWORD` | required | password of `taskboard_app`, the role the board works under. Both go into URLs: use letters and digits (`openssl rand -hex 24`) |
+| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | built from the passwords | set them only for a Postgres outside this `compose.yaml`: the board's role and the schema owner |
+| `PG_BACKUP_KEEP` | `14` | how many daily dumps to keep |
 
 Apply changes with `docker compose up -d`.
 
@@ -31,7 +33,7 @@ the `environment` of the `doska` service.
 |---|---|---|
 | `DOSKA_ADMIN_PASSWORD` | empty | sets the password of the `owner` account at start, if it has none |
 | `DOSKA_DEMO` | `on` | `off`: a new board gets no demo project |
-| `BACKUP_KEEP` | `14` | how many daily SQLite snapshots to keep |
+| `BACKUP_KEEP` | `14` | files of deleted attachments are removed after this many days plus one; keep it no smaller than `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB` | `10` | size limit of one attachment, 1–1024 |
 | `ATTACH_TOTAL_MB` | `2048` | size limit of all attachments, `0`: no limit |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy (without `HTTPS_ONLY`) |
@@ -41,7 +43,7 @@ the `environment` of the `doska` service.
 - **Browser**: sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; after the first start you may delete that line.
   Change the password on the page of your account. The first password, and a forgotten one, is set only on the computer
   where the board runs: `echo 'your password' | docker exec -i doska /doska -set-password owner` (without Docker:
-  `./doska -set-password owner` with the board's `DB_PATH` or `DATABASE_URL`). While the owner has no password, nobody signs
+  `./doska -set-password owner` with the board's `DB_PATH` and `DATABASE_URL`). While the owner has no password, nobody signs
   in. In `cmd.exe` leave the quotes out: there they become a part of the password.
 - **Agents**: an agent works with a short-lived token it gets for the issuing secret ([agent tokens](#agent-tokens)),
   or with a long-lived personal one from Settings → Users → Agents → Tokens (`docker exec doska /doska -token-for NAME`,
@@ -273,50 +275,6 @@ another machine, put it behind TLS (above). States, limits and the runner's prot
 
 ## Backups
 
-SQLite is copied once a day to `/data/backups` in the `taskboard-data` volume. Take one now with
-`docker exec doska /doska -snapshot`. The copies are on the same disk as the board, so move them elsewhere regularly:
-
-```bash
-docker cp doska:/data/backups ./doska-backups
-```
-
-To restore, stop the board, put the snapshot in place and delete the old journal files:
-
-```bash
-docker compose stop
-docker run --rm -v taskboard-data:/data alpine sh -c '
-  cp /data/taskboard.db /data/taskboard.db.before-restore &&
-  cp /data/backups/taskboard-YYYYMMDD-HHMMSS.db /data/taskboard.db &&
-  rm -f /data/taskboard.db-wal /data/taskboard.db-shm &&
-  { cp -n /data/backups/taskboard-YYYYMMDD-HHMMSS.files/* /data/attachments/ 2>/dev/null || true; } &&
-  chown -R 65532:65532 /data/taskboard.db /data/attachments'
-docker compose start
-```
-
-After a restore the board stops unfinished agent launches and revokes the runner tokens: connect the runners again and
-choose again who can launch. The board recognizes its own snapshots. If you put back a copy made in another way (a volume
-snapshot, a copied file), run `docker compose run --rm --no-deps doska -restored` before the start.
-
-**If you forget it, the board cannot tell**: launches that were waiting in the copy start agents again, and runner tokens
-you revoked after the copy was made work again. Stop the board, run the command and start it; what the runners have
-already started has to be stopped on their computers.
-
-A restore also brings browser sessions, personal tokens, passwords and disabled users back to the state of the copy:
-revoke, change and disable again what you did after it was made.
-
-## Postgres
-
-SQLite is enough for one team. To move an existing board to Postgres (Docker Compose 2.20 or newer):
-
-1. `scripts/pg-import.sh check` rehearses the move on a copy.
-2. Set `POSTGRES_PASSWORD`, `TASKBOARD_APP_PASSWORD` and `MIGRATE_DATABASE_URL` in `.env`, but not `DATABASE_URL` yet.
-   Run `scripts/pg-import.sh dry`.
-3. `docker compose stop doska`, then `scripts/pg-import.sh apply`.
-4. Set `DATABASE_URL` and `COMPOSE_PROFILES=pg`, then `docker compose up -d`.
-
-To go back, remove both keys, run `docker compose run --rm --no-deps doska -back-to-sqlite` and
-`docker compose up -d doska`. Anything written to Postgres in the meantime is not copied back.
-
 The `pgbackup` service makes a daily dump and copies the attachment files next to it, into `attachments/` of the
 `pgbackups` volume; only new files are copied, and a file stays while any kept dump lists it, whatever `BACKUP_KEEP`
 says. A dump whose files could not be copied is not kept. The container turns `unhealthy` (`docker compose ps`) when
@@ -324,7 +282,7 @@ there has been no good daily dump for 26 hours. `scripts/pg-restore-check.sh` pr
 restored. The copies are on the same disk as the board, so move them elsewhere regularly:
 
 ```bash
-docker compose --profile pg cp pgbackup:/backups ./doska-pg-backups
+docker compose cp pgbackup:/backups ./doska-pg-backups
 ```
 
 Keep `.env` with them: it is not in the copies, and without the same `TASKBOARD_SECRET_KEY` the GitHub tokens in a
@@ -332,18 +290,16 @@ restored database cannot be read. On a new computer put `.env` back, prepare the
 restore as below, the attachment files included:
 
 ```bash
-docker compose --profile pg up -d --wait postgres pgbackup
+docker compose up -d --wait postgres pgbackup
 # an empty schema brings the role of the board, a dump cannot be loaded without it
-MIGRATE_DATABASE_URL="$(sed -n 's/^MIGRATE_DATABASE_URL=//p' .env | tr -d "\"'\r")" \
-  docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
+docker compose run --rm --no-deps migrate
 scripts/pg-app-role.sh
-docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/
+docker compose cp ./doska-pg-backups/. pgbackup:/backups/
 ```
 
 To restore a dump, load it into a new database, check it, and only then swap the names:
 
 ```bash
-export COMPOSE_PROFILES=pg
 docker compose run --rm --no-deps pgbackup once prerestore   # what there is now
 docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
   -c 'CREATE DATABASE taskboard_restore' -c 'REVOKE TEMPORARY ON DATABASE taskboard_restore FROM PUBLIC'
@@ -360,10 +316,7 @@ one is right:
 docker compose stop doska pgbackup
 docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
   -c 'ALTER DATABASE taskboard RENAME TO taskboard_old' -c 'ALTER DATABASE taskboard_restore RENAME TO taskboard'
-# a dump older than the image needs the migrations; otherwise this does nothing
-MIGRATE_DATABASE_URL="$(sed -n 's/^MIGRATE_DATABASE_URL=//p' .env | tr -d "\"'\r")" \
-  docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
-docker compose up -d
+docker compose up -d   # applies the migrations to a dump older than the image
 ```
 
 The old database stays as `taskboard_old`. Drop it when you no longer need it (before the next restore at the latest):
@@ -377,11 +330,31 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
   mkdir -p /data/attachments && cp -r /backups/attachments/. /data/attachments/ && chown 65532:65532 /data && chown -R 65532:65532 /data/attachments'
 ```
 
-Here too the runner tokens have to be issued again; the board notices a restored dump by itself. The same happens after
-the move from SQLite to Postgres and back.
+After a restore the board stops unfinished agent launches and revokes the runner tokens: connect the runners again and
+choose again who can launch. The board notices a restored dump by itself. If you put back a copy made in another way (a
+volume snapshot, copied files), run `docker compose run --rm --no-deps doska -restored` before the start.
+
+**If you forget it, the board cannot tell**: launches that were waiting in the copy start agents again, and runner tokens
+you revoked after the copy was made work again. Stop the board, run the command and start it; what the runners have
+already started has to be stopped on their computers.
+
+A restore also brings browser sessions, personal tokens, passwords and disabled users back to the state of the copy:
+revoke, change and disable again what you did after it was made.
 
 To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but first run
 `docker tag doska:previous doska:local`.
+
+## Coming from SQLite
+
+Older versions kept the board in the file `taskboard.db`. This version runs on Postgres only and refuses to start
+beside such a file while the database is empty; it changes and deletes nothing. Move the board with the last version that
+has the transfer, the git tag `sqlite-last`:
+
+1. `git checkout sqlite-last`
+2. Follow "Postgres" in `docs/setup.md` of that version (`scripts/pg-import.sh check`, `dry`, `apply`) and check that the
+   board is all there.
+3. `git checkout main && docker compose up -d --build`. `taskboard.db` stays in the `taskboard-data` volume; keep it
+   until you are sure.
 
 ## Import from CSV
 
@@ -436,26 +409,11 @@ at all.
 git pull && docker compose up -d --build
 ```
 
-Database migrations run on start, and the board takes a snapshot before them. On Postgres use `scripts/deploy.sh`: it
-stops the board, makes a dump, migrates and only then replaces the container.
-
-If an upgrade fails on SQLite, the previous image alone will not start once some migrations went through. Put back the
-earliest `premigration-schema-vN-…db` that the failed upgrade made (the time is in the name), then start the previous
-image:
-
-```bash
-docker compose stop
-docker run --rm -v taskboard-data:/data alpine ls /data/backups
-docker run --rm -v taskboard-data:/data alpine sh -c '
-  cp /data/taskboard.db /data/taskboard.db.failed &&
-  cp /data/backups/premigration-schema-vN-YYYYMMDD-HHMMSS.sss.db /data/taskboard.db &&
-  rm -f /data/taskboard.db-wal /data/taskboard.db-shm &&
-  chown 65532:65532 /data/taskboard.db'
-git checkout <previous commit> && docker compose up -d --build
-```
-
-After `scripts/deploy.sh` the last line is `docker tag doska:previous doska:local && docker compose up -d`. With the
-published image set `DOSKA_TAG` to the previous version; the volume of `deploy/compose.yaml` is `doska-data`.
+`docker compose up` applies the database migrations before the board starts. `scripts/deploy.sh` also stops the board
+and makes a dump first. To undo an update, restore that dump (see Backups) and start the previous image: an older
+image does not start on a newer schema. After `scripts/deploy.sh` that is
+`docker tag doska:previous doska:local && docker compose up -d`. With the published image set `DOSKA_TAG` to the previous
+version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` and `doska_pgbackups`.
 
 ### Upgrading to agent tokens
 

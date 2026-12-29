@@ -19,8 +19,10 @@
 | `HTTPS_ONLY` | `false` | `true` - снаружи доска только по https, см. ниже |
 | `TRUSTED_PROXIES` | пусто | адреса и сети вашего прокси; `X-Forwarded-For` читается только от него |
 | `TASKBOARD_HEALTH_SECRET` | пусто | секрет для `/healthz`, нужен только внешнему мониторингу |
-| `DATABASE_URL` | пусто | пусто - SQLite, задан - Postgres |
-| `PG_BACKUP_KEEP` | `14` | только Postgres: сколько суточных дампов хранить |
+| `POSTGRES_PASSWORD` | обязателен | пароль `taskboard_owner`, владельца схемы базы |
+| `TASKBOARD_APP_PASSWORD` | обязателен | пароль `taskboard_app`, роли, под которой работает доска. Оба входят в URL: буквы и цифры (`openssl rand -hex 24`) |
+| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | собираются из паролей | задавайте, только если Postgres не из этого `compose.yaml`: роль доски и владелец схемы |
+| `PG_BACKUP_KEEP` | `14` | сколько суточных дампов хранить |
 
 Применить изменения: `docker compose up -d`.
 
@@ -31,7 +33,7 @@
 |---|---|---|
 | `DOSKA_ADMIN_PASSWORD` | пусто | задаёт при старте пароль учётки `owner`, если его ещё нет |
 | `DOSKA_DEMO` | `on` | `off` - новая доска без демо-проекта |
-| `BACKUP_KEEP` | `14` | сколько суточных снимков SQLite хранить |
+| `BACKUP_KEEP` | `14` | файлы удалённых вложений убираются через столько дней плюс один; держите не меньше `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB` | `10` | предел одного вложения, 1–1024 |
 | `ATTACH_TOTAL_MB` | `2048` | предел всех вложений, `0` - без предела |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` - только за своим TLS-прокси (без `HTTPS_ONLY`) |
@@ -41,7 +43,7 @@
 - **Браузер**: войдите под именем `owner` с паролем `DOSKA_ADMIN_PASSWORD` из `.env`; после первого старта эту строку можно
   удалить. Меняется пароль на странице вашей учётной записи. Первый пароль, как и забытый, задаётся только на компьютере,
   где работает доска: `echo 'ваш пароль' | docker exec -i doska /doska -set-password owner` (без Docker -
-  `./doska -set-password owner` с теми же `DB_PATH` или `DATABASE_URL`, что у доски). Пока у владельца нет пароля, войти
+  `./doska -set-password owner` с теми же `DB_PATH` и `DATABASE_URL`, что у доски). Пока у владельца нет пароля, войти
   не может никто. В `cmd.exe` пишите пароль без кавычек: там они станут его частью.
 - **Агенты**: агент работает с короткоживущим токеном, который получает по секрету выдачи
   ([токены агентов](#токены-агентов)), или с долгоживущим личным из «Настройки → Пользователи → Агенты → Токены»
@@ -272,50 +274,6 @@ Pull request виден в задачах, ключи которых есть в
 
 ## Резервные копии
 
-SQLite раз в сутки копируется в `/data/backups` тома `taskboard-data`. Снять копию сейчас:
-`docker exec doska /doska -snapshot`. Копии лежат на том же диске, что и доска, поэтому регулярно уносите их:
-
-```bash
-docker cp doska:/data/backups ./doska-backups
-```
-
-Восстановление: остановить доску, положить снимок на место базы, удалить старые файлы журнала:
-
-```bash
-docker compose stop
-docker run --rm -v taskboard-data:/data alpine sh -c '
-  cp /data/taskboard.db /data/taskboard.db.before-restore &&
-  cp /data/backups/taskboard-YYYYMMDD-HHMMSS.db /data/taskboard.db &&
-  rm -f /data/taskboard.db-wal /data/taskboard.db-shm &&
-  { cp -n /data/backups/taskboard-YYYYMMDD-HHMMSS.files/* /data/attachments/ 2>/dev/null || true; } &&
-  chown -R 65532:65532 /data/taskboard.db /data/attachments'
-docker compose start
-```
-
-После восстановления доска останавливает незаконченные запуски агентов и отзывает токены программ запуска: подключите
-программы заново и снова выберите, кто может запускать. Свои снимки доска узнаёт сама. Если вы вернули копию, снятую
-иначе (снимок тома, скопированный файл), до старта выполните `docker compose run --rm --no-deps doska -restored`.
-
-**Если забыть, доска этого не заметит**: запуски, которые ждали в копии, снова поднимут агентов, а отозванные после её
-снятия токены программ снова заработают. Остановите доску, выполните команду и запустите доску; то, что программы уже
-успели запустить, остановите на их компьютерах.
-
-Восстановление возвращает и входы в браузере, личные токены, пароли и отключённых пользователей к состоянию копии:
-отозванное, смененное и отключённое после неё сделайте заново.
-
-## Postgres
-
-Одной команде хватает SQLite. Перенести доску в Postgres (нужен Docker Compose 2.20 или новее):
-
-1. `scripts/pg-import.sh check` - репетиция переноса на копии.
-2. Задать в `.env` `POSTGRES_PASSWORD`, `TASKBOARD_APP_PASSWORD` и `MIGRATE_DATABASE_URL`, но пока без `DATABASE_URL`.
-   Запустить `scripts/pg-import.sh dry`.
-3. `docker compose stop doska`, затем `scripts/pg-import.sh apply`.
-4. Задать `DATABASE_URL` и `COMPOSE_PROFILES=pg`, затем `docker compose up -d`.
-
-Вернуться: убрать оба ключа, выполнить `docker compose run --rm --no-deps doska -back-to-sqlite` и
-`docker compose up -d doska`. Записанное за это время в Postgres обратно не переносится.
-
 Сервис `pgbackup` раз в сутки снимает дамп и рядом копирует файлы вложений - в `attachments/` тома `pgbackups`.
 Копируются только новые; файл лежит, пока он есть в списке хотя бы одного хранимого дампа, `BACKUP_KEEP` на это не
 влияет. Дамп, файлы которого не скопировались, не сохраняется. Если удачной суточной копии нет 26 часов, контейнер
@@ -323,7 +281,7 @@ docker compose start
 восстанавливается. Копии лежат на том же диске, что и доска, поэтому регулярно уносите их:
 
 ```bash
-docker compose --profile pg cp pgbackup:/backups ./doska-pg-backups
+docker compose cp pgbackup:/backups ./doska-pg-backups
 ```
 
 Рядом храните `.env`: в копии его нет, а без прежнего `TASKBOARD_SECRET_KEY` токены GitHub из восстановленной базы не
@@ -331,12 +289,11 @@ docker compose --profile pg cp pgbackup:/backups ./doska-pg-backups
 вместе с файлами вложений:
 
 ```bash
-docker compose --profile pg up -d --wait postgres pgbackup
+docker compose up -d --wait postgres pgbackup
 # роль доски появляется вместе с пустой схемой, без неё дамп не загрузить
-MIGRATE_DATABASE_URL="$(sed -n 's/^MIGRATE_DATABASE_URL=//p' .env | tr -d "\"'\r")" \
-  docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
+docker compose run --rm --no-deps migrate
 scripts/pg-app-role.sh
-docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/
+docker compose cp ./doska-pg-backups/. pgbackup:/backups/
 ```
 
 База должна быть в UTF-8 с локалью, которая знает регистр: в `compose.yaml` это уже настроено.
@@ -344,7 +301,6 @@ docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/
 Восстановление: загрузить дамп в новую базу, проверить и только потом поменять имена:
 
 ```bash
-export COMPOSE_PROFILES=pg
 docker compose run --rm --no-deps pgbackup once prerestore   # то, что есть сейчас
 docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
   -c 'CREATE DATABASE taskboard_restore' -c 'REVOKE TEMPORARY ON DATABASE taskboard_restore FROM PUBLIC'
@@ -361,10 +317,7 @@ docker compose exec -T postgres psql -U taskboard_owner -d taskboard_restore -c 
 docker compose stop doska pgbackup
 docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
   -c 'ALTER DATABASE taskboard RENAME TO taskboard_old' -c 'ALTER DATABASE taskboard_restore RENAME TO taskboard'
-# дампу старше образа нужны миграции; иначе команда ничего не делает
-MIGRATE_DATABASE_URL="$(sed -n 's/^MIGRATE_DATABASE_URL=//p' .env | tr -d "\"'\r")" \
-  docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
-docker compose up -d
+docker compose up -d   # накатывает миграции на дамп старше образа
 ```
 
 Прежняя база остаётся под именем `taskboard_old`. Удалите её, когда она не нужна (самое позднее перед следующим
@@ -379,11 +332,32 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
   mkdir -p /data/attachments && cp -r /backups/attachments/. /data/attachments/ && chown 65532:65532 /data && chown -R 65532:65532 /data/attachments'
 ```
 
-Токены программ запуска и здесь выдаются заново; восстановленный дамп доска замечает сама. То же после переезда из
-SQLite в Postgres и обратно.
+После восстановления доска останавливает незаконченные запуски агентов и отзывает токены программ запуска: подключите
+программы заново и снова выберите, кто может запускать. Восстановленный дамп доска замечает сама. Если вы вернули копию,
+снятую иначе (снимок тома, скопированные файлы), до старта выполните
+`docker compose run --rm --no-deps doska -restored`.
+
+**Если забыть, доска этого не заметит**: запуски, которые ждали в копии, снова поднимут агентов, а отозванные после её
+снятия токены программ снова заработают. Остановите доску, выполните команду и запустите доску; то, что программы уже
+успели запустить, остановите на их компьютерах.
+
+Восстановление возвращает и входы в браузере, личные токены, пароли и отключённых пользователей к состоянию копии:
+отозванное, смененное и отключённое после неё сделайте заново.
 
 Откатить неудачный `scripts/deploy.sh`: так же восстановить его `predeploy-*.dump`, но сначала выполнить
 `docker tag doska:previous doska:local`.
+
+## Переход с SQLite
+
+Прежние версии держали доску в файле `taskboard.db`. Эта версия работает только на Postgres и рядом с таким файлом при
+пустой базе не запускается; она ничего не меняет и не удаляет. Перенесите доску последней версией с переносом, git-тег
+`sqlite-last`:
+
+1. `git checkout sqlite-last`
+2. Выполните раздел «Postgres» из `docs/setup.ru.md` той версии (`scripts/pg-import.sh check`, `dry`, `apply`) и
+   проверьте, что доска вся на месте.
+3. `git checkout main && docker compose up -d --build`. `taskboard.db` остаётся в томе `taskboard-data`; не удаляйте,
+   пока не убедитесь.
 
 ## Импорт из CSV
 
@@ -436,25 +410,11 @@ SQLite в Postgres и обратно.
 git pull && docker compose up -d --build
 ```
 
-Миграции базы идут при старте, перед ними доска сама снимает копию. На Postgres используйте `scripts/deploy.sh`: он снимет
-дамп, накатит миграции и только потом заменит контейнер. Перед дампом доска останавливается.
-
-Если обновление на SQLite упало, один только прежний образ не запустится, когда часть миграций уже прошла. Верните
-самый ранний `premigration-schema-vN-…db` этого обновления (время в имени) и запустите прежний образ:
-
-```bash
-docker compose stop
-docker run --rm -v taskboard-data:/data alpine ls /data/backups
-docker run --rm -v taskboard-data:/data alpine sh -c '
-  cp /data/taskboard.db /data/taskboard.db.failed &&
-  cp /data/backups/premigration-schema-vN-YYYYMMDD-HHMMSS.sss.db /data/taskboard.db &&
-  rm -f /data/taskboard.db-wal /data/taskboard.db-shm &&
-  chown 65532:65532 /data/taskboard.db'
-git checkout <прежний коммит> && docker compose up -d --build
-```
-
-После `scripts/deploy.sh` последняя строка - `docker tag doska:previous doska:local && docker compose up -d`. С
-опубликованным образом задайте в `DOSKA_TAG` прежнюю версию; том в `deploy/compose.yaml` называется `doska-data`.
+`docker compose up` накатывает миграции базы до старта доски. `scripts/deploy.sh` ещё и останавливает доску и снимает
+перед этим дамп. Чтобы откатить обновление, восстановите этот дамп (см. «Резервные копии») и запустите прежний образ: на
+схеме новее старый образ не стартует. После `scripts/deploy.sh` это
+`docker tag doska:previous doska:local && docker compose up -d`. С опубликованным образом задайте в `DOSKA_TAG` прежнюю
+версию; тома `deploy/compose.yaml` называются `doska-data`, `doska_pgdata` и `doska_pgbackups`.
 
 ### Переход на токены агентов
 
