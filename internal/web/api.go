@@ -580,10 +580,14 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
+	out := struct {
 		*service.SummaryDTO
 		Backup *store.BackupStatus `json:"backup,omitempty"`
-	}{service.NewSummaryDTO(s), a.backups.Status().In(apiLang(r))})
+	}{SummaryDTO: service.NewSummaryDTO(s)}
+	if service.RequireAdmin(r.Context()) == nil {
+		out.Backup = a.backups.Status().In(apiLang(r))
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // 200 — записан и проверен, 500 — нет

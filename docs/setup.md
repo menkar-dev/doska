@@ -12,7 +12,7 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 | `TASKBOARD_AGENT_TOKEN_MINUTES` | `60` | how long an unused agent token lives, 5-1440 |
 | `TASKBOARD_TOKEN` | empty | the shared token of older installations, at least 16 characters |
 | `DOSKA_ADMIN_PASSWORD` | empty | first password of the `owner` account, at least 12 characters; ignored once a password is set. A shorter one stops the start: the reason is in `docker compose logs` |
-| `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one |
+| `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one and for any board with `HTTPS_ONLY` or an outside name in `ALLOWED_HOSTS` |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
 | `PUBLIC_URL` | empty | the board's address written into the git hook script; empty: the address the script was downloaded from |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
