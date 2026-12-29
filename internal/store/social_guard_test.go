@@ -33,9 +33,9 @@ var socialWrites = []struct {
 	re    *regexp.Regexp
 	files map[string]bool
 }{
-	{"entry_revisions", writeTable("entry_revisions"), map[string]bool{"entry_repo.go": true, "schema.go": true}},
-	{"attachments", writeTable("attachments"), map[string]bool{"attachment_repo.go": true, "schema.go": true}},
-	{"entries", writeTable("entries"), map[string]bool{"entry_repo.go": true, "schema.go": true}},
+	{"entry_revisions", writeTable("entry_revisions"), map[string]bool{"entry_repo.go": true}},
+	{"attachments", writeTable("attachments"), map[string]bool{"attachment_repo.go": true}},
+	{"entries", writeTable("entries"), map[string]bool{"entry_repo.go": true, "journal_status_ids.go": true}},
 }
 
 var kitSocialWrites = map[string]string{
@@ -122,8 +122,8 @@ func TestSocialRepositoriesWriteTheirTables(t *testing.T) {
 	written := map[string]bool{}
 	for _, w := range socialWrites {
 		for p := range w.files {
-			if p == "schema.go" {
-				continue
+			if p == "journal_status_ids.go" {
+				continue // the migration only rewrites what is there
 			}
 			f, err := parser.ParseFile(fset, p, nil, 0)
 			if err != nil {

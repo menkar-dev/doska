@@ -49,10 +49,9 @@ const seedFile = "demo_repo.go"
 
 // Запись, которой в хранилище больше нет, — ошибка: уберите её.
 var leftovers = map[string]string{
-	"task_repo.go:List":              "чтение: разбор фильтра списка (отказ по неверному параметру)",
-	"filters.go:Search":              "чтение: пустой запрос поиска",
-	"attachments.go:put":             "ввод-вывод: отказ чтения тела вложения",
-	"schema.go:backfillTypesAndKeys": "миграция схемы №5 выводит префиксы той же функцией, что и сценарий проекта",
+	"task_repo.go:List":  "чтение: разбор фильтра списка (отказ по неверному параметру)",
+	"filters.go:Search":  "чтение: пустой запрос поиска",
+	"attachments.go:put": "ввод-вывод: отказ чтения тела вложения",
 }
 
 func writeTableRe(table string) *regexp.Regexp {
@@ -64,21 +63,21 @@ var adminTableWrites = []struct {
 	re    *regexp.Regexp
 	files map[string]string
 }{
-	{"versions", writeTableRe("versions"), map[string]string{"version_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"saved_filters", writeTableRe("saved_filters"), map[string]string{"filter_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"workflows", writeTableRe("workflows"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
-	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
-	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса"}},
-	{"labels", writeTableRe("labels"), map[string]string{"label_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "schema.go": "схема и миграции", "standard_workflow.go": "посев стандартного процесса",
+	{"versions", writeTableRe("versions"), map[string]string{"version_repo.go": "репозиторий"}},
+	{"saved_filters", writeTableRe("saved_filters"), map[string]string{"filter_repo.go": "репозиторий"}},
+	{"workflows", writeTableRe("workflows"), map[string]string{"workflow_repo.go": "репозиторий", "standard_workflow.go": "посев стандартного процесса"}},
+	{"workflow_statuses", writeTableRe("workflow_statuses"), map[string]string{"workflow_repo.go": "репозиторий", "standard_workflow.go": "посев стандартного процесса"}},
+	{"workflow_transitions", writeTableRe("workflow_transitions"), map[string]string{"workflow_repo.go": "репозиторий", "standard_workflow.go": "посев стандартного процесса"}},
+	{"labels", writeTableRe("labels"), map[string]string{"label_repo.go": "репозиторий"}},
+	{"projects", writeTableRe("projects"), map[string]string{"project_repo.go": "репозиторий", "standard_workflow.go": "посев стандартного процесса",
 		"permission_repo.go": "схема прав проекта", "roles_migration.go": "миграция ролей: схема по умолчанию"}},
-	{"audit", writeTableRe("audit"), map[string]string{"ready_matrix_migration.go": "migration: the ready matrix", "audit_repo.go": "репозиторий", "schema.go": "схема и миграции", "member_refs_migration.go": "миграция №37: отброшенные участники", "assignee_migration.go": "migration: unmatched names", "plan_rights_migration.go": "migration: rights split", "standard_workflow.go": "посев стандартного процесса"}},
-	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "report_repo.go": "срез потока по дням", "schema.go": "схема и миграции"}},
-	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "schema.go": "схема и миграции", "directory_migration.go": "миграция справочника: посев агентов"}},
-	{"user_identities", writeTableRe("user_identities"), map[string]string{"user_repo.go": "репозиторий", "identity_migration.go": "миграция №38: привязки существующим"}},
+	{"audit", writeTableRe("audit"), map[string]string{"journal_status_ids.go": "миграция: статусы в журнале номером", "ready_matrix_migration.go": "migration: the ready matrix", "audit_repo.go": "репозиторий", "member_refs_migration.go": "миграция №37: отброшенные участники", "assignee_migration.go": "migration: unmatched names", "plan_rights_migration.go": "migration: rights split", "standard_workflow.go": "посев стандартного процесса"}},
+	{"flow_daily", writeTableRe("flow_daily"), map[string]string{"project_repo.go": "репозиторий", "report_repo.go": "срез потока по дням"}},
+	{"users", writeTableRe("users"), map[string]string{"user_repo.go": "репозиторий", "directory_migration.go": "миграция справочника: посев агентов"}},
+	{"user_identities", writeTableRe("user_identities"), map[string]string{"user_repo.go": "репозиторий"}},
 	{"api_tokens", writeTableRe("api_tokens"), map[string]string{"token_repo.go": "репозиторий"}},
 	{"legacy_token_usage", writeTableRe("legacy_token_usage"), map[string]string{"token_repo.go": "репозиторий"}},
-	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"sessions", writeTableRe("sessions"), map[string]string{"session_repo.go": "репозиторий"}},
 	{"project_members", writeTableRe("project_members"), map[string]string{"schema.go": "схема и миграции", "permission_repo.go": "репозиторий"}},
 	{"roles", writeTableRe("roles"), map[string]string{"ready_matrix_migration.go": "migration: the ready matrix", "permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев", "assignee_role_migration.go": "migration: the @assignee row"}},
 	{"user_groups", writeTableRe("user_groups"), map[string]string{"permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
@@ -86,18 +85,18 @@ var adminTableWrites = []struct {
 	{"permission_schemes", writeTableRe("permission_schemes"), map[string]string{"ready_matrix_migration.go": "migration: the ready matrix", "permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев"}},
 	{"scheme_grants", writeTableRe("scheme_grants"), map[string]string{"ready_matrix_migration.go": "migration: the ready matrix", "permission_repo.go": "репозиторий", "roles_migration.go": "миграция ролей: посев", "plan_rights_migration.go": "migration: rights split"}},
 	{"project_role_members", writeTableRe("project_role_members"), map[string]string{"permission_repo.go": "репозиторий", "member_refs_migration.go": "миграция №37", "roles_migration.go": "миграция ролей: посев", "user_repo.go": "зеркало прежних участников"}},
-	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"sprint_tasks", writeTableRe("sprint_tasks"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции", "sprint_tails_migration.go": "миграция хвостов закрытых спринтов"}},
-	{"task_links", writeTableRe("task_links"), map[string]string{"link_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"attachments", writeTableRe("attachments"), map[string]string{"attachment_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"worklogs", writeTableRe("worklogs"), map[string]string{"worklog_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"task_imports", writeTableRe("task_imports"), map[string]string{"import_repo.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"task_tags", writeTableRe("task_tags"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
-	{"task_keys", writeTableRe("task_keys"), map[string]string{"task_tx.go": "репозиторий", "schema.go": "схема и миграции"}},
+	{"notifications", writeTableRe("notifications"), map[string]string{"notifications_repo.go": "репозиторий"}},
+	{"watchers", writeTableRe("watchers"), map[string]string{"notifications_repo.go": "репозиторий"}},
+	{"sprints", writeTableRe("sprints"), map[string]string{"sprint_repo.go": "репозиторий"}},
+	{"sprint_tasks", writeTableRe("sprint_tasks"), map[string]string{"sprint_repo.go": "репозиторий", "sprint_tails_migration.go": "миграция хвостов закрытых спринтов"}},
+	{"task_links", writeTableRe("task_links"), map[string]string{"link_repo.go": "репозиторий"}},
+	{"attachments", writeTableRe("attachments"), map[string]string{"attachment_repo.go": "репозиторий"}},
+	{"worklogs", writeTableRe("worklogs"), map[string]string{"worklog_repo.go": "репозиторий"}},
+	{"sprint_burndown", writeTableRe("sprint_burndown"), map[string]string{"sprint_repo.go": "репозиторий"}},
+	{"tasks", writeTableRe("tasks"), map[string]string{"task_tx.go": "репозиторий"}},
+	{"task_imports", writeTableRe("task_imports"), map[string]string{"import_repo.go": "репозиторий"}},
+	{"task_tags", writeTableRe("task_tags"), map[string]string{"task_tx.go": "репозиторий"}},
+	{"task_keys", writeTableRe("task_keys"), map[string]string{"task_tx.go": "репозиторий"}},
 }
 
 var kitAdminWrites = map[string]string{
