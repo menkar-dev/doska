@@ -1595,3 +1595,35 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .im-flag[hidden] { display: none; }
 .im-flag-text, .im-error { color: var(--warn); }
 .im-error { padding: 6px 10px; background: var(--warn-bg); border-left: 3px solid var(--warn); }
+
+/* быстрые фильтры доски */
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* база по содержимому: ряд уходит на строку с «Дорожками» целиком, а не делится пополам в первой */
+.qf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; }
+.qf .yt-btn { padding: 3px 7px; font-size: var(--fs-xs); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qf .qf-item.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.qf-n { font-weight: 700; }
+.qf-reset, .qf-cfg { font-size: var(--fs-s); padding: 0 4px; }
+.qf.shut .qf-item[aria-pressed="false"], .qf.shut .qf-cfg { display: none; }
+.qf-empty { margin: 0 0 8px; }
+/* «2 из 5, лимит 3» уходит второй строкой, а не выдавливает название статуса */
+.colh.filtered:not(.collapsed) { flex-wrap: wrap; row-gap: 0; }
+.colh.filtered:not(.collapsed) .n { order: 1; flex-basis: 100%; margin-left: 0; }
+.colh.filtered .colh-t { flex: 1; }
+@media (max-width: 760px) {
+  .qf.auto .qf-item[aria-pressed="false"], .qf.auto .qf-cfg { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1439px) {
+  /* русский ряд фильтров и «Дорожки» встают в одну строку: подписи групп есть у самих групп */
+  .yt-bhead .qf ~ .yt-tools .yt-lbl { gap: 0; font-size: 0; }
+  .yt-bhead .qf ~ .yt-tools .yt-lbl .yt-seg { font-size: var(--fs-s); }
+  .qf .qf-cfg { font-size: 0; }
+  .qf .qf-cfg::before { content: "⚙" / ""; font-size: var(--fs-s); }
+}
+@media (max-width: 640px) {
+  /* кнопка «Фильтры» встаёт в строку с дорожками и не добавляет высоты */
+  .yt-bform ~ .yt-tools { display: contents; }
+}
+.ps-quick { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line-2); }
+.ps-quick .t { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.ps-quick .acts { display: flex; gap: 4px; flex-wrap: wrap; }

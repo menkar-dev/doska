@@ -513,6 +513,68 @@
     });
   }
 
+  const quickSec = root.querySelector("[data-quick]");
+  if (quickSec) quickFilters(quickSec);
+  function quickFilters(sec) {
+    const project = sec.dataset.quick;
+    const list = sec.querySelector("[data-quick-list]");
+    // только список: несохранённое в других разделах остаётся
+    async function redraw(focus) {
+      const r = await TBErr.fetch(location.href, { cache: "no-store" });
+      if (!r.ok) return location.reload();
+      const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-quick-list]");
+      if (fresh) list.innerHTML = fresh.innerHTML;
+      const to = focus && list.querySelector(focus);
+      (to && !to.disabled ? to : sec.querySelector("[data-quick-new]")).focus();
+    }
+    async function edit(row) {
+      const dlg = sec.querySelector("#dlg-quick");
+      dlg.querySelector("[data-quick-h]").textContent = T(row ? "js.settings.quick_edit" : "js.settings.quick_new");
+      const x = await window.TB.formDialog(dlg, {
+        focus: "input[name=name]",
+        prepare(f) {
+          if (!row) return;
+          f.elements.name.value = row.dataset.name;
+          f.elements.jql.value = row.dataset.jql;
+          f.elements.description.value = row.dataset.desc;
+        },
+        async submit(f) {
+          if (!await TBJql.checkField(f.elements.jql, () => f.requestSubmit())) throw new Error("");
+          const b = {};
+          new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
+          // неизменённый запрос не шлём: сервер переписал бы его под видимые статусы
+          if (row && b.jql === row.dataset.jql) delete b.jql;
+          if (row) return api("PATCH", "/api/v1/quick-filters/" + row.dataset.quickId, b);
+          return api("POST", "/api/v1/quick-filters", { project, ...b });
+        },
+      });
+      if (!x) return;
+      say(T("js.settings.quick_saved"));
+      await redraw('[data-quick-id="' + x.id + '"] [data-quick-edit]');
+    }
+    sec.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-quick-new")) return edit(null);
+      const row = b.closest("[data-quick-id]");
+      if (!row) return;
+      const id = row.dataset.quickId;
+      try {
+        if (b.hasAttribute("data-quick-edit")) return await edit(row);
+        const up = b.hasAttribute("data-quick-up");
+        if (up || b.hasAttribute("data-quick-down")) {
+          await api("PATCH", "/api/v1/quick-filters/" + id, { position: Number(row.dataset.pos) + (up ? -1 : 1) });
+          await redraw('[data-quick-id="' + id + '"] [data-quick-' + (up ? "up" : "down") + "]");
+        } else if (b.hasAttribute("data-quick-delete")) {
+          if (!await yes(T("js.settings.quick_delete", row.dataset.name))) return;
+          await api("DELETE", "/api/v1/quick-filters/" + id);
+          say(T("js.settings.quick_deleted"));
+          await redraw();
+        }
+      } catch (x) { fail(x); }
+    });
+  }
+
   const boxBL = root.querySelector("input[data-board-backlog]");
   const selGroups = root.querySelector("select[data-board-groups]");
   const saveBoard = root.querySelector("[data-board-save]");

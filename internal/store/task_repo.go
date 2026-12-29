@@ -407,6 +407,16 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 			args = append(args, jq.Args...)
 		}
 	}
+	for _, src := range f.Also {
+		q, err := CompileJQL(ctx, r.q, r.d, src, r.now())
+		if err != nil {
+			return nil, err
+		}
+		if q.Where != "" {
+			where = append(where, q.Where)
+			args = append(args, q.Args...)
+		}
+	}
 	if len(f.IDs) > 0 {
 		ph := make([]string, len(f.IDs))
 		for i, id := range f.IDs {
@@ -498,6 +508,13 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	if f.CountInto != nil {
 		return nil, r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+taskFrom+cond, args...).Scan(f.CountInto)
+	}
+	if f.CountByStatus != nil {
+		rows, err := r.q.QueryContext(ctx, `SELECT st.status_key, COUNT(*) FROM `+taskFrom+cond+` GROUP BY st.status_key`, args...)
+		if err != nil {
+			return nil, err
+		}
+		return nil, scanCounts(rows, f.CountByStatus)
 	}
 	q := `SELECT ` + taskCols + ` FROM ` + taskFrom + cond
 	switch {
@@ -646,4 +663,17 @@ func MineSQL(ctx context.Context) (string, any) {
 		return "(t.assignee_id IS NOT NULL AND t.assignee_id = ?)", self.UserID
 	}
 	return "t.assignee = ?", self.Author
+}
+
+func scanCounts(rows *sql.Rows, into map[string]int) error {
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		var n int
+		if err := rows.Scan(&key, &n); err != nil {
+			return err
+		}
+		into[key] = n
+	}
+	return rows.Err()
 }

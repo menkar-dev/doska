@@ -234,6 +234,8 @@ type boardPage struct {
 	SprintNote  string
 	ProjectName string
 	Problem     *jqlProblem // jql доски не разобрался и не применён
+	Quick       quickBar
+	Shown       int // карточек на доске
 }
 
 func (p boardPage) LaneURL(mode string) string {

@@ -564,4 +564,5 @@ mcp-l | mcp-l |  |  | 2026-12-01T10:00:00.000Z
 cf_dod | Done | checklist | {"projects": {}} | <nil>
 cf_dor | Ready | checklist | {"projects": {}} | <nil>
 shared_default | Shared token default | settings | "off" | <nil>
+ui_quick | Quick filters | settings | {"next": 9, "projects": {"ops": [{"id": 7, "jql": "type = bug", "name": "Bugs"}, {"id": 8, "jql": "is:blocked", "name": "Blocked"}, {"id": 9, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "doska": [{"id": 1, "jql": "type = bug", "name": "Bugs"}, {"id": 2, "jql": "is:blocked", "name": "Blocked"}, {"id": 3, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "tracker": [{"id": 4, "jql": "type = bug", "name": "Bugs"}, {"id": 5, "jql": "is:blocked", "name": "Blocked"}, {"id": 6, "jql": "priority in (P0, P1)", "name": "P0-P1"}]}} | <nil>
 == sprint_tasks (sprint_id, task_id, points, category)

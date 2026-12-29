@@ -84,7 +84,7 @@ var exceptions = map[string]exception{
 	"internal/store/standard_workflow.go:column":                  {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/standard_workflow.go:exec":                    {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/task_repo.go:Assignees":                       {"1f256829", "AndVis — слаги VisLit, ByteOrder — литерал диалекта"},
-	"internal/store/task_repo.go:List":                            {"e5bd78f6", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), MineSQL — literals with `?`, ORDER BY из словаря, LIMIT — int"},
+	"internal/store/task_repo.go:List":                            {"2bba11ad", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), MineSQL — literals with `?`, ORDER BY из словаря, LIMIT — int"},
 	"internal/store/schema.go:intList":                            {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/dialect.go:StringList":                        {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/project_repo.go:ProjectKeysHint":              {"7bd7ec18", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},

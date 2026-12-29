@@ -94,6 +94,7 @@ var toolSets = map[string]string{
 	"set_project_checklists": "admin",
 	"get_board_settings":     "admin",
 	"set_board_settings":     "admin",
+	"quick_filters":          "admin",
 	"create_label":           "admin",
 	"update_label":           "admin",
 	"list_workflows":         "admin",

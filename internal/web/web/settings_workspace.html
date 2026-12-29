@@ -10,6 +10,7 @@
 <nav class="ps-side" aria-label="{{tr "set.sections"}}">
   <h4>{{tr "set.tab_workspace"}}</h4>
   <a href="#workflows" class="on">{{tr "set.workflows"}}</a>
+  <a href="#quick">{{tr "set.quick_title"}}</a>
   <a href="#labels">{{tr "set.labels"}}<span class="n">{{len .Labels}}</span></a>
   <a href="/settings/import">{{tr "set.import"}}</a>
   <a href="#demo">{{tr "set.demo"}}</a>
@@ -48,6 +49,8 @@
   </div>
   {{if .Current}}<footer><button type="button" class="primary" data-save data-act="save-wf" disabled>{{tr "set.save_wf"}}</button><button type="button" data-act="preview-wf">{{tr "set.preview"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
 </section>
+
+{{template "quick-filters" (dict "Project" "" "Items" .Quick "ReadOnly" false)}}
 
 <section class="ps-sec" id="labels" data-sec="labels" aria-labelledby="h-labels">
   <header><h2 id="h-labels">{{tr "set.labels"}}</h2><p>{{tr "set.labels_sub"}}</p></header>
