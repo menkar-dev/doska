@@ -103,7 +103,7 @@ func (s *TaskService) HasOwnIssue(ctx context.Context) (bool, error) {
 	}
 	ts, err := s.repo.List(ctx, store.Filter{Assignee: p.Name})
 	return slices.ContainsFunc(ts, func(t *issue.Task) bool {
-		return slices.ContainsFunc(issue.AssigneePermissions, func(perm string) bool { return p.CanOn(perm, t.Project, t.AssigneeID) })
+		return slices.ContainsFunc(issue.OwnPermissions, func(perm string) bool { return p.CanOn(perm, t.Project, t.AssigneeID, t.AuthorID) })
 	}), err
 }
 

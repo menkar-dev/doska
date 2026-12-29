@@ -14,6 +14,7 @@ type accTasks struct {
 }
 
 func (a *accTasks) Assignee(context.Context, int64) (string, int64, error) { return "", 0, nil }
+func (a *accTasks) AuthorID(context.Context, int64) (int64, error)         { return 0, nil }
 func (a *accTasks) ParentOf(context.Context, int64) (int64, error)         { return 0, nil }
 func (a *accTasks) TaskLabel(context.Context, int64) string                { return "" }
 

@@ -21,6 +21,7 @@ var storeInfra = map[string]string{
 	"plan_rights_migration.go":   "migration: rights split from edit",
 	"standard_workflow.go":       "посев стандартного процесса",
 	"assignee_role_migration.go": "migration: the @assignee row and member check",
+	"author_migration.go":        "migration: the issue author and the @author row",
 	"pgdriver.go":                "драйвер pg",
 	"pgstore.go":                 "открытие pg и миграции",
 	"write.go":                   "транзакция записи и помощники запросов",

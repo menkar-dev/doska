@@ -38,11 +38,16 @@ const (
 	RoleKeyContributor   = "contributor"
 )
 
-// RoleKeyAssignee is not a role anyone holds: its grants act for the assignee of an issue, on that issue only.
-const RoleKeyAssignee = "@assignee"
+// Not roles anyone holds: their grants act for the assignee or the author of an issue, on that issue only.
+const (
+	RoleKeyAssignee = "@assignee"
+	RoleKeyAuthor   = "@author"
+)
 
-// AssigneePermissions are the rights that concern one issue; @assignee gets no other.
-var AssigneePermissions = []string{PermEdit, PermTake, PermPlan, PermTransition, PermComment}
+// OwnPermissions are the rights that concern one issue; @assignee and @author get no other.
+var OwnPermissions = []string{PermEdit, PermTake, PermPlan, PermTransition, PermComment}
+
+func specialRole(k string) bool { return k == RoleKeyAssignee || k == RoleKeyAuthor }
 
 // Задачи без проекта видит каждый действующий пользователь.
 const NoProject = ""
@@ -89,12 +94,13 @@ type Rights struct {
 	admin    bool
 	disabled bool
 	perms    map[string]map[string]bool
-	own      map[string]map[string]bool // what @assignee adds on one's own issue
+	own      map[string]map[string]bool // what @assignee adds on an issue assigned to one
+	authored map[string]map[string]bool // what @author adds on an issue one created
 	projects []string
 }
 
 func ComputeRights(f RightsFacts) *Rights {
-	r := &Rights{admin: f.Admin && !f.Disabled, disabled: f.Disabled, perms: map[string]map[string]bool{}, own: map[string]map[string]bool{}}
+	r := &Rights{admin: f.Admin && !f.Disabled, disabled: f.Disabled, perms: map[string]map[string]bool{}, own: map[string]map[string]bool{}, authored: map[string]map[string]bool{}}
 	for p := range f.Projects {
 		r.projects = append(r.projects, p)
 	}
@@ -106,15 +112,8 @@ func ComputeRights(f RightsFacts) *Rights {
 		if scheme == 0 {
 			scheme = f.DefaultScheme
 		}
-		for _, p := range f.Grants[scheme][RoleKeyAssignee] {
-			if !slices.Contains(AssigneePermissions, p) {
-				continue
-			}
-			if r.own[project] == nil {
-				r.own[project] = map[string]bool{}
-			}
-			r.own[project][p] = true
-		}
+		addOwn(r.own, project, f.Grants[scheme][RoleKeyAssignee])
+		addOwn(r.authored, project, f.Grants[scheme][RoleKeyAuthor])
 	}
 	for _, m := range f.Members {
 		scheme, ok := f.Projects[m.Project]
@@ -138,6 +137,18 @@ func ComputeRights(f RightsFacts) *Rights {
 	return r
 }
 
+func addOwn(to map[string]map[string]bool, project string, grants []string) {
+	for _, p := range grants {
+		if !slices.Contains(OwnPermissions, p) {
+			continue
+		}
+		if to[project] == nil {
+			to[project] = map[string]bool{}
+		}
+		to[project][p] = true
+	}
+}
+
 // Без browse остальные права в проекте не действуют.
 func (r *Rights) Can(perm, project string) bool {
 	switch {
@@ -156,9 +167,15 @@ func (r *Rights) Own(perm, project string) bool {
 	return r != nil && !r.disabled && r.perms[project][PermBrowse] && r.own[project][perm]
 }
 
+// Authored is what @author gives on an issue of project: only to those who may create issues there.
+func (r *Rights) Authored(perm, project string) bool {
+	return r != nil && r.Can(PermCreate, project) && r.authored[project][perm]
+}
+
+// OwnAnywhere asks about @assignee only: whoever @author serves may create, so is never read-only.
 func (r *Rights) OwnAnywhere() bool {
 	return r != nil && slices.ContainsFunc(r.projects, func(p string) bool {
-		return slices.ContainsFunc(AssigneePermissions, func(perm string) bool { return r.Own(perm, p) })
+		return slices.ContainsFunc(OwnPermissions, func(perm string) bool { return r.Own(perm, p) })
 	})
 }
 

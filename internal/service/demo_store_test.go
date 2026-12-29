@@ -71,6 +71,9 @@ func TestDemoFreshBoard(t *testing.T) {
 			t.Fatalf("повторный старт добавил задачи: %d → %d", tasks, n)
 		}
 		demoReports(t, s, svc, d.Project)
+		if n := count(t, s, "SELECT COUNT(*) FROM tasks WHERE author_id IS NULL"); n != 0 {
+			t.Errorf("demo issues without an author: %d", n)
+		}
 
 		store.Must(t, svc.Demo().Remove(ctx, 0))
 		store.Must(t, svc.Demo().AutoInstall(ctx, true))

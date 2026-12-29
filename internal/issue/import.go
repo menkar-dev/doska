@@ -139,7 +139,7 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 		overflow = overflow || RankOverflow(rank)
 		rank = RankAfter(rank)
 	}
-	created, err := tx.InsertImported(ctx, rows)
+	created, err := tx.InsertImported(ctx, author, rows)
 	if err != nil {
 		return err
 	}

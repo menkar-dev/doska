@@ -141,8 +141,8 @@ func (t importTx) tasks() taskTx { return t.s.taskTx(t.tx, t.tx) }
 
 func (t importTx) NextRank(ctx context.Context) (string, error) { return t.tasks().NextRank(ctx) }
 
-func (t importTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]int64, error) {
-	return t.tasks().InsertImported(ctx, rows)
+func (t importTx) InsertImported(ctx context.Context, author string, rows []issue.ImportRow) ([]int64, error) {
+	return t.tasks().InsertImported(ctx, author, rows)
 }
 
 func (t importTx) AddImportedTags(ctx context.Context, tags []issue.ImportTag) error {

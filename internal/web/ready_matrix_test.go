@@ -22,7 +22,7 @@ func rightsNow(t *testing.T, svc *service.Service, user int64, project string) (
 		switch {
 		case r.Can(p, project):
 			can = append(can, p)
-		case r.Own(p, project):
+		case r.Own(p, project), r.Authored(p, project):
 			own = append(own, p)
 		}
 	}

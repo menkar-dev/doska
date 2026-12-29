@@ -24,6 +24,7 @@ type TaskTx interface {
 	// found == false — задачи нет.
 	SprintOf(ctx context.Context, id int64) (sprint *int64, found bool, err error)
 	AssigneeID(ctx context.Context, id int64) (int64, error)
+	AuthorID(ctx context.Context, id int64) (int64, error)
 	Linkable(ctx context.Context, id int64) (bool, error)
 	LinkAssignee(ctx context.Context, id int64) error
 	// пусто — соседа нет
@@ -217,12 +218,19 @@ func (a TaskAccess) CheckWrite(ctx context.Context, project string, parent int64
 	if err := a.project(ctx, project, PermCreate); err != nil {
 		return err
 	}
-	if parent != 0 {
-		if err := CheckTask(ctx, a.Tasks, a.Rights, parent, PermEdit); err != nil {
+	// The new issue is the writer's own: as in CheckLink, the other end then needs only comment.
+	w := a.Rights.Writer(ctx)
+	own := w != nil && w.CanAuthor(PermEdit, project)
+	for _, id := range append([]int64{parent}, blockedBy...) {
+		if id == 0 {
+			continue
+		}
+		err := CheckTask(ctx, a.Tasks, a.Rights, id, PermEdit)
+		if err != nil && (!own || CheckTask(ctx, a.Tasks, a.Rights, id, PermComment) != nil) {
 			return err
 		}
 	}
-	return a.CheckIDs(ctx, []string{PermEdit}, blockedBy...)
+	return nil
 }
 
 // Первая невидимая или без права задача отклоняет всё.

@@ -314,7 +314,11 @@ func (u *upd) mayAssign(ctx context.Context, to string) error {
 		if err != nil {
 			return err
 		}
-		if !w.CanOn(PermTake, cur.Project, linked) {
+		author, err := u.tx.AuthorID(ctx, cur.ID)
+		if err != nil {
+			return err
+		}
+		if !w.CanOn(PermTake, cur.Project, linked, author) {
 			return ForbiddenTaskPerm(PermTake, cur.ID, cur.Project)
 		}
 	}

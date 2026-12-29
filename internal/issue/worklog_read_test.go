@@ -27,6 +27,7 @@ func (r fakeWorkRepo) TaskWorklogs(_ context.Context, task int64) ([]*Worklog, e
 type fakeTaskProjects map[int64]string
 
 func (p fakeTaskProjects) Assignee(context.Context, int64) (string, int64, error) { return "", 0, nil }
+func (p fakeTaskProjects) AuthorID(context.Context, int64) (int64, error)         { return 0, nil }
 func (p fakeTaskProjects) ParentOf(context.Context, int64) (int64, error)         { return 0, nil }
 func (p fakeTaskProjects) TaskLabel(context.Context, int64) string                { return "" }
 

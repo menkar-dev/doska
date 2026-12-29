@@ -44,7 +44,7 @@
     for (const c of changes) {
       const box = el("div", "rights-who");
       box.append(el("b", "", c.label), el("span", "muted", c.name && c.name !== c.label ? " " + c.name : ""));
-      for (const [key, cls] of [["gained", "up"], ["lost", "down"], ["own_gained", "up"], ["own_lost", "down"]]) {
+      for (const [key, cls] of [["gained", "up"], ["lost", "down"], ["own_gained", "up"], ["own_lost", "down"], ["author_gained", "up"], ["author_lost", "down"]]) {
         if (c[key]) box.append(el("p", cls, T("js.people.rights_" + key, names(c[key]))));
       }
       list.append(box);

@@ -35,7 +35,7 @@ const (
 
 func Permissions() []string { return slices.Clone(issue.Permissions) }
 
-func AssigneePermissions() []string { return slices.Clone(issue.AssigneePermissions) }
+func OwnPermissions() []string { return slices.Clone(issue.OwnPermissions) }
 
 // можно переименовать, но не удалить
 func BuiltinRole(key string) bool { return slices.Contains(issue.BuiltinRoles, key) }

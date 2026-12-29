@@ -26,7 +26,7 @@ var (
 func (s *Store) PermissionRepo() issue.PermissionRepo { return permissionRepo{s.DB} }
 
 func (r permissionRepo) Roles(ctx context.Context) ([]*issue.Role, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT key, name FROM roles WHERE key <> ? ORDER BY key`, issue.RoleKeyAssignee)
+	rows, err := r.q.QueryContext(ctx, `SELECT key, name FROM roles WHERE key NOT IN (?, ?) ORDER BY key`, issue.RoleKeyAssignee, issue.RoleKeyAuthor)
 	if err != nil {
 		return nil, err
 	}

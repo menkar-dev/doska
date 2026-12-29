@@ -91,7 +91,7 @@ func addReadyMatrix(r pgxRunner, stamp string) error {
 }
 
 func hasGrants(r pgxRunner, scheme any, want map[string][]string) (bool, error) {
-	rows, err := r.rows(`SELECT role, permission FROM scheme_grants WHERE scheme_id = ?`, scheme)
+	rows, err := r.rows(`SELECT role, permission FROM scheme_grants WHERE scheme_id = ? AND role <> ?`, scheme, issue.RoleKeyAuthor)
 	if err != nil {
 		return false, err
 	}

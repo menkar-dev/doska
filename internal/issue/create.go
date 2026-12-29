@@ -38,6 +38,7 @@ type Row struct {
 	Title, Description, Status, Project string
 	Priority                            int
 	Assignee, Refs, Due, Start          string // пусто — NULL
+	Author                              string // the signature; its account is stored
 	Points                              *int
 	Hours                               *float64
 	Value                               *int
@@ -83,6 +84,7 @@ type Reads interface {
 	ParentOf(ctx context.Context, id int64) (int64, error)
 	// 0 — no user is linked.
 	AssigneeID(ctx context.Context, id int64) (int64, error)
+	AuthorID(ctx context.Context, id int64) (int64, error)
 	// a user bears the unlinked assignee name
 	Linkable(ctx context.Context, id int64) (bool, error)
 }
@@ -280,7 +282,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	id, err := tx.Insert(ctx, Row{
 		Title: n.Title, Description: n.Description, Status: n.Status, Project: n.Project, Priority: prio,
 		Assignee: n.Assignee, Refs: n.Refs, Due: n.Due, Start: n.Start, Points: n.Points, Hours: n.Hours, Value: n.Value,
-		Rank: rank, Type: typ, Seq: seq, FixVersion: fixv, Sprint: spr, Done: workflow.IsClosed(st.Category), NextSprint: marked,
+		Author: author, Rank: rank, Type: typ, Seq: seq, FixVersion: fixv, Sprint: spr, Done: workflow.IsClosed(st.Category), NextSprint: marked,
 	})
 	if err != nil {
 		return 0, err

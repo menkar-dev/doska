@@ -88,7 +88,7 @@ type ImportTx interface {
 	ImportReads
 	NextRank(ctx context.Context) (string, error)
 	// Без исполнителей: они назначаются после записей журнала. Номера — по порядку.
-	InsertImported(ctx context.Context, rows []ImportRow) ([]int64, error)
+	InsertImported(ctx context.Context, author string, rows []ImportRow) ([]int64, error)
 	AddImportedTags(ctx context.Context, tags []ImportTag) error
 	AppendImported(ctx context.Context, author string, events []ImportEvent) error
 	SetImportedAssignee(ctx context.Context, who string, ids []int64) error

@@ -56,8 +56,12 @@ With accounts, each project role holds rights: `edit` for the text and size of a
 `assign` (anyone) or `take` (a free issue for yourself) for the assignee, `plan` for priority, value, dates, sprint,
 order, release and project. `me`, `mine` and `currentUser()` are whoever is signed in or holds the personal token.
 
-A scheme can also give `edit`, `transition`, `comment`, `take` or `plan` to the **issue assignee**: it then applies
-only to the issues assigned to the person, on top of their role, in projects they can see.
+A scheme can also give `edit`, `transition`, `comment`, `take` or `plan` to the **issue assignee** and to the **issue
+author**: it then applies only to the issues assigned to the person, or created by them, on top of their role, in projects
+they can see. The author's rights work only where the person's role may `create` issues. The author is the account that
+created the issue (for an import, the one that ran it). To let a role edit only its own issues, take `edit` from the role
+and give it to the issue author. Such a person can still create a subtask or a blocked issue under someone else's one,
+if they may comment on it.
 
 **Quick filters** are buttons above the board columns, as in Jira: `Only my issues` and `Recently updated` are built
 in, and your own (a name, a JQL query, a tooltip) are added under Settings → Project (for that board) or Workspace (for
@@ -66,27 +70,28 @@ still count every card of the column. Over REST: `/api/v1/quick-filters`; over M
 
 ### Roles
 
-A new board starts with this default scheme. "Own" is what the assignee column adds on issues assigned to the person.
+A new board starts with this default scheme. "Assignee" and "Author" are what a person gets on top of the role on an
+issue assigned to them or created by them.
 
-| Right | Project owner (`administrator`) | Developer (`developer`) | Contributor (`contributor`) | Viewer (`viewer`) | Own |
-|---|---|---|---|---|---|
-| `browse`: see issues, watch them | yes | yes | yes | yes | |
-| `create` | yes | yes | yes | | |
-| `edit` | yes | yes | | | yes |
-| `transition` | yes | yes | | | yes |
-| `comment` | yes | yes | yes | | |
-| `take` a free issue | yes | yes | yes | | |
-| `assign` | yes | yes | | | |
-| `plan`: priority, value, dates, sprint, order, release, project | yes | yes | | | |
-| `delete` others' comments and files | yes | | | | |
-| `manage_sprints` | yes | | | | |
-| `administer` | yes | | | | |
+| Right | Project owner (`administrator`) | Developer (`developer`) | Contributor (`contributor`) | Viewer (`viewer`) | Assignee | Author |
+|---|---|---|---|---|---|---|
+| `browse`: see issues, watch them | yes | yes | yes | yes | | |
+| `create` | yes | yes | yes | | | |
+| `edit` | yes | yes | | | yes | yes |
+| `transition` | yes | yes | | | yes | |
+| `comment` | yes | yes | yes | | | |
+| `take` a free issue | yes | yes | yes | | | |
+| `assign` | yes | yes | | | | |
+| `plan`: priority, value, dates, sprint, order, release, project | yes | yes | | | | |
+| `delete` others' comments and files | yes | | | | | |
+| `manage_sprints` | yes | | | | | |
+| `administer` | yes | | | | | |
 
 Developer is for agents and trusted people; agents get it in every new project. A new project can get a project owner of its own
 when it is created.
 
 An existing board keeps its rights on update. It gets the role Contributor with no members and the scheme **Limited
-contributor** (the table above) with no projects; if the key or a name is already taken, neither is added and the settings
+contributor** (the table above without the Author column) with no projects; if the key or a name is already taken, neither is added and the settings
 journal says so. To move a project: Settings, the project, People — pick the scheme, then the roles. Before saving, the
 board shows what each person and agent gains and loses. To go back, pick the previous scheme there ("By default") and
 the previous roles. Over REST the same is `PUT /api/v1/projects/{key}/access/scheme` and `…/access/members` from a
