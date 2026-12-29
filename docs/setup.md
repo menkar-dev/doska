@@ -328,8 +328,17 @@ docker compose --profile pg cp pgbackup:/backups ./doska-pg-backups
 ```
 
 Keep `.env` with them: it is not in the copies, and without the same `TASKBOARD_SECRET_KEY` the GitHub tokens in a
-restored database cannot be read. On a new computer put `.env` back, run `docker compose --profile pg up -d postgres
-pgbackup`, then `docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/`.
+restored database cannot be read. On a new computer put `.env` back, prepare the server and bring the copies in, then
+restore as below, the attachment files included:
+
+```bash
+docker compose --profile pg up -d --wait postgres pgbackup
+# an empty schema brings the role of the board, a dump cannot be loaded without it
+MIGRATE_DATABASE_URL="$(sed -n 's/^MIGRATE_DATABASE_URL=//p' .env | tr -d "\"'\r")" \
+  docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
+scripts/pg-app-role.sh
+docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/
+```
 
 To restore a dump, load it into a new database, check it, and only then swap the names:
 

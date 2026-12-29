@@ -327,8 +327,17 @@ docker compose --profile pg cp pgbackup:/backups ./doska-pg-backups
 ```
 
 Рядом храните `.env`: в копии его нет, а без прежнего `TASKBOARD_SECRET_KEY` токены GitHub из восстановленной базы не
-прочитать. На новом компьютере верните `.env`, выполните `docker compose --profile pg up -d postgres pgbackup`, затем
-`docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/`.
+прочитать. На новом компьютере верните `.env`, подготовьте сервер и внесите копии, дальше восстановление как ниже,
+вместе с файлами вложений:
+
+```bash
+docker compose --profile pg up -d --wait postgres pgbackup
+# роль доски появляется вместе с пустой схемой, без неё дамп не загрузить
+MIGRATE_DATABASE_URL="$(sed -n 's/^MIGRATE_DATABASE_URL=//p' .env | tr -d "\"'\r")" \
+  docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
+scripts/pg-app-role.sh
+docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/
+```
 
 База должна быть в UTF-8 с локалью, которая знает регистр: в `compose.yaml` это уже настроено.
 
