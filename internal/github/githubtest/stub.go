@@ -241,7 +241,12 @@ func (s *Stub) answer(r *http.Request) (body any, perm string, ok bool) {
 		}
 		return obj{"workflow_runs": runs}, gitserver.PermRuns, true
 	case strings.HasPrefix(rest, "commits/") && strings.HasSuffix(rest, "/status"):
-		return obj{"state": "pending", "total_count": 0}, gitserver.PermStatuses, true
+		sha := strings.Split(rest, "/")[1]
+		state := map[gitserver.Tests]string{gitserver.Passed: "success", gitserver.Failed: "failure", gitserver.Running: "pending"}[repo.Tests[sha]]
+		if state == "" {
+			return obj{"state": "pending", "total_count": 0}, gitserver.PermStatuses, true
+		}
+		return obj{"state": state, "total_count": 1}, gitserver.PermStatuses, true
 	}
 	return nil, "", false
 }

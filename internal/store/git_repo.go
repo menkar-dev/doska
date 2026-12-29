@@ -350,11 +350,17 @@ func (r gitTx) SetGitRemote(ctx context.Context, project string, repo int64, ser
 	if err != nil || was.String == path {
 		return err == nil, err
 	}
-	for _, q := range []string{`DELETE FROM git_pulls WHERE repo_id = ?`, `DELETE FROM git_heads WHERE repo_id = ?`,
-		`DELETE FROM git_commits WHERE repo_id = ? AND from_server`, `DELETE FROM git_branches WHERE repo_id = ? AND from_server`} {
-		if _, err := r.tx.ExecContext(ctx, q, repo); err != nil {
-			return false, err
-		}
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_pulls WHERE repo_id = ?`, repo); err != nil {
+		return false, err
+	}
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_heads WHERE repo_id = ?`, repo); err != nil {
+		return false, err
+	}
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_commits WHERE repo_id = ? AND from_server`, repo); err != nil {
+		return false, err
+	}
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_branches WHERE repo_id = ? AND from_server`, repo); err != nil {
+		return false, err
 	}
 	_, err = r.tx.ExecContext(ctx, `INSERT INTO git_remotes(repo_id, server, path) VALUES (?, ?, ?)
 		ON CONFLICT (repo_id) DO UPDATE SET server = excluded.server, path = excluded.path, checked_at = NULL, error = '', missing = ''`,
