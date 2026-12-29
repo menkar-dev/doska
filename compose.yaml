@@ -95,6 +95,7 @@ services:
   # Копии базы: pg_dump -Fc раз в сутки в том pgbackups, хранится BACKUP_KEEP (14) последних.
   # Сайдкар в compose, а не планировщик хоста: он перезапускается вместе со стеком.
   # `pgbackup once <префикс>` — разовая копия (так её берёт deploy.sh перед миграцией).
+  # Рядом с дампами — файлы вложений из тома доски.
   pgbackup:
     profiles: [pg]
     image: postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
@@ -115,11 +116,23 @@ services:
     volumes:
       - pgbackups:/backups
       - ./scripts/pg-backup.sh:/pg-backup.sh:ro
+      - taskboard-data:/data:ro
+    # unhealthy: удачной суточной копии нет больше 26 часов.
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -maxdepth 1 -name 'taskboard-*.dump' -mmin -1560 | grep -q ."]
+      interval: 5m
+      timeout: 30s
+      retries: 3
+      start_period: 10m
+      start_interval: 10s
     read_only: true
     tmpfs:
       - /tmp
     cap_drop:
       - ALL
+    # вложения принадлежат пользователю доски и закрыты остальным: только чтение поверх прав
+    cap_add:
+      - DAC_READ_SEARCH
     security_opt:
       - no-new-privileges:true
 

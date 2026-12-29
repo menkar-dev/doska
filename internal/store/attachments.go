@@ -6,13 +6,17 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/demo"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -183,7 +187,17 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 		return 0, err
 	}
 	keep := s.Files.keep()
-	n := 0
+	// Пустая или чужая база не знает ни одного файла, кроме демо — судить, какие из них лишние, не по чему.
+	own := func(h string) bool { return !demo.Builtin(h) }
+	unknown := !slices.ContainsFunc(sums, own) && !slices.ContainsFunc(slices.Collect(maps.Keys(orphanSince)), own)
+	// После восстановления из старой копии файлы новее неё стали «ничьими»: держим их обычный срок.
+	at, err := runRepo{q: s.DB}.RestoredAt(ctx)
+	if err != nil {
+		return 0, err
+	}
+	restored, _ := time.Parse(TimeLayout, at)
+	hold := at != "" && time.Since(restored) < keep
+	n, spared := 0, 0
 	for _, e := range ents {
 		name := e.Name()
 		if !e.Type().IsRegular() {
@@ -203,6 +217,10 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 			if since, ok := orphanSince[name]; ok && time.Since(since) < age {
 				age = time.Since(since)
 			}
+			if unknown || hold {
+				spared++
+				continue
+			}
 			if age < keep || age < grace {
 				continue
 			}
@@ -215,6 +233,14 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 			forgetOrphan(ctx, s.DB, name)
 			s.mu.Unlock()
 		}
+	}
+	switch {
+	case spared > 0 && unknown:
+		log.Printf("уборка вложений пропущена: в базе нет ни одного вложения (демо не в счёт), а файлов в каталоге %d — они не тронуты; "+
+			"проверьте DB_PATH/DATABASE_URL или восстановите базу из копии", spared)
+	case spared > 0:
+		log.Printf("уборка вложений отложена: база восстановлена из копии %s, файлов без записи %d держатся ещё %s",
+			at, spared, (keep - time.Since(restored)).Round(time.Hour))
 	}
 	return n, nil
 }

@@ -68,6 +68,13 @@ COUNTS_SQL="SELECT tablename, (xpath('/row/c/text()', query_to_xml(format('selec
 GOT=$(docker exec "$NAME" psql -X -U postgres -d chk -tA -F "$(printf '\t')" -c "$COUNTS_SQL")
 echo "восстановлено таблиц: $(echo "$GOT" | grep -c .), строк всего: $(echo "$GOT" | awk -F'\t' '{s+=$2} END{print s+0}')"
 
+# файлы вложений лежат в томе рядом с копиями; у копии из файла на хосте их не проверить
+if [ -z "$SRC_HOST" ] && docker exec "$NAME" test -f "$DUMP.files"; then
+	docker exec "$NAME" bash -c 'total=0 lost=0
+while read -r h; do total=$((total + 1)); [ -f "${0%/*}/attachments/$h" ] || lost=$((lost + 1)); done <"$0.files"
+echo "вложений в копии: $total, файлов не хватает: $lost"' "$DUMP"
+fi
+
 if ! docker exec "$NAME" test -s "$DUMP.counts"; then
 	echo "нет $DUMP.counts — сверять не с чем (копия сделана не scripts/pg-backup.sh)" >&2
 	echo "$GOT" >&2

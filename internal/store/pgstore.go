@@ -159,6 +159,11 @@ func MigratePG(ctx context.Context, url string) error {
 			ErrNewerSchema, cur, len(PgMigrations))
 	}
 	fresh := cur == 0
+	if !fresh {
+		if err := conn.QueryRow(ctx, `SELECT to_regclass('public.fresh_init') IS NOT NULL`).Scan(&fresh); err != nil {
+			return err
+		}
+	}
 	for i := cur; i < len(PgMigrations); i++ {
 		step := pgGoSteps[PgMigrations[i]]
 		var src []byte
@@ -178,6 +183,9 @@ func MigratePG(ctx context.Context, url string) error {
 			// Без аргументов pgx шлёт простым протоколом — несколько операторов за раз.
 			_, err = tx.Exec(ctx, string(src))
 		}
+		if err == nil && fresh {
+			err = freshStepPG(ctx, tx, i)
+		}
 		if err != nil {
 			tx.Rollback(ctx)
 			return fmt.Errorf("№%d (%s): %w", i+1, PgMigrations[i], err)
@@ -190,22 +198,35 @@ func MigratePG(ctx context.Context, url string) error {
 			return err
 		}
 	}
-	if fresh {
-		if err := adoptReadyMatrixPG(ctx, conn); err != nil {
+	return nil
+}
+
+// Как freshStep у SQLite.
+func freshStepPG(ctx context.Context, tx pgx.Tx, i int) error {
+	if i == 0 {
+		if _, err := tx.Exec(ctx, `CREATE TABLE fresh_init(x INTEGER)`); err != nil {
 			return err
 		}
 	}
-	if fresh && slices.Contains(PgMigrations, "schema_pg_020_agent_tokens.sql") {
-		if _, err := conn.Exec(ctx, freshSharedSQL); err != nil {
-			return err
-		}
+	if i != len(PgMigrations)-1 {
+		return nil
 	}
-	if fresh && slices.Contains(PgMigrations, "schema_pg_012_demo.sql") {
-		_, err := conn.Exec(ctx, `INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', $1) ON CONFLICT DO NOTHING`,
-			time.Now().UTC().Format(TimeLayout))
+	if err := adoptReadyMatrix(pgxRunner{ctx, tx}); err != nil {
 		return err
 	}
-	return nil
+	if slices.Contains(PgMigrations, "schema_pg_020_agent_tokens.sql") {
+		if _, err := tx.Exec(ctx, freshSharedSQL); err != nil {
+			return err
+		}
+	}
+	if slices.Contains(PgMigrations, "schema_pg_012_demo.sql") {
+		if _, err := tx.Exec(ctx, `INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', $1) ON CONFLICT DO NOTHING`,
+			time.Now().UTC().Format(TimeLayout)); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx, `DROP TABLE fresh_init`)
+	return err
 }
 
 // Писатели идут строго по одному, поэтому проверка цикла связей и вставка видят одно состояние, а повторять после serialization failure не нужно; читатели блокировку не берут.

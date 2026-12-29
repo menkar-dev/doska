@@ -3,6 +3,7 @@ package store
 // Снимок проверяется до получения имени: всё под taskboard-*.db проверено.
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -94,9 +95,10 @@ type Backups struct {
 	lastOK time.Time
 }
 
-// На диске только читает каталог: статус до первой копии — из самого свежего лежащего снимка.
+// Убирает остатки прерванных копий; статус до первой копии — из самого свежего лежащего снимка.
 func NewBackups(st *Store, dir string, keep int) *Backups {
 	b := &Backups{store: st, dir: dir, keep: keep, Now: time.Now}
+	removeStaleTemps(dir)
 	if names, err := b.List(); err == nil && len(names) > 0 {
 		newest := names[len(names)-1]
 		at, _ := snapshotTime(newest)
@@ -221,6 +223,37 @@ func (b *Backups) Snapshot(ctx context.Context) error {
 	removed := prunePremigration(b.dir, premigrationKeep)
 	log.Printf("снимок перед миграцией: %s — integrity ok, задач %d; старых удалено %d", name, n, removed)
 	return nil
+}
+
+// Снимок перед миграцией схемы. База, не изменившаяся с прошлой упавшей попытки, даёт тот же
+// файл — тогда новый не нужен; из снимков одной версии остаются самый ранний и последний.
+func schemaSnapshot(ctx context.Context, db *sql.DB, dir, name string, v int) (string, int, error) {
+	pattern := filepath.Join(dir, fmt.Sprintf("%sschema-v%d-*%s", premigrationPrefix, v, BackupSuffix))
+	old, err := filepath.Glob(pattern) // по имени — по времени
+	if err != nil {
+		return "", 0, err
+	}
+	n, _, err := vacuumSnapshot(ctx, db, dir, name)
+	if err != nil || len(old) == 0 {
+		return name, n, err
+	}
+	final := filepath.Join(dir, name)
+	if prev := old[len(old)-1]; sameFile(prev, final) {
+		if err := os.Remove(final); err != nil {
+			return "", 0, err
+		}
+		return filepath.Base(prev), n, nil
+	}
+	for _, p := range old[1:] {
+		os.Remove(p)
+	}
+	return name, n, nil
+}
+
+func sameFile(a, b string) bool {
+	x, err1 := os.ReadFile(a)
+	y, err2 := os.ReadFile(b)
+	return err1 == nil && err2 == nil && bytes.Equal(x, y)
 }
 
 func prunePremigration(dir string, keep int) int {
@@ -380,18 +413,31 @@ func (b *Backups) rotate(s *BackupStatus) (int, error) {
 	if err != nil {
 		return 0, &backupError{failed, err}
 	}
+	removeStaleTemps(b.dir)
 	removed := 0
-	for len(names) > b.keep {
-		if err := os.Remove(filepath.Join(b.dir, names[0])); err != nil {
-			s.Kept = len(names)
+	for i := 0; i < len(names) && len(names)-removed > b.keep; i++ {
+		if names[i] == s.File { // часы перевели назад: только что снятый — «самый старый»
+			continue
+		}
+		if err := os.Remove(filepath.Join(b.dir, names[i])); err != nil {
+			s.Kept = len(names) - removed
 			return removed, &backupError{failed, fmt.Errorf("rotation: %w", err)}
 		}
-		os.RemoveAll(filepath.Join(b.dir, FilesDir(names[0])))
-		names = names[1:]
+		os.RemoveAll(filepath.Join(b.dir, FilesDir(names[i])))
 		removed++
 	}
-	s.Kept = len(names)
+	s.Kept = len(names) - removed
 	return removed, nil
+}
+
+// Остатки копий, прерванных вместе с процессом. Час — чтобы не тронуть идущую в соседнем.
+func removeStaleTemps(dir string) {
+	stale, _ := filepath.Glob(filepath.Join(dir, "*"+BackupSuffix+backupTemp+"*"))
+	for _, p := range stale {
+		if fi, err := os.Stat(p); err == nil && time.Since(fi.ModTime()) > time.Hour {
+			os.Remove(p)
+		}
+	}
 }
 
 // SQLite collects no statistics by itself, and without them the planner walks every issue to find the blocked ones.

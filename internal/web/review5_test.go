@@ -92,6 +92,9 @@ func TestAttachTotalQuota(t *testing.T) {
 func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 	s, _ := filesStore(t, 1024)
 	dir := s.Files.Dir
+	// базу без единого вложения уборка не трогает
+	_, err := s.Attach(context.Background(), store.Mk(t, s, "x"), "kept.txt", "claude-a", strings.NewReader("kept"))
+	store.Must(t, err)
 	old := time.Now().Add(-48 * time.Hour)
 	write := func(name string, at time.Time) {
 		p := filepath.Join(dir, name)

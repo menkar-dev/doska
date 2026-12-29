@@ -282,6 +282,9 @@ snapshot, a copied file), run `docker compose run --rm --no-deps doska -restored
 you revoked after the copy was made work again. Stop the board, run the command and start it; what the runners have
 already started has to be stopped on their computers.
 
+A restore also brings browser sessions, personal tokens, passwords and disabled users back to the state of the copy:
+revoke, change and disable again what you did after it was made.
+
 ## Postgres
 
 SQLite is enough for one team. To move an existing board to Postgres (Docker Compose 2.20 or newer):
@@ -295,28 +298,57 @@ SQLite is enough for one team. To move an existing board to Postgres (Docker Com
 To go back, remove both keys, run `docker compose run --rm --no-deps doska -back-to-sqlite` and
 `docker compose up -d doska`. Anything written to Postgres in the meantime is not copied back.
 
-The `pgbackup` service makes a daily dump; `scripts/pg-restore-check.sh` proves that the last one can be restored.
-Attachments stay in the `taskboard-data` volume and are not part of the dump.
+The `pgbackup` service makes a daily dump and copies the attachment files next to it, into `attachments/` of the
+`pgbackups` volume; only new files are copied, and a file stays while any kept dump lists it, whatever `BACKUP_KEEP`
+says. A dump whose files could not be copied is not kept. The container turns `unhealthy` (`docker compose ps`) when
+there has been no good daily dump for 26 hours. `scripts/pg-restore-check.sh` proves that the last dump can be
+restored. The copies are on the same disk as the board, so move them elsewhere regularly:
 
-Restoring a dump replaces the whole database:
+```bash
+docker compose --profile pg cp pgbackup:/backups ./doska-pg-backups
+```
+
+To restore a dump, load it into a new database, check it, and only then swap the names:
 
 ```bash
 export COMPOSE_PROFILES=pg
-docker compose stop doska
+docker compose run --rm --no-deps pgbackup once prerestore   # what there is now
 docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
-  -c 'DROP DATABASE taskboard WITH (FORCE)' -c 'CREATE DATABASE taskboard' \
-  -c 'REVOKE TEMPORARY ON DATABASE taskboard FROM PUBLIC'
+  -c 'CREATE DATABASE taskboard_restore' -c 'REVOKE TEMPORARY ON DATABASE taskboard_restore FROM PUBLIC'
 docker compose run --rm --no-deps --entrypoint pg_restore pgbackup \
-  -h postgres -U taskboard_owner -d taskboard --no-owner --exit-on-error --single-transaction \
+  -h postgres -U taskboard_owner -d taskboard_restore --no-owner --exit-on-error --single-transaction \
   /backups/taskboard-YYYYMMDD-HHMMSS.dump
-docker compose up -d doska
+docker compose exec -T postgres psql -U taskboard_owner -d taskboard_restore -c 'SELECT count(*) FROM tasks'
+```
+
+If a step fails, the board still runs on its database: `DROP DATABASE taskboard_restore` and start over. When the new
+one is right:
+
+```bash
+docker compose stop doska pgbackup
+docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
+  -c 'ALTER DATABASE taskboard RENAME TO taskboard_old' -c 'ALTER DATABASE taskboard_restore RENAME TO taskboard'
+# a dump older than the image needs the migrations; otherwise this does nothing
+MIGRATE_DATABASE_URL="$(sed -n 's/^MIGRATE_DATABASE_URL=//p' .env | tr -d "\"'\r")" \
+  docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
+docker compose up -d
+```
+
+The old database stays as `taskboard_old`. Drop it when you no longer need it (before the next restore at the latest):
+`docker compose exec -T postgres psql -U taskboard_owner -d postgres -c 'DROP DATABASE taskboard_old'`.
+
+If the `taskboard-data` volume is lost too, put the attachment files back:
+
+```bash
+docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh -c '
+  mkdir -p /data/attachments && cp -r /backups/attachments/. /data/attachments/ && chown -R 65532:65532 /data/attachments'
 ```
 
 Here too the runner tokens have to be issued again; the board notices a restored dump by itself. The same happens after
 the move from SQLite to Postgres and back.
 
-To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but run
-`docker tag doska:previous doska:local` before the last command.
+To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but first run
+`docker tag doska:previous doska:local`.
 
 ## Import from CSV
 
@@ -372,7 +404,25 @@ git pull && docker compose up -d --build
 ```
 
 Database migrations run on start, and the board takes a snapshot before them. On Postgres use `scripts/deploy.sh`: it
-makes a dump, migrates and only then replaces the container.
+stops the board, makes a dump, migrates and only then replaces the container.
+
+If an upgrade fails on SQLite, the previous image alone will not start once some migrations went through. Put back the
+earliest `premigration-schema-vN-…db` that the failed upgrade made (the time is in the name), then start the previous
+image:
+
+```bash
+docker compose stop
+docker run --rm -v taskboard-data:/data alpine ls /data/backups
+docker run --rm -v taskboard-data:/data alpine sh -c '
+  cp /data/taskboard.db /data/taskboard.db.failed &&
+  cp /data/backups/premigration-schema-vN-YYYYMMDD-HHMMSS.sss.db /data/taskboard.db &&
+  rm -f /data/taskboard.db-wal /data/taskboard.db-shm &&
+  chown 65532:65532 /data/taskboard.db'
+git checkout <previous commit> && docker compose up -d --build
+```
+
+After `scripts/deploy.sh` the last line is `docker tag doska:previous doska:local && docker compose up -d`. With the
+published image set `DOSKA_TAG` to the previous version; the volume of `deploy/compose.yaml` is `doska-data`.
 
 ### Upgrading to agent tokens
 
