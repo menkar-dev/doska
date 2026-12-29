@@ -69,7 +69,7 @@ person's personal tokens unless you untick the box (`-keep-tokens` with `-set-pa
 Failed sign-ins and wrong tokens are rate limited per address (IPv6: per /64) and per username. Correct credentials
 do not use up the limit; under continuous guessing a password sign-in may answer 429 for a while.
 
-`/healthz` answers `ok` or `degraded` to a request with the `X-Health-Secret` header, otherwise 404. Without
+`/healthz` answers `ok` to a request with the `X-Health-Secret` header, otherwise 404. Without
 `TASKBOARD_HEALTH_SECRET` a random secret is created at start, and only the container's own check
 (`docker exec doska /doska -health`) can use it.
 
