@@ -225,7 +225,7 @@ ops | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 
 == sprint_tasks (sprint_id, task_id, points, category)
 1 | 1 | <nil> | active
 == audit (id, at, author, subject, text, key, args)
-1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов | <nil> | <nil>
+1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 8 статусов с флагами и WIP, 28 переходов | <nil> | <nil>
 2 | <wall> | api | user:owner | Password of user owner changed | au.user_password | ["owner"]
 3 | <wall> | test | project:doska | Project created: «doska», keys DSK-…, workflow «Standard» | au.project_created | ["doska","DSK","Standard"]
 4 | <wall> | test | project:tracker | Project created: «tracker», keys TRC-…, workflow «Standard» | au.project_created | ["tracker","TRC","Standard"]

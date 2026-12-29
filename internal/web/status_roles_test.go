@@ -128,7 +128,7 @@ func TestMCPInstructionsFromRoles(t *testing.T) {
 func TestMCPInstructionsDefaultWorkflow(t *testing.T) {
 	s := store.NewTestStore(t)
 	got := mcp.McpInstructions(mcp.DefaultRoles(service.New(s)))
-	for _, k := range []string{"in_progress", "waiting_owner", "waiting_device"} {
+	for _, k := range []string{"in_progress", "waiting_owner"} {
 		if !strings.Contains(got, k) {
 			t.Errorf("в инструкции нет %q", k)
 		}

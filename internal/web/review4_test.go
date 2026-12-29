@@ -234,7 +234,9 @@ func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
 	wf, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "infra")
-	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: wf.Transitions, Author: "test"}
+	in := store.WorkflowInput{Name: wf.Name, Statuses: append([]workflow.WStatus{}, wf.Statuses...), Transitions: append([]workflow.Transition{}, wf.Transitions...), Author: "test"}
+	in.Statuses = append(in.Statuses, workflow.WStatus{Key: "waiting_device", Label: "Waiting for Device", Category: "waiting"})
+	in.Transitions = append(in.Transitions, workflow.Transition{From: "in_progress", To: "waiting_device"}, workflow.Transition{From: "waiting_device", To: "ready"})
 	for i := range in.Statuses {
 		switch in.Statuses[i].Key {
 		case "waiting_owner":

@@ -138,6 +138,7 @@ var unfilteredFiles = map[string]string{
 	"store/sprint_tails_migration.go": "миграции",
 	"store/directory_migration.go":    "миграции",
 	"store/assignee_migration.go":     "migration: the whole board is read",
+	"store/standard_workflow.go":      "migration: the whole board is read",
 	"store/demo_repo.go":              "заливка и удаление демо-проекта по его же ключу, только администратор",
 	"store/task_tx.go":                "единица работы: правила и записи задачи, право на которую уже проверено",
 }

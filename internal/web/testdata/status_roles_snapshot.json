@@ -103,12 +103,11 @@
    },
    {
     "key": "waiting_device",
-    "label": "Waiting for Device",
+    "label": "Wait device",
     "category": "waiting",
-    "color": "#7048e8",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Waiting+for+Device%22"
+    "href": "/search?jql=status+%3D+%22Wait+device%22"
    },
    {
     "key": "blocked",
@@ -373,15 +372,6 @@
     "n": 0,
     "sp": 0,
     "href": "/search?jql=status+%3D+%22Waiting+for+a+decision%22+AND+project+%3D+infra"
-   },
-   {
-    "key": "waiting_device",
-    "label": "Waiting for Device",
-    "category": "waiting",
-    "color": "#7048e8",
-    "n": 0,
-    "sp": 0,
-    "href": "/search?jql=status+%3D+%22Waiting+for+Device%22+AND+project+%3D+infra"
    },
    {
     "key": "blocked",

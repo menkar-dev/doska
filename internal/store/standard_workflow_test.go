@@ -83,8 +83,8 @@ func TestStandardWorkflowDefinition(t *testing.T) {
 			}
 		}
 	}
-	if len(w.Statuses) != 9 || n != 35 {
-		t.Fatalf("статусов %d (ждали 9), переходов %d (ждали 35)", len(w.Statuses), n)
+	if len(w.Statuses) != 8 || n != 28 {
+		t.Fatalf("статусов %d (ждали 8), переходов %d (ждали 28)", len(w.Statuses), n)
 	}
 }
 
@@ -99,7 +99,7 @@ func TestStandardWorkflowOnFreshDatabase(t *testing.T) {
 	s.DB.QueryRow(`SELECT count(*) FROM workflow_statuses WHERE workflow_id = 1`).Scan(&nst)
 	s.DB.QueryRow(`SELECT count(*) FROM workflow_transitions WHERE workflow_id = 1`).Scan(&ntr)
 	s.DB.QueryRow(`SELECT count(*) FROM workflows`).Scan(&nwf)
-	if nst != 9 || ntr != 35 || nwf != 1 {
+	if nst != 8 || ntr != 28 || nwf != 1 {
 		t.Fatalf("статусов %d, переходов %d, процессов %d", nst, ntr, nwf)
 	}
 	ctx := context.Background()
@@ -157,6 +157,25 @@ func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
 		if got != st {
 			t.Errorf("задача %d: статус %q, был %q", ids[i], got, st)
 		}
+	}
+}
+
+func TestStandardWorkflowKeepsStatusWithIssues(t *testing.T) {
+	s, err := openMemSeeded(t, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	stdReseed(t, s)
+	tk, err := s.Create(context.Background(), NewTask{Title: "x", Author: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	RawSetStatus(t, s.DB, tk.ID, "waiting_device")
+	before := stdDump(t, s.DB)
+	applyStandardStep(t, s)
+	if got := stdDump(t, s.DB); got != before {
+		t.Fatalf("процесс изменён:\n%s\nбыло:\n%s", got, before)
 	}
 }
 

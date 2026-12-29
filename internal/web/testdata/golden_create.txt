@@ -47,7 +47,7 @@
 
 ## unknown status
 -- POST /api/tasks 400
-{"code":"err.wf.status_unknown","error":"invalid request: status \"nope\" is not in workflow \"Standard\"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for a decision» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (see get_workflow)"}
+{"code":"err.wf.status_unknown","error":"invalid request: status \"nope\" is not in workflow \"Standard\"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for a decision» (waiting_owner), «Done» (done), «Won't Do» (cancelled) (see get_workflow)"}
 
 ## closed sprint
 -- POST /api/tasks 400

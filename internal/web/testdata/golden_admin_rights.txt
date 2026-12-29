@@ -511,7 +511,7 @@ tracker | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1
 1 | 1 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 2 | 2 | event | test | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"p","a":[]}]
 == audit (id, at, author, subject, text, key, args)
-1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов | <nil> | <nil>
+1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 8 статусов с флагами и WIP, 28 переходов | <nil> | <nil>
 2 | <wall> | api | user:owner | Password of user owner changed | au.user_password | ["owner"]
 3 | 2026-12-01T10:00:00.000Z | test | project:doska | Project created: «doska», keys DSK-…, workflow «Standard» | au.project_created | ["doska","DSK","Standard"]
 4 | 2026-12-01T10:00:00.000Z | test | project:tracker | Project created: «tracker», keys TRC-…, workflow «Standard» | au.project_created | ["tracker","TRC","Standard"]
@@ -554,9 +554,8 @@ tracker | tracker |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | TRC | 2 | <nil>
 1 | review | Code Review | #0c8599 | active | 3 | 3 | false | false
 1 | qa | Testing | #5f3dc4 | active | 2 | 4 | false | false
 1 | waiting_owner | Waiting for a decision | #b54708 | waiting | <nil> | 5 | true | false
-1 | waiting_device | Waiting for Device | #7048e8 | waiting | <nil> | 6 | false | false
-1 | done | Done | #2b8a3e | done | <nil> | 7 | false | false
-1 | cancelled | Won't Do | #adb5bd | cancelled | <nil> | 8 | false | false
+1 | done | Done | #2b8a3e | done | <nil> | 6 | false | false
+1 | cancelled | Won't Do | #adb5bd | cancelled | <nil> | 7 | false | false
 == workflow_transitions (workflow_id, from_key, to_key)
 == labels (key, name, color, description, created_at)
 mcp-l | mcp-l |  |  | 2026-12-01T10:00:00.000Z
