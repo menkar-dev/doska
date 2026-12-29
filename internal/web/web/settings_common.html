@@ -103,3 +103,30 @@
   </form>
 </dialog>
 {{end}}
+
+{{/* список перерисовывает settings.js, вырезая его из свежей страницы */}}
+{{define "quick-filters"}}<section class="ps-sec" id="quick" data-sec="quick" data-quick="{{.Project}}" aria-labelledby="h-quick">
+  <header><h2 id="h-quick">{{tr "set.quick_title"}}</h2><p>{{if .Project}}{{tr "set.quick_sub"}}{{else}}{{tr "set.quick_sub_ws"}}{{end}}</p></header>
+  <div class="body" data-quick-list>
+    {{range .Items}}<div class="ps-quick" data-quick-id="{{.ID}}" data-name="{{.Name}}" data-jql="{{.JQL}}" data-desc="{{.Description}}" data-pos="{{.Position}}">
+      <div class="t"><b>{{.Name}}</b> <code>{{.JQL}}</code>{{with .Description}} <span class="muted small">{{.}}</span>{{end}}</div>
+      {{if not $.ReadOnly}}<span class="acts">
+        <button type="button" data-quick-up title="{{tr "set.quick_up" .Name}}" aria-label="{{tr "set.quick_up" .Name}}">↑</button>
+        <button type="button" data-quick-down title="{{tr "set.quick_down" .Name}}" aria-label="{{tr "set.quick_down" .Name}}">↓</button>
+        <button type="button" data-quick-edit>{{tr "set.quick_edit"}}</button>
+        <button type="button" data-quick-delete>{{tr "set.quick_delete"}}</button>
+      </span>{{end}}
+    </div>{{else}}<p class="muted small">{{tr "set.quick_empty"}}</p>{{end}}
+  </div>
+  {{if not .ReadOnly}}<footer><button type="button" data-quick-new>{{tr "set.quick_add"}}</button></footer>
+  <dialog class="modal" id="dlg-quick" aria-labelledby="dlg-quick-h">
+    <form class="modal-form" method="dialog">
+      <h2 id="dlg-quick-h" data-quick-h></h2>
+      <label class="f-name"><span class="f-l">{{tr "set.quick_name"}}</span><input name="name" required maxlength="40" autocomplete="off"></label>
+      <label class="f-wide"><span class="f-l">{{tr "set.quick_jql"}}</span><textarea name="jql" rows="3" required spellcheck="false"></textarea></label>
+      <label class="f-wide"><span class="f-l">{{tr "set.quick_desc"}}</span><input name="description" maxlength="200" autocomplete="off"></label>
+      <p class="form-err" data-dialog-err role="alert" hidden></p>
+      <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.quick_save"}}</button></div>
+    </form>
+  </dialog>{{end}}
+</section>{{end}}

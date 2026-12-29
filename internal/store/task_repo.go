@@ -407,6 +407,16 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 			args = append(args, jq.Args...)
 		}
 	}
+	for _, src := range f.Also {
+		q, err := CompileJQL(ctx, r.q, r.d, src, r.now())
+		if err != nil {
+			return nil, err
+		}
+		if q.Where != "" {
+			where = append(where, q.Where)
+			args = append(args, q.Args...)
+		}
+	}
 	if len(f.IDs) > 0 {
 		ph := make([]string, len(f.IDs))
 		for i, id := range f.IDs {

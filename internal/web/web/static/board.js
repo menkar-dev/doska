@@ -84,6 +84,7 @@
     setSize(p.get("size") || LS.get("size", "m"), false);
     applyCols();
     applyLanes();
+    applyQuick();
     syncBar();
   }
   TB.hooks.push({
@@ -233,5 +234,66 @@
     TB.say(T("js.board.added", handle, name));
   }
 
+  // Быстрые фильтры: включённые — в адресе, свёрнутость ряда — в куке.
+  const qfBox = () => main.querySelector("[data-qf]");
+  const qfOn = () => [...main.querySelectorAll("[data-qf-id][aria-pressed=true]")].map((b) => b.dataset.qfId);
+  const phone = window.matchMedia("(max-width: 760px)");
+  const qfShut = (box) => box.classList.contains("shut") || (box.classList.contains("auto") && phone.matches);
+  function qfURL(ids) {
+    const p = params();
+    if (ids.length) p.set("qf", ids.join(",")); else p.delete("qf");
+    const s = p.toString();
+    return location.pathname + (s ? "?" + s : "");
+  }
+  function applyQuick() {
+    const box = qfBox();
+    if (!box) return;
+    box.querySelector("[data-qf-toggle]").setAttribute("aria-expanded", qfShut(box) ? "false" : "true");
+  }
+  phone.addEventListener("change", applyQuick);
+  const live = document.createElement("div");
+  live.className = "vh";
+  live.setAttribute("role", "status");
+  document.body.append(live);
+  let queue = Promise.resolve();
+  function qfGo(ids, focusID) {
+    history.pushState(null, "", qfURL(ids));
+    for (const b of main.querySelectorAll("[data-qf-id]")) {
+      const on = ids.includes(b.dataset.qfId);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    queue = queue.then(async () => {
+      await TB.refresh();
+      const box = qfBox();
+      if (!box) return;
+      const b = focusID && box.querySelector('[data-qf-id="' + CSS.escape(focusID) + '"]');
+      // выключенный в свёрнутом ряду скрыт — фокус на «Фильтры»
+      (b && b.offsetParent ? b : box.querySelector("[data-qf-toggle]")).focus({ preventScroll: true });
+      live.textContent = box.dataset.qfSay;
+    });
+  }
+  window.addEventListener("popstate", () => TB.refresh());
+  main.addEventListener("click", (e) => {
+    const item = e.target.closest("[data-qf-id]");
+    if (item) {
+      const id = item.dataset.qfId;
+      const cur = qfOn();
+      qfGo(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id], id);
+      return;
+    }
+    if (e.target.closest("[data-qf-reset]")) { qfGo([], ""); return; }
+    const t = e.target.closest("[data-qf-toggle]");
+    if (!t) return;
+    const box = qfBox();
+    const open = qfShut(box);
+    box.classList.remove("open", "shut", "auto");
+    box.classList.add(open ? "open" : "shut");
+    setCookie("qf", open ? "open" : "shut");
+    applyQuick();
+  });
+
   apply();
+  // номера, которых доска не приняла, из адреса уходят; только при загрузке — позднее адрес новее разметки
+  if (qfBox() && (params().get("qf") || "") !== qfOn().join(",")) history.replaceState(null, "", qfURL(qfOn()));
 })();

@@ -777,6 +777,7 @@ type column struct {
 	wipMixed bool
 	seen     int  // сколько процессов описывают этот ключ
 	Add      bool // the workflow lets a new issue into the column
+	Total    int  // все карточки колонки в проекте и спринте, при любом фильтре; считается только при лимите
 }
 
 func (c *column) WIPText() string {
@@ -786,7 +787,12 @@ func (c *column) WIPText() string {
 	return strconv.Itoa(len(c.Cards)) + " / " + strconv.Itoa(*c.WIP)
 }
 
-func (c *column) Over() bool { return c.WIP != nil && len(c.Cards) > *c.WIP }
+func (c *column) Over() bool { return c.WIP != nil && c.Total > *c.WIP }
+
+func (c *column) Limit() int { return *c.WIP }
+
+// фильтры скрыли часть карточек колонки с лимитом
+func (c *column) Filtered() bool { return c.WIP != nil && c.Total != len(c.Cards) }
 
 func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 	wfs := map[int64]*workflow.Workflow{}
@@ -856,6 +862,8 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		cats = append(cats, "cancelled")
 	}
 	f.Category, f.Status = cats, nil
+	bar := a.quickBar(r, f.Project)
+	f.Also = bar.queries()
 	tasks, problem, err := a.listTasks(r, &f)
 	if err != nil {
 		uiErr(w, r, err)
@@ -934,6 +942,10 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		kept = append(kept, c)
 	}
 	cols = kept
+	if err := a.countColumns(r.Context(), cols, f); err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.markAddable(r.Context(), cols, f.Project, sprint)
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	c := a.common(r, "board", "title.board")
@@ -955,12 +967,46 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
 	c.Scripts = []string{"/static/board.js"}
+	if f.Project != "" && service.PrincipalOf(r.Context()).Require(service.PermAdminister, f.Project) == nil {
+		bar.Configure = "/settings/projects/" + url.PathEscape(f.Project) + "#quick"
+	} else if f.Project == "" && service.IsAdmin(r.Context()) {
+		bar.Configure = "/settings/workspace#quick"
+	}
 	code := http.StatusOK
 	if problem != nil {
 		code = http.StatusBadRequest
 	}
 	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem})
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, len(tasks)})
+}
+
+// Лимит WIP и его цвет — по всем карточкам колонки, а не по видимым.
+func (a *app) countColumns(ctx context.Context, cols []*column, f store.Filter) error {
+	byKey := map[string]*column{}
+	var keys []string
+	for _, c := range cols {
+		c.Total = len(c.Cards)
+		if c.WIP != nil {
+			byKey[c.Key], keys = c, append(keys, c.Key)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	all, err := a.svc.Tasks().List(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Status: keys,
+		IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject})
+	if err != nil {
+		return err
+	}
+	for _, c := range byKey {
+		c.Total = 0
+	}
+	for _, t := range all {
+		if c := byKey[t.Status]; c != nil {
+			c.Total++
+		}
+	}
+	return nil
 }
 
 // не разобрался jql — список без него и объяснение
@@ -1512,6 +1558,11 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	labels, _ := a.svc.Labels().List(ctx)
+	quick, err := a.svc.QuickFilters().List(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js", "/static/people.js"}
@@ -1534,7 +1585,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		LabelCount     int
 		People         *service.ProjectPeopleDTO
 		Launch         *service.LaunchSettingsDTO
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch})
+		Quick          []service.QuickDTO
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, quick})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
@@ -1593,11 +1645,17 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	quick, err := a.svc.QuickFilters().List(ctx, "")
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
 		Current   *service.WorkflowView
 		Audit     []service.AuditEntryDTO
 		Demo      service.DemoDTO
-	}{c, wfs, cur, audit, demo})
+		Quick     []service.QuickDTO
+	}{c, wfs, cur, audit, demo, quick})
 }

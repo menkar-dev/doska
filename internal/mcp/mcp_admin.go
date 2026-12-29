@@ -74,6 +74,17 @@ type worklogDeleteIn struct {
 	ID     int64  `json:"id" jsonschema:"work log entry number (id in worklog from get_task)"`
 }
 
+type quickIn struct {
+	Action      string  `json:"action" jsonschema:"list, save (create, or change by id) or delete"`
+	Author      string  `json:"author,omitempty" jsonschema:"your agent name, for save and delete"`
+	ID          int64   `json:"id,omitempty" jsonschema:"filter number, to change or delete"`
+	Project     string  `json:"project,omitempty" jsonschema:"for list and a new filter; empty — workspace-wide"`
+	Name        *string `json:"name,omitempty" jsonschema:"button text, up to 40 characters"`
+	JQL         *string `json:"jql,omitempty" jsonschema:"query without ORDER BY"`
+	Description *string `json:"description,omitempty" jsonschema:"tooltip"`
+	Position    *int    `json:"position,omitempty" jsonschema:"place in the row, from 0"`
+}
+
 type filterDeleteIn struct {
 	Author string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token) — the author of the filter"`
 	Filter string `json:"filter" jsonschema:"saved filter: name or number (list_filters)"`
@@ -440,6 +451,40 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 			return nil, nil, err
 		}
 		v, err := svc.Projects().SetBoardSettings(ctx, in.Project, in.ShowBacklog, in.CollapseGroups, in.Author)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(v)
+	})
+
+	addTool(s, &mcp.Tool{
+		Name:        "quick_filters",
+		Annotations: closedW,
+		Description: "Quick filter buttons above the board: list, save or delete. Writing: project administrators; workspace-wide ones: administrators only.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in quickIn) (*mcp.CallToolResult, any, error) {
+		if in.Action == "list" {
+			v, err := svc.QuickFilters().List(ctx, in.Project)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(map[string]any{"items": v})
+		}
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		dto := service.QuickInputDTO{Name: in.Name, JQL: in.JQL, Description: in.Description, Position: in.Position, Author: in.Author}
+		var v any = map[string]bool{"ok": true}
+		var err error
+		switch {
+		case in.Action == "delete":
+			err = svc.QuickFilters().Delete(ctx, in.ID, in.Author)
+		case in.Action != "save":
+			err = i18n.Invalid("err.quick.action", in.Action)
+		case in.ID == 0:
+			v, err = svc.QuickFilters().Create(ctx, in.Project, dto)
+		default:
+			v, err = svc.QuickFilters().Update(ctx, in.ID, dto)
+		}
 		if err != nil {
 			return nil, nil, err
 		}

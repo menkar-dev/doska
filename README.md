@@ -48,6 +48,11 @@ order, release and project. `me`, `mine` and `currentUser()` are whoever is sign
 A scheme can also give `edit`, `transition`, `comment`, `take` or `plan` to the **issue assignee**: it then applies
 only to the issues assigned to the person, on top of their role, in projects they can see.
 
+**Quick filters** are buttons above the board columns, as in Jira: `Only my issues` and `Recently updated` are built
+in, and your own (a name, a JQL query, a tooltip) are added under Settings → Project (for that board) or Workspace (for
+every board). Enabled filters combine with AND and live in the page address, so a link shows the same cards. WIP limits
+still count every card of the column. Over REST: `/api/v1/quick-filters`; over MCP: `quick_filters`.
+
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
 Settings, access, backups and Postgres: [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

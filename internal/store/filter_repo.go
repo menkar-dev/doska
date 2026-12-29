@@ -52,11 +52,11 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 		return out, err
 	}
 	rows.Close() // разбор запроса сам читает базу
-	return r.visible(ctx, out)
+	return r.narrow(ctx, out, false)
 }
 
 // Сломанный для всех фильтр участнику не показывается.
-func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*issue.SavedFilter, error) {
+func (r filterRepo) narrow(ctx context.Context, fs []*issue.SavedFilter, inProject bool) ([]*issue.SavedFilter, error) {
 	sight, err := statusRepo{q: r.q}.sight(ctx)
 	if err != nil {
 		return nil, err
@@ -69,6 +69,7 @@ func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*is
 			continue
 		}
 		if own := me != nil && f.Author != "" && (f.Author == me.Author || f.Author == me.Name); !own {
+			facts.NamesProject = facts.NamesProject || inProject
 			ok, err := r.showsForeign(ctx, facts)
 			if err != nil {
 				return nil, err

@@ -41,6 +41,7 @@ func (a *app) routesAPI(mux *router) {
 	a.routesPlanning(mux)
 	a.routesImport(mux)
 	a.routesSearch(mux)
+	a.routesQuickFilters(mux)
 	a.routesReports(mux)
 	a.routesAttach(mux)
 	a.routesNotify(mux)

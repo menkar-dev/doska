@@ -20,7 +20,7 @@
   <div class="yt-query" title="{{tr "brd.jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
     <input type="text" name="jql" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}"{{if .Problem}} aria-invalid="true" aria-describedby="jql-problem-jql"{{end}} aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
-    <button type="button" class="ico" data-new="filter" data-jql="{{filterJQL $.Query}}" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
+    <button type="button" class="ico" data-new="filter" data-jql="{{.Quick.SaveJQL $.Query}}" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
     {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
     <details class="yt-filters">
       <summary class="ico" title="{{tr "brd.more_filters"}}" aria-label="{{tr "brd.more_filters"}}">⚙</summary>
@@ -57,8 +57,17 @@
   </div>
   {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
   <input type="hidden" name="lanes" value="{{.LanesMode}}">
+  {{with .Quick.Value}}<input type="hidden" name="qf" value="{{.}}">{{end}}
   {{with $.Query.Get "size"}}<input type="hidden" name="size" value="{{.}}">{{end}}
 </form>
+{{with .Quick}}
+  <div class="qf {{.Mode}}" data-qf data-qf-say="{{trn "qf.count" $.Shown}}" role="group" aria-label="{{tr "qf.group"}}">
+    <button type="button" class="yt-btn qf-toggle" data-qf-toggle aria-expanded="{{if eq .Mode "shut"}}false{{else}}true{{end}}">{{tr "qf.toggle"}}{{if .On}} <span class="qf-n" aria-hidden="true">{{.On}}</span><span class="vh">{{trn "qf.on_count" .On}}</span>{{end}}</button>
+    {{range .Items}}<button type="button" class="yt-btn qf-item{{if .On}} on{{end}}" data-qf-id="{{.ID}}" aria-pressed="{{.On}}"{{with .Desc}} title="{{.}}"{{end}}>{{.Name}}</button>
+    {{end}}{{if .On}}<button type="button" class="link qf-reset" data-qf-reset>{{tr "qf.reset"}}</button>{{end}}
+    {{with .Configure}}<a class="qf-cfg" href="{{.}}">{{tr "qf.configure"}}</a>{{end}}
+  </div>
+{{end}}
   <div class="yt-tools">
     <span class="yt-lbl">{{tr "brd.swimlanes"}} <span class="yt-seg" role="group" aria-label="{{tr "brd.swimlanes"}}">
       <a href="{{.LaneURL "none"}}" data-lanes="none" {{if eq .LanesMode "none"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_none"}}</a>
@@ -74,6 +83,8 @@
   </div>
 </div>
 {{with .Problem}}{{template "jql-problem" .}}{{end}}
+{{range .Quick.Broken}}<p class="hint small" role="alert">✗ {{.}}</p>{{end}}
+{{if and .Quick.On (not .Shown)}}<p class="hint qf-empty">{{tr "qf.none_match"}} <button type="button" class="link" data-qf-reset>{{tr "qf.reset_long"}}</button></p>{{end}}
 {{with .SprintNote}}<p class="hint small">{{.}}{{if canSprint 0}} <button type="button" class="link" data-new="sprint">{{tr "pl.new"}}</button>{{end}}</p>{{end}}
 
 {{$mode := .LanesMode}}
@@ -108,7 +119,7 @@
 {{range $i, $c := .Columns}}
   <h2 class="colh{{if $c.Over}} over{{end}}" data-col="{{$c.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}}>
     <span class="colh-t">{{$c.Label}}</span>
-    <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}">{{$c.WIPText}}</span>
+    <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}">{{if $c.Filtered}}{{tr "brd.wip_of" (len $c.Cards) $c.Total $c.Limit}}{{else}}{{$c.WIPText}}{{end}}</span>
     {{if $c.Add}}<button type="button" class="plus" data-new="issue" data-status="{{$c.Key}}" data-in-sprint="{{with $.Sprint}}{{.ID}}{{end}}" title="{{tr "brd.add_here" $c.Label}}" aria-label="{{tr "brd.add_here" $c.Label}}">+</button>{{end}}
     <button type="button" class="cc" data-collapse="{{$c.Key}}" title="{{tr "brd.collapse"}}" aria-label="{{tr "brd.collapse_aria" $c.Label}}" aria-expanded="true">‹</button>
     <button type="button" class="vt" data-collapse="{{$c.Key}}" title="{{tr "brd.expand"}}" aria-label="{{tr "brd.expand_aria" $c.Label}}" aria-expanded="false">{{$c.Label}} · {{len $c.Cards}}</button>
