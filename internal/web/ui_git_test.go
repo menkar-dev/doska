@@ -163,7 +163,10 @@ func TestBrowserGitServers(t *testing.T) {
 		section = "#git-servers"
 		shoot("token-partial", "/settings/workspace", none)
 
-		set(func() { delete(world.Denied, gitserver.PermRuns) })
+		set(func() {
+			delete(world.Denied, gitserver.PermRuns)
+			api.Pulls[0].Head = gitservertest.SHA(1001)
+		})
 		u.open("/settings/workspace")
 		u.nav(func() { u.click("[data-git-check]") })
 		u.wait("repaired", `!!document.querySelector("[data-git-server] .git-tok .st-passed")`)
