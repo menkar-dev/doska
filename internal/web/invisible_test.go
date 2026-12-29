@@ -659,7 +659,9 @@ func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered
 	}
 }
 
-var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago|just now)`)
+var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago|just now|` +
+	// shown times: the two boards are seeded one after the other and may straddle a minute
+	`\b\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) \d{1,2}, (\d{4} )?\d{2}:\d{2}\b)`)
 
 var zqPartialRe = regexp.MustCompile(` ?<span class="chip" title="[^"]*">partial</span>`)
 

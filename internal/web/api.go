@@ -34,7 +34,6 @@ func (a *app) routesAPI(mux *router) {
 	mux.api("DELETE /issues/{id}/links", a.apiUnlink)
 	mux.api("POST /issues/{id}/move", a.apiMove)
 	mux.api("GET /summary", a.apiSummary)
-	mux.api("POST /admin/backup", a.apiBackup)
 	mux.api("GET /meta", a.apiMeta)
 	mux.api("GET /fields", a.apiFields)
 	a.routesSettings(mux)
@@ -105,7 +104,7 @@ func isJSON(r *http.Request) bool {
 	return err == nil && mt == "application/json"
 }
 
-// даже если обработчик тела не читает, как POST /api/v1/admin/backup
+// даже если обработчик тела не читает
 func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -580,32 +579,7 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	out := struct {
-		*service.SummaryDTO
-		Backup *store.BackupStatus `json:"backup,omitempty"`
-	}{SummaryDTO: service.NewSummaryDTO(s)}
-	if service.RequireAdmin(r.Context()) == nil {
-		out.Backup = a.backups.Status().In(apiLang(r))
-	}
-	writeJSON(w, http.StatusOK, out)
-}
-
-// 200 — записан и проверен, 500 — нет
-func (a *app) apiBackup(w http.ResponseWriter, r *http.Request) {
-	if err := service.RequireAdmin(r.Context()); err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	if a.backups == nil {
-		http.NotFound(w, r)
-		return
-	}
-	s, err := a.backups.Run(r.Context())
-	code := http.StatusOK
-	if err != nil {
-		code = http.StatusInternalServerError
-	}
-	writeJSON(w, code, s.In(apiLang(r)))
+	writeJSON(w, http.StatusOK, service.NewSummaryDTO(s))
 }
 
 func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {

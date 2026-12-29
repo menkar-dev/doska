@@ -16,13 +16,12 @@ import (
 
 type taskRepo struct {
 	q            Querier
-	d            Dialect
 	now          func() time.Time
 	archiveAfter func() time.Duration // читаются при каждом запросе: тесты подменяют их после сборки
 }
 
 func (s *Store) taskRepo() taskRepo {
-	return taskRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }, archiveAfter: func() time.Duration { return s.archiveAfter }}
+	return taskRepo{q: s.DB, now: func() time.Time { return s.Now() }, archiveAfter: func() time.Duration { return s.archiveAfter }}
 }
 
 func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
@@ -275,7 +274,7 @@ func (r taskRepo) ResolveRef(ctx context.Context, ref string) (int64, error) {
 
 // В байтовом порядке.
 func (r taskRepo) Assignees(ctx context.Context) ([]string, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+AndVis(ctx, "project")+` GROUP BY assignee ORDER BY `+r.d.ByteOrder("assignee"))
+	rows, err := r.q.QueryContext(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+AndVis(ctx, "project")+` GROUP BY assignee ORDER BY assignee COLLATE "C"`)
 	if err != nil {
 		return nil, err
 	}
@@ -405,7 +404,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var jq *JQLQuery
 	if strings.TrimSpace(f.JQL) != "" {
 		var err error
-		if jq, err = CompileJQL(ctx, r.q, r.d, f.JQL, r.now()); err != nil {
+		if jq, err = CompileJQL(ctx, r.q, f.JQL, r.now()); err != nil {
 			return nil, err
 		}
 		if jq.Where != "" {
@@ -414,7 +413,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		}
 	}
 	for _, src := range f.Also {
-		q, err := CompileJQL(ctx, r.q, r.d, src, r.now())
+		q, err := CompileJQL(ctx, r.q, src, r.now())
 		if err != nil {
 			return nil, err
 		}

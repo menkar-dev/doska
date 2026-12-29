@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -134,40 +133,6 @@ func TestParallelCreatesGetDistinctKeys(t *testing.T) {
 	}
 }
 
-func TestMigrationV8RemainingToMinutes(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v8.db")
-	db := MigrateTo(t, path, 8)
-	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 3)`)
-	MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, hours, remaining) VALUES
-		(1, 'a', 'todo', 'p', 'ia', 'x', 'x', 1, 4, 1.3333333), (2, 'b', 'todo', 'p', 'ib', 'x', 'x', 2, NULL, NULL)`)
-	MustExec(t, db, `INSERT INTO worklogs(task_id, author, minutes, day, created_at) VALUES (1, 'claude-a', 160, '2026-12-01', 'x')`)
-	db.Close()
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v8 → v9: %v", err)
-	}
-	defer s.Close()
-	ctx := context.Background()
-	tk, _ := s.Get(ctx, 1)
-	if tk.ExplicitMin == nil || *tk.ExplicitMin != 80 || tk.SpentMin != 160 {
-		t.Fatalf("остаток после миграции: %+v", tk)
-	}
-	if tk, _ := s.Get(ctx, 2); tk.ExplicitMin != nil || tk.RemainingMin != nil {
-		t.Fatalf("без остатка: %+v", tk)
-	}
-	ws, _ := s.Worklogs(ctx, 1)
-	Must(t, s.DeleteWorklog(ctx, ws[0].ID, "x", true))
-	if tk, _ := s.Get(ctx, 1); *tk.ExplicitMin != 240 {
-		t.Fatalf("удаление прежней записи: %d", *tk.ExplicitMin)
-	}
-	snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v8-*.db"))
-	if len(snaps) != 1 {
-		t.Fatalf("снимок перед миграцией: %v", snaps)
-	}
-}
-
 // Переоткрытая задача выходит из закрытого спринта и снова планируется;
 // отчёт закрытого спринта читает замороженный состав и не меняется.
 func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
@@ -232,39 +197,6 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 	after, _ := s.Burndown(ctx, c1.ID)
 	if len(before) != len(after) || *before[0].Remaining != *after[0].Remaining {
 		t.Fatal("burndown закрытого изменился")
-	}
-}
-
-func TestMigrationV9FreezesClosedSprints(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v9.db")
-	db := MigrateTo(t, path, 9)
-	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 4)`)
-	MustExec(t, db, `INSERT INTO sprints(id, project, name, state, created_at) VALUES (1, 'p', 'Старый', 'closed', 'x'), (2, 'p', 'Идёт', 'active', 'x')`)
-	MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, points, sprint) VALUES
-		(1, 'сделана', 'done', 'p', 'ia', 'x', 'x', 1, 3, 1),
-		(2, 'переоткрыта раньше', 'todo', 'p', 'ib', 'x', 'x', 2, 2, 1),
-		(3, 'в идущем', 'todo', 'p', 'ic', 'x', 'x', 3, 1, 2)`)
-	db.Close()
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v9 → v10: %v", err)
-	}
-	defer s.Close()
-	ctx := context.Background()
-	if tk, _ := s.Get(ctx, 2); tk.SprintID != nil {
-		t.Fatalf("незакрытая осталась в закрытом: %+v", tk)
-	}
-	if tk, _ := s.Get(ctx, 1); tk.SprintName != "Старый" {
-		t.Fatalf("сделанная: %+v", tk)
-	}
-	sp, _ := s.Sprint(ctx, 1)
-	if sp.Tasks != 2 || sp.Points != 5 || sp.DonePoints != 3 {
-		t.Fatalf("замороженный состав: %+v", sp)
-	}
-	if sp, _ := s.Sprint(ctx, 2); sp.Tasks != 1 {
-		t.Fatalf("идущий: %+v", sp)
 	}
 }
 
@@ -337,38 +269,5 @@ func TestProjectReturnsToOwnPrefix(t *testing.T) {
 	}
 	if _, err := s.UpdateProject(ctx, "beta", ProjectInput{Prefix: Ptr("ALP"), Author: "test"}); err == nil {
 		t.Fatal("чужой проект взял прежний префикс")
-	}
-}
-
-func TestMigration11HoursAndDetachEvents(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v9.db")
-	db := MigrateTo(t, path, 9)
-	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 5)`)
-	MustExec(t, db, `INSERT INTO sprints(id, project, name, state, created_at) VALUES (1, 'p', 'Старый', 'closed', 'x')`)
-	MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, hours, sprint) VALUES
-		(1, 'огромная', 'todo', 'p', 'ia', 'x', 'x', 1, 20000, NULL),
-		(2, 'бесконечная', 'todo', 'p', 'ib', 'x', 'x', 2, 1e999, NULL),
-		(3, 'нормальная', 'done', 'p', 'ic', 'x', 'x', 3, 8, 1),
-		(4, 'переоткрыта раньше', 'todo', 'p', 'id', 'x', 'x', 4, NULL, 1)`)
-	db.Close()
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v9 → v11: %v", err)
-	}
-	defer s.Close()
-	ctx := context.Background()
-	for _, id := range []int64{1, 2} {
-		tk, _ := s.Get(ctx, id)
-		if tk.Hours != nil || !LogHas(t, s, id, "снята миграцией №11") {
-			t.Fatalf("#%d: %+v", id, tk)
-		}
-	}
-	if tk, _ := s.Get(ctx, 3); tk.Hours == nil || *tk.Hours != 8 || LogHas(t, s, 3, "вынута") {
-		t.Fatalf("#3: %+v", tk)
-	}
-	if !LogHas(t, s, 4, "Спринт: вынута из закрытого спринта «Старый» (была переоткрыта до миграции №10)") {
-		t.Fatal("#4: нет события о выемке")
 	}
 }

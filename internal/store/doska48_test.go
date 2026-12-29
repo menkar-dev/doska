@@ -22,10 +22,7 @@ func TestPlanDryRunWritesNothing(t *testing.T) {
 	a := D46Task(t, s, "Первая", "backlog", nil)
 	b := D46Task(t, s, "Вторая", "backlog", nil)
 	var tables []string
-	listTables := `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`
-	if testBackendPG {
-		listTables = `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`
-	}
+	listTables := `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`
 	rows, err := s.DB.Query(listTables)
 	Must(t, err)
 	for rows.Next() {

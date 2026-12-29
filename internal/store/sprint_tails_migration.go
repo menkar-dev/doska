@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -14,43 +13,6 @@ import (
 )
 
 // SP хвоста — «было» первой правки оценки после переноса, иначе текущие. Идемпотентно; шаг ходит под ролью с DML.
-
-type migRunner interface {
-	rows(q string, args ...any) ([][]any, error)
-	exec(q string, args ...any) error
-}
-
-type sqlRunner struct {
-	ctx context.Context
-	tx  *sql.Tx
-}
-
-func (r sqlRunner) rows(q string, args ...any) ([][]any, error) {
-	rs, err := r.tx.QueryContext(r.ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rs.Close()
-	cols, _ := rs.Columns()
-	var out [][]any
-	for rs.Next() {
-		row := make([]any, len(cols))
-		ptr := make([]any, len(cols))
-		for i := range row {
-			ptr[i] = &row[i]
-		}
-		if err := rs.Scan(ptr...); err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rs.Err()
-}
-
-func (r sqlRunner) exec(q string, args ...any) error {
-	_, err := r.tx.ExecContext(r.ctx, q, args...)
-	return err
-}
 
 type pgxRunner struct {
 	ctx context.Context
@@ -193,7 +155,7 @@ func estimateFrom(key, argsJSON, text string) (*int, bool) {
 }
 
 // Расхождение с scope_points и удалённые задачи — в лог.
-func restoreClosedTails(db migRunner) (int, error) {
+func restoreClosedTails(db pgxRunner) (int, error) {
 	sps, err := db.rows(`SELECT id, name, COALESCE(scope_points, -1) FROM sprints WHERE state = 'closed'`)
 	if err != nil || len(sps) == 0 {
 		return 0, err
@@ -305,11 +267,6 @@ func restoreClosedTails(db migRunner) (int, error) {
 		log.Printf("миграция хвостов закрытых спринтов: добавлено %d, удалённых задач (не восстановить) %d", added, lost)
 	}
 	return added, nil
-}
-
-func restoreClosedTailsSQLite(ctx context.Context, tx *sql.Tx) error {
-	_, err := restoreClosedTails(sqlRunner{ctx, tx})
-	return err
 }
 
 func restoreClosedTailsPG(ctx context.Context, tx pgx.Tx) error {

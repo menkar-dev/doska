@@ -58,6 +58,21 @@ const (
 // Миграции накатывает владелец схемы: у роли taskboard_app только DML.
 var ErrSchemaBehind = errors.New("the database schema is older than this binary")
 
+// HoldsBoard reports whether the database has any project or issue. It only reads, so it also works before the migrations.
+func HoldsBoard(ctx context.Context, url string) (bool, error) {
+	db, err := openPGDB(url)
+	if err != nil {
+		return false, err
+	}
+	defer db.Close()
+	var held bool
+	if err := db.QueryRowContext(ctx, `SELECT to_regclass('public.tasks') IS NOT NULL AND to_regclass('public.projects') IS NOT NULL`).Scan(&held); err != nil || !held {
+		return false, err
+	}
+	err = db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tasks) OR EXISTS (SELECT 1 FROM projects)`).Scan(&held)
+	return held, err
+}
+
 // DDL не выполняет и ничего не блокирует, так что служит и под ролью taskboard_app.
 func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	db, err := openPGDB(url)
@@ -92,7 +107,7 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 			"(as the schema owner, MIGRATE_DATABASE_URL)", ErrSchemaBehind, cur, len(PgMigrations))
 	}
 	pgTextCheck(ctx, db)
-	s := &Store{DB: db, Dialect: pgDialect{}, f: pgDialect{}, Now: time.Now, archiveAfter: archiveAfter}
+	s := &Store{DB: db, Now: time.Now, archiveAfter: archiveAfter}
 	if err := s.EnsureOwner(ctx); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("owner: %w", err)
@@ -109,7 +124,7 @@ func pgTextCheck(ctx context.Context, db *sql.DB) {
 		return
 	}
 	if !folds {
-		log.Print("ПРЕДУПРЕЖДЕНИЕ: ulower() не понижает кириллицу — поиск по заголовку и описанию разойдётся с SQLite; " +
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: ulower() не понижает кириллицу — поиск по заголовку и описанию не найдёт русский текст в другом регистре; " +
 			"нужна база в UTF-8 с локалью, знающей регистр (docs/setup.ru.md)")
 	}
 	if trgm == 0 {
@@ -201,7 +216,7 @@ func MigratePG(ctx context.Context, url string) error {
 	return nil
 }
 
-// Как freshStep у SQLite.
+// Новая доска помечена таблицей fresh_init с первой миграции до последней: прерванное создание продолжается как новое.
 func freshStepPG(ctx context.Context, tx pgx.Tx, i int) error {
 	if i == 0 {
 		if _, err := tx.Exec(ctx, `CREATE TABLE fresh_init(x INTEGER)`); err != nil {
@@ -227,20 +242,6 @@ func freshStepPG(ctx context.Context, tx pgx.Tx, i int) error {
 	}
 	_, err := tx.Exec(ctx, `DROP TABLE fresh_init`)
 	return err
-}
-
-// Писатели идут строго по одному, поэтому проверка цикла связей и вставка видят одно состояние, а повторять после serialization failure не нужно; читатели блокировку не берут.
-// Второй экземпляр на той же базе запускать нельзя: уборка вложений гонится с Attach.
-func (pgDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
-	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(?)`, pgLockWrite); err != nil {
-		tx.Rollback()
-		return nil, err
-	}
-	return tx, nil
 }
 
 func journalStatusIDsPG(ctx context.Context, tx pgx.Tx) error {

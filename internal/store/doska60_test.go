@@ -3,92 +3,9 @@ package store
 import (
 	"context"
 	"github.com/menkar-dev/doska/internal/issue"
-	"path/filepath"
 	"strings"
 	"testing"
 )
-
-func TestMigration25DropsBlockedStatus(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v24.db")
-	db := MigrateTo(t, path, 24)
-	MustExec(t, db, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, pos, queue) VALUES (1, 'ready', 'To Do', '#3b5bdb', 'active', 7, 1)`)
-	MustExec(t, db, `INSERT INTO workflows(id, name, is_default, created_at, updated_at) VALUES (2, 'Доска', 0, 'x', 'x')`)
-	MustExec(t, db, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, pos, queue) VALUES
-		(2, 'todo', 'Backlog', '#868e96', 'backlog', 0, 0), (2, 'ready', 'To Do', '#3b5bdb', 'active', 1, 1),
-		(2, 'blocked', 'Blocked', '#c0362c', 'waiting', 2, 0), (2, 'done', 'Done', '#2b8a3e', 'done', 3, 0)`)
-	MustExec(t, db, `INSERT INTO workflow_transitions(workflow_id, from_key, to_key) VALUES
-		(1, 'todo', 'ready'), (1, 'ready', 'blocked'), (1, 'blocked', 'ready'), (1, 'blocked', 'done'),
-		(2, 'todo', 'ready'), (2, 'ready', 'blocked'), (2, 'blocked', 'todo')`)
-	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('a', 'A', 1, 'x', 'PA', 10), ('b', 'B', 2, 'x', 'PB', 10)`)
-	MustExec(t, db, `INSERT INTO sprints(id, name, state, created_at) VALUES (1, 'Sprint 1', 'active', 'x')`)
-	MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, sprint) VALUES
-		(1, 'в спринте', 'blocked', 'a', 'ia', 'x', 'x', 1, 1),
-		(2, 'без спринта', 'blocked', 'a', 'ib', 'x', 'x', 2, NULL),
-		(3, 'другой процесс', 'blocked', 'b', 'ic', 'x', 'x', 1, NULL),
-		(4, 'не тронута', 'ready', 'a', 'id', 'x', 'x', 3, 1)`)
-	MustExec(t, db, `INSERT INTO task_links(kind, src, dst, created_at) VALUES ('blocks', 4, 1, 'x')`)
-	db.Close()
-
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v24 → v25: %v", err)
-	}
-	defer s.Close()
-	ctx := context.Background()
-	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v24-*.db")); len(snaps) != 1 {
-		t.Fatalf("снимок перед миграцией: %v", snaps)
-	}
-	for wid := int64(1); wid <= 2; wid++ {
-		w, err := issue.LoadWorkflow(context.Background(), s.WorkflowRepo(), wid)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if w.Status("blocked") != nil {
-			t.Fatalf("процесс #%d: статус blocked остался", wid)
-		}
-		for _, tr := range w.Transitions {
-			if tr.From == "blocked" || tr.To == "blocked" {
-				t.Fatalf("процесс #%d: остался переход %+v", wid, tr)
-			}
-		}
-	}
-	want := map[int64]string{1: "ready", 2: "todo", 3: "todo", 4: "ready"}
-	for id, st := range want {
-		tk, err := s.Get(ctx, id)
-		if err != nil || tk.Status != st {
-			t.Fatalf("задача #%d: статус %v, ждали %s (%v)", id, tk, st, err)
-		}
-	}
-	if !LogHas(t, s, 1, "Статус «Blocked» → «To Do»") || !LogHas(t, s, 2, "Статус «Blocked» → «Backlog»") ||
-		!LogHas(t, s, 3, "Статус «Blocked» → «Backlog»") {
-		t.Fatalf("события миграции:\n%s\n%s\n%s", LogText(t, s, 1), LogText(t, s, 2), LogText(t, s, 3))
-	}
-	if LogHas(t, s, 4, "Статус «") {
-		t.Fatal("чужой задаче написали событие")
-	}
-	var ic string
-	s.DB.QueryRow(`PRAGMA integrity_check`).Scan(&ic)
-	var audits int
-	s.DB.QueryRow(`SELECT COUNT(*) FROM audit WHERE author = 'миграция' AND text LIKE '%DOSKA-60%'`).Scan(&audits)
-	if ic != "ok" || audits != 2 {
-		t.Fatalf("целостность %s, записей журнала настроек %d", ic, audits)
-	}
-	tk, _ := s.Get(ctx, 1)
-	if len(tk.BlockedByOpen) != 1 || len(tk.BlockerRefs) != 1 || tk.BlockerRefs[0].ID != 4 {
-		t.Fatalf("маркер после миграции: %+v", tk.BlockedByOpen)
-	}
-	s.Close()
-	s2, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s2.Close()
-	if tk, _ := s2.Get(ctx, 1); tk.Status != "ready" {
-		t.Fatalf("повторное открытие: %s", tk.Status)
-	}
-}
 
 func TestBlockedStatusGoneFromWorkflowAndTransitions(t *testing.T) {
 	s := NewTestStore(t)

@@ -1,10 +1,7 @@
-//go:build !pg
-
 package web
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -12,9 +9,7 @@ import (
 )
 
 func TestDeletedAgentStaysDeletedAfterRestart(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "board.db")
-	st, err := store.OpenFile(t, path, 0, filepath.Join(dir, "backups"))
+	st, err := store.OpenMem(t, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,8 +22,9 @@ func TestDeletedAgentStaysDeletedAfterRestart(t *testing.T) {
 	if _, err := issue.CleanupAgents(ctx, st.UserUnits(), st.Now(), issue.CleanupInput{Action: issue.CleanupDelete, IDs: []int64{u.ID}}); err != nil {
 		t.Fatal(err)
 	}
+	url := store.PgURL(t, st)
 	st.Close()
-	st, err = store.OpenFile(t, path, 0, filepath.Join(dir, "backups"))
+	st, err = store.OpenPG(url, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

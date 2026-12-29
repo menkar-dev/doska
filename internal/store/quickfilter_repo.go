@@ -27,7 +27,7 @@ var (
 )
 
 func (s *Store) QuickRepo() issue.QuickRepo {
-	return quickRepo{filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }}}
+	return quickRepo{filterRepo{q: s.DB, now: func() time.Time { return s.Now() }}}
 }
 
 func (r quickRepo) QuickBook(ctx context.Context) (*issue.QuickBook, error) {
@@ -79,7 +79,7 @@ func (r quickTx) PutQuickBook(ctx context.Context, b *issue.QuickBook) error {
 }
 
 func (r quickTx) Sorts(ctx context.Context, jql string) (bool, error) {
-	q, err := CompileJQL(ctx, r.q, r.dialect, jql, r.now())
+	q, err := CompileJQL(ctx, r.q, jql, r.now())
 	if err != nil {
 		return false, err
 	}

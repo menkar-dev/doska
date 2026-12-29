@@ -1,20 +1,14 @@
-//go:build pg && !ui
-
 package store
 
 import (
 	"context"
-	"os"
 	"slices"
 	"testing"
 	"time"
 )
 
 func TestPgUpgradeToLaunch(t *testing.T) {
-	raw := os.Getenv("PG_TEST_URL")
-	if raw == "" {
-		t.Skip("PG_TEST_URL is not set")
-	}
+	raw := PgAdminURL(t)
 	ctx := context.Background()
 	_, admin, err := PgTemplate(raw)
 	Must(t, err)
@@ -58,10 +52,7 @@ func TestPgUpgradeToLaunch(t *testing.T) {
 }
 
 func TestPgUpgradeResetsOldLaunch(t *testing.T) {
-	raw := os.Getenv("PG_TEST_URL")
-	if raw == "" {
-		t.Skip("PG_TEST_URL is not set")
-	}
+	raw := PgAdminURL(t)
 	ctx := context.Background()
 	_, admin, err := PgTemplate(raw)
 	Must(t, err)

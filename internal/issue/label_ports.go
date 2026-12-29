@@ -6,7 +6,7 @@ type LabelRepo interface {
 	Labels(ctx context.Context) ([]*Label, error)
 	Label(ctx context.Context, key string) (l *Label, found bool, err error)
 	LabelKeys(ctx context.Context) ([]string, error)
-	// Имя занято без учёта регистра; сравнение в Go: lower() SQLite понимает только ASCII.
+	// Имя занято без учёта регистра; сравнение в Go.
 	LabelNames(ctx context.Context) ([]Label, error)
 	// archived — выбирает задачи архивных проектов вместо живых.
 	LabelTasks(ctx context.Context, key string, archived bool) ([]int64, error)

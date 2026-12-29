@@ -11,6 +11,13 @@ import (
 
 const agentSessionCols = `id, user_id, prefix, secret_gen, created_at, expires_at, max_expires_at, revoked_at, run_id`
 
+// The marker says what an unset TASKBOARD_SHARED_TOKEN_MODE means: an installation that existed before the
+// migration keeps the shared token (warn); MigratePG turns a brand new database to off.
+const (
+	fieldSharedDefault = "shared_default"
+	freshSharedSQL     = `UPDATE fields SET config = '"off"' WHERE key = 'shared_default'`
+)
+
 func scanAgentSession(r rowScanner, extra ...any) (*issue.AgentSession, error) {
 	s := &issue.AgentSession{}
 	var rev sql.NullString

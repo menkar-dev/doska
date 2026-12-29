@@ -161,7 +161,6 @@ header.top form.logout button:hover { color: var(--ink); }
 
 main { padding: var(--s4); max-width: 1560px; margin: 0 auto; }
 .foot { max-width: 1560px; margin: 0 auto; padding: var(--s2) var(--s4) var(--s5); }
-.foot .bad { color: var(--bad); font-weight: 600; }
 
 .prio, .sp, .val, .score, .pill, .tag, .proj, .who, .due, .chip, .ver {
   display: inline-flex; align-items: center; gap: 3px; border-radius: var(--r-tape); padding: 0 6px;

@@ -1,15 +1,16 @@
 package sqlq_test
 
 import (
-	"database/sql"
 	"fmt"
+	"os"
 	"reflect"
 	"testing"
 
-	_ "modernc.org/sqlite"
-
 	"github.com/menkar-dev/doska/internal/sqlq"
+	"github.com/menkar-dev/doska/internal/store"
 )
+
+func TestMain(m *testing.M) { os.Exit(store.PgTestMain(m)) }
 
 func ExampleConst() {
 	f := sqlq.Cat(sqlq.Const(`SELECT 1 WHERE x IN (`), sqlq.In([]string{"a", "b"}), sqlq.Const(`)`))
@@ -34,13 +35,9 @@ func TestPlaceholders(t *testing.T) {
 	}
 }
 
-func TestSQLite(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	f := sqlq.Cat(sqlq.Const(`SELECT COUNT(*) FROM (SELECT 1 AS v UNION SELECT 2 UNION SELECT 3) WHERE v IN (`), sqlq.In([]int{1, 3}), sqlq.Const(`) AND v <> `), sqlq.Arg(3))
+func TestPostgres(t *testing.T) {
+	db := store.NewTestStore(t).DB
+	f := sqlq.Cat(sqlq.Const(`SELECT COUNT(*) FROM (SELECT 1 AS v UNION SELECT 2 UNION SELECT 3) x WHERE v IN (`), sqlq.In([]int{1, 3}), sqlq.Const(`) AND v <> `), sqlq.Arg(3))
 	var n int
 	if err := db.QueryRow(f.SQL(), f.Args()...).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)

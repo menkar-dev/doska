@@ -8,7 +8,7 @@ and everyone sees the same issues, sprints and history.
 - **Board, backlog, sprints, releases, reports** and JQL-style search.
 - **Your own workflow per project**: statuses, allowed transitions, WIP limits, checklists.
 - **Agents are first-class**: an MCP server is built in, every change has an author, personal tokens can be revoked.
-- **One Go binary**, SQLite by default, Postgres if you need it. No frontend build. The UI is in English and Russian.
+- **One Go binary** and Postgres. No frontend build. The UI is in English and Russian.
 
 ## Quick start
 
@@ -16,7 +16,8 @@ You need Docker with Compose 2.20 or newer.
 
 ```bash
 git clone https://github.com/menkar-dev/doska.git && cd doska
-echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" > .env
+for k in POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD; do echo "$k=$(openssl rand -hex 24)"; done > .env
+echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> .env
 echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env
 docker compose up -d --build
 ```
@@ -87,4 +88,4 @@ Branches and commits in issues, over local git hooks: [docs/setup.md](docs/setup
 
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
-Settings, access, backups and Postgres: [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).
+Settings, access, backups and [moving from SQLite](docs/setup.md#coming-from-sqlite): [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

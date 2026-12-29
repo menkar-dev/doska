@@ -76,11 +76,6 @@ type DemoTx interface {
 
 // Карточки, заведённые или перенесённые в демо людьми, уходят только при confirm, равном их числу.
 func RemoveDemo(ctx context.Context, units AdminRepo, confirm int, author string) error {
-	if units.HasBackup() {
-		if err := units.Backup(ctx); err != nil {
-			return i18n.NewMsg(nil, "err.backup.before_delete", []any{i18n.Nested(err)})
-		}
-	}
 	author = AuthorOr(author)
 	return units.Write(ctx, func(atx AdminTx) error {
 		d := atx.DemoTx()

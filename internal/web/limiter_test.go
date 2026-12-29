@@ -36,7 +36,7 @@ func newLimited(t *testing.T, burst int, proxies string) limited {
 	}
 	lim := NewLimiter(burst, time.Hour)
 	lim.slow, lim.slowLogin = 0, 0
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{"*"}, Limiter: lim, TrustedProxies: trusted})
+	h, err := newEnrollingHandler(st, Config{Token: testToken, AllowedHosts: []string{"*"}, Limiter: lim, TrustedProxies: trusted})
 	if err != nil {
 		t.Fatal(err)
 	}

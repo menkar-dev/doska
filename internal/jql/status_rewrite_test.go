@@ -69,7 +69,6 @@ func TestStoreAndShowJQLStatuses(t *testing.T) {
 
 // ключи из разных процессов собираются в in
 func TestSavedFilterFollowsStatusRename(t *testing.T) {
-	store.SkipPG(t, "ключ статуса переименовывается прямым запросом SQLite")
 	s, ids := jqlStore(t)
 	ctx := context.Background()
 	f, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("Готово"), JQL: store.Ptr("status = done"), Author: "claude-a"})
@@ -88,7 +87,6 @@ func TestSavedFilterFollowsStatusRename(t *testing.T) {
 		t.Fatalf("до переименования: %d %q", res.Count, res.JQL)
 	}
 
-	store.MustExec(t, s.DB, `PRAGMA foreign_keys = OFF`)
 	store.MustExec(t, s.DB, `UPDATE workflow_statuses SET key = 'finished' WHERE key = 'done'`)
 	store.MustExec(t, s.DB, `UPDATE workflow_transitions SET from_key = 'finished' WHERE from_key = 'done'`)
 	store.MustExec(t, s.DB, `UPDATE workflow_transitions SET to_key = 'finished' WHERE to_key = 'done'`)
@@ -146,7 +144,7 @@ func TestNarrowJQLStatuses(t *testing.T) {
 		{`status = #1 OR NOT status = #8`, ``},
 		{`status = nope`, ``},
 	} {
-		got, _, err := NarrowStatuses(context.Background(), s.DB, s.Dialect, c.stored, time.Now(), sight)
+		got, _, err := NarrowStatuses(context.Background(), s.DB, c.stored, time.Now(), sight)
 		if got != c.want || (err != nil) != (c.want == "") {
 			t.Errorf("%q = %q, %v; want %q", c.stored, got, err, c.want)
 		}

@@ -12,7 +12,7 @@ ver=$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/view/meta.go)
 tag="$ver-$(git rev-parse --short=7 HEAD)"
 
 scripts/vulncheck.sh
-go test ./... -count=1 >/dev/null
+scripts/pg-test.sh >/dev/null
 docker build -t "$REPO:$tag" .
 docker run --rm --entrypoint /doska "$REPO:$tag" -h >/dev/null 2>&1 || true
 docker push "$REPO:$tag"

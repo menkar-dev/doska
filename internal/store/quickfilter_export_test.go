@@ -10,7 +10,7 @@ import (
 func ExportOpenTest(t testing.TB) (*Store, error) { return openMemSeeded(t, 0) }
 
 func ExportQuickRepo(s *Store, q Querier) issue.QuickRepo {
-	return quickRepo{filterRepo{q: q, dialect: s.Dialect, now: time.Now}}
+	return quickRepo{filterRepo{q: q, now: time.Now}}
 }
 
 func ExportTaskRepo(s *Store, q Querier) issue.TaskRepo {

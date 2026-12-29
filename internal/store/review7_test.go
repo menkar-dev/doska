@@ -2,9 +2,7 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -38,43 +36,5 @@ func TestUnparentFromArchivedProjectRefused(t *testing.T) {
 	}
 	if c, _ := s.Get(ctx, child); c.Parent != parent {
 		t.Fatalf("родитель снят: %d", c.Parent)
-	}
-}
-
-func TestMigration22PurgeTriggerOnV20DB(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	seed := func(t *testing.T, n int) (string, *sql.DB) {
-		dir := t.TempDir()
-		path := filepath.Join(dir, "v.db")
-		db := MigrateTo(t, path, n)
-		MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x')`)
-		MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at) VALUES (1, 'x', 'todo', 'p', 'ia', 'x', 'x')`)
-		MustExec(t, db, `INSERT INTO entries(id, task_id, kind, author, text, at) VALUES (1, 1, 'comment', 'a', 'новый', 'x')`)
-		MustExec(t, db, `INSERT INTO entry_revisions(id, entry_id, text, author, at, action) VALUES (1, 1, 'секрет', 'a', 'x', 'edit')`)
-		return path, db
-	}
-	purgeNoBy := `UPDATE entry_revisions SET text = '', purged_at = 'y' WHERE id = 1`
-
-	_, db := seed(t, 21)
-	if _, err := db.Exec(purgeNoBy); err != nil {
-		t.Fatalf("v21: ждали дыру прежнего триггера, а отказ: %v", err)
-	}
-	db.Close()
-
-	path, db := seed(t, 20)
-	db.Close()
-	s, err := OpenFile(t, path, 0, filepath.Join(filepath.Dir(path), "backups"))
-	if err != nil {
-		t.Fatalf("миграция v20 → новейшая: %v", err)
-	}
-	defer s.Close()
-	if _, err := s.DB.Exec(purgeNoBy); err == nil || !strings.Contains(err.Error(), "стереть её навсегда может только владелец") {
-		t.Fatalf("стирание без purged_by: %v", err)
-	}
-	if _, err := s.DB.Exec(`UPDATE entry_revisions SET text = '', purged_at = 'y', purged_by = '' WHERE id = 1`); err == nil {
-		t.Fatal("стирание с пустым purged_by прошло")
-	}
-	if _, err := s.DB.Exec(`UPDATE entry_revisions SET text = '', purged_at = 'y', purged_by = 'владелец' WHERE id = 1`); err != nil {
-		t.Fatalf("законное стирание: %v", err)
 	}
 }

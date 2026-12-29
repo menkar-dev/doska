@@ -8,7 +8,7 @@
 - **Доска, бэклог, спринты, релизы, отчёты** и поиск в духе JQL.
 - **Свой процесс у каждого проекта**: статусы, переходы, WIP-лимиты, чеклисты.
 - **Агенты - полноценные участники**: MCP-сервер встроен, у каждой правки есть автор, личный токен можно отозвать.
-- **Один бинарь на Go**: по умолчанию SQLite, при желании Postgres. Сборки фронтенда нет. Интерфейс на русском и английском.
+- **Один бинарь на Go** и Postgres. Сборки фронтенда нет. Интерфейс на русском и английском.
 
 ## Быстрый старт
 
@@ -16,7 +16,8 @@
 
 ```bash
 git clone https://github.com/menkar-dev/doska.git && cd doska
-echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" > .env
+for k in POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD; do echo "$k=$(openssl rand -hex 24)"; done > .env
+echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> .env
 echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env
 docker compose up -d --build
 ```
@@ -87,4 +88,4 @@ contributor** (таблица выше) без проектов; если клю
 
 Запуск агентов на своём компьютере прямо из карточки: [docs/runner.ru.md](docs/runner.ru.md).
 
-Настройки, доступ, резервные копии и Postgres: [docs/setup.ru.md](docs/setup.ru.md). Лицензия: [MIT](LICENSE).
+Настройки, доступ, резервные копии и [переход с SQLite](docs/setup.ru.md#переход-с-sqlite): [docs/setup.ru.md](docs/setup.ru.md). Лицензия: [MIT](LICENSE).

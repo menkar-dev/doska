@@ -74,7 +74,7 @@ func taskByKey(t *testing.T, s *store.Store, svc *Service, ctx context.Context, 
 	return g
 }
 
-// без различий записи SQLite и Postgres
+// без различий записи дат
 func stamp(v string) string {
 	for _, f := range []string{issue.TimeLayout, "2006-01-02 15:04:05.999999999-07"} {
 		if d, err := time.Parse(f, v); err == nil {

@@ -20,7 +20,7 @@ import (
 )
 
 // Дампы entries, notifications, watchers и связей байт в байт, с номерами записей.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestEffectsCorpus (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestEffectsCorpus.
 func TestEffectsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -45,7 +45,7 @@ func TestEffectsCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestEffectsCorpus(t *testing.T) {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))
 	}
 	res := stableTickStamps(stableItemIDs(out.String()))
-	gold := filepath.Join("testdata", "golden_effects_"+scenarioBackend+".txt")
+	gold := filepath.Join("testdata", "golden_effects.txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(gold, []byte(res), 0o644); err != nil {
 			t.Fatal(err)

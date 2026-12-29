@@ -31,8 +31,7 @@ type Files struct {
 	Total int64
 	// Keep — сколько хранить файл, на который больше нет строк: не меньше
 	// срока резервных копий, иначе восстановленная база не нашла бы файлов.
-	Keep   time.Duration
-	Oldest func() time.Time
+	Keep time.Duration
 	// pub — публикация файла: от появления под именем содержимого до коммита строки. Откат и
 	// уборка ждут её, иначе удалили бы файл, на который ссылается параллельная загрузка.
 	// Порядок: pub, затем Store.mu.
@@ -123,7 +122,7 @@ func (f *Files) Open(a *issue.Attachment) (*os.File, error) {
 
 var ErrNoFiles = issue.ErrNoFiles
 
-// keptNote — сколько ещё лежит файлов без строк (их держат снимки базы до
+// keptNote — сколько ещё лежит файлов без строк (их держат копии базы до
 // ротации): в квоту они не входят, но место на диске занимают.
 func (f *Files) keptNote(ctx context.Context, q Querier) string {
 	var n int
@@ -140,7 +139,7 @@ func (f *Files) keptNote(ctx context.Context, q Querier) string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("; another %s in %d files of deleted attachments await snapshot rotation", HumanSize(total), n)
+	return fmt.Sprintf("; another %s in %d files of deleted attachments await the end of their term", HumanSize(total), n)
 }
 
 const AttachPerTask = issue.AttachPerTask
@@ -149,21 +148,7 @@ const AttachPerTask = issue.AttachPerTask
 // такие файлы и свои недописанные .upload-*: чужое в каталоге не её дело.
 var contentName = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// keep — сколько держать файл без строки: не меньше Keep и не меньше возраста самого старого
-// суточного снимка, чтобы восстановленная база нашла свои файлы.
-func (f *Files) keep() time.Duration {
-	k := f.Keep
-	if f.Oldest != nil {
-		if o := f.Oldest(); !o.IsZero() {
-			if d := time.Since(o) + 24*time.Hour; d > k {
-				k = d
-			}
-		}
-	}
-	return k
-}
-
-// База, восстановленная из старого снимка, не должна остаться без файлов моложе keep().
+// База, восстановленная из старой копии, не должна остаться без файлов моложе Keep.
 func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	if s.Files == nil {
 		return 0, nil
@@ -186,7 +171,7 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	keep := s.Files.keep()
+	keep := s.Files.Keep
 	// Пустая или чужая база не знает ни одного файла, кроме демо — судить, какие из них лишние, не по чему.
 	own := func(h string) bool { return !demo.Builtin(h) }
 	unknown := !slices.ContainsFunc(sums, own) && !slices.ContainsFunc(slices.Collect(maps.Keys(orphanSince)), own)
@@ -250,8 +235,8 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	return n, nil
 }
 
-// CheckAttachDir — каталог вложений не совпадает с каталогом базы или копий и
-// не содержит их: уборка и снимки не должны видеть чужие файлы.
+// CheckAttachDir — каталог вложений не совпадает с каталогом данных и
+// не содержит его: уборка не должна видеть чужие файлы.
 func CheckAttachDir(attach string, others ...string) error {
 	a, err := filepath.Abs(attach)
 	if err != nil {
@@ -268,59 +253,6 @@ func CheckAttachDir(attach string, others ...string) error {
 		}
 	}
 	return nil
-}
-
-// linkSnapshot кладёт файлы снимка snap жёсткими ссылками в dst (на другом томе — копией):
-// файлы содержимого не меняются никогда.
-func (f *Files) linkSnapshot(ctx context.Context, snap, dst string) (int, []string, error) {
-	sums, err := snapshotHashes(ctx, snap)
-	if err != nil {
-		return 0, nil, err
-	}
-	if err := os.MkdirAll(dst, 0o750); err != nil {
-		return 0, nil, err
-	}
-	n := 0
-	var missing []string
-	for _, h := range sums {
-		if !contentName.MatchString(h) {
-			continue
-		}
-		src, to := filepath.Join(f.Dir, h), filepath.Join(dst, h)
-		if err := os.Link(src, to); err != nil {
-			if os.IsNotExist(err) {
-				missing = append(missing, h)
-				continue
-			}
-			if err := copyFile(src, to); err != nil {
-				if os.IsNotExist(err) {
-					missing = append(missing, h)
-					continue
-				}
-				return n, missing, err
-			}
-		}
-		n++
-	}
-	return n, missing, nil
-}
-
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		os.Remove(dst)
-		return err
-	}
-	return out.Close()
 }
 
 type attachFiles struct{ s *Store }

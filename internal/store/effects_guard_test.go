@@ -38,9 +38,6 @@ func TestNotificationsWrittenOnlyByRepository(t *testing.T) {
 	fset, files := storeSources(t)
 	inRepo := false
 	for p, f := range files {
-		if p == "schema.go" {
-			continue // триггеры схемы
-		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			lit, ok := n.(*ast.BasicLit)
 			if !ok || lit.Kind != token.STRING {

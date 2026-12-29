@@ -27,14 +27,14 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	a := h.(interface{ appRoutes() []route }).appRoutes()
-	if len(a) != 153 {
+	if len(a) != 152 {
 		t.Fatalf("в таблице %d маршрутов", len(a))
 	}
 
@@ -80,7 +80,7 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 		if r.Method != "GET" && r.Method != "DELETE" {
 			body = map[string]any{}
 		}
-		if r.Method == "POST" && (r.Path == "/admin/backup" || r.Path == "/sprints") || r.Path == "/demo" && r.Method != "GET" {
+		if r.Method == "POST" && r.Path == "/sprints" || r.Path == "/demo" && r.Method != "GET" {
 			continue // побочный эффект даже при пустом теле: второй вызов дал бы другое тело
 		}
 		same(r.Method, p, body)
@@ -119,7 +119,7 @@ func TestRoutesV1GuardsMatchLegacy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: "sekret"})
+	h, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: "sekret"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,6 @@ func TestRoutesV1GuardsMatchLegacy(t *testing.T) {
 		{"GET", "/api/tasks", "/api/v1/issues", ""},
 		{"PATCH", "/api/tasks/1?author=owner", "/api/v1/issues/1?author=owner", "sekret"},
 		{"POST", "/api/tasks/1/comments?author=", "/api/v1/issues/1/comments?author=", "sekret"},
-		{"POST", "/api/admin/backup", "/api/v1/admin/backup", ""},
 	} {
 		oc, ob := do(c.method, c.legacy, c.tok)
 		nc, nb := do(c.method, c.v1, c.tok)

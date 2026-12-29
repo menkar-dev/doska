@@ -36,9 +36,9 @@ var writeTables = []struct {
 	re    *regexp.Regexp
 	files map[string]bool
 }{
-	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprints\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true}},
-	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprint_tasks\b`), map[string]bool{"sprint_repo.go": true, "schema.go": true, "sprint_tails_migration.go": true}},
-	{regexp.MustCompile(`(?i)\bset\b[^;]*\brank\s*=`), map[string]bool{"task_tx.go": true, "schema.go": true}},
+	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprints\b`), map[string]bool{"sprint_repo.go": true}},
+	{regexp.MustCompile(`(?i)\b(update|(insert(\s+or\s+\w+)?|replace)\s+into|delete\s+from)\s+sprint_tasks\b`), map[string]bool{"sprint_repo.go": true, "sprint_tails_migration.go": true}},
+	{regexp.MustCompile(`(?i)\bset\b[^;]*\brank\s*=`), map[string]bool{"task_tx.go": true}},
 }
 
 func issueName(t *testing.T, f *ast.File) string {

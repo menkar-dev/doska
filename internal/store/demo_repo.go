@@ -230,7 +230,7 @@ func (d *demoInsert) project(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	others, retired, err := projectRepo{q: d.tx, d: d.s.Dialect}.UsedPrefixes(ctx, key)
+	others, retired, err := projectRepo{q: d.tx}.UsedPrefixes(ctx, key)
 	if err != nil {
 		return err
 	}
@@ -258,7 +258,7 @@ func (d *demoInsert) project(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := issue.SeedQuick(ctx, quickTx{quickRepo{filterRepo{q: d.tx, dialect: d.s.Dialect, now: func() time.Time { return d.s.Now() }}}, d.tx}, key); err != nil {
+	if err := issue.SeedQuick(ctx, quickTx{quickRepo{filterRepo{q: d.tx, now: func() time.Time { return d.s.Now() }}}, d.tx}, key); err != nil {
 		return err
 	}
 	return syncLegacyMembers(ctx, d.tx)
@@ -347,7 +347,7 @@ func (d *demoInsert) sprintRows(ctx context.Context) error {
 
 func (d *demoInsert) tasks(ctx context.Context) error {
 	var rank sql.NullString
-	if err := d.tx.QueryRowContext(ctx, `SELECT rank FROM tasks ORDER BY `+d.s.Dialect.ByteOrder("rank")+` DESC LIMIT 1`).Scan(&rank); err != nil &&
+	if err := d.tx.QueryRowContext(ctx, `SELECT rank FROM tasks ORDER BY rank COLLATE "C" DESC LIMIT 1`).Scan(&rank); err != nil &&
 		!errors.Is(err, sql.ErrNoRows) {
 		return err
 	}

@@ -1,11 +1,8 @@
 # Доска задач для людей и агентов. Секреты — в .env рядом (в git не попадает). Порт пока опубликован
 # только на 127.0.0.1; для локальной сети поменяйте публикацию и ALLOWED_HOSTS.
 #
-# Postgres — профиль `pg`: сервисы postgres и pgbackup поднимаются только при
-# COMPOSE_PROFILES=pg (его ставит scripts/deploy.sh, когда в .env задан DATABASE_URL; можно
-# прописать и в .env). Пока DATABASE_URL в .env нет, доска работает на SQLite, а
-# Postgres не стартует и ключей Postgres не требует. Все пароли и URL — только в .env, здесь
-# ни одного значения (см. .env.example и docs/setup.ru.md).
+# База — Postgres (сервис postgres), рядом pgbackup снимает суточные копии. Все пароли и URL — только
+# в .env, здесь ни одного значения (см. .env.example и docs/setup.ru.md).
 # Имя проекта закреплено: тома pgdata/pgbackups не зависят от каталога, в который склонирован репозиторий.
 name: doska
 services:
@@ -21,6 +18,7 @@ services:
     ports:
       - "127.0.0.1:8095:8080"
     environment:
+      # по нему выбирается каталог вложений и session.key; сам файл — след доски на SQLite
       DB_PATH: /data/taskboard.db
       ARCHIVE_DAYS: "7"
       TZ: Asia/Almaty
@@ -40,18 +38,15 @@ services:
       # true — снаружи доска только по https: cookie Secure, HSTS.
       HTTPS_ONLY: ${HTTPS_ONLY:-false}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
-      # Пусто — SQLite (DB_PATH). Значение только из .env: URL роли taskboard_app, хост `postgres`.
-      # URL владельца схемы (MIGRATE_DATABASE_URL) сюда намеренно не попадает: долгоживущему
-      # процессу он не нужен, `doska -migrate` получает его от deploy.sh через `run -e`.
-      DATABASE_URL: ${DATABASE_URL:-}
-    # required: false — без профиля pg (режим SQLite) postgres не поднимается, и ждать нечего.
+      # По умолчанию — роль taskboard_app на сервисе postgres. URL владельца схемы сюда намеренно не
+      # попадает: долгоживущему процессу он не нужен, его получает только сервис migrate.
+      DATABASE_URL: ${DATABASE_URL:-postgres://taskboard_app:${TASKBOARD_APP_PASSWORD:-}@postgres:5432/taskboard?sslmode=disable}
     depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
+      approle:
+        condition: service_completed_successfully
     volumes:
       - taskboard-data:/data
-    # Писать процессу можно только в том с базой (и во временный каталог).
+    # Писать процессу можно только в том с вложениями (и во временный каталог).
     read_only: true
     tmpfs:
       - /tmp
@@ -60,9 +55,56 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Миграции накатывает владелец схемы, один раз на каждый `up`; доска под ним не работает.
+  migrate:
+    build: .
+    image: ${DOSKA_IMAGE:-doska:local}
+    restart: "no"
+    command: ["-migrate"]
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:-postgres://taskboard_owner:${POSTGRES_PASSWORD:-}@postgres:5432/taskboard?sslmode=disable}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # Вход и пароль роли taskboard_app, под которой работает доска (то же, что scripts/pg-app-role.sh).
+  approle:
+    image: postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGUSER: taskboard_owner
+      PGDATABASE: taskboard
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      TASKBOARD_APP_PASSWORD: ${TASKBOARD_APP_PASSWORD}
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+        \getenv pw TASKBOARD_APP_PASSWORD
+        -- упавший ALTER ROLE не должен попасть в журнал сервера вместе с паролем
+        SET log_min_error_statement = panic;
+        SELECT format($$f$$ALTER ROLE taskboard_app LOGIN PASSWORD %L$$f$$, :'pw') \gexec
+        SQL
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
   postgres:
-    profiles: [pg]
     image: postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
     restart: unless-stopped
     # Наружу порт не публикуется: база видна только по сети compose (хост `postgres`, 5432).
@@ -74,8 +116,8 @@ services:
       POSTGRES_USER: taskboard_owner
       POSTGRES_DB: taskboard
       # Пустой пароль образ отвергает сам; значения — только из .env.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      TASKBOARD_APP_PASSWORD: ${TASKBOARD_APP_PASSWORD:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env (docs/setup.md; a board on SQLite - "Coming from SQLite")}
+      TASKBOARD_APP_PASSWORD: ${TASKBOARD_APP_PASSWORD:?set it in .env (docs/setup.md)}
       # UTF-8 и ICU: lower()/upper()/ILIKE работают с кириллицей. Действует только на
       # пустом томе (initdb); тот же набор — в scripts/pg-test.sh, проверка — pglocale_test.go.
       POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=und
@@ -98,7 +140,6 @@ services:
   # `pgbackup once <префикс>` — разовая копия (так её берёт deploy.sh перед миграцией).
   # Рядом с дампами — файлы вложений из тома доски.
   pgbackup:
-    profiles: [pg]
     image: postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
     restart: unless-stopped
     entrypoint: ["bash", "/pg-backup.sh"]

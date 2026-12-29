@@ -28,7 +28,7 @@ func TestEveryRouteRequiresAuth(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 	srv := httptest.NewUnstartedServer(nil)
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, HealthSecret: testHealthSecret, IssueSecret: testIssueSecret,
+	h, err := newEnrollingHandler(st, Config{Token: testToken, HealthSecret: testHealthSecret, IssueSecret: testIssueSecret,
 		AllowedHosts: []string{srv.Listener.Addr().String()}})
 	if err != nil {
 		t.Fatal(err)

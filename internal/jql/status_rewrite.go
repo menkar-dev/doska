@@ -54,23 +54,23 @@ type statusRewrite struct {
 }
 
 // Не разбирающийся запрос — ошибка.
-func RewriteStatuses(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time, toID bool) (string, error) {
+func RewriteStatuses(ctx context.Context, q store.Querier, src string, now time.Time, toID bool) (string, error) {
 	trimmed := strings.TrimSpace(src)
 	if !toID && !strings.Contains(trimmed, "#") {
 		return trimmed, nil
 	}
 	rw := &statusRewrite{toID: toID}
-	if _, err := compileJQL(ctx, q, d, trimmed, now, rw); err != nil {
+	if _, err := compileJQL(ctx, q, trimmed, now, rw); err != nil {
 		return "", err
 	}
 	return rw.apply(trimmed), nil
 }
 
 // Чужой номер уходит или заменяется видимым статусом того же ключа. Условие без видимых статусов — ошибка.
-func NarrowStatuses(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time, sight func(int64) (int64, bool)) (string, store.JQLFacts, error) {
+func NarrowStatuses(ctx context.Context, q store.Querier, src string, now time.Time, sight func(int64) (int64, bool)) (string, store.JQLFacts, error) {
 	rw := &statusRewrite{sight: sight}
 	trimmed := strings.TrimSpace(src)
-	out, err := compileJQL(ctx, q, d, trimmed, now, rw)
+	out, err := compileJQL(ctx, q, trimmed, now, rw)
 	if err != nil {
 		return "", store.JQLFacts{}, err
 	}

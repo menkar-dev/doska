@@ -108,30 +108,6 @@ func TestEventArgsRoundTrip(t *testing.T) {
 	}
 }
 
-func TestEventColumnsMigrationIdempotent(t *testing.T) {
-	SkipPG(t, "user_version и файл — только SQLite")
-	path := t.TempDir() + "/m.db"
-	s, err := OpenFile(t, path, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.DB.Exec(`PRAGMA user_version = 28`); err != nil {
-		t.Fatal(err)
-	}
-	s.Close()
-	if s, err = OpenFile(t, path, 0); err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	for _, tb := range []string{"entries", "audit"} {
-		var n int
-		s.DB.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('` + tb + `') WHERE name IN ('key', 'args')`).Scan(&n)
-		if n != 2 {
-			t.Errorf("%s: колонок key/args %d", tb, n)
-		}
-	}
-}
-
 func TestEventBadArgsRenderAsStored(t *testing.T) {
 	s, err := OpenMem(t, 0)
 	if err != nil {

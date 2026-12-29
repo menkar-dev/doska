@@ -204,6 +204,7 @@ func (t entryTx) AppendImported(ctx context.Context, author string, events []iss
 			args = append(args, x.Task, author, evPlain(x.Event), at, x.Event.Key, marshalArgs(ctx, t.tx, x.Event.Args))
 		}
 		rows := strings.TrimSuffix(strings.Repeat("(?, 'event', ?, ?, ?, ?, ?),", len(part)), ",")
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES `+rows, args...); err != nil {
 			return err
 		}
@@ -231,6 +232,7 @@ func (t entryTx) AppendImportedComments(ctx context.Context, author string, comm
 			args = append(args, c.Task, author, c.Text, c.At)
 		}
 		rows := strings.TrimSuffix(strings.Repeat("(?, 'comment', ?, ?, ?),", len(part)), ",")
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO entries(task_id, kind, author, text, at) VALUES `+rows, args...); err != nil {
 			return err
 		}

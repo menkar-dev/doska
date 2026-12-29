@@ -6,6 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export UI_REQUIRE_CHROME="${UI_REQUIRE_CHROME:-1}"
+[ -n "${PG_TEST_URL:-}" ] || exec scripts/with-pg.sh scripts/ui-test.sh "$@"
 
 args=("$@")
 has_run=0

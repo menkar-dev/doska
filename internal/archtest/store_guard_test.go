@@ -13,22 +13,17 @@ import (
 
 // Список только убывает. Помощники *_kit.go (под !prod) в проде не живут.
 var storeInfra = map[string]string{
-	"schema.go":                 "схема и миграции",
-	"sprint_tails_migration.go": "миграция хвостов закрытых спринтов",
-	"directory_migration.go":    "миграция справочника пользователей и токенов",
-	"roles_migration.go":        "миграция ролей, групп и схем прав",
-	"member_refs_migration.go":  "миграция участников проекта на внешние ключи",
-	"assignee_migration.go":     "migration: strict assignee link",
-	"plan_rights_migration.go":  "migration: rights split from edit",
-	"standard_workflow.go":      "посев стандартного процесса",
+	"sprint_tails_migration.go":  "миграция хвостов закрытых спринтов",
+	"directory_migration.go":     "миграция справочника пользователей и токенов",
+	"roles_migration.go":         "миграция ролей, групп и схем прав",
+	"member_refs_migration.go":   "миграция участников проекта на внешние ключи",
+	"assignee_migration.go":      "migration: strict assignee link",
+	"plan_rights_migration.go":   "migration: rights split from edit",
+	"standard_workflow.go":       "посев стандартного процесса",
 	"assignee_role_migration.go": "migration: the @assignee row and member check",
-	"agent_session_migration.go": "migration: agent session tokens",
-	"launch_token_migration.go":  "migration: launch tokens",
-	"backup.go":                 "бэкап",
-	"pgdriver.go":               "драйвер pg",
-	"pgstore.go":                "открытие pg, миграции и диалект",
-	"dialect.go":                "диалект: помощники запросов",
-	"transfer.go":               "разовый перенос SQLite → Postgres: читает и пишет все таблицы по каталогу, мимо репозиториев",
+	"pgdriver.go":                "драйвер pg",
+	"pgstore.go":                 "открытие pg и миграции",
+	"write.go":                   "транзакция записи и помощники запросов",
 }
 
 // обращение к полю DB (передача базы хелперу) не запрос
@@ -170,7 +165,7 @@ func TestStoreGuardSelf(t *testing.T) {
 	if len(got) != 1 || !strings.Contains(got[0], "единицы работы") {
 		t.Fatalf("метод единицы в репозитории не пойман: %v", got)
 	}
-	if got = storeFindings(t, "schema.go", storeFixture); len(got) != 1 {
+	if got = storeFindings(t, "pgstore.go", storeFixture); len(got) != 1 {
 		t.Fatalf("инфраструктура: %v", got)
 	}
 	// допустим только вне прод-сборки
