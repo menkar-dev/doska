@@ -33,6 +33,8 @@ type TaskFilter struct {
 	IDs []int64
 	// без Limit
 	CountInto *int
+	// вместо списка — число задач по ключам статусов
+	CountByStatus map[string]int
 }
 
 // Видимость списка — предикат SQL из принципала; карточку и связи проверяет сервис.

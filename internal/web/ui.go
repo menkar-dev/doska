@@ -1,6 +1,7 @@
 package web
 
 import (
+	"reflect"
 	"bytes"
 	"context"
 	"embed"
@@ -942,7 +943,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		kept = append(kept, c)
 	}
 	cols = kept
-	if err := a.countColumns(r.Context(), cols, f); err != nil {
+	if err := countColumns(r.Context(), a.svc.Tasks().List, cols, f); err != nil {
 		uiErr(w, r, err)
 		return
 	}
@@ -980,30 +981,33 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, len(tasks)})
 }
 
+// Отобрано ли на доске что-то сверх проекта и спринта.
+func narrowed(f store.Filter) bool {
+	f.Project, f.Sprint, f.Category, f.Status, f.Sort = "", "", nil, nil, ""
+	f.IncludeArchived, f.ArchivedProject = false, false
+	return !reflect.DeepEqual(f, store.Filter{})
+}
+
 // Лимит WIP и его цвет — по всем карточкам колонки, а не по видимым.
-func (a *app) countColumns(ctx context.Context, cols []*column, f store.Filter) error {
-	byKey := map[string]*column{}
+func countColumns(ctx context.Context, list func(context.Context, store.Filter) ([]*store.Task, error), cols []*column, f store.Filter) error {
 	var keys []string
 	for _, c := range cols {
 		c.Total = len(c.Cards)
 		if c.WIP != nil {
-			byKey[c.Key], keys = c, append(keys, c.Key)
+			keys = append(keys, c.Key)
 		}
 	}
-	if len(keys) == 0 {
+	if len(keys) == 0 || !narrowed(f) {
 		return nil
 	}
-	all, err := a.svc.Tasks().List(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Status: keys,
-		IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject})
-	if err != nil {
+	n := map[string]int{}
+	if _, err := list(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Status: keys,
+		IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject, CountByStatus: n}); err != nil {
 		return err
 	}
-	for _, c := range byKey {
-		c.Total = 0
-	}
-	for _, t := range all {
-		if c := byKey[t.Status]; c != nil {
-			c.Total++
+	for _, c := range cols {
+		if c.WIP != nil {
+			c.Total = n[c.Key]
 		}
 	}
 	return nil

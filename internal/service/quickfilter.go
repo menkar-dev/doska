@@ -31,22 +31,24 @@ func (s *QuickService) visibleProject(ctx context.Context, key string) error {
 	return nil
 }
 
-func (s *QuickService) dtos(ctx context.Context, b *issue.QuickBook, project string) ([]QuickDTO, error) {
-	fs, err := s.repo.VisibleQuick(ctx, b.List(project))
+// Области по порядку; видимость проверяется одним проходом на все.
+func (s *QuickService) dtos(ctx context.Context, b *issue.QuickBook, projects ...string) ([]QuickDTO, error) {
+	var all []*issue.QuickFilter
+	pos := map[int64]int{}
+	for _, p := range projects {
+		for i, f := range b.List(p) {
+			pos[f.ID] = i
+			all = append(all, f)
+		}
+	}
+	fs, err := s.repo.VisibleQuick(ctx, all)
 	if err != nil {
 		return nil, err
 	}
-	all := b.List(project)
 	out := make([]QuickDTO, 0, len(fs))
 	for _, f := range fs {
-		pos := 0
-		for i, x := range all {
-			if x.ID == f.ID {
-				pos = i
-			}
-		}
-		out = append(out, QuickDTO{ID: f.ID, Project: project, Name: f.Name, Description: f.Description,
-			JQL: s.repo.ShowJQL(ctx, f.JQL), Position: pos, stored: f.JQL})
+		out = append(out, QuickDTO{ID: f.ID, Project: f.Project, Name: f.Name, Description: f.Description,
+			JQL: s.repo.ShowJQL(ctx, f.JQL), Position: pos[f.ID], stored: f.JQL})
 	}
 	return out, nil
 }
@@ -71,12 +73,11 @@ func (s *QuickService) Board(ctx context.Context, project string) ([]QuickDTO, e
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.dtos(ctx, b, "")
-	if err != nil || project == "" || !s.acl.CanSee(ctx, project) {
-		return out, err
+	scopes := []string{""}
+	if project != "" && s.acl.CanSee(ctx, project) {
+		scopes = append(scopes, project)
 	}
-	own, err := s.dtos(ctx, b, project)
-	return append(out, own...), err
+	return s.dtos(ctx, b, scopes...)
 }
 
 func (s *QuickService) require(ctx context.Context, project string) error {
@@ -122,7 +123,12 @@ func (s *QuickService) scopeOf(ctx context.Context, id int64) (string, error) {
 	if project != "" && !s.acl.CanSee(ctx, project) {
 		return "", i18n.NotFound("err.nf.quick_filter", id)
 	}
-	return project, s.require(ctx, project)
+	if err := s.require(ctx, project); err != nil {
+		return "", err
+	}
+	// невидимый пишущему фильтр для него отсутствует
+	_, err = s.one(ctx, project, id)
+	return project, err
 }
 
 func (s *QuickService) Update(ctx context.Context, id int64, in QuickInputDTO) (*QuickDTO, error) {

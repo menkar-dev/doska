@@ -2833,6 +2833,7 @@
   "err.quick.empty_name": "empty quick filter name",
   "err.quick.name_long": "quick filter name is %d characters: at most 40 allowed",
   "err.quick.desc_long": "description is %d characters: at most 200 allowed",
+  "err.quick.hidden": "you would not see a filter with this query after saving it: change the query",
   "err.quick.order_by": "a quick filter only narrows the board: remove ORDER BY",
   "err.quick.exists": "quick filter %q already exists",
   "err.quick.too_many": "at most %d quick filters here",

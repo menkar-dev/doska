@@ -3,6 +3,7 @@
 package web
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,5 +157,66 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 		shot("settings", 1280, 720)
 		u.clickJS(`[data-quick-id][data-name="Stories"] [data-quick-delete]`)
 		u.wait("удалён", `(`+names+`) === "Bugs,Blocked,P0-P1"`)
+	})
+}
+
+// с русскими примерами ряд умещается в строку с «Дорожками», выключенный и включённый
+func TestBrowserQuickFiltersRussianDOSKA306(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.login()
+		u.project("shop", "Интернет-магазин")
+		var list struct{ Items []struct{ ID int64 } }
+		u.api("GET", "/api/v1/quick-filters?project=shop", nil, &list)
+		for i, name := range []string{"Баги", "Заблокированные", "P0-P1"} {
+			u.api("PATCH", fmt.Sprintf("/api/v1/quick-filters/%d", list.Items[i].ID), map[string]any{"name": name, "author": "seed"}, nil)
+		}
+		sp := u.sprint("shop", "Спринт 12", map[string]any{"start_date": "2026-12-21", "end_date": "2027-01-04", "author": "seed"})
+		u.task("shop", "Не открывается корзина", map[string]any{"type": "bug", "priority": "P0", "status": "in_progress", "sprint": "Спринт 12"})
+		u.startSprint(sp.ID)
+		u.js(`document.cookie = "`+langCookie+`=ru; path=/"`, nil)
+		u.viewport(1280, 720)
+		on := fmt.Sprintf("%d,%d", list.Items[0].ID, list.Items[2].ID)
+		for _, x := range []struct{ name, qf string }{{"выключены", ""}, {"включены", on}, {"все", "mine,recent," + on}} {
+			u.open("/?project=shop&qf=" + x.qf)
+			got := u.jsStr(`(() => {
+				const top = () => Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top);
+				const q = document.querySelector("[data-qf]"), tools = document.querySelector(".yt-bhead .yt-tools");
+				const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+				const items = [...q.children, ...tools.querySelectorAll("button, a")].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 1);
+				const spread = Math.round(Math.max(...items.map(mid)) - Math.min(...items.map(mid)));
+				const with_ = top(); q.style.display = "none"; const without = top(); q.style.display = "";
+				const side = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+				return with_ === without && side <= 0 && spread < 8 ? "ok" :
+					`колонки ${with_}, без ряда ${without}, вбок ${side}, разброс ${spread}, ряд ${Math.round(q.getBoundingClientRect().width)}, инструменты ${Math.round(tools.getBoundingClientRect().width)}`;
+			})()`)
+			if got != "ok" {
+				t.Errorf("1280x720 ru, %s: %s", x.name, got)
+			}
+			if shots := os.Getenv("QF_SHOTS"); shots != "" && x.qf == on {
+				os.MkdirAll(shots, 0o755)
+				u.shot(filepath.Join(shots, "on-ru-1280-light.png"), 1280)
+			}
+		}
+	})
+}
+
+// щелчок по разметке прошлого обновления не теряет уже выбранное
+func TestBrowserQuickFiltersFastClicksDOSKA306(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.login()
+		u.project("shop", "Online shop")
+		u.task("shop", "a bug", map[string]any{"type": "bug", "priority": "P0", "status": "todo"})
+		u.task("shop", "a story", map[string]any{"type": "story", "priority": "P2", "status": "todo"})
+		u.open("/?project=shop&sprint=")
+		u.js(`(() => { const f = window.fetch; window.fetch = async (...a) => { const r = await f(...a); await new Promise((ok) => setTimeout(ok, 700)); return r; }; })()`, nil)
+		item := func(name string) string {
+			return `[...document.querySelectorAll("[data-qf-id]")].find((b) => b.textContent.trim() === ` + jsq(name) + `)`
+		}
+		u.js(item("Bugs")+`.click()`, nil)
+		u.js(item("P0-P1")+`.click()`, nil)
+		// применилось первое обновление: на разметке нажат один «Bugs», в адресе два
+		u.wait("разметка отстала", `document.querySelectorAll(".board .card").length === 1 && `+item("P0-P1")+`.getAttribute("aria-pressed") === "false"`)
+		u.js(item("Blocked")+`.click()`, nil)
+		u.wait("все три в адресе", `new URLSearchParams(location.search).get("qf").split(",").length === 3`)
 	})
 }

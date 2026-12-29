@@ -50,20 +50,20 @@ func (r quickRepo) VisibleQuick(ctx context.Context, fs []*issue.QuickFilter) ([
 	if issue.SeesAll(ctx) || len(fs) == 0 {
 		return fs, nil
 	}
-	byID := map[int64]*issue.QuickFilter{}
-	out := []*issue.QuickFilter{}
-	for _, f := range fs {
-		byID[f.ID] = f
-		// проект фильтра проекта назван самой доской
-		seen, err := r.narrow(ctx, []*issue.SavedFilter{{ID: f.ID, JQL: f.JQL}}, f.Project != "")
-		if err != nil {
-			return nil, err
-		}
-		for _, s := range seen {
-			c := *byID[s.ID]
-			c.JQL = s.JQL
-			out = append(out, &c)
-		}
+	byID, list := map[int64]*issue.QuickFilter{}, make([]*issue.SavedFilter, len(fs))
+	for i, f := range fs {
+		byID[f.ID], list[i] = f, &issue.SavedFilter{ID: f.ID, JQL: f.JQL}
+	}
+	// проект фильтра проекта назван самой доской
+	seen, err := r.narrow(ctx, list, func(s *issue.SavedFilter) bool { return byID[s.ID].Project != "" })
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*issue.QuickFilter, 0, len(seen))
+	for _, s := range seen {
+		c := *byID[s.ID]
+		c.JQL = s.JQL
+		out = append(out, &c)
 	}
 	return out, nil
 }

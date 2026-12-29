@@ -291,7 +291,8 @@
     const item = e.target.closest("[data-qf-id]");
     if (item) {
       const id = item.dataset.qfId;
-      const cur = qfOn();
+      // разметка может отставать от щелчков: набор — из адреса
+      const cur = (params().get("qf") || "").split(",").filter(Boolean);
       qfGo(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id], id);
       return;
     }

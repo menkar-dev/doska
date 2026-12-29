@@ -115,7 +115,7 @@ func checkQuickDesc(v string) (string, error) {
 	return v, nil
 }
 
-func checkQuickJQL(ctx context.Context, tx QuickTx, v string) (typed, stored string, err error) {
+func checkQuickJQL(ctx context.Context, tx QuickTx, project, v string) (typed, stored string, err error) {
 	typed = strings.TrimSpace(v)
 	if typed == "" {
 		return "", "", i18n.Invalid("err.filter.empty_query")
@@ -129,6 +129,14 @@ func checkQuickJQL(ctx context.Context, tx QuickTx, v string) (typed, stored str
 	}
 	if sorts {
 		return "", "", i18n.Invalid("err.quick.order_by")
+	}
+	// сохранённое, но невидимое пишущему, он не смог бы ни поправить, ни удалить
+	seen, err := tx.VisibleQuick(ctx, []*QuickFilter{{Project: project, JQL: stored}})
+	if err != nil {
+		return "", "", err
+	}
+	if len(seen) == 0 {
+		return "", "", i18n.Invalid("err.quick.hidden")
 	}
 	return typed, stored, nil
 }
@@ -188,7 +196,7 @@ func CreateQuick(ctx context.Context, r AdminRepo, project string, in QuickInput
 	}
 	var id int64
 	err = quickWrite(ctx, r, project, func(atx AdminTx, tx QuickTx, b *QuickBook) error {
-		typed, stored, err := checkQuickJQL(ctx, tx, *in.JQL)
+		typed, stored, err := checkQuickJQL(ctx, tx, project, *in.JQL)
 		if err != nil {
 			return err
 		}
@@ -240,7 +248,7 @@ func UpdateQuick(ctx context.Context, r AdminRepo, project string, id int64, in 
 			f.Description = desc
 		}
 		if in.JQL != nil {
-			_, stored, err := checkQuickJQL(ctx, tx, *in.JQL)
+			_, stored, err := checkQuickJQL(ctx, tx, project, *in.JQL)
 			if err != nil {
 				return err
 			}

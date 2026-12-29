@@ -509,6 +509,9 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	if f.CountInto != nil {
 		return nil, r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+taskFrom+cond, args...).Scan(f.CountInto)
 	}
+	if f.CountByStatus != nil {
+		return nil, countByStatus(ctx, r.q, `SELECT st.status_key, COUNT(*) FROM `+taskFrom+cond+` GROUP BY st.status_key`, args, f.CountByStatus)
+	}
 	q := `SELECT ` + taskCols + ` FROM ` + taskFrom + cond
 	switch {
 	case jq != nil && jq.Order != "":
@@ -656,4 +659,21 @@ func MineSQL(ctx context.Context) (string, any) {
 		return "(t.assignee_id IS NOT NULL AND t.assignee_id = ?)", self.UserID
 	}
 	return "t.assignee = ?", self.Author
+}
+
+func countByStatus(ctx context.Context, q Querier, query string, args []any, into map[string]int) error {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		var n int
+		if err := rows.Scan(&key, &n); err != nil {
+			return err
+		}
+		into[key] = n
+	}
+	return rows.Err()
 }

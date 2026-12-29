@@ -248,3 +248,37 @@ func TestQuickFilterVisibility(t *testing.T) {
 		w.member.want(t, "POST", "/api/v1/quick-filters", map[string]any{"project": p, "name": "x", "jql": "type = bug"}, 403)
 	}
 }
+
+// администратор проекта с частичной видимостью не сохраняет то, чего сам потом не увидит
+func TestQuickFilterHiddenFromAuthor(t *testing.T) {
+	w := zqSeed(t, true)
+	path := "/api/v1/quick-filters"
+	mk := func(s *sess, jql string, code int) []byte {
+		return s.want(t, "POST", path, map[string]any{"project": "infra", "name": "n-" + jql, "jql": jql}, code)
+	}
+	var old qfItem
+	if err := json.Unmarshal(w.admin.want(t, "POST", path, map[string]any{"project": "infra", "name": "old", "jql": "fixVersion = zqver", "author": "seed"}, 201), &old); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	u, err := w.st.UserByName(ctx, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	setRole(t, w.admin, "infra", u.ID, "administrator")
+	for _, jql := range []string{"fixVersion = zqver", "fixVersion = no-such"} {
+		if b := mk(w.member, jql, 400); !strings.Contains(string(b), "err.quick.hidden") || strings.Contains(string(b), "zqhid") {
+			t.Errorf("%s: %s", jql, b)
+		}
+	}
+	var own qfItem
+	_ = json.Unmarshal(mk(w.member, "type = bug", 201), &own)
+	w.member.want(t, "PATCH", fmt.Sprintf("%s/%d", path, own.ID), map[string]any{"jql": "fixVersion = zqver"}, 400)
+	// уже сохранённый остаётся видящим всё, для остальных его нет
+	hidden := fmt.Sprintf("%s/%d", path, old.ID)
+	w.member.want(t, "PATCH", hidden, map[string]any{"name": "x"}, 404)
+	w.member.want(t, "DELETE", hidden, nil, 404)
+	if got := qfNames(qfList(t, w.admin.want(t, "GET", path+"?project=infra", nil, 200))); !slices.Contains(got, "old") {
+		t.Errorf("админу: %v", got)
+	}
+}
