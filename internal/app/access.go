@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -47,12 +48,17 @@ func agentTokenTTL(v string) (time.Duration, error) {
 	return time.Duration(n) * time.Minute, nil
 }
 
-// An unset mode depends on the database: an installation older than session tokens keeps the shared token.
-func sharedMode(ctx context.Context, st *store.Store, v string) (web.SharedTokenMode, error) {
+// An unset mode depends on the database: an installation older than session tokens keeps the shared token, unless
+// the board is reachable from outside.
+func sharedMode(ctx context.Context, st *store.Store, v string, outside bool) (web.SharedTokenMode, error) {
 	if strings.TrimSpace(v) == "" {
 		def, err := st.SharedTokenDefault(ctx)
 		if err != nil {
 			return "", err
+		}
+		if outside && def != string(web.SharedOff) {
+			log.Print("TASKBOARD_SHARED_TOKEN_MODE is not set and the board has an outside name or HTTPS_ONLY: the shared token is refused (docs/setup.md, \"Agent tokens\")")
+			def = string(web.SharedOff)
 		}
 		v = def
 	}

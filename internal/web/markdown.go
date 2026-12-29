@@ -17,10 +17,11 @@ import (
 var (
 	reCode = regexp.MustCompile("`([^`]+)`")
 	reBold = regexp.MustCompile(`\*\*([^*]+)\*\*`)
-	reLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^\s)]+)\)`)
+	// в адресе нет разделителя токенов: готовый фрагмент не раскрывается внутри href
+	reLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^\s)\x{E000}]+)\)`)
 	// старый путь без v1 остался в сохранённых описаниях; чужие адреса картинками не грузим
 	reImg    = regexp.MustCompile(`!\[([^\]]*)\]\((/api/(?:v1/)?attachments/[0-9]+/raw)\)`)
-	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)]+)`)
+	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)\x{E000}]+)`)
 	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
 	// границы проверяет код: в RE2 нет lookaround
 	rePlainKey = regexp.MustCompile(`[A-Z][A-Z0-9]{1,9}-[0-9]+`)

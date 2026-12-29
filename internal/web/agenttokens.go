@@ -63,11 +63,11 @@ func (a *app) issueRoutes(c Config) *recMux {
 	mux.HandleFunc("POST "+issuePath, func(w http.ResponseWriter, r *http.Request) {
 		// the right secret never waits: behind a proxy a stranger may share the address with our agents
 		if c.IssueSecret == "" || !equalSecret(r.Header.Get(issueHeader), c.IssueSecret) {
-			log.Printf("agent token refused: wrong or missing issuing secret, %s", c.clientIP(r))
 			if !c.issueLimiter.Acquire(limitKey(c.clientIP(r))) {
 				tooMany(w, r)
 				return
 			}
+			log.Printf("agent token refused: wrong or missing issuing secret, %s", c.clientIP(r))
 			writeKey(w, r, http.StatusUnauthorized, "err.auth.issue_secret")
 			return
 		}
