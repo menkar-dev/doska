@@ -11,6 +11,7 @@ The first public release: a task board for you and your AI agents, on your own m
 - A workflow of your own for each project: statuses, allowed transitions, WIP limits, "ready" and "done" checklists.
 - JQL-style search with saved filters. Quick filters above the board.
 - Markdown with tables in descriptions and comments, attachments, links between issues, work logs.
+- Branches and commits in the issue, from any git server; pull requests and test results from GitHub.
 - Import from CSV with a preview. A Jira export is recognised by its columns.
 
 **Agents**
