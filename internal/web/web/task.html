@@ -40,6 +40,7 @@
     {{else if not $ro}}<section class="yt-block yt-refs-wrap" hidden data-refs-empty><h3>{{tr "iss.references"}}</h3><div class="yt-refs md" data-inline="refs" tabindex="0"></div></section>
     <button type="button" class="link small yt-add-refs" data-add-refs>{{tr "iss.add_refs"}}</button>{{end}}
     <section class="yt-checklists">{{template "checklists" .}}</section>
+    {{template "git-block" .Code}}
     {{/* markdown как есть, экранирован шаблоном */}}
     {{if not $ro}}<template data-raw="title">{{$t.Title}}</template><template data-raw="description">{{$t.Description}}</template><template data-raw="refs">{{$t.Refs}}</template>{{end}}
 

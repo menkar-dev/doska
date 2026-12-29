@@ -31,6 +31,25 @@ type issuePage struct {
 	Activity     store.ActivityView
 	Workflows    []service.WorkflowView
 	Runs         *service.IssueRunsDTO
+	Code         codeBlock
+}
+
+// the "Code" block: what repositories reported, or how to get them to
+type codeBlock struct {
+	Show, Connected bool
+	Project, Handle string
+	Repos           []service.TaskGitDTO
+}
+
+func (a *app) codeBlock(ctx context.Context, d *store.TaskDetail) codeBlock {
+	b := codeBlock{Project: d.Project, Handle: d.Handle(), Repos: service.TaskGitDTOs(d.Git)}
+	b.Show = len(b.Repos) > 0
+	if b.Show || d.Key == "" || d.ProjectArchived {
+		return b
+	}
+	b.Connected, _ = a.svc.Git().Connected(ctx, d.Project)
+	b.Show = b.Connected || a.svc.Git().Require(ctx, d.Project) == nil
+	return b
 }
 
 // прошла спринт кроме нынешнего
@@ -68,6 +87,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 	// в закрытый спринт задачу не кладут
 	p.TaskSprints, _ = a.svc.Sprints().List(ctx, false)
 	p.Parents = a.parentCandidates(ctx, d)
+	p.Code = a.codeBlock(ctx, d)
 	return p
 }
 

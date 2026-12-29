@@ -151,6 +151,9 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 		}
 	}
 	rows.Close()
+	if err := markBranches(ctx, q, byID); err != nil {
+		return err
+	}
 
 	rows, err = q.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix, o.project, s.project
 		FROM task_links l JOIN tasks s ON s.id = l.src JOIN tasks o ON o.id = CASE l.kind WHEN '`+linkBlocks+`' THEN l.src ELSE l.dst END

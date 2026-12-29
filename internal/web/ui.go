@@ -226,10 +226,10 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	if p.backlog, err = one("backlog.html"); err != nil {
 		return nil, err
 	}
-	if p.task, err = one("task.html", "settings_common.html", "launch.html"); err != nil {
+	if p.task, err = one("task.html", "settings_common.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
-	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html", "launch.html"); err != nil {
+	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html"); err != nil {
@@ -1519,6 +1519,12 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/settings/projects/"+url.PathEscape(pick), http.StatusFound)
 }
 
+type gitSettings struct {
+	Project  string
+	ReadOnly bool
+	Repos    []service.GitRepoDTO
+}
+
 func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if err := service.PrincipalOf(ctx).Require(service.PermAdminister, r.PathValue("key")); err != nil {
@@ -1570,6 +1576,11 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js", "/static/people.js"}
+	repos, err := a.svc.Git().List(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	var launch *service.LaunchSettingsDTO
 	if service.IsAdmin(ctx) {
 		if launch, err = a.svc.Runs().Settings(ctx, proj.Key); err != nil {
@@ -1589,9 +1600,10 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		LabelCount     int
 		People         *service.ProjectPeopleDTO
 		Launch         *service.LaunchSettingsDTO
+		Git            gitSettings
 		Quick          []service.QuickDTO
 		Perms          []string
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, quick, service.Permissions()})
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, gitSettings{proj.Key, proj.Archived, repos}, quick, service.Permissions()})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {

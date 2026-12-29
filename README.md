@@ -83,6 +83,8 @@ signed-in session: `"dry_run": true` returns the changes and a `preview` value; 
 save is refused with 409 if the effect has changed since. Editing a scheme, choosing the default scheme and changing who is in
 a group apply at once, without this preview.
 
+Branches and commits in issues, over local git hooks: [docs/setup.md](docs/setup.md#branches-and-commits-in-issues).
+
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
 Settings, access, backups and Postgres: [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

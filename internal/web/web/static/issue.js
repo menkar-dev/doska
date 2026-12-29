@@ -358,6 +358,11 @@
   }
 
   main.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-copy-branch]");
+    if (b) navigator.clipboard.writeText(b.dataset.copyBranch).then(() => TB.say(T("js.issue.branch_copied")), () => TB.say(T("js.issue.copy_failed"), true));
+  });
+
+  main.addEventListener("click", (e) => {
     if (pop && e.target.closest(".yt-pop")) {
       const opt = e.target.closest(".yt-pop .opt");
       if (opt && pop.list) { e.preventDefault(); choose(pop, opt); }

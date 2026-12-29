@@ -17,6 +17,7 @@ type Service struct {
 	versions      *VersionService
 	filters       *FilterService
 	quick         *QuickService
+	git           *GitService
 	labels        *LabelService
 	projects      *ProjectService
 	sprints       *SprintService
@@ -40,7 +41,7 @@ type Service struct {
 func New(st *store.Store) *Service {
 	acl := principalAccess{}
 	hasher := st.Hasher()
-	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, st.SprintRepo(), acl)
+	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, st.SprintRepo(), st.GitRepo(), acl)
 	versions := NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today)
 	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), tasks.Planning(st.PlanReads()), tasks, acl, st.Today)
 	projects := NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl)
@@ -52,6 +53,7 @@ func New(st *store.Store) *Service {
 		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
+		git:           NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), acl, func() time.Time { return st.Now() }),
 		quick:         NewQuickService(st.QuickRepo(), st.ProjectRepo(), st.AdminRepo(), acl),
 		labels:        NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
 		projects:      projects,

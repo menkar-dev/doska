@@ -969,6 +969,33 @@ func JqlPoints(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	return cond, []any{n}, nil
 }
 
+func jqlBranch(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	has := store.GitBranchSQL
+	switch op {
+	case "empty", "not empty":
+		return emptyCond(op, "NOT "+has+")"), nil, nil
+	case "~", "!~":
+		v := strings.ToLower(strings.TrimSpace(vals[0].s))
+		if v == "" {
+			return "", nil, jqlErr(vals[0].pos, "err.jql.empty_search")
+		}
+		c.note(func(f *store.JQLFacts) { f.Free = true })
+		cond, args := store.TextMatch("ulower(gb.branch)", v)
+		cond = has + " AND " + cond + ")"
+		if op == "!~" {
+			cond = jqlNot(cond)
+		}
+		return cond, args, nil
+	}
+	if err := eqOnly(name, op, pos); err != nil {
+		return "", nil, err
+	}
+	c.note(func(f *store.JQLFacts) { f.Free = true })
+	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		return has + " AND gb.branch = ?)", []any{v.s}, nil
+	})
+}
+
 func jqlBlocked(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if op != "=" && op != "!=" {
 		return "", nil, jqlErr(pos, "err.jql.blocked_eq")

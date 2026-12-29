@@ -126,6 +126,32 @@
     box.append(btn);
   }
 
+  const gitSec = root.querySelector("[data-git]");
+  if (gitSec) {
+    const url = "/api/v1/projects/" + encodeURIComponent(gitSec.dataset.git) + "/git/repos";
+    gitSec.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      try {
+        if (b.hasAttribute("data-git-token")) {
+          const r = await api("POST", url, {});
+          const box = gitSec.querySelector("[data-git-reveal]");
+          box.querySelector("code").textContent = r.token;
+          box.hidden = false;
+          b.hidden = true;
+        } else if (b.hasAttribute("data-git-copy")) {
+          await navigator.clipboard.writeText(b.parentElement.querySelector("code").textContent);
+          say(T("js.settings.git_copied"));
+        } else if (b.hasAttribute("data-git-remove")) {
+          const row = b.closest("[data-git-repo]");
+          if (!await yes(T("js.settings.git_remove", row.dataset.name || "—"))) return;
+          await api("DELETE", url + "/" + row.dataset.gitRepo);
+          done(T("js.settings.git_removed"))();
+        }
+      } catch (err) { fail(err); }
+    });
+  }
+
   const wfNew = root.querySelector("[data-wf-new]");
   if (wfNew) {
     const box = root.querySelector("[data-wf-change] [data-plan]");

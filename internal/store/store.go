@@ -70,6 +70,7 @@ type TaskDetail struct {
 	Attachments []*Attachment
 	Watchers    []Watcher
 	Sprints     []issue.TaskSprint
+	Git         []*issue.GitWork
 }
 
 type (

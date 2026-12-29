@@ -81,6 +81,10 @@ func (u adminUnit) QuickTx() issue.QuickTx {
 	return quickTx{quickRepo{filterRepo{q: u.q, dialect: u.s.Dialect, now: func() time.Time { return u.s.Now() }}}, u.tx}
 }
 
+func (u adminUnit) GitTx() issue.GitTx {
+	return gitTx{gitRepo{u.q}, u.tasks().taskRepo, u.tx}
+}
+
 func (u adminUnit) WorkflowTx() issue.WorkflowTx {
 	return workflowTx{workflowRepo{u.q}, u.tx, u.s.Stamp}
 }

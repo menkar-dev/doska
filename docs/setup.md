@@ -14,6 +14,7 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 | `DOSKA_ADMIN_PASSWORD` | empty | first password of the `owner` account, at least 12 characters; ignored once a password is set. A shorter one stops the start: the reason is in `docker compose logs` |
 | `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one and for any board with `HTTPS_ONLY` or an outside name in `ALLOWED_HOSTS` |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
+| `PUBLIC_URL` | empty | the board's address written into the git hook script; empty: the address the script was downloaded from |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
 | `TASKBOARD_HEALTH_SECRET` | empty | secret for `/healthz`, only for external monitoring |
@@ -219,6 +220,20 @@ server {
 
 Caddy needs the same rule: `respond /api/v1/agent-tokens 404` before `reverse_proxy`. Publish only the proxy and keep
 the board's port on `127.0.0.1`.
+
+## Branches and commits in issues
+
+Settings → Project → Git (project administrators): download `doska-git.sh`, get a repository token and run the script
+inside the repository (Git Bash on Windows). It adds local hooks (post-commit, post-checkout, post-merge, post-rewrite,
+pre-push); hooks that were there stay. A branch or commit that names an issue key (`ABC-12`, former keys too) shows up in
+that issue of the same project, under "Code", and the board card gets a branch mark. Git never changes an issue's status.
+
+- Reports are queued in `.git/doska` and sent in the background: a commit or a push does not wait for the board, and
+  what was not delivered goes with a later one.
+- The token can only report for its repository; the board keeps its hash. "Remove" revokes it and takes its branches and
+  commits off the issues.
+- `sh doska-git.sh --remove` takes the hooks out.
+- Search: `branch is not empty`, `branch is empty`, `branch ~ fix`.
 
 ## Launching agents from issues
 

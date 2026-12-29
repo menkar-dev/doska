@@ -20,12 +20,13 @@ type TaskService struct {
 	works  issue.WorklogRepo
 	extras TaskExtras
 	past   issue.SprintPast
+	git    issue.GitReads
 	acl    Access
 	writes issue.Repo
 }
 
-func NewTaskService(repo issue.TaskRepo, units issue.TaskUnits, wf issue.WorkflowReader, works issue.WorklogRepo, extras TaskExtras, past issue.SprintPast, acl Access) *TaskService {
-	s := &TaskService{repo: repo, wf: wf, works: works, extras: extras, past: past, acl: acl}
+func NewTaskService(repo issue.TaskRepo, units issue.TaskUnits, wf issue.WorkflowReader, works issue.WorklogRepo, extras TaskExtras, past issue.SprintPast, git issue.GitReads, acl Access) *TaskService {
+	s := &TaskService{git: git, repo: repo, wf: wf, works: works, extras: extras, past: past, acl: acl}
 	s.writes = issue.NewRepo(units, issue.TaskAccess{Tasks: repo, Rights: acl, Resolve: s.Resolve})
 	return s
 }
@@ -71,7 +72,11 @@ func (s *TaskService) Detail(ctx context.Context, id int64) (*store.TaskDetail, 
 	if err != nil {
 		return nil, err
 	}
-	return &store.TaskDetail{Task: *t, Sprints: issue.SprintPath(past, t), Relations: issue.GroupLinks(links, s.canSee(ctx)), Log: x.Log,
+	git, err := issue.LoadTaskGit(ctx, s.git, id, t.Project)
+	if err != nil {
+		return nil, err
+	}
+	return &store.TaskDetail{Git: git, Task: *t, Sprints: issue.SprintPath(past, t), Relations: issue.GroupLinks(links, s.canSee(ctx)), Log: x.Log,
 		Allowed: issue.AllowedFrom(w, t), Worklog: ws, Attachments: x.Attachments, Watchers: x.Watchers}, nil
 }
 

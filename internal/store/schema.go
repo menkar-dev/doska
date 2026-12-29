@@ -706,6 +706,8 @@ var migrations = []migration{
 	{sql: `SELECT 1;`, fn: addSessionRun},
 	// №49
 	{sql: `SELECT 1;`, fn: migrateReadyMatrixSQLite},
+	// №50
+	{sql: gitSQL},
 }
 
 func addNextSprint(ctx context.Context, tx *sql.Tx) error {
