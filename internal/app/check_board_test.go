@@ -26,7 +26,7 @@ func TestBoardRefusesToStartBesideSQLite(t *testing.T) {
 	}
 	bare := store.PgAdminURL(t)
 	migrated := open(`DELETE FROM tasks`, `DELETE FROM projects`)
-	full := open(`INSERT INTO projects (key, name) VALUES ('kept', 'Kept')`)
+	full := open(`INSERT INTO projects (key, name, created_at, workflow_id) SELECT 'kept', 'Kept', now(), min(id) FROM workflows`)
 	const silent = "postgres://nobody:x@127.0.0.1:1/none?sslmode=disable&connect_timeout=2"
 
 	for _, c := range []struct {
