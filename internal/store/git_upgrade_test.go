@@ -14,7 +14,7 @@ func TestUpgradeToGit(t *testing.T) {
 	Must(t, err)
 	Must(t, ErrOnly(s.CreateProject(context.Background(), ProjectInput{Key: "infra", Author: "test"})))
 	task := Mk(t, s, "kept", func(n *NewTask) { n.Project = "infra" })
-	for _, table := range []string{"git_commits", "git_branches", "git_repos"} {
+	for _, table := range []string{"git_pull_links", "git_pulls", "git_github", "git_remotes", "git_commits", "git_branches", "git_repos"} {
 		MustExec(t, s.DB, `DROP TABLE `+table)
 	}
 	MustExec(t, s.DB, `PRAGMA user_version = 49`)

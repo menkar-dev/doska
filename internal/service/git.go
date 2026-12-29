@@ -14,6 +14,7 @@ type GitService struct {
 	units issue.AdminRepo
 	acl   Access
 	now   func() time.Time
+	hub   *gitPoller
 }
 
 func NewGitService(repo issue.GitReads, proj issue.ProjectReader, units issue.AdminRepo, acl Access, now func() time.Time) *GitService {

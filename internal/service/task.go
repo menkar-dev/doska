@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
@@ -21,12 +22,13 @@ type TaskService struct {
 	extras TaskExtras
 	past   issue.SprintPast
 	git    issue.GitReads
+	now    func() time.Time
 	acl    Access
 	writes issue.Repo
 }
 
 func NewTaskService(repo issue.TaskRepo, units issue.TaskUnits, wf issue.WorkflowReader, works issue.WorklogRepo, extras TaskExtras, past issue.SprintPast, git issue.GitReads, acl Access) *TaskService {
-	s := &TaskService{git: git, repo: repo, wf: wf, works: works, extras: extras, past: past, acl: acl}
+	s := &TaskService{now: time.Now, git: git, repo: repo, wf: wf, works: works, extras: extras, past: past, acl: acl}
 	s.writes = issue.NewRepo(units, issue.TaskAccess{Tasks: repo, Rights: acl, Resolve: s.Resolve})
 	return s
 }
@@ -72,7 +74,7 @@ func (s *TaskService) Detail(ctx context.Context, id int64) (*store.TaskDetail, 
 	if err != nil {
 		return nil, err
 	}
-	git, err := issue.LoadTaskGit(ctx, s.git, id, t.Project)
+	git, err := issue.LoadTaskGit(ctx, s.git, id, t.Project, s.now())
 	if err != nil {
 		return nil, err
 	}

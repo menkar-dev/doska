@@ -996,6 +996,24 @@ func jqlBranch(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 	})
 }
 
+func jqlPull(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	has := store.GitPullSQL
+	if op == "empty" || op == "not empty" {
+		return emptyCond(op, "NOT "+has+")"), nil, nil
+	}
+	if err := eqOnly(name, op, pos); err != nil {
+		return "", nil, err
+	}
+	c.note(func(f *store.JQLFacts) { f.Free = true })
+	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		state := strings.ToLower(v.s)
+		if state != "open" && state != "merged" && state != "closed" {
+			return "", nil, jqlErr(v.pos, "err.jql.pr_value", v.s)
+		}
+		return has + " AND p.state = ?)", []any{state}, nil
+	})
+}
+
 func jqlBlocked(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 	if op != "=" && op != "!=" {
 		return "", nil, jqlErr(pos, "err.jql.blocked_eq")

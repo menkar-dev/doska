@@ -154,6 +154,15 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 			t.Fatal(err)
 		}
 		gitSeed("zqhid", h, "zq", shaB)
+		for _, q := range []string{
+			`INSERT INTO git_remotes(repo_id, github) SELECT id, 'zq-org/zq-repo' FROM git_repos WHERE project = 'zqhid'`,
+			`INSERT INTO git_pulls(repo_id, number, title, state, tests, branch, head) SELECT id, 7, 'zq-pull', 'open', 'failed', '', 'zq' FROM git_repos WHERE project = 'zqhid'`,
+			`INSERT INTO git_pull_links(repo_id, number, task_id) SELECT g.id, 7, t.id FROM git_repos g, tasks t WHERE g.project = 'zqhid' AND t.title = 'zq-ghost-title'`,
+		} {
+			if _, err := st.DB.Exec(q); err != nil {
+				t.Fatal(err)
+			}
+		}
 		call("add_comment", map[string]any{"id": h, "text": "zq-ghost-comment @alice"})
 		call("log_work", map[string]any{"id": h, "hours": 2.5, "comment": "zq-work"})
 		call("attach_file", map[string]any{"task": h, "name": "zq-ghost.txt", "text": "zq"})
@@ -299,6 +308,9 @@ func zqRequests() []zqReq {
 		c("/api/v1/projects/infra/git/repos"),
 		e("/api/v1/projects/zqhid/git/repos"),
 		e("/api/v1/projects/zqhid/git/script"),
+		c("/api/v1/projects/infra/git/github"),
+		e("/api/v1/projects/zqhid/git/github"),
+		c(q("/api/v1/search", "jql", "pr = open")),
 		b("/api/v1/activity"),
 		e("/api/v1/activity?project=zqhid"),
 		b("/api/v1/notifications?who=alice"),

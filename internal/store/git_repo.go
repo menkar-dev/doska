@@ -172,8 +172,207 @@ func (r gitTx) TrimGit(ctx context.Context, repo, task int64, commits, branches 
 	return err
 }
 
+func (r gitRepo) TaskPulls(ctx context.Context, task int64, project string) ([]*issue.GitPullRow, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT g.name, m.github, m.checked_at, m.error, p.number, p.title, p.state, p.tests, p.branch, p.head FROM git_pull_links l
+		JOIN git_pulls p ON p.repo_id = l.repo_id AND p.number = l.number JOIN git_repos g ON g.id = p.repo_id
+		JOIN git_remotes m ON m.repo_id = g.id WHERE l.task_id = ? AND g.project = ? ORDER BY g.name, p.number DESC`, task, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*issue.GitPullRow
+	for rows.Next() {
+		p := &issue.GitPullRow{}
+		var checked sql.NullString
+		if err := rows.Scan(&p.RepoName, &p.GitHub, &checked, &p.Error, &p.Number, &p.Title, &p.State, &p.Tests, &p.Branch, &p.Head); err != nil {
+			return nil, err
+		}
+		p.CheckedAt = checked.String
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func scanGitHub(r rowScanner) (*issue.GitHubSetting, error) {
+	s := &issue.GitHubSetting{}
+	return s, r.Scan(&s.Project, &s.Token)
+}
+
+func (r gitRepo) GitHubSetting(ctx context.Context, project string) (*issue.GitHubSetting, bool, error) {
+	s, err := scanGitHub(r.q.QueryRowContext(ctx, `SELECT project, token FROM git_github WHERE project = ?`, project))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	return s, err == nil, err
+}
+
+func (r gitRepo) GitHubSettings(ctx context.Context) ([]*issue.GitHubSetting, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT project, token FROM git_github ORDER BY project`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*issue.GitHubSetting
+	for rows.Next() {
+		s, err := scanGitHub(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r gitRepo) GitRemotes(ctx context.Context, project string) ([]issue.GitRemoteRow, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT g.id, g.name, m.suggested, m.github, m.checked_at, m.error FROM git_repos g
+		LEFT JOIN git_remotes m ON m.repo_id = g.id WHERE g.project = ? ORDER BY g.id`, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.GitRemoteRow
+	for rows.Next() {
+		var m issue.GitRemoteRow
+		var suggested, github, checked, code sql.NullString
+		if err := rows.Scan(&m.RepoID, &m.RepoName, &suggested, &github, &checked, &code); err != nil {
+			return nil, err
+		}
+		m.Suggested, m.GitHub, m.CheckedAt, m.Error = suggested.String, github.String, checked.String, code.String
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func scanNumbers(rows *sql.Rows, err error) ([]int, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int
+	for rows.Next() {
+		var n int
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+func (r gitRepo) GitOpenPulls(ctx context.Context, repo int64) ([]int, error) {
+	return scanNumbers(r.q.QueryContext(ctx, `SELECT number FROM git_pulls WHERE repo_id = ? AND state = 'open' ORDER BY number`, repo))
+}
+
+func (r gitTx) SuggestGitRemote(ctx context.Context, repo int64, github string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_remotes(repo_id, suggested) VALUES (?, ?)
+		ON CONFLICT (repo_id) DO UPDATE SET suggested = excluded.suggested`, repo, github)
+	return err
+}
+
+func (r gitTx) ConfirmGitRemote(ctx context.Context, project string, repo int64, github string) (bool, error) {
+	var was sql.NullString
+	err := r.tx.QueryRowContext(ctx, `SELECT m.github FROM git_repos g LEFT JOIN git_remotes m ON m.repo_id = g.id
+		WHERE g.id = ? AND g.project = ?`, repo, project).Scan(&was)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil || was.String == github {
+		return err == nil, err
+	}
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_pulls WHERE repo_id = ?`, repo); err != nil {
+		return false, err
+	}
+	_, err = r.tx.ExecContext(ctx, `INSERT INTO git_remotes(repo_id, github) VALUES (?, ?)
+		ON CONFLICT (repo_id) DO UPDATE SET github = excluded.github, checked_at = NULL, error = ''`, repo, github)
+	return true, err
+}
+
+func (r gitTx) GitRemoteIs(ctx context.Context, project string, repo int64, github string) (bool, error) {
+	var n int
+	err := r.tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM git_remotes m JOIN git_repos g ON g.id = m.repo_id
+		WHERE g.project = ? AND g.id = ? AND m.github = ?`, project, repo, github).Scan(&n)
+	return n > 0, err
+}
+
+func (r gitTx) SaveGitHub(ctx context.Context, project, token string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_github(project, token) VALUES (?, ?)
+		ON CONFLICT (project) DO UPDATE SET token = excluded.token`, project, token)
+	return err
+}
+
+const gitPullsOfProject = `DELETE FROM git_pulls WHERE repo_id IN (SELECT id FROM git_repos WHERE project = ?)`
+
+const gitRemotesOfProject = `repo_id IN (SELECT id FROM git_repos WHERE project = ?)`
+
+func (r gitTx) DropGitHub(ctx context.Context, project string) error {
+	if _, err := r.tx.ExecContext(ctx, gitPullsOfProject, project); err != nil {
+		return err
+	}
+	if _, err := r.tx.ExecContext(ctx, `UPDATE git_remotes SET checked_at = NULL, error = '' WHERE `+gitRemotesOfProject, project); err != nil {
+		return err
+	}
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_github WHERE project = ?`, project)
+	return err
+}
+
+func (r gitTx) SetGitHubResult(ctx context.Context, project, github, checked, code string) error {
+	if checked == "" {
+		_, err := r.tx.ExecContext(ctx, `UPDATE git_remotes SET error = ? WHERE github = ? AND `+gitRemotesOfProject, code, github, project)
+		return err
+	}
+	_, err := r.tx.ExecContext(ctx, `UPDATE git_remotes SET checked_at = ?, error = ? WHERE github = ? AND `+gitRemotesOfProject, checked, code, github, project)
+	return err
+}
+
+func (r gitTx) SaveGitPull(ctx context.Context, repo int64, p issue.GitPull, tasks []int64) (string, error) {
+	var tests string
+	err := r.tx.QueryRowContext(ctx, `INSERT INTO git_pulls(repo_id, number, title, state, tests, branch, head) VALUES (?, ?, ?, ?, '', ?, ?)
+		ON CONFLICT (repo_id, number) DO UPDATE SET title = excluded.title, state = excluded.state, branch = excluded.branch,
+		tests = CASE WHEN git_pulls.head = excluded.head THEN git_pulls.tests ELSE '' END, head = excluded.head RETURNING tests`,
+		repo, p.Number, p.Title, p.State, p.Branch, p.Head).Scan(&tests)
+	if err != nil {
+		return "", err
+	}
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_pull_links WHERE repo_id = ? AND number = ?`, repo, p.Number); err != nil {
+		return "", err
+	}
+	for _, task := range tasks {
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO git_pull_links(repo_id, number, task_id) VALUES (?, ?, ?)`, repo, p.Number, task); err != nil {
+			return "", err
+		}
+	}
+	return tests, nil
+}
+
+func (r gitTx) TrimGitPulls(ctx context.Context, task int64, keep int) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_pull_links WHERE task_id = ? AND (repo_id, number) NOT IN
+		(SELECT repo_id, number FROM git_pull_links WHERE task_id = ? ORDER BY number DESC, repo_id LIMIT ?)`, task, task, keep)
+	return err
+}
+
+func (r gitTx) DropUnlinkedPulls(ctx context.Context, repo int64) ([]int, error) {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_pulls WHERE repo_id = ? AND NOT EXISTS
+		(SELECT 1 FROM git_pull_links l WHERE l.repo_id = git_pulls.repo_id AND l.number = git_pulls.number)`, repo); err != nil {
+		return nil, err
+	}
+	return scanNumbers(r.tx.QueryContext(ctx, `SELECT number FROM git_pulls WHERE repo_id = ?`, repo))
+}
+
+func (r gitTx) DropGitPull(ctx context.Context, repo int64, number int) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_pulls WHERE repo_id = ? AND number = ?`, repo, number)
+	return err
+}
+
+func (r gitTx) SetGitTests(ctx context.Context, repo int64, number int, head, tests string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE git_pulls SET tests = ? WHERE repo_id = ? AND number = ? AND head = ?`, tests, repo, number, head)
+	return err
+}
+
 // Branches and commits go by cascade.
 func (r gitTx) DropProjectGit(ctx context.Context, project string) error {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_github WHERE project = ?`, project); err != nil {
+		return err
+	}
 	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_repos WHERE project = ?`, project)
 	return err
 }
@@ -183,6 +382,37 @@ const gitBranchFrom = `git_branches gb JOIN git_repos gr ON gr.id = gb.repo_id`
 // GitBranchSQL opens "the task has a branch" (a link exists only through a repository of the task's own project);
 // append conditions on gb.branch and close the parenthesis.
 const GitBranchSQL = `EXISTS (SELECT 1 FROM ` + gitBranchFrom + ` WHERE gb.task_id = t.id AND gr.project = t.project`
+
+const gitPullFrom = `git_pull_links pl JOIN git_pulls p ON p.repo_id = pl.repo_id AND p.number = pl.number
+	JOIN git_repos gr ON gr.id = p.repo_id`
+
+// GitPullSQL opens "the task has a pull request"; append conditions on p.state and close the parenthesis.
+const GitPullSQL = `EXISTS (SELECT 1 FROM ` + gitPullFrom + ` WHERE pl.task_id = t.id AND gr.project = t.project`
+
+// the board shows one mark: an open pull request beats a merged one, a merged one a closed one, failed tests beat the rest
+var pullRank = map[string]int{"closed": 1, "merged": 2, "open": 3, "passed": 4, "running": 5, "failed": 6}
+
+func markPulls(ctx context.Context, q Querier, byID map[int64]*Task) error {
+	rows, err := q.QueryContext(ctx, `SELECT pl.task_id, gr.project, p.state, p.tests FROM `+gitPullFrom)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var project, state, tests string
+		if err := rows.Scan(&id, &project, &state, &tests); err != nil {
+			return err
+		}
+		if state == "open" && tests != "" {
+			state = tests
+		}
+		if t := byID[id]; t != nil && t.Project == project && pullRank[state] > pullRank[t.PullState] {
+			t.PullState = state
+		}
+	}
+	return rows.Err()
+}
 
 func markBranches(ctx context.Context, q Querier, byID map[int64]*Task) error {
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT gb.task_id, gr.project FROM `+gitBranchFrom)
