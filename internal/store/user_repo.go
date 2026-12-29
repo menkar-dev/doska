@@ -334,7 +334,7 @@ func (u userUnit) Audit(ctx context.Context, author, subject string, e i18n.M) e
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
-// Запоминает и подпись владельца из справочника.
+// Запоминает и подпись owner из справочника.
 func (s *Store) EnsureOwner(ctx context.Context) error {
 	return issue.EnsureOwner(ctx, s.UserUnits(), s.UserRepo())
 }

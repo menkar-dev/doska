@@ -116,7 +116,7 @@ func applyStandardWorkflow(tx pgxRunner) error {
 		}
 	}
 	return tx.exec(`INSERT INTO audit (at, author, subject, text) VALUES (now(), 'миграция', 'workflow:1',
-		'Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144)')`)
+		'Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов')`)
 }
 
 func verifyStandardWorkflow(tx pgxRunner) error {

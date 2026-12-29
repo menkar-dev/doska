@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Self is whom "me", "mine" and currentUser() mean. UserID 0 is the owner (also the shared token and no login),
+// Self is whom "me", "mine" and currentUser() mean. UserID 0 is the owner account (also the shared token and no login),
 // whose issues are found by name; anyone else's only by the link.
 type Self struct {
 	Author string

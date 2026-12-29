@@ -220,7 +220,7 @@ func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*U
 
 var ErrBadLogin = issue.ErrBadLogin
 
-// только они вправе назвать владельца
+// только они вправе назвать owner
 const (
 	ProviderBuiltin = issue.ProviderBuiltin
 	ProviderLegacy  = issue.ProviderLegacy

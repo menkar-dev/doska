@@ -1,4 +1,4 @@
-// Doska — доска задач владельца и агентов.
+// Doska — доска задач для людей и агентов.
 package app
 
 import (
@@ -26,7 +26,7 @@ import (
 
 	_ "time/tzdata"
 
-	"github.com/menkar-dev/doska/internal/store" // в distroless нет зоны, а время в журнале владелец читает местное
+	"github.com/menkar-dev/doska/internal/store" // в distroless нет зон, а TZ должен работать
 )
 
 const defaultHosts = "127.0.0.1:8095,localhost:8095"

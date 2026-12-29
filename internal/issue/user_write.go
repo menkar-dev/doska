@@ -62,7 +62,7 @@ func byOwner(ctx context.Context) bool {
 	return p != nil && p.Owner
 }
 
-// Право администратора проверяет вызывающий: этим пользуются и свой пароль, и -set-password без принципала. Пароль владельца меняет только он сам, у агента пароля нет.
+// Право администратора проверяет вызывающий: этим пользуются и свой пароль, и -set-password без принципала. Пароль owner меняется только из самой учётной записи, у агента пароля нет.
 func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens bool) error {
 	return setPassword(ctx, units, h, username, pw, revokeTokens, false)
 }
@@ -192,7 +192,7 @@ func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int
 	return id, err
 }
 
-// Блокировка отзывает сессии; последнего администратора не отключить и не понизить. Роль и блокировка владельца неизменны; агента администратором делает только владелец.
+// Блокировка отзывает сессии; последнего администратора не отключить и не понизить. Роль и блокировка owner неизменны; агента администратором делает только owner.
 func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) error {
 	if p.Role != nil && *p.Role != RoleAdmin && *p.Role != RoleMember {
 		return i18n.Invalid("err.users.role")

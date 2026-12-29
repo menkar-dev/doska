@@ -137,7 +137,7 @@ func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name,
 	return id, nil
 }
 
-// По токену только своё и никогда не владельца.
+// По токену только своё и никогда не чужое от owner.
 func CanDeleteAttachment(a *Attachment, author string, anyAuthor bool) error {
 	if anyAuthor {
 		return nil

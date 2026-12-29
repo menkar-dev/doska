@@ -105,7 +105,7 @@ func (p Person) check() error {
 	return nil
 }
 
-// Until the owner has a password, the shared token opens the owner's session, so that session is not a person.
+// Until the owner account has a password, the shared token opens its session, so that session is not a person.
 func PersonOf(ctx context.Context, sessions SessionRepo, users UserRepo, runs RunRepo, session string, now time.Time) (Person, error) {
 	if session == "" {
 		return Person{}, i18n.Forbidden("err.runs.person")

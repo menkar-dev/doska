@@ -13,7 +13,7 @@ computer works the same way.
 
 ## Who can start a run
 
-Only a person signed in to the browser: the owner, or an administrator whom the owner allowed to. The service that
+Only a person signed in to the browser: the `owner` account, or an administrator it has allowed to. The service that
 creates a run takes a proof of a live browser session, and a token request has no session to prove. So none of these
 starts anything: MCP, REST with a personal or the shared token, an import, a command or a bulk edit, an agent that
 assigns an issue to itself.
@@ -27,12 +27,12 @@ An issue has at most one active run. While a run waits in the queue, choosing an
 run that has started is not touched: stop it first. Bulk edits, commands and creating an issue do not launch, even in
 the browser.
 
-The owner chooses the administrators in the project settings (**Agent launch**, **Who can launch**); the choice holds
-for all projects. It is dropped when somebody other than that administrator or the owner changes the password or the
+The `owner` account chooses the administrators in the project settings (**Agent launch**, **Who can launch**); the choice holds
+for all projects. It is dropped when somebody other than that administrator or `owner` changes the password or the
 sign-in of the account, and when the account is disabled or stops being an administrator: enabling it again does not
 bring the permission back.
 
-Until the owner account has a password, nobody launches: the shared token opens the owner's session then. The first
+Until the owner account has a password, nobody launches: the shared token opens the session of `owner` then. The first
 password is set only on the computer where the board runs ([setup.md](setup.md)), never through such a session. A board
 without `TASKBOARD_TOKEN` has no sessions, so launching is not available there.
 

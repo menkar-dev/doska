@@ -75,7 +75,7 @@ func (s *Store) CanSeeTask(ctx context.Context, id int64) error {
 func hiddenProject(p string) error { return i18n.NotFound("err.nf.project", p) }
 
 // WhoFor — чьи уведомления и сводку показывать: вошедший пользователь видит только свои
-// (владелец — под своей подписью из справочника).
+// (owner — под своей подписью из справочника).
 func WhoFor(ctx context.Context, who string) string {
 	if p := PrincipalOf(ctx); p != nil && !p.Owner {
 		return p.Name

@@ -20,7 +20,7 @@ type issuePage struct {
 	common
 	T            *store.TaskDetail
 	Workflow     string
-	Assignees    []string              // владелец и известные имена
+	Assignees    []string              // owner и известные имена
 	TaskVersions []*service.VersionDTO // невыпущенные и текущая задачи
 	TaskSprints  []*service.SprintDTO  // идущий, затем запланированные по дате начала
 	Parents      []*store.Task
@@ -150,7 +150,7 @@ func initials(name string) string {
 	return strings.ToUpper(string(b))
 }
 
-// владелец всегда синий, агенты — по хэшу имени
+// owner всегда синий, агенты — по хэшу имени
 var avaColors = []string{"#8146d8", "#b54708", "#0c8599", "#2b8a3e", "#c2255c", "#5f3dc4", "#e8590c", "#1971c2"}
 
 func avaColor(name string) string {

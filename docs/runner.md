@@ -27,7 +27,7 @@ batch files, because they need a shell.
    `TASKBOARD_ISSUE_SECRET` set for the board ([setup.md](setup.md#agent-tokens)): the launched agent works with a token the
    board issues for that launch. For your own Claude Code sessions also make a personal token of an agent account.
 
-3. **On the board, a runner**: in the browser as the owner (the `owner` account needs a password) or an administrator the owner
+3. **On the board, a runner**: in the browser as `owner` (the account needs a password) or an administrator the `owner` account
    allowed to launch: project settings → **Agent launch** → turn it on, create a runner, copy its token. It is shown once.
 
 4. **On the computer:**

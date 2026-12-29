@@ -56,7 +56,7 @@ type Config struct {
 	// без прокси X-Forwarded-Proto подделывает кто угодно
 	TrustForwardedProto bool
 	HTTPSOnly           bool
-	// по умолчанию владелец — только интерфейс
+	// по умолчанию owner — только интерфейс
 	OwnerBearer bool
 	// неудачные входы на логин со всех адресов
 	loginLimiter *Limiter
@@ -412,7 +412,7 @@ func (c Config) withActor(next http.Handler) http.Handler {
 	})
 }
 
-// Иначе журнал врал бы, кто что решил. Пустой author и есть владелец.
+// Иначе журнал врал бы, кто что решил. Пустой author и есть owner.
 func (c Config) ownerGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
@@ -580,7 +580,7 @@ func (c Config) countLegacy(author string) {
 	}
 }
 
-// ?author= принудительно имя вошедшего; владелец остаётся под своей подписью
+// ?author= принудительно имя вошедшего; owner остаётся под своей подписью
 func userAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		write := r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/")

@@ -282,7 +282,7 @@ const (
 	RoleProgress    = "progress"     // active, не очередь, не ревью
 	roleQueue       = "queue"        // active с флагом очереди
 	RoleReview      = "review"       // active с ключом ревью
-	RoleWaitsOwner  = "waits_owner"  // waiting с флагом «ждёт владельца»
+	RoleWaitsOwner  = "waits_owner"  // waiting с флагом «ждёт решения»
 	RoleWaitsDevice = "waits_device" // waiting без этого флага
 )
 
