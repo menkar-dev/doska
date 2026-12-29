@@ -99,7 +99,7 @@ func TestReadNotificationsRules(t *testing.T) {
 	ctx := context.Background()
 	long := strings.Repeat("я", 300)
 	f := &fakeNotify{items: []*Notification{
-		{ID: 4, EntryKind: "event", Text: "a"}, {ID: 3, EntryKind: "comment", Text: " b   " + long}, {ID: 2, EntryKind: "event", Text: "c"},
+		{ID: 4, EntryID: 14, EntryKind: "event", Text: "a"}, {ID: 3, EntryID: 13, EntryKind: "comment", Text: " b   " + long}, {ID: 2, EntryID: 12, EntryKind: "event", Text: "c"},
 	}}
 	free := feedRightsFake{}
 

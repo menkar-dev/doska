@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -88,16 +89,36 @@ func ProjectMembers(ctx context.Context, r UserRepo, checkProject func(context.C
 
 // Сессия отключённого мертва; ошибки чтения — «нет входа».
 func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, units UserUnits, id string, now time.Time) (*User, bool) {
-	s, found, err := sessions.LiveSession(ctx, id, now)
-	if err != nil || !found {
+	if strings.HasPrefix(id, knownMarkPrefix) {
 		return nil, false
 	}
-	u, found, err := users.UserByID(ctx, s.UserID)
-	if err != nil || !found || u.Disabled {
+	u, s, ok := liveUser(ctx, sessions, users, id, now)
+	if !ok {
 		return nil, false
 	}
 	slideSession(ctx, units, s, now)
 	return u, true
+}
+
+// Кому выдана метка знакомого браузера.
+func KnownMarkUser(ctx context.Context, sessions SessionRepo, users UserRepo, id string, now time.Time) (*User, bool) {
+	if !strings.HasPrefix(id, knownMarkPrefix) {
+		return nil, false
+	}
+	u, _, ok := liveUser(ctx, sessions, users, id, now)
+	return u, ok
+}
+
+func liveUser(ctx context.Context, sessions SessionRepo, users UserRepo, id string, now time.Time) (*User, Session, bool) {
+	s, found, err := sessions.LiveSession(ctx, id, now)
+	if err != nil || !found {
+		return nil, s, false
+	}
+	u, found, err := users.UserByID(ctx, s.UserID)
+	if err != nil || !found || u.Disabled {
+		return nil, s, false
+	}
+	return u, s, true
 }
 
 // Сбой записи вход не отменяет.

@@ -98,6 +98,7 @@ func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights
 		if len(vis) == 0 {
 			return nil, nil, i18n.NotFound("err.nf.ref", id)
 		}
+		e = &vis[0]
 	}
 	revs, err := r.Revisions(ctx, id)
 	if err != nil {
@@ -148,13 +149,14 @@ func ReadActivity(ctx context.Context, r EntryRepo, projects ProjectRepo, rights
 		if err != nil {
 			return nil, err
 		}
-		kept := map[int64]bool{}
+		kept := map[int64]Entry{}
 		for _, e := range seen {
-			kept[e.ID] = true
+			kept[e.ID] = e
 		}
 		vis := out[:0:0]
 		for _, a := range out {
-			if kept[a.ID] {
+			if e, ok := kept[a.ID]; ok {
+				a.Entry = e
 				vis = append(vis, a)
 			}
 		}

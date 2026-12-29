@@ -60,6 +60,13 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	if l := cfg.Limiter; l != nil && cfg.loginLimiter == nil {
 		cfg.loginLimiter = NewLimiter(int(l.burst)*loginBurstFactor, l.refill)
 	}
+	if l := cfg.Limiter; l != nil && cfg.knownLimiter == nil {
+		cfg.knownLimiter = NewLimiter(int(l.burst), l.refill)
+		cfg.knownLimiter.now = l.now
+	}
+	if cfg.now == nil {
+		cfg.now = time.Now
+	}
 	if cfg.open, err = openSet(cfg.Providers); err != nil {
 		return nil, err
 	}
