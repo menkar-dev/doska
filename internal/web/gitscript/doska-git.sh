@@ -257,5 +257,6 @@ for h in $hooks_used; do connect_hook "$h"; done
 case $hooks in "$common"/*) ;; *) printf 'doska-git: hooks are in %s (core.hooksPath); check that the change there is meant to be kept.\n' "$hooks" ;; esac
 case $code in
 2*) printf 'doska-git: %s is connected to %s\n' "$name" "$url" ;;
-*) printf 'doska-git: hooks are installed, but %s does not answer; reports wait and are sent with a later commit.\n' "$url" ;;
+000) printf 'doska-git: hooks are installed, but %s does not answer; reports wait and are sent with a later commit.\n' "$url" ;;
+*) printf 'doska-git: hooks are installed, but %s answered HTTP %s; reports wait until it accepts them.\n' "$url" "$code" ;;
 esac

@@ -157,6 +157,17 @@ func TestGitScript(t *testing.T) {
 	run(tree, nil, "git", "commit", "-q", "--allow-empty", "-m", "from the worktree")
 	wait("worktree", has("from the worktree"))
 
+	// a rebase replaces the rewritten commits instead of adding to them
+	git("checkout", "-q", "main")
+	git("commit", "-q", "--allow-empty", "-m", "moved on")
+	git("checkout", "-q", key+"-soil")
+	old := strings.TrimSpace(git("rev-parse", "HEAD"))
+	git("rebase", "-q", "--no-ff", "main")
+	rows := func(where string) int { return e.count(t, `SELECT COUNT(*) FROM git_commits WHERE `+where) }
+	wait("rebase", func() bool {
+		return rows(`sha = '`+old+`'`) == 0 && has("amended")()
+	})
+
 	// the token stays inside .git
 	if status := git("status", "--porcelain"); status != "" {
 		t.Fatalf("the repository changed: %s", status)
