@@ -174,6 +174,10 @@ func (f *fakeUsers) SetPasswordHash(_ context.Context, id int64, hash string) er
 	f.call("password")
 	return nil
 }
+func (f *fakeUsers) DirectMember(context.Context, string, int64) (string, string, error) {
+	return "", "", nil
+}
+
 func (f *fakeUsers) ReplaceMember(_ context.Context, p string, _ int64, role string) error {
 	f.call("member:" + p + ":" + role)
 	return nil

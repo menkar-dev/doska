@@ -32,7 +32,7 @@ func checkSplitGrants(t *testing.T, s *Store, before []string) {
 			}
 		}
 	}
-	got := memberRefsStrings(t, s.DB, grantRows)
+	got := memberRefsStrings(t, s.DB, grantRows+` WHERE s.name <> 'Limited contributor'`)
 	slices.Sort(want)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
@@ -61,7 +61,7 @@ func cutSuffix(s, suffix string) (string, bool) {
 func TestFreshBoardGrants(t *testing.T) {
 	s := NewTestStore(t)
 	want := []string{}
-	for role, perms := range seededGrants() {
+	for role, perms := range readyGrants() {
 		for _, p := range perms {
 			want = append(want, "Default/"+role+"/"+p)
 		}

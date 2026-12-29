@@ -104,7 +104,7 @@ var exceptions = map[string]exception{
 	"internal/store/demo_repo.go:exists":                          {"e4db10a7", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/demo_repo.go:freeName":                        {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/demo_repo.go:tasks":                           {"a136377f", "ByteOrder — литерал диалекта"},
-	"internal/store/transfer.go:changedRoleSeed":                  {"0556b3e3", "сверка посева прав: три литерала из таблицы в самой функции, значений клиента нет"},
+	"internal/store/transfer.go:changedRoleSeed":                  {"d4d215e0", "сверка посева прав: три литерала из таблицы в самой функции, значений клиента нет"},
 	"internal/store/transfer.go:compare":                          {"d0db9eab", "перенос: имена таблиц, колонок и последовательностей из каталога Postgres (quoteIdent), запросы сверки — литералы xferChecks"},
 	"internal/store/transfer.go:liteLines":                        {"f92f6b54", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/transfer.go:pgLines":                          {"18228c08", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},

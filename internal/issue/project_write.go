@@ -148,7 +148,21 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		if err := insertProject(ctx, tx, key, name, color, wid, prefix); err != nil {
 			return err
 		}
-		return atx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name))
+		if err := atx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name)); err != nil {
+			return err
+		}
+		if owner := strings.TrimSpace(in.Owner); owner != "" {
+			id, err := tx.PutUserMember(ctx, key, NormUsername(owner), RoleKeyAdministrator)
+			if err != nil {
+				return err
+			}
+			if id == 0 {
+				return i18n.NotFound("err.nf.user", owner)
+			}
+			return atx.Audit(ctx, in.Author, ProjectSubject(key),
+				Ev("au.project_role", key, SubjectUser, strconv.FormatInt(id, 10), "—", RoleKeyAdministrator))
+		}
+		return nil
 	})
 	return key, err
 }

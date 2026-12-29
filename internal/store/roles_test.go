@@ -122,7 +122,7 @@ func TestMigration35KeepsTodaysAbilities(t *testing.T) {
 	}
 	schemes, err := s.PermissionRepo().Schemes(ctx)
 	Must(t, err)
-	if len(schemes) != 1 || !schemes[0].Default {
+	if len(schemes) != 2 || !schemes[0].Default || schemes[1].Name != limitedSchemeName {
 		t.Fatalf("схемы после посева: %+v", schemes)
 	}
 	g := schemes[0].Grants
@@ -229,7 +229,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	units := s.PermissionUnits()
 	member := func(project, kind, subject, role string) {
 		t.Helper()
-		Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: project, SubjectKind: kind, Subject: subject, Role: role}, nil))
+		Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: project, SubjectKind: kind, Subject: subject, Role: role}, nil, ""))
 		checkLegacyAgrees(t, s)
 	}
 
@@ -256,7 +256,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	member("alfa", issue.SubjectUser, itoa64(vic), "ghost")
 	sc, err := issue.CreateScheme(ctx, units, "Read only", map[string][]string{issue.PermBrowse: {issue.RoleKeyDeveloper}})
 	Must(t, err)
-	Must(t, issue.SetProjectScheme(ctx, units, "bravo", sc.ID, nil))
+	Must(t, issue.SetProjectScheme(ctx, units, "bravo", sc.ID, nil, ""))
 	checkLegacyAgrees(t, s)
 	_, err = issue.UpdateGroup(ctx, units, "qa", issue.GroupPatch{Members: &[]int64{vic}})
 	Must(t, err)
@@ -265,7 +265,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Fatalf("eve без участия осталась в прежней таблице: %v", old)
 	}
 
-	Must(t, issue.SetProjectScheme(ctx, units, "bravo", 0, nil))
+	Must(t, issue.SetProjectScheme(ctx, units, "bravo", 0, nil, ""))
 	member("bravo", issue.SubjectUser, itoa64(vic), issue.RoleKeyViewer)
 	if old, _ := s.UserRepo().Memberships(ctx, vic); old["bravo"] != RoleEditor {
 		t.Fatalf("vic сам Viewer и через группу Developer: %q", old["bravo"])
@@ -409,7 +409,7 @@ func TestMigration35LiveShaped(t *testing.T) {
 			role = issue.RoleKeyDeveloper
 		}
 		for j := g; j < len(keys); j += 3 {
-			Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: keys[j], SubjectKind: issue.SubjectGroup, Subject: key, Role: role}, nil))
+			Must(t, issue.SetProjectMember(ctx, units, issue.ProjectMember{Project: keys[j], SubjectKind: issue.SubjectGroup, Subject: key, Role: role}, nil, ""))
 		}
 	}
 	checkLegacyAgrees(t, s)

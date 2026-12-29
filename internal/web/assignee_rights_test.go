@@ -21,6 +21,13 @@ func assigneeBoard(t *testing.T, own ...string) (*httptest.Server, *store.Store,
 	store.Must(t, err)
 	st.Files = files
 	base := seededGrants(t, admin)
+	delete(base, "edit")
+	delete(base, "transition")
+	for p, roles := range seededGrants(t, admin) {
+		if p == "edit" || p == "transition" {
+			base[p] = slices.DeleteFunc(roles, func(r string) bool { return r == "@assignee" })
+		}
+	}
 	var schemes struct{ Items []struct{ ID int64 } }
 	json.Unmarshal(admin.want(t, "GET", "/api/v1/permission-schemes", nil, 200), &schemes)
 	set := func(role []string, own ...string) {
@@ -80,11 +87,12 @@ func TestAssigneeRightsOnOwnIssueOnly(t *testing.T) {
 		{"PATCH", "", map[string]any{"status": "todo"}, 200, "transition"},
 		{"PATCH", "", map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"add": []any{map[string]any{"text": "x"}}}}}, 200, "edit"},
 		{"POST", "/worklog", map[string]any{"hours": 1}, 201, "edit"},
-		{"POST", "/watch", map[string]any{"watch": true}, 200, "edit"},
 	} {
 		rest(c.method, ownPath+c.sub, c.body, c.ok, "")
 		rest(c.method, otherPath+c.sub, c.body, 403, c.perm)
 	}
+	// watching needs no more than seeing the issue
+	rest("POST", otherPath+"/watch", map[string]any{"watch": true}, 200, "")
 	// plan is nobody's here
 	rest("PATCH", ownPath, map[string]any{"priority": "P0"}, 403, "plan")
 

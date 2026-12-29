@@ -282,6 +282,29 @@ func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, r
 	return syncLegacyMembers(ctx, r.tx)
 }
 
+func (r userTx) DirectMember(ctx context.Context, project string, user int64) (string, string, error) {
+	var role string
+	var edit, browse int
+	err := r.tx.QueryRowContext(ctx, `SELECT m.role,
+			(SELECT COUNT(*) FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'edit'
+				AND g.scheme_id = COALESCE(p.permission_scheme, (SELECT id FROM permission_schemes WHERE is_default))),
+			(SELECT COUNT(*) FROM scheme_grants g WHERE g.role = m.role AND g.permission = 'browse'
+				AND g.scheme_id = COALESCE(p.permission_scheme, (SELECT id FROM permission_schemes WHERE is_default)))
+		FROM project_role_members m JOIN projects p ON p.key = m.project
+		WHERE m.project = ? AND m.user_id = ?`, project, user).Scan(&role, &edit, &browse)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	legacy := ""
+	switch {
+	case browse > 0 && edit > 0:
+		legacy = issue.RoleEditor
+	case browse > 0:
+		legacy = issue.RoleViewer
+	}
+	return role, legacy, err
+}
+
 // Роли, токены и профиль уходят по внешним ключам.
 func deleteAgentRow(ctx context.Context, tx *sql.Tx, id int64) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ? AND kind = 'agent'`, id)

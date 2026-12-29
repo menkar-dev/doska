@@ -560,6 +560,10 @@
      "name": {
       "type": "string"
      },
+     "owner": {
+      "description": "user or agent name that gets the administrator role of the project",
+      "type": "string"
+     },
      "prefix": {
       "description": "prefix of issue keys; derived from the key by default",
       "type": "string"
