@@ -22,10 +22,6 @@ case "$(envval TASKBOARD_SHARED_TOKEN_MODE)" in
 "" | on | warn | off) ;;
 *) echo "TASKBOARD_SHARED_TOKEN_MODE в .env: допустимо on, warn или off" >&2; exit 1 ;;
 esac
-for k in POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD; do
-	[ -n "$(envval "$k")" ] || { echo "в .env нет $k (docs/setup.ru.md; доску на SQLite сначала перенести — «Переход с SQLite»)" >&2; exit 1; }
-done
-
 scripts/predeploy.sh
 
 echo "== сборка образа"
@@ -52,7 +48,8 @@ hint() {
 ВЫКАТ УПАЛ ПОСЛЕ НАЧАЛА МИГРАЦИЙ, прежняя доска остановлена. Прежний образ (doska:previous) на схеме новее не стартует
 (ErrNewerSchema); миграции коммитятся по одной, так что схема могла уйти вперёд частично.
 Откат: восстановить базу из ${PREDEPLOY_DUMP:-последней predeploy-*.dump в томе pgbackups} (docs/setup.ru.md,
-«Резервные копии»), затем docker tag doska:previous doska:local && docker compose up -d.
+«Резервные копии»), затем docker tag doska:previous doska:local && docker compose up -d (compose.yaml — того же коммита,
+что и прежний образ).
 Либо починить причину и повторить scripts/deploy.sh (миграции идемпотентны).
 HINT
 	fi
@@ -61,6 +58,8 @@ trap hint EXIT
 
 echo "== Postgres: сервис и копия перед миграцией"
 docker compose up -d --wait postgres
+# the dump and the migrations need the current owner password to work
+docker compose run --rm --no-deps pgowner
 # initdb действует только на пустом томе: предупреждение, не отказ.
 [ "$(docker compose exec -T postgres sh -c 'psql -X -qtA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select datlocprovider = '"'"'i'"'"' and pg_encoding_to_char(encoding) = '"'"'UTF8'"'"' from pg_database where datname = current_database()"')" = t ] ||
 	echo "ПРЕДУПРЕЖДЕНИЕ: база создана не с UTF-8 + ICU — lower()/ILIKE по кириллице могут не работать (docs/setup.ru.md)" >&2
@@ -75,7 +74,7 @@ echo "== Postgres: миграции под владельцем схемы"
 MIGRATING=1
 docker compose run --rm --no-deps migrate
 scripts/pg-app-role.sh
-# без ключа DATABASE_URL compose собирает его из того же пароля, расходиться нечему
+# без ключа DATABASE_URL доска берёт пароль из того же тома, что и approle, расходиться нечему
 if [ -n "$(envval DATABASE_URL)" ]; then
 	echo "== Postgres: вход по DATABASE_URL"
 	# До замены контейнера: расхождение URL и пароля роли иначе роняет доску после неё. Значение идёт через окружение и не печатается.
