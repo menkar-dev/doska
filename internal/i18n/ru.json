@@ -2954,6 +2954,7 @@
   "git.as_of": "Данные на %s",
   "git.gh_unconfirmed": "Подтвердите репозиторий",
   "git.gh_confirm": "Подтвердить",
+  "git.gh_placeholder": "владелец/имя",
   "git.gh_repo": "Репозиторий на GitHub",
   "git.stale": "Данные могут быть устаревшими",
   "git.pr_open": "Открыт",

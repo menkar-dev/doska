@@ -2913,6 +2913,7 @@
   "git.as_of": "Data as of %s",
   "git.gh_unconfirmed": "Confirm the repository",
   "git.gh_confirm": "Confirm",
+  "git.gh_placeholder": "owner/name",
   "git.gh_repo": "GitHub repository",
   "git.stale": "May be out of date",
   "git.pr_open": "Open",
