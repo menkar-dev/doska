@@ -82,16 +82,10 @@
   },
   {
    "key": "waiting_owner",
-   "label": "Waiting for Owner",
+   "label": "Waiting for a decision",
    "color": "#b54708",
    "category": "waiting",
    "waits_owner": true
-  },
-  {
-   "key": "waiting_device",
-   "label": "Waiting for Device",
-   "color": "#7048e8",
-   "category": "waiting"
   },
   {
    "key": "done",
@@ -123,7 +117,6 @@
    "review",
    "qa",
    "waiting_owner",
-   "waiting_device",
    "cancelled"
   ],
   "review": [
@@ -134,7 +127,6 @@
   "qa": [
    "ready",
    "waiting_owner",
-   "waiting_device",
    "done"
   ],
   "waiting_owner": [
@@ -143,13 +135,6 @@
    "in_progress",
    "review",
    "qa",
-   "done",
-   "cancelled"
-  ],
-  "waiting_device": [
-   "ready",
-   "qa",
-   "waiting_owner",
    "done",
    "cancelled"
   ],

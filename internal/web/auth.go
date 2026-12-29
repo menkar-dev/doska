@@ -69,6 +69,8 @@ type Config struct {
 	Providers []IdentityProvider
 	// пустой — /healthz отвечает 404 всем
 	HealthSecret string
+	// the time of the last dump, written by pgbackup; empty: not checked
+	BackupStateFile string
 	// «МЕТОД путь»
 	open map[string]bool
 	// the board's address as the hook script reaches it; empty — the address the script was downloaded from

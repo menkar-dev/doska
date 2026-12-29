@@ -31,7 +31,7 @@ func TestStatusReport(t *testing.T) {
 			t.Errorf("у done нет «за 7 дней»: %+v", c)
 		}
 	}
-	if len(rep.Lists) != 5 || rep.Lists[3].Key != "blocked" || rep.Lists[3].Total != 1 || rep.Lists[3].Rows[0].Blockers[0] == "" {
+	if len(rep.Lists) != 4 || rep.Lists[2].Key != "blocked" || rep.Lists[2].Total != 1 || rep.Lists[2].Rows[0].Blockers[0] == "" {
 		t.Errorf("списки: %+v", rep.Lists)
 	}
 	if len(rep.Matrix.Rows) != 1 || rep.Matrix.Rows[0].Name != "No epic" || rep.Matrix.Rows[0].Total != 2 {

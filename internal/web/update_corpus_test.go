@@ -38,7 +38,7 @@ func TestUpdateCorpus(t *testing.T) {
 			{Key: "in_progress", Label: "In Progress", Color: "#3b5bdb", Category: "active"},
 			{Key: "review", Label: "Code Review", Color: "#0c8599", Category: "active"},
 			{Key: "qa", Label: "Testing", Color: "#5f3dc4", Category: "active"},
-			{Key: "waiting_owner", Label: "Waiting for Owner", Color: "#b54708", Category: "waiting", WaitsOwner: true},
+			{Key: "waiting_owner", Label: "Waiting for a decision", Color: "#b54708", Category: "waiting", WaitsOwner: true},
 			{Key: "waiting_device", Label: "Waiting for Device", Color: "#7048e8", Category: "waiting"},
 			{Key: "done", Label: "Done", Color: "#2b8a3e", Category: "done"},
 			{Key: "cancelled", Label: "Won't Do", Color: "#adb5bd", Category: "cancelled"},

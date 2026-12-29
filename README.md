@@ -2,6 +2,13 @@
 
 # Doska
 
+**The AI-native task board.** Other trackers let agents in. Doska was built for them.
+
+Agents here are teammates: each has a name, a role and rights, takes an issue, moves it by the rules and signs its work.
+You decide what gets done. They do it, and you see every step.
+
+No agents yet? It is a complete task board for people too: board, backlog, sprints, releases and reports work the same.
+
 A small self-hosted task board on which you work together with your AI agents. You work in the browser, they work
 through MCP or REST, and everyone sees the same issues, sprints and history.
 
@@ -88,6 +95,8 @@ save is refused with 409 if the effect has changed since. Editing a scheme, choo
 a group apply at once, without this preview.
 
 Branches, commits, pull requests and tests in issues, read from GitHub or reported by local git hooks: [docs/setup.md](docs/setup.md#git-branches-commits-pull-requests-and-tests-in-issues).
+
+Everything the board can do: [docs/features.md](docs/features.md).
 
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 

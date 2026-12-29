@@ -23,6 +23,7 @@ Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example
 | `TASKBOARD_APP_PASSWORD` | made at first start | password of `taskboard_app`, the role the board works under |
 | `DATABASE_URL`, `MIGRATE_DATABASE_URL` | the `postgres` service | the URL of the board's role and of the schema owner; set them only to add connection parameters. The database is always the `postgres` service of this `compose.yaml` |
 | `PG_BACKUP_KEEP` | `14` | how many daily dumps to keep |
+| `BACKUP_STATE_FILE` | set by compose | where the board reads the time of the last dump; empty in `.env`: no check |
 | `TZ` | `UTC` | time zone of the board, an IANA name such as `Europe/Berlin`: dates and times in the journal, days of sprints and reports |
 
 Apply changes with `docker compose up -d`.
@@ -32,7 +33,6 @@ the `environment` of the `doska` service.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DOSKA_ADMIN_PASSWORD` | empty | sets the password of the `owner` account at start, if it has none |
 | `DOSKA_DEMO` | `on` | `off`: a new board gets no demo project |
 | `BACKUP_KEEP` | `14` | files of deleted attachments are removed after this many days plus one; keep it no smaller than `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB` | `10` | size limit of one attachment, 1–1024 |
@@ -247,7 +247,7 @@ First time:
 
 1. Set `TASKBOARD_SECRET_KEY` and restart. It must be random (`openssl rand -hex 32`), not a phrase. Changing it means
    entering the tokens again.
-2. A global administrator, signed in with a personal account (not with `TASKBOARD_TOKEN`, in open mode or as an agent),
+2. A global administrator, signed in with a personal account (not with `TASKBOARD_TOKEN` or as an agent),
    sets one token for the whole board: on the first visit of the Git settings, or under Settings →
    Workspace → **Git servers**. Make a [fine-grained personal access token](https://github.com/settings/personal-access-tokens)
    for the needed repositories only, with read access to **Contents**, **Pull requests**, **Actions** and **Commit
@@ -332,7 +332,16 @@ The `pgbackup` service makes a daily dump and copies the attachment files next t
 `pgbackups` volume; only new files are copied, and a file stays while any kept dump lists it, whatever `BACKUP_KEEP`
 says. A dump whose files could not be copied is not kept. The container turns `unhealthy` (`docker compose ps`) when
 there has been no good daily dump for 26 hours. `scripts/pg-restore-check.sh` proves that the last dump can be
-restored. The copies are on the same disk as the board, so move them elsewhere regularly:
+restored.
+
+The board says it too. When the last daily dump is older than 26 hours, or there is none after an hour of running,
+global administrators see a line on every page, and `/healthz` answers a second line, `backup: late`, with the same
+status. `pgbackup` writes only the time of that dump into the `backup-state` volume; the board reads it and has no
+access to the copies. Dumps with another prefix (`pgbackup once predeploy`) do not count. Without the `pgbackup`
+service, put an empty `BACKUP_STATE_FILE=` into `.env`. An installation from an earlier `compose.yaml` has the check
+off until it takes the new file.
+
+The copies are on the same disk as the board, so move them elsewhere regularly:
 
 ```bash
 docker compose cp pgbackup:/backups ./doska-pg-backups
@@ -411,8 +420,16 @@ worked on.
 1. `git checkout sqlite-last`
 2. Follow "Postgres" in `docs/setup.md` of that version (`scripts/pg-import.sh check`, `dry`, `apply`) and check that the
    board is all there.
-3. `git checkout main && docker compose up -d --build`. `taskboard.db` stays in the `taskboard-data` volume; keep it
+3. `git checkout master && docker compose up -d --build`. `taskboard.db` stays in the `taskboard-data` volume; keep it
    until you are sure.
+
+The image published before 0.9.0 kept its file in the volume `doska-data`. The transfer works from the sources, on the
+volume `taskboard-data`: stop the old board, clone the repository, copy the volume, then follow the steps above and stay
+with the `compose.yaml` of the clone. The old volume is left as it was.
+
+```bash
+docker run --rm -v doska-data:/from:ro -v taskboard-data:/to alpine cp -a /from/. /to/
+```
 
 ## Import from CSV
 

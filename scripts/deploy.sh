@@ -91,10 +91,11 @@ h=""
 err=$(mktemp)
 for _ in $(seq 1 30); do
 	h=$(MSYS_NO_PATHCONV=1 docker compose exec -T doska /doska -health 2>"$err" | tr -d '\r' || true)
-	[ "$h" = ok ] && break
+	[ "${h%%$'\n'*}" = ok ] && break
 	sleep 1
 done
 echo "healthz: ${h:-нет ответа} ($(date +%H:%M))"
 [ -n "$h" ] || tail -n 3 "$err" >&2
 rm -f "$err"
-[ "$h" = ok ]
+# a second line may say that the backup is late: not a failed deploy
+[ "${h%%$'\n'*}" = ok ]

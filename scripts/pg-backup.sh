@@ -3,6 +3,7 @@
 #   pg-backup.sh loop            # раз в сутки (и при старте, если копия старше суток)
 #   pg-backup.sh once [префикс]  # по умолчанию taskboard, deploy.sh берёт predeploy
 # Хранится BACKUP_KEEP (14) копий каждого префикса. Файл появляется под своим именем только целым.
+# BACKUP_STATE_FILE (если задан) — время последней суточной копии в секундах Unix: больше доска о копиях не знает.
 # Вложения: <дамп>.files — их список из того же снимка, сами файлы — в общем каталоге attachments/.
 set -euo pipefail
 
@@ -36,6 +37,18 @@ copy_attachments() {
 	done
 	[ "$missing" = 0 ] || log "ПРЕДУПРЕЖДЕНИЕ: в $ATTACH нет файлов вложений, на которые ссылается база: $missing"
 }
+
+# Не по факту прогона, а по файлам: после обновления или восстановления копия уже есть, а состояния нет.
+note_state() {
+	local t
+	[ -n "${BACKUP_STATE_FILE:-}" ] || return 0
+	# время из будущего не берём: оно заслонило бы настоящие копии
+	t=$(find "$DIR" -maxdepth 1 -name 'taskboard-*.dump' -printf '%T@\n' |
+		awk -v now="$(date +%s)" '$1 <= now + 300 && $1 > max { max = $1 } END { if (max) printf "%.0f", int(max) }') || return 1
+	[ -n "$t" ] || return 0
+	echo "$t" >"$BACKUP_STATE_FILE.part" && mv "$BACKUP_STATE_FILE.part" "$BACKUP_STATE_FILE"
+}
+note() { note_state || log "ПРЕДУПРЕЖДЕНИЕ: время копии не записано в $BACKUP_STATE_FILE"; }
 
 # loop и разовая копия deploy.sh не должны чистить каталог друг у друга
 backup() { (flock 9 && locked_backup "$1") 9>"$DIR/.lock"; }
@@ -76,6 +89,7 @@ SQL
 	# дамп последним: без списка его файлы никто не бережёт
 	mv "$out.files.part" "$out.files" && mv "$out.counts.part" "$out.counts" && rm -f "$out.part.ok" &&
 		mv "$out.part" "$out" || return 1
+	note
 	log "готово: $(basename "$out") ($(du -h "$out" | cut -f1), таблиц: $(wc -l <"$out.counts"))"
 	rotate "$prefix" "$out"
 }
@@ -108,6 +122,7 @@ loop)
 		if [ -z "$(find "$DIR" -maxdepth 1 -name 'taskboard-*.dump' -mmin -1440 2>/dev/null | head -1)" ]; then
 			backup taskboard || true
 		fi
+		(flock 9 && note) 9>"$DIR/.lock"
 		sleep 600 &
 		wait $! || true
 	done

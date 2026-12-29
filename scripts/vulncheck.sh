@@ -6,7 +6,7 @@ unchecked() {
 	echo "govulncheck не выполнен (нет сети?): $1. Уязвимости не проверены — выкат остановлен." >&2
 	exit 2
 }
-ver=$(sed -n 's/^FROM golang:\([0-9][0-9.]*\)-alpine.*/\1/p' Dockerfile)
+ver=$(sed -n 's/^FROM .*golang:\([0-9][0-9.]*\)-alpine.*/\1/p' Dockerfile)
 [ -n "$ver" ] || unchecked "в Dockerfile нет FROM golang:<версия>-alpine"
 GOVULNCHECK_VERSION=v1.11.0
 export GOTOOLCHAIN="go$ver"
