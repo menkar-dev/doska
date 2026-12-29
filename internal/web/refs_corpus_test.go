@@ -11,7 +11,7 @@ import (
 )
 
 // Дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestRefsCorpus (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestRefsCorpus.
 func TestRefsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {

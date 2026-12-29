@@ -2,11 +2,9 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"math/rand"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -18,8 +16,7 @@ import (
 
 // Ловит гонки под -race.
 func TestParallelWriters(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "p.db")
-	s, err := OpenFile(t, path, 0)
+	s, err := OpenMem(t, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,70 +158,6 @@ func TestSpacedRanks(t *testing.T) {
 			if k == "" || strings.HasSuffix(k, "0") || (i > 0 && keys[i-1] >= k) || len(k) > 4 {
 				t.Fatalf("n=%d: ключ %d %q (пред. %q)", n, i, k, keys[max(i-1, 0)])
 			}
-		}
-	}
-}
-
-func TestReopenFileDBAndNewerSchema(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	path := filepath.Join(t.TempDir(), "r.db")
-	s, err := OpenFile(t, path, 0)
-	Must(t, err)
-	a := Mk(t, s, "переживёт перезапуск", WithPoints(3))
-	b := Mk(t, s, "b")
-	Must(t, s.Link(context.Background(), b, "blocked_by", a, "t"))
-	s.Close()
-
-	s, err = OpenFile(t, path, 0)
-	Must(t, err)
-	got, err := s.Get(context.Background(), b)
-	Must(t, err)
-	if len(got.OpenBlockers) != 1 || got.OpenBlockers[0] != a {
-		t.Fatalf("после перезапуска: %+v", got)
-	}
-	_, err = s.DB.Exec(`PRAGMA user_version = 99`)
-	Must(t, err)
-	s.Close()
-
-	if _, err := OpenFile(t, path, 0); !errors.Is(err, ErrNewerSchema) {
-		t.Fatalf("база новее бинаря должна не открыться: %v", err)
-	}
-}
-
-func TestMigrationFromFirstSchema(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	path := filepath.Join(t.TempDir(), "v1.db")
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
-	Must(t, err)
-	_, err = db.Exec(migrations[0].sql + `;
-		INSERT INTO tasks (id, title, status, project, priority, rank, created_at, updated_at, points)
-			VALUES (1, 'старая', 'todo', 'infra', 1, 'i', 'x', 'x', 5), (2, 'вторая', 'done', 'infra', 2, 'j', 'x', 'x', NULL);
-		INSERT INTO task_tags VALUES (1, 'push');
-		INSERT INTO task_links (kind, src, dst, created_at) VALUES ('blocks', 2, 1, 'x');
-		INSERT INTO entries (task_id, kind, author, text, at) VALUES (1, 'event', 'a', 'создана', 'x');
-		PRAGMA user_version = 1;`)
-	Must(t, err)
-	db.Close()
-
-	s, err := OpenFile(t, path, 0)
-	Must(t, err)
-	defer s.Close()
-	d, err := s.Detail(context.Background(), 1)
-	Must(t, err)
-	if d.Title != "старая" || len(d.Tags) != 1 || len(d.Relations.BlockedBy) != 1 || len(d.Log) != 1 || *d.Points != 5 {
-		t.Fatalf("после миграции: %+v", d)
-	}
-	for _, bad := range []string{
-		`UPDATE tasks SET priority = 7 WHERE id = 1`,
-		`UPDATE tasks SET points = 4 WHERE id = 1`,
-		`UPDATE tasks SET title = '  ' WHERE id = 1`,
-		`UPDATE tasks SET due = '2026-13-45' WHERE id = 1`,
-		`UPDATE tasks SET rank = 'a0' WHERE id = 1`,
-		`INSERT INTO entries (task_id, kind, author, text, at) VALUES (1, 'gossip', 'a', 't', 'x')`,
-		`INSERT INTO task_links (kind, src, dst, created_at) VALUES ('relates_to', 2, 1, 'x')`,
-	} {
-		if _, err := s.DB.Exec(bad); err == nil {
-			t.Errorf("CHECK пропустил: %s", bad)
 		}
 	}
 }

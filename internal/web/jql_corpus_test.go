@@ -1,5 +1,3 @@
-//go:build pg && !ui
-
 package web
 
 // Расхождение пишет оба ответа.
@@ -8,7 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,19 +19,36 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-func parityStores(t *testing.T, seed func(*testing.T, *store.Store)) (lite, pg *store.Store) {
+func corpusStore(t *testing.T, seed func(*testing.T, *store.Store)) *store.Store {
 	t.Helper()
-	var err error
-	if lite, err = store.OpenStore(":memory:", 7*24*time.Hour); err != nil {
-		t.Fatal(err)
+	s := store.NewTestStore(t)
+	seed(t, s)
+	return s
+}
+
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestJQLTable|TestReportsCorpus|TestJQLChecklistCorpus'.
+func corpusGolden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("testdata", "golden_"+name+".txt")
+	if os.Getenv("UPDATE_GOLDEN") != "" {
+		store.Must(t, os.WriteFile(path, []byte(got), 0o644))
 	}
-	store.FreeStandardWorkflow(t, lite)
-	t.Cleanup(func() { lite.Close() })
-	store.Must(t, store.ErrOnly(lite.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"})))
-	pg = store.NewTestStore(t)
-	seed(t, lite)
-	seed(t, pg)
-	return lite, pg
+	want, err := os.ReadFile(path)
+	store.Must(t, err)
+	a := strings.Split(strings.ReplaceAll(string(want), "\r\n", "\n"), "\n")
+	b := strings.Split(got, "\n")
+	for i := 0; i < max(len(a), len(b)); i++ {
+		var x, y string
+		if i < len(a) {
+			x = a[i]
+		}
+		if i < len(b) {
+			y = b[i]
+		}
+		if x != y {
+			t.Fatalf("%s, line %d:\nwant %s\ngot  %s", path, i+1, x, y)
+		}
+	}
 }
 
 // порядок текста в локали и побайтовый расходятся (регистр, дефис, пробел, кириллица, ё)
@@ -133,8 +152,8 @@ func keysOf(t *testing.T, s *store.Store, jql string) string {
 	return strings.Join(k, " ")
 }
 
-func TestJQLParityTable(t *testing.T) {
-	lite, pg := parityStores(t, seedParity)
+func TestJQLTable(t *testing.T) {
+	s := corpusStore(t, seedParity)
 	queries := []string{
 		"project = infra ORDER BY key",
 		"project = WEB ORDER BY key",
@@ -271,15 +290,14 @@ func TestJQLParityTable(t *testing.T) {
 		t.Fatal("мало запросов")
 	}
 	empty := 0
+	var out strings.Builder
 	for _, q := range queries {
-		a, b := keysOf(t, lite, q), keysOf(t, pg, q)
-		if a != b {
-			t.Errorf("запрос %q:\nsqlite:   %s\npostgres: %s", q, a, b)
-		}
+		a := keysOf(t, s, q)
+		fmt.Fprintf(&out, "%s => %s\n", q, a)
 		if a == "" {
 			empty++
 			if !wantEmpty[q] {
-				t.Errorf("запрос %q: пустой ответ, а таблица этого не обещает — сверка вхолостую", q)
+				t.Errorf("запрос %q: пустой ответ, а таблица этого не обещает — проверка вхолостую", q)
 			}
 		} else if wantEmpty[q] {
 			t.Errorf("запрос %q: ждали пустой ответ, получили %s", q, a)
@@ -289,10 +307,11 @@ func TestJQLParityTable(t *testing.T) {
 		}
 	}
 	t.Logf("запросов: %d, с пустым ответом: %d", len(queries), empty)
+	corpusGolden(t, "jql", out.String())
 }
 
-func TestPGParityReports(t *testing.T) {
-	lite, pg := parityStores(t, seedParity)
+func TestReportsCorpus(t *testing.T) {
+	s := corpusStore(t, seedParity)
 	ctx := context.Background()
 	reports := map[string]func(*store.Store) (any, error){
 		"burndown-1": func(s *store.Store) (any, error) { return s.Burndown(ctx, 1) },
@@ -307,22 +326,17 @@ func TestPGParityReports(t *testing.T) {
 		"dashboard":  func(s *store.Store) (any, error) { return service.New(s).Reports().Dashboard(ctx, store.Owner()) },
 		"assignees":  func(s *store.Store) (any, error) { return s.Assignees(ctx) },
 	}
-	for name, f := range reports {
-		a, errA := f(lite)
-		b, errB := f(pg)
-		if (errA == nil) != (errB == nil) {
-			t.Errorf("%s: ошибки расходятся: sqlite=%v postgres=%v", name, errA, errB)
-			continue
-		}
+	var out strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(reports)) {
+		a, err := reports[name](s)
+		store.Must(t, err)
 		ja, _ := json.Marshal(a)
-		jb, _ := json.Marshal(b)
-		if string(ja) != string(jb) {
-			t.Errorf("%s расходится:\nsqlite:   %s\npostgres: %s", name, ja, jb)
-		}
 		if len(ja) < 5 {
 			t.Errorf("%s: пустой ответ %s", name, ja)
 		}
+		fmt.Fprintf(&out, "%s %s\n", name, ja)
 	}
+	corpusGolden(t, "reports", out.String())
 }
 
 func TestPGSearchTrigram(t *testing.T) {
@@ -456,12 +470,15 @@ func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 	}
 }
 
-func TestJQLChecklistParity(t *testing.T) {
-	lite, pg := parityStores(t, func(t *testing.T, s *store.Store) { seedChecklistJQL(t, s) })
+func TestJQLChecklistCorpus(t *testing.T) {
+	s := corpusStore(t, func(t *testing.T, s *store.Store) { seedChecklistJQL(t, s) })
+	var out strings.Builder
 	for _, c := range checklistJQLCases {
-		q := c.jql + " ORDER BY key"
-		if a, b := keysOf(t, lite, q), keysOf(t, pg, q); a != b || strings.HasPrefix(a, "ОШИБКА") {
-			t.Errorf("%s: sqlite %q, postgres %q", c.jql, a, b)
+		a := keysOf(t, s, c.jql+" ORDER BY key")
+		if strings.HasPrefix(a, "ОШИБКА") {
+			t.Errorf("%s: %s", c.jql, a)
 		}
+		fmt.Fprintf(&out, "%s => %s\n", c.jql, a)
 	}
+	corpusGolden(t, "checklist_jql", out.String())
 }

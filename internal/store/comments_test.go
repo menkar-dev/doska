@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -110,21 +109,5 @@ func TestActivityFeedFilters(t *testing.T) {
 	}
 	if _, _, err := s.Activity(ctx, ActivityFilter{Project: "nope"}); !errors.Is(err, i18n.ErrNotFound) {
 		t.Fatalf("неизвестный проект: %v", err)
-	}
-}
-
-func TestMigration17EntryHistory(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v16.db")
-	db := MigrateTo(t, path, 16)
-	db.Close()
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v16 → v17: %v", err)
-	}
-	defer s.Close()
-	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v16-*.db")); len(snaps) != 1 {
-		t.Fatalf("снимок: %v", snaps)
 	}
 }

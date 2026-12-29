@@ -17,11 +17,11 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestScenarioDump (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestScenarioDump.
 
 var reWallClock = regexp.MustCompile(`"updated_at":"[^"]*"`)
 
-// номера статусов расходятся у SQLite и Postgres (порядок вставки и последовательности)
+// номера статусов зависят от порядка вставки
 var reStatusID = regexp.MustCompile(`\{"id":\d+,"key"`)
 
 var scenarioTables = []struct{ name, order string }{
@@ -55,7 +55,7 @@ func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 		case c == "id" && name == "workflow_statuses":
 		case c == "status_id" && name == "tasks":
 		case c == "description" && name == "tasks":
-			// порядок status_id в SQLite и Postgres разный
+			// порядок status_id — от вставки
 			cols, keep = append(cols, c, "status"), append(keep, i, len(all))
 		default:
 			cols, keep = append(cols, c), append(keep, i)
@@ -170,11 +170,11 @@ func TestScenarioDump(t *testing.T) {
 	for name, got := range map[string]string{
 		"scenario": out.String(), "tools_list": string(tl), "meta": string(meta),
 	} {
-		backend := scenarioBackend
-		if name != "scenario" {
-			backend = "any"
+		suffix := "_any"
+		if name == "scenario" {
+			suffix = ""
 		}
-		path := filepath.Join("testdata", "golden_"+name+"_"+backend+".txt")
+		path := filepath.Join("testdata", "golden_"+name+suffix+".txt")
 		if os.Getenv("UPDATE_GOLDEN") != "" {
 			if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
 				t.Fatal(err)

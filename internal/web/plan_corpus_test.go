@@ -19,7 +19,7 @@ import (
 )
 
 // Ответы и дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestPlanCorpus (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestPlanCorpus.
 func TestPlanCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -222,7 +222,7 @@ func TestPlanCorpus(t *testing.T) {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))
 	}
 	res := stableStamps(stableItemIDs(out.String()))
-	gold := filepath.Join("testdata", "golden_plan_"+scenarioBackend+".txt")
+	gold := filepath.Join("testdata", "golden_plan.txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(gold, []byte(res), 0o644); err != nil {
 			t.Fatal(err)

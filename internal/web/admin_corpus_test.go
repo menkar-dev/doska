@@ -18,7 +18,7 @@ import (
 )
 
 // Ответы на en и ru и дамп таблиц — байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestAdminCorpus|TestAdminRightsCorpus' (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestAdminCorpus|TestAdminRightsCorpus'.
 
 var adminTables = []struct{ name, order string }{
 	{"tasks", "id"},
@@ -141,7 +141,7 @@ func (h *adm) move(id int64, status string) {
 
 func compareAdminGolden(t *testing.T, name, res string) {
 	t.Helper()
-	gold := filepath.Join("testdata", "golden_"+name+"_"+scenarioBackend+".txt")
+	gold := filepath.Join("testdata", "golden_"+name+".txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(gold, []byte(res), 0o644); err != nil {
 			t.Fatal(err)

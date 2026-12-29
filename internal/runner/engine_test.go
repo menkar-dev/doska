@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/runner/sys"
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 func TestMain(m *testing.M) {
@@ -37,7 +38,7 @@ func TestMain(m *testing.M) {
 		os.Setenv("GIT_"+who+"_NAME", "person")
 		os.Setenv("GIT_"+who+"_EMAIL", "person@example.com")
 	}
-	os.Exit(m.Run())
+	os.Exit(store.PgTestMain(m))
 }
 
 var hookNames = []string{"post-checkout", "post-index-change", "pre-commit", "prepare-commit-msg", "commit-msg", "post-commit",

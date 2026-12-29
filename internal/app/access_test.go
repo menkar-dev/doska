@@ -43,7 +43,7 @@ func TestAgentTokenTTLBounds(t *testing.T) {
 
 func TestSharedModeByDatabase(t *testing.T) {
 	ctx := context.Background()
-	st, err := store.OpenStore(filepath.Join(t.TempDir(), "board.db"), time.Hour)
+	st, err := store.OpenMem(t, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}

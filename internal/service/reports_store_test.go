@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -103,45 +102,5 @@ func TestCumulativeFlow(t *testing.T) {
 	}
 	if _, err := New(s).Reports().Flow(ctx, "nope", 5, ""); !errors.Is(err, i18n.ErrNotFound) {
 		t.Fatalf("нет проекта: %v", err)
-	}
-}
-
-func TestMigration13BackfillsFlow(t *testing.T) {
-	store.SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v12.db")
-	db := store.MigrateTo(t, path, 12)
-	now := time.Now().UTC()
-	stamp := func(d int) string { return now.AddDate(0, 0, -d).Format(store.TimeLayout) }
-	store.MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at, prefix, next_seq) VALUES ('p', 'p', 1, 'x', 'PP', 5)`)
-	store.MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at, seq, points, done_at) VALUES
-		(1, 'давняя готовая', 'done', 'p', 'ia', ?, 'x', 1, 2, ?),
-		(2, 'открытая', 'todo', 'p', 'ib', ?, 'x', 2, 3, NULL)`, stamp(5), stamp(3), stamp(4))
-	db.Close()
-	s, err := store.OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v12 → v13: %v", err)
-	}
-	defer s.Close()
-	snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v12-*.db"))
-	if len(snaps) != 1 {
-		t.Fatalf("снимок: %v", snaps)
-	}
-	f, err := New(s).Reports().Flow(context.Background(), "p", 6, "")
-	if err != nil || len(f.Days) != 6 {
-		t.Fatalf("flow: %v %+v", err, f)
-	}
-	// 5 дней назад готовая ещё «в работе»
-	if d := f.Days[0]; !d.Approx || d.Values["active"] != 1 || d.Values["backlog"] != 0 {
-		t.Fatalf("−5: %+v", d)
-	}
-	if d := f.Days[1]; d.Values["active"] != 1 || d.Values["backlog"] != 1 {
-		t.Fatalf("−4: %+v", d)
-	}
-	if d := f.Days[2]; d.Values["done"] != 1 || d.Values["backlog"] != 1 {
-		t.Fatalf("−3: %+v", d)
-	}
-	if d := f.Days[5]; d.Approx || d.Values["done"] != 1 || d.Values["backlog"] != 1 {
-		t.Fatalf("сегодня — точный срез: %+v", d)
 	}
 }

@@ -16,7 +16,7 @@ import (
 )
 
 // Дамп таблиц и счётчики сессий байт в байт; пароли и хэши в эталон не попадают.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestUsersCorpus|TestUsersRightsCorpus|TestNotifyCorpus' (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestUsersCorpus|TestUsersRightsCorpus|TestNotifyCorpus'.
 
 // выдуманные пароли
 var corpusPasswords = []string{"corpus-pass-alice-1", "corpus-pass-bob-22", "corpus-pass-new-333", "corpus-pass-own-4444", "corpus-pass-owner-5", "owner-password-1"}

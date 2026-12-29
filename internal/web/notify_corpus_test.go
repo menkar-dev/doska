@@ -11,7 +11,7 @@ import (
 )
 
 // дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestNotifyCorpus|TestNotifyRightsCorpus' (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestNotifyCorpus|TestNotifyRightsCorpus'.
 
 var notifyTables = []struct{ name, order string }{
 	{"tasks", "id"},

@@ -3,7 +3,6 @@ package jql
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -256,25 +255,5 @@ func TestSavedFilters(t *testing.T) {
 	store.Must(t, s.DeleteFilter(ctx, f.ID, "владелец", true))
 	if fs, _ := s.Filters(ctx); len(fs) != 1 {
 		t.Fatalf("фильтры: %+v", fs)
-	}
-}
-
-func TestMigration12SavedFiltersWithSnapshot(t *testing.T) {
-	store.SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v11.db")
-	db := store.MigrateTo(t, path, 11)
-	db.Close()
-	s, err := store.OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v11 → v12: %v", err)
-	}
-	defer s.Close()
-	snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v11-*.db"))
-	if len(snaps) != 1 {
-		t.Fatalf("снимок перед миграцией: %v", snaps)
-	}
-	if _, err := s.CreateFilter(context.Background(), store.FilterInput{Name: store.Ptr("Всё"), JQL: store.Ptr("ORDER BY key"), Author: "test"}); err != nil {
-		t.Fatal(err)
 	}
 }

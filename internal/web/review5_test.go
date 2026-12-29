@@ -135,38 +135,6 @@ func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 	}
 }
 
-func TestBackupCarriesAttachments(t *testing.T) {
-	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
-	s, _ := filesStore(t, 1024)
-	ctx := context.Background()
-	id := store.Mk(t, s, "x")
-	a, err := s.Attach(ctx, id, "a.txt", "claude-a", strings.NewReader("содержимое"))
-	store.Must(t, err)
-	dir := t.TempDir()
-	b := store.NewBackups(s, dir, 1)
-	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.Local)
-	b.Now = func() time.Time { return at }
-	st, err := b.Run(ctx)
-	if err != nil || st.AttachFiles == nil || *st.AttachFiles != 1 {
-		t.Fatalf("снимок: %+v %v", st, err)
-	}
-	first := filepath.Join(dir, store.FilesDir(st.File))
-	got, err := os.ReadFile(filepath.Join(first, a.SHA256))
-	if err != nil || string(got) != "содержимое" {
-		t.Fatalf("файл в снимке: %q %v", got, err)
-	}
-	if o := b.Oldest(); !o.Equal(at.Truncate(time.Second)) {
-		t.Fatalf("самый старый снимок: %v", o)
-	}
-	at = at.Add(time.Hour)
-	if _, err := b.Run(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(first); !os.IsNotExist(err) {
-		t.Fatalf("каталог файлов старого снимка остался: %v", err)
-	}
-}
-
 func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()

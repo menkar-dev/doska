@@ -19,7 +19,7 @@ import (
 )
 
 // Тексты и дамп таблиц — байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestCreateCorpus (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestCreateCorpus.
 func TestCreateCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -135,7 +135,7 @@ func TestCreateCorpus(t *testing.T) {
 	for _, tb := range scenarioTables {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))
 	}
-	path := filepath.Join("testdata", "golden_create_"+scenarioBackend+".txt")
+	path := filepath.Join("testdata", "golden_create.txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(path, []byte(out.String()), 0o644); err != nil {
 			t.Fatal(err)

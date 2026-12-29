@@ -57,16 +57,6 @@ func header(k, v string) reqOpt {
 	return func(r *http.Request) { r.Header.Set(k, v) }
 }
 
-// по секрету проверки
-func healthz(t *testing.T, srv *httptest.Server) string {
-	t.Helper()
-	resp, body := do(t, "GET", srv.URL+"/healthz", "", header(healthHeader, testHealthSecret))
-	if resp.StatusCode != 200 {
-		t.Fatalf("healthz: %d %s", resp.StatusCode, body)
-	}
-	return body
-}
-
 func hostHdr(h string) reqOpt { return func(r *http.Request) { r.Host = h } }
 
 func do(t *testing.T, method, url, body string, opts ...reqOpt) (*http.Response, string) {

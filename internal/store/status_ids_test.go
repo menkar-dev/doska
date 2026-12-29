@@ -2,10 +2,7 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -200,75 +197,5 @@ func TestStatusIDNotReused(t *testing.T) {
 	Must(t, err)
 	if b.ID == a.ID {
 		t.Fatalf("номер %d выдан повторно", a.ID)
-	}
-}
-
-func openV30(t *testing.T, setup func(db *sql.DB)) (string, string) {
-	t.Helper()
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v30.db")
-	db := MigrateTo(t, path, 30)
-	setup(db)
-	db.Close()
-	return path, filepath.Join(dir, "backups")
-}
-
-func TestMigration31FillsStatusIDs(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite и файл базы")
-	path, backups := openV30(t, func(db *sql.DB) {
-		MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x'), ('q', 'q', 1, 'x')`)
-		MustExec(t, db, `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at) VALUES
-			(1, 'a', 'todo', 'p', 'a', 'x', 'x'), (2, 'b', 'done', 'p', 'b', 'x', 'x'), (3, 'c', 'in_progress', 'q', 'c', 'x', 'x')`)
-	})
-	s, err := OpenFile(t, path, 0, backups)
-	Must(t, err)
-	var nulls, rows, mismatch int
-	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM tasks WHERE status_id IS NULL`).Scan(&nulls))
-	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state`).Scan(&rows))
-	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state WHERE (task_id = 1 AND status_key <> 'todo') OR (task_id = 2 AND status_key <> 'done') OR (task_id = 3 AND status_key <> 'in_progress')`).Scan(&mismatch))
-	if nulls != 0 || rows != 3 || mismatch != 0 {
-		t.Fatalf("после №31: без номера %d, строк в task_state %d, расхождений %d", nulls, rows, mismatch)
-	}
-	Must(t, s.Close())
-
-	// Откат user_version не должен ронять повторный накат.
-	s2, err := OpenFile(t, path, 0, backups)
-	Must(t, err)
-	MustExec(t, s2.DB, `PRAGMA user_version = 30`)
-	Must(t, s2.Close())
-	s3, err := OpenFile(t, path, 0, backups)
-	if err != nil {
-		t.Fatalf("повторный накат №31: %v", err)
-	}
-	defer s3.Close()
-	Must(t, s3.DB.QueryRow(`SELECT COUNT(*) FROM task_state`).Scan(&rows))
-	if rows != 3 {
-		t.Fatalf("после повторного наката в task_state %d строк", rows)
-	}
-}
-
-func TestMigration31RefusesUnplacedTasks(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite и файл базы")
-	for name, ins := range map[string]string{
-		"без проекта":         `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at) VALUES (7, 'a', 'todo', '', 'a', 'x', 'x')`,
-		"статус вне процесса": `INSERT INTO tasks(id, title, status, project, rank, created_at, updated_at) VALUES (7, 'a', 'нет_такого', 'p', 'a', 'x', 'x')`,
-	} {
-		path, backups := openV30(t, func(db *sql.DB) {
-			MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x')`)
-			MustExec(t, db, ins)
-		})
-		_, err := OpenFile(t, path, 0, backups)
-		if err == nil || !strings.Contains(err.Error(), "миграция №31 отказана") || !strings.Contains(err.Error(), "[7]") {
-			t.Fatalf("%s: ждали отказ с id задачи, получили %v", name, err)
-		}
-		raw, err := sql.Open("sqlite", "file:"+path)
-		Must(t, err)
-		var v, n int
-		Must(t, raw.QueryRow(`PRAGMA user_version`).Scan(&v))
-		Must(t, raw.QueryRow(`SELECT COUNT(*) FROM tasks`).Scan(&n))
-		raw.Close()
-		if v != 30 || n != 1 {
-			t.Fatalf("%s: база после отказа: v%d, задач %d — ждали v30 и 1", name, v, n)
-		}
 	}
 }
