@@ -218,9 +218,9 @@ func (a TaskAccess) CheckWrite(ctx context.Context, project string, parent int64
 	if err := a.project(ctx, project, PermCreate); err != nil {
 		return err
 	}
-	// The new issue is the writer's own: as in CheckLink, the other end then needs only comment.
+	// Edited as its author, not by role: as in CheckLink, the other end then needs only comment.
 	w := a.Rights.Writer(ctx)
-	own := w != nil && w.CanAuthor(PermEdit, project)
+	own := w != nil && !w.Can(PermEdit, project) && w.CanAuthor(PermEdit, project)
 	for _, id := range append([]int64{parent}, blockedBy...) {
 		if id == 0 {
 			continue

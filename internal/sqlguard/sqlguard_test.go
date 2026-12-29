@@ -35,7 +35,7 @@ var exceptions = map[string]exception{
 	"internal/store/link_repo.go:InsertImportedLinks":             {"e0f3f4f7", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/notifications_repo.go:RemoveImportWatchers":   {"67030ccd", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/task_tx.go:AddImportedTags":                   {"75f475c2", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
-	"internal/store/task_tx.go:InsertImported":                    {"49d9742f", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/task_tx.go:InsertImported":                    {"ad4a845d", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/task_tx.go:RememberKeys":                      {"6d5f506c", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/task_tx.go:SetImportedAssignee":               {"1f8c19b9", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/access_kit.go:seeVia":                         {"8e1762a8", "обёртка: table пробрасывается в taskVia, вызывающие передают литерал"},

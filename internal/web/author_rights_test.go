@@ -229,3 +229,16 @@ func TestAuthorColumnInTheInterface(t *testing.T) {
 		t.Errorf("preview: %+v", p.Changes)
 	}
 }
+
+// Whoever edits by role gets nothing extra from authorship: the parent's side still needs edit.
+func TestAuthorRightsDoNotWidenARole(t *testing.T) {
+	srv, _, admin := authorBoard(t)
+	tok, id := agentWithRole(t, srv, admin, "bot-dev", "developer")
+	other, _ := made(t, admin, map[string]any{})
+	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", other), map[string]any{"project": "docs"}, 200)
+	setRole(t, admin, "docs", id, "reporter")
+	body := map[string]any{"title": "new", "project": "infra", "blocked_by": []any{other}}
+	if code, out := withToken(t, srv, tok, "POST", "/api/v1/issues", body); code != 403 {
+		t.Errorf("blocked by an issue with comment only: %d %s", code, out)
+	}
+}

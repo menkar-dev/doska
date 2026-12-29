@@ -237,10 +237,14 @@ func flagInt(b bool) int {
 
 // Исполнители назначаются отдельно.
 func (t taskTx) InsertImported(ctx context.Context, author string, rows []issue.ImportRow) ([]int64, error) {
+	var by sql.NullInt64
+	if err := t.tx.QueryRowContext(ctx, accountSQL, author).Scan(&by); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
 	status := map[string]int64{}
 	ids := make([]int64, 0, len(rows))
 	for part := range slices.Chunk(rows, batchRows) {
-		args := make([]any, 0, len(part)*15)
+		args := make([]any, 0, len(part)*16)
 		for _, r := range part {
 			sid, ok := status[r.Status]
 			if !ok {
@@ -261,13 +265,13 @@ func (t taskTx) InsertImported(ctx context.Context, author string, rows []issue.
 				due = r.Due
 			}
 			args = append(args, r.Title, r.Description, sid, r.Project, r.Priority, due, r.Points, r.Rank,
-				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq, version)
+				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq, version, by)
 		}
 		// Порядок RETURNING не обещан: номер задачи находится по seq.
 		// #nosec G202 -- only placeholders, by the number of rows
 		res, err := t.tx.QueryContext(ctx, `INSERT INTO tasks
-			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version)
-			VALUES `+valuesRows(len(part), 15)+` RETURNING id, seq`, args...)
+			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version, author_id)
+			VALUES `+valuesRows(len(part), 16)+` RETURNING id, seq`, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -285,13 +289,6 @@ func (t taskTx) InsertImported(ctx context.Context, author string, rows []issue.
 		}
 		for _, r := range part {
 			ids = append(ids, bySeq[r.Seq])
-		}
-	}
-	for part := range slices.Chunk(ids, batchRows) {
-		// #nosec G202 -- only placeholders, by the number of rows
-		if _, err := t.tx.ExecContext(ctx, `UPDATE tasks SET author_id = (`+accountSQL+`) WHERE id IN (`+marks(len(part))+`)`,
-			int64Args(author, part)...); err != nil {
-			return nil, err
 		}
 	}
 	return ids, nil
