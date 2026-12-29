@@ -2,9 +2,9 @@
     <thead><tr><th>{{tr "users.username"}}</th><th>{{tr "users.name"}}</th><th>{{tr "users.kind"}}</th><th>{{tr "users.role"}}</th><th>{{tr "users.seen"}}</th><th>{{tr "users.status"}}</th><th></th></tr></thead>
     <tbody>
     {{range .}}{{$login := .Login}}
-      <tr data-user="{{.ID}}" data-minpw="{{if or (eq .Role "admin") (eq .Kind "owner")}}12{{else}}8{{end}}" data-login="{{$login}}"{{if .Disabled}} class="archived"{{end}}>
+      <tr data-user="{{.ID}}" data-minpw="{{if or (eq .Role "admin") (eq .Kind "owner")}}12{{else}}8{{end}}" data-login="{{$login}}" data-sig="{{.Author}}" data-name="{{if ne .Name .Author}}{{.Name}}{{end}}"{{if .Disabled}} class="archived"{{end}}>
         <td><code>{{$login}}</code></td>
-        <td>{{if ne .Name $login}}{{.Name}}{{end}}</td>
+        <td>{{if ne .Name $login}}{{.Name}}{{end}}{{if ne .Author $login}} <code>{{.Author}}</code>{{end}}</td>
         <td>{{trk "users.kind." .Kind}}</td>
         <td>{{if or (eq .Kind "human") (and (eq .Kind "agent") isOwner)}}<select data-role{{if eq .Kind "agent"}} data-agent{{end}} aria-label="{{tr "users.role_aria" $login}}">
           <option value="admin" {{if eq .Role "admin"}}selected{{end}}>{{tr "users.role.admin"}}</option>
@@ -13,6 +13,7 @@
         <td>{{if .Seen}}<time datetime="{{.Seen}}" title="{{whenEn .Seen}}">{{agoEn .Seen}}</time>{{else}}<span class="muted">{{tr "users.never"}}</span>{{end}}</td>
         <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if and (not .HasPassword) (ne .Kind "agent")}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
         <td class="acts">
+          <button type="button" data-act="rename">{{tr "users.rename"}}</button>
           {{if .Tokens}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
           {{if eq .Kind "human"}}<button type="button" data-act="identities">{{tr "users.identities"}}</button>{{end}}
           {{if or (eq .Kind "human") (and (eq .Kind "owner") isOwner .HasPassword)}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}
@@ -27,9 +28,9 @@
     <thead><tr><th></th><th>{{tr "users.username"}}</th><th>{{tr "users.pool_role"}}</th><th>{{tr "users.lease"}}</th><th>{{tr "users.seen"}}</th><th>{{tr "users.entries"}}</th><th>{{tr "users.open_tasks"}}</th><th>{{tr "tok.title"}}</th><th>{{tr "users.role"}}</th><th>{{tr "users.status"}}</th><th></th></tr></thead>
     <tbody>
     {{range .}}{{$login := .Login}}{{$a := .A}}
-      <tr data-user="{{.ID}}" data-login="{{$login}}" data-idle="{{$a.IdleDays}}"{{if .Disabled}} class="archived"{{end}}>
+      <tr data-user="{{.ID}}" data-login="{{$login}}" data-sig="{{$login}}" data-name="{{if ne .Name $login}}{{.Name}}{{end}}" data-idle="{{$a.IdleDays}}"{{if .Disabled}} class="archived"{{end}}>
         <td><input type="checkbox" data-pick aria-label="{{tr "users.pick_aria" $login}}"></td>
-        <td><code>{{$login}}</code>{{if $a.AliasOf}} <span class="pill">{{tr "users.alias_of" $a.AliasOf}}</span>{{end}}{{range $a.Projects}} <span class="muted small">{{.}}</span>{{end}}</td>
+        <td><code>{{$login}}</code>{{if and .Name (ne .Name $login)}} <span data-shown>{{.Name}}</span>{{end}}{{if $a.AliasOf}} <span class="pill">{{tr "users.alias_of" $a.AliasOf}}</span>{{end}}{{range $a.Projects}} <span class="muted small">{{.}}</span>{{end}}</td>
         <td>{{if not $a.AliasOf}}<input data-pool-role value="{{$a.Role}}" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}" aria-label="{{tr "users.pool_role_aria" $login}}">{{end}}</td>
         <td>{{if $a.Busy}}<span class="pill">{{tr "users.busy"}}</span> {{$a.Card}} <time datetime="{{$a.Until}}" title="{{whenEn $a.Until}}">{{whenEn $a.Until}}</time> <button type="button" data-act="release">{{tr "users.release"}}</button>{{else if $a.Role}}{{tr "users.free"}}{{end}}</td>
         <td>{{if .Seen}}<time datetime="{{.Seen}}" title="{{whenEn .Seen}}">{{agoEn .Seen}}</time>{{else}}<span class="muted">{{tr "users.never"}}</span>{{end}}</td>
@@ -40,7 +41,8 @@
         </select>{{else}}{{trk "users.role." .Role}}{{if eq .Role "admin"}} <button type="button" data-act="demote">{{tr "users.demote"}}</button>{{end}}{{end}}</td>
         <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}</td>
         <td class="acts">
-          {{if not $a.AliasOf}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
+          {{if not $a.AliasOf}}<button type="button" data-act="rename">{{tr "users.rename"}}</button>
+          <button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
           <button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>
         </td>
       </tr>
@@ -101,12 +103,22 @@
   <form class="modal-form" method="dialog">
     <h2 id="dlg-agent-h">{{tr "users.new_agent_title"}}</h2>
     <label class="f-name"><span class="f-l">{{tr "users.agent_name"}}</span><input name="name" required maxlength="200" autocomplete="off"></label>
+    <label><span class="f-l">{{tr "users.display_name"}}</span><input name="display_name" maxlength="80" autocomplete="off"></label>
     <label><span class="f-l">{{tr "users.pool_role"}}</span><input name="agent_role" maxlength="32" pattern="[a-z0-9][a-z0-9_\-]{0,31}" autocomplete="off"></label>
     <label><span class="f-l">{{tr "users.agent_project"}}</span><select name="project" data-agent-project><option value="">{{tr "users.agent_no_project"}}</option>{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}</select></label>
     <label><span class="f-l">{{tr "ppl.role"}}</span><select name="role" required disabled><option value="">{{tr "ppl.pick_role"}}</option>{{range .Roles}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select></label>
     <p class="ask-text muted small">{{tr "users.new_agent_note"}}</p>
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.create_agent"}}</button></div>
+  </form>
+</dialog>
+<dialog class="modal" id="dlg-name" aria-labelledby="dlg-name-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-name-h" data-name-title>{{tr "users.rename"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "users.display_name"}}</span><input name="name" maxlength="80" autocomplete="off"></label>
+    <p class="ask-text muted small">{{tr "users.rename_note"}}</p>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "users.save"}}</button></div>
   </form>
 </dialog>
 <dialog class="modal" id="dlg-pw" aria-labelledby="dlg-pw-h">

@@ -33,7 +33,7 @@
         submit(f) {
           project = f.elements.project.value;
           role = f.elements.role.value;
-          return api("POST", "/api/v1/users", { kind: "agent", name: f.elements.name.value.trim(), agent_role: f.elements.agent_role.value.trim() });
+          return api("POST", "/api/v1/users", { kind: "agent", name: f.elements.name.value.trim(), display_name: f.elements.display_name.value.trim(), agent_role: f.elements.agent_role.value.trim() });
         },
       });
       if (!u) return;
@@ -189,6 +189,18 @@
         d.querySelector("[data-tokens-title]").textContent = T("js.users.tokens_of", name);
         openDialog(d, "[data-token-new]");
         window.TB.loadTokens(d.querySelector("[data-tokens]"), row.dataset.user);
+      } else if (b.dataset.act === "rename") {
+        const d = dlg("dlg-name"), id = row.dataset.user, shown = row.dataset.name, sig = row.dataset.sig;
+        const ok = await formDialog(d, {
+          focus: "input[name=name]",
+          prepare(f) {
+            d.querySelector("[data-name-title]").textContent = T("js.users.rename_title", sig);
+            f.elements.name.value = shown;
+            f.elements.name.placeholder = sig;
+          },
+          submit(f) { return api("PATCH", "/api/v1/users/" + id, { name: f.elements.name.value.trim() }); },
+        });
+        if (ok) { say(T("js.users.saved")); refresh(); }
       } else if (b.dataset.act === "identities") {
         identities(row.dataset.user, name);
       } else if (b.dataset.act === "reset") {

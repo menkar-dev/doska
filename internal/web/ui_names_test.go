@@ -64,3 +64,34 @@ func TestBrowserDisplayNames(t *testing.T) {
 		shows("/dashboard", "header.top a.who", "Mia Stone")
 	})
 }
+
+func TestBrowserRenameAgent(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Alpha")
+		u.login()
+		u.open("/settings/users")
+		u.click(`[data-new=agent]`)
+		u.fill(`#dlg-agent input[name=name]`, "bot-docs")
+		u.fill(`#dlg-agent input[name=display_name]`, "Docs Helper")
+		u.click(`#dlg-agent button.primary`)
+		row := `tr[data-sig="bot-docs"]`
+		shown := `document.querySelector('` + row + ` [data-shown]')?.textContent`
+		u.wait("created with a display name", shown+` === "Docs Helper"`)
+		bot := u.task("alpha", "Bot holds this", map[string]any{"assignee": "bot-docs"})
+
+		u.click(row + ` [data-act=rename]`)
+		u.wait("the dialog holds the present name", `document.querySelector("#dlg-name input[name=name]").value === "Docs Helper"`)
+		u.fill(`#dlg-name input[name=name]`, "Night Writer")
+		u.click(`#dlg-name button.primary`)
+		u.wait("renamed", shown+` === "Night Writer"`)
+		if got := u.jsStr(`document.querySelector('` + row + ` code').textContent`); got != "bot-docs" {
+			u.Errorf("signature: %q", got)
+		}
+
+		u.open("/?project=alpha")
+		u.wait("the board", `document.querySelector('.yt-ava[title^="Night Writer (bot-docs)"]') !== null`)
+		u.open("/browse/" + bot.Key)
+		u.wait("the issue", `document.querySelector(".yt-fields [data-field=assignee] .v").textContent.includes("Night Writer")`)
+		u.wait("data keeps the signature", `document.querySelector(".yt-fields [data-field=assignee]").dataset.current === "bot-docs"`)
+	})
+}
