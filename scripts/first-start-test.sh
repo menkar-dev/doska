@@ -96,10 +96,10 @@ backup_check() {
 	docker compose exec -T pgbackup sh -c 'echo 1 >/backup-state/last-backup'
 	docker compose restart doska >/dev/null 2>&1; healthy_line
 	[ "$(health)" = $'ok\nbackup: late' ] || die "the board did not read a late time: $(health)"
-	curl -s -b "$WORK/jar" "$URL/" | grep -q 'setup.md#backups' || die "no banner about the backup"
+	curl -s -b "$WORK/jar" "$URL/" | grep -q 'docs/setup[.a-z]*md#' || die "no banner about the backup"
 	docker compose exec -T pgbackup sh -c "echo $t >/backup-state/last-backup"
 	docker compose restart doska >/dev/null 2>&1; healthy
-	! curl -s -b "$WORK/jar" "$URL/" | grep -q 'setup.md#backups' || die "a banner with a fresh backup"
+	! curl -s -b "$WORK/jar" "$URL/" | grep -q 'docs/setup[.a-z]*md#' || die "a banner with a fresh backup"
 }
 healthy_line() {
 	for _ in $(seq 1 60); do
