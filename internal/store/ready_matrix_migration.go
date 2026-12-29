@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -32,11 +33,12 @@ func addReadyMatrix(r migRunner, stamp string) error {
 	if err != nil {
 		return err
 	}
-	schemes, err := r.rows(`SELECT id, name FROM permission_schemes`)
+	schemes, err := r.rows(`SELECT id, name, CASE WHEN is_default THEN 1 ELSE 0 END FROM permission_schemes`)
 	if err != nil {
 		return err
 	}
-	roleThere, scheme := false, any(nil)
+	roleThere := false
+	var ours []any // schemes that may already be this matrix: the limited one, or the default of a board born with it
 	var taken []string
 	for _, x := range roles {
 		key, name := migStr(x[0]), migStr(x[1])
@@ -49,13 +51,18 @@ func addReadyMatrix(r migRunner, stamp string) error {
 		}
 	}
 	for _, x := range schemes {
+		if migStr(x[1]) == limitedSchemeName || fmt.Sprint(x[2]) == "1" {
+			ours = append(ours, x[0])
+		}
 		if strings.EqualFold(migStr(x[1]), limitedSchemeName) {
-			scheme = x[0]
 			taken = append(taken, "scheme name "+migStr(x[1]))
 		}
 	}
-	if roleThere && scheme != nil {
-		if done, err := hasGrants(r, scheme, readyGrants()); err != nil || done {
+	for _, id := range ours {
+		if !roleThere {
+			break
+		}
+		if done, err := hasGrants(r, id, readyGrants()); err != nil || done {
 			return err
 		}
 	}
