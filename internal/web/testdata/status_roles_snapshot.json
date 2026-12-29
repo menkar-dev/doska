@@ -99,7 +99,7 @@
     "color": "#b54708",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Waiting+for+Owner%22"
+    "href": "/search?jql=status+%3D+%22Waiting+for+a+decision%22"
    },
    {
     "key": "waiting_device",
@@ -372,7 +372,7 @@
     "color": "#b54708",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22Waiting+for+Owner%22+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+%22Waiting+for+a+decision%22+AND+project+%3D+infra"
    },
    {
     "key": "waiting_device",
