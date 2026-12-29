@@ -274,7 +274,7 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 	}
 }
 
-var pgGivenKeys = map[string]bool{"flow_rev": true, "agent_profiles": true, "launch_home": true, "launch_people": true, "task_imports": true}
+var pgGivenKeys = map[string]bool{"flow_rev": true, "agent_profiles": true, "launch_home": true, "launch_people": true, "task_imports": true, "git_remotes": true}
 
 func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pg := pgFreshDB(t)
