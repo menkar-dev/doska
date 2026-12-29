@@ -39,7 +39,7 @@ type Config struct {
 	// Signs the login cookie; empty — random, so logins die with the process.
 	SessionKey []byte
 	// tests only: no authentication at all
-	noAuth bool
+	noAuth       bool
 	issueLimiter *Limiter
 	// пусто — on
 	SharedMode SharedTokenMode
@@ -309,6 +309,10 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			writeKey(w, r, http.StatusForbidden, "err.auth.session_pages")
 			return
 		}
+		if ses != nil && ses.Launch && r.URL.Path != "/mcp" {
+			writeKey(w, r, http.StatusForbidden, "err.auth.launch_token")
+			return
+		}
 		if via != viaNone || c.isOpen(r) {
 			ctx := context.WithValue(r.Context(), viaKey{}, via)
 			if personal {
@@ -328,6 +332,9 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 					logAccessFailure(r, u.Username, err)
 					writeKey(w, r, http.StatusInternalServerError, "err.auth.internal")
 					return
+				}
+				if ses != nil && ses.Launch {
+					p = p.OnlyProject(ses.Project)
 				}
 				if personal && u.Kind == service.KindAgent {
 					ctx = service.WithWriter(ctx, p)
@@ -460,6 +467,7 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 		r.Header.Del(mcp.WriterHeader)
 		r.Header.Del(mcp.SessionHeader)
 		r.Header.Del(mcp.NamesHeader)
+		r.Header.Del(mcp.LaunchHeader)
 		ses := sessionOf(r)
 		if u := tokenUserOf(r); u != nil {
 			// принципал человека до инструментов SDK не доходит, и он увидел бы чужие проекты
@@ -478,6 +486,9 @@ func (c Config) mcpGuard(next http.Handler) http.Handler {
 			}
 			r.Header.Set(mcp.SessionHeader, strconv.FormatInt(ses.ID, 10))
 			r.Header.Set(mcp.NamesHeader, names.Encode())
+			if ses.Launch {
+				r.Header.Set(mcp.LaunchHeader, url.QueryEscape(ses.Project))
+			}
 		}
 		personal := tokenUserOf(r)
 		if r.Method != http.MethodPost || (!sharedBearer(r) && personal == nil) {

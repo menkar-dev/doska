@@ -37,6 +37,7 @@ const usage = `doska-runner starts agents on this computer when a person launche
   doska-runner add KEY FOLDER      add a project: its key on the board and its git repository
       -test COMMAND                let agents run this test command there; can be repeated
   doska-runner run                 work in this window (Ctrl+C ends it and its agents)
+  doska-runner connect             how to point your own Claude Code at the board through the program
   doska-runner status              connection, settings and agents
   doska-runner logs [ISSUE]        the end of the program's log or of the last agent on the issue
   doska-runner install | remove    run in the background after sign-in, or stop doing so
@@ -86,7 +87,7 @@ func (c *cli) main(args []string) int {
 		return exitUsage
 	}
 	cmds := map[string]func([]string) error{"login": c.login, "logout": c.logout, "init": c.init, "add": c.add, "run": c.run,
-		"status": c.status, "logs": c.logs, "install": c.install, "remove": c.remove, "stop": c.stop, "start": c.start, "keep": c.keep}
+		"status": c.status, "connect": c.connect, "logs": c.logs, "install": c.install, "remove": c.remove, "stop": c.stop, "start": c.start, "keep": c.keep}
 	name := args[0]
 	switch name {
 	case sys.GuardCommand:
@@ -187,8 +188,17 @@ func (c *cli) login(args []string) error {
 		}
 		fmt.Fprintln(c.out, "The board accepted the token.")
 	}
+	cred.Agent = old.Agent
+	if cred.Agent == "" {
+		if token, _, err := c.home.legacyAgentToken(); err == nil {
+			cred.Agent = token
+		}
+	}
 	kind, err := c.home.saveCredential(cred, *file)
 	if err != nil {
+		return err
+	}
+	if err := os.Remove(c.home.mcp()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	where := "the credential store of the system"
@@ -196,43 +206,65 @@ func (c *cli) login(args []string) error {
 		where = "a file only you can read: " + c.home.path("credential")
 	}
 	fmt.Fprintf(c.out, "Saved in %s.\n", where)
-	return c.agentLogin(cred.Board)
+	return c.agentLogin(cred, *file)
 }
 
-func (c *cli) agentLogin(board string) error {
-	old, _, err := c.home.agentToken()
-	if err != nil {
-		fmt.Fprintln(c.out, "The saved token of the agents is not used:", err)
-	}
-	hint := "Enter skips: agents then need their own connection"
-	if old != "" {
+// The token of the ordinary sessions behind the bridge; launched agents get their own from the board.
+func (c *cli) agentLogin(cred Credential, file bool) error {
+	hint := "Enter skips: your own Claude Code sessions then cannot use the bridge"
+	if cred.Agent != "" {
 		hint = "Enter keeps the saved one"
 	}
-	fmt.Fprintf(c.out, "Token the agents use on the board (not shown, %s): ", hint)
+	fmt.Fprintf(c.out, "Token of an agent account for your own sessions (not shown, %s): ", hint)
 	token, err := c.secret()
 	if token = strings.TrimSpace(token); err != nil || token == "" {
-		token = old
+		token = cred.Agent
 	}
 	if token == "" {
 		fmt.Fprintln(c.out, "Skipped.")
 		return nil
 	}
 	if strings.HasPrefix(token, "dsr_") {
-		return errors.New("this is a runner token; agents need a token of an agent account (dsk_…)")
+		return errors.New("this is a runner token; a token of an agent account (dsk_…) is needed")
 	}
 	if strings.ContainsFunc(token, func(r rune) bool { return r <= ' ' || r > '~' }) {
 		return errors.New("this is not a token")
 	}
-	if err := newBoard(Credential{Board: board, Token: token}).accepts(context.Background()); err != nil {
+	if err := newBoard(Credential{Board: cred.Board, Token: token}).accepts(context.Background()); err != nil {
 		return fmt.Errorf("the token of the agents: %w; it is not saved", err)
 	}
-	if err := c.home.saveAgentToken(board, token); err != nil {
+	cred.Agent = token
+	if _, err := c.home.saveCredential(cred, file); err != nil {
 		return err
 	}
-	fmt.Fprintln(c.out, "Saved in a file only you can read:", c.home.mcp())
+	fmt.Fprintln(c.out, "Saved. To point your own sessions at the board: doska-runner connect")
 	if !strings.HasPrefix(token, "dsk_") {
-		fmt.Fprintln(c.out, "This is not a token of an agent account: the sample command counts on one, the board tells agents apart by it.")
+		fmt.Fprintln(c.out, "This is not a token of an agent account: the board tells agents apart by it.")
 	}
+	return nil
+}
+
+func (c *cli) connect([]string) error {
+	key, err := c.home.bridgeKey()
+	if err != nil {
+		return err
+	}
+	port := defaultBridgePort
+	if set, err := c.home.loadSettings(); err == nil && set.BridgePort != 0 {
+		port = set.BridgePort
+	}
+	if cred, _, err := c.home.credential(); err != nil {
+		return err
+	} else if old, _, _ := c.home.legacyAgentToken(); cred.Agent == "" && old == "" {
+		fmt.Fprintln(c.out, "No token of an agent account is saved yet: run doska-runner login first.")
+	}
+	fmt.Fprintf(c.out, `Run these once. The secret lets programs of this computer act on the board as your agent account: keep it to yourself.
+
+claude mcp remove --scope user doska
+claude mcp add --scope user --transport http doska http://127.0.0.1:%d/mcp --header "Authorization: Bearer %s"
+
+The bridge works while doska-runner runs (doska-runner install starts it after sign-in).
+`, port, key)
 	return nil
 }
 
@@ -387,12 +419,16 @@ func (c *cli) run(args []string) error {
 	if !*quiet {
 		w = io.MultiWriter(file, c.err)
 	}
-	l := log.New(hiding{w, func() string {
+	l := log.New(hiding{w, func() []string {
 		if e == nil {
-			return ""
+			return nil
 		}
-		return e.board.Load().token
+		b := e.board.Load()
+		return []string{b.token, b.agent}
 	}}, "", log.LstdFlags)
+	if err := c.home.adoptAgentToken(l); err != nil {
+		l.Print(err)
+	}
 	cred, _, err := c.home.credential()
 	if err != nil {
 		l.Print(err)
@@ -429,6 +465,7 @@ func (c *cli) status([]string) error {
 		return err
 	}
 	fmt.Fprintln(c.out, "Folder:  ", c.home.Dir)
+	bridged := true
 	if s, err := c.home.readStatus(); on && err == nil {
 		state := "no connection"
 		if s.Connected {
@@ -441,13 +478,21 @@ func (c *cli) status([]string) error {
 		if s.Error != "" {
 			fmt.Fprintln(c.out, "Error:   ", s.Error)
 		}
+		if s.Bridge != "" {
+			fmt.Fprintln(c.out, "Bridge:  ", s.Bridge)
+		} else {
+			bridged = false
+		}
 		for _, a := range s.Agents {
 			fmt.Fprintf(c.out, "Agent:    %s, %s\n", a.Issue, a.Phase)
 		}
 	} else {
 		fmt.Fprintln(c.out, "Program:  not running")
 	}
-	bad := false
+	bad := !bridged
+	if bad {
+		fmt.Fprintln(c.out, "Bridge:   not listening: see doska-runner logs")
+	}
 	cred, kind, err := c.home.credential()
 	if err == nil {
 		fmt.Fprintf(c.out, "Board:    %s (token in the %s store)\n", cred.Board, kind)
@@ -497,19 +542,9 @@ func (c *cli) status([]string) error {
 		}
 		fmt.Fprintf(c.out, "Role:     %s, %s: %s\n", k, roles[k].Command[0], mark(err))
 	}
-	for _, r := range roles {
-		if !slices.Contains(r.Command, c.home.mcp()) {
-			continue
-		}
-		token, _, err := c.home.agentToken()
-		if err == nil && token == "" {
-			err = errors.New("no token for the board: run doska-runner login")
-		}
-		if err != nil {
-			bad = true
-			fmt.Fprintln(c.out, "Agents:  ", err)
-			break
-		}
+	old, _, _ := c.home.legacyAgentToken()
+	if cred.Agent == "" && old == "" {
+		fmt.Fprintln(c.out, "Sessions: no token of the agents: your own Claude Code sessions cannot use the bridge (doska-runner login)")
 	}
 	root := set.Worktrees
 	if root == "" {

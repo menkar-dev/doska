@@ -19,6 +19,7 @@ type Status struct {
 	Connected bool          `json:"connected"`
 	Since     time.Time     `json:"since,omitzero"`
 	Error     string        `json:"error,omitempty"`
+	Bridge    string        `json:"bridge,omitempty"`
 	Agents    []AgentStatus `json:"agents"`
 }
 
@@ -123,16 +124,20 @@ func (r *rotating) Close() error {
 }
 
 type hiding struct {
-	w     io.Writer
-	token func() string
+	w      io.Writer
+	tokens func() []string
 }
 
 func (h hiding) Write(b []byte) (int, error) {
-	if t := h.token(); t != "" {
-		if s := strings.ReplaceAll(string(b), t, "***"); len(s) != len(b) {
-			_, err := io.WriteString(h.w, s)
-			return len(b), err
+	s := string(b)
+	for _, t := range h.tokens() {
+		if t != "" {
+			s = strings.ReplaceAll(s, t, "***")
 		}
+	}
+	if s != string(b) {
+		_, err := io.WriteString(h.w, s)
+		return len(b), err
 	}
 	return h.w.Write(b)
 }

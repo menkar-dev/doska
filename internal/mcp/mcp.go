@@ -55,6 +55,10 @@ type releaseAgentIn struct {
 
 // ownName — личный токен уже называет пишущего: брать и возвращать имя ему незачем.
 func ownName(req *mcp.CallToolRequest) error {
+	// a launch token works under the agent of its run only
+	if req != nil && req.Extra != nil && req.Extra.Header.Get(LaunchHeader) != "" {
+		return i18n.Forbidden("err.agents.launch_token")
+	}
 	if req != nil && req.Extra != nil && req.Extra.Header.Get(PersonalHeader) != "" && req.Extra.Header.Get(SessionHeader) == "" {
 		return i18n.Forbidden("err.agents.personal_token")
 	}

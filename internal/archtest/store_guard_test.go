@@ -23,6 +23,7 @@ var storeInfra = map[string]string{
 	"standard_workflow.go":      "посев стандартного процесса",
 	"assignee_role_migration.go": "migration: the @assignee row and member check",
 	"agent_session_migration.go": "migration: agent session tokens",
+	"launch_token_migration.go":  "migration: launch tokens",
 	"backup.go":                 "бэкап",
 	"pgdriver.go":               "драйвер pg",
 	"pgstore.go":                "открытие pg, миграции и диалект",

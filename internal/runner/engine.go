@@ -55,6 +55,10 @@ type engine struct {
 	again    chan struct{}
 	wg       sync.WaitGroup
 	outdated atomic.Bool
+	// nil — the port was not free
+	bridge     *bridge
+	listenAddr string // tests only
+	listenWait time.Duration
 
 	mu        sync.Mutex
 	jobs      map[int64]*job
@@ -81,7 +85,7 @@ type checked struct {
 }
 
 func newEngine(h Home, c Credential, l *log.Logger) *engine {
-	e := &engine{home: h, log: l, poll: pollEvery, grace: stopGrace, beatMin: 5 * time.Second, minute: time.Minute, kick: make(chan struct{}, 1), again: make(chan struct{}, 1),
+	e := &engine{home: h, log: l, poll: pollEvery, grace: stopGrace, beatMin: 5 * time.Second, minute: time.Minute, listenWait: 10 * time.Second, kick: make(chan struct{}, 1), again: make(chan struct{}, 1),
 		jobs: map[int64]*job{}, deferred: map[int64]string{}, checks: map[int64]checked{}, strange: map[int64]bool{}, notBefore: map[int64]time.Time{}}
 	e.beat.Store(int64(30 * time.Second))
 	e.board.Store(newBoard(c))
@@ -103,6 +107,10 @@ func (e *engine) Run(ctx context.Context) error {
 	defer quit()
 	os.Remove(e.home.stopFile())
 	e.showStatus(func(*Status) {})
+	e.openBridge(ctx)
+	if e.bridge != nil {
+		defer e.bridge.close()
+	}
 	if err := e.recover(ctx); err != nil {
 		return err
 	}
@@ -234,7 +242,9 @@ func (e *engine) watch(ctx context.Context, quit func()) {
 }
 
 func (e *engine) reconnect() {
-	e.board.Load().hc.CloseIdleConnections()
+	b := e.board.Load()
+	b.hc.CloseIdleConnections()
+	b.bridge.CloseIdleConnections()
 	poke(e.again)
 	e.mu.Lock()
 	cut := e.cut
@@ -507,10 +517,10 @@ func (e *engine) postpone(ctx context.Context, r run, reason string) {
 }
 
 func (e *engine) environ() []string {
-	token := e.board.Load().token
+	b := e.board.Load()
 	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		k, v, _ := strings.Cut(kv, "=")
-		return strings.EqualFold(k, HomeEnv) || token != "" && strings.Contains(v, token)
+		return strings.EqualFold(k, HomeEnv) || b.token != "" && strings.Contains(v, b.token) || b.agent != "" && strings.Contains(v, b.agent)
 	})
 }
 

@@ -26,6 +26,8 @@ type app struct {
 	// внешнее имя без HTTPS_ONLY
 	plainExternal bool
 	pingEvery     time.Duration
+	// empty — no launch tokens: the board has no issuing secret
+	issueGen string
 }
 
 func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Config) (http.Handler, error) {
@@ -33,7 +35,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter, pingEvery: cfg.runnerPing,
+	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter, pingEvery: cfg.runnerPing, issueGen: service.SecretGen(cfg.IssueSecret),
 		plainExternal: !cfg.HTTPSOnly && ExternalHosts(cfg.AllowedHosts)}
 	if cfg.Token != "" {
 		a.sharedMode = cfg.sharedMode()

@@ -225,11 +225,12 @@ the board's port on `127.0.0.1`.
 The board can ask a program on your computer (the *runner*) to start an agent when you assign an issue to it or press
 **Launch**. Off by default, per project:
 
-1. The `owner` account needs a password (Access, above). Nobody launches without it.
+1. The `owner` account needs a password (Access, above). Nobody launches without it. The board also needs
+   `TASKBOARD_ISSUE_SECRET`, which it uses to issue a token for each launch, and the agent a role in the project.
 2. Settings → the project → **Agent launch**: turn it on, choose how many launches may run at a time.
 3. **Connect a runner** there and copy its token (shown once). The token only takes launches of that project and reports
    on them; revoke it on the same page.
-4. On the computer with your agents install the runner, `doska-runner`, run `doska-runner login` and paste the token and a token of an agent, then
+4. On the computer with your agents install the runner, `doska-runner`, run `doska-runner login` and paste the token (and, for your own sessions, a token of an agent), then
    `doska-runner add KEY FOLDER` and `doska-runner run`. Step by step: [runner.md](runner.md).
 
 Only the owner launches, and the administrators the owner allows there (**Who can launch**), and only from the browser: a change made through MCP, the API or by an agent

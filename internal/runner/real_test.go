@@ -11,6 +11,8 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -50,7 +52,7 @@ func newRealBoard(t *testing.T) *realBoard {
 	loop, stop := context.WithCancel(ctx)
 	t.Cleanup(stop)
 	go svc.Runs().Loop(loop, 200*time.Millisecond)
-	h, err := web.NewHandler(st, svc, nil, web.Config{AllowedHosts: []string{"*"}, Token: "shared-token-of-the-test"})
+	h, err := web.NewHandler(st, svc, nil, web.Config{AllowedHosts: []string{"*"}, Token: "shared-token-of-the-test", IssueSecret: "issuing-secret-of-the-test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +77,10 @@ func newRealBoard(t *testing.T) *realBoard {
 	}
 	res.Body.Close()
 	for _, name := range []string{"bot-dev-1", "bot-dev-2"} {
-		b.person("POST", "/api/v1/users", map[string]any{"kind": "agent", "name": name, "agent_role": "dev"}, nil)
+		var u struct{ ID int64 }
+		b.person("POST", "/api/v1/users", map[string]any{"kind": "agent", "name": name, "agent_role": "dev"}, &u)
+		b.person("PUT", "/api/v1/projects/demo/access/members",
+			map[string]any{"subject_kind": "user", "subject": fmt.Sprint(u.ID), "role": "developer"}, nil)
 	}
 	b.person("PUT", "/api/v1/projects/demo/launch", map[string]any{"enabled": true, "limit": 5}, nil)
 	var r struct{ Token string }
@@ -143,7 +148,8 @@ func (b *realBoard) act(id int64, what string) {
 
 func (b *bench) startReal(r *realBoard, home Home) func() {
 	ctx, cancel := context.WithCancel(context.Background())
-	e := newEngine(home, Credential{Board: r.srv.URL, Token: r.token}, log.New(b.log, "", 0))
+	e := newEngine(home, Credential{Board: r.srv.URL, Token: r.token, Agent: b.agent}, log.New(b.log, "", 0))
+	e.listenAddr = "127.0.0.1:0"
 	e.poll, e.grace = 500*time.Millisecond, 2*time.Second
 	done := make(chan struct{})
 	go func() {
@@ -170,9 +176,7 @@ func TestRealBoardFromLaunchToOutcome(t *testing.T) {
 
 func TestRealBoardTitleOfTheCommit(t *testing.T) {
 	r, b := newRealBoard(t), newBench(t)
-	if err := b.h.saveAgentToken(r.srv.URL, "shared-token-of-the-test"); err != nil {
-		t.Fatal(err)
-	}
+	b.agent = "shared-token-of-the-test"
 	b.settings(func(s *Settings) { s.Roles["dev"] = fake("dirty") })
 	b.startReal(r, b.h)
 	one := r.issue()
@@ -261,4 +265,140 @@ func TestRealBoardRevoked(t *testing.T) {
 			t.Fatal("агент отозванной программы работает")
 		}
 	}
+}
+
+const agentSecret = "shared-token-of-the-test"
+
+// what a session of Claude Code does with a config file of the bridge
+func mcpFromFile(name, tool string, args map[string]any) (string, error) {
+	var f mcpFile
+	raw, err := os.ReadFile(name)
+	if err != nil {
+		return "", err
+	}
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return "", err
+	}
+	s := f.Servers["doska"]
+	return mcpAt(s.URL, s.Headers["Authorization"], tool, args)
+}
+
+func mcpAt(address, authorization, tool string, args map[string]any) (string, error) {
+	method, params := "tools/call", map[string]any{"name": tool, "arguments": args}
+	if tool == "" {
+		method, params = "tools/list", map[string]any{}
+	}
+	body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+	r, err := http.NewRequest(http.MethodPost, address, bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	r.Header.Set("Authorization", authorization)
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	out, err := io.ReadAll(res.Body)
+	return fmt.Sprintf("%d %s", res.StatusCode, out), err
+}
+
+func TestRealBoardAgentsGoThroughTheBridge(t *testing.T) {
+	r, b := newRealBoard(t), newBench(t)
+	b.agent = agentSecret
+	b.settings(func(s *Settings) {
+		s.MaxAgents = 3
+		s.Roles["dev"] = fake("board", "{issue}", b.h.mcp())
+	})
+	b.startReal(r, b.h)
+	one, two := r.issue(), r.issue()
+	r.launch(one, "bot-dev-1")
+	r.launch(two, "bot-dev-2")
+	// both are at work at once, each waits for the file
+	for _, key := range []string{"DEM-1", "DEM-2"} {
+		b.waitFile("board-" + key)
+	}
+	key, err := b.h.bridgeKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, err := b.h.readStatus()
+	if err != nil || status.Bridge == "" {
+		t.Fatal(status, err)
+	}
+	if out, err := mcpAt(status.Bridge, "Bearer "+key, "add_comment", map[string]any{"id": one, "text": "from my own session", "author": "bot-dev-2"}); err != nil || strings.Contains(out, `"isError":true`) {
+		t.Fatal(out, err)
+	}
+	os.WriteFile(filepath.Join(b.out, "go"), nil, 0o600)
+	first, second := r.wait(one, outDone), r.wait(two, outDone)
+	var d struct {
+		Log []struct{ Author, Text string }
+	}
+	r.person("GET", fmt.Sprintf("/api/v1/issues/%d?comments=10", one), nil, &d)
+	all, _ := json.Marshal(d)
+	for _, want := range []string{`{"Author":"bot-dev-1","Text":"agent of DEM-1"}`, `{"Author":"bot-dev-2","Text":"from my own session"}`} {
+		if !strings.Contains(string(all), want) {
+			t.Errorf("no %s in %s", want, all)
+		}
+	}
+	for _, x := range []service.RunDTO{first, second} {
+		if x.State != outDone {
+			t.Error(x)
+		}
+	}
+	var seen fakeReport
+	raw, _ := os.ReadFile(filepath.Join(b.out, "board-DEM-1"))
+	if err := json.Unmarshal(raw, &seen); err != nil {
+		t.Fatal(err)
+	}
+	handed := strings.Join(append(seen.Args, seen.Env...), "\n")
+	for name, secret := range map[string]string{"runner token": r.token, "token of the agents": agentSecret, "local secret of sessions": key, "launch token": "dsa_"} {
+		if strings.Contains(handed, secret) || strings.Contains(b.log.String(), secret) {
+			t.Errorf("%s got out", name)
+		}
+	}
+	if !strings.Contains(handed, "127.0.0.1,localhost") {
+		t.Error("NO_PROXY is not set")
+	}
+	if left, _ := os.ReadDir(b.h.path("launch")); len(left) != 0 {
+		t.Errorf("configs of ended launches are left: %v", left)
+	}
+}
+
+func TestRealBoardReadToolsAreThoseMarkedReadOnly(t *testing.T) {
+	r := newRealBoard(t)
+	out, err := mcpAt(r.srv.URL+"/mcp", "Bearer "+agentSecret, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d struct {
+		Result struct {
+			Tools []struct {
+				Name        string
+				Annotations struct{ ReadOnlyHint bool }
+			}
+		}
+	}
+	_, body, _ := strings.Cut(out, " ")
+	if err := json.Unmarshal([]byte(body), &d); err != nil || len(d.Result.Tools) < 20 {
+		t.Fatal(out, err)
+	}
+	for _, x := range d.Result.Tools {
+		if readTool(x.Name) && !x.Annotations.ReadOnlyHint {
+			t.Errorf("%s writes, but the bridge would repeat it", x.Name)
+		}
+	}
+}
+
+func (b *bench) waitFile(name string) {
+	b.t.Helper()
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(b.out, name)); err == nil {
+			return
+		}
+	}
+	why, _ := os.ReadFile(filepath.Join(b.out, "board-failed"))
+	b.t.Fatalf("no %s; %s; log: %s", name, why, b.log.String())
 }

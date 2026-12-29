@@ -100,9 +100,12 @@ func (e *engine) work(ctx context.Context, j *job) (outcome, reason string) {
 	defer cancel()
 	ready := make(chan error, 1)
 	var cmd *exec.Cmd
+	// every path below receives from ready before it returns
+	undo := func() {}
+	defer func() { undo() }()
 	go func() {
 		var err error
-		cmd, err = e.prepare(pctx, set, rec)
+		cmd, undo, err = e.prepare(pctx, set, rec)
 		ready <- err
 	}()
 	select {
@@ -199,18 +202,19 @@ type say struct {
 func (s *say) Error() string { return s.err.Error() }
 func (s *say) Unwrap() error { return s.err }
 
-func (e *engine) prepare(ctx context.Context, set *Settings, rec *record) (*exec.Cmd, error) {
+func (e *engine) prepare(ctx context.Context, set *Settings, rec *record) (cmd *exec.Cmd, undo func(), err error) {
+	undo = func() {}
 	p, ok := set.Projects[rec.Project]
 	if !ok {
-		return nil, &say{"the project is not set up on this computer", errors.New("no project " + rec.Project)}
+		return nil, undo, &say{"the project is not set up on this computer", errors.New("no project " + rec.Project)}
 	}
 	role, ok := set.role(p, rec.Role)
 	if !ok {
-		return nil, &say{"there is no command for this role on this computer", errors.New("no role " + rec.Role)}
+		return nil, undo, &say{"there is no command for this role on this computer", errors.New("no role " + rec.Role)}
 	}
 	name, err := program(role.Command[0])
 	if err != nil {
-		return nil, &say{"the agent program is not found on this computer", err}
+		return nil, undo, &say{"the agent program is not found on this computer", err}
 	}
 	root := set.Worktrees
 	if root == "" {
@@ -220,26 +224,37 @@ func (e *engine) prepare(ctx context.Context, set *Settings, rec *record) (*exec
 	if err == nil {
 		rec.Worktree = w
 		if err := e.home.save(rec); err != nil {
-			return nil, err
+			return nil, undo, err
 		}
 		rec.Worktree, err = addWorktree(ctx, w)
 	}
 	if err != nil {
-		return nil, &say{"the git worktree was not created: see the log on the computer", err}
+		return nil, undo, &say{"the git worktree was not created: see the log on the computer", err}
 	}
-	if token, url, err := e.home.agentToken(); err == nil && token != "" && url == e.board.Load().base+"/mcp" {
-		if rec.Title, err = e.board.Load().title(ctx, token, rec.Issue); err != nil {
+	mcp := ""
+	if usesBoard(e.home, role.Command) {
+		if mcp, undo, err = e.connect(ctx, rec); err != nil {
+			return nil, func() {}, err
+		}
+	} else if b := e.board.Load(); b.agent != "" {
+		if rec.Title, err = b.title(ctx, b.agent, rec.Issue); err != nil {
 			e.log.Printf("%s: the title for the commit: %v", rec.Issue, err)
 		}
 	}
 	if err := e.home.save(rec); err != nil {
-		return nil, err
+		return nil, undo, err
 	}
 	out, err := os.OpenFile(e.home.agentLog(rec), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return nil, err
+		return nil, undo, err
 	}
-	c := exec.Command(name, fill(role.Command[1:], rec.Issue)...)
+	argv := fill(role.Command[1:], rec.Issue)
+	if mcp != "" {
+		for i := range argv {
+			argv[i] = strings.ReplaceAll(strings.ReplaceAll(argv[i], e.home.mcp(), mcp), filepath.FromSlash(e.home.mcp()), mcp)
+		}
+	}
+	c := exec.Command(name, argv...)
 	c.Dir = w.Dir
 	c.Stdout, c.Stderr = out, out
 	// NoDefaultCurrentDirectoryInExePath: Windows would search the worktree for programs first.
@@ -255,15 +270,18 @@ func (e *engine) prepare(ctx context.Context, set *Settings, rec *record) (*exec
 	if !p.AgentGit {
 		c.Env = append(c.Env, "GIT_DIR="+rec.Worktree.GitDir, "GIT_WORK_TREE="+w.Dir)
 	}
+	if mcp != "" {
+		c.Env = noProxyLocal(c.Env)
+	}
 	if !p.GitHooks {
 		off, err := repoHooksOff(ctx, p.Repo)
 		if err != nil {
 			out.Close()
-			return nil, err
+			return nil, undo, err
 		}
 		c.Env = gitConfig(c.Env, append(off, "core.hooksPath", noHooks)...)
 	}
-	return c, nil
+	return c, undo, nil
 }
 
 var passed = []string{"PATH", "PATHEXT", "HOME", "USER", "LOGNAME", "SHELL", "USERNAME", "USERDOMAIN", "USERPROFILE", "HOMEDRIVE",

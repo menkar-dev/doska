@@ -318,6 +318,13 @@ func writeScope(svc *service.Service) mcp.Middleware {
 				}
 				return nil, errors.New("personal token without a user")
 			}
+			if v := call.Extra.Header.Values(LaunchHeader); len(v) > 0 {
+				project, err := url.QueryUnescape(v[0])
+				if err != nil {
+					return nil, errors.New("launch token without a project")
+				}
+				p = p.OnlyProject(project)
+			}
 			return next(service.WithWriter(ctx, p), method, req)
 		}
 	}
@@ -332,6 +339,8 @@ const PersonalHeader = "X-Doska-Personal"
 const (
 	SessionHeader = "X-Doska-Session"
 	NamesHeader   = "X-Doska-Session-Names"
+	// the one project of a launch token, url-encoded
+	LaunchHeader = "X-Doska-Launch"
 )
 
 // the user id of the name a call of a session token signs with

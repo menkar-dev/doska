@@ -179,3 +179,11 @@ type LaunchSettingsDTO struct {
 	CanAllow   bool          `json:"can_allow"`
 	RestoredAt string        `json:"restored_at,omitempty"`
 }
+
+// The secret is shown only to the runner that holds the run; the title names the commit of the agent's work.
+type LaunchTokenDTO struct {
+	Token   string `json:"token"`
+	Name    string `json:"name"`
+	Title   string `json:"title"`
+	Expires string `json:"expires_at"`
+}

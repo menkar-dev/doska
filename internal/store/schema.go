@@ -702,6 +702,8 @@ var migrations = []migration{
 	// №46
 	{sql: agentSessionsSQL, fn: addLeaseSession},
 	{sql: `SELECT 1;`, fn: migrateAssigneeRoleSQLite},
+	// №48
+	{sql: `SELECT 1;`, fn: addSessionRun},
 }
 
 func addNextSprint(ctx context.Context, tx *sql.Tx) error {

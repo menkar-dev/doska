@@ -21,12 +21,14 @@ const issueHole = "{issue}"
 const anyRole = "*"
 
 type Settings struct {
-	MaxAgents int                `json:"max_agents"`
-	Timeout   int                `json:"timeout_minutes"`
-	Worktrees string             `json:"worktrees,omitempty"`
-	Check     []string           `json:"check,omitempty"`
-	Projects  map[string]Project `json:"projects"`
-	Roles     map[string]Role    `json:"roles"`
+	MaxAgents int `json:"max_agents"`
+	Timeout   int `json:"timeout_minutes"`
+	// the port of the MCP bridge on 127.0.0.1; 0 — the usual one. Read at start
+	BridgePort int                `json:"bridge_port,omitempty"`
+	Worktrees  string             `json:"worktrees,omitempty"`
+	Check      []string           `json:"check,omitempty"`
+	Projects   map[string]Project `json:"projects"`
+	Roles      map[string]Role    `json:"roles"`
 }
 
 type Project struct {
@@ -85,6 +87,9 @@ func (s *Settings) valid() error {
 	}
 	if s.Timeout < 1 || s.Timeout > 7*24*60 {
 		return errors.New("timeout_minutes: 1 to 10080")
+	}
+	if s.BridgePort != 0 && (s.BridgePort < 1024 || s.BridgePort > 65535) {
+		return errors.New("bridge_port: 1024 to 65535")
 	}
 	if s.Worktrees != "" && !filepath.IsAbs(s.Worktrees) {
 		return errors.New("worktrees: a full path is needed")
