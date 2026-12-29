@@ -104,7 +104,8 @@ what (context, scope, what is out); every checkable result is its own `cf_dod` i
 link in the card.
 
 - Use: short lists, `code` for names and paths, links, a bold word now and then.
-- Do not use: headings, `- [ ]` checklists, bold in every line. A table only to compare by several attributes.
+- Do not use: headings, `- [ ]` checklists, bold in every line.
+- Tables are Markdown pipe tables, in descriptions and comments alike; never ASCII or box-drawing characters.
 - Older issues are not rewritten for style.
 
 ## 4. Authorship and limits
