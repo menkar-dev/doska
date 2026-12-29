@@ -135,7 +135,7 @@
       try {
         if (b.hasAttribute("data-git-token")) {
           const r = await api("POST", url, {});
-          const box = gitSec.querySelector("[data-git-secret]");
+          const box = gitSec.querySelector("[data-git-reveal]");
           box.querySelector("code").textContent = r.token;
           box.hidden = false;
           b.hidden = true;

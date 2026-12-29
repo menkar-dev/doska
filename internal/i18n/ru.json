@@ -2932,6 +2932,7 @@
   "js.settings.quick_deleted": "Быстрый фильтр удалён",
   "js.settings.quick_new": "Новый быстрый фильтр",
   "js.settings.quick_edit": "Изменить быстрый фильтр",
+  "git.title": "Git",
   "git.code": "Код",
   "git.none": "Репозиториев нет.",
   "git.connect": "Подключить",

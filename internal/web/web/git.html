@@ -13,14 +13,14 @@
 </section>{{end}}{{end}}
 
 {{define "git-settings"}}<section class="ps-sec" id="git" data-git="{{.Project}}" aria-labelledby="h-git">
-  <header><h2 id="h-git">Git</h2><p>{{tr "set.git_hint"}}</p></header>
+  <header><h2 id="h-git">{{tr "git.title"}}</h2><p>{{tr "set.git_hint"}}</p></header>
   <div class="body">
   {{if not .ReadOnly}}<div class="ps-opt ps-block">
     <b>{{tr "git.add"}}</b>
     <ol class="git-steps">
       <li><span>{{tr "git.step_script"}}</span><a class="yt-btn" href="/api/v1/projects/{{.Project}}/git/script" download="doska-git.sh">{{tr "git.download"}}</a></li>
       <li><span>{{tr "git.step_token"}}</span><div><button type="button" data-git-token>{{tr "git.get_token"}}</button>
-        <div data-git-secret hidden><div class="git-cmd"><pre class="ps-cmd"><code></code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div><p class="muted small">{{tr "git.token_once"}}</p></div></div></li>
+        <div data-git-reveal hidden><div class="git-cmd"><pre class="ps-cmd"><code></code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div><p class="muted small">{{tr "git.token_once"}}</p></div></div></li>
       <li><span>{{tr "git.step_run"}}</span><div class="git-cmd"><pre class="ps-cmd"><code>sh ~/Downloads/doska-git.sh</code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div></li>
     </ol>
     <details class="git-off"><summary>{{tr "git.disconnect"}}</summary><div class="git-cmd"><pre class="ps-cmd"><code>sh ~/Downloads/doska-git.sh --remove</code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div></details>

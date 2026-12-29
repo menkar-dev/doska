@@ -88,7 +88,7 @@ var (
 	gitSHARe = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 )
 
-var ErrGitRevoked = errors.New("git repository token is not valid")
+var ErrGitRevoked = errors.New("err.git.token")
 
 func NewGitToken() (secret, prefix, hash string, err error) {
 	p, err := randHex(tokenPrefix)

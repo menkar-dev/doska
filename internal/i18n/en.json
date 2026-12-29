@@ -2891,6 +2891,7 @@
   "js.settings.quick_deleted": "Quick filter deleted",
   "js.settings.quick_new": "New quick filter",
   "js.settings.quick_edit": "Edit the quick filter",
+  "git.title": "Git",
   "git.code": "Code",
   "git.none": "No repositories.",
   "git.connect": "Connect",

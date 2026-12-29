@@ -47,8 +47,8 @@ func TestBrowserGitDOSKA280(t *testing.T) {
 
 		u.open("/settings/projects/garden")
 		u.clickJS("[data-git-token]")
-		u.wait("token shown", `document.querySelector("[data-git-secret] code").textContent.startsWith("dsg_")`)
-		token := u.jsStr(`document.querySelector("[data-git-secret] code").textContent`)
+		u.wait("token shown", `document.querySelector("[data-git-reveal] code").textContent.startsWith("dsg_")`)
+		token := u.jsStr(`document.querySelector("[data-git-reveal] code").textContent`)
 		report := func(token, body string) {
 			if code, out := gitPost(u.t, u.base, token, body); code != 204 {
 				u.Fatalf("report: %d %s", code, out)
