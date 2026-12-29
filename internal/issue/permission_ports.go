@@ -20,6 +20,7 @@ type PermissionRepo interface {
 	ProjectScheme(ctx context.Context, project string) (id int64, found bool, err error)
 	ProjectSchemes(ctx context.Context) (map[string]int64, error)
 	ProjectMembers(ctx context.Context, project string) ([]*ProjectMember, error)
+	Accounts(ctx context.Context) ([]*User, error)
 	MissingUsers(ctx context.Context, ids []int64) ([]int64, error)
 	// Неизвестных номеров в ответе нет.
 	UserAuthors(ctx context.Context, ids []int64) (map[int64]string, error)

@@ -357,7 +357,7 @@ func TestImportReplacesRoleSeed(t *testing.T) {
 		t.Fatalf("перенос в свежую базу: %v", err)
 	}
 	for q, want := range map[string]string{
-		`SELECT string_agg(key, ',' ORDER BY key) FROM roles`:                                         "@assignee,administrator,developer,tester,viewer",
+		`SELECT string_agg(key, ',' ORDER BY key) FROM roles`:                                         "@assignee,administrator,contributor,developer,tester,viewer",
 		`SELECT string_agg(name, ',') FROM permission_schemes`:                                        "Default",
 		`SELECT string_agg(permission, ',') FROM scheme_grants WHERE role = 'tester'`:                 "comment",
 		`SELECT count(*)::text FROM scheme_grants WHERE role = 'developer' AND permission = 'create'`: "0",

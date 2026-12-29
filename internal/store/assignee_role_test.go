@@ -50,7 +50,7 @@ func checkAssigneeRole(t *testing.T, s *Store, before []string) {
 	if got := effectiveRights(t, s.DB); !slices.Equal(got, before) || len(got) == 0 {
 		t.Errorf("rights: %v, were %v", got, before)
 	}
-	if got := memberRefsStrings(t, s.DB, grantRows+` WHERE g.role = '@assignee'`); len(got) != 0 {
+	if got := memberRefsStrings(t, s.DB, grantRows+` WHERE g.role = '@assignee' AND s.name <> 'Limited contributor'`); len(got) != 0 {
 		t.Errorf("@assignee grants after the upgrade: %v", got)
 	}
 	if got := memberRefsStrings(t, s.DB, `SELECT key FROM roles WHERE key = '@assignee'`); len(got) != 1 {

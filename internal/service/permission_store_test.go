@@ -55,9 +55,9 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	must(err)
 	sc, err := ps.CreateScheme(ctx, SchemeInputDTO{Name: "Strict", Grants: map[string][]string{issue.PermBrowse: {"tester"}}})
 	must(err)
-	must(ps.SetProjectScheme(ctx, "alfa", ProjectSchemeInputDTO{Scheme: sc.ID}))
-	must(ps.SetProjectMember(ctx, "alfa", ProjectMemberInputDTO{SubjectKind: issue.SubjectGroup, Subject: "qa", Role: "tester"}))
-	must(ps.SetProjectMember(ctx, "bravo", ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(hal, 10), Role: issue.RoleKeyAdministrator}))
+	must(saved(ps.SetProjectScheme(ctx, "alfa", ProjectSchemeInputDTO{Scheme: sc.ID})))
+	must(saved(ps.SetProjectMember(ctx, "alfa", ProjectMemberInputDTO{SubjectKind: issue.SubjectGroup, Subject: "qa", Role: "tester"})))
+	must(saved(ps.SetProjectMember(ctx, "bravo", ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(hal, 10), Role: issue.RoleKeyAdministrator})))
 
 	if !ps.Can(ctx, gil, issue.PermBrowse, "alfa") || ps.Can(ctx, gil, issue.PermEdit, "alfa") || ps.Can(ctx, gil, issue.PermBrowse, "bravo") {
 		t.Error("права через группу по своей схеме")
@@ -93,9 +93,9 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	wantErr("снять схему по умолчанию", err, i18n.ErrConflict)
 	wantErr("удалить схему по умолчанию", ps.DeleteScheme(ctx, def), i18n.ErrConflict)
 
-	must(ps.SetProjectMember(ctx, "alfa", ProjectMemberInputDTO{SubjectKind: issue.SubjectGroup, Subject: "qa"}))
+	must(saved(ps.SetProjectMember(ctx, "alfa", ProjectMemberInputDTO{SubjectKind: issue.SubjectGroup, Subject: "qa"})))
 	must(ps.DeleteGroup(ctx, "qa"))
-	must(ps.SetProjectScheme(ctx, "alfa", ProjectSchemeInputDTO{}))
+	must(saved(ps.SetProjectScheme(ctx, "alfa", ProjectSchemeInputDTO{})))
 	must(ps.DeleteScheme(ctx, sc.ID))
 	must(ps.DeleteRole(ctx, "tester"))
 
@@ -117,17 +117,17 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	member := WithPrincipal(ctx, &Principal{UserID: hal, Name: "hal", Roles: map[string]string{}})
 	_, err = ps.CreateRole(member, RoleInputDTO{Key: "spy", Name: "Spy"})
 	wantErr("роль от участника", err, i18n.ErrForbidden)
-	must(ps.SetProjectMember(member, "bravo", ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10), Role: issue.RoleKeyViewer}))
-	wantErr("участники чужого проекта", ps.SetProjectMember(member, "alfa",
-		ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10), Role: issue.RoleKeyViewer}), i18n.ErrForbidden)
-	wantErr("схема проекта от участника", ps.SetProjectScheme(member, "bravo", ProjectSchemeInputDTO{}), i18n.ErrForbidden)
+	must(saved(ps.SetProjectMember(member, "bravo", ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10), Role: issue.RoleKeyViewer})))
+	wantErr("участники чужого проекта", saved(ps.SetProjectMember(member, "alfa",
+		ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10), Role: issue.RoleKeyViewer})), i18n.ErrForbidden)
+	wantErr("схема проекта от участника", saved(ps.SetProjectScheme(member, "bravo", ProjectSchemeInputDTO{})), i18n.ErrForbidden)
 
 	// правка в том же запросе прав не меняет, новый запрос её видит
 	req := WithRightsCache(ctx)
 	if !ps.Can(req, gil, issue.PermBrowse, "bravo") {
 		t.Fatal("gil читатель bravo")
 	}
-	must(ps.SetProjectMember(ctx, "bravo", ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10)}))
+	must(saved(ps.SetProjectMember(ctx, "bravo", ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10)})))
 	if !ps.Can(req, gil, issue.PermBrowse, "bravo") {
 		t.Error("в пределах запроса права пересчитались")
 	}
@@ -142,3 +142,5 @@ func TestPermissionServiceOnStore(t *testing.T) {
 		t.Error("отключённый сохранил права")
 	}
 }
+
+func saved(_ *RightsPreviewDTO, err error) error { return err }

@@ -38,10 +38,12 @@ type ProjectInputDTO struct {
 	Color      *string `json:"color"`
 	WorkflowID int64   `json:"workflow_id"`
 	Author     string  `json:"author"`
+	// creation only: who gets the administrator role of the project
+	Owner string `json:"owner"`
 }
 
 func (in ProjectInputDTO) model() issue.ProjectInput {
-	return issue.ProjectInput{Key: in.Key, Prefix: in.Prefix, Name: in.Name, Color: in.Color, WorkflowID: in.WorkflowID, Author: in.Author}
+	return issue.ProjectInput{Key: in.Key, Prefix: in.Prefix, Name: in.Name, Color: in.Color, WorkflowID: in.WorkflowID, Author: in.Author, Owner: in.Owner}
 }
 
 type BoardCfgDTO struct {
