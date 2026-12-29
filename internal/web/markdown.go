@@ -24,6 +24,7 @@ var (
 	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
 	// границы проверяет код: в RE2 нет lookaround
 	rePlainKey = regexp.MustCompile(`[A-Z][A-Z0-9]{1,9}-[0-9]+`)
+	reTableSep = regexp.MustCompile(`^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$`)
 	reOL       = regexp.MustCompile(`^\d+[.)]\s+`)
 	reTok      = regexp.MustCompile("\uE000[0-9]+\uE000")
 )
@@ -136,6 +137,86 @@ func isWordRune(r rune) bool {
 	return r == '' || unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
+// Таблица начинается только с шапки и строки-разделителя с тем же числом ячеек.
+func isTableHead(head, next string) bool {
+	next = strings.TrimSpace(next)
+	return strings.Contains(head, "|") && strings.Contains(next, "|") && reTableSep.MatchString(next) &&
+		len(tableCells(head)) == len(tableCells(next))
+}
+
+// «|» внутри `кода` и после обратной косой черты ячейку не делит.
+func tableCells(row string) []string {
+	row = strings.TrimPrefix(strings.TrimSpace(row), "|")
+	var cells []string
+	var cell strings.Builder
+	for i := 0; i < len(row); i++ {
+		switch {
+		case row[i] == '\\' && i+1 < len(row) && row[i+1] == '|':
+			i++
+			cell.WriteByte('|')
+		case row[i] == '`':
+			end := strings.IndexByte(row[i+1:], '`')
+			if end < 0 {
+				cell.WriteByte('`')
+				continue
+			}
+			cell.WriteString(strings.ReplaceAll(row[i:i+end+2], `\|`, "|"))
+			i += end + 1
+		case row[i] == '|':
+			cells = append(cells, strings.TrimSpace(cell.String()))
+			cell.Reset()
+		default:
+			cell.WriteByte(row[i])
+		}
+	}
+	if last := strings.TrimSpace(cell.String()); last != "" || len(cells) == 0 {
+		cells = append(cells, last)
+	}
+	return cells
+}
+
+// writeTable возвращает номер последней строки таблицы.
+func writeTable(b *strings.Builder, lines []string, i int, refs *mdRefs) int {
+	head, sep := tableCells(lines[i]), tableCells(lines[i+1])
+	class := make([]string, len(head))
+	for n, s := range sep {
+		if strings.HasSuffix(s, ":") {
+			class[n] = ` class="right"`
+			if strings.HasPrefix(s, ":") {
+				class[n] = ` class="center"`
+			}
+		}
+	}
+	row := func(tag string, cells []string) {
+		b.WriteString("<tr>")
+		for n := range head {
+			text := ""
+			if n < len(cells) {
+				text = inlineRefs(cells[n], refs)
+			}
+			b.WriteString("<" + tag + class[n] + ">" + text + "</" + tag + ">")
+		}
+		b.WriteString("</tr>")
+	}
+	b.WriteString("<table><thead>")
+	row("th", head)
+	b.WriteString("</thead><tbody>")
+	i += 2
+	for ; i < len(lines); i++ {
+		t := strings.TrimSpace(lines[i])
+		if !strings.Contains(t, "|") || strings.HasPrefix(t, "```") {
+			break
+		}
+		cells := tableCells(t)
+		if len(cells) > len(head) { // лишнее не теряем: дописываем в последнюю ячейку
+			cells = append(cells[:len(head)-1:len(head)-1], strings.Join(cells[len(head)-1:], " | "))
+		}
+		row("td", cells)
+	}
+	b.WriteString("</tbody></table>")
+	return i - 1
+}
+
 func renderMarkdown(src string) template.HTML { return renderMarkdownRefs(src, nil) }
 
 func renderMarkdownRefs(src string, refs *mdRefs) template.HTML {
@@ -170,6 +251,10 @@ func renderMarkdownRefs(src string, refs *mdRefs) template.HTML {
 		case t == "":
 			flush()
 			closeList()
+		case i+1 < len(lines) && isTableHead(t, lines[i+1]):
+			flush()
+			closeList()
+			i = writeTable(&b, lines, i, refs)
 		case strings.HasPrefix(t, "#") && strings.TrimLeft(t, "#") != t && strings.HasPrefix(strings.TrimLeft(t, "#"), " "):
 			flush()
 			closeList()

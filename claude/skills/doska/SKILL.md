@@ -82,8 +82,31 @@ wrappers. `limit` 1–500 (default 50; 0 or >500 is 400), `sort` from the resour
 `rank`, `-updated`, `-created`, `due`, `-score`; with `jql=` the query's own ORDER BY unless `sort` is given), `cursor` from `next_cursor` with the same
 filters. `before`/`after`/`offset`/`page` are 400, an unknown `type`/`category`/`kind` is 400. Take everything: loop while `has_more`.
 
-Creating an issue: estimate it right away (`estimate`, `value`, `priority`), give it labels and a parent,
-and write acceptance criteria into the description when someone else will implement it.
+Creating an issue: estimate it right away (`estimate`, `value`, `priority`), give it labels and a parent.
+
+**Acceptance criteria go into the Definition of Done, never into the description.** The description says why and
+what (context, scope, what is out); every checkable result is its own `cf_dod` item.
+
+- `create_task` takes no checklist, so it is two calls: `create_task`, then
+  `update_task checklist={"cf_dod": {"add": [{"text": "…", "required": true}, …]}}`.
+- Over REST the same operations go in `fields`: `PATCH /api/v1/issues/<KEY>` with `{"fields": {"cf_dod": {"add": […]}}}`.
+- One item = one result that can be checked, one sentence, at most 200 characters (longer: split it). `required: true` unless it is optional.
+- Do not repeat the items in the description: no «Acceptance criteria», «AC», «Done when» or `- [ ]` lists there.
+- Preconditions of starting (a decision, access, a mock-up) are `cf_dor` items, if that list is on.
+- A list that is off in the project is refused. Check `get_workflow(project)` → `checklists`; only then write the
+  criteria into the description. Switching a list on is an administrator's decision.
+- An item is ticked (`check`) by whoever verified it, not by whoever wrote the code. Never use `ack_warnings` to get
+  past an unchecked required item: verify it, or ask.
+- An older issue with criteria in the description: when it is taken into work, move them to `cf_dod` and remove them
+  from the description, wording unchanged.
+
+**Keep the description short and lightly marked up**, up to about 1500 characters; longer goes into a document, with a
+link in the card.
+
+- Use: short lists, `code` for names and paths, links, a bold word now and then.
+- Do not use: headings, `- [ ]` checklists, bold in every line.
+- Tables are Markdown pipe tables, in descriptions and comments alike; never ASCII or box-drawing characters.
+- Older issues are not rewritten for style.
 
 ## 4. Authorship and limits
 
