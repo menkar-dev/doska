@@ -84,18 +84,23 @@ func TestBrowserGitDOSKA280(t *testing.T) {
 
 		u.open("/settings/projects/garden")
 		u.wait("two repositories", `document.querySelectorAll("#git [data-git-repo]").length === 2 && document.querySelector("#git").textContent.includes("waiting for the first commit")`)
-		u.clickJS("#git .git-off summary")
-		u.js(`document.querySelector("#git").scrollIntoView()`, nil)
 		if shots != "" {
 			// the new section alone, as in the mock-up
-			u.js(`document.querySelectorAll(".ps-main > section:not(#git)").forEach((s) => { s.style.display = "none"; })`, nil)
-			for _, w := range []int{1440, 390} {
-				for _, theme := range []string{"light", "dark"} {
-					u.dark(theme == "dark")
-					u.shot(filepath.Join(shots, fmt.Sprintf("settings-en-%d-%s.png", w, theme)), w)
+			for _, lang := range []string{"ru", "en"} {
+				u.js(`document.cookie = "`+langCookie+`=`+lang+`; path=/"`, nil)
+				u.viewport(1280, 800)
+				u.open("/settings/projects/garden")
+				u.clickJS("#git .git-off summary")
+				u.js(`document.querySelectorAll(".ps-main > section:not(#git)").forEach((s) => { s.style.display = "none"; })`, nil)
+				u.js(`document.querySelector("#git").scrollIntoView()`, nil)
+				for _, w := range []int{1440, 390} {
+					for _, theme := range []string{"light", "dark"} {
+						u.dark(theme == "dark")
+						u.shot(filepath.Join(shots, fmt.Sprintf("settings-%s-%d-%s.png", lang, w, theme)), w)
+					}
 				}
+				u.dark(false)
 			}
-			u.dark(false)
 			u.viewport(1280, 800)
 			u.open("/settings/projects/garden")
 		}
