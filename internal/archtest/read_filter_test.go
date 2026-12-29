@@ -30,7 +30,6 @@ var unfiltered = reasons(map[string][]string{
 		"store/entry_repo.go:entryCols",
 		"store/label_repo.go:labelSelect",
 		"store/project_repo.go:projectSelect",
-		"store/sprint_repo.go:sprintColsFor",
 		"store/sprint_repo.go:sprintPartial",
 		"store/task_repo.go:taskFrom",
 		"store/task_repo.go:taskCols",
