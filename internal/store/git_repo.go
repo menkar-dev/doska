@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -23,7 +25,7 @@ var (
 
 func (s *Store) GitRepo() issue.GitReads { return gitRepo{s.DB} }
 
-const gitRepoCols = `id, project, name, host, prefix, created_at, last_at, committed_at`
+const gitRepoCols = `id, project, name, host, COALESCE(prefix, ''), created_at, last_at, committed_at`
 
 func scanGitRepo(r rowScanner, extra ...any) (*issue.GitRepo, error) {
 	g := &issue.GitRepo{}
@@ -50,23 +52,6 @@ func (r gitRepo) GitRepoByID(ctx context.Context, id int64) (*issue.GitRepo, boo
 	return g, err == nil, err
 }
 
-func (r gitRepo) GitRepos(ctx context.Context, project string) ([]*issue.GitRepo, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT `+gitRepoCols+` FROM git_repos WHERE project = ? ORDER BY id`, project)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*issue.GitRepo
-	for rows.Next() {
-		g, err := scanGitRepo(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, g)
-	}
-	return out, rows.Err()
-}
-
 func (r gitRepo) GitConnected(ctx context.Context, project string) (bool, error) {
 	var n int
 	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM git_repos WHERE project = ? AND name <> ''`, project).Scan(&n)
@@ -74,7 +59,7 @@ func (r gitRepo) GitConnected(ctx context.Context, project string) (bool, error)
 }
 
 func (r gitRepo) TaskGit(ctx context.Context, task int64, project string) ([]*issue.GitBranchRow, []*issue.GitCommitRow, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT g.name, g.last_at, b.branch FROM git_branches b JOIN git_repos g ON g.id = b.repo_id
+	rows, err := r.q.QueryContext(ctx, `SELECT g.id, b.branch, b.commits_total FROM git_branches b JOIN git_repos g ON g.id = b.repo_id
 		WHERE b.task_id = ? AND g.project = ? ORDER BY g.name, b.updated_at DESC, b.branch`, task, project)
 	if err != nil {
 		return nil, nil, err
@@ -82,19 +67,17 @@ func (r gitRepo) TaskGit(ctx context.Context, task int64, project string) ([]*is
 	var branches []*issue.GitBranchRow
 	for rows.Next() {
 		b := &issue.GitBranchRow{}
-		var last sql.NullString
-		if err := rows.Scan(&b.RepoName, &last, &b.Branch); err != nil {
+		if err := rows.Scan(&b.Repo, &b.Branch, &b.Total); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}
-		b.RepoLast = last.String
 		branches = append(branches, b)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
-	rows, err = r.q.QueryContext(ctx, `SELECT g.name, c.sha, c.branch, c.title, c.author, c.committed_at FROM git_commits c
+	rows, err = r.q.QueryContext(ctx, `SELECT g.id, c.sha, c.branch, c.title, c.author, c.committed_at FROM git_commits c
 		JOIN git_repos g ON g.id = c.repo_id WHERE c.task_id = ? AND g.project = ? ORDER BY c.committed_at DESC, c.sha`, task, project)
 	if err != nil {
 		return nil, nil, err
@@ -103,7 +86,7 @@ func (r gitRepo) TaskGit(ctx context.Context, task int64, project string) ([]*is
 	var commits []*issue.GitCommitRow
 	for rows.Next() {
 		c := &issue.GitCommitRow{}
-		if err := rows.Scan(&c.RepoName, &c.SHA, &c.Branch, &c.Title, &c.Author, &c.At); err != nil {
+		if err := rows.Scan(&c.Repo, &c.SHA, &c.Branch, &c.Title, &c.Author, &c.At); err != nil {
 			return nil, nil, err
 		}
 		commits = append(commits, c)
@@ -135,16 +118,76 @@ func (r gitTx) TouchGitRepo(ctx context.Context, id int64, name, host, at string
 	return err
 }
 
-func (r gitTx) AddGitBranch(ctx context.Context, repo, task int64, branch, at string) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_branches(repo_id, task_id, branch, updated_at) VALUES (?, ?, ?, ?)
-		ON CONFLICT (repo_id, task_id, branch) DO UPDATE SET updated_at = excluded.updated_at`, repo, task, branch, at)
+func (r gitTx) AddGitServerRepo(ctx context.Context, project, name, at string) (int64, error) {
+	var id int64
+	err := r.tx.QueryRowContext(ctx, `INSERT INTO git_repos(project, name, host, created_at) VALUES (?, ?, '', ?) RETURNING id`,
+		project, name, at).Scan(&id)
+	return id, err
+}
+
+func (r gitTx) AddGitBranch(ctx context.Context, repo, task int64, branch, at string, server bool, total int) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_branches(repo_id, task_id, branch, updated_at, from_server, commits_total) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (repo_id, task_id, branch) DO UPDATE SET updated_at = excluded.updated_at,
+		commits_total = CASE WHEN excluded.commits_total > 0 THEN excluded.commits_total ELSE git_branches.commits_total END`,
+		repo, task, branch, at, server, total)
 	return err
 }
 
-func (r gitTx) AddGitCommit(ctx context.Context, repo, task int64, c issue.GitCommit) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_commits(repo_id, task_id, sha, branch, title, author, committed_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (repo_id, task_id, sha) DO NOTHING`, repo, task, c.SHA, c.Branch, c.Title, c.Author, c.At)
+func (r gitTx) AddGitCommit(ctx context.Context, repo, task int64, c issue.GitCommit, server bool) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_commits(repo_id, task_id, sha, branch, title, author, committed_at, from_server) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (repo_id, task_id, sha) DO UPDATE SET from_server = git_commits.from_server OR excluded.from_server`,
+		repo, task, c.SHA, c.Branch, c.Title, c.Author, c.At, server)
 	return err
+}
+
+// the names and ids are passed as one JSON value: their number is not bounded by the parameters of a query
+func gitList(v []string) string {
+	if v == nil {
+		v = []string{}
+	}
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+func (r gitTx) KeepGitServerCommits(ctx context.Context, repo int64, branch string, shas []string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_commits WHERE repo_id = ? AND branch = ? AND from_server
+		AND sha NOT IN (SELECT json_array_elements_text(?::json))`, repo, branch, gitList(shas))
+	return err
+}
+
+func (r gitTx) KeepGitServerBranches(ctx context.Context, repo int64, branches []string) error {
+	list := gitList(branches)
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_heads WHERE repo_id = ? AND branch NOT IN (SELECT json_array_elements_text(?::json))`,
+		repo, list); err != nil {
+		return err
+	}
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_branches WHERE repo_id = ? AND from_server AND branch NOT IN (SELECT json_array_elements_text(?::json))
+		AND NOT EXISTS (SELECT 1 FROM git_commits c WHERE c.repo_id = git_branches.repo_id AND c.task_id = git_branches.task_id AND c.branch = git_branches.branch)`,
+		repo, list)
+	return err
+}
+
+func (r gitTx) SetGitHead(ctx context.Context, repo int64, branch, head string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_heads(repo_id, branch, head) VALUES (?, ?, ?)
+		ON CONFLICT (repo_id, branch) DO UPDATE SET head = excluded.head`, repo, branch, head)
+	return err
+}
+
+func (r gitRepo) GitHeads(ctx context.Context, repo int64) (map[string]string, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT branch, head FROM git_heads WHERE repo_id = ?`, repo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var branch, head string
+		if err := rows.Scan(&branch, &head); err != nil {
+			return nil, err
+		}
+		out[branch] = head
+	}
+	return out, rows.Err()
 }
 
 func (r gitTx) RemoveGitCommits(ctx context.Context, repo int64, branch string, shas []string) error {
@@ -172,9 +215,17 @@ func (r gitTx) TrimGit(ctx context.Context, repo, task int64, commits, branches 
 	return err
 }
 
+// permissions are short words of the connector contract, never with a comma
+func splitMissing(v string) []string {
+	if v == "" {
+		return nil
+	}
+	return strings.Split(v, ",")
+}
+
 func (r gitRepo) TaskPulls(ctx context.Context, task int64, project string) ([]*issue.GitPullRow, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT g.name, m.github, m.checked_at, m.error, p.number, p.title, p.state, p.tests, p.branch, p.head FROM git_pull_links l
-		JOIN git_pulls p ON p.repo_id = l.repo_id AND p.number = l.number JOIN git_repos g ON g.id = p.repo_id
+	rows, err := r.q.QueryContext(ctx, `SELECT g.id, m.server, m.path, m.checked_at, m.error, m.missing, p.number, p.title, p.state, p.tests, p.branch, p.head
+		FROM git_pull_links l JOIN git_pulls p ON p.repo_id = l.repo_id AND p.number = l.number JOIN git_repos g ON g.id = p.repo_id
 		JOIN git_remotes m ON m.repo_id = g.id WHERE l.task_id = ? AND g.project = ? ORDER BY g.name, p.number DESC`, task, project)
 	if err != nil {
 		return nil, err
@@ -184,48 +235,20 @@ func (r gitRepo) TaskPulls(ctx context.Context, task int64, project string) ([]*
 	for rows.Next() {
 		p := &issue.GitPullRow{}
 		var checked sql.NullString
-		if err := rows.Scan(&p.RepoName, &p.GitHub, &checked, &p.Error, &p.Number, &p.Title, &p.State, &p.Tests, &p.Branch, &p.Head); err != nil {
+		var missing string
+		if err := rows.Scan(&p.Repo, &p.Server, &p.Path, &checked, &p.Error, &missing, &p.Number, &p.Title, &p.State, &p.Tests, &p.Branch, &p.Head); err != nil {
 			return nil, err
 		}
-		p.CheckedAt = checked.String
+		p.CheckedAt, p.Missing = checked.String, splitMissing(missing)
 		out = append(out, p)
 	}
 	return out, rows.Err()
 }
 
-func scanGitHub(r rowScanner) (*issue.GitHubSetting, error) {
-	s := &issue.GitHubSetting{}
-	return s, r.Scan(&s.Project, &s.Token)
-}
-
-func (r gitRepo) GitHubSetting(ctx context.Context, project string) (*issue.GitHubSetting, bool, error) {
-	s, err := scanGitHub(r.q.QueryRowContext(ctx, `SELECT project, token FROM git_github WHERE project = ?`, project))
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, false, nil
-	}
-	return s, err == nil, err
-}
-
-func (r gitRepo) GitHubSettings(ctx context.Context) ([]*issue.GitHubSetting, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT project, token FROM git_github ORDER BY project`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []*issue.GitHubSetting
-	for rows.Next() {
-		s, err := scanGitHub(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
-}
-
 func (r gitRepo) GitRemotes(ctx context.Context, project string) ([]issue.GitRemoteRow, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT g.id, g.name, m.suggested, m.github, m.checked_at, m.error FROM git_repos g
-		LEFT JOIN git_remotes m ON m.repo_id = g.id WHERE g.project = ? ORDER BY g.id`, project)
+	rows, err := r.q.QueryContext(ctx, `SELECT g.id, g.name, g.host, g.prefix IS NOT NULL, g.created_at, g.last_at, g.committed_at,
+		COALESCE(m.server, 'github'), m.suggested, m.path, m.checked_at, m.error, m.missing
+		FROM git_repos g LEFT JOIN git_remotes m ON m.repo_id = g.id WHERE g.project = ? ORDER BY g.id`, project)
 	if err != nil {
 		return nil, err
 	}
@@ -233,14 +256,61 @@ func (r gitRepo) GitRemotes(ctx context.Context, project string) ([]issue.GitRem
 	var out []issue.GitRemoteRow
 	for rows.Next() {
 		var m issue.GitRemoteRow
-		var suggested, github, checked, code sql.NullString
-		if err := rows.Scan(&m.RepoID, &m.RepoName, &suggested, &github, &checked, &code); err != nil {
+		var last, committed, suggested, path, checked, code, missing sql.NullString
+		if err := rows.Scan(&m.RepoID, &m.Name, &m.Host, &m.Hook, &m.CreatedAt, &last, &committed, &m.Server, &suggested, &path,
+			&checked, &code, &missing); err != nil {
 			return nil, err
 		}
-		m.Suggested, m.GitHub, m.CheckedAt, m.Error = suggested.String, github.String, checked.String, code.String
+		m.LastAt, m.CommittedAt, m.Suggested, m.Path = last.String, committed.String, suggested.String, path.String
+		m.CheckedAt, m.Error, m.Missing = checked.String, code.String, splitMissing(missing.String)
 		out = append(out, m)
 	}
 	return out, rows.Err()
+}
+
+func scanStrings(rows *sql.Rows, err error) ([]string, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (r gitRepo) GitRemoteProjects(ctx context.Context, server string) ([]string, error) {
+	return scanStrings(r.q.QueryContext(ctx, `SELECT DISTINCT g.project FROM git_repos g JOIN git_remotes m ON m.repo_id = g.id
+		WHERE m.server = ? AND m.path <> '' ORDER BY g.project`, server))
+}
+
+func (r gitRepo) GitServerToken(ctx context.Context, server string) (*issue.GitServerToken, bool, error) {
+	t := &issue.GitServerToken{Server: server}
+	var expires sql.NullString
+	err := r.q.QueryRowContext(ctx, `SELECT token, state, expires FROM git_server_tokens WHERE server = ?`, server).Scan(&t.Token, &t.State, &expires)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	t.Expires = expires.String
+	return t, err == nil, err
+}
+
+func (r gitRepo) GitProjectToken(ctx context.Context, project, server string) (string, bool, error) {
+	var sealed string
+	err := r.q.QueryRowContext(ctx, `SELECT token FROM git_project_tokens WHERE project = ? AND server = ?`, project, server).Scan(&sealed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return sealed, err == nil, err
+}
+
+func (r gitRepo) GitProjectTokens(ctx context.Context, server string) ([]string, error) {
+	return scanStrings(r.q.QueryContext(ctx, `SELECT project FROM git_project_tokens WHERE server = ? ORDER BY project`, server))
 }
 
 func scanNumbers(rows *sql.Rows, err error) ([]int, error) {
@@ -263,64 +333,74 @@ func (r gitRepo) GitOpenPulls(ctx context.Context, repo int64) ([]int, error) {
 	return scanNumbers(r.q.QueryContext(ctx, `SELECT number FROM git_pulls WHERE repo_id = ? AND state = 'open' ORDER BY number`, repo))
 }
 
-func (r gitTx) SuggestGitRemote(ctx context.Context, repo int64, github string) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_remotes(repo_id, suggested) VALUES (?, ?)
-		ON CONFLICT (repo_id) DO UPDATE SET suggested = excluded.suggested`, repo, github)
+func (r gitTx) SuggestGitRemote(ctx context.Context, repo int64, server, path string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_remotes(repo_id, server, suggested) VALUES (?, ?, ?)
+		ON CONFLICT (repo_id) DO UPDATE SET suggested = excluded.suggested,
+		server = CASE WHEN git_remotes.path = '' THEN excluded.server ELSE git_remotes.server END`, repo, server, path)
 	return err
 }
 
-func (r gitTx) ConfirmGitRemote(ctx context.Context, project string, repo int64, github string) (bool, error) {
+func (r gitTx) SetGitRemote(ctx context.Context, project string, repo int64, server, path string) (bool, error) {
 	var was sql.NullString
-	err := r.tx.QueryRowContext(ctx, `SELECT m.github FROM git_repos g LEFT JOIN git_remotes m ON m.repo_id = g.id
+	err := r.tx.QueryRowContext(ctx, `SELECT m.path FROM git_repos g LEFT JOIN git_remotes m ON m.repo_id = g.id
 		WHERE g.id = ? AND g.project = ?`, repo, project).Scan(&was)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
-	if err != nil || was.String == github {
+	if err != nil || was.String == path {
 		return err == nil, err
 	}
-	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_pulls WHERE repo_id = ?`, repo); err != nil {
-		return false, err
+	for _, q := range []string{`DELETE FROM git_pulls WHERE repo_id = ?`, `DELETE FROM git_heads WHERE repo_id = ?`,
+		`DELETE FROM git_commits WHERE repo_id = ? AND from_server`, `DELETE FROM git_branches WHERE repo_id = ? AND from_server`} {
+		if _, err := r.tx.ExecContext(ctx, q, repo); err != nil {
+			return false, err
+		}
 	}
-	_, err = r.tx.ExecContext(ctx, `INSERT INTO git_remotes(repo_id, github) VALUES (?, ?)
-		ON CONFLICT (repo_id) DO UPDATE SET github = excluded.github, checked_at = NULL, error = ''`, repo, github)
+	_, err = r.tx.ExecContext(ctx, `INSERT INTO git_remotes(repo_id, server, path) VALUES (?, ?, ?)
+		ON CONFLICT (repo_id) DO UPDATE SET server = excluded.server, path = excluded.path, checked_at = NULL, error = '', missing = ''`,
+		repo, server, path)
 	return true, err
 }
 
-func (r gitTx) GitRemoteIs(ctx context.Context, project string, repo int64, github string) (bool, error) {
+func (r gitTx) GitRemoteIs(ctx context.Context, project string, repo int64, server, path string) (bool, error) {
 	var n int
 	err := r.tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM git_remotes m JOIN git_repos g ON g.id = m.repo_id
-		WHERE g.project = ? AND g.id = ? AND m.github = ?`, project, repo, github).Scan(&n)
+		WHERE g.project = ? AND g.id = ? AND m.server = ? AND m.path = ?`, project, repo, server, path).Scan(&n)
 	return n > 0, err
 }
 
-func (r gitTx) SaveGitHub(ctx context.Context, project, token string) error {
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_github(project, token) VALUES (?, ?)
-		ON CONFLICT (project) DO UPDATE SET token = excluded.token`, project, token)
+func (r gitTx) SaveGitServerToken(ctx context.Context, server, sealed, expires string) error {
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_server_tokens(server, token, expires) VALUES (?, ?, NULLIF(?, '')::timestamptz)
+		ON CONFLICT (server) DO UPDATE SET token = excluded.token, expires = excluded.expires, state = ''`, server, sealed, expires)
 	return err
 }
 
-const gitPullsOfProject = `DELETE FROM git_pulls WHERE repo_id IN (SELECT id FROM git_repos WHERE project = ?)`
-
-const gitRemotesOfProject = `repo_id IN (SELECT id FROM git_repos WHERE project = ?)`
-
-func (r gitTx) DropGitHub(ctx context.Context, project string) error {
-	if _, err := r.tx.ExecContext(ctx, gitPullsOfProject, project); err != nil {
-		return err
-	}
-	if _, err := r.tx.ExecContext(ctx, `UPDATE git_remotes SET checked_at = NULL, error = '' WHERE `+gitRemotesOfProject, project); err != nil {
-		return err
-	}
-	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_github WHERE project = ?`, project)
+func (r gitTx) SetGitServerState(ctx context.Context, server, sealed, state, expires string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE git_server_tokens SET state = ?, expires = COALESCE(NULLIF(?, '')::timestamptz, expires)
+		WHERE server = ? AND token = ?`, state, expires, server, sealed)
 	return err
 }
 
-func (r gitTx) SetGitHubResult(ctx context.Context, project, github, checked, code string) error {
-	if checked == "" {
-		_, err := r.tx.ExecContext(ctx, `UPDATE git_remotes SET error = ? WHERE github = ? AND `+gitRemotesOfProject, code, github, project)
-		return err
+func (r gitTx) DropGitServerToken(ctx context.Context, server string) (bool, error) {
+	return gitDeleted(r.tx.ExecContext(ctx, `DELETE FROM git_server_tokens WHERE server = ?`, server))
+}
+
+func (r gitTx) DropGitProjectToken(ctx context.Context, project, server string) (bool, error) {
+	return gitDeleted(r.tx.ExecContext(ctx, `DELETE FROM git_project_tokens WHERE project = ? AND server = ?`, project, server))
+}
+
+func gitDeleted(res sql.Result, err error) (bool, error) {
+	if err != nil {
+		return false, err
 	}
-	_, err := r.tx.ExecContext(ctx, `UPDATE git_remotes SET checked_at = ?, error = ? WHERE github = ? AND `+gitRemotesOfProject, checked, code, github, project)
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+func (r gitTx) SetGitResult(ctx context.Context, project, server, path, checked, code string, missing []string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE git_remotes SET checked_at = COALESCE(NULLIF(?, '')::timestamptz, checked_at), error = ?, missing = ?
+		WHERE server = ? AND path = ? AND repo_id IN (SELECT id FROM git_repos WHERE project = ?)`,
+		checked, code, strings.Join(missing, ","), server, path, project)
 	return err
 }
 
@@ -370,7 +450,7 @@ func (r gitTx) SetGitTests(ctx context.Context, repo int64, number int, head, te
 
 // Branches and commits go by cascade.
 func (r gitTx) DropProjectGit(ctx context.Context, project string) error {
-	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_github WHERE project = ?`, project); err != nil {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM git_project_tokens WHERE project = ?`, project); err != nil {
 		return err
 	}
 	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_repos WHERE project = ?`, project)

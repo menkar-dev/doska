@@ -49,10 +49,11 @@ func (a *app) routesGit(mux *router, c Config) {
 	mux.api("GET /projects/{key}/git/repos", a.apiGitRepos)
 	mux.api("POST /projects/{key}/git/repos", a.apiGitConnect)
 	mux.api("DELETE /projects/{key}/git/repos/{id}", a.apiGitRemove)
-	mux.api("GET /projects/{key}/git/github", a.apiGitHub)
-	mux.api("PUT /projects/{key}/git/github", a.apiGitHubSave)
-	mux.api("DELETE /projects/{key}/git/github", a.apiGitHubOff)
-	mux.api("PUT /projects/{key}/git/github/repos/{id}", a.apiGitHubRepo)
+	mux.api("PUT /projects/{key}/git/repos/{id}/remote", a.apiGitReadSuggested)
+	mux.api("GET /git/servers", a.apiGitServers)
+	mux.api("PUT /git/servers/{server}/token", a.apiGitTokenSave)
+	mux.api("DELETE /git/servers/{server}/token", a.apiGitTokenDrop)
+	mux.api("POST /git/servers/{server}/check", a.apiGitTokenCheck)
 	mux.api("GET /projects/{key}/git/script", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.svc.Git().Require(r.Context(), r.PathValue("key")); err != nil {
 			writeErr(w, r, err)
@@ -77,13 +78,34 @@ func (a *app) routesGit(mux *router, c Config) {
 
 func (a *app) apiGitRepos(w http.ResponseWriter, r *http.Request) {
 	v, err := a.svc.Git().List(r.Context(), r.PathValue("key"))
-	reply(w, r, http.StatusOK, map[string]any{"items": v}, err)
+	reply(w, r, http.StatusOK, v, err)
 }
 
+// With "repo" a repository of a git server is added; without it a token for the hook script is made.
 func (a *app) apiGitConnect(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	v, err := a.svc.Git().Connect(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
-	reply(w, r, http.StatusCreated, v, err)
+	var in struct {
+		Repo   string `json:"repo"`
+		Server string `json:"server"`
+		Token  string `json:"token"`
+		Author string `json:"author"`
+	}
+	if r.ContentLength != 0 {
+		if err := readJSON(r, &in); err != nil {
+			writeErr(w, r, err)
+			return
+		}
+	}
+	if in.Author == "" {
+		in.Author = r.URL.Query().Get("author")
+	}
+	if in.Repo == "" {
+		v, err := a.svc.Git().Connect(r.Context(), r.PathValue("key"), in.Author)
+		reply(w, r, http.StatusCreated, v, err)
+		return
+	}
+	id, err := a.svc.Git().Add(r.Context(), r.PathValue("key"), in.Server, in.Repo, in.Token, in.Author)
+	reply(w, r, http.StatusCreated, map[string]int64{"id": id}, err)
 }
 
 func (a *app) apiGitRemove(w http.ResponseWriter, r *http.Request) {
@@ -96,40 +118,41 @@ func (a *app) apiGitRemove(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
-func (a *app) apiGitHub(w http.ResponseWriter, r *http.Request) {
-	v, err := a.svc.Git().GitHub(r.Context(), r.PathValue("key"))
-	reply(w, r, http.StatusOK, v, err)
+func (a *app) apiGitReadSuggested(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		err = i18n.NotFound("err.nf.git_repo", 0)
+	} else {
+		err = a.svc.Git().ReadSuggested(r.Context(), r.PathValue("key"), id, r.URL.Query().Get("author"))
+	}
+	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+}
+
+func (a *app) apiGitServers(w http.ResponseWriter, r *http.Request) {
+	v, err := a.svc.Git().Servers(r.Context())
+	reply(w, r, http.StatusOK, map[string]any{"items": v}, err)
 }
 
 // the token goes in and never comes back out
-func (a *app) apiGitHubSave(w http.ResponseWriter, r *http.Request) {
+func (a *app) apiGitTokenSave(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Token  string `json:"token"`
 		Author string `json:"author"`
 	}
 	err := readJSON(r, &in)
 	if err == nil {
-		err = a.svc.Git().EnableGitHub(r.Context(), r.PathValue("key"), in.Token, in.Author)
+		err = a.svc.Git().SetToken(r.Context(), r.PathValue("server"), in.Token, in.Author)
 	}
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
-func (a *app) apiGitHubRepo(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Repo   string `json:"repo"`
-		Author string `json:"author"`
-	}
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		err = i18n.NotFound("err.nf.git_repo", 0)
-	} else if err = readJSON(r, &in); err == nil {
-		err = a.svc.Git().ConfirmGitHubRepo(r.Context(), r.PathValue("key"), id, in.Repo, in.Author)
-	}
+func (a *app) apiGitTokenDrop(w http.ResponseWriter, r *http.Request) {
+	err := a.svc.Git().DropToken(r.Context(), r.PathValue("server"), r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
-func (a *app) apiGitHubOff(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.Git().DisableGitHub(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
+func (a *app) apiGitTokenCheck(w http.ResponseWriter, r *http.Request) {
+	err := a.svc.Git().CheckToken(r.Context(), r.PathValue("server"))
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 

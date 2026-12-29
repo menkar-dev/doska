@@ -234,7 +234,7 @@ func Main() {
 	if secretKey != "" && len(secretKey) < 32 {
 		log.Fatal("TASKBOARD_SECRET_KEY: не короче 32 символов")
 	}
-	svc.Git().UseGitHub(github.New(github.API), secretKey)
+	svc.Git().UseServers(secretKey, github.New(github.API))
 	h, err := web.NewHandler(st, svc, cfg)
 	if err != nil {
 		log.Fatal(err)
