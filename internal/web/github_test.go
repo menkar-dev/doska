@@ -303,13 +303,13 @@ func TestGitProjectTokenRetires(t *testing.T) {
 
 	// a common token that cannot read all of them: the old one stays and reads
 	const common = "github_pat_common00000000000000000000"
-	b.set(func() { b.world.Token = common })
+	b.set(func() { b.world.Tokens[common] = []string{"lydia/greenhouse-app"} })
 	b.admin.want(t, "PUT", "/api/v1/git/servers/github/token", map[string]any{"token": common}, 200)
 	b.poll()
 	if n := b.count(t, `SELECT COUNT(*) FROM git_project_tokens`); n != 1 {
 		t.Fatal("the project token went though the common one is refused for it")
 	}
-	b.set(func() { b.world.Denied[gitserver.PermRuns] = true })
+	b.set(func() { b.world.Tokens[common] = nil; b.world.Denied[gitserver.PermRuns] = true })
 	b.poll()
 	if n := b.count(t, `SELECT COUNT(*) FROM git_project_tokens`); n != 1 {
 		t.Fatal("the project token went though the common one lacks a permission")

@@ -60,8 +60,10 @@ func (s *Stub) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	}
 	rw.Header().Set("X-RateLimit-Remaining", "4000")
 	rw.Header().Set("Github-Authentication-Token-Expiration", "2027-03-14 10:00:00 UTC")
+	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	only, extra := s.w.Tokens[token]
 	switch {
-	case s.w.Mode == "token" || r.Header.Get("Authorization") != "Bearer "+s.w.Token:
+	case s.w.Mode == "token" || token != s.w.Token && !extra:
 		rw.WriteHeader(http.StatusUnauthorized)
 		return
 	case s.w.Mode == "limit":
@@ -77,6 +79,9 @@ func (s *Stub) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, perm, ok := s.answer(r)
+	if extra && only != nil && ok && !slices.ContainsFunc(only, func(p string) bool { return strings.HasPrefix(r.URL.Path, "/repos/"+p) }) && r.URL.Path != "/user" {
+		perm, ok = "", false
+	}
 	switch {
 	case perm != "" && s.w.Denied[perm]:
 		rw.WriteHeader(http.StatusForbidden)
@@ -106,7 +111,10 @@ func commit(c gitservertest.Commit) obj {
 	for _, p := range c.Parents {
 		parents = append(parents, obj{"sha": p})
 	}
-	who := obj{"name": c.Author, "date": "2026-12-20T10:00:00Z", "email": "someone@example.com"}
+	n, _ := strconv.ParseInt(c.SHA, 16, 64)
+	// later ids are later commits
+	date := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC).Add(time.Duration(n%100000) * time.Second).Format(time.RFC3339)
+	who := obj{"name": c.Author, "date": date, "email": "someone@example.com"}
 	return obj{"sha": c.SHA, "commit": obj{"message": c.Message, "author": who, "committer": who}, "parents": parents}
 }
 

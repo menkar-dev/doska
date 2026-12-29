@@ -26,6 +26,9 @@ const (
 	gitKeptPulls = 20
 )
 
+// the journals of existing boards hold these, so their texts stay
+var _ = []i18n.M{Ev("au.github_token"), Ev("au.github_off"), Ev("au.github_repo"), Ev("au.github_repo_off")}
+
 // the only server the hook script knows how to name
 const gitHubServer = "github"
 

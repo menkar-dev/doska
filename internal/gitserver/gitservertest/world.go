@@ -13,6 +13,8 @@ import (
 type World struct {
 	sync.Mutex
 	Token string
+	// Tokens are accepted besides Token; a list limits one to those repositories, nil does not.
+	Tokens map[string][]string
 	Repos map[string]*Repo // by path
 	// Denied permissions of the token (gitserver.Perm… values).
 	Denied map[string]bool
@@ -61,7 +63,7 @@ type Pull struct {
 
 const Token = "github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz0123456789"
 
-func New() *World { return &World{Token: Token, Repos: map[string]*Repo{}, Denied: map[string]bool{}} }
+func New() *World { return &World{Token: Token, Repos: map[string]*Repo{}, Denied: map[string]bool{}, Tokens: map[string][]string{}} }
 
 // SHA is the id of the n-th commit of a test.
 func SHA(n int) string { return fmt.Sprintf("%040x", n) }
