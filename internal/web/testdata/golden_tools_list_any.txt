@@ -1820,7 +1820,7 @@
     "additionalProperties": false,
     "properties": {
      "assignee": {
-      "description": "assignee: a name, mine or me (you: the holder of the personal token; with the shared token the owner account), agents (anyone but the owner account), none",
+      "description": "assignee: a name, mine or me (you: the holder of the personal token; with the shared token the owner account), agents (accounts of agents and names without an account), none",
       "type": "string"
      },
      "backlog": {

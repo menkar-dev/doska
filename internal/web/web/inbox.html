@@ -12,11 +12,11 @@
     <div class="head">
       {{if eq .Kind "mention"}}<span class="chip">{{tr "inbox.mention"}}</span>{{end}}
       <a href="{{taskURL .TaskID .TaskKey}}" data-notif="{{.ID}}">{{if .TaskKey}}{{.TaskKey}}{{else}}#{{.TaskID}}{{end}} · {{.TaskTitle}}</a>
-      <b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b>
+      <b class="{{if isAgent .Author}}agent{{end}}"{{whoAttr .Author}}>{{who .Author}}</b>
       <time class="muted small">{{when .At}}</time>
       {{if not .Read}}<button class="x" data-read="{{.ID}}" title="{{tr "inbox.mark_read"}}" aria-label="{{tr "inbox.mark_read"}}">✓</button>{{end}}
     </div>
-    <div class="text">{{if eq .EntryKind "comment"}}<span class="muted small">{{tr "inbox.comment"}}</span> {{end}}{{.Text}}</div>
+    <div class="text">{{if eq .EntryKind "comment"}}<span class="muted small">{{tr "inbox.comment"}}</span> {{end}}{{if eq .EntryKind "comment"}}{{.Text}}{{else}}<span{{if ne (eventText .Text) .Text}} title="{{.Text}}"{{end}}>{{eventText .Text}}</span>{{end}}</div>
   </li>{{end}}
-</ol>{{else}}<p class="muted">{{if .All}}{{tr "inbox.none_all"}}{{else}}{{tr "inbox.none_unread"}}{{end}} {{tr "inbox.hint" .Owner}}</p>{{end}}
+</ol>{{else}}<p class="muted">{{if .All}}{{tr "inbox.none_all"}}{{else}}{{tr "inbox.none_unread"}}{{end}} {{tr "inbox.hint" (who .Owner)}}</p>{{end}}
 {{end}}

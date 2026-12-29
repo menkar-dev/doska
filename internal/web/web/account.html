@@ -1,7 +1,7 @@
 {{define "main"}}
 <div class="settings ps-page" data-account>
 <section class="ps-sec" aria-labelledby="h-account">
-  <header><h2 id="h-account">{{tr "account.title"}}</h2>{{if .Me}}<p>{{tr "account.signed_in" .Me}}</p>{{end}}</header>
+  <header><h2 id="h-account">{{tr "account.title"}}</h2>{{if .Me}}<p>{{tr "account.signed_in" (whoTitle .Me)}}</p>{{end}}</header>
   <div class="body">
     {{if and .OwnerNoPw isOwner}}{{template "owner-pw"}}
     {{else if .Me}}

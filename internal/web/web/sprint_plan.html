@@ -20,7 +20,7 @@
       <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
       {{template "status-pill" $t}}
-      {{if $t.Assignee}}<span class="yt-ava{{if isAgent $t.Assignee}} agent{{end}}" title="{{$t.Assignee}}{{if isAgent $t.Assignee}}{{tr "pl.agent"}}{{end}}">{{initials $t.Assignee}}</span>{{else}}<span class="yt-ava" title="{{tr "pl.unassigned"}}">–</span>{{end}}
+      {{if $t.Assignee}}<span class="yt-ava{{if isAgent $t.Assignee}} agent{{end}}" title="{{whoTitle $t.Assignee}}{{if isAgent $t.Assignee}}{{tr "pl.agent"}}{{end}}">{{initials (who $t.Assignee)}}</span>{{else}}<span class="yt-ava" title="{{tr "pl.unassigned"}}">–</span>{{end}}
       {{if $t.Points}}<span class="sp" title="{{tr "pl.sp_hint"}}">{{pts $t.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "pl.no_est_hint"}}">{{tr "pl.no_est"}}</span>{{end}}
       <span class="acts">{{if $ed}}<button type="button" class="rm" data-plan-remove="{{$t.ID}}"{{if .R.NoLeave}} disabled aria-disabled="true" title="{{.R.Why}}"{{else}} title="{{tr "pl.rm_hint" $t.Handle}}"{{end}} aria-label="{{tr "pl.rm_aria" $t.Handle .Sel.Name}}">{{tr "pl.rm"}}</button>{{end}}</span>
     </li>

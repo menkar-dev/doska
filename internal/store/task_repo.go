@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -272,22 +273,18 @@ func (r taskRepo) ResolveRef(ctx context.Context, ref string) (int64, error) {
 	return ResolveRef(ctx, r.q, ref)
 }
 
-// В байтовом порядке.
+// Signatures to offer, in byte order.
 func (r taskRepo) Assignees(ctx context.Context) ([]string, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+AndVis(ctx, "project")+` GROUP BY assignee ORDER BY assignee COLLATE "C"`)
+	all, err := suggestRepo{q: r.q}.Assignees(ctx, false)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []string{}
-	for rows.Next() {
-		var v string
-		if err := rows.Scan(&v); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
+	for _, a := range all {
+		out = append(out, a.Name)
 	}
-	return out, rows.Err()
+	slices.Sort(out)
+	return out, nil
 }
 
 func (r taskRepo) Task(ctx context.Context, id int64) (*Task, bool, error) {
@@ -462,7 +459,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, cond)
 		args = append(args, arg)
 	case "agents":
-		where = append(where, "t.assignee <> '' AND t.assignee <> ?")
+		where = append(where, AgentsSQL)
 		args = append(args, Owner())
 	case "none":
 		where = append(where, "t.assignee = ''")
@@ -660,6 +657,9 @@ func TaskVisible(ctx context.Context, q Querier, id int64) bool {
 	}
 	return canSee(ctx, p.String)
 }
+
+// AgentsSQL takes the owner's signature: people are out by their directory kind, a signature without a row is an agent.
+const AgentsSQL = "t.assignee <> '' AND t.assignee <> ? AND t.assignee NOT IN (SELECT author FROM users WHERE kind <> 'agent')"
 
 // MineSQL is the condition on tasks t for "the caller is the assignee".
 func MineSQL(ctx context.Context) (string, any) {

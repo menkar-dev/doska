@@ -205,9 +205,14 @@ func (r suggestRepo) Labels(ctx context.Context, byteOrder bool) ([]issue.Sugges
 	return out, rows.Err()
 }
 
+// Assignees of visible issues plus accounts that belong to visible projects.
 func (r suggestRepo) Assignees(ctx context.Context, byteOrder bool) ([]issue.SuggestAssignee, error) {
 	vis := visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`project`), sqlq.Cat())
-	q := sqlq.Cat(sqlq.Const(`SELECT assignee, COUNT(*) FROM tasks WHERE assignee <> ''`), vis, sqlq.Const(` GROUP BY assignee ORDER BY COUNT(*) DESC, assignee`))
+	q := sqlq.Cat(sqlq.Const(`SELECT x.n, SUM(x.c), COALESCE(MAX(CASE WHEN u.disabled_at IS NULL AND u.name <> x.n THEN u.name END), ''),
+			COALESCE(MAX(u.kind), '')
+		FROM (SELECT assignee AS n, COUNT(*) AS c FROM tasks WHERE assignee <> ''`), vis, sqlq.Const(` GROUP BY assignee
+			UNION ALL SELECT a.author, 0 FROM users a WHERE a.disabled_at IS NULL`), memberPart(ctx), sqlq.Const(`) x
+		LEFT JOIN users u ON u.author = x.n GROUP BY x.n ORDER BY SUM(x.c) DESC, x.n`))
 	rows, err := r.q.QueryContext(ctx, q.SQL(), q.Args()...)
 	if err != nil {
 		return nil, err
@@ -216,9 +221,11 @@ func (r suggestRepo) Assignees(ctx context.Context, byteOrder bool) ([]issue.Sug
 	var out []issue.SuggestAssignee
 	for rows.Next() {
 		var a issue.SuggestAssignee
-		if err := rows.Scan(&a.Name, &a.Tasks); err != nil {
+		var kind string
+		if err := rows.Scan(&a.Name, &a.Tasks, &a.Display, &kind); err != nil {
 			return nil, err
 		}
+		a.Human = kind == issue.KindHuman
 		out = append(out, a)
 	}
 	if byteOrder {
@@ -230,6 +237,21 @@ func (r suggestRepo) Assignees(ctx context.Context, byteOrder bool) ([]issue.Sug
 		})
 	}
 	return out, rows.Err()
+}
+
+// which accounts `a` the reader may learn of: all for one who sees everything (bar those only in a hidden project)
+func memberPart(ctx context.Context) sqlq.Frag {
+	const of = `SELECT 1 FROM project_role_members m LEFT JOIN group_members g ON g.group_key = m.group_key
+		WHERE (m.user_id = a.id OR g.user_id = a.id)`
+	if visibleProjects(ctx) != nil {
+		return visPart(ctx, sqlq.Cat(sqlq.Const(` AND EXISTS (`), sqlq.Const(of), sqlq.Const(` AND `)), sqlq.Const(`m.project`), sqlq.Const(`)`))
+	}
+	hidden := issue.HiddenProject(ctx)
+	if hidden == "" {
+		return sqlq.Cat()
+	}
+	return sqlq.Cat(sqlq.Const(` AND (NOT EXISTS (`), sqlq.Const(of), sqlq.Const(` AND m.project = `), sqlq.Arg(hidden),
+		sqlq.Const(`) OR EXISTS (`), sqlq.Const(of), sqlq.Const(` AND m.project <> `), sqlq.Arg(hidden), sqlq.Const(`))`))
 }
 
 func (r suggestRepo) Sprints(ctx context.Context) ([]issue.SuggestSprint, error) {

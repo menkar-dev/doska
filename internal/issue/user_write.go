@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 )
@@ -24,6 +26,10 @@ func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserI
 	}
 	if role != RoleAdmin && role != RoleMember {
 		return 0, i18n.Invalid("err.users.role")
+	}
+	display, err := displayName(in.Name)
+	if err != nil {
+		return 0, err
 	}
 	if err := CheckPassword(in.Password, role == RoleAdmin); err != nil {
 		return 0, err
@@ -49,7 +55,7 @@ func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserI
 		if taken {
 			return i18n.Conflict("err.conflict.name_is_author", name)
 		}
-		if id, err = users.InsertUser(ctx, name, strings.TrimSpace(in.Name), hash, role); err != nil {
+		if id, err = users.InsertUser(ctx, name, display, hash, role); err != nil {
 			return err
 		}
 		return u.Audit(ctx, AuditWho(ctx), "user:"+name, Ev("au.user_created", name, role))
@@ -154,11 +160,26 @@ func EnsureOwner(ctx context.Context, units UserUnits, r UserRepo) error {
 	return nil
 }
 
+const maxDisplayName = 80
+
+func displayName(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	// bidi overrides would reorder the text around the name
+	bad := strings.ContainsFunc(v, func(r rune) bool {
+		return unicode.IsControl(r) || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
+	})
+	if bad || utf8.RuneCountInString(v) > maxDisplayName {
+		return "", i18n.Invalid("err.users.display_name")
+	}
+	return v, nil
+}
+
 // как у прочих коротких полей
 const maxAuthor = 200
 
 // В уже заведённых проектах роль выдают отдельно; в новых агент сразу Developer (CreateProject).
-func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int64, error) {
+// author is the signature; an empty display name shows it.
+func CreateAgent(ctx context.Context, units UserUnits, author, display, role string) (int64, error) {
 	author, role = strings.TrimSpace(author), strings.ToLower(strings.TrimSpace(role))
 	if role != "" && !agentRoleRE.MatchString(role) {
 		return 0, i18n.Invalid("err.agents.role")
@@ -166,8 +187,12 @@ func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int
 	if author == "" || len(author) > maxAuthor {
 		return 0, i18n.Invalid("err.users.agent_name")
 	}
+	display, err := displayName(display)
+	if err != nil {
+		return 0, err
+	}
 	var id int64
-	err := units.Write(ctx, func(u UserUnit) error {
+	err = units.Write(ctx, func(u UserUnit) error {
 		users := u.UserTx()
 		_, taken, err := users.UserByName(ctx, NormUsername(author))
 		if err != nil {
@@ -181,6 +206,11 @@ func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int
 		}
 		if !created {
 			return i18n.Conflict("err.conflict.user_exists", author)
+		}
+		if display != "" {
+			if err := users.SetUserName(ctx, id, display); err != nil {
+				return err
+			}
 		}
 		if role != "" {
 			if err := u.AgentTx().PutRole(ctx, id, role); err != nil {
@@ -230,7 +260,14 @@ func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) err
 			}
 		}
 		if p.Name != nil {
-			if err := users.SetUserName(ctx, id, strings.TrimSpace(*p.Name)); err != nil {
+			name, err := displayName(*p.Name)
+			if err != nil {
+				return err
+			}
+			if name == "" && cur.Kind == KindAgent {
+				name = cur.Author
+			}
+			if err := users.SetUserName(ctx, id, name); err != nil {
 				return err
 			}
 		}

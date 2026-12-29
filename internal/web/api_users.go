@@ -47,12 +47,14 @@ func (a *app) apiUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 type userReq struct {
-	Kind      string `json:"kind"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	Password  string `json:"password"`
-	Role      string `json:"role"`
-	AgentRole string `json:"agent_role"`
+	Kind     string `json:"kind"`
+	Username string `json:"username"`
+	// an agent's signature, a person's display name
+	Name        string `json:"name"`
+	DisplayName string `json:"display_name"`
+	Password    string `json:"password"`
+	Role        string `json:"role"`
+	AgentRole   string `json:"agent_role"`
 }
 
 func identityTarget(r *http.Request) (int64, error) {
@@ -116,12 +118,16 @@ func (a *app) apiUserCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	switch in.Kind {
 	case "", service.KindHuman:
+		if in.DisplayName != "" {
+			writeErr(w, r, i18n.Invalid("err.users.display_name_agent"))
+			return
+		}
 	case service.KindAgent:
 		if in.Password != "" || in.Username != "" || (in.Role != "" && in.Role != service.RoleMember) {
 			writeErr(w, r, i18n.Invalid("err.users.agent_fields"))
 			return
 		}
-		u, err := a.svc.Users().CreateAgent(r.Context(), in.Name, in.AgentRole)
+		u, err := a.svc.Users().CreateAgent(r.Context(), in.Name, in.DisplayName, in.AgentRole)
 		reply(w, r, http.StatusCreated, u, err)
 		return
 	default:

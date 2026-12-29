@@ -154,11 +154,11 @@ func TestOwnerSeedAndAgentLogin(t *testing.T) {
 	if err := EnsureOwner(ctx, f, f); err != nil || len(f.rows) != 1 {
 		t.Fatalf("owner заведён дважды: %d %v", len(f.rows), err)
 	}
-	id, err := CreateAgent(ctx, f, " bot-delta ", "")
+	id, err := CreateAgent(ctx, f, " bot-delta ", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = CreateAgent(ctx, f, "", "")
+	_, err = CreateAgent(ctx, f, "", "", "")
 	wantErr(t, err, i18n.ErrInvalid, "пустое имя")
 	// даже если хэш ему кто-то задал
 	f.rows[id].hash = "h:fake-pass-1234"

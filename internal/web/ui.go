@@ -106,7 +106,6 @@ var funcs = template.FuncMap{
 		}
 		return a * 100 / b
 	},
-	"isAgent":   func(a string) bool { return a != "" && a != store.Owner() },
 	"eqi":       func(a *int, b int) bool { return a != nil && *a == b },
 	"filterJQL": filterJQL,
 	"seq": func(n int) []int {
@@ -347,13 +346,13 @@ func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
-	p, err := a.svc.Comments().Activity(r.Context(), service.ActivityQueryDTO{Project: q.Get("project"), Author: q.Get("author"),
+	c := a.common(r, "activity", "title.activity")
+	p, err := a.svc.Comments().Activity(r.Context(), service.ActivityQueryDTO{Project: q.Get("project"), Author: c.People.Resolve(q.Get("author"), c.Create.Assignees),
 		Kind: q.Get("kind"), Before: before, Limit: 100})
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	c := a.common(r, "activity", "title.activity")
 	var next int64
 	if p.More && len(p.Items) > 0 {
 		next = p.Items[len(p.Items)-1].ID
@@ -382,14 +381,14 @@ func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) pageDashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := a.svc.Reports().Dashboard(r.Context(), r.URL.Query().Get("assignee"))
+	c := a.common(r, "dashboard", "title.dashboard")
+	d, err := a.svc.Reports().Dashboard(r.Context(), c.People.Resolve(r.URL.Query().Get("assignee"), c.Create.Assignees))
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	c := a.common(r, "dashboard", "title.dashboard")
 	if d.Who != store.Owner() {
-		c.Title = c.Tr("title.dashboard") + " · " + d.Who
+		c.Title = c.Tr("title.dashboard") + " · " + c.People.Name(d.Who)
 	}
 	a.render(w, r, a.pg(r).dashboard, struct {
 		common
@@ -613,6 +612,7 @@ type common struct {
 	Lang         string
 	URI          string
 	Me           string // пусто — вход без учёток (токен, loopback)
+	People       service.People
 	IsAdmin      bool
 	OwnerNoPw    bool // админу — баннер «задайте пароль»
 	Backup       *lateBackup
@@ -625,6 +625,8 @@ type common struct {
 }
 
 func (c common) language() string { return c.Lang }
+
+func (c common) people() service.People { return c.People }
 
 func (c common) reqCtx() context.Context {
 	if c.ctx == nil {
@@ -684,12 +686,13 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		}
 	}
 	unread, _ := a.svc.Notifications().Unread(r.Context(), "")
+	people, _ := a.svc.Users().People(r.Context())
 	collapsed := false
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
 	return common{Create: a.createForm(r.Context(), projects, sprints), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Backup: backup, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
+		People: people, Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
@@ -698,6 +701,7 @@ type pageNames interface {
 	reqCtx() context.Context
 	names() i18n.Names
 	language() string
+	people() service.People
 }
 
 // токены раскрываются внутри tr/trk/trh до экранирования, готовый HTML не трогаем
@@ -720,7 +724,7 @@ func (a *app) execute(t *template.Template, data pageNames) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(a.rightFuncs(data.reqCtx()))
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(peopleFuncs(data.language(), data.people())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(a.rightFuncs(data.reqCtx()))
 	var buf bytes.Buffer
 	if err := c.ExecuteTemplate(&buf, "layout", data); err != nil {
 		return nil, err

@@ -5,7 +5,7 @@
         <td class="sum c-summary"><a class="stitle" href="{{taskURL .}}">{{.Title}}</a>{{template "meta" .}}</td>
         <td class="c-state">{{template "status-pill" .}}</td>
         <td class="c-priority"><span class="prio p{{.Priority}}" title="{{tr "srch.prio_hint" .PriorityLabel}}">{{.PriorityLabel}}</span></td>
-        <td class="c-assignee hide-s">{{if .Assignee}}<span class="yt-ava{{if isAgent .Assignee}} agent{{end}}" title="{{.Assignee}}{{if isAgent .Assignee}}{{tr "srch.agent"}}{{end}}">{{initials .Assignee}}</span> {{.Assignee}}{{else}}<span class="muted">{{tr "srch.unassigned"}}</span>{{end}}</td>
+        <td class="c-assignee hide-s">{{if .Assignee}}<span class="yt-ava{{if isAgent .Assignee}} agent{{end}}" title="{{whoTitle .Assignee}}{{if isAgent .Assignee}}{{tr "srch.agent"}}{{end}}">{{initials (who .Assignee)}}</span> <span{{whoAttr .Assignee}}>{{who .Assignee}}</span>{{else}}<span class="muted">{{tr "srch.unassigned"}}</span>{{end}}</td>
         <td class="c-sp num hide-s">{{if .Points}}{{pts .Points}}{{else if .Subtasks}}<span title="{{tr "srch.sum_hint"}}">Σ {{.Subtasks.Points}}</span>{{else}}<span class="muted" title="{{tr "srch.no_est"}}">–</span>{{end}}</td>
         <td class="c-updated upd hide-s" title="{{.UpdatedAt}}">{{ago .UpdatedAt}}</td>
       </tr>
@@ -76,7 +76,7 @@
       <tbody>{{range .Filters}}<tr>
         <td><a href="/search?filter={{.ID}}">{{.Name}}</a></td>
         <td><code>{{.JQL}}</code></td>
-        <td><span class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</span></td>
+        <td><span class="{{if isAgent .Author}}agent{{end}}"{{whoAttr .Author}}>{{who .Author}}</span></td>
         <td>{{if not $.ReadOnly}}<button class="x" data-filter-delete="{{.ID}}" data-name="{{.Name}}" aria-label="{{tr "srch.del_filter_aria" .Name}}" title="{{tr "srch.del_filter"}}">×</button>{{end}}</td>
       </tr>{{end}}</tbody>
     </table>

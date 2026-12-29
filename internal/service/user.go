@@ -120,11 +120,11 @@ func (s *UserService) Create(ctx context.Context, in UserInputDTO) (*UserDTO, er
 }
 
 // без пароля, глобальной роли и проектов; role — роль в пуле или пусто
-func (s *UserService) CreateAgent(ctx context.Context, name, role string) (*UserDTO, error) {
+func (s *UserService) CreateAgent(ctx context.Context, name, display, role string) (*UserDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	id, err := issue.CreateAgent(ctx, s.units, name, role)
+	id, err := issue.CreateAgent(ctx, s.units, name, display, role)
 	if err != nil {
 		return nil, err
 	}

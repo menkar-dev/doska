@@ -338,6 +338,12 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 	switch op {
 	case "empty", "not empty":
 	case "in", "not in":
+		// "assignee in agents" is the one function written without brackets
+		if n := p.peek(); strings.EqualFold(ft.S, "assignee") && n.kind == jWord && strings.EqualFold(n.S, "agents") && p.toks[p.i+1].kind != jLP {
+			p.next()
+			vals = append(vals, jqlVal{s: "agents", fn: true, pos: n.pos, end: n.end})
+			break
+		}
 		// IN openSprints() — функция вместо списка
 		if n := p.peek(); n.kind == jWord && p.toks[p.i+1].kind == jLP && p.toks[p.i+2].kind == jRP {
 			v, err := p.value()
@@ -633,10 +639,13 @@ func jqlAssignee(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 		return emptyCond(op, "t.assignee = ''"), nil, nil
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		if v.fn && v.s == "agents" {
+			return store.AgentsSQL, []any{store.Owner()}, nil
+		}
 		if v.fn && v.s != "currentuser" {
 			return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s)
 		}
-		// "!= owner" is what the board's "agents" means: a keyword, not a name someone typed
+		// "!= owner" is a keyword, not a name someone typed
 		if !v.fn && !(op == "!=" && strings.EqualFold(v.s, "owner")) {
 			c.note(func(f *store.JQLFacts) { f.Free = true })
 		}

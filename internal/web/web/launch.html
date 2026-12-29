@@ -1,22 +1,22 @@
 {{define "run-state"}}<span class="run-st" data-state="{{.State}}">{{trk "run.state." .State}}</span>{{end}}
 
 {{define "run-panel"}}{{$p := .}}{{$t := .T}}{{with .Runs}}{{$r := .Last}}{{$open := not (or (eq $t.Category "done") (eq $t.Category "cancelled") $t.ProjectArchived)}}{{$go := and .Enabled .CanLaunch $open}}{{if or $r $go (and .Enabled .Refusal)}}
-<section class="run-panel" data-runs="{{$t.ID}}" data-seen="{{.Seen}}"{{if .Active}} data-active{{end}}{{if $r}}{{if eq $r.State "lost"}} data-lost="{{$r.Who}}"{{end}}{{end}} aria-label="{{tr "run.title"}}">
+<section class="run-panel" data-runs="{{$t.ID}}" data-seen="{{.Seen}}"{{if .Active}} data-active{{end}}{{if $r}}{{if eq $r.State "lost"}} data-lost="{{who $r.Who}}"{{end}}{{end}} aria-label="{{tr "run.title"}}">
   <div class="run-line">
-    {{if $r}}{{template "run-state" $r}}<b class="run-who">{{$r.Who}}</b>
-    <span class="muted">{{tr "run.by" $r.StartedBy (agoEn $r.CreatedAt)}}{{if $r.RunningAt}} · {{tr "run.began" (whenEn $r.RunningAt)}}{{end}}{{if $r.EndedAt}} · {{tr "run.ended" (whenEn $r.EndedAt)}}{{end}}{{with $r.StoppedBy}} · {{tr "run.stopped_by" .}}{{end}}</span>
+    {{if $r}}{{template "run-state" $r}}<b class="run-who"{{whoAttr $r.Who}}>{{who $r.Who}}</b>
+    <span class="muted">{{tr "run.by" (who $r.StartedBy) (agoEn $r.CreatedAt)}}{{if $r.RunningAt}} · {{tr "run.began" (whenEn $r.RunningAt)}}{{end}}{{if $r.EndedAt}} · {{tr "run.ended" (whenEn $r.EndedAt)}}{{end}}{{with $r.StoppedBy}} · {{tr "run.stopped_by" (who .)}}{{end}}</span>
     {{else}}<b class="run-who">{{tr "run.title"}}</b>{{end}}
     <span class="run-acts">
-      {{if and $r .CanLaunch $r.CanStop}}<button type="button" class="danger" data-run-stop="{{$r.ID}}" data-who="{{$r.Who}}">{{tr "run.stop"}}</button>{{end}}
+      {{if and $r .CanLaunch $r.CanStop}}<button type="button" class="danger" data-run-stop="{{$r.ID}}" data-who="{{who $r.Who}}">{{tr "run.stop"}}</button>{{end}}
       {{if and $r $go $r.CanRetry}}<button type="button" class="primary" data-run-retry="{{$r.ID}}">{{tr "run.retry"}}</button>{{end}}
-      {{if and $go (not .Active)}}{{if .IsAgent $t.Assignee}}<button type="button" data-launch="{{$t.Assignee}}">{{tr "run.launch_agent" $t.Assignee}}</button>{{else}}<button type="button" data-launch="">{{tr "run.launch"}}</button>{{end}}{{end}}
+      {{if and $go (not .Active)}}{{if .IsAgent $t.Assignee}}<button type="button" data-launch="{{$t.Assignee}}">{{tr "run.launch_agent" (who $t.Assignee)}}</button>{{else}}<button type="button" data-launch="">{{tr "run.launch"}}</button>{{end}}{{end}}
     </span>
   </div>
   {{if $r}}{{if $r.NoteCode}}<p class="run-note">{{trk "run.note." $r.NoteCode}}</p>{{else if $r.Note}}<p class="run-note">{{if eq $r.State "queued"}}{{tr "run.deferred" $r.Note}}{{else}}{{$r.Note}}{{end}}</p>{{end}}{{end}}
   {{if $r}}{{if eq $r.State "lost"}}<p class="run-note">{{tr "run.lost"}}</p>{{end}}{{end}}
   {{with .Waiting}}<p class="run-note">{{trk "run.wait." .}}{{if and $p.IsAdmin (or (eq . "none") (eq . "offline"))}} <a href="/settings/projects/{{$t.Project}}#launch">{{tr "run.setup"}}</a> · <a href="{{tr "lch.help_url"}}" target="_blank" rel="noopener noreferrer">{{tr "lch.help"}}</a>{{end}}</p>{{end}}
   {{if .Enabled}}{{with .Refusal}}<p class="run-note">{{trk "run.need_" .}}</p>{{end}}{{end}}
-  {{if .Earlier}}<details class="run-past"><summary>{{tr "run.earlier" (len .Earlier)}}</summary><ul>{{range .Earlier}}<li>{{template "run-state" .}} {{.Who}} <span class="muted">{{tr "run.by" .StartedBy (whenEn .CreatedAt)}}{{if .NoteCode}} · {{trk "run.note." .NoteCode}}{{else if .Note}} · {{.Note}}{{end}}</span></li>{{end}}</ul></details>{{end}}
+  {{if .Earlier}}<details class="run-past"><summary>{{tr "run.earlier" (len .Earlier)}}</summary><ul>{{range .Earlier}}<li>{{template "run-state" .}} <span{{whoAttr .Who}}>{{who .Who}}</span> <span class="muted">{{tr "run.by" (who .StartedBy) (whenEn .CreatedAt)}}{{if .NoteCode}} · {{trk "run.note." .NoteCode}}{{else if .Note}} · {{.Note}}{{end}}</span></li>{{end}}</ul></details>{{end}}
 </section>{{end}}{{end}}{{end}}
 
 {{define "dlg-launch"}}{{with .Runs}}{{if and .Enabled .CanLaunch}}
@@ -24,7 +24,7 @@
   <form class="modal-form" method="dialog">
     <h2 id="dlg-launch-h">{{tr "run.pick_title"}}</h2>
     <label class="f-wide"><span class="f-l">{{tr "run.pick"}}</span><select name="who" required>
-      {{if .Agents}}<optgroup label="{{tr "run.pick_agent"}}">{{range .Agents}}<option value="agent:{{.}}">{{.}}</option>{{end}}</optgroup>{{end}}
+      {{if .Agents}}<optgroup label="{{tr "run.pick_agent"}}">{{range .Agents}}<option value="agent:{{.}}">{{whoTitle .}}</option>{{end}}</optgroup>{{end}}
       {{if .Roles}}<optgroup label="{{tr "run.pick_role"}}">{{range .Roles}}<option value="role:{{.}}">{{.}}</option>{{end}}</optgroup>{{end}}
     </select></label>
     {{if not .Agents}}<p class="ask-text">{{tr "run.no_agents"}}</p>{{end}}

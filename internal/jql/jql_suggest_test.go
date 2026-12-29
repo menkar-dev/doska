@@ -91,6 +91,8 @@ func TestSuggestContexts(t *testing.T) {
 		{"(status = done OR |", "field", []string{"label"}, nil},
 		{"status IN (done |", "keyword", []string{",", ")"}, nil},
 		{`status IN ("Done", |`, "value", []string{"Done"}, nil},
+		{"assignee in agents |", "keyword", []string{"AND", "ORDER BY"}, nil},
+		{"assignee in agents AND |", "field", []string{"status"}, nil},
 		{"sprint IN openSprints() |", "keyword", []string{"AND", "ORDER BY"}, nil},
 		{"assignee = currentUser() |", "keyword", []string{"AND"}, nil},
 		{"is: blocked |", "keyword", []string{"AND"}, nil},
