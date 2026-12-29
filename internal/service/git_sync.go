@@ -207,7 +207,7 @@ func (s *GitService) pollProject(ctx context.Context, g GitServer, project strin
 		at := issue.GitReading{Project: project, Server: server, Path: m.Path, Repo: m.RepoID}
 		if len(tokens) == 0 {
 			if badCommon || badOwn {
-				at.Token, at.Common = "", badCommon
+				at.Common = badCommon
 				if err := s.saveKeyError(ctx, project, server, m.Path); err != nil {
 					return err
 				}
@@ -217,6 +217,7 @@ func (s *GitService) pollProject(ctx context.Context, g GitServer, project strin
 		var out *gitResult
 		for _, t := range tokens {
 			if s.waiting(t) {
+				allCommon = allCommon && !t.common
 				continue
 			}
 			at.Token, at.Common = t.sealed, t.common

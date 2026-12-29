@@ -18,7 +18,7 @@ type World struct {
 	Repos map[string]*Repo // by path
 	// Denied permissions of the token (gitserver.Perm… values).
 	Denied map[string]bool
-	// Mode is "" or one of: "token" (refused), "limit", "broken" (no usable answer), "redirect" (to another host).
+	// Mode is "" or one of: "token" (refused), "closed" (the repositories refuse the token), "limit", "broken" (no usable answer), "redirect" (to another host).
 	Mode string
 	// Elsewhere is where "redirect" points: a server that must never be asked.
 	Elsewhere string
@@ -61,9 +61,8 @@ type Pull struct {
 	Unlisted bool
 }
 
-const Token = "github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz0123456789"
-
-func New() *World { return &World{Token: Token, Repos: map[string]*Repo{}, Denied: map[string]bool{}, Tokens: map[string][]string{}} }
+// New makes a world whose stub accepts @token.
+func New(token string) *World { return &World{Token: token, Repos: map[string]*Repo{}, Denied: map[string]bool{}, Tokens: map[string][]string{}} }
 
 // SHA is the id of the n-th commit of a test.
 func SHA(n int) string { return fmt.Sprintf("%040x", n) }

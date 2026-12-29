@@ -22,7 +22,7 @@ import (
 // The Git settings against the stub GitHub; screenshots go to GIT_SHOTS.
 func TestBrowserGitServers(t *testing.T) {
 	uiTest(t, func(u *U) {
-		world := gitservertest.New()
+		world := gitservertest.New(githubtest.Token)
 		stub := githubtest.Start(u.t, world)
 		svc := service.New(u.st)
 		svc.Git().UseServers(hubKey, github.New(stub.URL))

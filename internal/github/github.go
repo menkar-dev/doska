@@ -185,7 +185,7 @@ func (c *Client) Branches(ctx context.Context, token, path string, known map[str
 	var repo struct {
 		Branch string `json:"default_branch"`
 	}
-	if _, err := c.get(ctx, token, path, "", gitserver.PermBranches, &repo); err != nil {
+	if _, err := c.get(ctx, token, path, "", "", &repo); err != nil {
 		return out, err
 	}
 	for page := 1; page <= branchPages; page++ {
@@ -455,6 +455,9 @@ func (c *Client) get(ctx context.Context, token, repo, path, perm string, v any)
 		return res.Header, gitserver.LimitError{Until: c.reset(res.Header)}
 	case res.StatusCode == http.StatusUnauthorized:
 		return res.Header, gitserver.ErrToken
+	case res.StatusCode == http.StatusForbidden && perm == "" && repo != "":
+		// the repository itself is closed to the token (SSO, an IP list)
+		return res.Header, gitserver.ErrNotFound
 	case res.StatusCode == http.StatusForbidden:
 		return res.Header, gitserver.MissingError{Permission: perm}
 	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusMovedPermanently ||

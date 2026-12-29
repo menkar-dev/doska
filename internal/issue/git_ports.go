@@ -40,6 +40,7 @@ type GitTx interface {
 	AddGitCommit(ctx context.Context, repo, task int64, c GitCommit, server bool) error
 	RemoveGitCommits(ctx context.Context, repo int64, branch string, shas []string) error
 	// KeepGitServerCommits drops the other commits the server told of the branch.
+	MoveGitCommits(ctx context.Context, repo int64, branch string, shas, listed []string) error
 	KeepGitServerCommits(ctx context.Context, repo int64, branch string, shas []string) error
 	// KeepGitServerBranches forgets the heads of other branches and those of the server's left without commits.
 	KeepGitServerBranches(ctx context.Context, repo int64, branches []string) error

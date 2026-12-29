@@ -70,6 +70,8 @@ type GitServerDTO struct {
 	KeyError    bool     `json:"key_error,omitempty"`
 	NewTokenURL string   `json:"new_token_url,omitempty"`
 	TokensURL   string   `json:"tokens_url,omitempty"`
+	// Manage: the caller may set and delete the token
+	Manage bool `json:"manage"`
 }
 
 type GitTokenDTO struct {

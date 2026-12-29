@@ -128,6 +128,7 @@ func (r gitTx) AddGitServerRepo(ctx context.Context, project, name, at string) (
 func (r gitTx) AddGitBranch(ctx context.Context, repo, task int64, branch, at string, server bool, total int) error {
 	_, err := r.tx.ExecContext(ctx, `INSERT INTO git_branches(repo_id, task_id, branch, updated_at, from_server, commits_total) VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (repo_id, task_id, branch) DO UPDATE SET updated_at = excluded.updated_at,
+		from_server = git_branches.from_server OR excluded.from_server,
 		commits_total = CASE WHEN excluded.commits_total > 0 THEN excluded.commits_total ELSE git_branches.commits_total END`,
 		repo, task, branch, at, server, total)
 	return err
@@ -152,6 +153,16 @@ func gitList(v []string) string {
 func (r gitTx) KeepGitServerCommits(ctx context.Context, repo int64, branch string, shas []string) error {
 	_, err := r.tx.ExecContext(ctx, `DELETE FROM git_commits WHERE repo_id = ? AND branch = ? AND from_server
 		AND sha NOT IN (SELECT json_array_elements_text(?::json))`, repo, branch, gitList(shas))
+	return err
+}
+
+// MoveGitCommits gives a branch the commits listed under a name the server had and has no more.
+func (r gitTx) MoveGitCommits(ctx context.Context, repo int64, branch string, shas, listed []string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE git_commits c SET branch = ? WHERE c.repo_id = ? AND c.from_server
+		AND c.sha IN (SELECT json_array_elements_text(?::json)) AND c.branch NOT IN (SELECT json_array_elements_text(?::json))
+		AND EXISTS (SELECT 1 FROM git_branches o WHERE o.repo_id = c.repo_id AND o.task_id = c.task_id AND o.branch = c.branch AND o.from_server)
+		AND EXISTS (SELECT 1 FROM git_branches n WHERE n.repo_id = c.repo_id AND n.task_id = c.task_id AND n.branch = ?)`,
+		branch, repo, gitList(shas), gitList(listed), branch)
 	return err
 }
 

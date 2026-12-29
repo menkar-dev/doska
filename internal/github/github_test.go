@@ -11,13 +11,12 @@ import (
 	"github.com/menkar-dev/doska/internal/github"
 	"github.com/menkar-dev/doska/internal/github/githubtest"
 	"github.com/menkar-dev/doska/internal/gitserver/gitservertest"
-	"github.com/menkar-dev/doska/internal/service"
 )
 
 func TestContract(t *testing.T) {
-	gitservertest.Run(t, func(t *testing.T, w *gitservertest.World) service.GitServer {
+	gitservertest.Run(t, gitservertest.Connector{Token: githubtest.Token, Connect: func(t *testing.T, w *gitservertest.World) gitservertest.Server {
 		return github.New(githubtest.Start(t, w).URL)
-	})
+	}})
 }
 
 func TestLinks(t *testing.T) {

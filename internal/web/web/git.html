@@ -38,8 +38,10 @@
     </tbody></table>
   </div>{{end}}
   {{if not .ReadOnly}}{{with .Server}}{{if not .Available}}<div class="ps-opt"><span class="muted">{{tr "git.no_key"}}</span></div>
-  {{else if eq .Token "none"}}{{if $.Admin}}<div class="ps-opt ps-block"><form class="git-two" data-git-add data-server="{{.ID}}">
-      <label for="git-token">{{tr "git.tok" .Name}}</label><div class="git-add"><input id="git-token" type="password" name="token" autocomplete="off" spellcheck="false" required><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></div>
+  {{else if eq .Token "none"}}{{if and $.Admin $.Repos}}<div class="ps-opt ps-block" data-git-server="{{.ID}}" data-name="{{.Name}}"><b>{{tr "git.tok" .Name}}</b>
+    <form class="git-add" data-git-save><input type="password" name="token" autocomplete="new-password" spellcheck="false" required aria-label="{{tr "git.tok" .Name}}"><button type="submit" class="primary">{{tr "git.save"}}</button><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></form></div>
+  {{else if $.Admin}}<div class="ps-opt ps-block"><form class="git-two" data-git-add data-server="{{.ID}}">
+      <label for="git-token">{{tr "git.tok" .Name}}</label><div class="git-add"><input id="git-token" type="password" name="token" autocomplete="new-password" spellcheck="false" required><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></div>
       <label for="git-repo">{{tr "git.th_repo"}}</label><div class="git-add"><input id="git-repo" type="text" name="repo" placeholder="{{tr "git.repo_placeholder"}}" autocomplete="off" spellcheck="false" maxlength="300" required></div>
       <p class="git-err" role="alert" hidden></p>
       <button type="submit" class="primary go">{{tr "git.connect"}}</button>
@@ -49,7 +51,7 @@
       <p class="git-err" role="alert" hidden></p></form></div>
     {{template "git-token-line" (dict "Server" . "Admin" $.Admin)}}
   {{end}}{{end}}
-  <div class="ps-opt ps-block"><details class="git-more"><summary>{{tr "git.more"}}</summary>
+  <div class="ps-opt ps-block"><details class="git-more"><summary>{{$name := "Git"}}{{with .Server}}{{$name = .Name}}{{end}}{{tr "git.more" $name}}</summary>
     <ol class="git-steps">
       <li><span>{{tr "git.step_script"}}</span><a class="yt-btn" href="/api/v1/projects/{{.Project}}/git/script" download="doska-git.sh">{{tr "git.download"}}</a></li>
       <li><span>{{tr "git.step_token"}}</span><div><button type="button" data-git-token>{{tr "git.get_token"}}</button>
@@ -66,14 +68,15 @@
   <div class="body">
   {{range .}}<div class="ps-opt ps-block" data-git-server="{{.ID}}" data-name="{{.Name}}">
   {{if not .Available}}<b>{{.Name}}</b> <span class="muted">{{tr "git.no_key"}}</span>
+  {{else if not .Manage}}<b>{{tr "git.tok" .Name}}</b> <span class="muted">{{tr "err.git.token_person"}}</span>
   {{else if eq .State "none"}}<b>{{tr "git.tok" .Name}}</b>
-    <form class="git-add" data-git-save><input type="password" name="token" autocomplete="off" spellcheck="false" required aria-label="{{tr "git.tok" .Name}}"><button type="submit" class="primary">{{tr "git.save"}}</button><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></form>
+    <form class="git-add" data-git-save><input type="password" name="token" autocomplete="new-password" spellcheck="false" required aria-label="{{tr "git.tok" .Name}}"><button type="submit" class="primary">{{tr "git.save"}}</button><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></form>
     {{if .OwnProjects}}<p class="muted small">{{tr "wsgit.own" (join .OwnProjects ", ")}}</p>{{end}}
   {{else}}<div class="git-tok"><b>{{tr "git.tok" .Name}}</b>
       {{if eq .State "refused"}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr "wsgit.bad"}}</span>{{else if .KeyError}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr "git.err_key" .Name}}</span>{{else if eq .State "partial"}}<span class="run-st cd-st st-when">{{tr "wsgit.partial"}}</span>{{else}}<span class="run-st cd-st st-passed">{{template "gi" "passed"}}{{tr "wsgit.works"}}</span>{{end}}
       {{if .Expires}}<span class="muted">{{tr "wsgit.until" (date (slice .Expires 0 10))}}</span>{{end}}
       <span class="end">{{if ne .State "refused"}}<button type="button" data-git-replace>{{tr "git.replace"}}</button> {{end}}<button type="button" data-git-drop>{{tr "wsgit.delete"}}</button></span></div>
-    <form class="git-add" data-git-save {{if and (ne .State "refused") (not .KeyError)}}hidden{{end}}><input type="password" name="token" autocomplete="off" spellcheck="false" required aria-label="{{tr "git.tok" .Name}}"><button type="submit" class="primary">{{tr "git.replace"}}</button><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></form>
+    <form class="git-add" data-git-save {{if and (ne .State "refused") (not .KeyError)}}hidden{{end}}><input type="password" name="token" autocomplete="new-password" spellcheck="false" required aria-label="{{tr "git.tok" .Name}}"><button type="submit" class="primary">{{tr "git.replace"}}</button><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></form>
     {{if ne .State "refused"}}<table class="set-table git-tbl git-perm"><thead><tr><th>{{tr "wsgit.th_what"}}</th><th>{{tr "wsgit.th_perm" .Name}}</th><th></th></tr></thead><tbody>
     {{range .Permissions}}<tr><td>{{tr (printf "wsgit.p_%s" .ID)}}{{if eq .Allowed "no"}}<span class="fix">{{tr "wsgit.tick" .Name}}</span>{{end}}</td><td class="muted">{{.Name}}</td><td>{{if eq .Allowed "yes"}}<span class="run-st cd-st st-passed">{{template "gi" "passed"}}{{tr "wsgit.yes"}}</span>{{else if eq .Allowed "no"}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr "wsgit.no"}}</span>{{else}}<span class="muted">—</span>{{end}}</td></tr>{{end}}
     </tbody></table>{{end}}

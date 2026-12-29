@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/github"
 	"github.com/menkar-dev/doska/internal/github/githubtest"
@@ -21,7 +22,7 @@ import (
 )
 
 const (
-	hubToken = gitservertest.Token
+	hubToken = githubtest.Token
 	hubKey   = "test-key-test-key-test-key-test-key"
 	hubRepo  = "lydia/greenhouse-api"
 )
@@ -40,7 +41,7 @@ type gitHubBoard struct {
 func newGitHubBoard(t *testing.T) *gitHubBoard {
 	t.Helper()
 	e := newOneProject(t)
-	b := &gitHubBoard{oneProject: e, world: gitservertest.New()}
+	b := &gitHubBoard{oneProject: e, world: gitservertest.New(githubtest.Token)}
 	b.key = b.handle(t, e.card(t, "infra", "one"))
 	b.stub = githubtest.Start(t, b.world)
 	b.svc = service.New(e.st)
@@ -422,21 +423,112 @@ func TestGitServerAccess(t *testing.T) {
 	}
 }
 
-// The number of requests for 20 repositories with 10 branches and 5 open pull requests each.
-func TestGitRequestBudget(t *testing.T) {
+// A token of the board is set, deleted and checked by a person only.
+func TestGitTokenNeedsAPerson(t *testing.T) {
+	routes := [][2]string{{"PUT", "/api/v1/git/servers/github/token"}, {"DELETE", "/api/v1/git/servers/github/token"},
+		{"POST", "/api/v1/git/servers/github/check"}}
+	refused := func(t *testing.T, name string, req func(method, path string) (int, []byte)) {
+		t.Helper()
+		for _, r := range routes {
+			if code, out := req(r[0], r[1]); code != 403 {
+				t.Errorf("%s, %s %s: %d %s", name, r[0], r[1], code, out)
+			}
+		}
+	}
+	body := map[string]any{"token": githubtest.Token}
+
+	t.Run("shared token and agents", func(t *testing.T) {
+		srv, st := usersServer(t, "infra")
+		admin := mustLogin(t, srv, "owner", "owner-password-1")
+		if code, out := asAgent(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "project": "infra", "author": "bot-git"}); code != 201 {
+			t.Fatal(code, string(out))
+		}
+		agent := issueToken(t, admin, userByAuthor(t, admin, "bot-git").ID)
+		for name, token := range map[string]string{"the shared token": usersToken, "an agent token": agent.Token} {
+			refused(t, name, func(method, path string) (int, []byte) { return withToken(t, srv, token, method, path, body) })
+		}
+		ctx := service.WithAgentSession(service.WithPrincipal(service.WithActor(context.Background(),
+			service.Actor{Via: service.ViaREST}), &service.Principal{Admin: true}), 1)
+		if service.CanManageTokens(ctx) {
+			t.Error("an agent session manages tokens")
+		}
+		_ = st
+	})
+
+	t.Run("open mode", func(t *testing.T) {
+		st, err := store.OpenMem(t, time.Hour)
+		store.Must(t, err)
+		t.Cleanup(func() { st.Close() })
+		h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
+		store.Must(t, err)
+		srv := httptest.NewServer(h)
+		t.Cleanup(srv.Close)
+		refused(t, "open mode", func(method, path string) (int, []byte) { return withToken(t, srv, "", method, path, body) })
+	})
+}
+
+// A renamed branch is shown under its new name only; one the hook alone reported stays.
+func TestGitRenamedBranch(t *testing.T) {
 	b := newGitHubBoard(t)
+	r := b.world.Repo(hubRepo, 3)
+	r.Branch(b.key+"-old", 1000, "one")
+	r.Branch("other", 2000, "names "+b.key)
+	b.add(t, hubRepo, githubtest.Token, 201)
+	b.poll()
+	var token struct{ Token string }
+	store.Must(t, json.Unmarshal(b.admin.want(t, "POST", gitRepos, map[string]any{}, 201), &token))
+	if code, out := gitPost(t, b.srv.URL, token.Token, gitMsg("greenhouse-api", b.key+"-local", true, []string{"github " + hubRepo},
+		[2]string{gitservertest.SHA(9000), "local"})); code != 204 {
+		t.Fatal(code, string(out))
+	}
+	b.set(func() { r.Branches[0].Name = b.key + "-new" })
+	b.poll()
+	var names []string
+	rows, err := b.st.DB.Query(`SELECT branch FROM git_branches UNION SELECT branch FROM git_commits ORDER BY 1`)
+	store.Must(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var n string
+		store.Must(t, rows.Scan(&n))
+		names = append(names, n)
+	}
+	want := []string{b.key + "-local", b.key + "-new", "other"}
+	if !slices.Equal(names, want) {
+		t.Errorf("branches %v, want %v", names, want)
+	}
+	if n := b.count(t, fmt.Sprintf(`SELECT COUNT(*) FROM git_commits WHERE branch = '%s-new'`, b.key)); n != 1 {
+		t.Errorf("commits of the new name: %d", n)
+	}
+}
+
+// The requests for 20 repositories with 10 branches each: with 5 open pull requests (the card's case) and with 100.
+func TestGitRequestBudget(t *testing.T) {
+	for _, c := range []struct {
+		pulls, first, idle, active int
+	}{{5, 800, 300, 80}, {100, 1600, 700, 200}} {
+		t.Run(fmt.Sprintf("%d pull requests", c.pulls), func(t *testing.T) { gitBudget(t, c.pulls, c.first, c.idle, c.active) })
+	}
+}
+
+func gitBudget(t *testing.T, pulls, firstMax, idleMax, activeMax int) {
+	b := newGitHubBoard(t)
+	// an issue keeps 20 pull requests of a repository: enough issues that each pull request is kept
+	keys := []string{b.key}
+	for i := 1; i < 5; i++ {
+		keys = append(keys, b.handle(t, b.oneProject.card(t, "infra", fmt.Sprintf("issue %d", i))))
+	}
 	var repos []*gitservertest.Repo
 	for i := range 20 {
 		r := b.world.Repo(fmt.Sprintf("lydia/repo-%d", i), 150)
 		for n := range 10 {
 			r.Branch(fmt.Sprintf("feature-%d", n), 1000+100*n, "work")
 		}
-		for n := range 5 {
-			r.Pulls = append(r.Pulls, gitservertest.Pull{Number: n + 1, Title: b.key, State: gitserver.Open, Branch: fmt.Sprintf("feature-%d", n),
-				Head: gitservertest.SHA(1000 + 100*n)})
+		for n := range pulls {
+			r.Pulls = append(r.Pulls, gitservertest.Pull{Number: n + 1, Title: keys[n%len(keys)], State: gitserver.Open, Branch: fmt.Sprintf("feature-%d", n%10),
+				Head: gitservertest.SHA(1000 + 100*(n%10))})
 		}
 		repos = append(repos, r)
-		b.add(t, fmt.Sprintf("lydia/repo-%d", i), hubToken, 201)
+		b.add(t, fmt.Sprintf("lydia/repo-%d", i), githubtest.Token, 201)
 	}
 	round := func(name string) (int, int) {
 		b.stub.Take()
@@ -446,20 +538,22 @@ func TestGitRequestBudget(t *testing.T) {
 		return calls, calls - unchanged
 	}
 	b.stub.Take()
-	if _, counted := round("first reading"); counted > 800 {
-		t.Errorf("first: %d", counted)
+	if _, counted := round("first reading"); counted > firstMax {
+		t.Errorf("first reading: %d", counted)
 	}
 	round("second")
-	if calls, counted := round("nothing changed"); counted != 0 || calls > 20*14 {
+	round("third")
+	round("fourth")
+	if calls, counted := round("nothing changed"); counted != 0 || calls > idleMax {
 		t.Errorf("idle: %d requests, %d counted", calls, counted)
 	}
 	b.set(func() {
 		for _, r := range repos {
-			r.Branch("feature-0", 5000, "more")
+			r.Branch("feature-7", 5000, "more", "work")
 		}
 	})
-	if _, counted := round("one branch moved in each"); counted > 20*8 {
-		t.Errorf("active: %d", counted)
+	if _, counted := round("one branch moved in each"); counted > activeMax {
+		t.Errorf("one moved branch: %d", counted)
 	}
 }
 

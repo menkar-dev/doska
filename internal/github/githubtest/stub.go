@@ -29,6 +29,9 @@ type Stub struct {
 	asked            []string
 }
 
+// Token has the shape the connector takes.
+const Token = "github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz0123456789"
+
 func Start(t *testing.T, w *gitservertest.World) *Stub {
 	s := &Stub{t: t, w: w}
 	srv := httptest.NewServer(s)
@@ -65,6 +68,9 @@ func (s *Stub) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	switch {
 	case s.w.Mode == "token" || token != s.w.Token && !extra:
 		rw.WriteHeader(http.StatusUnauthorized)
+		return
+	case s.w.Mode == "closed" && strings.HasPrefix(r.URL.Path, "/repos/"):
+		rw.WriteHeader(http.StatusForbidden)
 		return
 	case s.w.Mode == "limit":
 		rw.Header().Set("X-RateLimit-Remaining", "0")

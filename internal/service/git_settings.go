@@ -151,7 +151,7 @@ func (s *GitService) projectServer(ctx context.Context, g GitServer, project str
 	if v.Token != "none" {
 		v.Missing = missingOf(about, units)
 	}
-	if !IsAdmin(ctx) {
+	if !CanManageTokens(ctx) {
 		users, err := s.users.Users(ctx)
 		if err != nil {
 			return nil, err
@@ -238,9 +238,15 @@ func (s *GitService) ReadSuggested(ctx context.Context, project string, repo int
 	return nil
 }
 
+// CanManageTokens: a global administrator signed in personally. The shared token, open mode and agents may not.
+func CanManageTokens(ctx context.Context) bool {
+	p, a := issue.PrincipalOf(ctx), ActorOf(ctx)
+	return p != nil && p.Admin && (a.Via == ViaUI || a.Via == ViaREST) && issue.AgentSessionOf(ctx) == 0
+}
+
 func (s *GitService) adminServer(ctx context.Context, server string) (GitServer, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
+	if !CanManageTokens(ctx) {
+		return nil, i18n.Forbidden("err.git.token_person")
 	}
 	g := s.server(server)
 	if g == nil {
@@ -375,7 +381,7 @@ func (s *GitService) Servers(ctx context.Context) ([]GitServerDTO, error) {
 	out := []GitServerDTO{}
 	for _, g := range s.hub.servers {
 		about := g.About()
-		v := GitServerDTO{ID: about.ID, Name: about.Name, State: "none", Available: s.hub.key != "", NewTokenURL: about.NewTokenURL,
+		v := GitServerDTO{ID: about.ID, Name: about.Name, State: "none", Available: s.hub.key != "", Manage: CanManageTokens(ctx), NewTokenURL: about.NewTokenURL,
 			TokensURL: about.TokensURL, Permissions: []GitPermissionDTO{}}
 		stored, found, err := s.repo.GitServerToken(ctx, about.ID)
 		if err != nil {

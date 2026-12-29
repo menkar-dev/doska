@@ -26,9 +26,6 @@ const (
 	gitKeptPulls = 20
 )
 
-// the journals of existing boards hold these, so their texts stay
-var _ = []i18n.M{Ev("au.github_token"), Ev("au.github_off"), Ev("au.github_repo"), Ev("au.github_repo_off")}
-
 // the only server the hook script knows how to name
 const gitHubServer = "github"
 
@@ -346,12 +343,13 @@ func ApplyGitBranches(ctx context.Context, units AdminRepo, s GitReading, list g
 		touched := map[int64]bool{}
 		var names []string
 		for _, b := range list.Items {
-			branch := gitBranchName(b.Name)
-			if branch == "" {
-				continue
+			if branch := gitBranchName(b.Name); branch != "" {
+				names = append(names, branch)
 			}
-			names = append(names, branch)
-			if !b.Read {
+		}
+		for _, b := range list.Items {
+			branch := gitBranchName(b.Name)
+			if branch == "" || !b.Read {
 				continue
 			}
 			own, err := issues(gitKeys(branch))
@@ -394,6 +392,12 @@ func ApplyGitBranches(ctx context.Context, units AdminRepo, s GitReading, list g
 						return err
 					}
 					touched[task] = true
+				}
+			}
+			// a renamed branch: its commits follow it
+			if list.Complete {
+				if err := tx.MoveGitCommits(ctx, s.Repo, branch, shas, names); err != nil {
+					return err
 				}
 			}
 			// a whole list of the branch: what was rewritten is gone

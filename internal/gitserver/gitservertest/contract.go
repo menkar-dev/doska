@@ -12,22 +12,40 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/gitserver"
-	"github.com/menkar-dev/doska/internal/service"
 )
 
 // Connector starts a stub server showing the world and returns a connector talking to it. The stub fails the test on a
 // request that writes or asks for code.
-type Connector func(t *testing.T, w *World) service.GitServer
+type Connector struct {
+	// Token is one of the server's own kind, accepted by ValidToken.
+	Token   string
+	Connect func(t *testing.T, w *World) Server
+}
+
+// Server is what the set asks a connector for: the method set of the board's service.GitServer.
+type Server interface {
+	About() gitserver.About
+	ValidToken(token string) bool
+	ParseRepo(input string) (path string, ok bool)
+	RepoURL(path string) string
+	PullURL(path string, number int) (page, checks string)
+	Check(ctx context.Context, token, path string) (gitserver.Access, error)
+	Branches(ctx context.Context, token, path string, known map[string]string, most int) (gitserver.Branches, error)
+	Pulls(ctx context.Context, token, path string) ([]gitserver.Pull, error)
+	Pull(ctx context.Context, token, path string, number int) (gitserver.Pull, error)
+	Tests(ctx context.Context, token, path, commit string) (gitserver.Tests, error)
+}
 
 const repo = "lydia/greenhouse-api"
 
 // Run is the contract.
-func Run(t *testing.T, connect Connector) {
+func Run(t *testing.T, c Connector) {
 	ctx := context.Background()
-	start := func(t *testing.T) (*World, *Repo, service.GitServer) {
-		w := New()
+	Token := c.Token
+	start := func(t *testing.T) (*World, *Repo, Server) {
+		w := New(Token)
 		r := w.Repo(repo, 150)
-		return w, r, connect(t, w)
+		return w, r, c.Connect(t, w)
 	}
 	perms := []string{gitserver.PermBranches, gitserver.PermPulls, gitserver.PermRuns, gitserver.PermStatuses}
 
@@ -81,7 +99,7 @@ func Run(t *testing.T, connect Connector) {
 				t.Errorf("without %s: %+v %v", p.ID, a, err)
 			}
 		}
-		if _, err := g.Check(ctx, "github_pat_another000000000000000", repo); !errors.Is(err, gitserver.ErrToken) {
+		if _, err := g.Check(ctx, Token+"x", repo); !errors.Is(err, gitserver.ErrToken) {
 			t.Errorf("another token: %v", err)
 		}
 	})
@@ -136,6 +154,30 @@ func Run(t *testing.T, connect Connector) {
 		var missing gitserver.MissingError
 		if _, err := g.Branches(ctx, Token, repo, nil, 10); !errors.As(err, &missing) || missing.Permission != gitserver.PermBranches {
 			t.Errorf("denied: %v", err)
+		}
+	})
+
+	t.Run("many branches", func(t *testing.T) {
+		_, r, g := start(t)
+		for i := range 150 {
+			r.Branch(fmt.Sprintf("b-%03d", i), 10000+i, "work")
+		}
+		got, err := g.Branches(ctx, Token, repo, nil, 1)
+		if err != nil || !got.Complete || len(got.Items) != 150 {
+			t.Fatalf("%d listed, complete %v, %v", len(got.Items), got.Complete, err)
+		}
+	})
+
+	t.Run("closed repository", func(t *testing.T) {
+		w, _, g := start(t)
+		w.Lock()
+		w.Mode = "closed"
+		w.Unlock()
+		if _, err := g.Check(ctx, Token, repo); !errors.Is(err, gitserver.ErrNotFound) {
+			t.Errorf("check: %v", err)
+		}
+		if _, err := g.Branches(ctx, Token, repo, nil, 10); !errors.Is(err, gitserver.ErrNotFound) {
+			t.Errorf("branches: %v", err)
 		}
 	})
 

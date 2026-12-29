@@ -406,7 +406,20 @@ func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, no
 	units := map[int64]*GitUnit{}
 	// two folders without a server repository that carry one name are clones of one
 	names := map[string]int{}
-	for _, u := range FoldGitRemotes(remotes) {
+	folded := FoldGitRemotes(remotes)
+	read := map[string][]*GitUnit{} // by the name their hooks gave
+	for _, u := range folded {
+		if u.Path != "" && u.Name() != "" {
+			read[u.Name()] = append(read[u.Name()], u)
+		}
+	}
+	for _, u := range folded {
+		if same := read[u.Name()]; u.Path == "" && len(same) == 1 {
+			for _, m := range u.Rows {
+				units[m.RepoID] = same[0]
+			}
+			continue
+		}
 		for _, m := range u.Rows {
 			units[m.RepoID] = u
 		}

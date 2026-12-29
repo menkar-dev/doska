@@ -246,7 +246,8 @@ First time:
 
 1. Set `TASKBOARD_SECRET_KEY` and restart. It must be random (`openssl rand -hex 32`), not a phrase. Changing it means
    entering the tokens again.
-2. A global administrator sets one token for the whole board: on the first visit of the Git settings, or under Settings →
+2. A global administrator, signed in with a personal account (not with `TASKBOARD_TOKEN`, in open mode or as an agent),
+   sets one token for the whole board: on the first visit of the Git settings, or under Settings →
    Workspace → **Git servers**. Make a [fine-grained personal access token](https://github.com/settings/personal-access-tokens)
    for the needed repositories only, with read access to **Contents**, **Pull requests**, **Actions** and **Commit
    statuses** (the "Create on GitHub" link fills them in). *Contents* is what branches and commits need. The board only
@@ -260,6 +261,7 @@ What is read:
 - Branches other than the main one whose name or commits carry issue keys. The number of commits is the number the
   branch has and the main one has not; an issue shows the newest 20. On the first reading of a branch with more than 100
   own commits, keys named only in older ones are not seen.
+- The first 300 branches of a repository. A renamed repository reads as "No access": remove it and add it again.
 - Pull requests whose branch or title names an issue; one from a fork only if its author is the owner, a member or a
   collaborator. An issue keeps the 20 newest. Test results are those of GitHub Actions and commit statuses.
 - Search: `branch is not empty`, `branch ~ fix`, `pr = open`, `pr = merged`, `pr is empty`.
@@ -473,6 +475,11 @@ image does not start on a newer schema. After `scripts/deploy.sh` that is
 `docker tag doska:previous doska:local && docker compose up -d`. With the published image set `DOSKA_TAG` to the previous
 version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` and `doska_pgbackups`. A version from before
 [database passwords](#database-passwords) were generated also needs the `compose.yaml` of that time.
+
+### Upgrading to the Git settings without scripts
+
+The REST routes `GET/PUT/DELETE /api/v1/projects/{key}/git/github` and `PUT .../git/github/repos/{id}` are gone:
+repositories are under `.../git/repos`, the token under `/api/v1/git/servers/{server}/token`.
 
 ### Upgrading to agent tokens
 

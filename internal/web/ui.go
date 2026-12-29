@@ -1582,7 +1582,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	gitView := gitSettings{Project: proj.Key, ReadOnly: proj.Archived, Admin: service.IsAdmin(ctx), Repos: git.Repos}
+	gitView := gitSettings{Project: proj.Key, ReadOnly: proj.Archived, Admin: service.CanManageTokens(ctx), Repos: git.Repos}
 	if len(git.Servers) > 0 {
 		gitView.Server = &git.Servers[0]
 	}
