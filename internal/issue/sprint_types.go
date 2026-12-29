@@ -72,7 +72,7 @@ type CompleteInput struct {
 	NewSprint *SprintInput
 }
 
-// Skipped — кого правила не пустили, отметка цела. Только видимые читающему.
+// Skipped — кого не пустили правила или права создающего, отметка цела. Только видимые читающему.
 type Adopted struct {
 	Into           string
 	Tasks, Skipped []Ref

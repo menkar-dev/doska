@@ -41,6 +41,7 @@ type TaskRepo interface {
 	ProjectOf(ctx context.Context, id int64) (project string, found bool, err error)
 	Assignee(ctx context.Context, id int64) (name string, user int64, err error)
 	ParentOf(ctx context.Context, id int64) (int64, error)
+	TaskLabel(ctx context.Context, id int64) string
 	ResolveRef(ctx context.Context, ref string) (int64, error)
 	Assignees(ctx context.Context) ([]string, error)
 }

@@ -243,7 +243,7 @@ func TestNextSprintSkippedStayNearest(t *testing.T) {
 			t.Fatalf("не пущенная: %+v", sp)
 		}
 	}
-	hint("The sprint rules did not let these issues in.")
+	hint("The sprint rules or rights did not let these issues in.")
 
 	open := nsNew(t, srv, map[string]any{"sprint": "Alpha"})
 	call(t, srv, "POST", fmt.Sprintf("/api/sprints/%d/start", alpha.ID), map[string]any{"author": "claude-test"}, 200)

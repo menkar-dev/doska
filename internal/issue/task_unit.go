@@ -292,7 +292,7 @@ func (a TaskAccess) checkOldParents(ctx context.Context, next int64, ids []int64
 			return err
 		}
 		if !a.Rights.Writer(ctx).CanSee(project) {
-			return i18n.Forbidden("err.link.hidden_parent", id)
+			return i18n.Forbidden("err.link.hidden_parent", a.Tasks.TaskLabel(ctx, id))
 		}
 		if err := a.checkParent(ctx, old, []int64{id}); err != nil {
 			return err

@@ -223,8 +223,6 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 		}
 		p.Parent = &v
 	}
-	// the old-parent check is repeated in the write transaction
-	ctx = Guarded(ctx)
 	if err := r.CheckTargets(ctx, p, in.IDs...); err != nil {
 		return nil, err
 	}

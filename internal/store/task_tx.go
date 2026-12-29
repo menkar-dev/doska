@@ -92,7 +92,7 @@ func (t taskTx) LastAuthor(ctx context.Context, id int64) string {
 	return who
 }
 
-func (t taskTx) TaskLabel(ctx context.Context, id int64) string { return taskLabel(ctx, t.q, id) }
+func (t taskRepo) TaskLabel(ctx context.Context, id int64) string { return taskLabel(ctx, t.q, id) }
 
 func (t taskTx) LinkTarget(ctx context.Context, id int64) (issue.LinkTarget, error) {
 	task, err := getTx(ctx, t.q, id)
