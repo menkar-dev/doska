@@ -263,8 +263,8 @@ and pull requests that name its keys; he also learns whether a repository exists
 all project administrators may see.
 
 **Requests.** GitHub allows 5000 an hour for a token; unchanged answers are free. With 20 repositories of 10 branches
-and 5 open pull requests each, the first reading takes about 700 requests, a round with nothing new none that count,
-and a push to a branch about 5. A round reads at most 10 changed branches and 20 test results of a repository; near the
+and 5 open pull requests each, the first reading takes about 550 requests, a round with nothing new none that count,
+and a push to a branch about 3. A round reads at most 10 changed branches and 20 test results of a repository; near the
 limit the board waits for it to reset.
 
 Upgrading: connections, links and the tokens projects had are kept. A project's own token is used until the common one
