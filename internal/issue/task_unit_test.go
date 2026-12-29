@@ -13,6 +13,8 @@ type accTasks struct {
 	looks int
 }
 
+func (a *accTasks) Assignee(context.Context, int64) (string, int64, error) { return "", 0, nil }
+
 func (a *accTasks) ProjectOf(_ context.Context, id int64) (string, bool, error) {
 	a.looks++
 	p, ok := a.byID[id]

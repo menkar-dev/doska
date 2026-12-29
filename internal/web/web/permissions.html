@@ -1,7 +1,7 @@
 {{define "grant-matrix"}}<table class="matrix perm-matrix">
-        <thead><tr><th></th>{{range .Roles}}<th scope="col">{{.Name}}</th>{{end}}</tr></thead>
-        <tbody>{{$s := .S}}{{$roles := .Roles}}{{range $perm := .Perms}}{{$on := index $s.Grants $perm}}
-          <tr><th scope="row" title="{{trk "perm.hint." $perm}}">{{trk "perm." $perm}}</th>{{range $roles}}<td><input type="checkbox" name="{{$perm}}:{{.Key}}" data-grant="{{$perm}}" value="{{.Key}}" aria-label="{{trk "perm." $perm}} — {{.Name}}" {{if has $on .Key}}checked{{end}}></td>{{end}}</tr>{{end}}
+        <thead><tr><th></th>{{range .Roles}}<th scope="col">{{.Name}}</th>{{end}}<th scope="col" class="own" title="{{tr "prm.assignee_hint"}}">{{tr "prm.assignee"}}</th></tr></thead>
+        <tbody>{{$s := .S}}{{$roles := .Roles}}{{$own := .Own}}{{range $perm := .Perms}}{{$on := index $s.Grants $perm}}
+          <tr><th scope="row" title="{{trk "perm.hint." $perm}}">{{trk "perm." $perm}}</th>{{range $roles}}<td><input type="checkbox" name="{{$perm}}:{{.Key}}" data-grant="{{$perm}}" value="{{.Key}}" aria-label="{{trk "perm." $perm}} — {{.Name}}" {{if has $on .Key}}checked{{end}}></td>{{end}}<td class="own">{{if has $own $perm}}<input type="checkbox" name="{{$perm}}:@assignee" data-grant="{{$perm}}" value="@assignee" aria-label="{{trk "perm." $perm}} — {{tr "prm.assignee"}}" {{if has $on "@assignee"}}checked{{end}}>{{else}}<span class="muted" title="{{tr "prm.assignee_na"}}">—</span>{{end}}</td></tr>{{end}}
         </tbody></table>{{end}}
 
 {{define "main"}}
@@ -48,7 +48,7 @@
     <details class="perm-item s-{{.ID}}" data-scheme-id="{{.ID}}" data-name="{{.Name}}"{{if .Default}} data-default open{{end}}><summary><b>{{.Name}}</b>{{if .Default}} <span class="pill">{{tr "prm.default"}}</span>{{end}} <span class="muted">{{trn "prm.n_projects" (len .Projects)}}</span></summary>
       <form data-scheme-save="{{.ID}}">
         <label class="ps-wfline">{{tr "set.name"}} <input name="name" value="{{.Name}}" required maxlength="64" autocomplete="off"></label>
-        <div class="perm-scroll">{{template "grant-matrix" (dict "S" . "Roles" $.Roles "Perms" $.Perms)}}</div>
+        <div class="perm-scroll">{{template "grant-matrix" (dict "S" . "Roles" $.Roles "Perms" $.Perms "Own" $.Own)}}</div>
         <p class="small muted">{{tr "prm.used_by"}} {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/settings/projects/{{$p.Key}}#people">{{$p.Name}}</a>{{else}}{{tr "set.wf_none"}}{{end}}</p>
         <div class="perm-acts"><button class="primary">{{tr "prm.save"}}</button> <button type="button" data-perm-cancel>{{tr "dlg.cancel"}}</button>{{if not .Default}} <button type="button" data-do="scheme-default">{{tr "prm.make_default"}}</button> <button type="button" class="danger" data-do="scheme-delete">{{tr "prm.delete"}}</button>{{end}}</div>
       </form>

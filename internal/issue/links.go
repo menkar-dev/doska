@@ -46,6 +46,18 @@ func CanonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 	return "", 0, 0, i18n.Invalid("err.link.type", typ)
 }
 
+// LinkDependent: whose issue the link changes; mutual for a link that changes both alike. An unknown type: from.
+func LinkDependent(from int64, typ string, to int64) (dependent, other int64, mutual bool) {
+	kind, src, dst, err := CanonLink(from, typ, to)
+	switch {
+	case err != nil:
+		return from, to, false
+	case kind == LinkBlocks || kind == "parent":
+		return dst, src, false
+	}
+	return src, dst, kind == "relates_to"
+}
+
 type LinkUnits interface {
 	Write(ctx context.Context, fn func(LinkScope) error) error
 }

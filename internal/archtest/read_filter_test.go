@@ -58,6 +58,7 @@ var unfiltered = reasons(map[string][]string{
 	},
 	"отдаёт проект задачи или версии: по нему видимость и решают": {
 		"store/task_repo.go:taskRepo.ProjectOf",
+		"store/task_repo.go:taskRepo.Assignee",
 		"store/task_repo.go:Store.projectOfTask",
 		"store/version_repo.go:versionRepo.VersionByNumber",
 	},

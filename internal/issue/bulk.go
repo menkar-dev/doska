@@ -161,6 +161,8 @@ type Batch struct {
 	Patch  func(cur *State) Patch
 	// пусто — edit
 	Perms []string
+	// The assignee the batch sets, for the rights it brings.
+	Assignee *string
 }
 
 type BatchOut struct {
@@ -173,6 +175,7 @@ var errDryRun = errors.New("dry run")
 
 // Порядок отказов: взаимоисключение, метки, права на цели, пустая правка, затем проверки списка.
 func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
+	ctx = Guarded(ctx)
 	if in.Status != "" && in.Category != "" {
 		return nil, i18n.Invalid("err.bulk.status_or_category")
 	}
@@ -220,7 +223,7 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 		}
 		p.Parent = &v
 	}
-	if err := r.CheckTargets(ctx, p); err != nil {
+	if err := r.CheckTargets(ctx, p, in.IDs...); err != nil {
 		return nil, err
 	}
 	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
@@ -231,7 +234,7 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	if in.Category != "" {
 		asked.Status = &in.Category // категория — та же смена статуса, сам статус у каждой задачи свой
 	}
-	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(asked)}
+	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(asked), Assignee: in.Assignee}
 	// Метки ложатся в правку каждой задачи отдельно (b.Patch), в p их нет.
 	if (len(add) > 0 || len(remove) > 0) && !slices.Contains(b.Perms, PermEdit) {
 		b.Perms = append(b.Perms, PermEdit)
@@ -270,7 +273,8 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 	if len(perms) == 0 {
 		perms = []string{PermEdit}
 	}
-	if err := r.CheckIDs(ctx, perms, b.IDs...); err != nil {
+	ctx = Guarded(ctx)
+	if err := r.CheckIDs(claiming(ctx, b.Assignee), perms, b.IDs...); err != nil {
 		return nil, err
 	}
 	if len(b.IDs) > BulkMax {

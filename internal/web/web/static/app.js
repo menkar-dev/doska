@@ -1713,7 +1713,7 @@
       e.preventDefault();
       main.querySelectorAll(".drop-col").forEach((x) => x !== col && x.classList.remove("drop-col"));
       col.classList.add("drop-col");
-    } else if (row && dragging.matches("li.row") && row !== dragging && sameGroup(row, dragging)) {
+    } else if (row && dragging.matches("li.row") && row !== dragging && !row.hasAttribute("data-noplan") && sameGroup(row, dragging)) {
       e.preventDefault();
       const after = e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
       main.querySelectorAll(".drop-before, .drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
@@ -1729,7 +1729,7 @@
     if (col && dragging.matches(".card")) {
       const st = dropTarget(dragging, col);
       if (st) run(ack((x) => api("PATCH", "/api/v1/issues/" + id, { status: st, ...x })), T("js.app.status_changed"));
-    } else if (row && row !== dragging && sameGroup(row, dragging)) {
+    } else if (row && row !== dragging && !row.hasAttribute("data-noplan") && sameGroup(row, dragging)) {
       const after = row.classList.contains("drop-after");
       const body = {};
       body[after ? "after" : "before"] = Number(row.dataset.id);

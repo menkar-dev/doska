@@ -59,7 +59,7 @@ type Created struct {
 type Repo interface {
 	CheckWrite(ctx context.Context, project string, parent int64, blockedBy []int64) error
 	CheckUpdate(ctx context.Context, id int64, p Patch) error
-	CheckTargets(ctx context.Context, p Patch) error
+	CheckTargets(ctx context.Context, p Patch, ids ...int64) error
 	CheckIDs(ctx context.Context, perms []string, ids ...int64) error
 	Write(ctx context.Context, fn func(Tx) error) error
 }
@@ -132,6 +132,7 @@ type Tx interface {
 
 // Порядок проверок и записей важен: от него зависит, какой отказ получит клиент при двух ошибках сразу.
 func Create(ctx context.Context, r Repo, n NewTask) (id int64, warned []string, err error) {
+	ctx = Guarded(ctx)
 	if err := r.CheckWrite(ctx, n.Project, n.Parent, n.BlockedBy); err != nil {
 		return 0, nil, err
 	}

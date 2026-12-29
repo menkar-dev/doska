@@ -3,7 +3,7 @@
   {{template "tid" .T}} {{template "status-pill" .T}} <span class="rel-title">{{.T.Title}}</span>
   {{if .T.Points}}<span class="sp">{{pts .T.Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
   {{if .T.Assignee}}<span class="who{{if isAgent .T.Assignee}} agent{{end}}">{{.T.Assignee}}</span>{{end}}
-  {{if can "plan" .T.Project}}<button class="x" data-sprint-task="{{.T.ID}}" data-to="" title="{{tr "spr.remove_hint"}}" aria-label="{{tr "spr.remove_aria" .T.Handle}}">×</button>{{end}}
+  {{if canOn "plan" .T.Project .T.AssigneeID}}<button class="x" data-sprint-task="{{.T.ID}}" data-to="" title="{{tr "spr.remove_hint"}}" aria-label="{{tr "spr.remove_aria" .T.Handle}}">×</button>{{end}}
 </li>
 {{end}}
 

@@ -589,7 +589,7 @@ func changedRoleSeed(ctx context.Context, tx pgx.Tx) ([]string, error) {
 		table, query string
 		want         []string
 	}{
-		{"roles", `SELECT key || '/' || name FROM roles`, []string{issue.RoleKeyAdministrator + "/Administrator",
+		{"roles", `SELECT key || '/' || name FROM roles`, []string{issue.RoleKeyAssignee + "/Issue assignee", issue.RoleKeyAdministrator + "/Administrator",
 			issue.RoleKeyDeveloper + "/Developer", issue.RoleKeyViewer + "/Viewer"}},
 		{"permission_schemes", `SELECT name || '/' || is_default::text FROM permission_schemes`, []string{"Default/true"}},
 		{"scheme_grants", `SELECT s.name || '/' || g.permission || '/' || g.role

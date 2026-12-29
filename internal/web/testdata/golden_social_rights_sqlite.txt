@@ -376,11 +376,11 @@
 
 ## viewer links [en]
 -- POST /api/tasks/1/links 403
-{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #1 (project doska)"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #3 (project doska)"}
 
 ## viewer links [ru]
 -- POST /api/tasks/1/links 403
-{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #1 (проект doska)"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #3 (проект doska)"}
 
 ## editor links viewer project [en]
 -- POST /api/tasks/1/links 403
@@ -408,11 +408,11 @@
 
 ## viewer unlinks [en]
 -- DELETE /api/tasks/1/links?type=blocks&to=2&author=bob 403
-{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #1 (project doska)"}
+{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #2 (project doska)"}
 
 ## viewer unlinks [ru]
 -- DELETE /api/tasks/1/links?type=blocks&to=2&author=bob 403
-{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #1 (проект doska)"}
+{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #2 (проект doska)"}
 
 ## editor unlinks invisible [en]
 -- DELETE /api/tasks/1/links?type=blocks&to=5&author=alice 404

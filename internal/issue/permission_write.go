@@ -86,6 +86,9 @@ func CreateRole(ctx context.Context, units PermissionUnits, key, name string) (*
 }
 
 func RenameRole(ctx context.Context, units PermissionUnits, key, name string) (*Role, error) {
+	if key == RoleKeyAssignee {
+		return nil, i18n.Conflict("err.perm.role_assignee")
+	}
 	name, err := permName(name)
 	if err != nil {
 		return nil, err
@@ -114,6 +117,9 @@ var BuiltinRoles = []string{RoleKeyAdministrator, RoleKeyDeveloper, RoleKeyViewe
 
 // Роль, выданная в схеме или участнику, тоже не удаляется.
 func DeleteRole(ctx context.Context, units PermissionUnits, key string) error {
+	if key == RoleKeyAssignee {
+		return i18n.Conflict("err.perm.role_assignee")
+	}
 	if slices.Contains(BuiltinRoles, key) {
 		return i18n.Conflict("err.perm.role_builtin", key)
 	}
@@ -264,6 +270,9 @@ func normGrants(ctx context.Context, r PermissionRepo, in map[string][]string) (
 		for _, k := range rs {
 			if _, err := loadRole(ctx, r, k); err != nil {
 				return nil, err
+			}
+			if k == RoleKeyAssignee && !slices.Contains(AssigneePermissions, perm) {
+				return nil, i18n.Invalid("err.perm.assignee_perm", perm)
 			}
 		}
 		if len(rs) > 0 {
@@ -504,6 +513,9 @@ func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMembe
 			}
 		default:
 			return i18n.Invalid("err.perm.subject_kind", m.SubjectKind)
+		}
+		if m.Role == RoleKeyAssignee {
+			return i18n.Invalid("err.perm.role_assignee")
 		}
 		if m.Role != "" {
 			if _, err := loadRole(ctx, tx, m.Role); err != nil {
