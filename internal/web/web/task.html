@@ -7,9 +7,9 @@
 {{define "opt-mark"}}{{if .}} aria-selected="true"{{end}}{{end}}
 
 {{define "main"}}
-{{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}{{$com := can "comment" $t.Project}}{{$del := can "delete" $t.Project}}
+{{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}{{$com := canOn "comment" $t.Project $t.AssigneeID}}{{$del := can "delete" $t.Project}}
 <article class="task yt-issue" data-task="{{$t.ID}}" data-project="{{$t.Project}}"{{with $t.Relations.Parent}}{{if and (eq $t.Type "subtask") (can "create" $t.Project)}} data-sibling-of="{{.ID}}" data-sibling-label="{{.Handle}} {{.Title}}" data-sibling-type="{{.Type}}"{{end}}{{end}} data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
-  {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}}{{if can "administer" $t.Project}} <a href="/settings/projects/{{$t.Project}}">{{tr "iss.projects_link"}}</a>.{{end}}</p>{{else if not (or (can "edit" $t.Project) (can "transition" $t.Project) (can "comment" $t.Project) (can "plan" $t.Project) (can "take" $t.Project))}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
+  {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}}{{if can "administer" $t.Project}} <a href="/settings/projects/{{$t.Project}}">{{tr "iss.projects_link"}}</a>.{{end}}</p>{{else if not (or (canOn "edit" $t.Project $t.AssigneeID) (canOn "transition" $t.Project $t.AssigneeID) (canOn "comment" $t.Project $t.AssigneeID) (canOn "plan" $t.Project $t.AssigneeID) (canOn "take" $t.Project $t.AssigneeID))}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
 
   <header class="yt-ihead">
     <nav class="yt-crumbs" aria-label="{{tr "iss.breadcrumb"}}">
@@ -18,7 +18,7 @@
       <span class="sep" aria-hidden="true">›</span>{{template "type-icon" $t.Type}}<span class="tid cur" title="#{{$t.ID}}">{{$t.Handle}}</span>
       <span class="yt-tools">{{template "sprint-pick" (pick $t.Task $.Quick false)}}
         {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}
-        {{if can "edit" $t.Project}}<button type="button" class="yt-btn{{if $me}} on{{end}}" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" aria-pressed="{{if $me}}true{{else}}false{{end}}" title="{{tr "iss.watch_hint"}}">{{if $me}}{{tr "iss.watching"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}
+        {{if canOn "edit" $t.Project $t.AssigneeID}}<button type="button" class="yt-btn{{if $me}} on{{end}}" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" aria-pressed="{{if $me}}true{{else}}false{{end}}" title="{{tr "iss.watch_hint"}}">{{if $me}}{{tr "iss.watching"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}
       </span>
     </nav>
     <h1 class="yt-summary"{{if not $ro}} data-inline="title" tabindex="0" title="{{tr "iss.edit_hint"}}"{{end}}>{{$t.Title}}</h1>
@@ -188,7 +188,7 @@
 
 {{/* data-field — имя поля в PATCH; пункты выбора отрисовал и экранировал сервер */}}
 {{define "fields"}}{{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}
-{{$ed := not $ro}}{{$live := not $t.ProjectArchived}}{{$pl := and $live (can "plan" $t.Project)}}{{$as := and $live (can "assign" $t.Project)}}{{$tk := and $live (can "take" $t.Project) (or (not $t.Assignee) (eq $t.Assignee $.Owner))}}{{$tr := and (not $t.ProjectArchived) (can "transition" $t.Project)}}{{$com := can "comment" $t.Project}}{{$del := can "delete" $t.Project}}
+{{$ed := not $ro}}{{$live := not $t.ProjectArchived}}{{$pl := and $live (canOn "plan" $t.Project $t.AssigneeID)}}{{$as := and $live (can "assign" $t.Project)}}{{$tk := and $live (canOn "take" $t.Project $t.AssigneeID) (or (not $t.Assignee) (eq $t.Assignee $.Owner))}}{{$tr := and (not $t.ProjectArchived) (canOn "transition" $t.Project $t.AssigneeID)}}{{$com := canOn "comment" $t.Project $t.AssigneeID}}{{$del := can "delete" $t.Project}}
 <div class="fr" data-field="project" data-kind="list" data-search{{if $pl}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.project"}}</span>
   <span class="v{{if not $t.Project}} empty{{end}}">{{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}—{{end}}</span>
@@ -301,7 +301,7 @@
 <div class="fr ro" data-field="watchers">
   <span class="k">{{tr "fld.watchers"}}</span>
   <span class="v">{{range $t.Watchers}}{{ava .Who false}}{{end}}{{if not $t.Watchers}}<span class="muted">{{tr "fld.nobody"}}</span>{{end}}
-    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}{{if can "edit" $t.Project}}<button type="button" class="link small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}">{{if $me}}{{tr "iss.unwatch"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}</span>
+    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}{{if canOn "edit" $t.Project $t.AssigneeID}}<button type="button" class="link small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}">{{if $me}}{{tr "iss.unwatch"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}</span>
 </div>
 <p class="pf">{{with .Reporter}}{{tr "iss.created_by" . (whenEn $.ReporterAt)}} · {{end}}{{tr "iss.updated" (agoEn $t.UpdatedAt)}}{{if $t.DoneAt}}{{tr "iss.resolved" (whenEn $t.DoneAt)}}{{end}} · #{{$t.ID}}</p>
 {{end}}

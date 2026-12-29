@@ -24,6 +24,7 @@ func NewCommentService(repo issue.EntryRepo, units issue.CommentUnits, tasks iss
 func (s *Service) Comments() *CommentService { return s.comments }
 
 func (s *CommentService) Add(ctx context.Context, task int64, author, text string) (*EntryDTO, error) {
+	ctx = issue.Guarded(ctx)
 	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermComment); err != nil {
 		return nil, err
 	}
@@ -36,6 +37,7 @@ func (s *CommentService) Add(ctx context.Context, task int64, author, text strin
 
 // только свой
 func (s *CommentService) Edit(ctx context.Context, id int64, author, text string, seen map[string]string) (*EntryDTO, error) {
+	ctx = issue.Guarded(ctx)
 	anyAuthor, err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id, author, false, s.acl.ViaUI(ctx))
 	if err != nil {
 		return nil, err
@@ -49,6 +51,7 @@ func (s *CommentService) Edit(ctx context.Context, id int64, author, text string
 
 // чужой удаляет только администратор в интерфейсе
 func (s *CommentService) Delete(ctx context.Context, id int64, author string) error {
+	ctx = issue.Guarded(ctx)
 	anyAuthor, err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id, author, true, s.acl.ViaUI(ctx))
 	if err != nil {
 		return err

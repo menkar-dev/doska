@@ -21,6 +21,7 @@ var storeInfra = map[string]string{
 	"assignee_migration.go":     "migration: strict assignee link",
 	"plan_rights_migration.go":  "migration: rights split from edit",
 	"standard_workflow.go":      "посев стандартного процесса",
+	"assignee_role_migration.go": "migration: the @assignee row and member check",
 	"agent_session_migration.go": "migration: agent session tokens",
 	"launch_token_migration.go":  "migration: launch tokens",
 	"backup.go":                 "бэкап",

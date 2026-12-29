@@ -701,8 +701,7 @@ var migrations = []migration{
 	{sql: `SELECT 1;`, fn: migrateSplitRightsSQLite},
 	// №46
 	{sql: agentSessionsSQL, fn: addLeaseSession},
-	// №47: reserved for the assignee role of another branch
-	{sql: `SELECT 1;`},
+	{sql: `SELECT 1;`, fn: migrateAssigneeRoleSQLite},
 	// №48
 	{sql: `SELECT 1;`, fn: addSessionRun},
 }
@@ -1239,6 +1238,9 @@ func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 		return err
 	}
 	defer tx.Rollback()
+	if err := issue.RunGuards(ctx, taskRepo{q: tx}); err != nil {
+		return err
+	}
 	var rev0 int64
 	if err := tx.QueryRowContext(ctx, `SELECT n FROM flow_rev`).Scan(&rev0); err != nil {
 		return err

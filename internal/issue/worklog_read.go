@@ -32,23 +32,137 @@ func seeOwner(ctx context.Context, tasks TaskProjects, rights ProjectRights, tas
 
 // Невидимая — 404, без права — 403.
 func CheckTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64, perms ...string) error {
+	own, err := checkTask(ctx, tasks, rights, id, perms...)
+	if own && err == nil {
+		claim := claimOf(ctx)
+		guard(ctx, func(ctx context.Context, tx TaskProjects) error {
+			return CheckTask(claiming(ctx, claim), tx, rights, id, perms...)
+		})
+	}
+	return err
+}
+
+// own: the answer depends on who the assignee is.
+func checkTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64, perms ...string) (own bool, err error) {
 	w := checked(ctx, rights)
 	if w == nil {
-		return nil
+		return false, nil
 	}
 	project, found, err := tasks.ProjectOf(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !found || !w.CanSee(project) {
-		return TaskNotFound(id)
+		return false, TaskNotFound(id)
 	}
 	for _, perm := range perms {
-		if !w.Can(perm, project) {
-			return ForbiddenTaskPerm(perm, id, project)
+		if w.Can(perm, project) {
+			continue
+		}
+		if !w.CanOwn(perm, project) {
+			return false, ForbiddenTaskPerm(perm, id, project)
+		}
+		name, user, err := tasks.Assignee(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if user != w.UserID && !claims(ctx, w, perm, project, name) {
+			return false, ForbiddenTaskPerm(perm, id, project)
+		}
+		own = true
+	}
+	return own, nil
+}
+
+// claims: the same request makes a free issue the writer's by the role's take, so take and start go together.
+// Never for take itself: nobody gets an issue by the right that having it would give.
+func claims(ctx context.Context, w *Principal, perm, project, cur string) bool {
+	claim := claimOf(ctx)
+	if claim == nil || perm == PermTake || !w.Can(PermTake, project) {
+		return false
+	}
+	to := AssigneeValue(ctx, *claim)
+	return to == w.Author && to != cur && (cur == "" || w.Can(PermAssign, project))
+}
+
+type claimKey struct{}
+
+// claiming marks the assignee the checked request sets.
+func claiming(ctx context.Context, assignee *string) context.Context {
+	return context.WithValue(ctx, claimKey{}, assignee)
+}
+
+func claimOf(ctx context.Context) *string {
+	v, _ := ctx.Value(claimKey{}).(*string)
+	return v
+}
+
+type guardsKey struct{}
+
+type guards struct {
+	list []func(context.Context, TaskProjects) error
+}
+
+// Guarded collects the checks that rest on an assignee, for the write to repeat inside its transaction.
+func Guarded(ctx context.Context) context.Context {
+	if g, _ := ctx.Value(guardsKey{}).(*guards); g != nil {
+		return ctx
+	}
+	return context.WithValue(ctx, guardsKey{}, &guards{})
+}
+
+func guard(ctx context.Context, check func(context.Context, TaskProjects) error) {
+	if g, _ := ctx.Value(guardsKey{}).(*guards); g != nil {
+		g.list = append(g.list, check)
+	}
+}
+
+// RunGuards is for the store, first thing in a write transaction.
+func RunGuards(ctx context.Context, tx TaskProjects) error {
+	g, _ := ctx.Value(guardsKey{}).(*guards)
+	if g == nil {
+		return nil
+	}
+	replay := context.WithValue(ctx, guardsKey{}, (*guards)(nil))
+	for _, check := range g.list {
+		if err := check(replay, tx); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// CheckLink: edit on both ends. The assignee's own edit on dependent (the child, the blocked one, the duplicate) needs
+// only comment on the other end; the reverse would change somebody else's issue. mutual: either end may be the own one.
+func CheckLink(ctx context.Context, tasks TaskProjects, rights ProjectRights, dependent, other int64, mutual bool) error {
+	own, err := checkLink(ctx, tasks, rights, dependent, other, mutual)
+	if own && err == nil {
+		guard(ctx, func(ctx context.Context, tx TaskProjects) error {
+			return CheckLink(ctx, tx, rights, dependent, other, mutual)
+		})
+	}
+	return err
+}
+
+func checkLink(ctx context.Context, tasks TaskProjects, rights ProjectRights, dependent, other int64, mutual bool) (bool, error) {
+	ownD, errD := checkTask(ctx, tasks, rights, dependent, PermEdit)
+	ownO, errO := checkTask(ctx, tasks, rights, other, PermEdit)
+	switch {
+	case errD == nil && errO == nil:
+		return ownD || ownO, nil
+	case errD == nil && ownD:
+		if _, err := checkTask(ctx, tasks, rights, other, PermComment); err == nil {
+			return true, nil
+		}
+	case mutual && errO == nil && ownO:
+		if _, err := checkTask(ctx, tasks, rights, dependent, PermComment); err == nil {
+			return true, nil
+		}
+	}
+	if errD != nil {
+		return false, errD
+	}
+	return false, errO
 }
 
 // Своя запись — по праву comment, чужую удаляет только интерфейс и по праву delete. Возвращает anyAuthor для правил домена.
@@ -69,7 +183,9 @@ func checkItem(ctx context.Context, tasks TaskProjects, rights ProjectRights, ta
 		perm = PermDelete
 	}
 	if !w.Can(perm, project) {
-		return false, ForbiddenTaskPerm(perm, task, project)
+		if err := CheckTask(ctx, tasks, rights, task, perm); err != nil {
+			return false, err
+		}
 	}
 	return ui && w.Can(PermDelete, project), nil
 }

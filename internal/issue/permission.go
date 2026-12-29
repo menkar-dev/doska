@@ -37,6 +37,12 @@ const (
 	RoleKeyViewer        = "viewer"
 )
 
+// RoleKeyAssignee is not a role anyone holds: its grants act for the assignee of an issue, on that issue only.
+const RoleKeyAssignee = "@assignee"
+
+// AssigneePermissions are the rights that concern one issue; @assignee gets no other.
+var AssigneePermissions = []string{PermEdit, PermTake, PermPlan, PermTransition, PermComment}
+
 // Задачи без проекта видит каждый действующий пользователь.
 const NoProject = ""
 
@@ -82,17 +88,32 @@ type Rights struct {
 	admin    bool
 	disabled bool
 	perms    map[string]map[string]bool
+	own      map[string]map[string]bool // what @assignee adds on one's own issue
 	projects []string
 }
 
 func ComputeRights(f RightsFacts) *Rights {
-	r := &Rights{admin: f.Admin && !f.Disabled, disabled: f.Disabled, perms: map[string]map[string]bool{}}
+	r := &Rights{admin: f.Admin && !f.Disabled, disabled: f.Disabled, perms: map[string]map[string]bool{}, own: map[string]map[string]bool{}}
 	for p := range f.Projects {
 		r.projects = append(r.projects, p)
 	}
 	slices.Sort(r.projects)
 	if r.disabled || r.admin {
 		return r
+	}
+	for project, scheme := range f.Projects {
+		if scheme == 0 {
+			scheme = f.DefaultScheme
+		}
+		for _, p := range f.Grants[scheme][RoleKeyAssignee] {
+			if !slices.Contains(AssigneePermissions, p) {
+				continue
+			}
+			if r.own[project] == nil {
+				r.own[project] = map[string]bool{}
+			}
+			r.own[project][p] = true
+		}
 	}
 	for _, m := range f.Members {
 		scheme, ok := f.Projects[m.Project]
@@ -127,6 +148,17 @@ func (r *Rights) Can(perm, project string) bool {
 		return perm == PermBrowse
 	}
 	return r.perms[project][PermBrowse] && r.perms[project][perm]
+}
+
+// Own is what @assignee gives on an issue of project; Can stays the answer for any issue of it.
+func (r *Rights) Own(perm, project string) bool {
+	return r != nil && !r.disabled && r.perms[project][PermBrowse] && r.own[project][perm]
+}
+
+func (r *Rights) OwnAnywhere() bool {
+	return r != nil && slices.ContainsFunc(r.projects, func(p string) bool {
+		return slices.ContainsFunc(AssigneePermissions, func(perm string) bool { return r.Own(perm, p) })
+	})
 }
 
 // Отключённому — пусто.

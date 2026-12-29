@@ -39,6 +39,7 @@ type TaskRepo interface {
 	List(ctx context.Context, f TaskFilter) ([]*Task, error)
 	Links(ctx context.Context, id int64) ([]TaskLink, error)
 	ProjectOf(ctx context.Context, id int64) (project string, found bool, err error)
+	Assignee(ctx context.Context, id int64) (name string, user int64, err error)
 	ResolveRef(ctx context.Context, ref string) (int64, error)
 	Assignees(ctx context.Context) ([]string, error)
 }

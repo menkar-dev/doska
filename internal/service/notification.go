@@ -64,6 +64,7 @@ func (s *NotificationService) Watch(ctx context.Context, task int64, who string,
 	if err != nil {
 		return nil, err
 	}
+	ctx = issue.Guarded(ctx)
 	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
 		return nil, err
 	}

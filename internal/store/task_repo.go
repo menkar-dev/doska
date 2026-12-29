@@ -36,7 +36,7 @@ const taskCols = `t.id, t.title, t.description, st.status_key, COALESCE(t.projec
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
 	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
-	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom, t.next_sprint, t.assignee_id IS NOT NULL`
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom, t.next_sprint, t.assignee_id`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -45,16 +45,17 @@ func scanTask(r scanner) (*Task, error) {
 	var due, doneAt, start sql.NullString
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
-	var seq, fixv, spr sql.NullInt64
+	var seq, fixv, spr, assignee sql.NullInt64
 	var remaining sql.NullInt64
 	var prefix string
 	var next int
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom, &next, &t.AssigneeLinked); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom, &next, &assignee); err != nil {
 		return nil, err
 	}
+	t.AssigneeID, t.AssigneeLinked = assignee.Int64, assignee.Valid
 	if seq.Valid {
 		v := seq.Int64
 		t.Seq = &v
@@ -120,7 +121,7 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 		t.Tags = []string{}
 		t.BlockedByOpen = []string{}
 		t.PriorityLabel = PriorityLabel(t.Priority)
-		t.ReadOnly = !issue.WriterOf(ctx).CanWrite(t.Project)
+		t.ReadOnly = !issue.WriterOf(ctx).CanOn(issue.PermEdit, t.Project, t.AssigneeID)
 		if t.Value != nil && t.Points != nil && *t.Points > 0 {
 			sc := scoreOf(*t.Value, *t.Points)
 			t.Score = &sc
@@ -240,6 +241,16 @@ func (r taskRepo) Links(ctx context.Context, id int64) ([]issue.TaskLink, error)
 		out = append(out, l)
 	}
 	return out, rows.Err()
+}
+
+func (r taskRepo) Assignee(ctx context.Context, id int64) (string, int64, error) {
+	var name sql.NullString
+	var user sql.NullInt64
+	err := r.q.QueryRowContext(ctx, `SELECT assignee, assignee_id FROM tasks WHERE id = ?`, id).Scan(&name, &user)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, nil
+	}
+	return name.String, user.Int64, err
 }
 
 func (r taskRepo) ProjectOf(ctx context.Context, id int64) (string, bool, error) {

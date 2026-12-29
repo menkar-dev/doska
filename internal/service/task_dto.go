@@ -40,6 +40,7 @@ type TaskDTO struct {
 	ProjectColor    string `json:"project_color,omitempty"`
 	ProjectArchived bool   `json:"project_archived,omitempty"`
 	ReadOnly        bool   `json:"read_only,omitempty"` // нет права писать в проект (viewer)
+	AssigneeID      int64  `json:"-"`
 
 	FixVersionID *int64 `json:"fix_version_id,omitempty"`
 	FixVersion   string `json:"fix_version,omitempty"`
@@ -155,7 +156,7 @@ func NewTaskDTO(t *issue.Task) *TaskDTO {
 		Start: t.Start, Points: t.Points, Hours: t.Hours, Value: t.Value, Rank: t.Rank, CreatedAt: t.CreatedAt,
 		UpdatedAt: t.UpdatedAt, DoneAt: t.DoneAt, StatusLabel: t.StatusLabel, Category: t.Category, Queue: t.Queue,
 		StatusColor: t.StatusColor, WorkflowID: t.WorkflowID, ProjectName: t.ProjectName, ProjectColor: t.ProjectColor,
-		ProjectArchived: t.ProjectArchived, ReadOnly: t.ReadOnly, FixVersionID: t.FixVersionID, FixVersion: t.FixVersion,
+		ProjectArchived: t.ProjectArchived, ReadOnly: t.ReadOnly, AssigneeID: t.AssigneeID, FixVersionID: t.FixVersionID, FixVersion: t.FixVersion,
 		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState, NextSprint: t.NextSprint, Spent: t.Spent,
 		RemainingHours: t.RemainingHours, PriorityLabel: t.PriorityLabel, Score: t.Score, Overdue: t.Overdue,
 		OpenBlockers: t.OpenBlockers, BlockedByOpen: t.BlockedByOpen, Parent: t.Parent, LeftSprint: t.LeftSprint,

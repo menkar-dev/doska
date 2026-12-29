@@ -26,6 +26,8 @@ func (r fakeWorkRepo) TaskWorklogs(_ context.Context, task int64) ([]*Worklog, e
 
 type fakeTaskProjects map[int64]string
 
+func (p fakeTaskProjects) Assignee(context.Context, int64) (string, int64, error) { return "", 0, nil }
+
 func (p fakeTaskProjects) ProjectOf(_ context.Context, id int64) (string, bool, error) {
 	v, ok := p[id]
 	return v, ok, nil
