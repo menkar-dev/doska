@@ -24,6 +24,8 @@ services:
       DATABASE_URL: postgres://taskboard_app@postgres:5432/taskboard?sslmode=disable
       DATABASE_PASSWORD_FILE: /secrets/app/password
       TZ: ${TZ:-UTC}
+      # The time of the last daily dump, for the "backups are late" banner; BACKUP_STATE_FILE= in .env turns it off.
+      BACKUP_STATE_FILE: ${BACKUP_STATE_FILE-/backup-state/last-backup}
       ARCHIVE_DAYS: ${ARCHIVE_DAYS:-7}
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:-}
       DOSKA_ADMIN_PASSWORD: ${DOSKA_ADMIN_PASSWORD:-}
@@ -43,6 +45,7 @@ services:
     volumes:
       - doska-data:/data
       - secret-app:/secrets/app:ro
+      - backup-state:/backup-state:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -214,9 +217,11 @@ services:
       PGPASSFILE: /secrets/owner/pgpass
       BACKUP_DIR: /backups
       BACKUP_KEEP: ${PG_BACKUP_KEEP:-14}
+      BACKUP_STATE_FILE: /backup-state/last-backup
       TZ: ${TZ:-UTC}
     volumes:
       - pgbackups:/backups
+      - backup-state:/backup-state
       - pgtools:/tools:ro
       - secret-owner:/secrets/owner:ro
       - doska-data:/data:ro
@@ -239,6 +244,8 @@ services:
 volumes:
   pgdata:
   pgbackups:
+  # one file: the time of the last dump; the only thing the board learns about the copies
+  backup-state:
   secret-owner:
   secret-app:
   pgtools:
