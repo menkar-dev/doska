@@ -205,9 +205,10 @@ func TestBrowserQuickFiltersFastClicksDOSKA306(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
 		u.project("shop", "Online shop")
-		u.task("shop", "a bug", map[string]any{"type": "bug", "priority": "P0", "status": "todo"})
-		u.task("shop", "a story", map[string]any{"type": "story", "priority": "P2", "status": "todo"})
+		u.task("shop", "a bug", map[string]any{"type": "bug", "priority": "P0", "status": "in_progress"})
+		u.task("shop", "a story", map[string]any{"type": "story", "priority": "P2", "status": "in_progress"})
 		u.open("/?project=shop&sprint=")
+		u.wait("обе карточки", `document.querySelectorAll(".board .card").length === 2`)
 		u.js(`(() => { const f = window.fetch; window.fetch = async (...a) => { const r = await f(...a); await new Promise((ok) => setTimeout(ok, 700)); return r; }; })()`, nil)
 		item := func(name string) string {
 			return `[...document.querySelectorAll("[data-qf-id]")].find((b) => b.textContent.trim() === ` + jsq(name) + `)`

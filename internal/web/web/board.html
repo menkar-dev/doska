@@ -65,7 +65,7 @@
     <button type="button" class="yt-btn qf-toggle" data-qf-toggle aria-expanded="{{if eq .Mode "shut"}}false{{else}}true{{end}}">{{tr "qf.toggle"}}{{if .On}} <span class="qf-n" aria-hidden="true">{{.On}}</span><span class="vh">{{trn "qf.on_count" .On}}</span>{{end}}</button>
     {{range .Items}}<button type="button" class="yt-btn qf-item{{if .On}} on{{end}}" data-qf-id="{{.ID}}" aria-pressed="{{.On}}"{{with .Desc}} title="{{.}}"{{end}}>{{.Name}}</button>
     {{end}}{{if .On}}<button type="button" class="link qf-reset" data-qf-reset>{{tr "qf.reset"}}</button>{{end}}
-    {{with .Configure}}<a class="qf-cfg" href="{{.}}">{{tr "qf.configure"}}</a>{{end}}
+    {{with .Configure}}<a class="qf-cfg" href="{{.}}" title="{{tr "qf.configure"}}">{{tr "qf.configure"}}</a>{{end}}
   </div>
 {{end}}
   <div class="yt-tools">
