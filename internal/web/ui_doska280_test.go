@@ -68,10 +68,9 @@ func TestBrowserGitDOSKA280(t *testing.T) {
 		}
 		report(token, gitMsg("greenhouse-api", branch, true, nil, commits...))
 		u.open("/browse/" + main.Key)
-		u.wait("three commits and the fold", `document.querySelectorAll(".yt-code .cd-repo > .cd-list > li").length === 3 && document.querySelector(".yt-code .cd-more summary").textContent.trim() === "2 more"`)
 		u.wait("branch", `document.querySelector(".yt-code .cd-br code").textContent === `+jsq(branch)+` && document.querySelector(".yt-code .cd-n").textContent === "5 commits"`)
-		if !u.jsBool(`!document.querySelector(".yt-code .t b") && !!document.querySelector("[data-copy-branch]")`) {
-			u.Errorf("a commit title became markup, or there is no copy button")
+		if !u.jsBool(`!document.querySelector(".yt-code").textContent.includes("Moisture threshold") && !!document.querySelector("[data-copy-branch]")`) {
+			u.Errorf("the commits are listed, or there is no copy button")
 		}
 		if side := u.jsInt(`(u => u)(document.documentElement.scrollWidth - document.documentElement.clientWidth)`); side > 0 {
 			u.Errorf("the page scrolls sideways by %d", side)
