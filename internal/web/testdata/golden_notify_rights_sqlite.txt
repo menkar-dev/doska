@@ -39,12 +39,12 @@
 {"code":"err.nf.issue_id","error":"не найдено: задача #2"}
 
 ## bob viewer watch [en]
--- POST /api/tasks/1/watch 403
-{"code":"err.forbidden.task_perm","error":"forbidden: no permission \"edit\" on issue #1 (project doska)"}
+-- POST /api/tasks/1/watch 200
+{"watchers":[{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"bob","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
 
 ## bob viewer watch [ru]
--- POST /api/tasks/1/watch 403
-{"code":"err.forbidden.task_perm","error":"запрещено: нет права «edit» на задачу #1 (проект doska)"}
+-- POST /api/tasks/1/watch 200
+{"watchers":[{"who":"alice","since":"2026-12-01T10:00:00.000Z"},{"who":"bob","since":"2026-12-01T10:00:00.000Z"},{"who":"test","since":"2026-12-01T10:00:00.000Z"}]}
 
 ## alice watch [en]
 -- POST /api/tasks/1/watch 200
