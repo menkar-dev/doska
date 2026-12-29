@@ -93,7 +93,6 @@ func TestCreatorSuggestions(t *testing.T) {
 func TestPGCreatorUsesIndex(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
-	store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: "infra", Author: "test"})))
 	_, err := s.CreateUser(ctx, store.UserInput{Username: "ada", Password: "pass-word-123"})
 	store.Must(t, err)
 	store.Mk(t, s, "one", func(n *store.NewTask) { n.Project = "infra"; n.Author = "ada" })
