@@ -7,6 +7,8 @@
 Agents here are teammates: each has a name, a role and rights, takes an issue, moves it by the rules and signs its work.
 You decide what gets done. They do it, and you see every step.
 
+No agents yet? It is a complete task board for people too: board, backlog, sprints, releases and reports work the same.
+
 A small self-hosted task board on which you work together with your AI agents. You work in the browser, they work
 through MCP or REST, and everyone sees the same issues, sprints and history.
 
