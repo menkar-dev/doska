@@ -1619,8 +1619,8 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
   .qf .qf-cfg, .qf .qf-reset { font-size: 0; }
   .qf .qf-cfg::before { content: "⚙" / ""; font-size: var(--fs-s); }
   .qf .qf-reset::before { content: "✕" / ""; font-size: var(--fs-s); }
-  .qf { gap: 3px; }
-  .qf .yt-btn { padding: 3px 5px; }
+  .qf { gap: 2px; }
+  .qf .yt-btn { padding: 3px 4px; }
 }
 @media (max-width: 640px) {
   /* кнопка «Фильтры» встаёт в строку с дорожками и не добавляет высоты */
