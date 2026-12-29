@@ -44,6 +44,7 @@ func Main() {
 	seedURL := flag.String("url", "http://127.0.0.1:8095", "адрес сервиса для -seed")
 	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
+	prepareFirst := flag.Bool("prepare", false, "compose: make the database passwords and copy the backup script into the shared volumes, then exit")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
 	keepTokens := flag.Bool("keep-tokens", false, "с -set-password: не отзывать личные токены пользователя")
 	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести без ролей), напечатать токен в stdout и выйти")
@@ -57,6 +58,12 @@ func Main() {
 	}
 	if *health {
 		os.Exit(runHealth())
+	}
+	if *prepareFirst {
+		if err := prepare("/", os.Getenv); err != nil {
+			log.Fatalf("-prepare: %v", err)
+		}
+		return
 	}
 	if *seed != "" {
 		if err := runSeed(*seed, *seedURL, *dry); err != nil {
@@ -99,7 +106,10 @@ func Main() {
 		log.Fatal(err)
 	}
 	if *migrate {
-		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
+		url, err := withPassword(env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL")), os.Getenv("MIGRATE_DATABASE_PASSWORD_FILE"))
+		if err != nil {
+			log.Fatalf("-migrate: %v", err)
+		}
 		if url == "" {
 			log.Fatal("-migrate: задайте MIGRATE_DATABASE_URL (владелец схемы) или DATABASE_URL")
 		}
@@ -119,7 +129,10 @@ func Main() {
 	if err != nil || keep < 1 {
 		log.Fatalf("BACKUP_KEEP=%q: ожидается целое число не меньше 1", os.Getenv("BACKUP_KEEP"))
 	}
-	dbURL := os.Getenv("DATABASE_URL")
+	dbURL, err := withPassword(os.Getenv("DATABASE_URL"), os.Getenv("DATABASE_PASSWORD_FILE"))
+	if err != nil {
+		log.Fatal(err)
+	}
 	if err := checkBoard(context.Background(), dbURL, dbPath); err != nil {
 		log.Fatal(err)
 	}
