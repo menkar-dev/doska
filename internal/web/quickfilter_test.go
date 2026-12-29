@@ -175,7 +175,7 @@ func TestQuickFilterBoard(t *testing.T) {
 		}
 	}
 	page := qfGet(t, srv, base+"&qf="+bugs+","+urgent)
-	for _, want := range []string{"1 of 3, limit 2", `class="colh over"`, `data-qf-id="` + bugs + `" aria-pressed="true"`,
+	for _, want := range []string{"1 of 3, limit 2", `class="colh over filtered"`, `data-qf-id="` + bugs + `" aria-pressed="true"`,
 		`name="qf" value="` + bugs + "," + urgent + `"`, `data-jql="project = &#34;alpha&#34; AND (type = bug) AND (priority in (P0, P1))"`,
 		`href="/settings/projects/alpha#quick"`, "data-qf-reset"} {
 		if !strings.Contains(page, want) {
