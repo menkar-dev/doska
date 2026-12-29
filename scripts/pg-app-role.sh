@@ -2,7 +2,6 @@
 # Вход и пароль роли taskboard_app (сама роль — NOLOGIN из `doska -migrate`). Идемпотентно: повтор меняет пароль. Нужен здоровый postgres.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export COMPOSE_PROFILES=${COMPOSE_PROFILES:-pg}
 
 # Пароль берём из окружения контейнера: в argv хоста не попадает.
 docker compose exec -T postgres bash -c '
