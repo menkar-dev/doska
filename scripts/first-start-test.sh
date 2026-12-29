@@ -41,7 +41,7 @@ renamed() {
 		-e "s/name: taskboard-data\$/name: $P-data/" -e "s/name: doska-data\$/name: $P-data/" \
 		-e "s/127\.0\.0\.1:809[56]/127.0.0.1:$PORT/g" -e "s/localhost:809[56]/localhost:$PORT/g" \
 		-e "s/doska:local/$P:local/g" -e "s|grinevr/doska:\${DOSKA_TAG:-latest}|$P:local|g" "$1" >"$new"
-	! grep -nE '^name: doska$|container_name: doska$|name: (taskboard|doska)-data$|:809[56]|doska:local|grinevr/doska' "$new" ||
+	! grep -vE '^ *#' "$new" | grep -E '^name: doska$|container_name: doska$|name: (taskboard|doska)-data$|:809[56]|doska:local|grinevr/doska' ||
 		die "$1: a real name is left in the copy"
 	grep -qx "name: $P" "$new" && grep -q "container_name: $P\$" "$new" && grep -q "name: $P-data\$" "$new" ||
 		die "$1: the copy is not renamed"
