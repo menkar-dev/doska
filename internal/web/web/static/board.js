@@ -88,9 +88,10 @@
     syncBar();
   }
   TB.hooks.push({
-    save() { const a = main.querySelector("[data-backlog-panel]"); return { aside: a ? a.scrollTop : 0 }; },
+    save() { const a = main.querySelector("[data-backlog-panel]"); return { aside: a ? a.scrollTop : 0, qf: qfFocused() }; },
     restore(k) {
       apply();
+      if (k && k.qf) qfFocus(k.qf);
       const a = main.querySelector("[data-backlog-panel]");
       if (a && k && k.aside) a.scrollTop = k.aside;
     },
@@ -245,6 +246,19 @@
     const s = p.toString();
     return location.pathname + (s ? "?" + s : "");
   }
+  // подмена разметки роняет фокус с кнопки ряда
+  function qfFocused() {
+    const a = document.activeElement;
+    if (!a || !a.closest("[data-qf]")) return "";
+    return a.dataset.qfId ? '[data-qf-id="' + CSS.escape(a.dataset.qfId) + '"]' : "[data-qf-toggle]";
+  }
+  function qfFocus(sel) {
+    const box = qfBox();
+    if (!box) return;
+    const b = box.querySelector(sel);
+    // выключенный в свёрнутом ряду скрыт — фокус на «Фильтры»
+    (b && b.offsetParent ? b : box.querySelector("[data-qf-toggle]")).focus({ preventScroll: true });
+  }
   function applyQuick() {
     const box = qfBox();
     if (!box) return;
@@ -267,9 +281,8 @@
       await TB.refresh();
       const box = qfBox();
       if (!box) return;
-      const b = focusID && box.querySelector('[data-qf-id="' + CSS.escape(focusID) + '"]');
-      // выключенный в свёрнутом ряду скрыт — фокус на «Фильтры»
-      (b && b.offsetParent ? b : box.querySelector("[data-qf-toggle]")).focus({ preventScroll: true });
+      const a = document.activeElement;
+      if (a === document.body || box.contains(a)) qfFocus(focusID ? '[data-qf-id="' + CSS.escape(focusID) + '"]' : "[data-qf-toggle]");
       live.textContent = box.dataset.qfSay;
     });
   }

@@ -71,6 +71,8 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 		u.wait("адрес", `location.search.includes("qf=") && `+item("Bugs")+`.getAttribute("aria-pressed") === "true"`)
 		u.wait("фокус на фильтре", `document.activeElement === `+item("Bugs"))
 		u.wait("объявлено", `[...document.querySelectorAll('.vh[role="status"]')].some((e) => e.textContent === "2 cards")`)
+		u.task("shop", "Fresh card from another tab", map[string]any{"type": "bug", "status": "todo"})
+		u.wait("фокус переживает обновление доски", cards("3")+` && document.activeElement === `+item("Bugs"))
 		press("P0-P1")
 		u.wait("И", cards("1"))
 		u.open(u.jsStr(`location.pathname + location.search`))
@@ -81,17 +83,17 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 		u.wait("сказано", `!!document.querySelector(".qf-empty button[data-qf-reset]")`)
 		shot("empty-1280", 1280, 720)
 		u.clickJS(".qf-empty button[data-qf-reset]")
-		u.wait("сброшено", cards("4")+` && !location.search.includes("qf=")`)
+		u.wait("сброшено", cards("5")+` && !location.search.includes("qf=")`)
 
 		// свёрнутый ряд: видны «Фильтры» и включённые
 		press("Bugs")
-		u.wait("баги", cards("2"))
+		u.wait("баги", cards("3"))
 		u.clickJS("[data-qf-toggle]")
 		visible := `[...document.querySelectorAll("[data-qf-id]")].filter((b) => b.offsetParent).map((b) => b.textContent.trim()).join(",")`
 		u.wait("свёрнуто", `(`+visible+`) === "Bugs" && document.querySelector("[data-qf-toggle]").getAttribute("aria-expanded") === "false"`)
 		shot("shut-1280", 1280, 720)
 		press("Bugs")
-		u.wait("выключен", cards("4"))
+		u.wait("выключен", cards("5"))
 		u.wait("фокус на «Фильтры»", `document.activeElement === document.querySelector("[data-qf-toggle]")`)
 		u.open(board)
 		if u.jsStr(visible) != "" {
