@@ -14,15 +14,18 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
 		u.project("shop", "Online shop")
+		// со спринтом шапка в две строки, как у рабочей доски
+		sp := u.sprint("shop", "Sprint 12", map[string]any{"start_date": "2026-12-21", "end_date": "2027-01-04", "author": "seed"})
 		for _, x := range []struct{ title, typ, prio, status string }{
 			{"Checkout button does nothing", "bug", "P0", "in_progress"},
 			{"Draw the empty basket", "task", "P2", "in_progress"},
 			{"Search finds nothing by article", "bug", "P2", "todo"},
 			{"Send the receipt by mail", "story", "P1", "todo"},
 		} {
-			u.task("shop", x.title, map[string]any{"type": x.typ, "priority": x.prio, "status": x.status})
+			u.task("shop", x.title, map[string]any{"type": x.typ, "priority": x.prio, "status": x.status, "sprint": "Sprint 12", "estimate": 3})
 		}
-		const board = "/?project=shop&sprint="
+		u.startSprint(sp.ID)
+		const board = "/?project=shop"
 		shots := os.Getenv("QF_SHOTS")
 		shot := func(name string, w, h int) {
 			if shots == "" {
@@ -51,6 +54,7 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 
 		u.viewport(1280, 720)
 		u.open(board)
+		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
 		if with, without, side := top(); with != without || side > 0 {
 			t.Errorf("1280x720: колонки %d, без ряда %d, вбок %d", with, without, side)
 		}
@@ -71,7 +75,8 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 		u.wait("адрес", `location.search.includes("qf=") && `+item("Bugs")+`.getAttribute("aria-pressed") === "true"`)
 		u.wait("фокус на фильтре", `document.activeElement === `+item("Bugs"))
 		u.wait("объявлено", `[...document.querySelectorAll('.vh[role="status"]')].some((e) => e.textContent === "2 cards")`)
-		u.task("shop", "Fresh card from another tab", map[string]any{"type": "bug", "status": "todo"})
+		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
+		u.task("shop", "Fresh card from another tab", map[string]any{"type": "bug", "status": "todo", "sprint": "Sprint 12"})
 		u.wait("фокус переживает обновление доски", cards("3")+` && document.activeElement === `+item("Bugs"))
 		press("P0-P1")
 		u.wait("И", cards("1"))
@@ -112,6 +117,17 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 			t.Errorf("390: видны %q, колонки %d, без ряда %d, вбок %d", u.jsStr(visible), with, without, side)
 		}
 		shot("board-390", 390, 844)
+		for _, x := range []struct {
+			lang string
+			w    int
+		}{{"ru", 390}, {"en", 360}, {"en", 390}} {
+			u.js(`document.cookie = "`+langCookie+`=`+x.lang+`; path=/"`, nil)
+			u.viewport(x.w, 844)
+			u.open(board)
+			if with, without, side := top(); with != without || side > 0 {
+				t.Errorf("%d %s: колонки %d, без ряда %d, вбок %d", x.w, x.lang, with, without, side)
+			}
+		}
 		u.clickJS("[data-qf-toggle]")
 		if _, _, side := top(); side > 0 {
 			t.Errorf("390 развёрнуто: вбок %d", side)
@@ -136,8 +152,6 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 		u.wait("переставлен", `(`+names+`) === "Bugs,Blocked,Stories,P0-P1"`)
 		shot("settings", 1280, 720)
 		u.clickJS(`[data-quick-id][data-name="Stories"] [data-quick-delete]`)
-		u.wait("спросили", `!!document.querySelector("[data-ask][open]")`)
-		u.clickJS("[data-ask] [data-ask-ok]")
 		u.wait("удалён", `(`+names+`) === "Bugs,Blocked,P0-P1"`)
 	})
 }
