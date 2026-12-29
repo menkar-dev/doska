@@ -1,0 +1,13 @@
+dod = met => INF-1 INF-4
+dod = unmet => INF-2 INF-3
+dod != met => INF-2 INF-3 WEB-1
+dod != unmet => INF-1 WEB-1 INF-4
+dod IS EMPTY => WEB-1 INF-4
+dod IS NOT EMPTY => INF-1 INF-2 INF-3
+dod IN (met, unmet) => INF-1 INF-2 INF-3 INF-4
+dor = met => 
+dor = unmet => 
+dor IS EMPTY => INF-1 INF-2 INF-3 WEB-1 INF-4
+dor != met => INF-1 INF-2 INF-3 WEB-1 INF-4
+dod = met AND project = infra => INF-1 INF-4
+NOT dod = met AND project = infra => INF-2 INF-3
