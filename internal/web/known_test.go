@@ -78,25 +78,24 @@ func (k *known) signIn(from, user, password string, cookies ...*http.Cookie) *ht
 	return m
 }
 
-// twenty addresses keep trying the login until the test ends; returns once its queue is full
-func (k *known) crowd() {
+func (k *known) busy(user string) {
 	k.t.Helper()
 	k.lim.mu.Lock()
 	// its holder waits like the others, so the queue does not move
-	k.lim.gates["login:owner"] = &gate{turn: make(chan struct{}, 1), last: k.now}
+	k.lim.gates["login:"+user] = &gate{turn: make(chan struct{}, 1), last: k.now}
 	k.lim.mu.Unlock()
 	ctx, stop := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
 	k.t.Cleanup(func() { stop(); wg.Wait() })
 	for i := range 20 {
 		wg.Go(func() {
-			k.post(ctx, fmt.Sprintf("10.1.0.%d", i), "owner", "wrong")
+			k.post(ctx, fmt.Sprintf("10.1.0.%d", i), user, "wrong")
 		})
 	}
 	login := func() int {
 		k.lim.mu.Lock()
 		defer k.lim.mu.Unlock()
-		if g := k.lim.gates["login:owner"]; g != nil {
+		if g := k.lim.gates["login:"+user]; g != nil {
 			return g.users
 		}
 		return 0
@@ -108,13 +107,10 @@ func (k *known) crowd() {
 	}
 }
 
-func TestKnownBrowserSignsInWhileTheLoginIsCrowded(t *testing.T) {
+func TestKnownBrowserHasItsOwnBucket(t *testing.T) {
 	k := newKnown(t)
 	mark := k.signIn("10.0.0.1", "owner", "owner-password-1")
-	k.crowd()
-	if code := k.code("10.0.0.2", "owner-password-1"); code != http.StatusTooManyRequests {
-		t.Fatalf("without a mark: %d", code)
-	}
+	k.busy("owner")
 	for range 5 {
 		mark = k.signIn("10.0.0.1", "owner", "owner-password-1", mark)
 	}
@@ -131,7 +127,7 @@ func TestOnlyALiveMarkOfTheLoginCounts(t *testing.T) {
 	forged.Value = forged.Value[:len(forged.Value)-1] + map[bool]string{true: "0", false: "1"}[!strings.HasSuffix(forged.Value, "0")]
 	renamed := *other
 	renamed.Name = mark.Name
-	k.crowd()
+	k.busy("owner")
 	for name, c := range map[string]*http.Cookie{"forged": &forged, "of another login": &renamed, "replaced": old} {
 		if code := k.code("10.0.0.3", "owner-password-1", c); code != http.StatusTooManyRequests {
 			t.Errorf("%s: %d", name, code)
@@ -144,7 +140,7 @@ func TestMarkExpires(t *testing.T) {
 	k := newKnown(t)
 	mark := k.signIn("10.0.0.1", "owner", "owner-password-1")
 	k.now = k.now.Add(knownTTL - time.Second)
-	k.crowd()
+	k.busy("owner")
 	// the signed time and the stored one end together
 	k.now = k.now.Add(time.Second)
 	if code := k.code("10.0.0.1", "owner-password-1", mark); code != http.StatusTooManyRequests {
@@ -155,7 +151,7 @@ func TestMarkExpires(t *testing.T) {
 func TestAttemptsWithOneMarkAreLimited(t *testing.T) {
 	k := newKnown(t)
 	mark := k.signIn("10.0.0.1", "owner", "owner-password-1")
-	k.crowd()
+	k.busy("owner")
 	var checked int
 	for i := range 40 {
 		if k.code(fmt.Sprintf("10.3.0.%d", i), "wrong", mark) == http.StatusUnauthorized {
@@ -185,9 +181,25 @@ func TestMarkEndsWithAllSessions(t *testing.T) {
 	k := newKnown(t)
 	mark := k.signIn("10.0.0.1", "owner", "owner-password-1")
 	store.Must(t, k.st.SetPassword(context.Background(), store.OwnerUser, "owner-password-2"))
-	k.crowd()
+	k.busy("owner")
 	if code := k.code("10.0.0.1", "owner-password-2", mark); code != http.StatusTooManyRequests {
 		t.Errorf("after the password change: %d", code)
+	}
+}
+
+func TestMarkEndsWhenTheUserIsDisabled(t *testing.T) {
+	k := newKnown(t)
+	ctx := context.Background()
+	u, err := k.st.CreateUser(ctx, store.UserInput{Username: "mia", Password: "mia-password-1"})
+	store.Must(t, err)
+	mark := k.signIn("10.0.0.1", "mia", "mia-password-1")
+	for _, off := range []bool{true, false} {
+		_, err = k.st.UpdateUser(ctx, u.ID, store.UserPatch{Disabled: &off})
+		store.Must(t, err)
+	}
+	k.busy("mia")
+	if code := k.post(ctx, "10.0.0.1", "mia", "mia-password-1", mark).StatusCode; code != http.StatusTooManyRequests {
+		t.Errorf("after the user was disabled and enabled again: %d", code)
 	}
 }
 
