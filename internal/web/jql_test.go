@@ -43,7 +43,7 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "save_filter", "arguments": map[string]any{
 		"name": "истории", "jql": "type = epic", "author": "claude-test"}}))
 	if !isErr || !strings.Contains(txt, "owner") {
-		t.Fatalf("save_filter поверх фильтра владельца: %s", txt)
+		t.Fatalf("save_filter поверх фильтра owner: %s", txt)
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "list_filters", "arguments": map[string]any{}}))
 	if isErr || !strings.Contains(txt, `"name": "мой"`) {

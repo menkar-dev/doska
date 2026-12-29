@@ -34,7 +34,7 @@ func TestUnknownMentionAndPrune(t *testing.T) {
 		t.Fatalf("уведомления неизвестным: %d", rows)
 	}
 	if ns := inbox(t, s, Owner()); len(ns) != 1 || ns[0].Kind != "mention" {
-		t.Fatalf("владелец: %+v", ns)
+		t.Fatalf("owner: %+v", ns)
 	}
 	s.Comment(ctx, id, Owner(), "агенту")
 	MustExec(t, s.DB, `UPDATE notifications SET at = '2020-01-01T00:00:00.000Z'`)
@@ -42,7 +42,7 @@ func TestUnknownMentionAndPrune(t *testing.T) {
 		t.Fatalf("уборка непрочитанных агента: %d %v", n, err)
 	}
 	if u, _ := s.Unread(ctx, Owner()); u != 1 {
-		t.Fatal("непрочитанное владельца убрано")
+		t.Fatal("непрочитанное owner убрано")
 	}
 }
 
@@ -65,7 +65,7 @@ func TestBulkWakesEveryWatcher(t *testing.T) {
 	_, err := s.BulkEdit(ctx, BulkInput{IDs: ids, Priority: "P0", Author: "claude-a"})
 	Must(t, err)
 	if d := count(Owner()) - before[Owner()]; d != 3 {
-		t.Fatalf("владелец: +%d, ждали +3", d)
+		t.Fatalf("owner: +%d, ждали +3", d)
 	}
 	if d := count("claude-w") - before["claude-w"]; d != 3 {
 		t.Fatalf("подписчик: +%d, ждали +3", d)

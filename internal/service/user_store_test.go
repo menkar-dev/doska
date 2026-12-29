@@ -151,10 +151,10 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	}
 	// только встроенные провайдеры
 	if _, ok := auth.UserForIdentity(ctx, "ldap", OwnerUser); ok {
-		t.Error("чужой провайдер назвал владельца")
+		t.Error("чужой провайдер назвал owner")
 	}
 	if _, ok := auth.UserForIdentity(ctx, ProviderBuiltin, OwnerUser); !ok {
-		t.Error("встроенный провайдер не назвал владельца")
+		t.Error("встроенный провайдер не назвал owner")
 	}
 	store.Must(t, us.SetPasswordOnServer(ctx, OwnerUser, fakePW, true))
 

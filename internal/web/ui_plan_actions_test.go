@@ -18,7 +18,7 @@ func (u *U) shiftClick(sel string) {
 	u.js(`document.querySelector(`+jsq(sel)+`).dispatchEvent(new MouseEvent("click", {bubbles: true, shiftKey: true}))`, nil)
 }
 
-func TestBrowserPlanAddOneClickDOSKA50(t *testing.T) {
+func TestBrowserPlanAddOneClick(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
 		u.login()
@@ -33,7 +33,7 @@ func TestBrowserPlanAddOneClickDOSKA50(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanRemoveToBacklogDOSKA50(t *testing.T) {
+func TestBrowserPlanRemoveToBacklog(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
 		u.login()
@@ -46,7 +46,7 @@ func TestBrowserPlanRemoveToBacklogDOSKA50(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanRemoveStartedRefusedDOSKA50(t *testing.T) {
+func TestBrowserPlanRemoveStartedRefused(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
 		u.login()
@@ -70,7 +70,7 @@ func TestBrowserPlanRemoveStartedRefusedDOSKA50(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanMultiselectDOSKA50(t *testing.T) {
+func TestBrowserPlanMultiselect(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
 		u.login()
@@ -106,7 +106,7 @@ func TestBrowserPlanMultiselectDOSKA50(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanPickerDOSKA50(t *testing.T) {
+func TestBrowserPlanPicker(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
 		u.login()
@@ -134,7 +134,7 @@ func TestBrowserPlanPickerDOSKA50(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanUndoDOSKA52(t *testing.T) {
+func TestBrowserPlanUndo(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
 		u.login()

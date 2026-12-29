@@ -430,7 +430,7 @@ func (m *adminMCP) refused(name string, args map[string]any, want string) string
 }
 
 // и для последнего backlog-статуса, с need_backlog
-func TestMCPDeleteStatusWithCardsDOSKA259(t *testing.T) {
+func TestMCPDeleteStatusWithCards(t *testing.T) {
 	m := newAdminMCP(t)
 	w := func(kv map[string]any) map[string]any {
 		kv["author"] = "claude-a"

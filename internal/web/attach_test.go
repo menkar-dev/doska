@@ -155,7 +155,7 @@ func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 		t.Fatalf("чужое по токену: %v", err)
 	}
 	if err := s.DeleteAttachment(ctx, owners.ID, "claude-a", false); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("владельца по токену: %v", err)
+		t.Fatalf("owner по токену: %v", err)
 	}
 	store.Must(t, s.DeleteAttachment(ctx, mine.ID, "claude-a", false))
 	if n, _ := s.GCFiles(context.Background(), 0); n != 0 || filesIn(t, s.Files.Dir) != 2 {
@@ -195,7 +195,7 @@ func TestAttachmentsByBearerOverHTTP(t *testing.T) {
 		t.Fatalf("загрузка по токену: %d %s", resp.StatusCode, out)
 	}
 	if resp, _ := do(t, "DELETE", fmt.Sprintf("%s/api/attachments/%d?author=claude-a", srv.URL, own.ID), "", tok); resp.StatusCode != 403 {
-		t.Fatalf("удаление вложения владельца по токену: %d", resp.StatusCode)
+		t.Fatalf("удаление вложения owner по токену: %d", resp.StatusCode)
 	}
 	ck := login(t, srv)
 	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=владелец", srv.URL, id), "x", withCk(ck), fname,

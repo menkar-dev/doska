@@ -106,16 +106,16 @@ func TestOwnerAccountIsGuarded(t *testing.T) {
 	}
 	ms.want(t, "POST", "/api/v1/users/1/password", map[string]any{"password": "taken-over-pass-1"}, 403)
 	if s, _ := loginAs(t, srv, "owner", "taken-over-pass-1"); s != nil {
-		t.Fatal("чужой администратор сменил пароль владельца")
+		t.Fatal("чужой администратор сменил пароль owner")
 	}
 	owner.want(t, "GET", "/settings/users", nil, 200)
 
 	reset := regexp.MustCompile(`(?s)<tr data-user="1".*?</tr>`)
 	if row := reset.FindString(string(ms.want(t, "GET", "/settings/users", nil, 200))); row == "" || strings.Contains(row, "data-act=") {
-		t.Errorf("администратору видны действия над владельцем: %s", row)
+		t.Errorf("администратору видны действия над owner: %s", row)
 	}
 	if row := reset.FindString(string(owner.want(t, "GET", "/settings/users", nil, 200))); !strings.Contains(row, `data-act="reset"`) {
-		t.Error("владелец не видит сброс своего пароля")
+		t.Error("owner не видит сброс своего пароля")
 	}
 	owner.want(t, "POST", "/api/v1/users/1/password", map[string]any{"password": "owner-password-2"}, 200)
 	mustLogin(t, srv, "owner", "owner-password-2")
@@ -143,7 +143,7 @@ func TestAgentAccountIsGuarded(t *testing.T) {
 	ms.want(t, "PATCH", path, map[string]any{"role": "member", "disabled": false}, 200)
 }
 
-// отключённый владелец мог остаться от прежних версий; администратор-агент за второго не считается
+// отключённый owner мог остаться от прежних версий; администратор-агент за второго не считается
 func TestLastAdministratorStays(t *testing.T) {
 	srv, st := usersServer(t)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")

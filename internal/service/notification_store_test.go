@@ -20,7 +20,7 @@ func TestNotificationServiceWithStore(t *testing.T) {
 	p, err := svc.Notifications().List(ctx, NotifyFilterDTO{Who: store.Owner(), UnreadOnly: true})
 	store.Must(t, err)
 	if p.Unread != 1 || len(p.Items) != 1 || p.Total != -1 {
-		t.Fatalf("входящее владельца: %+v", p)
+		t.Fatalf("входящее owner: %+v", p)
 	}
 	js, _ := json.Marshal(p.Items[0])
 	if !strings.HasPrefix(string(js), `{"id":`) || !strings.Contains(string(js), `"kind":"mention","task_id":`) ||

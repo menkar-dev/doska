@@ -79,7 +79,7 @@ func TestPersonalTokenReadsOwnFeed(t *testing.T) {
 	}
 	code, out := withToken(t, srv, ana, "GET", "/inbox", nil)
 	if code != 200 || strings.Contains(string(out), "note-owner") || !strings.Contains(string(out), "note-bot-ana") || !strings.Contains(string(out), `class="badge"`) {
-		t.Errorf("страница входящих по токену агента: %d, владелец %v, своё %v", code, strings.Contains(string(out), "note-owner"), strings.Contains(string(out), "note-bot-ana"))
+		t.Errorf("страница входящих по токену агента: %d, owner %v, своё %v", code, strings.Contains(string(out), "note-owner"), strings.Contains(string(out), "note-bot-ana"))
 	}
 
 	wantFeed(t, "администратор", feedOf(t, srv, people["root2"], ""), "note-root2")

@@ -2,7 +2,7 @@
 
 package web
 
-// Тест на баг называется по ключу карточки: scripts/ui-test.sh -run BOARD35.
+// Один тест: scripts/ui-test.sh -run TestBrowserComment.
 
 import (
 	"context"
@@ -105,9 +105,9 @@ func TestBrowserCreateTask(t *testing.T) {
 	})
 }
 
-func TestBrowserEditTaskAllFieldsBOARD16(t *testing.T) { editTaskAllFields(t, false) }
+func TestBrowserEditTaskAllFields(t *testing.T) { editTaskAllFields(t, false) }
 
-func TestBrowserEditTaskAllFieldsFastRefreshDOSKA252(t *testing.T) { editTaskAllFields(t, true) }
+func TestBrowserEditTaskAllFieldsFastRefresh(t *testing.T) { editTaskAllFields(t, true) }
 
 func editTaskAllFields(t *testing.T, fastRefresh bool) {
 	uiTest(t, func(u *U) {
@@ -116,7 +116,7 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.login()
 		if fastRefresh {
 			if refreshMS() == 0 {
-				u.t.Skip("UI_REFRESH_MS=0: автообновление выключено, гонку DOSKA-252 не воспроизвести")
+				u.t.Skip("UI_REFRESH_MS=0: автообновление выключено, гонку сохранения с обновлением не воспроизвести")
 			}
 			u.refreshEvery(100)
 			if err := u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `(() => { const f = window.fetch.bind(window);
@@ -331,7 +331,7 @@ func TestBrowserStatusDragDrop(t *testing.T) {
 	})
 }
 
-func TestBrowserCommentBOARD35(t *testing.T) {
+func TestBrowserComment(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Обсуждаем", nil)
@@ -431,7 +431,7 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 	})
 }
 
-func TestBrowserSprintNameBOARD21(t *testing.T) {
+func TestBrowserSprintName(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		active := u.sprint("alpha", "Идущий", nil)
@@ -477,7 +477,7 @@ func TestBrowserSprintNameBOARD21(t *testing.T) {
 	})
 }
 
-func TestBrowserSharedSprintBoardDOSKA31(t *testing.T) {
+func TestBrowserSharedSprintBoard(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		u.project("beta", "Бета")
@@ -515,7 +515,7 @@ func TestBrowserSharedSprintBoardDOSKA31(t *testing.T) {
 	})
 }
 
-func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
+func TestBrowserAllProjectsColumnsByStatus(t *testing.T) {
 	uiTest(t, func(u *U) {
 		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
 		colorize := func(f *store.WorkflowInput) {
@@ -592,7 +592,7 @@ func TestBrowserAllProjectsColumnsByStatusDOSKA31(t *testing.T) {
 }
 
 // имя продолжения укладывается в 60
-func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
+func TestBrowserSprintCompleteLongName(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		long := strings.Repeat("Длинное имя спринта ", 3)[:50]
@@ -629,7 +629,7 @@ func TestBrowserSprintCompleteLongNameBOARD29(t *testing.T) {
 	})
 }
 
-func TestBrowserSprintRenameFromHeaderBOARD33(t *testing.T) {
+func TestBrowserSprintRenameFromHeader(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		act := u.sprint("alpha", "Идущий", nil)
@@ -657,7 +657,7 @@ func TestBrowserSprintRenameFromHeaderBOARD33(t *testing.T) {
 	})
 }
 
-func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
+func TestBrowserRenamedSprintEverywhere(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		u.project("beta", "Бета")
@@ -719,7 +719,7 @@ func TestBrowserRenamedSprintEverywhereDOSKA41(t *testing.T) {
 	})
 }
 
-func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
+func TestBrowserAutoRefreshPages(t *testing.T) {
 	type pageCase struct {
 		name, path string
 		change     func(u *U, base *service.TaskDTO) string
@@ -765,7 +765,7 @@ func TestBrowserAutoRefreshPagesBOARD40(t *testing.T) {
 }
 
 // два пропущенных тика — пометка «не обновляется»
-func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
+func TestBrowserAutoRefreshKeepsTypedForm(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		sp := u.sprint("alpha", "Исходный", nil)
@@ -803,7 +803,7 @@ func TestBrowserAutoRefreshKeepsTypedFormBOARD27(t *testing.T) {
 	})
 }
 
-func TestBrowserAutoRefreshAfterActionBOARD40(t *testing.T) {
+func TestBrowserAutoRefreshAfterAction(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Двигаем", map[string]any{"status": "in_progress"})
@@ -848,7 +848,7 @@ func TestBrowserAutoRefreshAfterSelectFocus(t *testing.T) {
 	})
 }
 
-func TestBrowserPriorityChipBOARD32(t *testing.T) {
+func TestBrowserPriorityChip(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Важная", map[string]any{"priority": "P2"})
@@ -1206,7 +1206,7 @@ func TestBrowserBoardMobile390(t *testing.T) {
 	})
 }
 
-func TestBrowserSprintPickerDOSKA46(t *testing.T) {
+func TestBrowserSprintPicker(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
 		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
@@ -1279,7 +1279,7 @@ func TestBrowserSprintPickerDOSKA46(t *testing.T) {
 	})
 }
 
-func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
+func TestBrowserSprintRemoveStarted(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
 		f.Statuses[1].Queue = true
@@ -1327,7 +1327,7 @@ func TestBrowserSprintRemoveStartedDOSKA58(t *testing.T) {
 	})
 }
 
-func TestBrowserBrowseURLsDOSKA47(t *testing.T) {
+func TestBrowserBrowseURLs(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
 		tk := u.task("alpha", "Открываемая", nil)

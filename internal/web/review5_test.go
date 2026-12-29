@@ -18,7 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// тело «JSON» с другим автором не подменяет владельца; файл больше 1 МБ хранится целиком
+// тело «JSON» с другим автором не подменяет owner; файл больше 1 МБ хранится целиком
 func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	srv, st := newSecureServer(t)
 	f, _ := store.NewFiles(t.TempDir(), 4<<20, time.Hour)
@@ -28,7 +28,7 @@ func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	fname := header("X-Filename", "data.json")
 	body := `{"author":"claude-bot","data":"x"}`
 	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=владелец", srv.URL, id), body, tok, js, fname); resp.StatusCode != 403 {
-		t.Fatalf("владелец в запросе по токену: %d %s", resp.StatusCode, out)
+		t.Fatalf("owner в запросе по токену: %d %s", resp.StatusCode, out)
 	}
 	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments", srv.URL, id), body, tok, js, fname); resp.StatusCode != 403 {
 		t.Fatalf("без author по токену: %d", resp.StatusCode)
@@ -159,7 +159,7 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
 	if resp, out := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d/history", srv.URL, c.ID), "", withCk(ck), org); resp.StatusCode != 200 || !strings.Contains(out, `"purged":1`) {
-		t.Fatalf("стирание владельцем: %d %s", resp.StatusCode, out)
+		t.Fatalf("стирание owner: %d %s", resp.StatusCode, out)
 	}
 	_, revs, err := st.CommentHistory(ctx, c.ID)
 	store.Must(t, err)

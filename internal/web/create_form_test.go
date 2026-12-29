@@ -12,7 +12,7 @@ import (
 )
 
 // Диалог создания по HTTP: автор — вошедший, статусы — только видимых проектов, наблюдателю кнопок нет.
-func TestCreateFormPerUserDOSKA308(t *testing.T) {
+func TestCreateFormPerUser(t *testing.T) {
 	w, _ := accessSetup(t)
 	page := func(s *sess, path string) string {
 		_, out := s.do(t, "GET", path, nil)
@@ -42,7 +42,7 @@ func TestCreateFormPerUserDOSKA308(t *testing.T) {
 }
 
 // «Следующий» — первый запланированный мимо демо; без него пункт остаётся, но задача в спринт не встаёт.
-func TestCreateSprintsDOSKA308(t *testing.T) {
+func TestCreateSprints(t *testing.T) {
 	got := createSprints([]*service.SprintDTO{
 		{ID: 1, Name: "Now", State: "active"}, {ID: 2, Name: "Demo", State: "planned", Demo: true},
 		{ID: 3, Name: "Soon", State: "planned"}, {ID: 4, Name: "Later", State: "planned"},

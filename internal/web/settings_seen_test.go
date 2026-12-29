@@ -35,7 +35,7 @@ func refused(t *testing.T, out []byte, parts ...string) seenReply {
 	return r
 }
 
-func TestGroupSeenDOSKA271(t *testing.T) {
+func TestGroupSeen(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	id := map[string]int64{}
@@ -87,7 +87,7 @@ func TestGroupSeenDOSKA271(t *testing.T) {
 	}
 }
 
-func TestSchemeSeenDOSKA271(t *testing.T) {
+func TestSchemeSeen(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	seen := map[string][]string{"browse": {"viewer", "developer"}, "edit": {"developer", "viewer"}}
@@ -117,7 +117,7 @@ func TestSchemeSeenDOSKA271(t *testing.T) {
 	admin.want(t, "PATCH", url, second, 200)
 }
 
-func TestWorkflowSeenDOSKA271(t *testing.T) {
+func TestWorkflowSeen(t *testing.T) {
 	srv, _ := usersServer(t)
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	st := func(key, cat string) service.StatusDTO {

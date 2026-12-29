@@ -17,7 +17,7 @@ const holdRefresh = `(() => { const f = window.fetch.bind(window); window.__held
     if (m) new MutationObserver((l) => { if (l.some((x) => x.target === m)) window.__swaps++; }).observe(m, { childList: true }); });
 })();`
 
-func TestBrowserRefreshKeepsOpenPickerDOSKA261(t *testing.T) {
+func TestBrowserRefreshKeepsOpenPicker(t *testing.T) {
 	openEvery := func(u *U, ms int) int64 {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Задача", nil)

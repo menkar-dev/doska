@@ -702,7 +702,7 @@ func TestAdminRightsCorpus(t *testing.T) {
 	u.do("owner unreleases version", owner, "POST", fmt.Sprintf("/api/versions/%d/unrelease", v), map[string]any{})
 
 	af := u.once("agent saves filter", nil, "POST", "/api/filters?author=claude-a", map[string]any{"name": "Агентский", "jql": "project = doska", "author": "claude-a"})
-	of := u.once("owner saves filter", owner, "POST", "/api/filters", map[string]any{"name": "Владельца", "jql": "project = tracker"})
+	of := u.once("owner saves filter", owner, "POST", "/api/filters", map[string]any{"name": "owner", "jql": "project = tracker"})
 	uf := u.once("editor saves filter", alice, "POST", "/api/filters", map[string]any{"name": "Алисин", "jql": "project = doska", "author": "alice"})
 	_ = uf
 	fpath := func(id int64) string { return fmt.Sprintf("/api/filters/%d", id) }
@@ -713,12 +713,12 @@ func TestAdminRightsCorpus(t *testing.T) {
 	u.do("agent edits own filter", nil, "PATCH", fpath(af)+"?author=claude-a", map[string]any{"jql": "project = tracker", "author": "claude-a"})
 	u.do("editor edits owners filter", alice, "PATCH", fpath(of), map[string]any{"name": "Подмена alice", "author": "alice"})
 	u.do("editor deletes owners filter", alice, "DELETE", fpath(of)+"?author=alice", nil)
-	u.do("owner edits foreign filter", owner, "PATCH", fpath(af), map[string]any{"name": "Правка владельца"})
+	u.do("owner edits foreign filter", owner, "PATCH", fpath(af), map[string]any{"name": "Правка owner"})
 	u.do("owner deletes foreign filter", owner, "DELETE", fpath(af), nil)
 	u.do("agent deletes own filter", nil, "DELETE", fpath(uf)+"?author=alice", nil)
 	u.mcpTool("mcp agent saves", "save_filter", map[string]any{"author": "claude-a", "name": "Агент mcp", "jql": "project = doska"}, "en")
 	u.mcpBoth("mcp other agent replaces", "save_filter", map[string]any{"author": "claude-b", "name": "Агент mcp", "jql": "project = tracker"})
-	u.mcpBoth("mcp agent replaces owners", "save_filter", map[string]any{"author": "claude-a", "name": "Владельца", "jql": "project = doska"})
+	u.mcpBoth("mcp agent replaces owners", "save_filter", map[string]any{"author": "claude-a", "name": "owner", "jql": "project = doska"})
 	u.mcpBoth("mcp other agent deletes", "delete_filter", map[string]any{"author": "claude-b", "filter": "Агент mcp"})
 	u.mcpTool("mcp agent deletes own", "delete_filter", map[string]any{"author": "claude-a", "filter": "Агент mcp"}, "en")
 

@@ -26,7 +26,7 @@ func getNoFollow(t *testing.T, srv *httptest.Server, tok, path string, cookies .
 }
 
 // последнего, иначе первого неархивного; ?wf= — на Workspace
-func TestSettingsRoutesDOSKA171(t *testing.T) {
+func TestSettingsRoutes(t *testing.T) {
 	srv, tok := i18nServer(t)
 
 	resp, _ := getNoFollow(t, srv, tok, "/settings")

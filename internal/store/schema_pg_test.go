@@ -350,7 +350,7 @@ func TestPgSchemaBehavior(t *testing.T) {
 	})
 }
 
-// Псевдонимы владельца агентами не становятся; повтор без последствий.
+// Псевдонимы owner агентами не становятся; повтор без последствий.
 func TestPgDirectoryMigration(t *testing.T) {
 	db := pgFreshDB(t)
 	pgApplySchema(t, db)

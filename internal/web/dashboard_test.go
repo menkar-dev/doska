@@ -33,7 +33,7 @@ func TestDashboardOverRESTMCPAndUI(t *testing.T) {
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_dashboard", "arguments": map[string]any{}}))
 	if isErr || !strings.Contains(txt, `"reason": "waits for INF-1"`) || !strings.Contains(txt, `"blocks": [`) {
-		t.Fatalf("get_dashboard владельца: %s", txt)
+		t.Fatalf("get_dashboard owner: %s", txt)
 	}
 
 	page := string(call(t, srv, "GET", "/dashboard", nil, 200))

@@ -157,7 +157,7 @@ func TestScenarioDump(t *testing.T) {
 	mcp("add_comment", map[string]any{"id": b.ID, "text": "из MCP", "author": "claude-dev"})
 	mcp("link_tasks", map[string]any{"from": b.ID, "type": "blocked_by", "to": c.ID, "author": "claude-dev"})
 	mcp("log_work", map[string]any{"id": b.ID, "time": "30m", "author": "claude-dev"})
-	mcp("update_task", map[string]any{"id": b.ID, "status": "done", "author": "owner"}) // отказ: от имени владельца
+	mcp("update_task", map[string]any{"id": b.ID, "status": "done", "author": "owner"}) // отказ: от имени owner
 
 	for _, tb := range scenarioTables {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))

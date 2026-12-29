@@ -157,7 +157,7 @@ func demoReports(t *testing.T, s *store.Store, svc *Service, project string) {
 	in, err := svc.Notifications().List(ctx, NotifyFilterDTO{Who: store.Owner(), Limit: 50})
 	store.Must(t, err)
 	if len(in.Items) == 0 || in.Unread == 0 {
-		t.Fatal("входящие владельца пусты")
+		t.Fatal("входящие owner пусты")
 	}
 	filters, err := svc.Filters().List(ctx)
 	store.Must(t, err)

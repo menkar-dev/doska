@@ -126,7 +126,7 @@ func checkMemberRefs(t *testing.T, s *Store, b memberRefsBefore) {
 	}
 
 	if u, found, err := issue.LoginUser(ctx, s.UserRepo(), issue.ProviderLegacy, "owner"); err != nil || !found || u.ID != 1 {
-		t.Errorf("вход владельца общим токеном: %v %v %v", u, found, err)
+		t.Errorf("вход owner общим токеном: %v %v %v", u, found, err)
 	}
 	MustExec(t, s.DB, `DELETE FROM user_identities WHERE user_id = 3`)
 	Must(t, s.SetPassword(ctx, "vic", "vic-password-1"))

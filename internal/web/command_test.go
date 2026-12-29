@@ -271,7 +271,7 @@ func TestCommandOverRESTAndMCP(t *testing.T) {
 	_, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "apply_command", "arguments": map[string]any{
 		"ids": []any{"INF-2"}, "command": "priority P1", "author": "владелец"}}))
 	if !isErr {
-		t.Fatal("apply_command от имени владельца должен отклоняться")
+		t.Fatal("apply_command от имени owner должен отклоняться")
 	}
 }
 

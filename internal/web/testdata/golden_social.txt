@@ -450,19 +450,19 @@ not found: no such link
 
 ## comment edit other [en]
 -- PATCH /api/comments/76 403
-{"code":"err.comment.edit_delete_other","error":"forbidden: comment #76 was written by claude-qa: only they or the owner can edit or delete it"}
+{"code":"err.comment.edit_delete_other","error":"forbidden: comment #76 was written by claude-qa: only its author or the owner account can edit or delete it"}
 
 ## comment edit other [ru]
 -- PATCH /api/comments/76 403
-{"code":"err.comment.edit_delete_other","error":"запрещено: комментарий #76 написал claude-qa: править или удалять его могут только он сам или владелец"}
+{"code":"err.comment.edit_delete_other","error":"запрещено: комментарий #76 написал claude-qa: править или удалять его может только автор или учётная запись owner"}
 
 ## comment edit owners [en]
 -- PATCH /api/comments/77 403
-{"code":"err.comment.owner_token","error":"forbidden: comment #77 belongs to the owner: it cannot be edited or deleted by token"}
+{"code":"err.comment.owner_token","error":"forbidden: comment #77 belongs to the owner account: it cannot be edited or deleted by token"}
 
 ## comment edit owners [ru]
 -- PATCH /api/comments/77 403
-{"code":"err.comment.owner_token","error":"запрещено: комментарий #77 принадлежит владельцу: по токену его не править и не удалять"}
+{"code":"err.comment.owner_token","error":"запрещено: комментарий #77 принадлежит учётной записи owner: по токену его не править и не удалять"}
 
 ## comment edit event [en]
 -- PATCH /api/comments/1 400
@@ -506,19 +506,19 @@ not found: no such link
 
 ## comment delete other [en]
 -- DELETE /api/comments/76?author=claude-dev 403
-{"code":"err.comment.edit_delete_other","error":"forbidden: comment #76 was written by claude-qa: only they or the owner can edit or delete it"}
+{"code":"err.comment.edit_delete_other","error":"forbidden: comment #76 was written by claude-qa: only its author or the owner account can edit or delete it"}
 
 ## comment delete other [ru]
 -- DELETE /api/comments/76?author=claude-dev 403
-{"code":"err.comment.edit_delete_other","error":"запрещено: комментарий #76 написал claude-qa: править или удалять его могут только он сам или владелец"}
+{"code":"err.comment.edit_delete_other","error":"запрещено: комментарий #76 написал claude-qa: править или удалять его может только автор или учётная запись owner"}
 
 ## comment delete owners [en]
 -- DELETE /api/comments/77?author=claude-dev 403
-{"code":"err.comment.owner_token","error":"forbidden: comment #77 belongs to the owner: it cannot be edited or deleted by token"}
+{"code":"err.comment.owner_token","error":"forbidden: comment #77 belongs to the owner account: it cannot be edited or deleted by token"}
 
 ## comment delete owners [ru]
 -- DELETE /api/comments/77?author=claude-dev 403
-{"code":"err.comment.owner_token","error":"запрещено: комментарий #77 принадлежит владельцу: по токену его не править и не удалять"}
+{"code":"err.comment.owner_token","error":"запрещено: комментарий #77 принадлежит учётной записи owner: по токену его не править и не удалять"}
 
 ## comment delete event [en]
 -- DELETE /api/comments/1?author=claude-dev 400
@@ -610,10 +610,10 @@ not found: #99999
 }
 ## mcp mcp edit other [en]
 -- mcp edit_comment err=true
-forbidden: comment #76 was written by claude-qa: only they or the owner can edit or delete it
+forbidden: comment #76 was written by claude-qa: only its author or the owner account can edit or delete it
 ## mcp mcp edit other [ru]
 -- mcp edit_comment err=true
-запрещено: комментарий #76 написал claude-qa: править или удалять его могут только он сам или владелец
+запрещено: комментарий #76 написал claude-qa: править или удалять его может только автор или учётная запись owner
 ## mcp mcp edit event [en]
 -- mcp edit_comment err=true
 invalid request: entry #1 is an event, not a comment: log events are neither edited nor deleted
@@ -649,10 +649,10 @@ invalid request: comment is empty: to remove it, delete the comment
 }
 ## mcp mcp delete other [en]
 -- mcp delete_comment err=true
-forbidden: comment #77 belongs to the owner: it cannot be edited or deleted by token
+forbidden: comment #77 belongs to the owner account: it cannot be edited or deleted by token
 ## mcp mcp delete other [ru]
 -- mcp delete_comment err=true
-запрещено: комментарий #77 принадлежит владельцу: по токену его не править и не удалять
+запрещено: комментарий #77 принадлежит учётной записи owner: по токену его не править и не удалять
 ## mcp mcp delete own [en]
 -- mcp delete_comment err=false
 {
@@ -828,11 +828,11 @@ not found: issue #99999
 не найдено: задача #99999
 ## worklog delete owners [en]
 -- DELETE /api/worklog/7?author=claude-dev 403
-{"code":"err.forbidden.worklog_owner","error":"forbidden: entry #7 was logged by the owner — it cannot be deleted by token, only in the UI"}
+{"code":"err.forbidden.worklog_owner","error":"forbidden: entry #7 was logged by the owner account — it cannot be deleted by token, only in the UI"}
 
 ## worklog delete owners [ru]
 -- DELETE /api/worklog/7?author=claude-dev 403
-{"code":"err.forbidden.worklog_owner","error":"запрещено: запись #7 внёс владелец — по токену её не удалить, только в интерфейсе"}
+{"code":"err.forbidden.worklog_owner","error":"запрещено: запись #7 внесена учётной записью owner — по токену её не удалить, только в интерфейсе"}
 
 ## worklog by other [en]
 -- POST /api/tasks/7/worklog 201
@@ -840,11 +840,11 @@ not found: issue #99999
 
 ## worklog delete other [en]
 -- DELETE /api/worklog/8?author=claude-dev 403
-{"code":"err.forbidden.worklog_other","error":"forbidden: entry #8 was logged by \"claude-qa\" — only they or the owner in the UI can delete it"}
+{"code":"err.forbidden.worklog_other","error":"forbidden: entry #8 was logged by \"claude-qa\" — only its author or the owner account in the UI can delete it"}
 
 ## worklog delete other [ru]
 -- DELETE /api/worklog/8?author=claude-dev 403
-{"code":"err.forbidden.worklog_other","error":"запрещено: запись #8 внёс \"claude-qa\" — удалить её могут только он сам или владелец в интерфейсе"}
+{"code":"err.forbidden.worklog_other","error":"запрещено: запись #8 внёс \"claude-qa\" — удалить её может только автор или учётная запись owner в интерфейсе"}
 
 ## worklog delete unknown [en]
 -- DELETE /api/worklog/99999?author=claude-dev 404
@@ -876,10 +876,10 @@ not found: issue #99999
 
 ## mcp mcp delete worklog other [en]
 -- mcp delete_worklog err=true
-forbidden: entry #8 was logged by "claude-qa" — only they or the owner in the UI can delete it
+forbidden: entry #8 was logged by "claude-qa" — only its author or the owner account in the UI can delete it
 ## mcp mcp delete worklog other [ru]
 -- mcp delete_worklog err=true
-запрещено: запись #8 внёс "claude-qa" — удалить её могут только он сам или владелец в интерфейсе
+запрещено: запись #8 внёс "claude-qa" — удалить её может только автор или учётная запись owner в интерфейсе
 ## mcp mcp delete worklog [en]
 -- mcp delete_worklog err=false
 {
@@ -1005,19 +1005,19 @@ not found: work log entry #99999
 
 ## attach delete other [en]
 -- DELETE /api/attachments/6?author=claude-dev 403
-{"code":"err.attach.delete_other","error":"forbidden: attachment \"other.txt\" was added by claude-qa: only they or the owner can delete it"}
+{"code":"err.attach.delete_other","error":"forbidden: attachment \"other.txt\" was added by claude-qa: only its author or the owner account can delete it"}
 
 ## attach delete other [ru]
 -- DELETE /api/attachments/6?author=claude-dev 403
-{"code":"err.attach.delete_other","error":"запрещено: вложение «other.txt» добавил claude-qa: удалить его могут только он сам или владелец"}
+{"code":"err.attach.delete_other","error":"запрещено: вложение «other.txt» добавил claude-qa: удалить его может только автор или учётная запись owner"}
 
 ## attach delete owners [en]
 -- DELETE /api/attachments/5?author=claude-dev 403
-{"code":"err.attach.delete_owner","error":"forbidden: attachment \"owner.txt\" was added by the owner: it cannot be deleted by token"}
+{"code":"err.attach.delete_owner","error":"forbidden: attachment \"owner.txt\" was added by the owner account: it cannot be deleted by token"}
 
 ## attach delete owners [ru]
 -- DELETE /api/attachments/5?author=claude-dev 403
-{"code":"err.attach.delete_owner","error":"запрещено: вложение «owner.txt» добавил владелец: по токену его не удалить"}
+{"code":"err.attach.delete_owner","error":"запрещено: вложение «owner.txt» добавлено учётной записью owner: по токену его не удалить"}
 
 ## attach delete unknown [en]
 -- DELETE /api/attachments/99999?author=claude-dev 404
@@ -1093,10 +1093,10 @@ not found: issue #99999
 не найдено: задача #99999
 ## mcp mcp delete attachment other [en]
 -- mcp delete_attachment err=true
-forbidden: attachment "other.txt" was added by claude-qa: only they or the owner can delete it
+forbidden: attachment "other.txt" was added by claude-qa: only its author or the owner account can delete it
 ## mcp mcp delete attachment other [ru]
 -- mcp delete_attachment err=true
-запрещено: вложение «other.txt» добавил claude-qa: удалить его могут только он сам или владелец
+запрещено: вложение «other.txt» добавил claude-qa: удалить его может только автор или учётная запись owner
 ## mcp mcp delete attachment [en]
 -- mcp delete_attachment err=false
 {
@@ -1342,12 +1342,12 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 
 69 | 6 | event | claude-dev | Link removed: blocks INF-7 «Седьмая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-7 «Седьмая»"],"k":"ev.lk.blocks"}]
 70 | 7 | event | claude-dev | Link removed: blocked by INF-6 «Шестая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-6 «Шестая»"],"k":"ev.lk.blocked_by"}]
 71 | 7 | event | claude-dev | No blockers left. The status was not changed — move it yourself. | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.no_blockers | []
-72 | 7 | comment | владелец | слово владельца | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+72 | 7 | comment | владелец | слово owner | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 73 | 1 | comment | claude-dev | готово, @claude-qa и @claude-ba, @владелец, @неизвестный | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 74 | 1 | comment | claude-dev | коротко `@claude-qa` | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 75 | 5 | comment | claude-dev |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | claude-dev | <nil> | <nil>
 76 | 5 | comment | claude-qa | чужой | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
-77 | 5 | comment | владелец | владельца | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+77 | 5 | comment | владелец | owner | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 78 | 5 | comment | claude-dev |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | claude-dev | <nil> | <nil>
 79 | 5 | comment | claude-dev | коротко | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 80 | 6 | event | claude-dev | Logged 1 h 30 min; remaining 6 h 30 min: разбор | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":90},"",{"$":"m","a":[{"$":"d","v":390}],"k":"ev.work_left"},{"$":"m","a":["разбор"],"k":"ev.work_note"}]

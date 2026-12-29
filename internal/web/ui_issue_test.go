@@ -24,7 +24,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// как у доски владельца (docs/status-model.md), подписи из спецификации
+// свой процесс со своими подписями статусов
 func (u *U) ytWorkflow() int64 {
 	st := []workflow.WStatus{
 		{Key: "todo", Label: "Backlog", Color: "#868e96", Category: "backlog"},
@@ -79,7 +79,7 @@ func (u *U) ownerAPI(method, path string, body map[string]any) {
 	u.js(fmt.Sprintf(`fetch(%s, {method: %s, headers: {"Content-Type": "application/json"}, body: JSON.stringify(%s)})
   .then((r) => r.ok ? "" : r.text())`, jsq(path), jsq(method), mustJSON(body)), &res)
 	if res != "" {
-		u.Fatalf("%s %s от владельца: %s", method, path, res)
+		u.Fatalf("%s %s от owner: %s", method, path, res)
 	}
 }
 
@@ -103,7 +103,7 @@ func (u *U) seedIssue() *issueFixture {
 		"parent": f.Epic.ID, "estimate": 3, "estimate_hours": 4, "value": 4, "priority": "P1", "assignee": "claude-design",
 		"tags": []string{"ux", "i18n"}, "create_labels": true, "start_date": time.Now().Format(store.DateLayout),
 		"due":         time.Now().AddDate(0, 0, 4).Format(store.DateLayout),
-		"description": "Take JetBrains YouTrack as the reference: board, issue view,\nissue list, command dialog, shortcuts.\n\n**Deliver**\n- docs/youtrack-ux-spec.md: copy / skip / why, mapped onto JQL search, hotkeys and MCP\n- mockups in web/mockups/ (EN, light and dark)\n- implementation slices of ≤3 SP",
+		"description": "Take JetBrains YouTrack as the reference: board, issue view,\nissue list, command dialog, shortcuts.\n\n**Deliver**\n- docs/spec.md: copy / skip / why, mapped onto JQL search, hotkeys and MCP\n- mockups in web/mockups/ (EN, light and dark)\n- implementation slices of ≤3 SP",
 		"refs":        "branch `design/youtrack`, commit 40b65dc",
 	})
 	f.Blocks1 = u.task("doska", "Issue view: fields panel on the right", map[string]any{"estimate": 3})
@@ -127,7 +127,7 @@ func (u *U) seedIssue() *issueFixture {
 		u.patch(f.Sub1.ID, map[string]any{"status": st})
 	}
 	u.api("POST", fmt.Sprintf("/api/tasks/%d/comments", f.Task.ID), map[string]any{"author": "claude-design",
-		"text": "Research done: public help pages for the board, commands, shortcuts, activity stream and saved searches. Mockups are in `web/mockups/`.\n\nStatus names follow the owner's list: **To Do** is the old `ready`, **Backlog** is `todo` and is not a board column."}, nil)
+		"text": "Research done: public help pages for the board, commands, shortcuts, activity stream and saved searches. Mockups are in `mockups/`.\n\nStatus names follow the user's list: **To Do** is the old `ready`, **Backlog** is `todo` and is not a board column."}, nil)
 	u.api("POST", fmt.Sprintf("/api/tasks/%d/worklog", f.Task.ID), map[string]any{"author": "claude-design", "time": "2h 10m", "comment": "research and mockups"}, nil)
 	u.uploadAs(f.Task.ID, "board-1440-dark.png", issuePNG(120, 80), "claude-design")
 	return f
@@ -401,17 +401,17 @@ func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 
 		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
 		u.js(`(() => { const t = document.querySelector("textarea[data-inline-input=description]"); t.focus(); t.select(); })()`, nil)
-		u.typeText("Owner's version")
+		u.typeText("Edited version")
 		u.patch(f.Task.ID, map[string]any{"description": "Agent's version", "author": "claude-a"})
 		u.ctrlEnter()
 		u.waitToast("Not saved", true)
-		u.wait("текст на месте и предупреждение", `document.querySelector("textarea[data-inline-input=description]").value === "Owner's version" && document.querySelector(".yt-editing .conflict")`)
+		u.wait("текст на месте и предупреждение", `document.querySelector("textarea[data-inline-input=description]").value === "Edited version" && document.querySelector(".yt-editing .conflict")`)
 		if d := u.get(f.Task.ID).Description; d != "Agent's version" {
 			u.Fatalf("409 записал: %q", d)
 		}
 		u.click(`[data-inline-save=description]`)
 		u.waitToast("Description saved", false)
-		if d := u.get(f.Task.ID).Description; d != "Owner's version" {
+		if d := u.get(f.Task.ID).Description; d != "Edited version" {
 			u.Fatalf("повторное Save: %q", d)
 		}
 	})

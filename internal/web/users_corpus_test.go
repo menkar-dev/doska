@@ -305,7 +305,7 @@ func doLang(t *testing.T, srv *httptest.Server, s *sess, lang, method, path stri
 	return resp.StatusCode, raw
 }
 
-// владельца заводит OpenMem до того, как корпус зафиксировал часы
+// owner заводит OpenMem до того, как корпус зафиксировал часы
 func fixOwnerStamp(t *testing.T, st *store.Store) {
 	t.Helper()
 	if _, err := st.DB.Exec(`UPDATE users SET created_at = ? WHERE username = ?`, st.Stamp(), store.OwnerUser); err != nil {

@@ -22,7 +22,7 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 	}
 	json.Unmarshal(call(t, srv, "GET", "/api/notifications?unread=1", nil, 200), &out)
 	if out.Unread != 1 || len(out.Notifications) != 1 || out.Notifications[0].Kind != "mention" {
-		t.Fatalf("входящие владельца: %+v", out)
+		t.Fatalf("входящие owner: %+v", out)
 	}
 	page := string(call(t, srv, "GET", "/inbox", nil, 200))
 	if !strings.Contains(page, `class="badge"`) || strings.Contains(page, "<img src=x") || !strings.Contains(page, "&lt;img src=x") || strings.Contains(page, "<b>t</b>") {
@@ -50,10 +50,10 @@ func TestNotificationsByBearer(t *testing.T) {
 	st.Comment(context.Background(), id, "claude-a", "@владелец")
 	tok := bearer(testToken)
 	if resp, _ := do(t, "POST", srv.URL+"/api/notifications/read", `{"author":"владелец","all":true}`, tok, header("Content-Type", "application/json")); resp.StatusCode != 403 {
-		t.Fatalf("прочитано за владельца по токену: %d", resp.StatusCode)
+		t.Fatalf("прочитано за owner по токену: %d", resp.StatusCode)
 	}
 	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/watch", srv.URL, id), `{"author":"owner"}`, tok, header("Content-Type", "application/json")); resp.StatusCode != 403 {
-		t.Fatalf("подписка владельца по токену: %d", resp.StatusCode)
+		t.Fatalf("подписка owner по токену: %d", resp.StatusCode)
 	}
 	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/watch", srv.URL, id), `{"author":"claude-z"}`, tok, header("Content-Type", "application/json")); resp.StatusCode != 200 || !strings.Contains(out, "claude-z") {
 		t.Fatalf("своя подписка: %d %s", resp.StatusCode, out)
@@ -74,7 +74,7 @@ func TestNotificationsOverMCP(t *testing.T) {
 		t.Fatalf("watch_task: %s", txt)
 	}
 	if _, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "my_notifications", "arguments": map[string]any{"author": "владелец"}})); !isErr {
-		t.Fatal("владелец через MCP")
+		t.Fatal("owner через MCP")
 	}
 	txt, _ = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": 1}}))
 	if !strings.Contains(txt, `"watchers": [`) {

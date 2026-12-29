@@ -48,7 +48,7 @@ func zqStatusID(t *testing.T, w zqWorld, key string) int64 {
 	return 0
 }
 
-func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
+func TestJQLHintsNameOnlyVisible(t *testing.T) {
 	w := zqSeed(t, true)
 	for _, jql := range []string{"project+%3D+nope", "status+%3D+nope", "status+%3D+%22no+such%22"} {
 		p := "/api/v1/search?jql=" + jql
@@ -68,7 +68,7 @@ func TestJQLHintsNameOnlyVisibleDOSKA245(t *testing.T) {
 }
 
 // виден участнику проекта с более поздним процессом по тому же ключу; чужой номер, набранный руками, этого не даёт
-func TestFilterCoversVisibleWorkflowWithSameKeyDOSKA245(t *testing.T) {
+func TestFilterCoversVisibleWorkflowWithSameKey(t *testing.T) {
 	srv, st := usersServer(t, "infra", "aside")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	w := zqWorld{admin: admin}
@@ -111,7 +111,7 @@ func TestFilterCoversVisibleWorkflowWithSameKeyDOSKA245(t *testing.T) {
 	}
 }
 
-func TestStatusAndFilterLeaksDOSKA245(t *testing.T) {
+func TestStatusAndFilterLeaks(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
 	zqLabelTwin(t, hid)
 	type ans struct {

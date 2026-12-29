@@ -255,7 +255,7 @@ func TestWorklogRights(t *testing.T) {
 		t.Errorf("чужая: %v", err)
 	}
 	if err := CanDeleteWorklog(&Worklog{ID: 2, Author: "owner"}, "owner", false); i18n.ErrKey(err) != "err.forbidden.worklog_owner" {
-		t.Errorf("владельца по токену: %v", err)
+		t.Errorf("owner по токену: %v", err)
 	}
 	if err := CanDeleteWorklog(&Worklog{ID: 2, Author: Owner()}, "claude-b", true); err != nil {
 		t.Errorf("администратор: %v", err)
@@ -309,7 +309,7 @@ func TestAttachDeleteRights(t *testing.T) {
 		t.Errorf("чужое: %v", err)
 	}
 	if err := CanDeleteAttachment(&Attachment{Author: Owner()}, "claude-a", false); i18n.ErrKey(err) != "err.attach.delete_owner" {
-		t.Errorf("владельца: %v", err)
+		t.Errorf("owner: %v", err)
 	}
 	if err := CanDeleteAttachment(&Attachment{Author: Owner()}, "claude-a", true); err != nil {
 		t.Errorf("администратор: %v", err)

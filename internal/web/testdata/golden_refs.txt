@@ -1482,7 +1482,7 @@ dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 24 | 
 45 | 1 | event | claude-dev | Sprint: backlog → S1, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"S1",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":1,"k":"todo","l":"Backlog","wf":1},{"$":"s","id":2,"k":"ready","l":"To Do","wf":1},{"$":"p","a":[]}],"k":"ev.chg"}]
 46 | 1 | event | claude-dev | Sprint: S1 → S2 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Sprint"},"S1","S2",{"$":"p","a":[]}]
 == audit (id, at, author, subject, text, key, args)
-1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144) | <nil> | <nil>
+1 | <wall> | миграция | workflow:1 | Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов | <nil> | <nil>
 2 | 2026-12-01T10:00:00.000Z | claude-dev | project:dev | Project created: «dev», keys DV-…, workflow «Standard» | au.project_created | ["dev","DV","Standard"]
 3 | 2026-12-01T10:00:00.000Z | claude-dev | project:ops | Project created: «ops», keys OP-…, workflow «Standard» | au.project_created | ["ops","OP","Standard"]
 4 | 2026-12-01T10:00:00.000Z | claude-dev | project:dev | Project: key prefix DV → DX | au.project_changed | [{"$":"m","a":[{"$":"m","a":["DV","DX"],"k":"au.proj_prefix"}],"k":"ev.join"}]

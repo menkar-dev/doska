@@ -141,7 +141,7 @@ func refreshScript() string {
 
 func (u *U) refreshEvery(ms int) { u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil) }
 
-// реальные 15 с: гонку тика с сохранениями проверяет TestBrowserEditTaskAllFieldsFastRefreshDOSKA252
+// реальные 15 с: гонку тика с сохранениями проверяет TestBrowserEditTaskAllFieldsFastRefresh
 func (u *U) slowRefresh() { u.refreshEvery(15000) }
 
 // провал — пропуск с ключом карточки, прохождение — провал с просьбой убрать строку

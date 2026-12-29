@@ -102,7 +102,7 @@ func TestBindIdentity(t *testing.T) {
 	for name, err := range map[string]error{
 		"builtin": BindIdentity(ctx, f, 2, "builtin", "ada"), "legacy": BindIdentity(ctx, f, 2, "legacy", "owner"),
 		"пустой провайдер": BindIdentity(ctx, f, 2, "", "x"), "пустой subject": BindIdentity(ctx, f, 2, "oidc", "  "),
-		"владелец": BindIdentity(ctx, f, 3, "oidc", "o"), "агент": BindIdentity(ctx, f, 4, "oidc", "a"),
+		"owner": BindIdentity(ctx, f, 3, "oidc", "o"), "агент": BindIdentity(ctx, f, 4, "oidc", "a"),
 		"builtin снять": UnbindIdentity(ctx, f, 1, "builtin", "ada"),
 	} {
 		if !errors.Is(err, i18n.ErrInvalid) {

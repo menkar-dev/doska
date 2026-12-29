@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
+func TestBrowserSettingsSeen(t *testing.T) {
 	put := func(u *U, method, path, body string) {
 		if got := u.send(method, path, body); got != "200" {
 			u.Fatalf("%s %s: %s", method, path, got)
@@ -141,7 +141,7 @@ func TestBrowserSettingsSeenDOSKA271(t *testing.T) {
 	})
 }
 
-func TestBrowserMemberSeenDOSKA272(t *testing.T) {
+func TestBrowserMemberSeen(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
 		mia, noa := u.person("mia"), u.person("noa")
@@ -239,7 +239,7 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 	})
 }
 
-func TestBrowserSetRefreshNoteDOSKA272(t *testing.T) {
+func TestBrowserSetRefreshNote(t *testing.T) {
 	uiTest(t, func(u *U) {
 		mia, noa, zed := u.person("mia"), u.person("noa"), u.person("zed")
 		u.login()

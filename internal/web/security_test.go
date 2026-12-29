@@ -352,7 +352,7 @@ func TestMCPAuthorAndList(t *testing.T) {
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "add_comment", "arguments": map[string]any{
 		"author": "owner", "id": 1, "text": "x"}}))
 	if !isErr {
-		t.Fatalf("комментарий от имени владельца через MCP: %s", txt)
+		t.Fatalf("комментарий от имени owner через MCP: %s", txt)
 	}
 	for i := 0; i < 3; i++ {
 		toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{

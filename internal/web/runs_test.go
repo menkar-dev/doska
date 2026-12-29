@@ -145,7 +145,7 @@ func TestLaunchOnlyFromPersonInBrowser(t *testing.T) {
 			t.Fatalf("%s, %s: запусков %d", who, what, n)
 		}
 	}
-	for who, cred := range map[string][2]string{"общий токен": {usersToken, "bot-dev-2"}, "общий токен владельцем": {usersToken, "owner"},
+	for who, cred := range map[string][2]string{"общий токен": {usersToken, "bot-dev-2"}, "общий токен owner": {usersToken, "owner"},
 		"сам агент": {usersToken, bot}, "личный токен администратора": {tok.Token, ""}} {
 		for what, c := range bodies(cred[1]) {
 			b, _ := json.Marshal(c.body)
@@ -161,7 +161,7 @@ func TestLaunchOnlyFromPersonInBrowser(t *testing.T) {
 	for what, c := range bodies("") {
 		if what == "создание" || what == "пакет" || what == "команда" {
 			code, out := e.admin.do(t, c.method, c.path, c.body)
-			check("владелец", what, code, string(out))
+			check("owner", what, code, string(out))
 		}
 	}
 	for tool, args := range map[string]map[string]any{
@@ -179,7 +179,7 @@ func TestLaunchOnlyFromPersonInBrowser(t *testing.T) {
 	id := e.task(t)
 	e.assign(t, id, bot)
 	if n := e.runs(t); n != 1 {
-		t.Fatalf("владелец назначил в браузере: запусков %d", n)
+		t.Fatalf("owner назначил в браузере: запусков %d", n)
 	}
 }
 
@@ -191,13 +191,13 @@ func TestLaunchNeedsOwnerPassword(t *testing.T) {
 	id := e.task(t)
 	code, out := e.admin.do(t, "POST", fmt.Sprintf("/api/v1/issues/%d/launch", id), map[string]any{"agent": "bot-dev-1"})
 	if code != 403 || !strings.Contains(string(out), "err.runs.owner_password") {
-		t.Fatalf("без пароля владельца: %d %s", code, out)
+		t.Fatalf("без пароля owner: %d %s", code, out)
 	}
 	e.assign(t, id, "bot-dev-1")
 	if n := e.runs(t); n != 0 {
 		t.Fatalf("запусков %d", n)
 	}
-	if page := string(e.admin.want(t, "GET", e.page(t, id), nil, 200)); !strings.Contains(page, "sets a password") {
+	if page := string(e.admin.want(t, "GET", e.page(t, id), nil, 200)); !strings.Contains(page, "first set a password") {
 		t.Error("страница не говорит о пароле")
 	}
 }

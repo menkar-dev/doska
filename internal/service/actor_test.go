@@ -25,14 +25,14 @@ func TestCheckAuthor(t *testing.T) {
 		{"нулевой актёр (внутренний вызов)", Via(""), false, "owner", isUser, ok},
 		{"ui пустая при OwnerBearer", ViaUI, true, "", isUser, ok},
 		{"ui пользователь при OwnerBearer", ViaUI, true, "alice", isUser, ok},
-		{"rest владелец при OwnerBearer", ViaREST, true, "owner", isUser, ok},
+		{"rest owner при OwnerBearer", ViaREST, true, "owner", isUser, ok},
 		{"ui пустая", ViaUI, false, "", isUser, ok},
-		{"ui владелец", ViaUI, false, "owner", isUser, ok},
+		{"ui owner", ViaUI, false, "owner", isUser, ok},
 		{"ui пользователь", ViaUI, false, "alice", isUser, ok},
 
 		{"rest пустая", ViaREST, false, " ", isUser, empty},
 		{"rest owner", ViaREST, false, "owner", isUser, owner},
-		{"rest владелец", ViaREST, false, " Владелец ", isUser, owner},
+		{"rest owner", ViaREST, false, " Владелец ", isUser, owner},
 		{"rest me", ViaREST, false, "me", isUser, owner},
 		{"rest пользователь", ViaREST, false, "alice", isUser, user},
 		{"rest агент", ViaREST, false, "claude-dev", isUser, ok},
@@ -41,12 +41,12 @@ func TestCheckAuthor(t *testing.T) {
 		{"rest пользователь при OwnerBearer", ViaREST, true, "alice", isUser, ok},
 
 		{"mcp пустая", ViaMCP, false, "", isUser, empty},
-		{"mcp владелец", ViaMCP, false, "owner", isUser, owner},
+		{"mcp owner", ViaMCP, false, "owner", isUser, owner},
 		{"mcp пользователь", ViaMCP, false, "alice", isUser, user},
 		{"mcp пользователь, имён не знаем", ViaMCP, false, "alice", nil, ok},
 		{"mcp агент", ViaMCP, false, "claude-dev", isUser, ok},
 		{"mcp пустая при OwnerBearer", ViaMCP, true, "", isUser, empty},
-		{"mcp владелец при OwnerBearer", ViaMCP, true, "me", isUser, owner},
+		{"mcp owner при OwnerBearer", ViaMCP, true, "me", isUser, owner},
 		{"mcp пользователь при OwnerBearer", ViaMCP, true, "alice", isUser, ok},
 	}
 	for _, c := range cases {
@@ -79,12 +79,12 @@ func TestCanAnyAuthor(t *testing.T) {
 // Ключ — «файл:функция» (для переменных пакета — имя переменной), значение — причина.
 var allowedOwnerUse = map[string]string{
 	"auth.go:routesLogin":      "вход: лимит попыток по нормализованному логину",
-	"issue_view.go:avaColor":   "показ: цвет аватара владельца",
-	"issue_view.go:avatar":     "показ: аватар владельца",
-	"create_form.go:assignees": "показ: владелец в списке исполнителей",
-	"ui.go:common":             "показ: имя владельца в шапке и непрочитанные",
+	"issue_view.go:avaColor":   "показ: цвет аватара owner",
+	"issue_view.go:avatar":     "показ: аватар owner",
+	"create_form.go:assignees": "показ: owner в списке исполнителей",
+	"ui.go:common":             "показ: имя owner в шапке и непрочитанные",
 	"ui.go:funcs":              "показ: isAgent в шаблонах",
-	"ui.go:pageDashboard":      "показ: сводка владельца",
+	"ui.go:pageDashboard":      "показ: сводка owner",
 }
 
 // и service.OwnerUser/NormUsername, их зеркалу
@@ -147,7 +147,7 @@ func TestAuthorRuleOnlyInService(t *testing.T) {
 		t.Fatalf("сторож ослеп: файлов %d, сторожей подписи %d из 2", nFiles, len(guards))
 	}
 	if len(bad) > 0 {
-		t.Fatalf("владелец/имя пользователя вне internal/service и списка allowedOwnerUse:\n%s", strings.Join(bad, "\n"))
+		t.Fatalf("owner/имя пользователя вне internal/service и списка allowedOwnerUse:\n%s", strings.Join(bad, "\n"))
 	}
 	for k := range allowedOwnerUse {
 		if !used[k] {
