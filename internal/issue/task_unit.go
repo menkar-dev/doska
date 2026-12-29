@@ -245,7 +245,7 @@ func (a TaskAccess) CheckUpdate(ctx context.Context, id int64, p Patch) error {
 	return a.CheckTargets(ctx, p, id)
 }
 
-// Перенос требует create в проекте назначения, новый родитель — правки на его стороне. Отказ тот же, что у несуществующего.
+// Перенос требует create в проекте назначения, новый и прежний родитель — правки на его стороне. Отказ тот же, что у несуществующего.
 func (a TaskAccess) CheckTargets(ctx context.Context, p Patch, ids ...int64) error {
 	if a.Rights.Writer(ctx) == nil {
 		return nil
@@ -257,13 +257,51 @@ func (a TaskAccess) CheckTargets(ctx context.Context, p Patch, ids ...int64) err
 			}
 		}
 	}
-	if p.Parent != nil && strings.TrimSpace(*p.Parent) != "" {
-		id, err := a.Resolve(ctx, *p.Parent)
+	if p.Parent != nil {
+		var id int64
+		if strings.TrimSpace(*p.Parent) != "" {
+			var err error
+			if id, err = a.Resolve(ctx, *p.Parent); err != nil {
+				return err
+			}
+			if err := a.checkParent(ctx, id, ids); err != nil {
+				return err
+			}
+		}
+		return a.checkOldParents(ctx, id, ids)
+	}
+	return nil
+}
+
+// Replacing or clearing a parent changes the old one as unlinking does, so it asks for the same rights.
+func (a TaskAccess) checkOldParents(ctx context.Context, next int64, ids []int64) error {
+	for _, id := range ids {
+		// an issue the writer may not see is refused by its own check
+		if CheckTask(ctx, a.Tasks, a.Rights, id) != nil {
+			continue
+		}
+		old, err := a.Tasks.ParentOf(ctx, id)
 		if err != nil {
 			return err
 		}
-		return a.checkParent(ctx, id, ids)
+		if old == 0 || old == next {
+			continue
+		}
+		project, _, err := a.Tasks.ProjectOf(ctx, old)
+		if err != nil {
+			return err
+		}
+		if !a.Rights.Writer(ctx).CanSee(project) {
+			return i18n.Forbidden("err.link.hidden_parent", a.Tasks.TaskLabel(ctx, id))
+		}
+		if err := a.checkParent(ctx, old, []int64{id}); err != nil {
+			return err
+		}
 	}
+	guard(ctx, func(ctx context.Context, tx TaskProjects) error {
+		a.Tasks = tx
+		return a.checkOldParents(ctx, next, ids)
+	})
 	return nil
 }
 

@@ -46,6 +46,7 @@ func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author stri
 }
 
 // Не новый: не пущенные правилами не должны перепрыгнуть ближайший.
+// Issues the writer may not plan keep the mark; only the visible ones are reported.
 func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, error) {
 	var out Adopted
 	tx := u.SprintTx()
@@ -75,6 +76,17 @@ func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, err
 		cur, err := tasks.Current(ctx, t.ID)
 		if err != nil {
 			return out, err
+		}
+		assignee, err := tasks.AssigneeID(ctx, t.ID)
+		if err != nil {
+			return out, err
+		}
+		if !WriterOf(ctx).CanOn(PermPlan, cur.Project, assignee) {
+			if visible[t.ID] && !cur.ProjectArchived && !workflow.IsClosed(cur.Category) {
+				out.Skipped = append(out.Skipped, t)
+				out.Into = into.Name
+			}
+			continue
 		}
 		if cur.ProjectArchived || workflow.IsClosed(cur.Category) {
 			if err := u.SetNextSprint(ctx, t.ID, false, !cur.ProjectArchived); err != nil {
