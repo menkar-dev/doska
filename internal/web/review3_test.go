@@ -16,11 +16,11 @@ import (
 func TestReleaseMoveToZero(t *testing.T) {
 	srv := newTestServer(t)
 	var v store.Version
-	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "author": "владелец"}, 201), &v)
-	call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.1", "author": "владелец"}, 201)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "fix_version": "1.0", "author": "владелец"}, 201)
+	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "author": "owner"}, 201), &v)
+	call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.1", "author": "owner"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "fix_version": "1.0", "author": "owner"}, 201)
 	for _, mv := range []any{0, "0"} {
-		body := call(t, srv, "POST", "/api/versions/"+store.Itoa(v.ID)+"/release", map[string]any{"move_to": mv, "author": "владелец"}, 400)
+		body := call(t, srv, "POST", "/api/versions/"+store.Itoa(v.ID)+"/release", map[string]any{"move_to": mv, "author": "owner"}, 400)
 		if !strings.Contains(string(body), "not a version") {
 			t.Fatalf("move_to %v: %s", mv, body)
 		}
@@ -66,9 +66,9 @@ func TestHoursCapped(t *testing.T) {
 		t.Fatalf("потолок 10000 ч: %v", err)
 	}
 	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "author": "владелец"}, 201)
-	call(t, srv, "PATCH", "/api/tasks/INF-1", map[string]any{"estimate_hours": "1e400", "author": "владелец"}, 400)
-	call(t, srv, "PATCH", "/api/tasks/INF-1", map[string]any{"remaining_hours": "1e400", "author": "владелец"}, 400)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "author": "owner"}, 201)
+	call(t, srv, "PATCH", "/api/tasks/INF-1", map[string]any{"estimate_hours": "1e400", "author": "owner"}, 400)
+	call(t, srv, "PATCH", "/api/tasks/INF-1", map[string]any{"remaining_hours": "1e400", "author": "owner"}, 400)
 	call(t, srv, "GET", "/api/tasks/INF-1", nil, 200)
 }
 
@@ -101,7 +101,7 @@ func TestWorklogDeleteByAuthor(t *testing.T) {
 		}
 	}
 	withCookie := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: authCookie, Value: ck.Value}) }
-	resp, body = do(t, "DELETE", srv.URL+"/api/worklog/"+store.Itoa(w2.ID)+"?author="+url.QueryEscape("владелец"), "", withCookie,
+	resp, body = do(t, "DELETE", srv.URL+"/api/worklog/"+store.Itoa(w2.ID)+"?author="+url.QueryEscape("owner"), "", withCookie,
 		header("Origin", srv.URL), header("Sec-Fetch-Site", "same-origin"))
 	if resp.StatusCode != 200 {
 		t.Fatalf("owner удаляет чужую запись: %d %s", resp.StatusCode, body)

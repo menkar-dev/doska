@@ -123,20 +123,20 @@ func TestBulkEditAllOrNothing(t *testing.T) {
 func TestBulkOverRESTMCPAndUI(t *testing.T) {
 	srv, s, id := bulkServer(t)
 	ctx := context.Background()
-	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{"INF-1", "INF-2"}, "priority": "P2", "add_labels": []string{"api"}, "author": "владелец"}, 200)
+	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{"INF-1", "INF-2"}, "priority": "P2", "add_labels": []string{"api"}, "author": "owner"}, 200)
 	for _, x := range []int64{id["bug"], id["story"]} {
 		if tk, _ := s.Get(ctx, x); tk.Priority != 2 {
 			t.Fatalf("REST #%d: %+v", x, tk)
 		}
 	}
-	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{id["bug"], "WEB-1"}, "fix_version": "1.0", "author": "владелец"}, 400)
+	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{id["bug"], "WEB-1"}, "fix_version": "1.0", "author": "owner"}, 400)
 	var e struct{ Failures []store.BulkFailure }
 	json.Unmarshal(out, &e)
 	if len(e.Failures) != 1 || e.Failures[0].ID != id["web"] {
 		t.Fatalf("REST отказ: %s", out)
 	}
-	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{"NOPE-1"}, "priority": "P1", "author": "владелец"}, 404)
-	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{id["web"]}, "category": "active", "author": "владелец"}, 200)
+	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []any{"NOPE-1"}, "priority": "P1", "author": "owner"}, 404)
+	call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{id["web"]}, "category": "active", "author": "owner"}, 200)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "bulk_update", "arguments": map[string]any{
 		"ids": []any{"INF-1", id["story"]}, "assignee": "claude-c", "author": "claude-test"}}))

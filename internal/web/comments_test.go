@@ -29,7 +29,7 @@ func TestCommentsOverHTTP(t *testing.T) {
 	}
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
-	if resp, out := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d?author=владелец", srv.URL, agent.ID), "", withCk(ck), org); resp.StatusCode != 200 {
+	if resp, out := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d?author=owner", srv.URL, agent.ID), "", withCk(ck), org); resp.StatusCode != 200 {
 		t.Fatalf("owner удаляет чужое: %d %s", resp.StatusCode, out)
 	}
 	resp, out := do(t, "GET", fmt.Sprintf("%s/api/comments/%d/history", srv.URL, agent.ID), "", tok)

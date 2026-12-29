@@ -6,8 +6,16 @@ import (
 	"sync/atomic"
 )
 
-// Дальше подпись читают из строки kind = owner, сам литерал нигде не сравнивается.
-const DefaultOwnerAuthor = "владелец"
+// Дальше подпись читают из строки kind = owner.
+const DefaultOwnerAuthor = OwnerUser
+
+// Подпись по умолчанию у ранее заведённых досок: она есть в их данных и выгрузках, никому другому не достаётся.
+const LegacyOwnerAuthor = "владелец"
+
+// ReservedSignature reports whether no agent or person may take the name.
+func ReservedSignature(a string) bool {
+	return NormAssignee(a) == Owner() || strings.EqualFold(strings.TrimSpace(a), LegacyOwnerAuthor)
+}
 
 var ownerAuthor atomic.Pointer[string]
 
@@ -38,7 +46,7 @@ func HoursToMin(h float64) int { return int(math.Round(h * 60)) }
 
 func MinToHours(m int) float64 { return math.Round(float64(m)/60*100) / 100 }
 
-// пусто — «api», «owner» — подпись DefaultOwnerAuthor
+// пусто — «api», «owner» — подпись owner этой доски
 func AuthorOr(a string) string {
 	a = strings.TrimSpace(a)
 	if a == "" {

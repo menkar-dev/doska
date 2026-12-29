@@ -394,7 +394,7 @@ not found: no such link
 }
 ## comment ok [en]
 -- POST /api/tasks/1/comments 201
-{"id":73,"kind":"comment","author":"claude-dev","text":"готово, @claude-qa и @claude-ba, @владелец, @неизвестный","at":"2026-12-01T10:00:00.000Z"}
+{"id":73,"kind":"comment","author":"claude-dev","text":"готово, @claude-qa и @claude-ba, @owner, @неизвестный","at":"2026-12-01T10:00:00.000Z"}
 
 ## comment short [en]
 -- POST /api/tasks/1/comments?short=1 201
@@ -1342,12 +1342,12 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 
 69 | 6 | event | claude-dev | Link removed: blocks INF-7 «Седьмая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-7 «Седьмая»"],"k":"ev.lk.blocks"}]
 70 | 7 | event | claude-dev | Link removed: blocked by INF-6 «Шестая» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-6 «Шестая»"],"k":"ev.lk.blocked_by"}]
 71 | 7 | event | claude-dev | No blockers left. The status was not changed — move it yourself. | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.no_blockers | []
-72 | 7 | comment | владелец | слово owner | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
-73 | 1 | comment | claude-dev | готово, @claude-qa и @claude-ba, @владелец, @неизвестный | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+72 | 7 | comment | owner | слово owner | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+73 | 1 | comment | claude-dev | готово, @claude-qa и @claude-ba, @owner, @неизвестный | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 74 | 1 | comment | claude-dev | коротко `@claude-qa` | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 75 | 5 | comment | claude-dev |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | claude-dev | <nil> | <nil>
 76 | 5 | comment | claude-qa | чужой | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
-77 | 5 | comment | владелец | owner | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+77 | 5 | comment | owner | owner | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 78 | 5 | comment | claude-dev |  | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | claude-dev | <nil> | <nil>
 79 | 5 | comment | claude-dev | коротко | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
 80 | 6 | event | claude-dev | Logged 1 h 30 min; remaining 6 h 30 min: разбор | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":90},"",{"$":"m","a":[{"$":"d","v":390}],"k":"ev.work_left"},{"$":"m","a":["разбор"],"k":"ev.work_note"}]
@@ -1356,7 +1356,7 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 
 83 | 1 | event | claude-dev | Logged 16 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":960},"","",""]
 84 | 7 | event | claude-dev | Logged 3 h; remaining 0 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":180},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},""]
 85 | 7 | event | claude-dev | Logged 15 min; remaining 0 min: из MCP | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":15},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},{"$":"m","a":["из MCP"],"k":"ev.work_note"}]
-86 | 7 | event | владелец | Logged 10 min; remaining 0 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":10},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},""]
+86 | 7 | event | owner | Logged 10 min; remaining 0 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":10},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},""]
 87 | 7 | event | claude-qa | Logged 5 min; remaining 0 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_logged | [{"$":"d","v":5},"",{"$":"m","a":[{"$":"d","v":0}],"k":"ev.work_left"},""]
 88 | 6 | event | claude-dev | Work log entry deleted: 30 min for 2026-12-01 (claude-dev); remaining 4 h | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":30},"2026-12-01","claude-dev",{"$":"m","a":[{"$":"d","v":240}],"k":"ev.work_left"}]
 89 | 6 | event | claude-dev | Work log entry deleted: 1 h 30 min for 2026-12-01 (claude-dev); remaining 5 h 30 min | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.work_deleted | [{"$":"d","v":90},"2026-12-01","claude-dev",{"$":"m","a":[{"$":"d","v":330}],"k":"ev.work_left"}]
@@ -1366,7 +1366,7 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 
 93 | 1 | event | claude-dev | Attachment: «screen.png» (48 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["screen.png","48 B"]
 94 | 1 | event | claude-dev | Attachment: «again.png» (48 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["again.png","48 B"]
 95 | 1 | event | claude-dev | Attachment: «passwd.txt» (5 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["passwd.txt","5 B"]
-96 | 1 | event | владелец | Attachment: «owner.txt» (16 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["owner.txt","16 B"]
+96 | 1 | event | owner | Attachment: «owner.txt» (16 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["owner.txt","16 B"]
 97 | 1 | event | claude-qa | Attachment: «other.txt» (10 B) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["other.txt","10 B"]
 98 | 2 | event | claude-dev | Attachment: «one.bin» (1.5 KB) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["one.bin","1.5 KB"]
 99 | 2 | event | claude-dev | Attachment: «two.bin» (1.5 KB) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.attach_added | ["two.bin","1.5 KB"]
@@ -1392,13 +1392,13 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 
 == worklogs (id, task_id, author, minutes, day, comment, created_at, delta_min)
 5 | 7 | claude-dev | 180 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 120
 6 | 7 | claude-dev | 15 | 2026-12-01 | из MCP | 2026-12-01T10:00:00.000Z | 0
-7 | 7 | владелец | 10 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 0
+7 | 7 | owner | 10 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 0
 8 | 7 | claude-qa | 5 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 0
 9 | 12 | claude-dev | 60 | 2026-12-01 |  | 2026-12-01T10:00:00.000Z | 60
 == attachments (id, task_id, name, mime, size, sha256, author, created_at)
 3 | 1 | again.png | image/png | 48 | 93497ee4808a75d08c0cef2583b1a78511253a7bf06a909fb489a0a32d9e3456 | claude-dev | 2026-12-01T10:00:00.000Z
 4 | 1 | passwd.txt | text/plain; charset=utf-8 | 5 | 4f8a2cc398d8664277a96a7843ab4958ab1d0a347cbe7c071fde0fcb58230793 | claude-dev | 2026-12-01T10:00:00.000Z
-5 | 1 | owner.txt | text/plain; charset=utf-8 | 16 | ff608915fa759e602a33c67c5b1a9f64da156bf0bf5760e3603a8a93e269a11c | владелец | 2026-12-01T10:00:00.000Z
+5 | 1 | owner.txt | text/plain; charset=utf-8 | 16 | ff608915fa759e602a33c67c5b1a9f64da156bf0bf5760e3603a8a93e269a11c | owner | 2026-12-01T10:00:00.000Z
 6 | 1 | other.txt | text/plain; charset=utf-8 | 10 | 553ffe213cfa2da7c6f473e187d00f5ecb7c0b84c86071552b77bf8f4d3bf9ac | claude-qa | 2026-12-01T10:00:00.000Z
 7 | 2 | one.bin | text/plain; charset=utf-8 | 1500 | c56c8a29b2d6b9407eb87b60b1fc4661101c2c281a5f9554415f62d671d5ae7a | claude-dev | 2026-12-01T10:00:00.000Z
 8 | 2 | two.bin | text/plain; charset=utf-8 | 1500 | fc504b7e200ab6bd779752b9dc3f8357d46b132a00f36f5eb5003051537de436 | claude-dev | 2026-12-01T10:00:00.000Z
@@ -1431,22 +1431,22 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 
 22 | claude-dev | 7 | 72 | watch | 2026-12-01T10:00:00.000Z | <nil>
 23 | claude-qa | 1 | 73 | mention | 2026-12-01T10:00:00.000Z | <nil>
 25 | claude-ba | 1 | 73 | mention | 2026-12-01T10:00:00.000Z | <nil>
-26 | владелец | 1 | 73 | mention | 2026-12-01T10:00:00.000Z | <nil>
+26 | owner | 1 | 73 | mention | 2026-12-01T10:00:00.000Z | <nil>
 27 | claude-qa | 1 | 74 | watch | 2026-12-01T10:00:00.000Z | <nil>
 29 | claude-dev | 5 | 76 | watch | 2026-12-01T10:00:00.000Z | <nil>
 30 | claude-dev | 5 | 77 | watch | 2026-12-01T10:00:00.000Z | <nil>
 31 | claude-qa | 5 | 77 | watch | 2026-12-01T10:00:00.000Z | <nil>
 36 | claude-qa | 5 | 79 | watch | 2026-12-01T10:00:00.000Z | <nil>
-37 | владелец | 5 | 79 | watch | 2026-12-01T10:00:00.000Z | <nil>
+37 | owner | 5 | 79 | watch | 2026-12-01T10:00:00.000Z | <nil>
 39 | claude-ba | 6 | 80 | watch | 2026-12-01T10:00:00.000Z | <nil>
 40 | claude-ba | 6 | 81 | watch | 2026-12-01T10:00:00.000Z | <nil>
 41 | claude-ba | 6 | 82 | watch | 2026-12-01T10:00:00.000Z | <nil>
 42 | claude-qa | 1 | 83 | watch | 2026-12-01T10:00:00.000Z | <nil>
-43 | владелец | 7 | 84 | watch | 2026-12-01T10:00:00.000Z | <nil>
-44 | владелец | 7 | 85 | watch | 2026-12-01T10:00:00.000Z | <nil>
+43 | owner | 7 | 84 | watch | 2026-12-01T10:00:00.000Z | <nil>
+44 | owner | 7 | 85 | watch | 2026-12-01T10:00:00.000Z | <nil>
 45 | claude-dev | 7 | 86 | watch | 2026-12-01T10:00:00.000Z | <nil>
 46 | claude-dev | 7 | 87 | watch | 2026-12-01T10:00:00.000Z | <nil>
-47 | владелец | 7 | 87 | watch | 2026-12-01T10:00:00.000Z | <nil>
+47 | owner | 7 | 87 | watch | 2026-12-01T10:00:00.000Z | <nil>
 48 | claude-ba | 6 | 88 | watch | 2026-12-01T10:00:00.000Z | <nil>
 49 | claude-ba | 6 | 89 | watch | 2026-12-01T10:00:00.000Z | <nil>
 50 | claude-qa | 1 | 90 | watch | 2026-12-01T10:00:00.000Z | <nil>
@@ -1471,11 +1471,11 @@ infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 12 
 4 | claude-dev | 2026-12-01T10:00:00.000Z
 5 | claude-dev | 2026-12-01T10:00:00.000Z
 5 | claude-qa | 2026-12-01T10:00:00.000Z
-5 | владелец | 2026-12-01T10:00:00.000Z
+5 | owner | 2026-12-01T10:00:00.000Z
 6 | claude-ba | <wall>
 6 | claude-dev | 2026-12-01T10:00:00.000Z
 7 | claude-dev | 2026-12-01T10:00:00.000Z
-7 | владелец | 2026-12-01T10:00:00.000Z
+7 | owner | 2026-12-01T10:00:00.000Z
 8 | claude-dev | 2026-12-01T10:00:00.000Z
 9 | claude-dev | 2026-12-01T10:00:00.000Z
 10 | claude-dev | 2026-12-01T10:00:00.000Z

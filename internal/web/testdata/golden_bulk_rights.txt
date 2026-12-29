@@ -138,12 +138,12 @@ ops | <wall> | <wall> | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {} | 
 8 | 2 | event | alice | Link added: subtask of epic DSK-1 «Доска раз» | <wall> | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["DSK-1 «Доска раз»"],"k":"ev.lk.subtask_of"}]
 9 | 1 | event | alice | Priority: P1 → P3 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P1","P3",{"$":"p","a":[]}]
 10 | 2 | event | alice | Priority: P1 → P3 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P1","P3",{"$":"p","a":[]}]
-11 | 1 | event | владелец | Priority: P3 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P3","P0",{"$":"p","a":[]}]
-12 | 3 | event | владелец | Priority: P2 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P0",{"$":"p","a":[]}]
-13 | 4 | event | владелец | Priority: P2 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P0",{"$":"p","a":[]}]
-14 | 1 | event | владелец | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
-15 | 3 | event | владелец | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
-16 | 4 | event | владелец | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
+11 | 1 | event | owner | Priority: P3 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P3","P0",{"$":"p","a":[]}]
+12 | 3 | event | owner | Priority: P2 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P0",{"$":"p","a":[]}]
+13 | 4 | event | owner | Priority: P2 → P0 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P2","P0",{"$":"p","a":[]}]
+14 | 1 | event | owner | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
+15 | 3 | event | owner | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
+16 | 4 | event | owner | Priority: P0 → P1 | <wall> | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Priority"},"P0","P1",{"$":"p","a":[]}]
 == notifications (id, who, task_id, entry_id, kind, at, read_at)
 1 | test | 1 | 5 | watch | <wall> | <nil>
 2 | test | 2 | 6 | watch | <wall> | <nil>

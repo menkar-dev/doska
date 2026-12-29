@@ -80,7 +80,7 @@ func seedParity(t *testing.T, s *store.Store) {
 		return func(n *store.NewTask) { n.Project, n.Type, n.Priority = p, typ, prio }
 	}
 	add("a", "Падает вход", pr("infra", "bug", "P0"), func(n *store.NewTask) {
-		n.Tags, n.Assignee, n.Points, n.Sprint, n.Due = []string{"ui"}, "владелец", store.PtrInt(3), "Спринт 1", "2026-12-05"
+		n.Tags, n.Assignee, n.Points, n.Sprint, n.Due = []string{"ui"}, "owner", store.PtrInt(3), "Спринт 1", "2026-12-05"
 		n.Description = "После ВХОДА через Ёжика ничего не открывается"
 	})
 	add("b", "Вложения в задачах", pr("infra", "story", "P2"), func(n *store.NewTask) {

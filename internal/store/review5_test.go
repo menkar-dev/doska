@@ -27,7 +27,7 @@ func TestUnknownMentionAndPrune(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
 	id := Mk(t, s, "x", func(n *NewTask) { n.Author = Owner() })
-	s.Comment(ctx, id, "claude-a", "@кто-угодно @api @неизвестно @владелец")
+	s.Comment(ctx, id, "claude-a", "@кто-угодно @api @неизвестно @owner")
 	var rows int
 	s.DB.QueryRow(`SELECT COUNT(*) FROM notifications WHERE who <> ?`, Owner()).Scan(&rows)
 	if rows != 0 {

@@ -27,13 +27,13 @@ func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	tok, js := bearer(testToken), header("Content-Type", "application/json")
 	fname := header("X-Filename", "data.json")
 	body := `{"author":"claude-bot","data":"x"}`
-	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=владелец", srv.URL, id), body, tok, js, fname); resp.StatusCode != 403 {
+	if resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=owner", srv.URL, id), body, tok, js, fname); resp.StatusCode != 403 {
 		t.Fatalf("owner в запросе по токену: %d %s", resp.StatusCode, out)
 	}
 	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments", srv.URL, id), body, tok, js, fname); resp.StatusCode != 403 {
 		t.Fatalf("без author по токену: %d", resp.StatusCode)
 	}
-	big := `{"author":"владелец","pad":"` + strings.Repeat("a", 2<<20) + `"}`
+	big := `{"author":"owner","pad":"` + strings.Repeat("a", 2<<20) + `"}`
 	resp, out := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/attachments?author=claude-a", srv.URL, id), big, tok, js, fname)
 	if resp.StatusCode != 201 {
 		t.Fatalf("большой JSON-файл: %d %.200s", resp.StatusCode, out)

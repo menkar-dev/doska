@@ -29,7 +29,7 @@ func jqlStore(t *testing.T) (*store.Store, map[string]int64) {
 		n.Type = "bug"
 		n.Priority = "P0"
 		n.Tags = []string{"ui"}
-		n.Assignee = "владелец"
+		n.Assignee = "owner"
 		n.Points = store.PtrInt(3)
 		n.Sprint = "Спринт 1"
 	})
@@ -248,11 +248,11 @@ func TestSavedFilters(t *testing.T) {
 	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-a"}, false); err != nil {
 		t.Fatal(err)
 	}
-	own, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("owner"), JQL: store.Ptr("project = infra"), Author: "владелец"})
-	if err := s.DeleteFilter(ctx, own.ID, "владелец", false); !errors.Is(err, i18n.ErrForbidden) {
+	own, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("owner"), JQL: store.Ptr("project = infra"), Author: "owner"})
+	if err := s.DeleteFilter(ctx, own.ID, "owner", false); !errors.Is(err, i18n.ErrForbidden) {
 		t.Fatalf("фильтр owner по токену: %v", err)
 	}
-	store.Must(t, s.DeleteFilter(ctx, f.ID, "владелец", true))
+	store.Must(t, s.DeleteFilter(ctx, f.ID, "owner", true))
 	if fs, _ := s.Filters(ctx); len(fs) != 1 {
 		t.Fatalf("фильтры: %+v", fs)
 	}

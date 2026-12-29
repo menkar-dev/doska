@@ -63,7 +63,7 @@ func TestFilterServiceLifecycle(t *testing.T) {
 	if _, err := fs.DeleteByRef(ctx, "баги", "claude-b"); !errors.Is(err, i18n.ErrForbidden) {
 		t.Errorf("удалить чужой по токену: %v", err)
 	}
-	if d, err := fs.DeleteByRef(ui, "баги", "владелец"); err != nil || d.ID != f.ID {
+	if d, err := fs.DeleteByRef(ui, "баги", "owner"); err != nil || d.ID != f.ID {
 		t.Errorf("удаление: %v, %v", d, err)
 	}
 	if _, err := fs.Get(ctx, "баги"); !errors.Is(err, i18n.ErrNotFound) {

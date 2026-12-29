@@ -51,12 +51,12 @@ func paginationFixture(t *testing.T) (*sess, map[string]string) {
 		adm.want(t, "POST", "/api/v1/users", map[string]any{"username": fmt.Sprintf("u%d", i), "name": fmt.Sprintf("User %d", 5-i), "password": pw, "role": "member"}, 201)
 	}
 	for i := 0; i < 5; i++ {
-		adm.want(t, "POST", "/api/v1/projects", map[string]any{"key": fmt.Sprintf("p%d", i), "author": "владелец"}, 201)
-		adm.want(t, "POST", "/api/v1/labels", map[string]any{"key": fmt.Sprintf("l%d", i), "author": "владелец"}, 201)
-		adm.want(t, "POST", "/api/v1/sprints", map[string]any{"name": fmt.Sprintf("S%d", 4-i), "author": "владелец"}, 201)
-		adm.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": fmt.Sprintf("v%d", i), "author": "владелец"}, 201)
-		adm.want(t, "POST", "/api/v1/filters", map[string]any{"name": fmt.Sprintf("f%d", 4-i), "jql": "type = bug", "author": "владелец"}, 201)
-		adm.want(t, "POST", "/api/v1/workflows", map[string]any{"name": fmt.Sprintf("w%d", i), "copy_from": 1, "author": "владелец"}, 201)
+		adm.want(t, "POST", "/api/v1/projects", map[string]any{"key": fmt.Sprintf("p%d", i), "author": "owner"}, 201)
+		adm.want(t, "POST", "/api/v1/labels", map[string]any{"key": fmt.Sprintf("l%d", i), "author": "owner"}, 201)
+		adm.want(t, "POST", "/api/v1/sprints", map[string]any{"name": fmt.Sprintf("S%d", 4-i), "author": "owner"}, 201)
+		adm.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": fmt.Sprintf("v%d", i), "author": "owner"}, 201)
+		adm.want(t, "POST", "/api/v1/filters", map[string]any{"name": fmt.Sprintf("f%d", 4-i), "jql": "type = bug", "author": "owner"}, 201)
+		adm.want(t, "POST", "/api/v1/workflows", map[string]any{"name": fmt.Sprintf("w%d", i), "copy_from": 1, "author": "owner"}, 201)
 	}
 	us, _ := st.Users(context.Background())
 	for _, u := range us {
@@ -68,7 +68,7 @@ func paginationFixture(t *testing.T) (*sess, map[string]string) {
 	for i := 0; i < 8; i++ {
 		var tk map[string]any
 		json.Unmarshal(adm.want(t, "POST", "/api/v1/issues", map[string]any{"title": fmt.Sprintf("T%d", i), "project": "infra",
-			"priority": i % 3, "estimate": []int{1, 2, 3, 5}[i%4], "due": fmt.Sprintf("2027-01-%02d", 20-i), "author": "владелец"}, 201), &tk)
+			"priority": i % 3, "estimate": []int{1, 2, 3, 5}[i%4], "due": fmt.Sprintf("2027-01-%02d", 20-i), "author": "owner"}, 201), &tk)
 		if first == nil {
 			first = tk
 		}
@@ -76,11 +76,11 @@ func paginationFixture(t *testing.T) (*sess, map[string]string) {
 	key := fmt.Sprint(first["key"])
 	for i := 0; i < 6; i++ {
 		who := fmt.Sprintf("claude-%d", i)
-		if code, out := asAgent(t, srv, "POST", "/api/v1/issues/"+key+"/comments", map[string]any{"author": who, "text": "@владелец привет"}); code != 201 {
+		if code, out := asAgent(t, srv, "POST", "/api/v1/issues/"+key+"/comments", map[string]any{"author": who, "text": "@owner привет"}); code != 201 {
 			t.Fatalf("комментарий: %d %s", code, out)
 		}
 		asAgent(t, srv, "POST", "/api/v1/issues/"+key+"/watch", map[string]any{"author": who, "watch": true})
-		adm.want(t, "POST", "/api/v1/issues/"+key+"/worklog", map[string]any{"time": fmt.Sprintf("%dm", 10+i), "day": fmt.Sprintf("2026-12-%02d", 1+i%3), "author": "владелец"}, 201)
+		adm.want(t, "POST", "/api/v1/issues/"+key+"/worklog", map[string]any{"time": fmt.Sprintf("%dm", 10+i), "day": fmt.Sprintf("2026-12-%02d", 1+i%3), "author": "owner"}, 201)
 		rq, _ := http.NewRequest("POST", fmt.Sprintf("%s/api/v1/issues/%s/attachments?author=claude-%d", srv.URL, key, i), strings.NewReader(strings.Repeat("x", 3+i)))
 		rq.Header.Set("X-Filename", fmt.Sprintf("f%d.txt", 5-i))
 		rq.Header.Set("Content-Type", "application/octet-stream")

@@ -13,7 +13,7 @@ import (
 
 func TestSuggestREST(t *testing.T) {
 	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "один", "project": "infra", "type": "bug", "author": "владелец"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "один", "project": "infra", "type": "bug", "author": "owner"}, 201)
 	var r jql.Suggestion
 	body := call(t, srv, "GET", "/api/jql/suggest?"+url.Values{"q": {"type = b"}, "pos": {"8"}}.Encode(), nil, 200)
 	if err := json.Unmarshal(body, &r); err != nil {

@@ -285,7 +285,7 @@ func TestBulkAllOrNothing(t *testing.T) {
 		call(t, srv, "POST", "/api/tasks", map[string]any{"title": n}, 201)
 	}
 	before := string(call(t, srv, "GET", "/api/tasks/1", nil, 200))
-	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int{1, 99, 2, 98}, "status": "done", "author": "владелец"}, 400)
+	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int{1, 99, 2, 98}, "status": "done", "author": "owner"}, 400)
 	var resp struct {
 		Error    string
 		Failures []store.BulkFailure
@@ -311,7 +311,7 @@ func TestPatchConflictAndOldText(t *testing.T) {
 	seen := tk.UpdatedAt
 	time.Sleep(2 * time.Millisecond)
 	call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"description": "агент переписал", "author": "claude"}, 200)
-	out := call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"description": "старая форма", "if_updated_at": seen, "author": "владелец"}, 409)
+	out := call(t, srv, "PATCH", "/api/tasks/1", map[string]any{"description": "старая форма", "if_updated_at": seen, "author": "owner"}, 409)
 	if !strings.Contains(string(out), "claude") || !strings.Contains(string(out), "reload") {
 		t.Fatalf("конфликт без внятного текста: %s", out)
 	}

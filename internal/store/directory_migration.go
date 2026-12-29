@@ -26,7 +26,8 @@ func AgentUsername(author string) string {
 }
 
 func ownerAlias(name, owner string) bool {
-	return strings.EqualFold(name, issue.OwnerUser) || strings.EqualFold(name, "me") || strings.EqualFold(name, owner)
+	return strings.EqualFold(name, issue.OwnerUser) || strings.EqualFold(name, "me") || strings.EqualFold(name, owner) ||
+		strings.EqualFold(name, issue.LegacyOwnerAuthor)
 }
 
 func seedAgents(r pgxRunner, stamp string) error {

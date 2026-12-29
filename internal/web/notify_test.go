@@ -15,7 +15,7 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 	srv := newTestServer(t)
 	var task service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "<b>t</b>", "author": "claude-a"}, 201), &task)
-	call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", task.ID), map[string]any{"author": "claude-a", "text": "@владелец <img src=x onerror=alert(1)>"}, 201)
+	call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", task.ID), map[string]any{"author": "claude-a", "text": "@owner <img src=x onerror=alert(1)>"}, 201)
 	var out struct {
 		Notifications []service.NotificationDTO `json:"items"`
 		Unread        int
@@ -47,9 +47,9 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 func TestNotificationsByBearer(t *testing.T) {
 	srv, st := newSecureServer(t)
 	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Author = store.Owner() })
-	st.Comment(context.Background(), id, "claude-a", "@владелец")
+	st.Comment(context.Background(), id, "claude-a", "@owner")
 	tok := bearer(testToken)
-	if resp, _ := do(t, "POST", srv.URL+"/api/notifications/read", `{"author":"владелец","all":true}`, tok, header("Content-Type", "application/json")); resp.StatusCode != 403 {
+	if resp, _ := do(t, "POST", srv.URL+"/api/notifications/read", `{"author":"owner","all":true}`, tok, header("Content-Type", "application/json")); resp.StatusCode != 403 {
 		t.Fatalf("прочитано за owner по токену: %d", resp.StatusCode)
 	}
 	if resp, _ := do(t, "POST", fmt.Sprintf("%s/api/tasks/%d/watch", srv.URL, id), `{"author":"owner"}`, tok, header("Content-Type", "application/json")); resp.StatusCode != 403 {
@@ -73,7 +73,7 @@ func TestNotificationsOverMCP(t *testing.T) {
 	if isErr || !strings.Contains(txt, "claude-m") {
 		t.Fatalf("watch_task: %s", txt)
 	}
-	if _, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "my_notifications", "arguments": map[string]any{"author": "владелец"}})); !isErr {
+	if _, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "my_notifications", "arguments": map[string]any{"author": "owner"}})); !isErr {
 		t.Fatal("owner через MCP")
 	}
 	txt, _ = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_task", "arguments": map[string]any{"id": 1}}))

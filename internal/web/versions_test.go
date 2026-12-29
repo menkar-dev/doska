@@ -12,15 +12,15 @@ import (
 func TestVersionsOverRESTAndMCP(t *testing.T) {
 	srv := newTestServer(t)
 	var v1, v2 store.Version
-	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "release_date": "2026-12-10", "author": "владелец"}, 201), &v1)
-	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.1", "author": "владелец"}, 201), &v2)
-	call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "author": "владелец"}, 409)
+	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "release_date": "2026-12-10", "author": "owner"}, 201), &v1)
+	json.Unmarshal(call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.1", "author": "owner"}, 201), &v2)
+	call(t, srv, "POST", "/api/projects/infra/versions", map[string]any{"name": "1.0", "author": "owner"}, 409)
 	var tk service.TaskDTO
-	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "fix_version": v1.ID, "estimate": 3, "author": "владелец"}, 201), &tk)
+	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "a", "project": "infra", "fix_version": v1.ID, "estimate": 3, "author": "owner"}, 201), &tk)
 	if tk.FixVersion != "1.0" {
 		t.Fatalf("создание с версией: %+v", tk)
 	}
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "b", "project": "infra", "fix_version": "1.0", "author": "владелец"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "b", "project": "infra", "fix_version": "1.0", "author": "owner"}, 201)
 	var list struct {
 		Tasks []service.TaskDTO `json:"items"`
 	}
@@ -28,7 +28,7 @@ func TestVersionsOverRESTAndMCP(t *testing.T) {
 	if len(list.Tasks) != 2 {
 		t.Fatalf("фильтр fix_version: %d", len(list.Tasks))
 	}
-	body := call(t, srv, "POST", "/api/versions/"+store.Itoa(v1.ID)+"/release", map[string]any{"author": "владелец"}, 409)
+	body := call(t, srv, "POST", "/api/versions/"+store.Itoa(v1.ID)+"/release", map[string]any{"author": "owner"}, 409)
 	if !strings.Contains(string(body), `"confirm_required":true`) || !strings.Contains(string(body), `"count":2`) {
 		t.Fatalf("выпуск без выбора: %s", body)
 	}
