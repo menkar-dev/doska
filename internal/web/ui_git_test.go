@@ -196,6 +196,10 @@ func TestBrowserGitServers(t *testing.T) {
 
 		u.open(page)
 		u.wait("the rows stay", `document.querySelectorAll("[data-git-repo]").length >= 4`)
+		u.wait("the token alone", `!!document.querySelector("#git [data-git-save] input") && !document.querySelector("#git [name=repo]")`)
+		section = "#git"
+		shoot("token-alone", page, none)
+		u.open(page)
 		u.nav(func() { u.clickJS("[data-git-repo] [data-git-remove]") })
 		u.wait("one row less", `document.querySelectorAll("[data-git-repo]").length >= 3`)
 	})
