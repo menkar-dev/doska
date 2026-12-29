@@ -1,7 +1,6 @@
 package web
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -17,7 +16,15 @@ import (
 )
 
 type sweepFixture struct {
-	mine, other, theirs, comment, attachment, worklog, version int64
+	mine, other, free, theirs, child, comment, attachment, worklog, version, ownVersion int64
+	// records of the actor itself in its project, by actor index
+	own   []sweepOwn
+	names []string
+}
+
+// one comment per tool that reads or changes it, so that deleting does not starve editing
+type sweepOwn struct {
+	read, edit, drop, attachment, worklog int64
 }
 
 // Everything in "zebra" carries one of the words named() looks for.
@@ -28,8 +35,9 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	store.Must(t, err)
 	e.st.Files = files
 	f.mine, f.other = e.card(t, "infra", "mine"), e.card(t, "infra", "mine too")
+	f.free = e.card(t, "infra", "mine in the backlog")
 	f.theirs = e.card(t, "zebra", "walrus one")
-	child := e.card(t, "zebra", "walrus child")
+	f.child = e.card(t, "zebra", "walrus child")
 	ids := map[string]int64{}
 	for _, name := range []string{"bot-one", "bot-dev-1"} {
 		ids[name] = int64(e.count(t, fmt.Sprintf(`SELECT id FROM users WHERE author = '%s'`, name)))
@@ -57,7 +65,35 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	store.Must(t, e.st.Link(ctx, f.theirs, "blocks", f.mine, "test"))
 	store.Must(t, e.st.Link(ctx, f.mine, "relates_to", f.theirs, "test"))
 	store.Must(t, e.st.Link(ctx, f.theirs, "parent_of", f.other, "test"))
-	store.Must(t, e.st.Link(ctx, f.theirs, "parent_of", child, "test"))
+	store.Must(t, e.st.Link(ctx, f.theirs, "parent_of", f.child, "test"))
+	// known gap, DOSKA-324: closing "mine too" writes into the journal of the zebra issue
+	store.Must(t, e.st.Link(ctx, f.other, "blocks", f.child, "test"))
+	e.admin.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "S3"}, 201)
+	f.ownVersion = writtenID(t, e.admin.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": "1.0"}, 201))
+	for _, a := range e.actors {
+		made := func(tool string, args map[string]any) int64 {
+			ok, text := mcpTool(t, e.srv, a.token, tool, args)
+			var v struct {
+				ID        int64
+				CommentID int64 `json:"comment_id"`
+				Worklog   struct{ ID int64 }
+			}
+			if err := json.Unmarshal([]byte(text), &v); !ok || err != nil || max(v.ID, v.CommentID, v.Worklog.ID) == 0 {
+				t.Fatalf("%s: %s", tool, text)
+			}
+			return max(v.CommentID, v.ID, v.Worklog.ID)
+		}
+		if ok, text := mcpTool(t, e.srv, a.token, "save_filter", map[string]any{"name": "mine of " + a.author, "jql": "project = infra", "author": a.author}); !ok {
+			t.Fatalf("save_filter: %s", text)
+		}
+		f.names = append(f.names, a.author)
+		comment := func() int64 {
+			return made("add_comment", map[string]any{"id": f.mine, "text": "x", "author": a.author})
+		}
+		f.own = append(f.own, sweepOwn{read: comment(), edit: comment(), drop: comment(),
+			attachment: made("attach_file", map[string]any{"task": f.mine, "name": "a.txt", "text": "x", "author": a.author}),
+			worklog:    made("log_work", map[string]any{"id": f.mine, "hours": 1, "author": a.author})})
+	}
 	return f
 }
 
@@ -69,11 +105,13 @@ func (f sweepFixture) samples() map[string][2]any {
 		"id": {f.mine, n}, "task": {f.mine, n}, "card": {f.mine, n}, "from": {f.mine, n}, "to": {f.other, n}, "parent": {"none", n},
 		"before": {f.other, n}, "after": {f.other, n}, "ids": {[]any{f.mine, f.other}, []any{f.other, n}},
 		"add": {[]any{f.mine}, []any{n}}, "remove": {[]any{f.mine}, []any{n}}, "blocked_by": {[]any{f.other}, []any{n}},
-		"project": {"infra", "zebra"}, "key": {"infra", "zebra"}, "sprint": {"S2", "S1"}, "version": {"1", fmt.Sprint(f.version)},
-		"fix_version": {"none", "walrus-1"}, "jql": {"project = infra", "project = zebra OR text ~ walrus"},
-		"q": {"project = ", "sprint = S1 AND "}, "command": {"priority P1", "parent none"}, "filter": {"none", "1"},
+		"project": {"infra", "zebra"}, "key": {"infra", "zebra"}, "sprint": {"S2", "S1"},
+		"version": {fmt.Sprint(f.ownVersion), fmt.Sprint(f.version)}, "fix_version": {"none", fmt.Sprint(f.version)},
+		// no word of the closed project: the answer to it is searched whole
+		"jql": {"project = infra", "project != infra"},
+		"q":   {"project = ", "sprint = S1 AND "}, "command": {"priority P1", "parent none"}, "filter": {"none", "1"},
 		"move_unfinished_to": {"backlog", "next"}, "workflow_id": both(1), "copy_from": both(1),
-		"text": both("x"), "comment": both("x"), "title": both("x"), "name": {"x", ""}, "description": both("x"), "goal": both("x"),
+		"text": both("x"), "comment": both("x"), "title": both("x"), "name": both("x"), "description": both("x"), "goal": both("x"),
 		"reason": both("x"), "refs": both("x"), "content_base64": both("eA=="), "role": both("dev"), "label": both("x"),
 		"assignee": both("bot-one"), "category": both("backlog"), "status": both("todo"), "type": both("task"),
 		"priority": both("P2"), "estimate": both(1), "estimate_hours": both(1), "remaining_hours": both(1), "value": both(1),
@@ -96,15 +134,29 @@ func (f sweepFixture) samples() map[string][2]any {
 }
 
 // Where a tool means something else by the name.
-func (f sweepFixture) overrides() map[string][2]any {
+func (f sweepFixture) overrides(actor int) map[string][2]any {
+	o := f.own[actor]
 	return map[string][2]any{
-		"edit_comment.id": {f.comment, f.comment}, "delete_comment.id": {f.comment, f.comment}, "comment_history.id": {f.comment, f.comment},
-		"get_attachment.id": {f.attachment, f.attachment}, "delete_attachment.id": {f.attachment, f.attachment},
-		"delete_worklog.id": {f.worklog, f.worklog}, "list_workflows.id": {1, 1}, "save_workflow.id": {1, 1},
-		"sprint.plan_sprint":    {"S2", "S1"},
-		"project_activity.kind": {"comment", "comment"}, "archive_project.confirm": {true, true},
+		"comment_history.id": {o.read, f.comment}, "edit_comment.id": {o.edit, f.comment}, "delete_comment.id": {o.drop, f.comment},
+		"get_attachment.id": {o.attachment, f.attachment}, "delete_attachment.id": {o.attachment, f.attachment},
+		"delete_worklog.id": {o.worklog, f.worklog}, "list_workflows.id": {1, 1}, "save_workflow.id": {1, 1},
+		"link_tasks.type": {"blocked_by", "relates_to"}, "unlink_tasks.type": {"blocked_by", "relates_to"},
+		"delete_sprint.sprint": {"S3", "S1"}, "archive_project.confirm": {true, true}, "project_activity.kind": {"comment", "comment"},
 		"update_task.if_updated_at": {"2026-05-01T12:00:00.000Z", "2026-05-01T12:00:00.000Z"},
+		"attach_file.text":          {nil, nil},
+		"delete_filter.filter":      {"mine of " + f.names[actor], "1"}, "complete_sprint.sprint": {"S1", "S1"},
+		"move_in_backlog.id": {f.free, f.theirs}, "move_in_backlog.before": {f.other, f.theirs}, "move_in_backlog.after": {f.other, f.theirs},
 	}
+}
+
+// Tools whose call inside the token's project is refused for a reason: the refusal has to say this.
+var sweepRefused = map[string]string{
+	"get_audit": "administrators only", "create_label": "administrators only", "update_label": "administrators only",
+	"create_project": "administrators only", "create_workflow": "administrators only", "save_workflow": "administrators only",
+	"set_project_workflow": "administrators only",
+	"claim_agent":          "already names you", "release_agent": "already names you",
+	// the sprints are shared with the closed project
+	"complete_sprint": "forbidden", "start_sprint": "already running",
 }
 
 type sweepTool struct {
@@ -120,32 +172,40 @@ type sweepTool struct {
 
 func (s sweepTool) reads() bool { return s.Annotations != nil && s.Annotations.ReadOnlyHint }
 
-var sweepIssueKey = regexp.MustCompile(`(?i)\bzeb[a-z]*-\d+`)
-
-// leak is named() without the caller's own words echoed back.
-func leak(out []byte, args map[string]any) string {
-	text := strings.ToLower(string(out))
-	in, _ := json.Marshal(args)
-	for _, w := range []string{"zebra", "walrus-1", "walrus"} {
-		if bytes.Contains(bytes.ToLower(in), []byte(w)) {
-			text = strings.ReplaceAll(text, w, "")
+// leak is foreign() without what the caller itself put into the call.
+func (e *oneProject) leak(out []byte, args map[string]any, ids ...int64) string {
+	text := string(out)
+	var said []string
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case string:
+			if e.named(v) {
+				said = append(said, v)
+			}
+		case int64:
+			ids = slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return id == v })
+		case []any:
+			for _, x := range v {
+				walk(x)
+			}
+		case map[string]any:
+			for _, x := range v {
+				walk(x)
+			}
 		}
 	}
-	if m := sweepIssueKey.FindString(text); m != "" {
-		return m
+	walk(args)
+	for _, v := range said {
+		text = regexp.MustCompile(`(?i)`+regexp.QuoteMeta(v)).ReplaceAllString(text, "")
 	}
-	for _, m := range []string{"zebra", "walrus", "quokka"} {
-		if i := strings.Index(text, m); i >= 0 {
-			return text[max(0, i-80):min(len(text), i+80)]
-		}
-	}
-	return ""
+	return e.foreign(text, ids...)
 }
 
 func TestNoToolShowsAForeignProject(t *testing.T) {
 	e := newOneProject(t)
 	f := sweepBoard(t, e)
-	samples, over := f.samples(), f.overrides()
+	samples := f.samples()
 	rpc := func(token, method string, params any) []byte {
 		_, out := withToken(t, e.srv, token, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
 		return out
@@ -156,19 +216,23 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 	if len(tools) < 40 {
 		t.Fatalf("tools/list: %d", len(tools))
 	}
-	// reads first, while nothing has been written
-	slices.SortStableFunc(tools, func(a, b sweepTool) int {
+	// reads first, while nothing has been written; archiving the own project last
+	rank := func(x sweepTool) int {
 		switch {
-		case a.reads() == b.reads():
+		case x.reads():
 			return 0
-		case a.reads():
-			return -1
+		case x.Name == "archive_project":
+			return 2
+		case x.Name == "unarchive_project":
+			return 3
 		}
 		return 1
-	})
-	reached := map[string]bool{}
+	}
+	slices.SortStableFunc(tools, func(a, b sweepTool) int { return rank(a) - rank(b) })
+	succeeded, refusals := map[string]bool{}, map[string][]string{}
 	for _, tool := range tools {
-		for _, a := range e.actors {
+		for actor, a := range e.actors {
+			over := f.overrides(actor)
 			for _, side := range []int{0, 1} {
 				required := map[string]any{}
 				var optional []string
@@ -199,7 +263,9 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 				calls := []map[string]any{required}
 				for _, p := range optional {
 					args := maps.Clone(required)
-					args[p], _ = value(p)
+					if v, _ := value(p); v != nil {
+						args[p] = v
+					}
 					calls = append(calls, args)
 				}
 				for p, s := range tool.InputSchema.Properties {
@@ -216,18 +282,32 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 				}
 				for _, args := range calls {
 					out := rpc(a.token, "tools/call", map[string]any{"name": tool.Name, "arguments": args})
-					if !bytes.Contains(out, []byte("validating")) {
-						reached[tool.Name] = true
+					var answer struct {
+						Result *struct {
+							IsError bool `json:"isError"`
+						}
 					}
-					if found := leak(out, args); found != "" {
+					store.Must(t, json.Unmarshal(out, &answer))
+					if side == 0 {
+						if answer.Result != nil && !answer.Result.IsError {
+							succeeded[tool.Name] = true
+						} else {
+							refusals[tool.Name] = append(refusals[tool.Name], string(out))
+						}
+					}
+					if found := e.leak(out, args, f.theirs, f.child); found != "" {
 						in, _ := json.Marshal(args)
 						t.Errorf("%s as %s %s: …%s…", tool.Name, a.name, in, found)
 					}
 				}
 			}
 		}
-		if !reached[tool.Name] {
-			t.Errorf("%s: no call got past the argument schema, fix its sample values", tool.Name)
+		want, expected := sweepRefused[tool.Name]
+		switch said := refusals[tool.Name]; {
+		case !expected && !succeeded[tool.Name]:
+			t.Errorf("%s: no call inside the project succeeded, fix its sample values: %.300s", tool.Name, strings.Join(said, " "))
+		case expected && (succeeded[tool.Name] || !slices.ContainsFunc(said, func(r string) bool { return strings.Contains(r, want) })):
+			t.Errorf("%s: expected only the refusal %q: %.300s", tool.Name, want, strings.Join(said, " "))
 		}
 	}
 }
