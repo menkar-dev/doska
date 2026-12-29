@@ -62,6 +62,8 @@ type Task struct {
 	Overdue       bool
 	OpenBlockers  []int64
 	BlockedByOpen []string
+	// reported by a repository of the task's project
+	HasBranch bool
 	// для маркера «Blocked by KEY Title»
 	BlockerRefs []BlockerRef
 	Parent      int64

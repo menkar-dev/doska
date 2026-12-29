@@ -67,6 +67,8 @@ type Config struct {
 	HealthSecret string
 	// «МЕТОД путь»
 	open map[string]bool
+	// the board's address as the hook script reaches it; empty — the address the script was downloaded from
+	PublicURL string
 	// когда в лог писали о чужом X-Forwarded-For
 	forwardedNoted *atomic.Int64
 }

@@ -1,0 +1,40 @@
+{{define "gi"}}<svg class="gi" viewBox="0 0 16 16" aria-hidden="true">{{if eq . "branch"}}<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="4.5" r="1.7"/><path d="M4 5.2v5.6M12 6.2c0 3-8 1.8-8 4.6"/>{{else if eq . "repo"}}<path d="M3 12.8V3.2C3 2.3 3.7 1.7 4.5 1.7H13v12.6H4.5A1.5 1.5 0 0 1 3 12.8c0-.8.7-1.5 1.5-1.5H13M6 4.7h4"/>{{else if eq . "copy"}}<rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3.5A1.5 1.5 0 0 1 3 2h5.5A1.5 1.5 0 0 1 10 3.5"/>{{else}}<circle cx="8" cy="8" r="6"/><path d="M8 4.7V8l2.3 1.5"/>{{end}}</svg>{{end}}
+
+{{define "git-commits"}}<ol class="cd-list">{{range .}}<li class="cd-c"><code title="{{.SHA}}">{{printf "%.7s" .SHA}}</code><span class="t" title="{{.Title}}">{{.Title}}</span><span class="cd-who">{{.Author}}</span><time datetime="{{.At}}" title="{{whenEn .At}}">{{agoEn .At}}</time></li>{{end}}</ol>{{end}}
+
+{{define "git-block"}}{{if .Show}}<section class="yt-block yt-code" aria-label="{{tr "git.code"}}">
+  <h3>{{tr "git.code"}}</h3>
+  {{range .Repos}}<div class="cd-repo">
+    <div class="cd-h">{{template "gi" "repo"}}<b>{{.Repo}}</b>{{with .LastAt}}<time datetime="{{.}}" title="{{whenEn .}}">{{agoEn .}}</time>{{end}}</div>
+    {{range .Branches}}<div class="cd-br">{{template "gi" "branch"}}<code title="{{.Name}}">{{.Name}}</code><button type="button" class="cd-copy" data-copy-branch="{{.Name}}" title="{{tr "git.copy_branch"}}" aria-label="{{tr "git.copy_branch"}}">{{template "gi" "copy"}}</button>{{if .Total}}<span class="cd-n">{{trn "git.commits" .Total}}</span>{{end}}</div>
+    {{with .Head}}{{template "git-commits" .}}{{end}}
+    {{with .Rest}}<details class="cd-more"><summary>{{tr "git.more" (len .)}}</summary>{{template "git-commits" .}}</details>{{end}}{{end}}
+  </div>{{else}}<p class="cd-empty">{{if .Connected}}{{tr "git.appears"}} <code>{{.Handle}}</code>{{else}}{{tr "git.none"}} <a href="/settings/projects/{{.Project}}#git">{{tr "git.connect"}}</a>{{end}}</p>{{end}}
+</section>{{end}}{{end}}
+
+{{define "git-settings"}}<section class="ps-sec" id="git" data-git="{{.Project}}" aria-labelledby="h-git">
+  <header><h2 id="h-git">Git</h2><p>{{tr "set.git_hint"}}</p></header>
+  <div class="body">
+  {{if not .ReadOnly}}<div class="ps-opt ps-block">
+    <b>{{tr "git.add"}}</b>
+    <ol class="git-steps">
+      <li><span>{{tr "git.step_script"}}</span><a class="yt-btn" href="/api/v1/projects/{{.Project}}/git/script" download="doska-git.sh">{{tr "git.download"}}</a></li>
+      <li><span>{{tr "git.step_token"}}</span><div><button type="button" data-git-token>{{tr "git.get_token"}}</button>
+        <div data-git-secret hidden><div class="git-cmd"><pre class="ps-cmd"><code></code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div><p class="muted small">{{tr "git.token_once"}}</p></div></div></li>
+      <li><span>{{tr "git.step_run"}}</span><div class="git-cmd"><pre class="ps-cmd"><code>sh ~/Downloads/doska-git.sh</code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div></li>
+    </ol>
+    <details class="git-off"><summary>{{tr "git.disconnect"}}</summary><div class="git-cmd"><pre class="ps-cmd"><code>sh ~/Downloads/doska-git.sh --remove</code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div></details>
+  </div>{{end}}
+  {{if .Repos}}<div class="ps-opt ps-block">
+    <b>{{tr "git.repos"}}</b>
+    <table class="set-table git-tbl"><thead><tr><th>{{tr "git.th_repo"}}</th><th>{{tr "git.th_last"}}</th><th>{{tr "git.th_from"}}</th><th></th></tr></thead><tbody>
+    {{range .Repos}}<tr data-git-repo="{{.ID}}" data-name="{{.Name}}">
+      <td>{{template "gi" "repo"}}<b>{{or .Name "—"}}</b></td>
+      <td>{{if not .Name}}<span class="run-st cd-st st-old">{{tr "git.unused"}}</span>{{else if .QuietDays}}<span class="run-st cd-st st-when">{{template "gi" "clock"}}{{trn "git.quiet" .QuietDays}}</span>{{else if not .Committed}}<span class="run-st cd-st st-old">{{tr "git.waiting"}}</span>{{else}}<time datetime="{{.LastAt}}" title="{{whenEn .LastAt}}">{{agoEn .LastAt}}</time>{{end}}</td>
+      <td class="muted">{{.Host}}</td>
+      <td class="acts">{{if not $.ReadOnly}}<button type="button" data-git-remove>{{tr "git.remove"}}</button>{{end}}</td>
+    </tr>{{end}}
+    </tbody></table>
+  </div>{{end}}
+  </div>
+</section>{{end}}

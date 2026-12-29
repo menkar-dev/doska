@@ -34,6 +34,7 @@ type AdminTx interface {
 	VersionTaskOps
 	FilterTx() FilterTx
 	QuickTx() QuickTx
+	GitTx() GitTx
 	ProjectTx() ProjectTx
 	ProjectTaskOps
 	DemoTx() DemoTx

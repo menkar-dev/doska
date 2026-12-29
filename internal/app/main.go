@@ -94,6 +94,9 @@ func Main() {
 		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
 	}
+	if cfg.PublicURL, err = web.PublicURL(os.Getenv("PUBLIC_URL")); err != nil {
+		log.Fatal(err)
+	}
 	if s := os.Getenv(healthSecretEnv); s != "" && len(s) < 16 {
 		log.Fatalf("%s короче 16 символов — сгенерируйте случайный (docs/setup.ru.md, «Доступ»)", healthSecretEnv)
 	}

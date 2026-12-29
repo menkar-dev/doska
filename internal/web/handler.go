@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -70,6 +71,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	a.routesAgentTokens(rt)
 	a.routesPermissions(rt)
 	a.routesRuns(rt)
+	a.routesGit(rt, cfg)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
 	routesLang(mux, cfg.secure)
@@ -120,11 +122,13 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	h = a.runnerGate(cfg, runners, h)
 	issuing := a.issueRoutes(cfg)
 	h = issueGate(issuing, h)
+	reports := a.gitReportRoutes(cfg)
+	h = gitGate(reports, h)
 	h = cfg.healthOnly(h, mux)
 	h = crossOrigin(h)
 	h = hostGuard(cfg.AllowedHosts, h)
 	h = cfg.securityHeaders(h)
-	return routed{h, rt.table, append(append(mux.patterns, runners.patterns...), issuing.patterns...)}, nil
+	return routed{h, rt.table, slices.Concat(mux.patterns, runners.patterns, issuing.patterns, reports.patterns)}, nil
 }
 
 // LISTEN_ADDR без хоста, 0.0.0.0 или :: слушает и loopback; с конкретным хостом — только его

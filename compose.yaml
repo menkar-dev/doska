@@ -36,6 +36,7 @@ services:
       # Адреса прокси перед доской: от них берётся адрес клиента из X-Forwarded-For.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       # true — снаружи доска только по https: cookie Secure, HSTS.
+      PUBLIC_URL: ${PUBLIC_URL:-}
       HTTPS_ONLY: ${HTTPS_ONLY:-false}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
       # Пусто — SQLite (DB_PATH). Значение только из .env: URL роли taskboard_app, хост `postgres`.

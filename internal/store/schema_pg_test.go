@@ -297,6 +297,7 @@ func TestPgSchemaMatchesSQLite(t *testing.T) {
 	pgApplyFile(t, pg, "schema_pg_019_assignee.sql")
 	pgApplyFile(t, pg, "schema_pg_020_agent_tokens.sql")
 	pgApplyFile(t, pg, "schema_pg_021_launch_tokens.sql")
+	pgApplyFile(t, pg, "schema_pg_022_git.sql")
 
 	s, err := OpenStore(t.TempDir()+"/model.db", 0)
 	if err != nil {

@@ -344,7 +344,7 @@ func purgeProject(ctx context.Context, atx AdminTx, key string, tasks []Ref, aut
 			}
 		}
 	}
-	for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings} {
+	for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings, atx.GitTx().DropProjectGit} {
 		if err := rm(ctx, key); err != nil {
 			return err
 		}
