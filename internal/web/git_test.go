@@ -237,10 +237,9 @@ func TestGitLimits(t *testing.T) {
 
 	// an archived project: nothing is written, nothing is removed
 	state := func() string {
-		var v string
-		store.Must(t, e.st.DB.QueryRow(`SELECT last_at || committed_at || (SELECT COUNT(*) FROM git_commits) || (SELECT COUNT(*) FROM git_repos)
-			FROM git_repos WHERE last_at IS NOT NULL`).Scan(&v))
-		return v
+		var last, committed string
+		store.Must(t, e.st.DB.QueryRow(`SELECT last_at, committed_at FROM git_repos WHERE last_at IS NOT NULL`).Scan(&last, &committed))
+		return fmt.Sprint(last, committed, e.count(t, `SELECT COUNT(*) FROM git_commits`), e.count(t, `SELECT COUNT(*) FROM git_repos`))
 	}
 	before := state()
 	e.admin.want(t, "POST", "/api/v1/projects/infra/archive", map[string]any{"confirm": true}, 200)
