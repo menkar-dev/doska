@@ -82,6 +82,9 @@ func TestBrowserQuickFiltersDOSKA306(t *testing.T) {
 		u.wait("И", cards("1"))
 		u.open(u.jsStr(`location.pathname + location.search`))
 		u.wait("переживает обновление", cards("1"))
+		if !u.jsBool(`[...document.querySelectorAll(".board .colh .colh-t")].every((e) => e.getBoundingClientRect().width > 30)`) {
+			t.Error("название колонки выдавлено счётчиком")
+		}
 		shot("on-1280", 1280, 720)
 		press("Only my issues")
 		u.wait("ничего", cards("0"))

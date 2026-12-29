@@ -1599,6 +1599,10 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .qf-reset, .qf-cfg { font-size: var(--fs-s); padding: 0 4px; }
 .qf.shut .qf-item[aria-pressed="false"], .qf.shut .qf-cfg { display: none; }
 .qf-empty { margin: 0 0 8px; }
+/* «2 из 5, лимит 3» уходит второй строкой, а не выдавливает название статуса */
+.colh.filtered:not(.collapsed) { flex-wrap: wrap; row-gap: 0; }
+.colh.filtered:not(.collapsed) .n { order: 1; flex-basis: 100%; margin-left: 0; }
+.colh.filtered .colh-t { flex: 1; }
 @media (max-width: 760px) {
   .qf.auto .qf-item[aria-pressed="false"], .qf.auto .qf-cfg { display: none; }
 }
