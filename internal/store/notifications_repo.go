@@ -183,6 +183,7 @@ func (t notificationTx) RemoveWatcher(ctx context.Context, task int64, who strin
 
 func (t notificationTx) RemoveImportWatchers(ctx context.Context, tasks []int64) error {
 	for part := range slices.Chunk(tasks, batchRows) {
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `DELETE FROM watchers WHERE task_id IN (`+marks(len(part))+`)`, int64Args(nil, part)...); err != nil {
 			return err
 		}
@@ -192,6 +193,7 @@ func (t notificationTx) RemoveImportWatchers(ctx context.Context, tasks []int64)
 
 func (t notificationTx) DropEntries(ctx context.Context, entries []int64) error {
 	for part := range slices.Chunk(entries, batchRows) {
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `DELETE FROM notifications WHERE entry_id IN (`+marks(len(part))+`)`, int64Args(nil, part)...); err != nil {
 			return err
 		}

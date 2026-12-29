@@ -256,6 +256,7 @@ func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]i
 				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq, version)
 		}
 		// Порядок RETURNING не обещан: номер задачи находится по seq.
+		// #nosec G202 -- only placeholders, by the number of rows
 		res, err := t.tx.QueryContext(ctx, `INSERT INTO tasks
 			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version)
 			VALUES `+valuesRows(len(part), 15)+` RETURNING id, seq`, args...)
@@ -284,6 +285,7 @@ func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]i
 // updated_at не сдвигается: дата из источника сохраняется.
 func (t taskTx) SetImportedAssignee(ctx context.Context, who string, ids []int64) error {
 	for part := range slices.Chunk(ids, batchRows) {
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `UPDATE tasks SET assignee = ? WHERE id IN (`+marks(len(part))+`)`,
 			int64Args(NormAssignee(who), part)...); err != nil {
 			return err
@@ -298,6 +300,7 @@ func (t taskTx) AddImportedTags(ctx context.Context, tags []issue.ImportTag) err
 		for _, x := range part {
 			args = append(args, x.Task, x.Tag)
 		}
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_tags(task_id, tag) VALUES `+valuesRows(len(part), 2), args...); err != nil {
 			return err
 		}
@@ -311,6 +314,7 @@ func (t taskTx) RememberKeys(ctx context.Context, keys []issue.KeyAlias) error {
 		for _, k := range part {
 			args = append(args, k.Key, k.Task)
 		}
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id) VALUES `+valuesRows(len(part), 2)+
 			` ON CONFLICT DO NOTHING`, args...); err != nil {
 			return err
