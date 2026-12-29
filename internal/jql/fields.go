@@ -204,6 +204,8 @@ func systemFields() []FieldDesc {
 			Pos: FieldPos{Names: 21, Suggest: 21}},
 		{Key: "dod", Names: []string{"dod"}, Type: FieldEnum, Class: fcEnum, Filter: jqlChecklist(store.FieldDoD), Hint: "Done checklist: met, unmet", Values: "checklist",
 			Pos: FieldPos{Names: 22, Suggest: 22}},
+		{Key: "creator", Names: []string{"creator", "reporter"}, Type: FieldUser, Class: fcEnum, Filter: jqlCreator, Hint: "Person", Values: "assignee",
+			Pos: FieldPos{Names: 26, Suggest: 26}},
 		// нет ни в JQL, ни в списках
 		{Key: "value", Type: FieldNumber, Internal: true, Rest: []RestField{{"value", RestNumber}}},
 		{Key: "estimate_hours", Type: FieldNumber, Internal: true, Rest: []RestField{{"estimate_hours", RestNumber}}},

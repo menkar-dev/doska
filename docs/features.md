@@ -12,11 +12,11 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | | Time tracking: estimated, spent, remaining |
 | | Full history: who changed what and when |
 | **Board** | Columns from the project's workflow, drag and drop, WIP limits, swimlanes |
-| | Quick filters above the board, your own for each project; the active ones are kept in the link |
+| | Quick filters above the board: only my issues, created by me, recently updated, and your own for each project; the active ones are kept in the link |
 | | A board per project, or one for all the projects you can see |
 | **Planning** | Backlog in your own order, sprints with a goal and capacity, releases, roadmap |
 | **Reports** | Sprint burndown, velocity, flow, release progress, a dashboard and a status page |
-| **Search** | JQL-style queries with suggestions, saved filters |
+| **Search** | JQL-style queries with suggestions, saved filters; `assignee` and `creator` (`reporter`) for who does it and who created it |
 | | Bulk edit, and commands from the keyboard |
 | **Workflow** | Statuses and transitions of each project's own, enforced by the server |
 | | Checklists: what must be ready before work starts and before an issue is closed |

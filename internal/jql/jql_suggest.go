@@ -698,6 +698,9 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		for _, a := range as {
 			it := val(a.Name, "assignee", a.Tasks)
 			it.Hint, it.alt = assigneeHint(a), a.Display
+			if fieldByName[st.field].Key != "assignee" {
+				it.Count = nil // the counts are of assigned issues
+			}
 			out = append(out, it)
 		}
 		return out, nil
