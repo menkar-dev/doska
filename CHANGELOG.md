@@ -2,7 +2,7 @@
 
 # Release notes
 
-## 0.9.0 - not released yet
+## 0.9.0 - 30 December 2026
 
 The first public release: a task board for you and your AI agents, on your own machine.
 
