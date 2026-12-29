@@ -170,3 +170,13 @@ func TestLaunchTokenRefusals(t *testing.T) {
 		t.Errorf("without the issuing secret: %d %s", code, out)
 	}
 }
+
+func TestLaunchTokenNeedsARoleInTheProject(t *testing.T) {
+	e := newLaunchEnv(t)
+	bot := e.count(t, `SELECT id FROM users WHERE author = 'bot-dev-1'`)
+	e.admin.want(t, "PUT", "/api/v1/projects/infra/access/members",
+		map[string]any{"subject_kind": "user", "subject": fmt.Sprint(bot), "role": ""}, 200)
+	if code, _, out := e.ask(t, claimA); code != 409 || !strings.Contains(out, "err.runs.token_no_role") {
+		t.Fatal(code, out)
+	}
+}

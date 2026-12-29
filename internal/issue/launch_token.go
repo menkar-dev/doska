@@ -46,6 +46,13 @@ func IssueLaunchToken(ctx context.Context, units UserUnits, now time.Time, gen s
 		if a == nil || a.Admin {
 			return i18n.Conflict("err.runs.token_agent", r.Agent)
 		}
+		rights, err := RightsFor(ctx, u.Rights(), a.ID)
+		if err != nil {
+			return err
+		}
+		if !rights.Can(PermBrowse, r.Project) {
+			return i18n.Conflict("err.runs.token_no_role", r.Agent, r.Project)
+		}
 		if err := at.PruneAgentSessions(ctx, now.Add(-agentSessionKeep).UTC().Format(TimeLayout)); err != nil {
 			return err
 		}

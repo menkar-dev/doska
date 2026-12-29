@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net"
 	"net/url"
 	"os"
@@ -141,7 +142,7 @@ type mcpFile struct {
 
 // Earlier versions kept the token of the agents in mcp.json for Claude Code to read; it moves into the
 // credential of this program, which alone uses it now.
-func (h Home) adoptAgentToken() error {
+func (h Home) adoptAgentToken(l *log.Logger) error {
 	old, address, err := h.legacyAgentToken()
 	if err != nil || old == "" {
 		return err
@@ -155,6 +156,8 @@ func (h Home) adoptAgentToken() error {
 		if _, err := h.saveCredential(c, kind == sys.StoreFile); err != nil {
 			return err
 		}
+	} else if c.Agent == "" {
+		l.Print("mcp.json of another board is deleted with its token: run doska-runner login")
 	}
 	return os.Remove(h.mcp())
 }

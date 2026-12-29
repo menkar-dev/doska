@@ -73,6 +73,7 @@ type UserUnit interface {
 	AgentTx() AgentTx
 	RunTx() RunTx
 	TaskScope() Tx
+	Rights() PermissionRepo
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 

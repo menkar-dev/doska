@@ -2810,6 +2810,7 @@
   "err.runs.too_many": "too many requests from this runner, slow down",
   "err.auth.launch_token": "the token of a launch works on MCP only",
   "err.agents.launch_token": "the token of a launch already names its agent: no name to take or return",
+  "err.runs.token_no_role": "agent %q has no role in project %q",
   "err.runs.no_token_secret": "the board has no issuing secret for agent tokens: set TASKBOARD_ISSUE_SECRET on the board",
   "err.runs.token_agent": "%q cannot get a launch token: there is no such agent, it is disabled or it is an administrator",
   "au.launcher_on": "%s can launch agents",

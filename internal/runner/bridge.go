@@ -129,6 +129,13 @@ func (x *bridge) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "405", http.StatusMethodNotAllowed)
 		return
 	}
+	select {
+	case x.slots <- struct{}{}:
+		defer func() { <-x.slots }()
+	default:
+		http.Error(w, "503: Not sent: too many calls at once through the bridge. Nothing was done; repeat.", http.StatusServiceUnavailable)
+		return
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, bridgeRequestMax))
 	if err != nil {
 		var big *http.MaxBytesError
@@ -140,13 +147,6 @@ func (x *bridge) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	call := readCall(req.Method, body)
-	select {
-	case x.slots <- struct{}{}:
-		defer func() { <-x.slots }()
-	default:
-		call.fail(w, "Not sent: too many calls at once through the bridge. Nothing was done; repeat.")
-		return
-	}
 	if r.held(call.writes) {
 		call.fail(w, "Not sent: the same call was made before and the connection broke, so it is unknown whether it was done. "+
 			"Read the issue first (get_task). If it was not done, send the same call once more and it goes through.")
@@ -263,7 +263,16 @@ func (x *bridge) forward(ctx context.Context, w http.ResponseWriter, req *http.R
 		if lost == "" {
 			copyHeader(w, res)
 			w.WriteHeader(res.StatusCode)
-			w.Write(answer)
+			_, err = w.Write(answer)
+			if len(call.writes) > 0 {
+				// done on the board, but the caller may never learn it
+				if err == nil {
+					err = http.NewResponseController(w).Flush()
+				}
+				if err != nil {
+					r.remember(call.writes)
+				}
+			}
 			return
 		}
 		if len(call.writes) > 0 {

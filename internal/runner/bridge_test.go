@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -342,4 +343,40 @@ func TestProxyIsNotUsedForTheBridge(t *testing.T) {
 	if s := strings.Join(got, "\n"); !strings.Contains(s, "NO_PROXY=corp.example,127.0.0.1,localhost") {
 		t.Error(s)
 	}
+}
+
+type deafWriter struct{ http.ResponseWriter }
+
+func (deafWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestBridgeRemembersAWriteItsCallerNeverGot(t *testing.T) {
+	u := &upstream{}
+	u.srv = httptest.NewServer(u)
+	defer u.srv.Close()
+	b := newTestBridge(t, u.srv.URL)
+	b.open("local-secret", "board-token")
+	req := httptest.NewRequest("POST", "/mcp", strings.NewReader(toolCall(1, "add_comment", `{"id":1}`)))
+	req.Host = b.hosts[0]
+	req.Header.Set("Authorization", "Bearer local-secret")
+	b.ServeHTTP(deafWriter{httptest.NewRecorder()}, req)
+	_, out := b.do("POST", "/mcp", toolCall(2, "add_comment", `{"id":1}`), nil)
+	if failed, text := says(t, out); !failed || !strings.Contains(text, "same call") || u.calls() != 1 {
+		t.Fatal(u.calls(), out)
+	}
+}
+
+func TestBridgeWaitsForItsPort(t *testing.T) {
+	busy, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := Home{Dir: t.TempDir()}
+	e := newEngine(h, Credential{}, log.New(io.Discard, "", 0))
+	e.listenAddr = busy.Addr().String()
+	time.AfterFunc(500*time.Millisecond, func() { busy.Close() })
+	e.openBridge(context.Background())
+	if e.bridge == nil {
+		t.Fatal("the port was freed, but the bridge did not start")
+	}
+	e.bridge.close()
 }

@@ -701,6 +701,9 @@ var migrations = []migration{
 	{sql: `SELECT 1;`, fn: migrateSplitRightsSQLite},
 	// №46
 	{sql: agentSessionsSQL, fn: addLeaseSession},
+	// №47: reserved for the assignee role of another branch
+	{sql: `SELECT 1;`},
+	// №48
 	{sql: `SELECT 1;`, fn: addSessionRun},
 }
 

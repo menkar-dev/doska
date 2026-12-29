@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/runner/sys"
 )
@@ -34,7 +35,7 @@ func (h Home) bridgeKey() (string, error) {
 	return k, sys.WritePrivate(h.bridgeKeyFile(), []byte(k+"\n"))
 }
 
-func (e *engine) openBridge() {
+func (e *engine) openBridge(ctx context.Context) {
 	addr := e.listenAddr
 	if addr == "" {
 		port := defaultBridgePort
@@ -48,7 +49,18 @@ func (e *engine) openBridge() {
 	key, err := e.home.bridgeKey()
 	if err == nil {
 		var b *bridge
-		if b, err = listenBridge(addr, e.board.Load, e.log); err == nil {
+		// the previous instance of the program may still hold the port while it exits
+		for until := time.Now().Add(e.listenWait); ; {
+			b, err = listenBridge(addr, e.board.Load, e.log)
+			if err == nil || !time.Now().Before(until) || ctx.Err() != nil {
+				break
+			}
+			select {
+			case <-ctx.Done():
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		if err == nil {
 			b.add(key, e.sessionToken)
 			e.bridge = b
 			e.showStatus(func(s *Status) { s.Bridge = b.url() })
@@ -56,7 +68,7 @@ func (e *engine) openBridge() {
 			return
 		}
 	}
-	e.log.Printf("bridge: not started: %v", err)
+	e.log.Printf("bridge: not started (set another bridge_port in the settings and restart): %v", err)
 }
 
 func (e *engine) sessionToken(context.Context, string) (string, error) {
@@ -100,7 +112,7 @@ func usesBoard(h Home, argv []string) bool {
 // in a file the command is pointed at. undo shuts that way.
 func (e *engine) connect(ctx context.Context, rec *record) (path string, undo func(), err error) {
 	if e.bridge == nil {
-		return "", nil, &say{"the local port of the bridge is taken on the computer: see its log", errors.New("no bridge")}
+		return "", nil, &say{"the local port of the bridge is taken on the computer: set another bridge_port in the settings of doska-runner and restart it", errors.New("no bridge")}
 	}
 	t := &launchToken{e: e, id: rec.ID, claim: rec.Claim}
 	out, err := e.board.Load().launchToken(ctx, rec.ID, rec.Claim)

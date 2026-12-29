@@ -49,6 +49,7 @@ func (f *fakeUsers) AgentTx() AgentTx                                       { re
 
 func (f *fakeUsers) RunTx() RunTx  { return noLaunchers{} }
 func (f *fakeUsers) TaskScope() Tx { return nil }
+func (f *fakeUsers) Rights() PermissionRepo { return nil }
 
 type noLaunchers struct{ RunTx }
 

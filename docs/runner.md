@@ -269,7 +269,8 @@ the token is refused: create a new one on the board and give it to `doska-runner
 - The token for your sessions is kept together with the runner token. An `mcp.json` with a token left by an earlier version is
   moved there and deleted.
 - What a launched agent reads in its MCP file opens only the bridge, only for that launch. An agent that can run programs runs
-  as you, and can read `bridge.key` and the files of other launches.
+  as you, and can read `bridge.key`, the files of other launches and, with the file store,
+  the `credential` file with the tokens of the board.
 - The token of the runner is not accepted as an argument and does not get into logs or the environment of agents. A program running under your
   account can still ask the system store for it: to keep agents away from it, run them under another account or in a container.
 - A lost computer: revoke the runner in the project settings. Its stream closes at once.

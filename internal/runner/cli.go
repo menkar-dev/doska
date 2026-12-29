@@ -426,7 +426,7 @@ func (c *cli) run(args []string) error {
 		b := e.board.Load()
 		return []string{b.token, b.agent}
 	}}, "", log.LstdFlags)
-	if err := c.home.adoptAgentToken(); err != nil {
+	if err := c.home.adoptAgentToken(l); err != nil {
 		l.Print(err)
 	}
 	cred, _, err := c.home.credential()

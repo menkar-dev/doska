@@ -359,24 +359,24 @@ func (r runTx) BeatRun(ctx context.Context, id int64, from, to, at, until string
 }
 
 // A launch token does not outlive the work it was given for: a stop, an end or a revoked runner revokes it.
-func (r runTx) dropTokens(ctx context.Context, moved bool, err error, run int64) (bool, error) {
+func (r runTx) dropTokens(ctx context.Context, moved bool, err error, run int64, at string) (bool, error) {
 	if err != nil || !moved {
 		return moved, err
 	}
 	_, err = r.tx.ExecContext(ctx, `UPDATE agent_sessions SET revoked_at = ? WHERE run_id = ? AND revoked_at IS NULL`,
-		time.Now().UTC().Format(issue.TimeLayout), run)
+		at, run)
 	return moved, err
 }
 
 func (r runTx) MoveRun(ctx context.Context, id int64, from, to, stoppedBy string) (bool, error) {
 	moved, err := r.runMoved(ctx, `UPDATE agent_runs SET state = ?, stopped_by = ? WHERE id = ? AND state = ?`, to, stoppedBy, id, from)
-	return r.dropTokens(ctx, moved, err, id)
+	return r.dropTokens(ctx, moved, err, id, time.Now().UTC().Format(issue.TimeLayout))
 }
 
 func (r runTx) EndRun(ctx context.Context, id int64, from, to, note, stoppedBy, at string) (bool, error) {
 	moved, err := r.runMoved(ctx, `UPDATE agent_runs SET state = ?, note = ?, stopped_by = ?, ended_at = ?, leased_until = NULL
 		WHERE id = ? AND state = ?`, to, note, stoppedBy, at, id, from)
-	return r.dropTokens(ctx, moved, err, id)
+	return r.dropTokens(ctx, moved, err, id, at)
 }
 
 func (r runTx) SetRunNote(ctx context.Context, id int64, note string) error {
@@ -429,5 +429,7 @@ func (s *Store) RunRepo() issue.RunRepo { return runRepo{s.DB, s.Dialect.name() 
 func (u userUnit) RunTx() issue.RunTx {
 	return runTx{runRepo{u.tx, u.s.Dialect.name() == "postgres"}, u.tx}
 }
+
+func (u userUnit) Rights() issue.PermissionRepo { return permissionRepo{u.tx} }
 
 func (u userUnit) TaskScope() issue.Tx { return issue.NewScope(newTaskUnit(u.s, u.tx)) }
