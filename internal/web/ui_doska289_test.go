@@ -93,7 +93,7 @@ func TestBrowserReadyMatrixDOSKA289(t *testing.T) {
 			}
 			u.loginUser(name, name+"-password-1")
 		}
-		editable := `!!document.querySelector('.yt-fields .fr[data-field=status] select, .yt-fields .fr[data-field=status] button')`
+		editable := `!!document.querySelector('.yt-fields .fr[data-field=status][role=button]')`
 		as("kim")
 		u.openIssue(mine.ID)
 		if !u.jsBool(editable) {

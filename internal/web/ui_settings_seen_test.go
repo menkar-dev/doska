@@ -183,6 +183,7 @@ func TestBrowserMemberSeenDOSKA272(t *testing.T) {
 		u.js(`for (const v of ["administrator", "developer"]) { const s = document.querySelector('`+row+` [data-member-role]'); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }`, nil)
 		u.confirmRights()
 		u.confirmRights()
+		mark() // the second save is still on its way
 		u.wait("список перечитан", reread)
 		u.wait("роль сменилась", `fetch("/api/v1/projects/alpha/access").then((r) => r.json()).then((d) => d.members.some((m) => m.subject === "`+fmt.Sprint(mia.ID)+`" && m.role === "developer"))`)
 		u.role("alpha", noa.ID, "viewer")
