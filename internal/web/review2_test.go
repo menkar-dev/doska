@@ -188,7 +188,7 @@ func TestBearerCannotSignAsOwner(t *testing.T) {
 		t.Fatalf("DELETE без author по токену: %d", resp.StatusCode)
 	}
 	ck := login(t, srv)
-	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"y","project":"infra","author":"владелец"}`, withCk(ck), js); resp.StatusCode != 201 {
+	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"y","project":"infra","author":"owner"}`, withCk(ck), js); resp.StatusCode != 201 {
 		t.Fatalf("owner из интерфейса: %d", resp.StatusCode)
 	}
 	if l := store.MustList(t, st, store.Filter{}); len(l) != 2 {

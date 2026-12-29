@@ -617,7 +617,7 @@ func ownerAuthor(next http.Handler) http.Handler {
 	})
 }
 
-// Иначе {"author":"bot"} + ?author=владелец обошли бы ownerGuard. Тело загрузки — файл: автор только из ?author=.
+// Иначе {"author":"bot"} + ?author=owner обошли бы ownerGuard. Тело загрузки — файл: автор только из ?author=.
 func oneAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || !strings.HasPrefix(r.URL.Path, "/api/") ||

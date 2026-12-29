@@ -14,7 +14,7 @@ func TestNotificationServiceWithStore(t *testing.T) {
 	ctx := t.Context()
 	svc := New(st)
 	id := store.Mk(t, st, "задача")
-	_, err = svc.Comments().Add(ctx, id, "claude-a", "@владелец взгляни")
+	_, err = svc.Comments().Add(ctx, id, "claude-a", "@owner взгляни")
 	store.Must(t, err)
 
 	p, err := svc.Notifications().List(ctx, NotifyFilterDTO{Who: store.Owner(), UnreadOnly: true})
@@ -24,7 +24,7 @@ func TestNotificationServiceWithStore(t *testing.T) {
 	}
 	js, _ := json.Marshal(p.Items[0])
 	if !strings.HasPrefix(string(js), `{"id":`) || !strings.Contains(string(js), `"kind":"mention","task_id":`) ||
-		!strings.Contains(string(js), `"entry_kind":"comment","author":"claude-a","text":"@владелец взгляни","at":"`) || !strings.HasSuffix(string(js), `"read":false}`) {
+		!strings.Contains(string(js), `"entry_kind":"comment","author":"claude-a","text":"@owner взгляни","at":"`) || !strings.HasSuffix(string(js), `"read":false}`) {
 		t.Errorf("JSON-форма уведомления: %s", js)
 	}
 

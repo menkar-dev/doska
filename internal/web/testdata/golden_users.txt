@@ -92,11 +92,11 @@
 
 ## users list [en]
 -- GET /api/users 200
-{"items":[{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":5,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"},{"id":2,"username":"~727bc8a301c7357b","author":"claude-dev","kind":"agent","name":"claude-dev","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":5}
+{"items":[{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":5,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"owner","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"},{"id":2,"username":"~727bc8a301c7357b","author":"claude-dev","kind":"agent","name":"claude-dev","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":5}
 
 ## users list [ru]
 -- GET /api/users 200
-{"items":[{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":5,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"},{"id":2,"username":"~727bc8a301c7357b","author":"claude-dev","kind":"agent","name":"claude-dev","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":5}
+{"items":[{"id":3,"username":"alice","author":"alice","kind":"human","name":"Алиса","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":4,"username":"bob","author":"bob","kind":"human","name":"","role":"admin","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":5,"username":"carol","author":"carol","kind":"human","name":"","role":"member","disabled":false,"has_password":true,"created_at":"2026-12-01T10:00:00.000Z"},{"id":1,"username":"owner","author":"owner","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"},{"id":2,"username":"~727bc8a301c7357b","author":"claude-dev","kind":"agent","name":"claude-dev","role":"member","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}],"next_cursor":null,"has_more":false,"total":5}
 
 ## update unknown [en]
 -- PATCH /api/users/999 404
@@ -184,7 +184,7 @@
 
 ## promote owner back [en]
 -- PATCH /api/users/1 200
-{"id":1,"username":"owner","author":"владелец","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
+{"id":1,"username":"owner","author":"owner","kind":"owner","name":"Owner","role":"admin","disabled":false,"has_password":false,"created_at":"2026-12-01T10:00:00.000Z"}
 
 ## disable bob [en]
 -- PATCH /api/users/4 200

@@ -15,8 +15,8 @@ import (
 
 func TestSearchOverRESTMCPAndUI(t *testing.T) {
 	srv := newTestServer(t)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "баг <b>жирный</b>", "project": "infra", "type": "bug", "author": "владелец"}, 201)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "история", "project": "infra", "type": "story", "author": "владелец"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "баг <b>жирный</b>", "project": "infra", "type": "bug", "author": "owner"}, 201)
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "история", "project": "infra", "type": "story", "author": "owner"}, 201)
 	var res searchPage
 	json.Unmarshal(call(t, srv, "GET", "/api/search?jql="+url.QueryEscape("type = bug"), nil, 200), &res)
 	if res.Count != 1 || res.Tasks[0].Key != "INF-1" {
@@ -27,9 +27,9 @@ func TestSearchOverRESTMCPAndUI(t *testing.T) {
 		t.Fatalf("REST ошибка запроса: %s", body)
 	}
 	var f service.FilterDTO
-	json.Unmarshal(call(t, srv, "POST", "/api/filters", map[string]any{"name": "истории", "jql": "type = story", "author": "владелец"}, 201), &f)
+	json.Unmarshal(call(t, srv, "POST", "/api/filters", map[string]any{"name": "истории", "jql": "type = story", "author": "owner"}, 201), &f)
 	call(t, srv, "GET", "/api/search?filter="+url.QueryEscape("Истории"), nil, 200)
-	call(t, srv, "PATCH", "/api/filters/"+store.Itoa(f.ID), map[string]any{"jql": "type = bug", "author": "владелец"}, 200)
+	call(t, srv, "PATCH", "/api/filters/"+store.Itoa(f.ID), map[string]any{"jql": "type = bug", "author": "owner"}, 200)
 
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "search_tasks", "arguments": map[string]any{"jql": "project = infra ORDER BY key DESC"}}))
 	if isErr || !strings.Contains(txt, `"count": 2`) || strings.Index(txt, "INF-2") > strings.Index(txt, "INF-1") {
@@ -85,7 +85,7 @@ func jqlStore(t *testing.T) (*store.Store, map[string]int64) {
 		n.Type = "bug"
 		n.Priority = "P0"
 		n.Tags = []string{"ui"}
-		n.Assignee = "владелец"
+		n.Assignee = "owner"
 		n.Points = store.PtrInt(3)
 		n.Sprint = "Спринт 1"
 	})

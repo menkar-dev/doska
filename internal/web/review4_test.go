@@ -123,7 +123,7 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 	agent := mkF(`{"name":"агента","jql":"type = bug","author":"claude-a"}`, tok)
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
-	own := mkF(`{"name":"owner","jql":"type = bug","author":"владелец"}`, withCk(ck), org)
+	own := mkF(`{"name":"owner","jql":"type = bug","author":"owner"}`, withCk(ck), org)
 	path := func(f service.FilterDTO) string { return fmt.Sprintf("%s/api/filters/%d", srv.URL, f.ID) }
 	for _, c := range []struct {
 		name, method, url, body string
@@ -135,10 +135,10 @@ func TestFiltersOverHTTPByBearerAndCookie(t *testing.T) {
 		{"owner PATCH по токену", "PATCH", path(own), `{"jql":"type = story","author":"claude-a"}`, []reqOpt{tok, js}, 403},
 		{"owner DELETE по токену", "DELETE", path(own) + "?author=claude-a", "", []reqOpt{tok}, 403},
 		{"свой PATCH по токену", "PATCH", path(agent), `{"jql":"type = story","author":"claude-a"}`, []reqOpt{tok, js}, 200},
-		{"от owner по токену", "PATCH", path(agent), `{"jql":"type = story","author":"владелец"}`, []reqOpt{tok, js}, 403},
-		{"owner правит агентский", "PATCH", path(agent), `{"jql":"type = epic","author":"владелец"}`, []reqOpt{withCk(ck), org, js}, 200},
+		{"от owner по токену", "PATCH", path(agent), `{"jql":"type = story","author":"owner"}`, []reqOpt{tok, js}, 403},
+		{"owner правит агентский", "PATCH", path(agent), `{"jql":"type = epic","author":"owner"}`, []reqOpt{withCk(ck), org, js}, 200},
 		{"свой DELETE по токену", "DELETE", path(agent) + "?author=claude-a", "", []reqOpt{tok}, 200},
-		{"owner удаляет свой", "DELETE", path(own) + "?author=владелец", "", []reqOpt{withCk(ck), org}, 200},
+		{"owner удаляет свой", "DELETE", path(own) + "?author=owner", "", []reqOpt{withCk(ck), org}, 200},
 	} {
 		if resp, out := do(t, c.method, c.url, c.body, c.opts...); resp.StatusCode != c.want {
 			t.Errorf("%s: %d, ждали %d: %s", c.name, resp.StatusCode, c.want, out)
@@ -276,16 +276,16 @@ func TestBulkLimitsAndLabelRollback(t *testing.T) {
 		}
 		ids = append(ids, n)
 	}
-	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": ids, "priority": "P3", "author": "владелец"}, 200)
+	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": ids, "priority": "P3", "author": "owner"}, 200)
 	if !strings.Contains(string(out), fmt.Sprintf(`"count":%d`, store.BulkMax)) && !strings.Contains(string(out), fmt.Sprintf(`"count": %d`, store.BulkMax)) {
 		t.Fatalf("ровно %d: %.200s", store.BulkMax, out)
 	}
 	over := append(append([]any{}, toAny(ids)...), "NOPE-1")
-	out = call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": over, "priority": "P2", "author": "владелец"}, 400)
+	out = call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": over, "priority": "P2", "author": "owner"}, 400)
 	if !strings.Contains(string(out), "at most 500") {
 		t.Fatalf("501 (с несуществующим ключом — отказ по счёту, не по ключу): %s", out)
 	}
-	big := `{"ids":[` + strings.Repeat(`"TSK-1",`, 20000) + `"TSK-1"],"priority":"P1","author":"владелец"}`
+	big := `{"ids":[` + strings.Repeat(`"TSK-1",`, 20000) + `"TSK-1"],"priority":"P1","author":"owner"}`
 	if resp, body := do(t, "POST", srv.URL+"/api/tasks/bulk", big, header("Content-Type", "application/json")); resp.StatusCode != 400 || !strings.Contains(body, "KB") {
 		t.Fatalf("огромное тело: %d %.200s", resp.StatusCode, body)
 	}

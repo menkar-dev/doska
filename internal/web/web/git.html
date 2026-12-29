@@ -51,7 +51,7 @@
       <p class="git-err" role="alert" hidden></p></form></div>
     {{template "git-token-line" (dict "Server" . "Admin" $.Admin)}}
   {{end}}{{end}}
-  <div class="ps-opt ps-block"><details class="git-more"><summary>{{$name := "Git"}}{{with .Server}}{{$name = .Name}}{{end}}{{tr "git.more" $name}}</summary>
+  <div class="ps-opt ps-block"><details class="git-more"><summary>{{with .Server}}{{tr "git.more" .Name}}{{else}}{{tr "git.more_other"}}{{end}}</summary>
     <ol class="git-steps">
       <li><span>{{tr "git.step_script"}}</span><a class="yt-btn" href="/api/v1/projects/{{.Project}}/git/script" download="doska-git.sh">{{tr "git.download"}}</a></li>
       <li><span>{{tr "git.step_token"}}</span><div><button type="button" data-git-token>{{tr "git.get_token"}}</button>

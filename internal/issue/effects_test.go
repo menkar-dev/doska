@@ -178,7 +178,7 @@ func TestEntryTouchComesBeforeWrite(t *testing.T) {
 }
 
 func TestMentionsParse(t *testing.T) {
-	got := Mentions("@claude-a, глянь; и @владелец. Почта a@b.c — нет; `@code` нет;\n```\n@fenced\n```\n@claude-a снова, @owner, @x.")
+	got := Mentions("@claude-a, глянь; и @owner. Почта a@b.c — нет; `@code` нет;\n```\n@fenced\n```\n@claude-a снова, @owner, @x.")
 	want := []string{"claude-a", Owner(), "x"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("упоминания: %q, ждали %q", got, want)

@@ -70,10 +70,10 @@ func TestMoveWritesOneRow(t *testing.T) {
 	for _, x := range MustList(t, s, Filter{Backlog: true}) {
 		before[x.ID] = x.Rank
 	}
-	if _, err := s.Move(ctx, ids[4], ids[0], 0, "владелец"); err != nil {
+	if _, err := s.Move(ctx, ids[4], ids[0], 0, "owner"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Move(ctx, ids[1], 0, ids[3], "владелец"); err != nil {
+	if _, err := s.Move(ctx, ids[1], 0, ids[3], "owner"); err != nil {
 		t.Fatal(err)
 	}
 	got := backlogIDs(t, s)

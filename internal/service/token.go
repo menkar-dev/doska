@@ -60,7 +60,7 @@ func (s *TokenService) IssueFor(ctx context.Context, author, name string) (*Issu
 
 func (s *TokenService) userFor(ctx context.Context, author string) (u *issue.User, created bool, err error) {
 	author = strings.TrimSpace(author)
-	if issue.NormAssignee(author) == issue.Owner() {
+	if issue.ReservedSignature(author) {
 		u, err = issue.LoadOwner(ctx, s.users)
 		return u, false, err
 	}
