@@ -205,7 +205,7 @@ func TestLaunchNeedsOwnerPassword(t *testing.T) {
 // A board without the shared token is closed all the same, and its runners work.
 func TestLaunchWithoutSharedToken(t *testing.T) {
 	e := newRunsEnv(t, 1)
-	h, err := NewHandler(e.st, service.New(e.st), nil, Config{AllowedHosts: []string{"*"}})
+	h, err := NewHandler(e.st, service.New(e.st), Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

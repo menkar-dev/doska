@@ -30,9 +30,9 @@ func jqlChecklist(field string) jqlFieldFn {
 		if len(on) > 0 {
 			anyOn = "(" + strings.Join(on, " OR ") + ")"
 		}
-		pending := c.d.ChecklistPending(field)
+		pending := checklistPending(field)
 		if op == "empty" || op == "not empty" {
-			return emptyCond(op, "("+jqlNot(anyOn)+" OR "+jqlNot(c.d.ChecklistAny(field))+")"), onArgs, nil
+			return emptyCond(op, "("+jqlNot(anyOn)+" OR "+jqlNot(checklistAny(field))+")"), onArgs, nil
 		}
 		return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 			switch strings.ToLower(v.s) {
@@ -44,4 +44,14 @@ func jqlChecklist(field string) jqlFieldFn {
 			return "", nil, jqlErr(v.pos, "err.jql.checklist_state", name, v.s)
 		})
 	}
+}
+
+// «В списке field задачи есть неотмеченный обязательный пункт» и «в списке есть пункты». field — ключ поля из fields, его можно вставлять в текст запроса.
+func checklistPending(field string) string {
+	return `(jsonb_typeof(t.custom -> '` + field + `') = 'array' AND EXISTS (SELECT 1 FROM jsonb_array_elements(t.custom -> '` + field +
+		`') j WHERE (j ->> 'required') = 'true' AND COALESCE(j ->> 'done', 'false') <> 'true'))`
+}
+
+func checklistAny(field string) string {
+	return `(jsonb_typeof(t.custom -> '` + field + `') = 'array' AND jsonb_array_length(t.custom -> '` + field + `') > 0)`
 }

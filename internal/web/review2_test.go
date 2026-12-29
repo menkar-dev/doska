@@ -147,7 +147,7 @@ func TestLoginAndBearerRateLimit(t *testing.T) {
 	}
 	srv := httptest.NewUnstartedServer(nil)
 	lim := NewLimiter(3, time.Hour)
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}, Limiter: lim})
+	h, err := newEnrollingHandler(st, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}, Limiter: lim})
 	if err != nil {
 		t.Fatal(err)
 	}

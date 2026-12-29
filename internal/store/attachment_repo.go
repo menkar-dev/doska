@@ -128,7 +128,7 @@ func (t attachmentTx) DeleteAttachment(ctx context.Context, id int64) error {
 	return err
 }
 
-// Их ещё держат снимки базы; нечитаемая строка пропускается.
+// Их ещё держат копии базы; нечитаемая строка пропускается.
 func orphanHashes(ctx context.Context, q Querier) []string {
 	rows, err := q.QueryContext(ctx, `SELECT sha256 FROM attachment_orphans`)
 	if err != nil {
@@ -201,13 +201,4 @@ func forgetOrphan(ctx context.Context, db *sql.DB, sum string) {
 
 func contentRefs(ctx context.Context, q Querier, sum string) (n int, ok bool) {
 	return n, q.QueryRowContext(ctx, `SELECT COUNT(*) FROM attachments WHERE sha256 = ?`, sum).Scan(&n) == nil
-}
-
-func snapshotHashes(ctx context.Context, snap string) ([]string, error) {
-	db, err := sql.Open("sqlite", "file:"+snap+"?mode=ro")
-	if err != nil {
-		return nil, err
-	}
-	defer db.Close()
-	return usedHashes(ctx, db)
 }

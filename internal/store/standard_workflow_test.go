@@ -37,12 +37,7 @@ func stdDump(t testing.TB, db *sql.DB) string {
 
 func stdVerify(t testing.TB, s *Store) {
 	t.Helper()
-	tx, err := s.DB.Begin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback()
-	if err := verifyStandardWorkflow(sqlStdTx{context.Background(), tx}); err != nil {
+	if err := verifyStandardWorkflow(pgxRunner{context.Background(), pgxTx(t, s)}); err != nil {
 		t.Fatal(err)
 	}
 }

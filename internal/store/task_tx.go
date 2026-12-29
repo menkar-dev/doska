@@ -215,7 +215,7 @@ func (t taskTx) Insert(ctx context.Context, r issue.Row) (int64, error) {
 	return InsertID(ctx, t.tx, `INSERT INTO tasks
 		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, next_sprint)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		r.Title, r.Description, sid, t.d.noProject(r.Project), r.Priority, NormAssignee(r.Assignee),
+		r.Title, r.Description, sid, nullStr(r.Project), r.Priority, NormAssignee(r.Assignee),
 		r.Refs, due, r.Points, r.Hours, r.Value, r.Rank,
 		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, r.Sprint, start, flagInt(r.NextSprint))
 }
@@ -336,7 +336,7 @@ func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 	}
 	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET title=?, description=?, status_id=?, project=?, priority=?, assignee=?, refs=?,
 		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=?, next_sprint=? WHERE id=?`,
-		n.Title, n.Description, sid, t.d.noProject(n.Project), n.Priority, n.Assignee, n.Refs,
+		n.Title, n.Description, sid, nullStr(n.Project), n.Priority, n.Assignee, n.Refs,
 		due, n.Points, n.Hours, n.Value, searchText(n.Title, n.Description, n.Refs, n.Project),
 		t.stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, n.SprintID, n.ExplicitMin, start, n.Custom, flagInt(n.NextSprint), id)
 	return err

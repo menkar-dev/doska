@@ -26,7 +26,7 @@ func behindTLS(t *testing.T, cfg Config) (*httptest.Server, *store.Store) {
 		t.Fatal(err)
 	}
 	cfg.Token, cfg.AllowedHosts = testToken, []string{"*"}
-	h, err := newEnrollingHandler(st, nil, cfg)
+	h, err := newEnrollingHandler(st, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestAPIResponsesAreNotStored(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, Config{Token: testToken, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

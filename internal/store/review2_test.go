@@ -94,8 +94,6 @@ func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 	a := Mk(t, s, "a", InStrict)
 	SetStatus(t, s, a, "doing")
 	SetStatus(t, s, a, "review")
-	snaps := 0
-	s.Snapshot = func(context.Context) error { snaps++; return nil }
 	in := StrictFlow()
 	in.Statuses[2].Category = "done"
 	in.DryRun = true
@@ -104,8 +102,8 @@ func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 		t.Fatalf("предпросмотр смены категории: %v %+v", err, plan)
 	}
 	in.DryRun = false
-	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Moved != 1 || snaps != 1 {
-		t.Fatalf("применение: %v %+v, снимков %d", err, plan, snaps)
+	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Moved != 1 {
+		t.Fatalf("применение: %v %+v", err, plan)
 	}
 	tk, _ := s.Get(ctx, a)
 	if tk.DoneAt == "" || tk.Category != "done" || !LogHas(t, s, a, "category «"+workflow.CategoryLabel("waiting")+"» → «"+workflow.CategoryLabel("done")+"»") {

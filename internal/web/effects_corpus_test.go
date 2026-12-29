@@ -45,7 +45,7 @@ func TestEffectsCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

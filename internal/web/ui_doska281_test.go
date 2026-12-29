@@ -26,7 +26,7 @@ func TestBrowserGitDOSKA281(t *testing.T) {
 		if err != nil {
 			u.Fatalf("listen: %v", err)
 		}
-		h, err := newEnrollingHandlerWith(u.st, svc, nil, Config{Token: u.token, AllowedHosts: []string{ln.Addr().String()}})
+		h, err := newEnrollingHandlerWith(u.st, svc, Config{Token: u.token, AllowedHosts: []string{ln.Addr().String()}})
 		if err != nil {
 			u.Fatalf("handler: %v", err)
 		}

@@ -13,7 +13,7 @@ import (
 
 func d48Server(t *testing.T, s *store.Store) *httptest.Server {
 	t.Helper()
-	h, err := newEnrollingHandler(s, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(s, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	store.Must(t, err)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)

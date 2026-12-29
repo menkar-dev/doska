@@ -203,7 +203,7 @@ func TestAdminCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
-	h0, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h0, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,12 +493,8 @@ func TestAdminCorpus(t *testing.T) {
 	reopen := flowStatuses()
 	reopen[4]["category"] = "active"
 	h.both("wf archived reopen", "PUT", wp(flow), save(flow, "Flow", reopen, flowTransitions(), nil))
-	st.Snapshot = func(context.Context) error { return fmt.Errorf("диск полон") }
-	h.both("wf snapshot fails", "PUT", wp(flow), save(flow, "Flow", without(flowStatuses(), "review"), trWithout("review"), map[string]any{"mapping": map[string]string{"review": "done"}}))
-	st.Snapshot = func(context.Context) error { return nil }
 	h.one("wf apply recategorize", "PUT", wp(flow), save(flow, "Flow", recat, flowTransitions(), nil))
 	h.one("wf apply remove mapped", "PUT", wp(flow), save(flow, "Flow", without(recat, "review"), trWithout("review"), map[string]any{"mapping": map[string]string{"review": "done"}}))
-	st.Snapshot = nil
 	wf3 := without(recat, "review")
 	wf3[1] = map[string]any{"key": "doing", "label": "Doing", "color": "#3b5bdb", "category": "active", "wip": 3}
 	h.one("wf apply rename", "PUT", wp(flow), save(flow, "Flow v3", wf3, trWithout("review"), nil))
@@ -525,11 +521,7 @@ func TestAdminCorpus(t *testing.T) {
 	h.both("pwf unknown project", "POST", pw("ghost"), map[string]any{"workflow_id": 1, "author": "claude-dev"})
 	h.both("pwf archived", "POST", pw("old"), map[string]any{"workflow_id": 1, "author": "claude-dev"})
 	h.both("pwf apply needs mapping", "POST", pw("dev"), map[string]any{"workflow_id": 1, "author": "claude-dev"})
-	st.Snapshot = func(context.Context) error { return fmt.Errorf("диск полон") }
-	h.both("pwf snapshot fails", "POST", pw("dev"), map[string]any{"workflow_id": 1, "mapping": map[string]string{"doing": "in_progress", "blocked": "waiting_owner"}, "author": "claude-dev"})
-	st.Snapshot = func(context.Context) error { return nil }
 	h.one("pwf apply mapped", "POST", pw("dev"), map[string]any{"workflow_id": 1, "mapping": map[string]string{"doing": "in_progress", "blocked": "waiting_owner"}, "author": "claude-dev"})
-	st.Snapshot = nil
 	h.mcpBoth("mcp pwf dry", "set_project_workflow", map[string]any{"project": "mcpp", "workflow_id": flow2})
 	h.mcpOne("mcp pwf apply no moves", "set_project_workflow", map[string]any{"project": "mcpp", "workflow_id": flow2, "dry_run": false})
 	h.mcpBoth("mcp pwf apply with moves", "set_project_workflow", map[string]any{"project": "infra", "workflow_id": flow2, "dry_run": false})
@@ -551,12 +543,8 @@ func TestAdminCorpus(t *testing.T) {
 	h.both("project delete need confirm", "DELETE", "/api/projects/old?author=claude-dev", nil)
 	h.both("project delete wrong confirm", "DELETE", "/api/projects/old?delete_tasks=5&author=claude-dev", nil)
 	h.both("project delete unknown", "DELETE", "/api/projects/ghost?author=claude-dev", nil)
-	st.Snapshot = func(context.Context) error { return fmt.Errorf("диск полон") }
-	h.both("project delete snapshot fails", "DELETE", "/api/projects/old?delete_tasks=2&author=claude-dev", nil)
-	st.Snapshot = func(context.Context) error { return nil }
 	h.one("project delete confirmed", "DELETE", "/api/projects/old?delete_tasks=2&author=claude-dev", nil)
 	h.one("project delete empty", "DELETE", "/api/projects/mcpp?author=claude-dev", nil)
-	st.Snapshot = nil
 	h.one("project recreate old", "POST", "/api/projects", proj("old", nil))
 	tmp := h.id(h.one("wf create temp", "POST", "/api/workflows", wfBody("Temp", flowStatuses(), nil)))
 	h.one("workflow delete unused", "DELETE", wp(tmp)+"?author=claude-dev", nil)

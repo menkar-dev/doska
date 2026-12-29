@@ -297,14 +297,6 @@ func UnarchiveProject(ctx context.Context, r AdminRepo, key, author string) erro
 
 // confirmTasks должен совпасть с числом задач.
 func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key string, confirmTasks int, author string) error {
-	if r.HasBackup() {
-		n := repo.ProjectTaskCount(ctx, key)
-		if n > 0 && n == confirmTasks { // без подтверждения откажем ниже — снимок не нужен
-			if err := r.Backup(ctx); err != nil {
-				return i18n.NewMsg(nil, "err.backup.before_delete", []any{i18n.Nested(err)})
-			}
-		}
-	}
 	author = AuthorOr(author)
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.ProjectTx()

@@ -37,7 +37,7 @@ func newKnown(t *testing.T) *known {
 	k.lim.now = func() time.Time { return k.now }
 	// a queued attempt waits until its request is cancelled
 	k.lim.slow, k.lim.slowLogin = 0, time.Hour
-	k.h, err = newEnrollingHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{"*"}, Limiter: k.lim,
+	k.h, err = newEnrollingHandler(st, Config{Token: testToken, AllowedHosts: []string{"*"}, Limiter: k.lim,
 		SessionKey: []byte("known-test-key"), now: func() time.Time { return k.now }})
 	store.Must(t, err)
 	return k

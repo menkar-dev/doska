@@ -23,7 +23,7 @@ var _ issue.ImportTx = importTx{}
 
 func (s *Store) ImportReads() issue.ImportReads { return importReads{s, s.DB} }
 
-func (r importReads) projects() projectRepo { return projectRepo{q: r.q, d: r.s.Dialect} }
+func (r importReads) projects() projectRepo { return projectRepo{q: r.q} }
 
 func (r importReads) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
 	return workflowRepo{q: r.q}.Workflow(ctx, id)

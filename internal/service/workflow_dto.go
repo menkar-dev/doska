@@ -149,7 +149,6 @@ type WorkflowPlanDTO struct {
 	Moves   []MoveDTO `json:"moves"`
 	Moved   int       `json:"moved"`
 	Applied bool      `json:"applied"`
-	Backup  string    `json:"backup,omitempty"`
 	// карточки архивных проектов: изменение их не касается
 	Skipped int `json:"skipped_archived"`
 	// назначьте категорию backlog одному из оставшихся
@@ -174,7 +173,7 @@ func planDTO(p *issue.WorkflowPlan) *WorkflowPlanDTO {
 	if p == nil {
 		return nil
 	}
-	d := &WorkflowPlanDTO{Changes: p.Changes, Moved: p.Moved, Applied: p.Applied, Backup: p.Backup, Skipped: p.Skipped, NeedBacklog: p.NeedBacklog, moves: p.Moves}
+	d := &WorkflowPlanDTO{Changes: p.Changes, Moved: p.Moved, Applied: p.Applied, Skipped: p.Skipped, NeedBacklog: p.NeedBacklog, moves: p.Moves}
 	if p.Moves != nil {
 		d.Moves = make([]MoveDTO, len(p.Moves))
 		for i, m := range p.Moves {

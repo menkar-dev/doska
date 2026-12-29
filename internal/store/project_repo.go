@@ -12,10 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
-type projectRepo struct {
-	q Querier
-	d Dialect
-}
+type projectRepo struct{ q Querier }
 
 type projectTx struct {
 	projectRepo
@@ -28,7 +25,7 @@ var (
 	_ issue.ProjectTx   = projectTx{}
 )
 
-func (s *Store) ProjectRepo() issue.ProjectRepo { return projectRepo{q: s.DB, d: s.Dialect} }
+func (s *Store) ProjectRepo() issue.ProjectRepo { return projectRepo{q: s.DB} }
 
 const projectSelect = `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
 			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
@@ -110,7 +107,7 @@ func (r projectRepo) UsedPrefixes(ctx context.Context, key string) (others, reti
 		return nil, nil, err
 	}
 	// Свой прежний префикс проект может вернуть: номера в проекте не переиспользуются, старый ключ найдёт ту же задачу.
-	retired, err = StringList(ctx, r.q, `SELECT pfx FROM (SELECT substr(k.key, 1, `+r.d.pos("'-'", "k.key")+` - 1) AS pfx, t.project AS p
+	retired, err = StringList(ctx, r.q, `SELECT pfx FROM (SELECT substr(k.key, 1, strpos(k.key, '-') - 1) AS pfx, t.project AS p
 			FROM task_keys k JOIN tasks t ON t.id = k.task_id) x
 		GROUP BY pfx HAVING pfx IS DISTINCT FROM (SELECT prefix FROM projects WHERE key = ?1)
 			AND COUNT(CASE WHEN p IS DISTINCT FROM ?1 THEN 1 END) > 0`, key)
@@ -437,7 +434,7 @@ func onlyVisible(ctx context.Context, keys []string) []string {
 	return out
 }
 
-func ProjectKeysHint(ctx context.Context, q Querier, d Dialect) string {
-	vs, _ := StringList(ctx, q, `SELECT key FROM projects ORDER BY `+d.ByteOrder("key"))
+func ProjectKeysHint(ctx context.Context, q Querier) string {
+	vs, _ := StringList(ctx, q, `SELECT key FROM projects ORDER BY key COLLATE "C"`)
 	return OptStr(strings.Join(onlyVisible(ctx, vs), ", "))
 }

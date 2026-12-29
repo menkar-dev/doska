@@ -37,7 +37,7 @@ func (u taskUnit) Tasks() issue.TaskTx { return u.s.taskTx(u.q, u.tx) }
 func (u taskUnit) Workflows() issue.WorkflowReader { return workflowRepo{q: u.q} }
 
 func (u taskUnit) Projects() issue.ProjectNumbers {
-	return projectTx{projectRepo{q: u.q, d: u.s.Dialect}, u.tx, u.s.Stamp}
+	return projectTx{projectRepo{q: u.q}, u.tx, u.s.Stamp}
 }
 
 func (u taskUnit) Versions() issue.VersionNames { return versionRepo{q: u.q} }

@@ -15,8 +15,6 @@ import (
 type AdminRepo interface {
 	RequireAdmin(ctx context.Context) error
 	Reads() AdminReads
-	HasBackup() bool
-	Backup(ctx context.Context) error
 	Write(ctx context.Context, fn func(AdminTx) error) error
 }
 

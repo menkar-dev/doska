@@ -105,7 +105,7 @@ func TestGetTaskUnknownView(t *testing.T) {
 
 func TestRESTViewAndDefault(t *testing.T) {
 	f := newViewFixture(t)
-	h, err := newEnrollingHandler(f.m.st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(f.m.st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

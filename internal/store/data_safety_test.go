@@ -76,21 +76,3 @@ func TestSweepSparesFilesTheDatabaseCannotJudge(t *testing.T) {
 		t.Fatalf("после срока с первой встречи убрано %d", n)
 	}
 }
-
-func TestLeftoverSnapshotTempsRemoved(t *testing.T) {
-	dir := t.TempDir()
-	stale := filepath.Join(dir, "taskboard-20260101-000000.000.db.tmp")
-	live := filepath.Join(dir, "premigration-cards-20260101-000000.000.db.tmp")
-	for _, p := range []string{stale, live} {
-		Must(t, os.WriteFile(p, nil, 0o600))
-	}
-	old := time.Now().Add(-2 * time.Hour)
-	Must(t, os.Chtimes(stale, old, old))
-	NewBackups(nil, dir, 1)
-	if _, err := os.Stat(stale); !os.IsNotExist(err) {
-		t.Fatalf("остаток не убран: %v", err)
-	}
-	if _, err := os.Stat(live); err != nil {
-		t.Fatalf("идущая копия убрана: %v", err)
-	}
-}

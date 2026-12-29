@@ -241,14 +241,12 @@ func TestDeleteProject(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
 	Mk(t, s, "a", InStrict)
-	snaps := 0
-	s.Snapshot = func(context.Context) error { snaps++; return nil }
 	var ce *ConfirmError
 	if err := s.DeleteProject(ctx, "strict", 0, "test"); !errors.As(err, &ce) || ce.Count != 1 {
 		t.Fatalf("без подтверждения: %v", err)
 	}
-	if err := s.DeleteProject(ctx, "strict", 1, "test"); err != nil || snaps != 1 {
-		t.Fatalf("удаление: %v, снимков %d", err, snaps)
+	if err := s.DeleteProject(ctx, "strict", 1, "test"); err != nil {
+		t.Fatalf("удаление: %v", err)
 	}
 	if _, err := s.Project(ctx, "strict"); !errors.Is(err, i18n.ErrNotFound) {
 		t.Fatalf("проект остался: %v", err)

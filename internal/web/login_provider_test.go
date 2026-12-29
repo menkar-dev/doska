@@ -64,7 +64,7 @@ func providerServer(t *testing.T, cfg Config) (*httptest.Server, *store.Store) {
 		}
 	}
 	cfg.AllowedHosts, cfg.Token = []string{"*"}, usersToken
-	h, err := newEnrollingHandler(st, nil, cfg)
+	h, err := newEnrollingHandler(st, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,7 @@ func TestOpenModeBrowserWriteSignedByOwner(t *testing.T) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "lab", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, _ := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	srv := httptest.NewServer(h)
 	t.Cleanup(func() { srv.Close(); st.Close() })
 	for _, c := range []struct{ site, want string }{{"same-origin", store.Owner()}, {"", "api"}} {
@@ -417,7 +417,7 @@ func TestProviderNamesChecked(t *testing.T) {
 	}
 	defer st.Close()
 	for _, ps := range [][]IdentityProvider{{namedProvider("builtin")}, {namedProvider("legacy")}, {namedProvider("")}, {fakeLDAP{}, fakeLDAP{}}} {
-		if _, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Providers: ps}); err == nil {
+		if _, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: usersToken, Providers: ps}); err == nil {
 			t.Errorf("провайдеры %v приняты", ps)
 		}
 	}
@@ -437,7 +437,7 @@ func TestLoginLimitAcrossAddresses(t *testing.T) {
 	if _, err := st.CreateUser(context.Background(), store.UserInput{Username: "alice", Password: "alice-password-1"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Limiter: NewLimiter(2, time.Hour)})
+	h, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: usersToken, Limiter: NewLimiter(2, time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}

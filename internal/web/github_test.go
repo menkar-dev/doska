@@ -113,7 +113,7 @@ func TestGitHubPulls(t *testing.T) {
 	svc.Git().UseGitHub(github.New(stub.start(t)), hubKey)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	store.Must(t, err)
-	h, err := NewHandler(e.st, svc, nil, Config{AllowedHosts: []string{ln.Addr().String()}})
+	h, err := NewHandler(e.st, svc, Config{AllowedHosts: []string{ln.Addr().String()}})
 	store.Must(t, err)
 	srv := httptest.NewUnstartedServer(h)
 	srv.Listener.Close()

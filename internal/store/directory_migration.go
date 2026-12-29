@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"strings"
 	"time"
@@ -12,32 +11,6 @@ import (
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
-
-// Подпись владельца в данных — литерал только первого посева, дальше её читают из строки kind = owner.
-// directorySQL без столбцов users: повторный накат ничего не меняет.
-const directorySQL = `
-	UPDATE users SET author = username WHERE author = '';
-	UPDATE users SET kind = 'owner', author = 'владелец' WHERE username = 'owner' AND kind <> 'owner';
-	CREATE UNIQUE INDEX IF NOT EXISTS users_author ON users(author);
-	CREATE UNIQUE INDEX IF NOT EXISTS users_one_owner ON users(kind) WHERE kind = 'owner';
-	CREATE TABLE IF NOT EXISTS api_tokens (
-		id           INTEGER PRIMARY KEY AUTOINCREMENT,
-		user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-		name         TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
-		prefix       TEXT NOT NULL UNIQUE,
-		hash         TEXT NOT NULL,
-		created_at   TEXT NOT NULL,
-		last_used_at TEXT,
-		expires_at   TEXT,
-		revoked_at   TEXT
-	);
-	CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens(user_id);
-	CREATE TABLE IF NOT EXISTS legacy_token_usage (
-		author     TEXT PRIMARY KEY,
-		requests   INTEGER NOT NULL DEFAULT 0,
-		first_at TEXT NOT NULL,
-		last_at  TEXT NOT NULL
-	);`
 
 const agentNamesSQL = `SELECT n FROM (
 		SELECT assignee AS n FROM tasks UNION SELECT author FROM entries UNION SELECT author FROM worklogs
@@ -56,7 +29,7 @@ func ownerAlias(name, owner string) bool {
 	return strings.EqualFold(name, issue.OwnerUser) || strings.EqualFold(name, "me") || strings.EqualFold(name, owner)
 }
 
-func seedAgents(r migRunner, stamp string) error {
+func seedAgents(r pgxRunner, stamp string) error {
 	owner := issue.DefaultOwnerAuthor
 	rows, err := r.rows(`SELECT author FROM users WHERE kind = 'owner'`)
 	if err != nil {
@@ -80,23 +53,6 @@ func seedAgents(r migRunner, stamp string) error {
 		}
 	}
 	return nil
-}
-
-func migrateDirectorySQLite(ctx context.Context, tx *sql.Tx) error {
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = 'kind'`).Scan(&n); err != nil {
-		return err
-	}
-	if n == 0 {
-		if _, err := tx.ExecContext(ctx, `ALTER TABLE users ADD COLUMN kind TEXT NOT NULL DEFAULT 'human' CHECK (kind IN ('owner', 'human', 'agent'));
-			ALTER TABLE users ADD COLUMN author TEXT NOT NULL DEFAULT ''`); err != nil {
-			return err
-		}
-	}
-	if _, err := tx.ExecContext(ctx, directorySQL); err != nil {
-		return err
-	}
-	return seedAgents(sqlRunner{ctx, tx}, time.Now().UTC().Format(TimeLayout))
 }
 
 func seedAgentsPG(ctx context.Context, tx pgx.Tx) error {

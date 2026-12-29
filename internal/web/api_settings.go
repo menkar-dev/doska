@@ -108,7 +108,7 @@ func (a *app) apiDemoRemove(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, service.DemoDTO{}, err)
 }
 
-// с задачами только при delete_tasks, равном их числу (иначе 409); перед удалением — снимок базы
+// с задачами только при delete_tasks, равном их числу (иначе 409)
 func (a *app) apiProjectDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("delete_tasks"))

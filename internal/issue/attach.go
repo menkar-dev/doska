@@ -97,7 +97,7 @@ func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name,
 		if err := tx.ProjectWritable(ctx, project); err != nil {
 			return err
 		}
-		// Новизна — по строкам, а не по файлу на диске: файл без строк (его держат старые снимки) квоту не обходит.
+		// Новизна — по строкам, а не по файлу на диске: файл без строк (его держат копии базы) квоту не обходит.
 		if lim.Total > 0 {
 			known, err := tx.HasContent(ctx, up.Sum)
 			if err != nil {

@@ -46,11 +46,11 @@ var exceptions = map[string]exception{
 	"internal/store/blocker_repo.go:oldKeys":                      {"89fe5b03", "плейсхолдеры marks и условие VisSQL, ключи — параметрами"},
 	"internal/store/blocker_repo.go:tasks":                        {"81bf24b7", "плейсхолдеры marks и условие VisSQL, номера и префиксы — параметрами"},
 	"internal/store/attachment_repo.go:scanAttachments":           {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/backend_pg_kit.go:PgTemplate":                 {"d54bfb2b", "[pg] тестовый набор: имя базы генерируется PgRandName"},
-	"internal/store/backend_pg_kit.go:openMemSeeded":              {"eaefd22d", "[pg] тестовый набор: имя базы генерируется PgRandName"},
-	"internal/store/backup.go:vacuumSnapshot":                     {"6338a84b", "VACUUM INTO не принимает параметр; путь из конфигурации и констант, sqlQuote удваивает кавычки"},
+	"internal/store/pg_kit.go:PgTemplate":                         {"d54bfb2b", "тестовый набор: имя базы генерируется PgRandName"},
+	"internal/store/pg_kit.go:PgTestMain":                         {"b41e4bc3", "тестовый набор: имя базы генерируется PgRandName"},
+	"internal/store/pg_kit.go:openMemSeeded":                      {"eaefd22d", "тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/entry_repo.go:Feed":                           {"245be625", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
-	"internal/store/dialect.go:InsertID":                          {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},
+	"internal/store/write.go:InsertID":                            {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},
 	"internal/store/filter_repo.go:scanFilters":                   {"ad3a1a32", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/notifications_repo.go:MarkRead":               {"cb9efaa8", "обёртка: запрос собирает markReadQuery и VisSQL, значения клиента — плейсхолдеры"},
 	"internal/store/notifications_repo.go:markReadQuery":          {"d978b581", "число плейсхолдеров `?` по длине списка"},
@@ -66,32 +66,22 @@ var exceptions = map[string]exception{
 	"internal/store/review2_kit.go:MustExec":                      {"0ddddfd9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (тестовый набор)"},
 	"internal/store/member_refs_migration.go:migrateMemberRefsPG": {"5807aed2", "текст миграции из embed-файла"},
 	"internal/store/assignee_migration.go:migrateAssigneeLinkPG":  {"5807aed2", "migration text from an embed file"},
-	"internal/store/schema.go:addEventColumns":                    {"bc597d6a", "table/col — литералы из двух списков в этой же функции"},
-	"internal/store/schema.go:applyMigration":                     {"d2060e05", "текст миграции из кода; user_version — int"},
-	"internal/store/schema.go:dropBlockedStatus":                  {"2602a238", "order — один из двух литералов"},
-	"internal/store/schema.go:mergeSprints":                       {"b40b79cc", "миграция: операторы — литералы цикла"},
-	"internal/store/schema.go:preflight":                          {"eee3d9a6", "миграция: операторы — литералы"},
 	"internal/store/sprint_repo.go:ClosedMembers":                 {"931e7c33", "where — литерал с `?`, AndTaskVis — слаги VisLit"},
 	"internal/store/run_repo.go:runMoved":                         {"55b9962d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/run_repo.go:runRow":                           {"8b5af35e", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/run_repo.go:runRows":                          {"cc12dbb6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/run_repo.go:runnerRow":                        {"379b229a", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/run_repo.go:runnerRows":                       {"71937cfe", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/sprint_tails_migration.go:exec":               {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/sprint_tails_migration.go:rows":               {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
+	"internal/store/sprint_tails_migration.go:exec":               {"13a35902", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
+	"internal/store/sprint_tails_migration.go:rows":               {"a0928d00", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/project_repo.go:PrefixKnown":                  {"e53a64b4", "AndVis — ключи проектов проверенного вида; префикс — плейсхолдером"},
 	"internal/store/sprint_repo.go:BurndownTasks":                 {"8432e68c", "литералы с `?` и VisSQL"},
 	"internal/store/sprint_repo.go:SprintLoads":                   {"eaeae29d", "литералы с `?` и VisSQL"},
 	"internal/store/sprint_repo.go:scanSprints":                   {"b6040b37", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintCols/sprintOrder — литералы"},
-	"internal/store/standard_workflow.go:applyStandardWorkflow":   {"48e12369", "d.nowExpr — литерал диалекта"},
-	"internal/store/standard_workflow.go:column":                  {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/standard_workflow.go:exec":                    {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
-	"internal/store/task_repo.go:Assignees":                       {"1f256829", "AndVis — слаги VisLit, ByteOrder — литерал диалекта"},
+	"internal/store/standard_workflow.go:column":                  {"da906461", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
+	"internal/store/task_repo.go:Assignees":                       {"030b8930", "AndVis — слаги VisLit, COLLATE — литерал"},
 	"internal/store/task_repo.go:List":                            {"2bba11ad", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), MineSQL — literals with `?`, ORDER BY из словаря, LIMIT — int"},
-	"internal/store/schema.go:intList":                            {"03b4233f", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/dialect.go:StringList":                        {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/project_repo.go:ProjectKeysHint":              {"7bd7ec18", "обёртка: запрос — литерал плюс ByteOrder диалекта (подсказка для сообщения об ошибке)"},
-	"internal/store/project_repo.go:UsedPrefixes":                 {"b5f56599", "запросы — литералы, позиция разделителя — выражение диалекта"},
+	"internal/store/write.go:StringList":                          {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/report_repo.go:OpenCounts":                    {"700f1bbb", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
 	"internal/store/report_repo.go:FlowSums":                      {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
 	"internal/store/report_repo.go:EpicTotals":                    {"8c379191", "число плейсхолдеров `?` по длине списка, AndVis — слаги"},
@@ -103,14 +93,6 @@ var exceptions = map[string]exception{
 	"internal/store/demo_repo.go:demoRemoveUser":                  {"a3b63bcf", "литералы из таблицы в самой функции"},
 	"internal/store/demo_repo.go:exists":                          {"e4db10a7", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/demo_repo.go:freeName":                        {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/demo_repo.go:tasks":                           {"a136377f", "ByteOrder — литерал диалекта"},
-	"internal/store/transfer.go:changedRoleSeed":                  {"d4d215e0", "сверка посева прав: три литерала из таблицы в самой функции, значений клиента нет"},
-	"internal/store/transfer.go:compare":                          {"d0db9eab", "перенос: имена таблиц, колонок и последовательностей из каталога Postgres (quoteIdent), запросы сверки — литералы xferChecks"},
-	"internal/store/transfer.go:liteLines":                        {"f92f6b54", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/transfer.go:pgLines":                          {"18228c08", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
-	"internal/store/transfer.go:readSource":                       {"45645724", "перенос: имена таблиц и колонок из каталога Postgres, в кавычках quoteIdent"},
-	"internal/store/transfer.go:setSequence":                      {"93439c61", "перенос: имена таблицы и колонки из каталога Postgres, в кавычках quoteIdent"},
-	"internal/store/transfer.go:writeTarget":                      {"12e6f938", "перенос: имена таблиц из каталога Postgres, в кавычках quoteIdent"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}
@@ -373,37 +355,31 @@ func isHelper(name string) bool {
 }
 
 func TestSQLArgumentsAreConstant(t *testing.T) {
-	for _, tags := range [][]string{nil, {"pg"}} {
-		t.Run(strings.Join(append([]string{"tags"}, tags...), "-"), func(t *testing.T) {
-			got := findings(t, tags)
-			var keys []string
-			for k := range got {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			for _, k := range keys {
-				fn := got[k]
-				fp := fingerprint(fn.exprs)
-				ex, ok := exceptions[k]
-				switch {
-				case !ok:
-					t.Errorf("%q: {%q, \"\"}, // %s", k, fp, strings.Join(fn.lines, ", "))
-				case ex.fp != fp:
-					t.Errorf("%s: динамический SQL изменился (отпечаток %s, в реестре %s; места: %s). Убедитесь, что значение клиента идёт плейсхолдером, "+
-						"пересмотрите причину и обновите отпечаток в exceptions", k, fp, ex.fp, strings.Join(fn.lines, ", "))
-				}
-				if ok && fn.takesSQL && !isHelper(k[strings.LastIndex(k, ":")+1:]) {
-					t.Errorf("%s: функция принимает запрос или его кусок параметром, но её нет в sqlHelpers — вызывающие не проверяются", k)
-				}
-			}
-			if len(tags) == 0 {
-				for k, ex := range exceptions {
-					if got[k] == nil && !strings.Contains(ex.why, "[pg]") {
-						t.Errorf("%s: в реестре, но запросов нет — уберите запись", k)
-					}
-				}
-			}
-		})
+	got := findings(t, nil)
+	var keys []string
+	for k := range got {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		fn := got[k]
+		fp := fingerprint(fn.exprs)
+		ex, ok := exceptions[k]
+		switch {
+		case !ok:
+			t.Errorf("%q: {%q, \"\"}, // %s", k, fp, strings.Join(fn.lines, ", "))
+		case ex.fp != fp:
+			t.Errorf("%s: динамический SQL изменился (отпечаток %s, в реестре %s; места: %s). Убедитесь, что значение клиента идёт плейсхолдером, "+
+				"пересмотрите причину и обновите отпечаток в exceptions", k, fp, ex.fp, strings.Join(fn.lines, ", "))
+		}
+		if ok && fn.takesSQL && !isHelper(k[strings.LastIndex(k, ":")+1:]) {
+			t.Errorf("%s: функция принимает запрос или его кусок параметром, но её нет в sqlHelpers — вызывающие не проверяются", k)
+		}
+	}
+	for k := range exceptions {
+		if got[k] == nil {
+			t.Errorf("%s: в реестре, но запросов нет — уберите запись", k)
+		}
 	}
 }
 
@@ -500,9 +476,7 @@ func TestSqlqPinned(t *testing.T) {
 }
 
 func TestFragCannotBeForged(t *testing.T) {
-	for _, tags := range [][]string{nil, {"pg"}} {
-		fragCannotBeForged(t, tags)
-	}
+	fragCannotBeForged(t, nil)
 }
 
 func fragCannotBeForged(t *testing.T, tags []string) {

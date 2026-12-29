@@ -122,16 +122,10 @@ func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 			t.Fatalf("%s удалён: %v", keep, err)
 		}
 	}
-	// не меньше возраста самого старого снимка
 	write(hexName("c"), time.Now().Add(-5*24*time.Hour))
 	orphan(hexName("c"), time.Now().Add(-5*24*time.Hour))
-	s.Files.Oldest = func() time.Time { return time.Now().Add(-10 * 24 * time.Hour) }
-	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 0 {
-		t.Fatal("файл моложе самого старого снимка убран")
-	}
-	s.Files.Oldest = nil
 	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 1 {
-		t.Fatal("без снимков файл старше Keep не убран")
+		t.Fatal("файл старше Keep не убран")
 	}
 }
 

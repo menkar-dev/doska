@@ -91,7 +91,7 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 	}
 	it := issueToken(t, admin, zeta.ID)
 
-	if code, out := withToken(t, srv, it.Token, "GET", "/api/v1/summary", nil); code != 200 || strings.Contains(string(out), `"backup"`) {
+	if code, out := withToken(t, srv, it.Token, "GET", "/api/v1/summary", nil); code != 200 {
 		t.Errorf("сводка агенту: %d %s", code, out)
 	}
 	var task service.TaskDTO

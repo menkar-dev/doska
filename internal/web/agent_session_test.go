@@ -173,7 +173,7 @@ func TestAgentTokenDoesNotAdminister(t *testing.T) {
 		{"GET", "/api/v1/users/1/tokens", ""}, {"POST", "/api/v1/users/1/tokens", `{"name":"x"}`},
 		{"POST", "/api/v1/users/1/password", `{"password":"invented-password-1"}`},
 		{"POST", "/api/v1/account/password", `{"password":"invented-password-1"}`},
-		{"GET", "/api/v1/agents", ""}, {"GET", "/api/v1/admin/legacy-usage", ""}, {"POST", "/api/v1/admin/backup", `{}`},
+		{"GET", "/api/v1/agents", ""}, {"GET", "/api/v1/admin/legacy-usage", ""},
 		{"GET", "/api/v1/audit", ""}, {"POST", "/api/v1/projects", `{"key":"zz","name":"z"}`},
 		{"POST", "/api/v1/roles", `{"key":"x","name":"x"}`}, {"PUT", "/api/v1/agents/settings", `{"lease_minutes":5}`},
 	} {
@@ -234,7 +234,7 @@ func TestAgentTokenSecretRotation(t *testing.T) {
 	tok := e.token(t, "dev").Token
 	const other = "another-invented-issuing-secret-9876543210"
 	restart := func(secret string) *agentsEnv {
-		h, err := NewHandler(e.st, e.svc, nil, Config{AllowedHosts: []string{"*"}, IssueSecret: secret})
+		h, err := NewHandler(e.st, e.svc, Config{AllowedHosts: []string{"*"}, IssueSecret: secret})
 		if err != nil {
 			t.Fatal(err)
 		}
