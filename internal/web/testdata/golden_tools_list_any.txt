@@ -1815,7 +1815,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "List issues. Start your work here: without filters — everything open (not done/cancelled) by priority; backlog=true — the planned queue (category backlog, not in an open sprint) in rank order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task; fields=[…] narrows it further.",
+   "description": "List issues. Start your work here: without filters — everything open (not done/cancelled) by priority; backlog=true — the backlog (category backlog, not in an open sprint) in rank order. Filters: status, category, type, project, tag, q, assignee, priority, blocked, has_open_blockers, parent, due_before, unestimated. Returns a short form; details — get_task; fields=[…] narrows it further.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -1824,7 +1824,7 @@
       "type": "string"
      },
      "backlog": {
-      "description": "the planned backlog: category backlog, not in an open (active or planned) sprint, in rank order",
+      "description": "issues of category backlog that are not in an open (active or planned) sprint, in rank order",
       "type": "boolean"
      },
      "blocked": {

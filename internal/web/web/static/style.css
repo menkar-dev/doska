@@ -1253,7 +1253,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-ctl); }
 @media (hover: none) {
   /* нет наведения: на телефоне иначе не достать */
-  .card .move { position: static; opacity: 1; pointer-events: auto; max-width: none; }
+  .card .move { position: static; opacity: 1; pointer-events: auto; max-width: 100%; }
   .card .csel { opacity: 1; }
 }
 @media (pointer: coarse) {

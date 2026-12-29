@@ -15,8 +15,8 @@ func TestLegacyBlockedKeyDefinedOnce(t *testing.T) {
 	files := goSources()
 	re := regexp.MustCompile(`EqualFold\([^)]*"blocked"\)|status\s*=\s*'blocked'`)
 	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") || filepath.Base(f) == "schema.go" || filepath.Base(f) == "seed.go" {
-			continue // миграция №25 и сид — историческая запись
+		if strings.HasSuffix(f, "_test.go") || filepath.Base(f) == "schema.go" {
+			continue // миграция №25 — историческая запись
 		}
 		b, err := os.ReadFile(f)
 		if err != nil {

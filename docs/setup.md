@@ -480,7 +480,8 @@ version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` a
 ### The default time zone is UTC
 
 The image and both compose files used to set another zone. A board that ran with that default shows times and counts
-days in UTC after the upgrade. To keep the former zone, set `TZ` in `.env` to its IANA name before `docker compose up`.
+days in UTC after the upgrade. To keep the former zone, set `TZ` in `.env` to its IANA name before `docker compose up`;
+`docker compose exec postgres printenv TZ` on the running board prints it.
 
 ### Upgrading to the Git settings without scripts
 

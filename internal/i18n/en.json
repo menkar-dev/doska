@@ -2802,7 +2802,7 @@
   "au.runner_revoked": "Runner token revoked: %s",
   "au.runner_added": "Runner %s added to project %s",
   "au.runner_removed": "Runner %s removed from project %s",
-  "run.need_allow": "You are not allowed to launch agents. It is allowed from the owner account, in the project settings, Agent launch.",
+  "run.need_allow": "You are not allowed to launch agents. The owner account can allow it in the project settings, Agent launch.",
   "run.lost": "The runner has stopped answering. The agent may still be working on that computer.",
   "run.note.late": "The runner came back too late: another launch had taken its place. It was told to stop the agent.",
   "run.note.restored": "The board was restored from a backup. Launch it again if it is still needed.",
