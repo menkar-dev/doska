@@ -32,9 +32,8 @@ for all projects. It is dropped when somebody other than that administrator or `
 sign-in of the account, and when the account is disabled or stops being an administrator: enabling it again does not
 bring the permission back.
 
-Until the owner account has a password, nobody launches: the shared token opens the session of `owner` then. The first
-password is set only on the computer where the board runs ([setup.md](setup.md)), never through such a session. A board
-without `TASKBOARD_TOKEN` has no sessions, so launching is not available there.
+Until the `owner` account has a password, nobody launches. The first password is set only on the computer where the
+board runs ([setup.md](setup.md)).
 
 A launch also assigns the issue to the agent, in the same transaction; the previous assignee stays in the history. A
 launch by role assigns the issue when a runner takes it, because the name is known only then.

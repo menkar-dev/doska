@@ -48,7 +48,7 @@
   "login.note": "The browser remembers the login for 30 days; \"Log out\" revokes it. No password yet: set one on the server, doska -set-password owner.",
   "login.too_many": "Too many failed attempts: wait and try again.",
   "login.bad": "Wrong username or password.",
-  "banner.owner_pw": "The owner account has no password: the service token still signs in to the browser with an empty username. Set one on the computer where the board runs.",
+  "banner.owner_pw": "The owner account has no password: set one on the computer where the board runs.",
   "banner.owner_pw_how": "How to set it",
   "banner.backup_late": "Backups are late: the last one was made %s.",
   "banner.backup_none": "No backup of the board yet.",

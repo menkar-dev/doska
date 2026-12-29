@@ -126,6 +126,10 @@ func applyStandardWorkflow(tx pgxRunner) error {
 			}
 		}
 	}
+	// a board that starts has no history to keep
+	if n, err := tx.column(`SELECT CAST(count(*) AS TEXT) FROM tasks`); err != nil || len(n) != 1 || n[0] == "0" {
+		return err
+	}
 	return tx.exec(`INSERT INTO audit (at, author, subject, text) VALUES (now(), 'миграция', 'workflow:1', ?)`,
 		fmt.Sprintf("Процесс «Standard» доведён до формы живой доски: %d статусов с флагами и WIP, %d переходов", len(w.Statuses), moves))
 }

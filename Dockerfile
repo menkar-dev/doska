@@ -1,13 +1,14 @@
 # Статический бинарь в distroless: в рантайме ни libc, ни shell.
 # Версия Go — здесь и в go.mod (toolchain); как обновлять — docs/setup.ru.md, «Обновление Go и образов».
-FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 # Зависимости отдельным слоем: go.mod/go.sum меняются редко, исходники — часто.
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
-RUN CGO_ENABLED=0 go build -tags prod -trimpath -ldflags="-s -w" -o /doska ./cmd/doska \
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags prod -trimpath -ldflags="-s -w" -o /doska ./cmd/doska \
  && mkdir -p /data /volumes/secrets/owner /volumes/secrets/app /volumes/tools \
  && chmod 750 /volumes/secrets/owner /volumes/secrets/app
 

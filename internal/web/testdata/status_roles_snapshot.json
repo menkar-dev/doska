@@ -472,13 +472,6 @@
     "Rows": null
    },
    {
-    "Key": "device",
-    "Title": "Waiting for device",
-    "Href": "/search?jql=category+%3D+waiting+AND+status+NOT+IN+%28waiting_owner%29+AND+project+%3D+infra",
-    "Total": 0,
-    "Rows": null
-   },
-   {
     "Key": "review",
     "Title": "In review",
     "Href": "/search?jql=category+%3D+active+AND+status+%3D+review+AND+project+%3D+infra",

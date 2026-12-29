@@ -33,7 +33,6 @@ the `environment` of the `doska` service.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DOSKA_ADMIN_PASSWORD` | empty | sets the password of the `owner` account at start, if it has none |
 | `DOSKA_DEMO` | `on` | `off`: a new board gets no demo project |
 | `BACKUP_KEEP` | `14` | files of deleted attachments are removed after this many days plus one; keep it no smaller than `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB` | `10` | size limit of one attachment, 1–1024 |
@@ -248,7 +247,7 @@ First time:
 
 1. Set `TASKBOARD_SECRET_KEY` and restart. It must be random (`openssl rand -hex 32`), not a phrase. Changing it means
    entering the tokens again.
-2. A global administrator, signed in with a personal account (not with `TASKBOARD_TOKEN`, in open mode or as an agent),
+2. A global administrator, signed in with a personal account (not with `TASKBOARD_TOKEN` or as an agent),
    sets one token for the whole board: on the first visit of the Git settings, or under Settings →
    Workspace → **Git servers**. Make a [fine-grained personal access token](https://github.com/settings/personal-access-tokens)
    for the needed repositories only, with read access to **Contents**, **Pull requests**, **Actions** and **Commit
@@ -423,6 +422,14 @@ worked on.
    board is all there.
 3. `git checkout master && docker compose up -d --build`. `taskboard.db` stays in the `taskboard-data` volume; keep it
    until you are sure.
+
+The image published before 0.9.0 kept its file in the volume `doska-data`. The transfer works from the sources, on the
+volume `taskboard-data`: stop the old board, clone the repository, copy the volume, then follow the steps above and stay
+with the `compose.yaml` of the clone. The old volume is left as it was.
+
+```bash
+docker run --rm -v doska-data:/from:ro -v taskboard-data:/to alpine cp -a /from/. /to/
+```
 
 ## Import from CSV
 

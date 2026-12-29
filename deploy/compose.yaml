@@ -3,7 +3,8 @@
 #   echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
 # with your own password for PASSWORD, 12 characters or more.
 # Settings are optional, in .env next to it (docs/setup.md).
-# Слушает 127.0.0.1:8096 — рядом с доской из исходников (8095) не конфликтует.
+# It answers on 127.0.0.1:8096. It takes the place of a board from the sources (8095) on the same computer: project,
+# container and database volume have the same names. Never start both.
 # Обновление: docker compose pull && docker compose up -d (миграции накатывает сервис migrate).
 # Данные — в томах doska-data (вложения) и doska_pgdata (база), копии — в doska_pgbackups.
 name: doska

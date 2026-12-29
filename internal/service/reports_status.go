@@ -340,6 +340,10 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		return nil, err
 	}
 	for i, sp := range specs {
+		// not every workflow has a status of this kind; the other lists are always there
+		if sp.role == workflow.RoleWaitsDevice && len(roleKeys[sp.role]) == 0 && len(picked[i]) == 0 {
+			continue
+		}
 		l := StatusListDTO{Key: sp.key, Title: i18n.Tr(i18n.DefaultLng, "api."+sp.TitleKey), Total: len(picked[i]), Rows: []StatusRowDTO{}}
 		for _, t := range picked[i] {
 			st := at[t.ID]

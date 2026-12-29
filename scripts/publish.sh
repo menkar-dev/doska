@@ -1,25 +1,44 @@
 #!/usr/bin/env bash
-# Собирает образ из чистого HEAD с тегом git v<версия> в grinevr/doska:<версия> и :latest (образ публичный).
-#   PUBLISH_LATEST=0 scripts/publish.sh — без latest
-# Нужен docker login под grinevr.
+# Публикует образ версии из internal/view/meta.go: <REPO>:<версия> и :latest, для amd64 и arm64 (образ публичный).
+# Собирает из свежего клона тега v<версия>, взятого с origin: файлы рабочей копии в образ не попадают.
+#   PUBLISH_LATEST=0    — без latest
+#   CHECKED=<полный sha> — тесты и govulncheck на этом коммите уже прошли в другом месте; иначе они идут здесь
+# Нужны docker login и buildx.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 REPO="${DOSKA_REPO:-grinevr/doska}"
-[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "рабочая копия грязная — сначала коммит" >&2; exit 1; }
-ver=$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/view/meta.go)
+ver=$(sed -n 's/^const Version = "\([^"]*\)".*/\1/p' internal/view/meta.go)
 [ -n "$ver" ] || { echo "нет const Version в internal/view/meta.go" >&2; exit 1; }
-tag="$ver"
-[ "$(git rev-parse -q --verify "refs/tags/v$ver^{commit}")" = "$(git rev-parse HEAD)" ] || { echo "HEAD не помечен тегом v$ver" >&2; exit 1; }
-! docker manifest inspect "$REPO:$tag" >/dev/null 2>&1 || { echo "$REPO:$tag уже опубликован" >&2; exit 1; }
+origin=$(git remote get-url origin)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# autocrlf на Windows испортил бы скрипт копий внутри образа
+git -c core.autocrlf=false -c advice.detachedHead=false clone -q --depth 1 --branch "v$ver" "$origin" "$work/src" ||
+	{ echo "на origin нет тега v$ver" >&2; exit 1; }
+cd "$work/src"
+sha=$(git rev-parse HEAD)
+grep -q "^const Version = \"$ver\"" internal/view/meta.go || { echo "в теге v$ver другая версия" >&2; exit 1; }
 
-scripts/vulncheck.sh
-scripts/pg-test.sh >/dev/null
-docker build -t "$REPO:$tag" .
-docker run --rm "$REPO:$tag" -version | grep -F "doska $ver "
-docker push "$REPO:$tag"
-if [ "${PUBLISH_LATEST:-1}" = "1" ]; then
-  docker tag "$REPO:$tag" "$REPO:latest"
-  docker push "$REPO:latest"
+# «нет такого тега» и «реестр не ответил» — разное: иначе сбой сети дал бы переписать выпущенное
+if out=$(docker buildx imagetools inspect "$REPO:$ver" 2>&1); then
+	echo "$REPO:$ver уже опубликован" >&2
+	exit 1
+elif ! grep -qi "not found" <<<"$out"; then
+	echo "реестр не ответил: $out" >&2
+	exit 1
 fi
-echo "опубликовано: $REPO:$tag"
+
+if [ "${CHECKED:-}" != "$sha" ]; then
+	scripts/vulncheck.sh
+	scripts/pg-test.sh
+fi
+docker build -q -t "doska:publish-$ver" . >/dev/null
+docker run --rm "doska:publish-$ver" -version | grep -F "doska $ver "
+docker image rm "doska:publish-$ver" >/dev/null
+
+tags=(-t "$REPO:$ver")
+[ "${PUBLISH_LATEST:-1}" != "1" ] || tags+=(-t "$REPO:latest")
+docker buildx build --platform linux/amd64,linux/arm64 "${tags[@]}" --push .
+docker buildx imagetools inspect "$REPO:$ver"
+echo "опубликовано: $REPO:$ver из $sha"
