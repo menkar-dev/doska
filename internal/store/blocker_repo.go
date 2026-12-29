@@ -135,7 +135,7 @@ func (r blockerRepo) tasks(ctx context.Context, ids []int64, prefixes []string, 
 		for _, p := range prefixes[i:end] {
 			args = append(args, p)
 		}
-		args = append(int64ArgsAfter(args, seqs[i:end]), va...)
+		args = append(append(args, int64Args(nil, seqs[i:end])...), va...)
 		rows, err := r.q.QueryContext(ctx, sel+`p.prefix IN (`+marks(end-i)+`) AND t.seq IN (`+marks(end-i)+`)`+vis, args...)
 		if err != nil {
 			return out, err
@@ -145,11 +145,4 @@ func (r blockerRepo) tasks(ctx context.Context, ids []int64, prefixes []string, 
 		}
 	}
 	return out, nil
-}
-
-func int64ArgsAfter(args []any, ids []int64) []any {
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	return args
 }

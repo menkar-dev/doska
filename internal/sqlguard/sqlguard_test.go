@@ -44,7 +44,7 @@ var exceptions = map[string]exception{
 	"internal/store/access_kit.go:taskVia":                        {"45713800", "table — литерал из этого файла"},
 	"internal/store/blocker_repo.go:events":                       {"91ee09f3", "плейсхолдеры marks и условие VisSQL, номера записей — параметрами"},
 	"internal/store/blocker_repo.go:oldKeys":                      {"89fe5b03", "плейсхолдеры marks и условие VisSQL, ключи — параметрами"},
-	"internal/store/blocker_repo.go:tasks":                        {"1cdfdf73", "плейсхолдеры marks и условие VisSQL, номера и префиксы — параметрами"},
+	"internal/store/blocker_repo.go:tasks":                        {"81bf24b7", "плейсхолдеры marks и условие VisSQL, номера и префиксы — параметрами"},
 	"internal/store/attachment_repo.go:scanAttachments":           {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/backend_pg_kit.go:PgTemplate":                 {"d54bfb2b", "[pg] тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/backend_pg_kit.go:openMemSeeded":              {"eaefd22d", "[pg] тестовый набор: имя базы генерируется PgRandName"},

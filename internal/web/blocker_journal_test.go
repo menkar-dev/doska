@@ -187,3 +187,94 @@ func TestBlockerEntriesWrittenAsTextFollowTheReader(t *testing.T) {
 	}
 	b.check(t)
 }
+
+// the journal lines about blockers, as the reader gets them
+func (b blockerReader) blockerLines(t *testing.T) string {
+	t.Helper()
+	var card struct {
+		Log []struct{ Text string }
+	}
+	store.Must(t, json.Unmarshal(b.session.want(t, "GET", fmt.Sprintf("/api/v1/issues/%d", b.mine), nil, 200), &card))
+	var out []string
+	for _, e := range card.Log {
+		if strings.HasPrefix(e.Text, "Unblocked") || strings.HasPrefix(e.Text, "Blocker ") || strings.HasPrefix(e.Text, "A blocking") {
+			out = append(out, e.Text)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func TestBlockerEntriesFollowTheBlocker(t *testing.T) {
+	move := func(t *testing.T, b blockerReader, id int64, project string) {
+		t.Helper()
+		b.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"project": project}, 200)
+	}
+	written := func(t *testing.T, b blockerReader, closed int64) {
+		t.Helper()
+		for _, id := range []int64{b.theirs, b.theirs2, b.visible} {
+			if id != closed {
+				b.status(t, id, "done")
+			}
+		}
+		b.status(t, closed, "done")
+		b.status(t, closed, "todo")
+		b.status(t, closed, "done")
+	}
+	same := func(t *testing.T, got string, want ...string) {
+		t.Helper()
+		lines := strings.Split(got, "\n")
+		if len(lines) < len(want) {
+			t.Fatalf("got:\n%s", got)
+		}
+		tail := lines[len(lines)-len(want):]
+		if strings.Join(tail, "\n") != strings.Join(want, "\n") {
+			t.Errorf("got:\n%s\nwant:\n%s", strings.Join(tail, "\n"), strings.Join(want, "\n"))
+		}
+	}
+	named := func(key, title string) []string {
+		return []string{"Unblocked: " + key + " " + title + " is Done",
+			"Blocker " + key + " «" + title + "» reopened", "Unblocked: " + key + " " + title + " is Done"}
+	}
+	neutral := []string{"Unblocked: the last blocking task is closed", "A blocking task is open again", "Unblocked: the last blocking task is closed"}
+
+	t.Run("the prefix changes", func(t *testing.T) {
+		b := newBlockerReader(t)
+		written(t, b, b.visible)
+		was := b.key(t, b.visible)
+		same(t, b.blockerLines(t), named(was, "plain blocker")...)
+		prefix := "NEW"
+		_, err := b.st.UpdateProject(context.Background(), "infra", store.ProjectInput{Prefix: &prefix, Author: "test"})
+		store.Must(t, err)
+		same(t, b.blockerLines(t), named(b.key(t, b.visible), "plain blocker")...)
+		if got := b.blockerLines(t); strings.Contains(got, was) {
+			t.Errorf("the old key stays:\n%s", got)
+		}
+	})
+	t.Run("moved out of sight and back", func(t *testing.T) {
+		b := newBlockerReader(t)
+		written(t, b, b.visible)
+		move(t, b, b.visible, "zebra")
+		same(t, b.blockerLines(t), neutral...)
+		move(t, b, b.visible, "infra")
+		same(t, b.blockerLines(t), named(b.key(t, b.visible), "plain blocker")...)
+	})
+	t.Run("moved into sight", func(t *testing.T) {
+		b := newBlockerReader(t)
+		written(t, b, b.theirs)
+		was := b.key(t, b.theirs)
+		same(t, b.blockerLines(t), neutral...)
+		move(t, b, b.theirs, "infra")
+		got := b.blockerLines(t)
+		same(t, got, named(b.key(t, b.theirs), "walrus first")...)
+		if strings.Contains(got, was) {
+			t.Errorf("the old key stays:\n%s", got)
+		}
+	})
+	t.Run("deleted", func(t *testing.T) {
+		b := newBlockerReader(t)
+		written(t, b, b.visible)
+		_, err := b.st.DB.Exec(fmt.Sprintf(`DELETE FROM tasks WHERE id = %d`, b.visible))
+		store.Must(t, err)
+		same(t, b.blockerLines(t), neutral...)
+	})
+}
