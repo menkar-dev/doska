@@ -79,7 +79,7 @@ var exceptions = map[string]exception{
 	"internal/store/project_repo.go:PrefixKnown":                  {"e53a64b4", "AndVis — ключи проектов проверенного вида; префикс — плейсхолдером"},
 	"internal/store/sprint_repo.go:BurndownTasks":                 {"8432e68c", "литералы с `?` и VisSQL"},
 	"internal/store/sprint_repo.go:SprintLoads":                   {"eaeae29d", "литералы с `?` и VisSQL"},
-	"internal/store/sprint_repo.go:scanSprints":                   {"39f701a4", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintColsFor/sprintOrder — литералы"},
+	"internal/store/sprint_repo.go:scanSprints":                   {"b6040b37", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintCols/sprintOrder — литералы"},
 	"internal/store/standard_workflow.go:applyStandardWorkflow":   {"48e12369", "d.nowExpr — литерал диалекта"},
 	"internal/store/standard_workflow.go:column":                  {"349e37e6", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/standard_workflow.go:exec":                    {"428293d1", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
