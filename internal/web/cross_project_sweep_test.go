@@ -66,8 +66,12 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	store.Must(t, e.st.Link(ctx, f.mine, "relates_to", f.theirs, "test"))
 	store.Must(t, e.st.Link(ctx, f.theirs, "parent_of", f.other, "test"))
 	store.Must(t, e.st.Link(ctx, f.theirs, "parent_of", f.child, "test"))
-	// known gap, DOSKA-324: closing "mine too" writes into the journal of the zebra issue
+	// closing "mine too" writes into the journal of the zebra issue
 	store.Must(t, e.st.Link(ctx, f.other, "blocks", f.child, "test"))
+	// and the zebra blocker closed and reopened writes into the journal of "mine"
+	for _, status := range []string{"done", "todo"} {
+		e.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", f.theirs), map[string]any{"status": status}, 200)
+	}
 	e.admin.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "S3"}, 201)
 	f.ownVersion = writtenID(t, e.admin.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": "1.0"}, 201))
 	for _, a := range e.actors {
