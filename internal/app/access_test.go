@@ -1,4 +1,4 @@
-//go:build !pg && !ui
+//go:build !ui
 
 package app
 
@@ -43,13 +43,13 @@ func TestAgentTokenTTLBounds(t *testing.T) {
 
 func TestSharedModeByDatabase(t *testing.T) {
 	ctx := context.Background()
-	st, err := store.OpenStore(filepath.Join(t.TempDir(), "board.db"), time.Hour)
+	st, err := store.OpenMem(t, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
 	for v, want := range map[string]web.SharedTokenMode{"": web.SharedOff, "on": web.SharedOn, "warn": web.SharedWarn} {
-		if got, err := sharedMode(ctx, st, v); got != want || err != nil {
+		if got, err := sharedMode(ctx, st, v, false); got != want || err != nil {
 			t.Errorf("new board, %q: %q %v", v, got, err)
 		}
 	}
@@ -57,8 +57,13 @@ func TestSharedModeByDatabase(t *testing.T) {
 	if _, err := st.DB.Exec(`UPDATE fields SET config = '"warn"' WHERE key = 'shared_default'`); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := sharedMode(ctx, st, ""); got != web.SharedWarn || err != nil {
+	if got, err := sharedMode(ctx, st, "", false); got != web.SharedWarn || err != nil {
 		t.Errorf("existing board: %q %v", got, err)
+	}
+	for v, want := range map[string]web.SharedTokenMode{"": web.SharedOff, "warn": web.SharedWarn} {
+		if got, err := sharedMode(ctx, st, v, true); got != want || err != nil {
+			t.Errorf("existing board reachable from outside, %q: %q %v", v, got, err)
+		}
 	}
 }
 

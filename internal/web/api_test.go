@@ -24,7 +24,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
+	h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@ import (
 // префикс до 10 букв: колонка ключа по самому длинному ключу, а не фиксированные 74px
 func TestBrowserDashKeyDoesNotOverlapTitle(t *testing.T) {
 	uiTest(t, func(u *U) {
-		u.api("POST", "/api/projects", map[string]any{"key": "longprefix", "name": "Long prefix", "prefix": "PRILAVOKXY"}, nil)
+		u.api("POST", "/api/projects", map[string]any{"key": "longprefix", "name": "Long prefix", "prefix": "WAREHOUSEX"}, nil)
 		var first *service.TaskDTO
 		for i := 0; i < 11; i++ {
 			tk := u.task("longprefix", fmt.Sprintf("Task %d with a title long enough to wrap onto a second line", i), nil)

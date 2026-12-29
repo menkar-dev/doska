@@ -37,7 +37,7 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	if in.Filter != nil {
 		run = in.Filter.JQL
 		shown := *in.Filter
-		shown.JQL = filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }}.ShowJQL(ctx, run)
+		shown.JQL = filterRepo{q: s.DB, now: func() time.Time { return s.Now() }}.ShowJQL(ctx, run)
 		res.Filter, res.JQL = &shown, shown.JQL
 	}
 	if run == "" {

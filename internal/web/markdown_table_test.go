@@ -1,6 +1,7 @@
 package web
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,26 @@ func TestMarkdownTable_linksAndCRLF(t *testing.T) {
 	for _, want := range []string{`<td><a href="https://example.com/a"`, "</tbody></table><ul><li>item</li></ul>"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in %s", want, out)
+		}
+	}
+}
+
+// a rendered link inside another address must not open up within its href
+func TestMarkdownNestedLinkStaysOutOfHref(t *testing.T) {
+	for _, in := range []string{
+		"[a](https://x.test/[b](https://y.test/z))",
+		"https://x.test/[b](https://y.test/z)",
+		"https://x.test/`code`",
+		"[a](https://x.test/`code`)",
+	} {
+		got := string(renderMarkdown(in))
+		for _, tag := range regexp.MustCompile(`<a [^>]*>`).FindAllString(got, -1) {
+			if strings.Count(tag, "<") != 1 || strings.Count(tag, "href=") != 1 {
+				t.Errorf("%s: %s", in, got)
+			}
+		}
+		if strings.Contains(got, `href="https://x.test/<`) || strings.Contains(got, "\uE000") {
+			t.Errorf("%s: %s", in, got)
 		}
 	}
 }

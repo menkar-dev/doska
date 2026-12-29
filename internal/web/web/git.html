@@ -1,0 +1,87 @@
+{{define "gi"}}<svg class="gi" viewBox="0 0 16 16" aria-hidden="true">{{if eq . "branch"}}<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="4.5" r="1.7"/><path d="M4 5.2v5.6M12 6.2c0 3-8 1.8-8 4.6"/>{{else if eq . "repo"}}<path d="M3 12.8V3.2C3 2.3 3.7 1.7 4.5 1.7H13v12.6H4.5A1.5 1.5 0 0 1 3 12.8c0-.8.7-1.5 1.5-1.5H13M6 4.7h4"/>{{else if eq . "copy"}}<rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3.5A1.5 1.5 0 0 1 3 2h5.5A1.5 1.5 0 0 1 10 3.5"/>{{else if eq . "pr"}}<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="12.5" r="1.7"/><path d="M4 5.2v5.6M12 10.8V6c0-1.4-1-2.3-2.5-2.3H8M9.8 1.8 7.9 3.7l1.9 1.9"/>{{else if eq . "merged"}}<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="8.5" r="1.7"/><path d="M4 5.2v5.6M4 5.2c.5 2.3 3 3.3 6.3 3.3"/>{{else if eq . "closed"}}<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="12.5" r="1.7"/><path d="M4 5.2v5.6M12 10.8V7.5M10 2l4 4M14 2l-4 4"/>{{else if eq . "passed"}}<path d="m2.5 8.5 3.5 3.5 7.5-8"/>{{else if eq . "failed"}}<path d="m3.5 3.5 9 9M12.5 3.5l-9 9"/>{{else if eq . "running"}}<circle cx="8" cy="8" r="6" stroke-dasharray="3 2.6"/>{{else}}<circle cx="8" cy="8" r="6"/><path d="M8 4.7V8l2.3 1.5"/>{{end}}</svg>{{end}}
+
+{{define "git-pull"}}<div class="cd-pr">{{template "gi" "pr"}}<span class="t"><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">#{{.Number}}</a> <span title="{{.Title}}">{{.Title}}</span></span><span class="run-st cd-st st-{{.State}}">{{template "gi" (or (and (eq .State "open") "pr") .State)}}{{tr (printf "git.pr_%s" .State)}}</span>{{if .Tests}}<a class="run-st cd-st st-{{.Tests}}" href="{{.ChecksURL}}" target="_blank" rel="noopener noreferrer">{{template "gi" .Tests}}{{tr (printf "git.tests_%s" .Tests)}}</a>{{end}}</div>{{end}}
+
+{{define "git-block"}}{{if .Show}}<section class="yt-block yt-code" aria-label="{{tr "git.code"}}">
+  <h3>{{tr "git.code"}}</h3>
+  {{range $repo := .Repos}}<div class="cd-repo">
+    <div class="cd-h">{{template "gi" "repo"}}<b>{{.Repo}}</b>{{with .LastAt}}<time datetime="{{.}}" title="{{whenEn .}}">{{agoEn .}}</time>{{end}}</div>
+    {{range .Branches}}<div class="cd-br">{{template "gi" "branch"}}<code title="{{.Name}}">{{.Name}}</code><button type="button" class="cd-copy" data-copy-branch="{{.Name}}" title="{{tr "git.copy_branch"}}" aria-label="{{tr "git.copy_branch"}}">{{template "gi" "copy"}}</button>{{if .Total}}<span class="cd-n">{{trn "git.commits" .Total}}</span>{{end}}</div>
+    {{range $repo.PullsOf .Name}}{{template "git-pull" .}}{{end}}
+    {{end}}
+    {{range .PullsOf ""}}{{template "git-pull" .}}{{end}}
+    {{if .Stale}}<p class="cd-stale"><span class="run-st cd-st st-when">{{template "gi" "clock"}}{{with .StaleAt}}{{tr "git.as_of" (whenEn .)}}{{else}}{{tr "git.stale"}}{{end}}</span></p>{{end}}
+  </div>{{else}}<p class="cd-empty">{{if .Connected}}{{tr "git.appears"}} <code>{{.Handle}}</code>{{else}}{{tr "git.none"}} <a href="/settings/projects/{{.Project}}#git">{{tr "git.connect"}}</a>{{end}}</p>{{end}}
+</section>{{end}}{{end}}
+
+{{define "git-fix"}}{{if .Admin}}<a href="/settings/workspace#git-servers">{{tr "git.how_fix"}}</a>{{else if .Names}}<span>{{tr "git.miss_ask" (join .Names ", ")}}</span>{{end}}{{end}}
+
+{{define "git-state"}}{{if eq .State "ok"}}<span class="run-st cd-st st-passed">{{template "gi" "passed"}}{{tr "git.st_ok"}}</span>{{else if eq .State "waiting"}}<span class="run-st cd-st st-old">{{template "gi" "clock"}}{{tr "git.st_wait"}}</span>{{else if eq .State "denied"}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr "git.st_denied"}}</span>{{else if eq .State "not_found"}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr "git.st_missing"}}</span>{{else if eq .State "quiet"}}<span class="run-st cd-st st-when">{{template "gi" "clock"}}{{trn "git.quiet" .QuietDays}}</span>{{else}}<span class="run-st cd-st st-when">{{tr (printf "git.st_%s" .State)}}</span>{{end}}{{end}}
+
+{{define "git-token-line"}}<div class="ps-opt git-tok"><b>{{tr "git.tok" .Server.Name}}</b><span class="muted">{{if eq .Server.Token "common"}}{{tr "git.tok_common"}}{{else if eq .Server.Token "own"}}{{tr "git.tok_own"}}{{else}}{{tr "git.tok_none"}}{{end}}</span>{{if .Admin}}<a href="/settings/workspace#git-servers">{{if eq .Server.Token "common"}}{{tr "git.tok_manage"}}{{else}}{{tr "git.tok_set_common"}}{{end}}</a>{{end}}</div>{{end}}
+
+{{define "git-settings"}}<section class="ps-sec" id="git" data-git="{{.Project}}" aria-labelledby="h-git">
+  <header><h2 id="h-git">{{tr "git.title"}}</h2><p>{{tr "set.git_hint"}}</p></header>
+  {{with .Server}}{{if and .Refused (ne .Token "none")}}<p class="conflict git-note"><span>{{if .AsOf}}{{tr "git.err_token" .Name (whenEn .AsOf)}}{{else}}{{tr "git.err_token_new" .Name}}{{end}}</span>{{template "git-fix" (dict "Admin" $.Admin "Names" .Admins)}}</p>{{end}}
+  {{if .KeyError}}<p class="conflict git-note"><span>{{tr "git.err_key" .Name}}</span>{{template "git-fix" (dict "Admin" $.Admin "Names" .Admins)}}</p>{{end}}
+  {{range .Missing}}<p class="conflict git-note"><span>{{tr (printf "git.miss_%s" .ID) $.Server.Name}}</span>{{template "git-fix" (dict "Admin" $.Admin "Names" $.Server.Admins)}}</p>{{end}}{{end}}
+  <div class="body">
+  {{if .Repos}}<div class="ps-opt ps-block">
+    <table class="set-table git-tbl"><thead><tr><th>{{tr "git.th_repo"}}</th><th>{{tr "git.th_state"}}</th><th>{{tr "git.th_read"}}</th><th>{{tr "git.th_from"}}</th><th></th></tr></thead><tbody>
+    {{range .Repos}}<tr data-git-repo="{{.ID}}" data-name="{{or .Path .Name}}">
+      <td>{{template "gi" "repo"}}<b>{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Path}}</a>{{else}}{{or .Path .Name "—"}}{{end}}</b>{{if and (eq .State "denied") $.Server}}<span class="fix">{{tr "git.fix_denied" $.Server.Name}}</span>{{else if eq .State "not_found"}}<span class="fix">{{tr "git.fix_missing"}}</span>{{end}}</td>
+      <td>{{template "git-state" .}}</td>
+      <td class="muted">{{if .ReadAt}}<time datetime="{{.ReadAt}}" title="{{whenEn .ReadAt}}">{{agoEn .ReadAt}}</time>{{else}}—{{end}}</td>
+      <td class="muted git-from">{{$host := .Host}}{{range $i, $f := .From}}{{if $i}}, {{end}}{{if eq $f "server"}}{{if $.Server}}{{$.Server.Name}}{{end}}{{else}}<span title="{{$host}}">{{if $i}}{{tr "git.from_hook"}}{{else}}{{tr "git.from_hook_cap"}}{{end}}</span>{{end}}{{end}}</td>
+      <td class="acts">{{if not $.ReadOnly}}{{if and .Suggested $.Server (ne $.Server.Token "none")}}<button type="button" data-git-read>{{tr "git.use_server" $.Server.Name}}</button> {{end}}<button type="button" data-git-remove>{{tr "git.remove"}}</button>{{end}}</td>
+    </tr>{{end}}
+    </tbody></table>
+  </div>{{end}}
+  {{if not .ReadOnly}}{{with .Server}}{{if not .Available}}<div class="ps-opt"><span class="muted">{{tr "git.no_key"}}</span></div>
+  {{else if eq .Token "none"}}{{if and $.Admin $.Repos}}<div class="ps-opt ps-block" data-git-server="{{.ID}}" data-name="{{.Name}}"><b>{{tr "git.tok" .Name}}</b>
+    <form class="git-add" data-git-save><input type="password" name="token" autocomplete="new-password" spellcheck="false" required aria-label="{{tr "git.tok" .Name}}"><button type="submit" class="primary">{{tr "git.save"}}</button><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></form></div>
+  {{else if $.Admin}}<div class="ps-opt ps-block"><form class="git-two" data-git-add data-server="{{.ID}}">
+      <label for="git-token">{{tr "git.tok" .Name}}</label><div class="git-add"><input id="git-token" type="password" name="token" autocomplete="new-password" spellcheck="false" required><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></div>
+      <label for="git-repo">{{tr "git.th_repo"}}</label><div class="git-add"><input id="git-repo" type="text" name="repo" placeholder="{{tr "git.repo_placeholder"}}" autocomplete="off" spellcheck="false" maxlength="300" required></div>
+      <p class="git-err" role="alert" hidden></p>
+      <button type="submit" class="primary go">{{tr "git.connect"}}</button>
+    </form></div>{{else}}<div class="ps-opt"><span>{{tr "git.tok_ask" .Name (join .Admins ", ")}}</span></div>{{end}}
+  {{else}}<div class="ps-opt ps-block"><label for="git-repo"><b>{{tr "git.add"}}</b></label><form class="git-add" data-git-add data-server="{{.ID}}">
+      <input id="git-repo" type="text" name="repo" placeholder="{{tr "git.repo_placeholder"}}" autocomplete="off" spellcheck="false" maxlength="300" required><button type="submit" class="primary">{{tr "git.add_btn"}}</button>
+      <p class="git-err" role="alert" hidden></p></form></div>
+    {{template "git-token-line" (dict "Server" . "Admin" $.Admin)}}
+  {{end}}{{end}}
+  <div class="ps-opt ps-block"><details class="git-more"><summary>{{$name := "Git"}}{{with .Server}}{{$name = .Name}}{{end}}{{tr "git.more" $name}}</summary>
+    <ol class="git-steps">
+      <li><span>{{tr "git.step_script"}}</span><a class="yt-btn" href="/api/v1/projects/{{.Project}}/git/script" download="doska-git.sh">{{tr "git.download"}}</a></li>
+      <li><span>{{tr "git.step_token"}}</span><div><button type="button" data-git-token>{{tr "git.get_token"}}</button>
+        <div data-git-reveal hidden><div class="git-cmd"><pre class="ps-cmd"><code></code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div><p class="muted small">{{tr "git.token_once"}}</p></div></div></li>
+      <li><span>{{tr "git.step_run"}}</span><div class="git-cmd"><pre class="ps-cmd"><code>sh ~/Downloads/doska-git.sh</code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div></li>
+    </ol>
+    <details class="git-off"><summary>{{tr "git.disconnect"}}</summary><div class="git-cmd"><pre class="ps-cmd"><code>sh ~/Downloads/doska-git.sh --remove</code></pre><button type="button" data-git-copy>{{tr "git.copy"}}</button></div></details>
+  </details></div>{{end}}
+  </div>
+</section>{{end}}
+
+{{define "git-servers"}}<section class="ps-sec" id="git-servers" data-git-servers aria-labelledby="h-git-servers">
+  <header><h2 id="h-git-servers">{{tr "wsgit.title"}}</h2><p>{{tr "wsgit.hint"}}</p></header>
+  <div class="body">
+  {{range .}}<div class="ps-opt ps-block" data-git-server="{{.ID}}" data-name="{{.Name}}">
+  {{if not .Available}}<b>{{.Name}}</b> <span class="muted">{{tr "git.no_key"}}</span>
+  {{else if not .Manage}}<b>{{tr "git.tok" .Name}}</b> <span class="muted">{{tr "err.git.token_person"}}</span>
+  {{else if eq .State "none"}}<b>{{tr "git.tok" .Name}}</b>
+    <form class="git-add" data-git-save><input type="password" name="token" autocomplete="new-password" spellcheck="false" required aria-label="{{tr "git.tok" .Name}}"><button type="submit" class="primary">{{tr "git.save"}}</button><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></form>
+    {{if .OwnProjects}}<p class="muted small">{{tr "wsgit.own" (join .OwnProjects ", ")}}</p>{{end}}
+  {{else}}<div class="git-tok"><b>{{tr "git.tok" .Name}}</b>
+      {{if eq .State "refused"}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr "wsgit.bad"}}</span>{{else if .KeyError}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr "git.err_key" .Name}}</span>{{else if eq .State "partial"}}<span class="run-st cd-st st-when">{{tr "wsgit.partial"}}</span>{{else}}<span class="run-st cd-st st-passed">{{template "gi" "passed"}}{{tr "wsgit.works"}}</span>{{end}}
+      {{if .Expires}}<span class="muted">{{tr "wsgit.until" (date (slice .Expires 0 10))}}</span>{{end}}
+      <span class="end">{{if ne .State "refused"}}<button type="button" data-git-replace>{{tr "git.replace"}}</button> {{end}}<button type="button" data-git-drop>{{tr "wsgit.delete"}}</button></span></div>
+    <form class="git-add" data-git-save {{if and (ne .State "refused") (not .KeyError)}}hidden{{end}}><input type="password" name="token" autocomplete="new-password" spellcheck="false" required aria-label="{{tr "git.tok" .Name}}"><button type="submit" class="primary">{{tr "git.replace"}}</button><a href="{{.NewTokenURL}}" target="_blank" rel="noopener noreferrer">{{tr "git.tok_create" .Name}}</a></form>
+    {{if ne .State "refused"}}<table class="set-table git-tbl git-perm"><thead><tr><th>{{tr "wsgit.th_what"}}</th><th>{{tr "wsgit.th_perm" .Name}}</th><th></th></tr></thead><tbody>
+    {{range .Permissions}}<tr><td>{{tr (printf "wsgit.p_%s" .ID)}}{{if eq .Allowed "no"}}<span class="fix">{{tr "wsgit.tick" .Name}}</span>{{end}}</td><td class="muted">{{.Name}}</td><td>{{if eq .Allowed "yes"}}<span class="run-st cd-st st-passed">{{template "gi" "passed"}}{{tr "wsgit.yes"}}</span>{{else if eq .Allowed "no"}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr "wsgit.no"}}</span>{{else}}<span class="muted">—</span>{{end}}</td></tr>{{end}}
+    </tbody></table>{{end}}
+    <div class="git-tok git-foot"><button type="button" data-git-check>{{tr "wsgit.check"}}</button><a href="{{.TokensURL}}" target="_blank" rel="noopener noreferrer">{{tr "wsgit.open" .Name}}</a></div>
+  {{end}}
+  </div>{{end}}
+  </div>
+</section>{{end}}

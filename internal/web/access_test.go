@@ -408,7 +408,6 @@ func TestLogFailureSkipsCancelled(t *testing.T) {
 func TestReviewMisc(t *testing.T) {
 	w, _ := accessSetup(t)
 	tKey := fmt.Sprint(w.tID)
-	w.b.want(t, "POST", "/api/admin/backup", nil, 403)
 	w.b.want(t, "POST", "/api/tasks/"+tKey+"/watch", map[string]any{}, 200) // a reader may watch
 	if out := string(w.a.want(t, "GET", "/api/workflows", nil, 200)); strings.Contains(out, "tracker") {
 		t.Errorf("процессы называют скрытый проект: %s", out)

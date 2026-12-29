@@ -118,18 +118,14 @@ func legacyEvents(t *testing.T, s *Store, textEstimate int64) {
 }
 
 func (w *firstBlin) Run(t *testing.T) int {
-	ctx := context.Background()
 	t.Helper()
-	tx, err := w.S.DB.Begin()
+	ctx := context.Background()
+	tx := pgxTx(t, w.S)
+	n, err := restoreClosedTails(pgxRunner{ctx, tx})
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, err := restoreClosedTails(sqlRunner{ctx, tx})
-	if err != nil {
-		tx.Rollback()
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
+	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	return n

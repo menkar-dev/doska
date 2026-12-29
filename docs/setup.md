@@ -4,7 +4,7 @@
 
 ## Settings
 
-Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. The ones you are likely to need:
+Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example` is the template. The ones you are likely to need:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -12,13 +12,18 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 | `TASKBOARD_AGENT_TOKEN_MINUTES` | `60` | how long an unused agent token lives, 5-1440 |
 | `TASKBOARD_TOKEN` | empty | the shared token of older installations, at least 16 characters |
 | `DOSKA_ADMIN_PASSWORD` | empty | first password of the `owner` account, at least 12 characters; ignored once a password is set. A shorter one stops the start: the reason is in `docker compose logs` |
-| `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one |
+| `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one and for any board with `HTTPS_ONLY` or an outside name in `ALLOWED_HOSTS` |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
+| `TASKBOARD_SECRET_KEY` | empty | key the tokens of git servers are encrypted with, at least 32 characters; empty: no token can be saved |
+| `PUBLIC_URL` | empty | the board's address written into the git hook script; empty: the address the script was downloaded from |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
 | `TASKBOARD_HEALTH_SECRET` | empty | secret for `/healthz`, only for external monitoring |
-| `DATABASE_URL` | empty | empty: SQLite; set: Postgres |
-| `PG_BACKUP_KEEP` | `14` | Postgres only: how many daily dumps to keep |
+| `POSTGRES_PASSWORD` | made at first start | password of `taskboard_owner`, the owner of the database schema ([database passwords](#database-passwords)) |
+| `TASKBOARD_APP_PASSWORD` | made at first start | password of `taskboard_app`, the role the board works under |
+| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | the `postgres` service | the URL of the board's role and of the schema owner; set them only to add connection parameters. The database is always the `postgres` service of this `compose.yaml` |
+| `PG_BACKUP_KEEP` | `14` | how many daily dumps to keep |
+| `TZ` | `UTC` | time zone of the board, an IANA name such as `Europe/Berlin`: dates and times in the journal, days of sprints and reports |
 
 Apply changes with `docker compose up -d`.
 
@@ -29,18 +34,29 @@ the `environment` of the `doska` service.
 |---|---|---|
 | `DOSKA_ADMIN_PASSWORD` | empty | sets the password of the `owner` account at start, if it has none |
 | `DOSKA_DEMO` | `on` | `off`: a new board gets no demo project |
-| `BACKUP_KEEP` | `14` | how many daily SQLite snapshots to keep |
+| `BACKUP_KEEP` | `14` | files of deleted attachments are removed after this many days plus one; keep it no smaller than `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB` | `10` | size limit of one attachment, 1–1024 |
 | `ATTACH_TOTAL_MB` | `2048` | size limit of all attachments, `0`: no limit |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy (without `HTTPS_ONLY`) |
 
+## Database passwords
+
+Nobody has to set them. On every `up` the one-shot service `secrets` takes each password from `.env`, else keeps the one
+it already has, else makes a random one, and leaves it in a volume: `secret-owner` (the schema owner: `postgres`,
+`pgowner`, `migrate`, `approle`, `pgbackup`) and `secret-app` (`approle` and the board, which never sees the schema owner's).
+
+- Passwords in `.env` win, so an installation that has them goes on as before. Removing the lines keeps the last values.
+- If the schema owner's password in use differs from the one the database holds (the volume is lost, `.env` changed), the
+  service `pgowner` sets it in the database and says so in `docker compose logs pgowner`. The data is not touched:
+  `docker compose up -d` is all it takes.
+
 ## Access
 
-- **Browser**: sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; after the first start you may delete that line.
-  Change the password on the page of your account. The first password, and a forgotten one, is set only on the computer
-  where the board runs: `echo 'your password' | docker exec -i doska /doska -set-password owner` (without Docker:
-  `./doska -set-password owner` with the board's `DB_PATH` or `DATABASE_URL`). While the owner has no password, nobody signs
-  in. In `cmd.exe` leave the quotes out: there they become a part of the password.
+- **Browser**: sign in as `owner`. The first password, and a forgotten one, is set only on the computer where the board
+  runs: `echo 'PASSWORD' | docker exec -i doska /doska -set-password owner` (without Docker:
+  `./doska -set-password owner` with the board's `DB_PATH` and `DATABASE_URL`). While the `owner` account has no password, nobody
+  signs in. In `cmd.exe` leave the quotes out: there they become a part of the password. Or put `DOSKA_ADMIN_PASSWORD`
+  into `.env` before the first start. Change the password later on the page of your account.
 - **Agents**: an agent works with a short-lived token it gets for the issuing secret ([agent tokens](#agent-tokens)),
   or with a long-lived personal one from Settings → Users → Agents → Tokens (`docker exec doska /doska -token-for NAME`,
   shown once).
@@ -58,28 +74,28 @@ the `environment` of the `doska` service.
 Without signing in the board serves only the sign-in page and its style sheet; `POST /api/v1/agent-tokens` answers
 to the issuing secret alone. Nothing about access depends on the client address, `Host` or `X-Forwarded-*`. The key
 that signs browser sessions is `session.key` next to the database (created at the first start). A session ends after 7 days without requests and lasts 30
-days at most. A new password needs 8 characters, 12 for an administrator and the owner (also
-`DOSKA_ADMIN_PASSWORD`: while the owner has no password, a shorter one stops the start with an error); existing passwords keep working. Changing or resetting a password revokes the
+days at most. A new password needs 8 characters, 12 for an administrator and `owner` (also
+`DOSKA_ADMIN_PASSWORD`: while `owner` has no password, a shorter one stops the start with an error); existing passwords keep working. Changing or resetting a password revokes the
 person's personal tokens unless you untick the box (`-keep-tokens` with `-set-password`).
 
 Failed sign-ins and wrong tokens are rate limited per address (IPv6: per /64) and per username. Correct credentials
 do not use up the limit; under continuous guessing a password sign-in may answer 429 for a while.
 
-`/healthz` answers `ok` or `degraded` to a request with the `X-Health-Secret` header, otherwise 404. Without
+`/healthz` answers `ok` to a request with the `X-Health-Secret` header, otherwise 404. Without
 `TASKBOARD_HEALTH_SECRET` a random secret is created at start, and only the container's own check
 (`docker exec doska /doska -health`) can use it.
 
 ## Agent tokens
 
 Set `TASKBOARD_ISSUE_SECRET` (`openssl rand -hex 32`). The secret does one thing: it issues tokens to agents that have a
-pool role. It reads nothing, and it never gives a token of a person, of the owner or of an administrator agent.
+pool role. It reads nothing, and it never gives a token of a person, of `owner` or of an administrator agent.
 
 ```bash
 # the secret goes in a header; -K - keeps it out of the process list
 printf 'header = "X-Issue-Secret: %s"\n' "$SECRET" |
-  curl -s -K - -H 'Content-Type: application/json' -d '{"role":"dev","card":"DOSKA-1"}' \
+  curl -s -K - -H 'Content-Type: application/json' -d '{"role":"dev","card":"TSK-1"}' \
   http://127.0.0.1:8095/api/v1/agent-tokens
-# {"token":"dsa_…","name":"bot-dev-1","role":"dev","card":"DOSKA-1","expires_at":"…"}
+# {"token":"dsa_…","name":"bot-dev-1","role":"dev","card":"TSK-1","expires_at":"…"}
 ```
 
 - The token names one free agent of the role (`card`: the one that held the card last is preferred; `name` asks for a
@@ -220,6 +236,79 @@ server {
 Caddy needs the same rule: `respond /api/v1/agent-tokens 404` before `reverse_proxy`. Publish only the proxy and keep
 the board's port on `127.0.0.1`.
 
+## Git: branches, commits, pull requests and tests in issues
+
+Settings → Project → Git (project administrators): **Add a repository** and type `owner/name` or paste its link. The
+board reads it from GitHub every 5 minutes, so it needs no address reachable from outside. A branch or commit that names
+an issue key of the project (`ABC-12`, former keys too) shows up in that issue under "Code", and the board card gets a
+mark. Git never changes an issue's status.
+
+First time:
+
+1. Set `TASKBOARD_SECRET_KEY` and restart. It must be random (`openssl rand -hex 32`), not a phrase. Changing it means
+   entering the tokens again.
+2. A global administrator, signed in with a personal account (not with `TASKBOARD_TOKEN`, in open mode or as an agent),
+   sets one token for the whole board: on the first visit of the Git settings, or under Settings →
+   Workspace → **Git servers**. Make a [fine-grained personal access token](https://github.com/settings/personal-access-tokens)
+   for the needed repositories only, with read access to **Contents**, **Pull requests**, **Actions** and **Commit
+   statuses** (the "Create on GitHub" link fills them in). *Contents* is what branches and commits need. The board only
+   reads and never asks for the code; it cannot check what else a token may do, and never shows it again. A token of
+   GitHub belongs to one owner (a user or an organization), so private repositories of two owners are not readable with
+   one token yet.
+3. The project administrators add the repositories of their projects.
+
+What is read:
+
+- Branches other than the main one whose name or commits carry issue keys. The number of commits is the number the
+  branch has and the main one has not; an issue shows the newest 20. On the first reading of a branch with more than 100
+  own commits, keys named only in older ones are not seen.
+- The first 300 branches of a repository. A renamed repository reads as "No access": remove it and add it again.
+- Pull requests whose branch or title names an issue; one from a fork only if its author is the owner, a member or a
+  collaborator. An issue keeps the 20 newest. Test results are those of GitHub Actions and commit statuses.
+- Search: `branch is not empty`, `branch ~ fix`, `pr = open`, `pr = merged`, `pr is empty`.
+
+If the token lacks a permission, what it may read is still shown and the page names the missing one. Without a
+connection the last data stays, with its time. **Remove** takes a repository's branches, commits and pull requests off
+the issues. Deleting the token stops the reading and leaves what was read.
+
+**Who sees what.** The one token may read repositories a project administrator may not. An administrator of a project
+can add any repository the token reads, and then sees, in the issues of that project, the branch names, commit titles
+and pull requests that name its keys; he also learns whether a repository exists. Give the token only the repositories
+all project administrators may see.
+
+**Requests.** GitHub allows 5000 an hour for a token; unchanged answers are free. With 20 repositories of 10 branches
+and 5 open pull requests each, the first reading takes about 660 requests (about 760 with 100 pull requests in each), a
+round with nothing new about 260, none of which count, and a push to a branch about 3. A round reads at most 10 changed
+branches and 20 test results of a repository; near the limit the board waits for it to reset.
+
+Upgrading: connections, links and the tokens projects had are kept. A project's own token is used until the common one
+reads all repositories of that project without an error, and is deleted then (with an audit record).
+
+### The hook script: repositories elsewhere, and branches not pushed yet
+
+In the Git settings open **Not on GitHub, or a branch not pushed yet**: download `doska-git.sh`, get a repository token
+and run the script inside the repository (Git Bash on Windows). It adds local hooks (post-commit, post-checkout,
+post-merge, post-rewrite, pre-push); hooks that were there stay. A branch known from both the script and GitHub shows
+once.
+
+- Reports are queued in `.git/doska` and sent in the background: a commit or a push does not wait for the board, and
+  what was not delivered goes with a later one.
+- The token can only report for its repository; the board keeps its hash. "Remove" revokes it.
+- When the script sees a GitHub remote, the list offers **Read from GitHub**.
+- `sh doska-git.sh --remove` takes the hooks out.
+
+### Writing a connector
+
+A git server is a Go type with the methods of `GitServer`
+([internal/service/git_server.go](../internal/service/git_server.go)): what it is, which repository a typed path or link
+means, what a token may read, the branches with their commits, pull requests and test results. It takes and returns the
+plain values of [internal/gitserver](../internal/gitserver/gitserver.go) and its few errors (token refused, permission
+missing, not found, limit with the time to wait, network). It knows no projects or issues and stores nothing; the board
+matches issue keys and writes. It must pass the contract tests
+([internal/gitserver/gitservertest](../internal/gitserver/gitservertest/contract.go)) against a stub of its server, as
+[the GitHub connector](../internal/github/github_test.go) does, talk only to its server's fixed host over https, follow
+no redirect elsewhere, limit sizes and times, and never ask for code.
+
 ## Launching agents from issues
 
 The board can ask a program on your computer (the *runner*) to start an agent when you assign an issue to it or press
@@ -233,75 +322,97 @@ The board can ask a program on your computer (the *runner*) to start an agent wh
 4. On the computer with your agents install the runner, `doska-runner`, run `doska-runner login` and paste the token (and, for your own sessions, a token of an agent), then
    `doska-runner add KEY FOLDER` and `doska-runner run`. Step by step: [runner.md](runner.md).
 
-Only the owner launches, and the administrators the owner allows there (**Who can launch**), and only from the browser: a change made through MCP, the API or by an agent
+Only the `owner` account launches, and the administrators it allows there (**Who can launch**), and only from the browser: a change made through MCP, the API or by an agent
 itself starts nothing. The runner connects to the board, so no port is opened on the computer. When the board is on
 another machine, put it behind TLS (above). States, limits and the runner's protocol: [agent-launch.md](agent-launch.md).
 
 ## Backups
 
-SQLite is copied once a day to `/data/backups` in the `taskboard-data` volume. Take one now with
-`docker exec doska /doska -snapshot`. The copies are on the same disk as the board, so move them elsewhere regularly:
+The `pgbackup` service makes a daily dump and copies the attachment files next to it, into `attachments/` of the
+`pgbackups` volume; only new files are copied, and a file stays while any kept dump lists it, whatever `BACKUP_KEEP`
+says. A dump whose files could not be copied is not kept. The container turns `unhealthy` (`docker compose ps`) when
+there has been no good daily dump for 26 hours. `scripts/pg-restore-check.sh` proves that the last dump can be
+restored. The copies are on the same disk as the board, so move them elsewhere regularly:
 
 ```bash
-docker cp doska:/data/backups ./doska-backups
+docker compose cp pgbackup:/backups ./doska-pg-backups
 ```
 
-To restore, stop the board, put the snapshot in place and delete the old journal files:
+If you have a `.env`, keep it with them: it is not in the copies, and without the same `TASKBOARD_SECRET_KEY` the
+tokens of git servers in a restored database cannot be read. Nothing else has to be copied: a new computer makes database
+passwords of its own. There put `.env` back (if any), prepare the server and bring the copies in, then restore as below,
+the attachment files included:
 
 ```bash
-docker compose stop
-docker run --rm -v taskboard-data:/data alpine sh -c '
-  cp /data/taskboard.db /data/taskboard.db.before-restore &&
-  cp /data/backups/taskboard-YYYYMMDD-HHMMSS.db /data/taskboard.db &&
-  rm -f /data/taskboard.db-wal /data/taskboard.db-shm &&
-  { cp -n /data/backups/taskboard-YYYYMMDD-HHMMSS.files/* /data/attachments/ 2>/dev/null || true; } &&
-  chown -R 65532:65532 /data/taskboard.db /data/attachments'
-docker compose start
+docker compose up -d --wait postgres pgbackup
+# an empty schema brings the role of the board, a dump cannot be loaded without it
+docker compose run --rm --no-deps migrate
+docker compose run --rm --no-deps approle
+docker compose cp ./doska-pg-backups/. pgbackup:/backups/
+```
+
+To restore a dump, load it into a new database, check it, and only then swap the names:
+
+```bash
+docker compose run --rm --no-deps pgbackup once prerestore   # what there is now
+docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
+  -c 'CREATE DATABASE taskboard_restore' -c 'REVOKE TEMPORARY ON DATABASE taskboard_restore FROM PUBLIC'
+docker compose run --rm --no-deps --entrypoint pg_restore pgbackup \
+  -h postgres -U taskboard_owner -d taskboard_restore --no-owner --exit-on-error --single-transaction \
+  /backups/taskboard-YYYYMMDD-HHMMSS.dump
+docker compose exec -T postgres psql -U taskboard_owner -d taskboard_restore -c 'SELECT count(*) FROM tasks'
+```
+
+If a step fails, the board still runs on its database: `DROP DATABASE taskboard_restore` and start over. When the new
+one is right:
+
+```bash
+docker compose stop doska pgbackup
+docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
+  -c 'ALTER DATABASE taskboard RENAME TO taskboard_old' -c 'ALTER DATABASE taskboard_restore RENAME TO taskboard'
+docker compose up -d   # applies the migrations to a dump older than the image
+```
+
+The old database stays as `taskboard_old`. Drop it when you no longer need it (before the next restore at the latest):
+`docker compose exec -T postgres psql -U taskboard_owner -d postgres -c 'DROP DATABASE taskboard_old'`.
+
+If the `taskboard-data` volume is lost too, or the dump is older than two weeks, put the attachment files back. A lost
+volume also takes `session.key` with it: the board makes a new one, and everybody signs in again.
+
+```bash
+docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh -c '
+  mkdir -p /data/attachments && cp -r /backups/attachments/. /data/attachments/ && chown 65532:65532 /data && chown -R 65532:65532 /data/attachments'
 ```
 
 After a restore the board stops unfinished agent launches and revokes the runner tokens: connect the runners again and
-choose again who can launch. The board recognizes its own snapshots. If you put back a copy made in another way (a volume
-snapshot, a copied file), run `docker compose run --rm --no-deps doska -restored` before the start.
+choose again who can launch. The board notices a restored dump by itself. If you put back a copy made in another way (a
+volume snapshot, copied files), run `docker compose run --rm --no-deps doska -restored` before the start.
 
 **If you forget it, the board cannot tell**: launches that were waiting in the copy start agents again, and runner tokens
 you revoked after the copy was made work again. Stop the board, run the command and start it; what the runners have
 already started has to be stopped on their computers.
 
-## Postgres
+A restore also brings browser sessions, personal tokens, passwords and disabled users back to the state of the copy:
+revoke, change and disable again what you did after it was made.
 
-SQLite is enough for one team. To move an existing board to Postgres (Docker Compose 2.20 or newer):
+To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but first run
+`docker tag doska:previous doska:local`.
 
-1. `scripts/pg-import.sh check` rehearses the move on a copy.
-2. Set `POSTGRES_PASSWORD`, `TASKBOARD_APP_PASSWORD` and `MIGRATE_DATABASE_URL` in `.env`, but not `DATABASE_URL` yet.
-   Run `scripts/pg-import.sh dry`.
-3. `docker compose stop doska`, then `scripts/pg-import.sh apply`.
-4. Set `DATABASE_URL` and `COMPOSE_PROFILES=pg`, then `docker compose up -d`.
+## Coming from SQLite
 
-To go back, remove both keys, run `docker compose run --rm --no-deps doska -back-to-sqlite` and
-`docker compose up -d doska`. Anything written to Postgres in the meantime is not copied back.
+Older versions kept the board in the file `taskboard.db`. This version runs on Postgres only and refuses to start
+beside such a file while the database is empty; it changes and deletes nothing. Move the board with the last version that
+has the transfer, the git tag `sqlite-last`:
 
-The `pgbackup` service makes a daily dump; `scripts/pg-restore-check.sh` proves that the last one can be restored.
-Attachments stay in the `taskboard-data` volume and are not part of the dump.
+If you have already started this version once, the database it created is in the way of the transfer. It is empty; remove
+it before the first step: `docker compose down && docker volume rm doska_pgdata`. Never do that to a board you have
+worked on.
 
-Restoring a dump replaces the whole database:
-
-```bash
-export COMPOSE_PROFILES=pg
-docker compose stop doska
-docker compose exec -T postgres psql -U taskboard_owner -d postgres -v ON_ERROR_STOP=1 \
-  -c 'DROP DATABASE taskboard WITH (FORCE)' -c 'CREATE DATABASE taskboard' \
-  -c 'REVOKE TEMPORARY ON DATABASE taskboard FROM PUBLIC'
-docker compose run --rm --no-deps --entrypoint pg_restore pgbackup \
-  -h postgres -U taskboard_owner -d taskboard --no-owner --exit-on-error --single-transaction \
-  /backups/taskboard-YYYYMMDD-HHMMSS.dump
-docker compose up -d doska
-```
-
-Here too the runner tokens have to be issued again; the board notices a restored dump by itself. The same happens after
-the move from SQLite to Postgres and back.
-
-To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but run
-`docker tag doska:previous doska:local` before the last command.
+1. `git checkout sqlite-last`
+2. Follow "Postgres" in `docs/setup.md` of that version (`scripts/pg-import.sh check`, `dry`, `apply`) and check that the
+   board is all there.
+3. `git checkout main && docker compose up -d --build`. `taskboard.db` stays in the `taskboard-data` volume; keep it
+   until you are sure.
 
 ## Import from CSV
 
@@ -353,16 +464,34 @@ at all.
 ## Update
 
 ```bash
+docker compose stop doska
+docker compose run --rm --no-deps pgbackup once preupdate
 git pull && docker compose up -d --build
 ```
 
-Database migrations run on start, and the board takes a snapshot before them. On Postgres use `scripts/deploy.sh`: it
-makes a dump, migrates and only then replaces the container.
+`docker compose up` applies the database migrations before the board starts, so stop it and make the dump first: a
+migration is undone only by restoring a dump. With the published image the last line is
+`docker compose pull && docker compose up -d`. `scripts/deploy.sh` does all of it in one go. To undo an update, restore that dump (see Backups) and start the previous image: an older
+image does not start on a newer schema. After `scripts/deploy.sh` that is
+`docker tag doska:previous doska:local && docker compose up -d`. With the published image set `DOSKA_TAG` to the previous
+version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` and `doska_pgbackups`. A version from before
+[database passwords](#database-passwords) were generated also needs the `compose.yaml` of that time.
+
+### The default time zone is UTC
+
+The image and both compose files used to set another zone. A board that ran with that default shows times and counts
+days in UTC after the upgrade. To keep the former zone, set `TZ` in `.env` to its IANA name before `docker compose up`;
+`docker compose exec postgres printenv TZ` on the running board prints it.
+
+### Upgrading to the Git settings without scripts
+
+The REST routes `GET/PUT/DELETE /api/v1/projects/{key}/git/github` and `PUT .../git/github/repos/{id}` are gone:
+repositories are under `.../git/repos`, the token under `/api/v1/git/servers/{server}/token`.
 
 ### Upgrading to agent tokens
 
 - **Everyone signs in again once**: the login key is no longer derived from `TASKBOARD_TOKEN`.
-- **Set the owner's password first** (`DOSKA_ADMIN_PASSWORD` or `doska -set-password owner`): the login form no longer
+- **Set the password of the `owner` account first** (`DOSKA_ADMIN_PASSWORD` or `doska -set-password owner`): the login form no longer
   takes the shared token with an empty username.
 - **A board without any token is no longer open**: sign in, or use a token, also on `127.0.0.1`.
 - The shared token keeps working: an unset `TASKBOARD_SHARED_TOKEN_MODE` is `warn` on an existing database. A `.env` or

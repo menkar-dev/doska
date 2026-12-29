@@ -17,7 +17,7 @@ import (
 // перечни попадают в тексты ошибок и описание search_tasks
 func TestFieldRegistryGeneratedLists(t *testing.T) {
 	if want := "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
-		"description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount"; jql.JqlFieldNames != want {
+		"description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount, branch, pr"; jql.JqlFieldNames != want {
 		t.Errorf("поля: %q", jql.JqlFieldNames)
 	}
 	if want := "rank, priority, created, updated, key, due, status, category, estimate, type, assignee, project, title, resolved"; jql.JqlOrderNames != want {
@@ -39,10 +39,10 @@ func TestFieldRegistryGeneratedLists(t *testing.T) {
 	if got := strings.Join(words, " "); got != "state for assignee priority sprint version tag untag type estimate parent" {
 		t.Errorf("слова: %s", got)
 	}
-	if got := strings.Join(sug, " "); got != "project status category type label assignee priority sprint fixVersion parent blocked text title created updated resolved due estimate key description dor dod sprintCount" {
+	if got := strings.Join(sug, " "); got != "project status category type label assignee priority sprint fixVersion parent blocked text title created updated resolved due estimate key description dor dod sprintCount branch pr" {
 		t.Errorf("подсказки: %s", got)
 	}
-	if len(jql.JqlFields) != 37 || len(jql.JqlOrder) != 19 {
+	if len(jql.JqlFields) != 40 || len(jql.JqlOrder) != 19 {
 		t.Errorf("имён: фильтр %d, сортировка %d", len(jql.JqlFields), len(jql.JqlOrder))
 	}
 }
@@ -60,14 +60,14 @@ func TestFieldRegistryFakeDescriptor(t *testing.T) {
 	jql.RebuildFieldTables()
 
 	s, _ := jqlStore(t)
-	q, err := jql.CompileJQL(context.Background(), s.DB, s.Dialect, "zk >= 3 ORDER BY zork DESC", time.Now())
+	q, err := jql.CompileJQL(context.Background(), s.DB, "zk >= 3 ORDER BY zork DESC", time.Now())
 	if err != nil {
 		t.Fatalf("разбор: %v", err)
 	}
 	if !strings.Contains(q.Where, "t.points") || !strings.Contains(q.Order, "t.points") {
 		t.Errorf("SQL: where %q order %q", q.Where, q.Order)
 	}
-	if _, err := jql.CompileJQL(context.Background(), s.DB, s.Dialect, "nosuch = 1", time.Now()); err == nil || !strings.Contains(err.Error(), "sprintCount, zork") {
+	if _, err := jql.CompileJQL(context.Background(), s.DB, "nosuch = 1", time.Now()); err == nil || !strings.Contains(err.Error(), "sprintCount, branch, pr, zork") {
 		t.Errorf("перечень полей в ошибке: %v", err)
 	}
 	if r := sg(t, s, "zo|"); find(r, "zork") == nil {

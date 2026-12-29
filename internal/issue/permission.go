@@ -77,7 +77,7 @@ type ProjectMember struct {
 }
 
 type RightsFacts struct {
-	Admin         bool // глобальный admin или владелец
+	Admin         bool // глобальный admin или owner
 	Disabled      bool
 	Members       []ProjectMember
 	Projects      map[string]int64

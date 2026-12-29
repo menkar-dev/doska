@@ -11,14 +11,14 @@ import (
 )
 
 // Дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestRefsCorpus (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestRefsCorpus.
 func TestRefsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
-	h0, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h0, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

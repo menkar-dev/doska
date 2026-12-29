@@ -13,11 +13,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql schema_pg_012_demo.sql schema_pg_013_member_refs.sql schema_pg_014_identities.sql schema_pg_015_agents.sql schema_pg_016_next_sprint.sql schema_pg_017_task_imports.sql schema_pg_018_runs.sql schema_pg_019_assignee.sql schema_pg_020_agent_tokens.sql schema_pg_021_launch_tokens.sql
+//go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql schema_pg_012_demo.sql schema_pg_013_member_refs.sql schema_pg_014_identities.sql schema_pg_015_agents.sql schema_pg_016_next_sprint.sql schema_pg_017_task_imports.sql schema_pg_018_runs.sql schema_pg_019_assignee.sql schema_pg_020_agent_tokens.sql schema_pg_021_launch_tokens.sql schema_pg_022_git.sql schema_pg_023_github.sql schema_pg_024_git_servers.sql
 var pgSchemaFS embed.FS
 
 // Номер миграции — позиция + 1. Применённая миграция не правится, новая схема — новый файл в конец; исключение — защиты повторного наката, не меняющие результат первого.
-var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql", pgGoStep + "member-refs", "schema_pg_014_identities.sql", "schema_pg_015_agents.sql", "schema_pg_016_next_sprint.sql", "schema_pg_017_task_imports.sql", "schema_pg_018_runs.sql", pgGoStep + "branch-catch-up", pgGoStep + "assignee-link", pgGoStep + "split-rights", "schema_pg_020_agent_tokens.sql", pgGoStep + "assignee-role", "schema_pg_021_launch_tokens.sql", pgGoStep + "ready-matrix"}
+var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql", pgGoStep + "member-refs", "schema_pg_014_identities.sql", "schema_pg_015_agents.sql", "schema_pg_016_next_sprint.sql", "schema_pg_017_task_imports.sql", "schema_pg_018_runs.sql", pgGoStep + "branch-catch-up", pgGoStep + "assignee-link", pgGoStep + "split-rights", "schema_pg_020_agent_tokens.sql", pgGoStep + "assignee-role", "schema_pg_021_launch_tokens.sql", pgGoStep + "ready-matrix", "schema_pg_022_git.sql", "schema_pg_023_github.sql", "schema_pg_024_git_servers.sql"}
 
 const pgGoStep = "go:"
 
@@ -58,6 +58,21 @@ const (
 // Миграции накатывает владелец схемы: у роли taskboard_app только DML.
 var ErrSchemaBehind = errors.New("the database schema is older than this binary")
 
+// HoldsBoard reports whether the database has any project or issue. It only reads, so it also works before the migrations.
+func HoldsBoard(ctx context.Context, url string) (bool, error) {
+	db, err := openPGDB(url)
+	if err != nil {
+		return false, err
+	}
+	defer db.Close()
+	var held bool
+	if err := db.QueryRowContext(ctx, `SELECT to_regclass('public.tasks') IS NOT NULL AND to_regclass('public.projects') IS NOT NULL`).Scan(&held); err != nil || !held {
+		return false, err
+	}
+	err = db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tasks) OR EXISTS (SELECT 1 FROM projects)`).Scan(&held)
+	return held, err
+}
+
 // DDL не выполняет и ничего не блокирует, так что служит и под ролью taskboard_app.
 func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	db, err := openPGDB(url)
@@ -92,7 +107,7 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 			"(as the schema owner, MIGRATE_DATABASE_URL)", ErrSchemaBehind, cur, len(PgMigrations))
 	}
 	pgTextCheck(ctx, db)
-	s := &Store{DB: db, Dialect: pgDialect{}, f: pgDialect{}, Now: time.Now, archiveAfter: archiveAfter}
+	s := &Store{DB: db, Now: time.Now, archiveAfter: archiveAfter}
 	if err := s.EnsureOwner(ctx); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("owner: %w", err)
@@ -109,7 +124,7 @@ func pgTextCheck(ctx context.Context, db *sql.DB) {
 		return
 	}
 	if !folds {
-		log.Print("ПРЕДУПРЕЖДЕНИЕ: ulower() не понижает кириллицу — поиск по заголовку и описанию разойдётся с SQLite; " +
+		log.Print("ПРЕДУПРЕЖДЕНИЕ: ulower() не понижает кириллицу — поиск по заголовку и описанию не найдёт русский текст в другом регистре; " +
 			"нужна база в UTF-8 с локалью, знающей регистр (docs/setup.ru.md)")
 	}
 	if trgm == 0 {
@@ -159,6 +174,11 @@ func MigratePG(ctx context.Context, url string) error {
 			ErrNewerSchema, cur, len(PgMigrations))
 	}
 	fresh := cur == 0
+	if !fresh {
+		if err := conn.QueryRow(ctx, `SELECT to_regclass('public.fresh_init') IS NOT NULL`).Scan(&fresh); err != nil {
+			return err
+		}
+	}
 	for i := cur; i < len(PgMigrations); i++ {
 		step := pgGoSteps[PgMigrations[i]]
 		var src []byte
@@ -178,6 +198,9 @@ func MigratePG(ctx context.Context, url string) error {
 			// Без аргументов pgx шлёт простым протоколом — несколько операторов за раз.
 			_, err = tx.Exec(ctx, string(src))
 		}
+		if err == nil && fresh {
+			err = freshStepPG(ctx, tx, i)
+		}
 		if err != nil {
 			tx.Rollback(ctx)
 			return fmt.Errorf("№%d (%s): %w", i+1, PgMigrations[i], err)
@@ -190,36 +213,35 @@ func MigratePG(ctx context.Context, url string) error {
 			return err
 		}
 	}
-	if fresh {
-		if err := adoptReadyMatrixPG(ctx, conn); err != nil {
-			return err
-		}
-	}
-	if fresh && slices.Contains(PgMigrations, "schema_pg_020_agent_tokens.sql") {
-		if _, err := conn.Exec(ctx, freshSharedSQL); err != nil {
-			return err
-		}
-	}
-	if fresh && slices.Contains(PgMigrations, "schema_pg_012_demo.sql") {
-		_, err := conn.Exec(ctx, `INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', $1) ON CONFLICT DO NOTHING`,
-			time.Now().UTC().Format(TimeLayout))
-		return err
-	}
 	return nil
 }
 
-// Писатели идут строго по одному, поэтому проверка цикла связей и вставка видят одно состояние, а повторять после serialization failure не нужно; читатели блокировку не берут.
-// Второй экземпляр на той же базе запускать нельзя: уборка вложений гонится с Attach.
-func (pgDialect) beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
-	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
-	if err != nil {
-		return nil, err
+// Новая доска помечена таблицей fresh_init с первой миграции до последней: прерванное создание продолжается как новое.
+func freshStepPG(ctx context.Context, tx pgx.Tx, i int) error {
+	if i == 0 {
+		if _, err := tx.Exec(ctx, `CREATE TABLE fresh_init(x INTEGER)`); err != nil {
+			return err
+		}
 	}
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(?)`, pgLockWrite); err != nil {
-		tx.Rollback()
-		return nil, err
+	if i != len(PgMigrations)-1 {
+		return nil
 	}
-	return tx, nil
+	if err := adoptReadyMatrix(pgxRunner{ctx, tx}); err != nil {
+		return err
+	}
+	if slices.Contains(PgMigrations, "schema_pg_020_agent_tokens.sql") {
+		if _, err := tx.Exec(ctx, freshSharedSQL); err != nil {
+			return err
+		}
+	}
+	if slices.Contains(PgMigrations, "schema_pg_012_demo.sql") {
+		if _, err := tx.Exec(ctx, `INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', $1) ON CONFLICT DO NOTHING`,
+			time.Now().UTC().Format(TimeLayout)); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx, `DROP TABLE fresh_init`)
+	return err
 }
 
 func journalStatusIDsPG(ctx context.Context, tx pgx.Tx) error {

@@ -4,8 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -149,7 +147,7 @@ func TestLoginAndBearerRateLimit(t *testing.T) {
 	}
 	srv := httptest.NewUnstartedServer(nil)
 	lim := NewLimiter(3, time.Hour)
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}, Limiter: lim})
+	h, err := newEnrollingHandler(st, Config{Token: testToken, AllowedHosts: []string{srv.Listener.Addr().String()}, Limiter: lim})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,29 +189,9 @@ func TestBearerCannotSignAsOwner(t *testing.T) {
 	}
 	ck := login(t, srv)
 	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"y","project":"infra","author":"владелец"}`, withCk(ck), js); resp.StatusCode != 201 {
-		t.Fatalf("владелец из интерфейса: %d", resp.StatusCode)
+		t.Fatalf("owner из интерфейса: %d", resp.StatusCode)
 	}
 	if l := store.MustList(t, st, store.Filter{}); len(l) != 2 {
 		t.Fatalf("задач %d", len(l))
-	}
-}
-
-func TestHealthzDoesNotLeak(t *testing.T) {
-	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
-	dir := t.TempDir()
-	st, err := store.OpenFile(t, filepath.Join(dir, "tb.db"), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	bk := store.NewBackups(st, filepath.Join(dir, "backups"), 3)
-	// каталог снимков — файл
-	os.WriteFile(filepath.Join(dir, "backups"), []byte("x"), 0o600)
-	bk.Run(context.Background())
-	h, _ := newEnrollingHandler(st, bk, Config{noAuth: true, AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret})
-	srv := httptest.NewServer(h)
-	defer srv.Close()
-	if body := string(healthz(t, srv)); body != "degraded\n" {
-		t.Fatalf("healthz при неудачной копии: %q", body)
 	}
 }

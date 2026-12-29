@@ -126,6 +126,83 @@
     box.append(btn);
   }
 
+  const gitSec = root.querySelector("[data-git]");
+  if (gitSec) {
+    const url = "/api/v1/projects/" + encodeURIComponent(gitSec.dataset.git) + "/git/repos";
+    gitSec.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      try {
+        if (b.hasAttribute("data-git-token")) {
+          const r = await api("POST", url, {});
+          const box = gitSec.querySelector("[data-git-reveal]");
+          box.querySelector("code").textContent = r.token;
+          box.hidden = false;
+          b.hidden = true;
+        } else if (b.hasAttribute("data-git-copy")) {
+          await navigator.clipboard.writeText(b.parentElement.querySelector("code").textContent);
+          say(T("js.settings.git_copied"));
+        } else if (b.hasAttribute("data-git-read")) {
+          await api("PUT", url + "/" + b.closest("[data-git-repo]").dataset.gitRepo + "/remote", {});
+          done(T("js.settings.git_added"))();
+        } else if (b.hasAttribute("data-git-remove")) {
+          const row = b.closest("[data-git-repo]");
+          if (!await yes(T("js.settings.git_remove", row.dataset.name || "—"))) return;
+          await api("DELETE", url + "/" + row.dataset.gitRepo);
+          done(T("js.settings.git_removed"))();
+        }
+      } catch (err) { fail(err); }
+    });
+    const add = gitSec.querySelector("[data-git-add]");
+    if (add) add.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const repo = add.querySelector("[name=repo]"), token = add.querySelector("[name=token]"), bad = add.querySelector(".git-err");
+      const button = add.querySelector("[type=submit]");
+      bad.hidden = true;
+      repo.removeAttribute("aria-invalid");
+      button.disabled = true;
+      try {
+        await api("POST", url, { repo: repo.value, server: add.dataset.server, token: token ? token.value : "" });
+        done(T("js.settings.git_added"))();
+      } catch (err) {
+        button.disabled = false;
+        bad.textContent = err.message;
+        bad.hidden = false;
+        repo.setAttribute("aria-invalid", "true");
+      }
+    });
+  }
+
+  root.querySelectorAll("[data-git-server]").forEach((sec) => {
+    const url = "/api/v1/git/servers/" + encodeURIComponent(sec.dataset.gitServer);
+    const form = sec.querySelector("[data-git-save]");
+    if (form) form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("PUT", url + "/token", { token: form.querySelector("input").value });
+        done(T("js.settings.git_token_saved"))();
+      } catch (err) { fail(err); }
+    });
+    sec.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      try {
+        if (b.hasAttribute("data-git-replace")) {
+          form.hidden = false;
+          form.querySelector("input").focus();
+        } else if (b.hasAttribute("data-git-check")) {
+          b.disabled = true;
+          await api("POST", url + "/check", {});
+          done(T("js.settings.git_checked"))();
+        } else if (b.hasAttribute("data-git-drop")) {
+          if (!await yes(T("js.settings.git_drop", sec.dataset.name))) return;
+          await api("DELETE", url + "/token");
+          done(T("js.settings.git_token_removed"))();
+        }
+      } catch (err) { b.disabled = false; fail(err); }
+    });
+  });
+
   const wfNew = root.querySelector("[data-wf-new]");
   if (wfNew) {
     const box = root.querySelector("[data-wf-change] [data-plan]");
@@ -510,6 +587,68 @@
         api("DELETE", "/api/v1/workflows/" + ed.dataset.wf)
           .then(() => { location.href = "/settings/workspace"; }).catch(fail);
       }
+    });
+  }
+
+  const quickSec = root.querySelector("[data-quick]");
+  if (quickSec) quickFilters(quickSec);
+  function quickFilters(sec) {
+    const project = sec.dataset.quick;
+    const list = sec.querySelector("[data-quick-list]");
+    // только список: несохранённое в других разделах остаётся
+    async function redraw(focus) {
+      const r = await TBErr.fetch(location.href, { cache: "no-store" });
+      if (!r.ok) return location.reload();
+      const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-quick-list]");
+      if (fresh) list.innerHTML = fresh.innerHTML;
+      const to = focus && list.querySelector(focus);
+      (to && !to.disabled ? to : sec.querySelector("[data-quick-new]")).focus();
+    }
+    async function edit(row) {
+      const dlg = sec.querySelector("#dlg-quick");
+      dlg.querySelector("[data-quick-h]").textContent = T(row ? "js.settings.quick_edit" : "js.settings.quick_new");
+      const x = await window.TB.formDialog(dlg, {
+        focus: "input[name=name]",
+        prepare(f) {
+          if (!row) return;
+          f.elements.name.value = row.dataset.name;
+          f.elements.jql.value = row.dataset.jql;
+          f.elements.description.value = row.dataset.desc;
+        },
+        async submit(f) {
+          if (!await TBJql.checkField(f.elements.jql, () => f.requestSubmit())) throw new Error("");
+          const b = {};
+          new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
+          // неизменённый запрос не шлём: сервер переписал бы его под видимые статусы
+          if (row && b.jql === row.dataset.jql) delete b.jql;
+          if (row) return api("PATCH", "/api/v1/quick-filters/" + row.dataset.quickId, b);
+          return api("POST", "/api/v1/quick-filters", { project, ...b });
+        },
+      });
+      if (!x) return;
+      say(T("js.settings.quick_saved"));
+      await redraw('[data-quick-id="' + x.id + '"] [data-quick-edit]');
+    }
+    sec.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-quick-new")) return edit(null);
+      const row = b.closest("[data-quick-id]");
+      if (!row) return;
+      const id = row.dataset.quickId;
+      try {
+        if (b.hasAttribute("data-quick-edit")) return await edit(row);
+        const up = b.hasAttribute("data-quick-up");
+        if (up || b.hasAttribute("data-quick-down")) {
+          await api("PATCH", "/api/v1/quick-filters/" + id, { position: Number(row.dataset.pos) + (up ? -1 : 1) });
+          await redraw('[data-quick-id="' + id + '"] [data-quick-' + (up ? "up" : "down") + "]");
+        } else if (b.hasAttribute("data-quick-delete")) {
+          if (!await yes(T("js.settings.quick_delete", row.dataset.name))) return;
+          await api("DELETE", "/api/v1/quick-filters/" + id);
+          say(T("js.settings.quick_deleted"));
+          await redraw();
+        }
+      } catch (x) { fail(x); }
     });
   }
 

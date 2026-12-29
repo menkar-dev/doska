@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
@@ -15,17 +16,21 @@ type TaskExtras interface {
 
 // Видимость и права записи — через Access; в SQL списка видимость — предикат из принципала.
 type TaskService struct {
+	// the addresses of a pull request, built by the connector of its server
+	pullURL func(server, path string, number int) (string, string)
 	repo   issue.TaskRepo
 	wf     issue.WorkflowReader
 	works  issue.WorklogRepo
 	extras TaskExtras
 	past   issue.SprintPast
+	git    issue.GitReads
+	now    func() time.Time
 	acl    Access
 	writes issue.Repo
 }
 
-func NewTaskService(repo issue.TaskRepo, units issue.TaskUnits, wf issue.WorkflowReader, works issue.WorklogRepo, extras TaskExtras, past issue.SprintPast, acl Access) *TaskService {
-	s := &TaskService{repo: repo, wf: wf, works: works, extras: extras, past: past, acl: acl}
+func NewTaskService(repo issue.TaskRepo, units issue.TaskUnits, wf issue.WorkflowReader, works issue.WorklogRepo, extras TaskExtras, past issue.SprintPast, git issue.GitReads, acl Access) *TaskService {
+	s := &TaskService{now: time.Now, git: git, repo: repo, wf: wf, works: works, extras: extras, past: past, acl: acl}
 	s.writes = issue.NewRepo(units, issue.TaskAccess{Tasks: repo, Rights: acl, Resolve: s.Resolve})
 	return s
 }
@@ -71,7 +76,18 @@ func (s *TaskService) Detail(ctx context.Context, id int64) (*store.TaskDetail, 
 	if err != nil {
 		return nil, err
 	}
-	return &store.TaskDetail{Task: *t, Sprints: issue.SprintPath(past, t), Relations: issue.GroupLinks(links, s.canSee(ctx)), Log: x.Log,
+	git, err := issue.LoadTaskGit(ctx, s.git, id, t.Project, s.now())
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range git {
+		for _, p := range w.Pulls {
+			if s.pullURL != nil {
+				p.URL, p.ChecksURL = s.pullURL(p.Server, p.Path, p.Number)
+			}
+		}
+	}
+	return &store.TaskDetail{Git: git, Task: *t, Sprints: issue.SprintPath(past, t), Relations: issue.GroupLinks(links, s.canSee(ctx)), Log: x.Log,
 		Allowed: issue.AllowedFrom(w, t), Worklog: ws, Attachments: x.Attachments, Watchers: x.Watchers}, nil
 }
 

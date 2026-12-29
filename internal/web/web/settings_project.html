@@ -21,7 +21,9 @@
   <a href="#people">{{tr "ppl.title"}}</a>
   <a href="#workflow">{{tr "set.workflow"}}</a>
   <a href="#board">{{tr "set.board_title"}}</a>
+  <a href="#quick">{{tr "set.quick_title"}}</a>
   <a href="#checklists">{{tr "cl.set_title"}}</a>
+  <a href="#git">{{tr "git.title"}}</a>
   {{if .Launch}}<a href="#launch">{{tr "lch.title"}}</a>
   {{end}}<a href="#links">{{tr "set.links_title"}}</a>
   {{if .IsAdmin}}<h4>{{tr "set.tab_workspace"}}</h4>
@@ -112,6 +114,8 @@
   {{if not .Project.Archived}}{{template "set-save" "board"}}{{end}}
 </section>
 
+{{template "quick-filters" (dict "Project" .Project.Key "Items" .Quick "ReadOnly" .Project.Archived)}}
+
 <section class="ps-sec" id="checklists" data-sec="checklists" data-checklists aria-labelledby="h-cl">
   <header><h2 id="h-cl">{{tr "cl.set_title"}}</h2><p>{{tr "set.cl_sub"}}</p></header>
   <div class="body">
@@ -120,6 +124,8 @@
   </div>
   {{if not .Project.Archived}}{{template "set-save" "checklists"}}{{end}}
 </section>
+
+{{template "git-settings" .Git}}
 
 {{if .Launch}}{{template "launch-settings" .}}
 

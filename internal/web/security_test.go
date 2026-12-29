@@ -37,7 +37,7 @@ func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 		t.Fatal(err)
 	}
 	srv := httptest.NewUnstartedServer(nil)
-	h, err := newEnrollingHandler(st, nil, Config{Token: testToken, SessionKey: testSessionKey, HealthSecret: testHealthSecret, AllowedHosts: []string{srv.Listener.Addr().String()}})
+	h, err := newEnrollingHandler(st, Config{Token: testToken, SessionKey: testSessionKey, HealthSecret: testHealthSecret, AllowedHosts: []string{srv.Listener.Addr().String()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,16 +55,6 @@ func bearer(tok string) reqOpt {
 
 func header(k, v string) reqOpt {
 	return func(r *http.Request) { r.Header.Set(k, v) }
-}
-
-// по секрету проверки
-func healthz(t *testing.T, srv *httptest.Server) string {
-	t.Helper()
-	resp, body := do(t, "GET", srv.URL+"/healthz", "", header(healthHeader, testHealthSecret))
-	if resp.StatusCode != 200 {
-		t.Fatalf("healthz: %d %s", resp.StatusCode, body)
-	}
-	return body
 }
 
 func hostHdr(h string) reqOpt { return func(r *http.Request) { r.Host = h } }
@@ -120,7 +110,6 @@ func TestSecurityLayers(t *testing.T) {
 		{"кросс-сайтовый JSON POST", "POST", "/api/tasks", task, []reqOpt{bearer(testToken), js,
 			header("Origin", "http://evil.example"), header("Sec-Fetch-Site", "cross-site")}, 403},
 		{"свой text/plain POST", "POST", "/api/tasks", task, []reqOpt{bearer(testToken), header("Content-Type", "text/plain")}, 415},
-		{"бэкап без JSON", "POST", "/api/admin/backup", "", []reqOpt{bearer(testToken)}, 415},
 		{"страница без входа — на вход", "GET", "/backlog?x=1", "", nil, 303},
 		{"страница входа открыта", "GET", "/login", "", nil, 200},
 		{"стиль страницы входа открыт", "GET", "/static/style.css", "", nil, 200},
@@ -191,7 +180,7 @@ func TestLoginCookie(t *testing.T) {
 
 func TestListenAndHealthAddr(t *testing.T) {
 	for addr, want := range map[string]string{":8080": "http://127.0.0.1:8080/healthz", "0.0.0.0:9000": "http://127.0.0.1:9000/healthz",
-		"10.99.1.10:8095": "http://10.99.1.10:8095/healthz", "[::]:8080": "http://127.0.0.1:8080/healthz"} {
+		"192.0.2.10:8095": "http://192.0.2.10:8095/healthz", "[::]:8080": "http://127.0.0.1:8080/healthz"} {
 		if got, err := HealthURL(addr); err != nil || got != want {
 			t.Errorf("healthURL(%q) = %q, %v; ждали %q", addr, got, err, want)
 		}
@@ -363,7 +352,7 @@ func TestMCPAuthorAndList(t *testing.T) {
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "add_comment", "arguments": map[string]any{
 		"author": "owner", "id": 1, "text": "x"}}))
 	if !isErr {
-		t.Fatalf("комментарий от имени владельца через MCP: %s", txt)
+		t.Fatalf("комментарий от имени owner через MCP: %s", txt)
 	}
 	for i := 0; i < 3; i++ {
 		toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{

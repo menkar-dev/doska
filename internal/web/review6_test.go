@@ -14,9 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -163,7 +161,7 @@ func TestOneAuthor(t *testing.T) {
 	}
 	var wf struct{ ID int64 }
 	json.Unmarshal([]byte(out), &wf)
-	// охрана видела бы «bot», журнал записал бы владельца
+	// охрана видела бы «bot», журнал записал бы owner
 	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, store.Owner()), `{"author":"bot"}`, bearer(testToken), json1)
 	if resp.StatusCode != 400 || !strings.Contains(out, "differ") {
 		t.Fatalf("автор в адресе и теле разный: %d %s", resp.StatusCode, out)
@@ -224,34 +222,5 @@ func TestConcurrentSameContentRollback(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(s.Files.Dir, hex.EncodeToString(sum[:]))); err != nil {
 			t.Fatalf("раунд %d: файл принятого вложения удалён откатом соседа", round)
 		}
-	}
-}
-
-// ротация идёт и last_ok ставится, ошибка видна в статусе
-func TestBackupAttachFailureStillRotates(t *testing.T) {
-	store.SkipPG(t, "снимки базы (VACUUM INTO) — только SQLite; бэкап Postgres — DOSKA-128")
-	s, _ := filesStore(t, 1024)
-	ctx := context.Background()
-	id := store.Mk(t, s, "x")
-	_, err := s.Attach(ctx, id, "a.txt", "claude-a", strings.NewReader("abc"))
-	store.Must(t, err)
-	dir := t.TempDir()
-	b := store.NewBackups(s, dir, 2)
-	for i := 0; i < 3; i++ {
-		b.Now = func() time.Time { return time.Date(2026, 1, 1+i, 3, 0, 0, 0, time.UTC) }
-		// ссылки лечь не могут: каталог файлов снимка занят файлом
-		name := store.BackupPrefix + b.Now().Format(store.BackupStamp) + store.BackupSuffix
-		store.Must(t, os.WriteFile(filepath.Join(dir, store.FilesDir(name)), []byte("x"), 0o640))
-		st, err := b.Run(ctx)
-		if err == nil || st.OK || st.AttachError == "" || st.LastOK == "" || st.Tasks == nil {
-			t.Fatalf("снимок %d: err=%v status=%+v", i, err, st)
-		}
-		if ru := st.In(i18n.LangRU); ru.AttachError != i18n.Tr(i18n.LangRU, "err.backup.attachments") || ru.Error != ru.AttachError {
-			t.Fatalf("ошибка вложений по-русски: %+v", ru)
-		}
-	}
-	names, _ := b.List()
-	if len(names) != 2 {
-		t.Fatalf("ротация при ошибке вложений не прошла: %v", names)
 	}
 }

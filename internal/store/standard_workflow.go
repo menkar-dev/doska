@@ -1,10 +1,9 @@
 package store
 
-// Форма живой доски, общая для SQLite №26 и шага №4 Postgres; достраивает посев, только если процесс №1 не правили.
+// Форма живой доски (шаг №4); достраивает посев, только если процесс №1 не правили.
 
 import (
 	"context"
-	"database/sql"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -47,27 +46,6 @@ func loadStandardWorkflow() (stdWorkflow, error) {
 	return w, nil
 }
 
-// Запросы пишутся с ?; бэкенд переводит их сам.
-type stdTx interface {
-	exec(q string, args ...any) error
-	column(q string, args ...any) ([]string, error)
-}
-
-type stdDialect struct {
-	boolean bool // Postgres: флаги — boolean, SQLite: 0/1
-	nowExpr string
-}
-
-func (d stdDialect) flag(b bool) any {
-	if d.boolean {
-		return b
-	}
-	if b {
-		return 1
-	}
-	return 0
-}
-
 // Все колонки, по которым посев сравнивается с правкой руками.
 func stdFingerprint(s stdStatus) string {
 	wo, q := 0, 0
@@ -80,7 +58,7 @@ func stdFingerprint(s stdStatus) string {
 	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d|%d", s.Key, s.Label, s.Color, s.Category, s.WIP, s.Pos, wo, q)
 }
 
-func standardWorkflowUntouched(tx stdTx, w stdWorkflow) (bool, error) {
+func standardWorkflowUntouched(tx pgxRunner, w stdWorkflow) (bool, error) {
 	names, err := tx.column(`SELECT name FROM workflows WHERE id = 1`)
 	if err != nil || len(names) != 1 || names[0] != w.Name {
 		return false, err
@@ -105,7 +83,7 @@ func standardWorkflowUntouched(tx stdTx, w stdWorkflow) (bool, error) {
 }
 
 // Идемпотентна: после неё отпечаток уже не совпадает с посевом.
-func applyStandardWorkflow(tx stdTx, d stdDialect) error {
+func applyStandardWorkflow(tx pgxRunner) error {
 	w, err := loadStandardWorkflow()
 	if err != nil {
 		return err
@@ -121,12 +99,12 @@ func applyStandardWorkflow(tx stdTx, d stdDialect) error {
 		}
 		if err := tx.exec(`UPDATE workflow_statuses SET label = ?, color = ?, category = ?, wip = ?, pos = ?, waits_owner = ?, queue = ?
 			WHERE workflow_id = 1 AND key = ?`,
-			s.Label, s.Color, s.Category, wip, s.Pos, d.flag(s.WaitsOwner), d.flag(s.Queue), s.Key); err != nil {
+			s.Label, s.Color, s.Category, wip, s.Pos, s.WaitsOwner, s.Queue, s.Key); err != nil {
 			return err
 		}
 		if err := tx.exec(`INSERT INTO workflow_statuses (workflow_id, key, label, color, category, wip, pos, waits_owner, queue)
 			VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-			s.Key, s.Label, s.Color, s.Category, wip, s.Pos, d.flag(s.WaitsOwner), d.flag(s.Queue)); err != nil {
+			s.Key, s.Label, s.Color, s.Category, wip, s.Pos, s.WaitsOwner, s.Queue); err != nil {
 			return err
 		}
 	}
@@ -137,11 +115,11 @@ func applyStandardWorkflow(tx stdTx, d stdDialect) error {
 			}
 		}
 	}
-	return tx.exec(`INSERT INTO audit (at, author, subject, text) VALUES (` + d.nowExpr + `, 'миграция', 'workflow:1',
-		'Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов (DOSKA-144)')`)
+	return tx.exec(`INSERT INTO audit (at, author, subject, text) VALUES (now(), 'миграция', 'workflow:1',
+		'Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов')`)
 }
 
-func verifyStandardWorkflow(tx stdTx) error {
+func verifyStandardWorkflow(tx pgxRunner) error {
 	w, err := loadStandardWorkflow()
 	if err != nil {
 		return err
@@ -179,66 +157,19 @@ func verifyStandardWorkflow(tx stdTx) error {
 	return nil
 }
 
-type sqlStdTx struct {
-	ctx context.Context
-	tx  *sql.Tx
-}
-
-func (t sqlStdTx) exec(q string, args ...any) error {
-	_, err := t.tx.ExecContext(t.ctx, q, args...)
-	return err
-}
-
-func (t sqlStdTx) column(q string, args ...any) ([]string, error) {
-	rows, err := t.tx.QueryContext(t.ctx, q, args...)
+func (r pgxRunner) column(q string, args ...any) ([]string, error) {
+	rows, err := r.rows(q, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []string
-	for rows.Next() {
-		var v string
-		if err := rows.Scan(&v); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
+	for _, row := range rows {
+		out = append(out, migStr(row[0]))
 	}
-	return out, rows.Err()
-}
-
-// №26: данные, схемы не трогает.
-func standardWorkflowSQLite(ctx context.Context, tx *sql.Tx) error {
-	return applyStandardWorkflow(sqlStdTx{ctx, tx}, stdDialect{nowExpr: `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`})
-}
-
-type pgStdTx struct {
-	ctx context.Context
-	tx  pgx.Tx
-}
-
-func (t pgStdTx) exec(q string, args ...any) error {
-	_, err := t.tx.Exec(t.ctx, rebind(q), args...)
-	return err
-}
-
-func (t pgStdTx) column(q string, args ...any) ([]string, error) {
-	rows, err := t.tx.Query(t.ctx, rebind(q), args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var v string
-		if err := rows.Scan(&v); err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // flow_rev сдвигают триггеры.
 func standardWorkflowPG(ctx context.Context, tx pgx.Tx) error {
-	return applyStandardWorkflow(pgStdTx{ctx, tx}, stdDialect{boolean: true, nowExpr: `now()`})
+	return applyStandardWorkflow(pgxRunner{ctx, tx})
 }

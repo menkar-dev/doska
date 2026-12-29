@@ -52,7 +52,7 @@ func newAgentsEnv(t *testing.T, mod ...func(*Config)) *agentsEnv {
 		f(&cfg)
 	}
 	e.svc = service.New(st)
-	h, err := NewHandler(st, e.svc, nil, cfg)
+	h, err := NewHandler(st, e.svc, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestEveryWriteRefusesUnknownAuthor(t *testing.T) {
 			t.Fatal(err)
 		}
 		store.Mk(t, st, "a card", func(n *store.NewTask) { n.Project = "infra" })
-		h, err := NewHandler(st, service.New(st), nil, Config{AllowedHosts: []string{"*"}, Token: token, noAuth: token == ""})
+		h, err := NewHandler(st, service.New(st), Config{AllowedHosts: []string{"*"}, Token: token, noAuth: token == ""})
 		if err != nil {
 			t.Fatal(err)
 		}

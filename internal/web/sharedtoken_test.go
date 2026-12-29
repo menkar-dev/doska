@@ -59,7 +59,7 @@ func sharedServer(t *testing.T, mode SharedTokenMode, lim *Limiter) (*httptest.S
 	if err := st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode, Limiter: lim})
+	h, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode, Limiter: lim})
 	if err != nil {
 		t.Fatal(err)
 	}

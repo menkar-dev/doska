@@ -220,7 +220,7 @@ func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*U
 
 var ErrBadLogin = issue.ErrBadLogin
 
-// только они вправе назвать владельца
+// только они вправе назвать owner
 const (
 	ProviderBuiltin = issue.ProviderBuiltin
 	ProviderLegacy  = issue.ProviderLegacy
@@ -258,6 +258,16 @@ func (s *AuthService) OpenSession(ctx context.Context, userID int64, byToken boo
 // вход отключённого мёртв
 func (s *AuthService) SessionUser(ctx context.Context, id string, now time.Time) (*UserDTO, bool) {
 	u, ok := issue.SessionUser(ctx, s.sessions, s.users, s.units, id, now)
+	return userDTO(u), ok
+}
+
+// see issue.OpenKnownMark
+func (s *AuthService) OpenKnownMark(ctx context.Context, userID int64, replaced string, issued, expires time.Time) (string, error) {
+	return issue.OpenKnownMark(ctx, s.units, userID, replaced, issued, expires)
+}
+
+func (s *AuthService) KnownMarkUser(ctx context.Context, id string, now time.Time) (*UserDTO, bool) {
+	u, ok := issue.KnownMarkUser(ctx, s.sessions, s.users, id, now)
 	return userDTO(u), ok
 }
 

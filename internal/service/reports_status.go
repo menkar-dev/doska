@@ -320,7 +320,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 	// по её категории и флагам статуса
 	taskRole := func(t *issue.Task) string {
 		in := infos[t.Status]
-		// «ждёт владельца» — по категории из infos, а не по задаче
+		// waits_owner — по категории из infos, а не по задаче
 		return workflow.StatusRole(t.Status, t.Category, in.queue, in.waitsOwner && in.Category == "waiting")
 	}
 	specs := StatusSections
@@ -426,7 +426,7 @@ func jqlKeyList(keys []string) string {
 	return "(" + strings.Join(q, ", ") + ")"
 }
 
-// По номеру задачи, а не по строке («DOSKA-18» раньше «DOSKA-100»); «none» — в конец.
+// По номеру задачи, а не по строке («TSK-18» раньше «TSK-100»); «none» — в конец.
 func EpicLess(ka, ha, kb, hb string) bool {
 	ia, ea := strconv.ParseInt(strings.TrimPrefix(ka, "e"), 10, 64)
 	ib, eb := strconv.ParseInt(strings.TrimPrefix(kb, "e"), 10, 64)

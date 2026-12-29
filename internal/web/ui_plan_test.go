@@ -49,7 +49,7 @@ const planRowSel = `.sp-panel[data-plan-side=backlog] .sp-row`
 
 const sprintRowSel = `.sp-panel[data-plan-side=sprint] .sp-row[data-id]`
 
-func TestBrowserPlanRendersBothPanelsDOSKA49(t *testing.T) {
+func TestBrowserPlanRendersBothPanels(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, true, 12)
 		u.login()
@@ -90,7 +90,7 @@ func TestBrowserPlanRendersBothPanelsDOSKA49(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanCapacityMarkersDOSKA49(t *testing.T) {
+func TestBrowserPlanCapacityMarkers(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, true, 12)
 		u.login()
@@ -113,7 +113,7 @@ func TestBrowserPlanCapacityMarkersDOSKA49(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanMobileNoHScrollDOSKA49(t *testing.T) {
+func TestBrowserPlanMobileNoHScroll(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, true, 12)
 		u.login()
@@ -133,7 +133,7 @@ func TestBrowserPlanMobileNoHScrollDOSKA49(t *testing.T) {
 	})
 }
 
-func TestBrowserCreateDefaultsToBacklogDOSKA61(t *testing.T) {
+func TestBrowserCreateDefaultsToBacklog(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, false, 10)
 		u.login()

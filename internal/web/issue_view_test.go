@@ -60,7 +60,7 @@ func TestIssueFormats(t *testing.T) {
 		t.Fatal("даты, размеры, виды файлов")
 	}
 	if !strings.Contains(string(avatar(i18n.LangEN, "claude-a", true)), `class="yt-ava lg agent"`) || strings.Contains(string(avatar(i18n.LangEN, store.Owner(), false)), "agent") {
-		t.Fatal("аватар: агент — квадратом, владелец — кругом")
+		t.Fatal("аватар: агент — квадратом, owner — кругом")
 	}
 }
 

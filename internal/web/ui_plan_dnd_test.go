@@ -43,7 +43,7 @@ func (u *U) planDrag(src, dst string, frac float64) planDragRes {
 	return r
 }
 
-func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
+func TestBrowserPlanDragDrop(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
 		u.login()
@@ -101,7 +101,7 @@ func TestBrowserPlanDragDropDOSKA51(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanDragGroupDOSKA51(t *testing.T) {
+func TestBrowserPlanDragGroup(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
 		u.login()

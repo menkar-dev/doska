@@ -37,17 +37,15 @@ func stdDump(t testing.TB, db *sql.DB) string {
 
 func stdVerify(t testing.TB, s *Store) {
 	t.Helper()
-	tx, err := s.DB.Begin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback()
-	if err := verifyStandardWorkflow(sqlStdTx{context.Background(), tx}); err != nil {
+	tx := pgxTx(t, s)
+	// an open transaction would block the next migration of the same test
+	defer tx.Rollback(context.Background())
+	if err := verifyStandardWorkflow(pgxRunner{context.Background(), tx}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// Таким его оставляют SQLite №3+№25 и schema_pg.sql, пока шаг миграции не отработал.
+// Таким его оставляет schema_pg.sql, пока шаг миграции не отработал.
 func stdReseed(t testing.TB, s *Store) {
 	t.Helper()
 	w, err := loadStandardWorkflow()
@@ -59,10 +57,9 @@ func stdReseed(t testing.TB, s *Store) {
 			t.Fatal(err)
 		}
 	}
-	d := stdDialect{boolean: testBackendPG}
 	for _, u := range w.Untouched {
 		if _, err := s.DB.Exec(`INSERT INTO workflow_statuses (workflow_id, key, label, color, category, pos, waits_owner, queue)
-			VALUES (1, ?, ?, ?, ?, ?, ?, ?)`, u.Key, u.Label, u.Color, u.Category, u.Pos, d.flag(u.WaitsOwner), d.flag(u.Queue)); err != nil {
+			VALUES (1, ?, ?, ?, ?, ?, ?, ?)`, u.Key, u.Label, u.Color, u.Category, u.Pos, u.WaitsOwner, u.Queue); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -138,7 +135,7 @@ func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
 		t.Fatal("посев не отличается от цели — тест ничего не проверяет")
 	}
 	audits := func() (n int) {
-		s.DB.QueryRow(`SELECT count(*) FROM audit WHERE subject = 'workflow:1' AND text LIKE '%DOSKA-144%'`).Scan(&n)
+		s.DB.QueryRow(`SELECT count(*) FROM audit WHERE subject = 'workflow:1' AND text LIKE '%доведён до формы живой доски%'`).Scan(&n)
 		return
 	}
 	a0 := audits()
@@ -203,41 +200,5 @@ func TestStandardWorkflowLeavesCustomisedAlone(t *testing.T) {
 				t.Fatalf("процесс %q → %q, журнал %d → %d", wfName, after, audits, audits2)
 			}
 		})
-	}
-}
-
-func TestStandardWorkflowMigration26(t *testing.T) {
-	SkipPG(t, "user_version и файл — только SQLite")
-	for _, edited := range []bool{false, true} {
-		path := t.TempDir() + "/m.db"
-		s, err := OpenFile(t, path, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := stdDump(t, s.DB)
-		stdReseed(t, s)
-		if edited {
-			if _, err := s.DB.Exec(`UPDATE workflow_statuses SET label = 'Сделано' WHERE workflow_id = 1 AND key = 'done'`); err != nil {
-				t.Fatal(err)
-			}
-			want = stdDump(t, s.DB)
-		}
-		// Откат до 25 повторяет и №27: убираем его следы, чтобы он накатился заново.
-		if _, err := s.DB.Exec(`DROP TRIGGER assignee_link_ins; DROP TRIGGER assignee_link_upd; DROP INDEX tasks_assignee_id; ALTER TABLE tasks DROP COLUMN assignee_id; DROP TABLE fields; DROP INDEX sessions_user; ALTER TABLE sessions DROP COLUMN user_id; DROP TABLE project_members; DROP TABLE users; ALTER TABLE tasks DROP COLUMN custom`); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := s.DB.Exec(`PRAGMA user_version = 25`); err != nil {
-			t.Fatal(err)
-		}
-		s.Close()
-		for i := 0; i < 2; i++ {
-			if s, err = OpenFile(t, path, 0); err != nil {
-				t.Fatal(err)
-			}
-			if got := stdDump(t, s.DB); got != want {
-				t.Fatalf("правка=%v, открытие %d:\n%s\nждали:\n%s", edited, i+1, got, want)
-			}
-			s.Close()
-		}
 	}
 }

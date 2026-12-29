@@ -64,7 +64,7 @@ func TestNoPlainTextForBrowser(t *testing.T) {
 	owner.want(t, "POST", "/api/v1/users", map[string]any{"username": "plain", "password": "plain-password-1", "author": "owner"}, 201)
 	plain := mustLogin(t, srv, "plain", "plain-password-1")
 	routes := uiRoutes(t)
-	for who, s := range map[string]*sess{"владелец": owner, "без прав": plain, "без входа": nil} {
+	for who, s := range map[string]*sess{"owner": owner, "без прав": plain, "без входа": nil} {
 		for _, p := range routes {
 			var opts []reqOpt
 			if s != nil {
@@ -118,7 +118,7 @@ func TestErrorPageWithDatabaseDown(t *testing.T) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

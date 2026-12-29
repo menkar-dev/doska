@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -219,19 +220,19 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 		return c.ParseFS(webFS, files...)
 	}
 	var p pages
-	if p.board, err = one("board.html", "launch.html"); err != nil {
+	if p.board, err = one("board.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.backlog, err = one("backlog.html"); err != nil {
 		return nil, err
 	}
-	if p.task, err = one("task.html", "settings_common.html", "launch.html"); err != nil {
+	if p.task, err = one("task.html", "settings_common.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
-	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html", "launch.html"); err != nil {
+	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
-	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html"); err != nil {
+	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.imports, err = one("settings_import.html", "settings_common.html"); err != nil {
@@ -364,7 +365,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	}{c, p.Items, next})
 }
 
-// без входа — владельца
+// без входа — owner
 func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	all := r.URL.Query().Get("all") != ""
 	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{UnreadOnly: !all, Limit: store.NotifyMax})
@@ -603,12 +604,11 @@ type common struct {
 	LinkTypes    any
 	Types        []store.TaskType
 	Owner        string
-	Backup       *store.BackupStatus
 	ShowArchived bool
 	Scripts      []string
 	Versions     []*service.VersionDTO
 	Sprints      []*service.SprintDTO
-	Unread       int                // непрочитанные уведомления владельца
+	Unread       int                // непрочитанные уведомления owner
 	Quick        *service.SprintDTO // идущий, иначе ближайший запланированный
 	Lang         string
 	URI          string
@@ -680,7 +680,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	return common{Create: a.createForm(r.Context(), projects, sprints), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
-		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status().In(langOf(r)), ShowArchived: show,
+		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
 
@@ -777,6 +777,7 @@ type column struct {
 	wipMixed bool
 	seen     int  // сколько процессов описывают этот ключ
 	Add      bool // the workflow lets a new issue into the column
+	Total    int  // все карточки колонки в проекте и спринте, при любом фильтре; считается только при лимите
 }
 
 func (c *column) WIPText() string {
@@ -786,7 +787,12 @@ func (c *column) WIPText() string {
 	return strconv.Itoa(len(c.Cards)) + " / " + strconv.Itoa(*c.WIP)
 }
 
-func (c *column) Over() bool { return c.WIP != nil && len(c.Cards) > *c.WIP }
+func (c *column) Over() bool { return c.WIP != nil && c.Total > *c.WIP }
+
+func (c *column) Limit() int { return *c.WIP }
+
+// фильтры скрыли часть карточек колонки с лимитом
+func (c *column) Filtered() bool { return c.WIP != nil && c.Total != len(c.Cards) }
 
 func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 	wfs := map[int64]*workflow.Workflow{}
@@ -856,6 +862,8 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		cats = append(cats, "cancelled")
 	}
 	f.Category, f.Status = cats, nil
+	bar := a.quickBar(r, f.Project)
+	f.Also = bar.queries()
 	tasks, problem, err := a.listTasks(r, &f)
 	if err != nil {
 		uiErr(w, r, err)
@@ -934,6 +942,10 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		kept = append(kept, c)
 	}
 	cols = kept
+	if err := countColumns(r.Context(), a.svc.Tasks().List, cols, f); err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.markAddable(r.Context(), cols, f.Project, sprint)
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	c := a.common(r, "board", "title.board")
@@ -955,12 +967,49 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
 	c.Scripts = []string{"/static/board.js"}
+	if f.Project != "" && service.PrincipalOf(r.Context()).Require(service.PermAdminister, f.Project) == nil {
+		bar.Configure = "/settings/projects/" + url.PathEscape(f.Project) + "#quick"
+	} else if f.Project == "" && service.IsAdmin(r.Context()) {
+		bar.Configure = "/settings/workspace#quick"
+	}
 	code := http.StatusOK
 	if problem != nil {
 		code = http.StatusBadRequest
 	}
 	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem})
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, len(tasks)})
+}
+
+// Отобрано ли на доске что-то сверх проекта и спринта.
+func narrowed(f store.Filter) bool {
+	f.Project, f.Sprint, f.Category, f.Status, f.Sort = "", "", nil, nil, ""
+	f.IncludeArchived, f.ArchivedProject = false, false
+	return !reflect.DeepEqual(f, store.Filter{})
+}
+
+// Лимит WIP и его цвет — по всем карточкам колонки, а не по видимым.
+func countColumns(ctx context.Context, list func(context.Context, store.Filter) ([]*store.Task, error), cols []*column, f store.Filter) error {
+	var keys []string
+	for _, c := range cols {
+		c.Total = len(c.Cards)
+		if c.WIP != nil {
+			keys = append(keys, c.Key)
+		}
+	}
+	if len(keys) == 0 || !narrowed(f) {
+		return nil
+	}
+	n := map[string]int{}
+	if _, err := list(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Status: keys,
+		IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject, CountByStatus: n}); err != nil {
+		return err
+	}
+	for _, c := range cols {
+		if c.WIP != nil {
+			c.Total = max(n[c.Key], len(c.Cards)) // JQL может показать и давно закрытые
+		}
+	}
+	return nil
 }
 
 // не разобрался jql — список без него и объяснение
@@ -1469,6 +1518,14 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/settings/projects/"+url.PathEscape(pick), http.StatusFound)
 }
 
+type gitSettings struct {
+	Project  string
+	ReadOnly bool
+	Admin    bool // may set the common token
+	Repos    []service.GitRepoDTO
+	Server   *service.GitProjectServerDTO // nil without a connector
+}
+
 func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if err := service.PrincipalOf(ctx).Require(service.PermAdminister, r.PathValue("key")); err != nil {
@@ -1512,9 +1569,23 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	labels, _ := a.svc.Labels().List(ctx)
+	quick, err := a.svc.QuickFilters().List(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js", "/static/people.js"}
+	git, err := a.svc.Git().List(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	gitView := gitSettings{Project: proj.Key, ReadOnly: proj.Archived, Admin: service.CanManageTokens(ctx), Repos: git.Repos}
+	if len(git.Servers) > 0 {
+		gitView.Server = &git.Servers[0]
+	}
 	var launch *service.LaunchSettingsDTO
 	if service.IsAdmin(ctx) {
 		if launch, err = a.svc.Runs().Settings(ctx, proj.Key); err != nil {
@@ -1534,8 +1605,10 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		LabelCount     int
 		People         *service.ProjectPeopleDTO
 		Launch         *service.LaunchSettingsDTO
+		Git            gitSettings
+		Quick          []service.QuickDTO
 		Perms          []string
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, service.Permissions()})
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, gitView, quick, service.Permissions()})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
@@ -1594,11 +1667,23 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	quick, err := a.svc.QuickFilters().List(ctx, "")
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	servers, err := a.svc.Git().Servers(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
 		Current   *service.WorkflowView
 		Audit     []service.AuditEntryDTO
 		Demo      service.DemoDTO
-	}{c, wfs, cur, audit, demo})
+		Quick     []service.QuickDTO
+		Git       []service.GitServerDTO
+	}{c, wfs, cur, audit, demo, quick, servers})
 }

@@ -75,7 +75,6 @@ type WorkflowPlan struct {
 	Moves   []Move   `json:"moves"`
 	Moved   int      `json:"moved"`
 	Applied bool     `json:"applied"`
-	Backup  string   `json:"backup,omitempty"`
 	// только для чтения
 	Skipped int `json:"skipped_archived"`
 	// План показан, сохранить нельзя.
@@ -303,23 +302,6 @@ func archivedReopen(ctx context.Context, wf WorkflowRepo, cur, next *workflow.Wo
 	return i18n.Invalid("err.wf.reopen_archived", strings.Join(hs, ", "), strings.Join(names, ", "))
 }
 
-// Только если какая-то карточка едет.
-func snapshotBefore(ctx context.Context, r AdminRepo, plan *WorkflowPlan) error {
-	if !r.HasBackup() {
-		return nil
-	}
-	for _, m := range plan.Moves {
-		if m.Moves() && m.Count+m.Archived > 0 {
-			if err := r.Backup(ctx); err != nil {
-				return i18n.NewMsg(nil, "err.backup.before_migration", []any{i18n.Nested(err)})
-			}
-			plan.Backup = "ok"
-			return nil
-		}
-	}
-	return nil
-}
-
 func describeStatuses(ss []workflow.WStatus) string {
 	parts := make([]string, len(ss))
 	for i, st := range ss {
@@ -515,7 +497,7 @@ func CreateWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, in Work
 	return id, err
 }
 
-// После резервной копии, одной транзакцией.
+// Одной транзакцией.
 func SaveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64, in WorkflowInput) (*WorkflowPlan, error) {
 	p, err := saveWorkflow(ctx, repo, r, id, in)
 	return p.Render(i18n.LangOfCtx(ctx)), err
@@ -556,9 +538,6 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 		if m.Required {
 			return plan, i18n.Conflict("err.wf.delete_mapping_suggest", m.FromLabel, m.Count+m.Archived, m.To)
 		}
-	}
-	if err := snapshotBefore(ctx, r, plan); err != nil {
-		return nil, err
 	}
 	err = r.Write(ctx, func(tx AdminTx) error {
 		wf := tx.WorkflowTx()
@@ -622,7 +601,7 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 		if err := wf.RenameWorkflow(ctx, id, in.Name); err != nil {
 			return err
 		}
-		p.Moved, p.Applied, p.Backup = moved, true, plan.Backup
+		p.Moved, p.Applied = moved, true
 		*plan = *p
 		text := Ev("au.wf_changed", in.Name, joinWith("; ", p.Ev...))
 		if len(p.Ev) == 0 {
@@ -661,7 +640,7 @@ func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) e
 	})
 }
 
-// После резервной копии, одной транзакцией.
+// Одной транзакцией.
 func SetProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key string, in ProjectWorkflowInput) (*WorkflowPlan, error) {
 	p, err := setProjectWorkflow(ctx, repo, r, key, in)
 	return p.Render(i18n.LangOfCtx(ctx)), err
@@ -680,9 +659,6 @@ func setProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key
 		if m.Required {
 			return plan, i18n.Invalid("err.wf.missing_suggest", m.FromLabel, m.Count, m.To)
 		}
-	}
-	if err := snapshotBefore(ctx, r, plan); err != nil {
-		return nil, err
 	}
 	err = r.Write(ctx, func(tx AdminTx) error {
 		wf := tx.WorkflowTx()
@@ -716,7 +692,7 @@ func setProjectWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, key
 		if err != nil {
 			return err
 		}
-		p.Moved, p.Applied, p.Backup = moved, true, plan.Backup
+		p.Moved, p.Applied = moved, true
 		*plan = *p
 		return tx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_wf", ws[0].Name, ws[1].Name, moved))
 	})

@@ -16,7 +16,7 @@ func TestDashboardOverRESTMCPAndUI(t *testing.T) {
 	a := store.Mk(t, s, "<em>моя</em>", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = store.Owner() })
 	store.Mk(t, s, "чужая <b>ждёт</b>", func(n *store.NewTask) { n.Project = "infra"; n.Assignee = "claude-a"; n.BlockedBy = []int64{a} })
 	store.Must(t, store.ErrOnly(s.CreateVersion(ctx, "infra", store.VersionInput{Name: store.Ptr("<i>r</i>"), Author: "test"})))
-	h, err := newEnrollingHandler(s, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(s, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestDashboardOverRESTMCPAndUI(t *testing.T) {
 	}
 	txt, isErr = toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_dashboard", "arguments": map[string]any{}}))
 	if isErr || !strings.Contains(txt, `"reason": "waits for INF-1"`) || !strings.Contains(txt, `"blocks": [`) {
-		t.Fatalf("get_dashboard владельца: %s", txt)
+		t.Fatalf("get_dashboard owner: %s", txt)
 	}
 
 	page := string(call(t, srv, "GET", "/dashboard", nil, 200))

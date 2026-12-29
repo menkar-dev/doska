@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -50,7 +49,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	Must(t, err)
 	ns := inbox(t, s, Owner())
 	if len(ns) != 1 || ns[0].Kind != "mention" || ns[0].EntryKind != "comment" || ns[0].Author != "claude-b" {
-		t.Fatalf("упоминание владельца: %+v", ns)
+		t.Fatalf("упоминание owner: %+v", ns)
 	}
 	if !contains(whoWatches(t, s, id), "claude-b") {
 		t.Fatal("комментатор не следит")
@@ -126,30 +125,4 @@ func contains(xs []string, x string) bool {
 		}
 	}
 	return false
-}
-
-func TestMigration16SeedsWatchers(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v15.db")
-	db := MigrateTo(t, path, 15)
-	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x')`)
-	MustExec(t, db, `INSERT INTO tasks(id, title, status, project, priority, assignee, rank, created_at, updated_at, search)
-		VALUES (1, 't', 'todo', 'p', 2, 'claude-a', 'm', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 't')`)
-	MustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'event', 'владелец', 'Создана', '2026-01-01T00:00:00.000Z'),
-		(1, 'comment', 'claude-b', 'x', '2026-01-02T00:00:00.000Z'), (1, 'event', 'claude-c', 'Статус', '2026-01-03T00:00:00.000Z')`)
-	db.Close()
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v15 → v16: %v", err)
-	}
-	defer s.Close()
-	if w := whoWatches(t, s, 1); !reflect.DeepEqual(w, []string{Owner(), "claude-a", "claude-b"}) {
-		t.Fatalf("наблюдатели из истории: %q", w)
-	}
-	var n int
-	s.DB.QueryRow(`SELECT COUNT(*) FROM notifications`).Scan(&n)
-	if n != 0 {
-		t.Fatalf("старые записи разбудили: %d", n)
-	}
 }

@@ -75,7 +75,7 @@ func (s *Store) CanSeeTask(ctx context.Context, id int64) error {
 func hiddenProject(p string) error { return i18n.NotFound("err.nf.project", p) }
 
 // WhoFor — чьи уведомления и сводку показывать: вошедший пользователь видит только свои
-// (владелец — под своей подписью из справочника).
+// (owner — под своей подписью из справочника).
 func WhoFor(ctx context.Context, who string) string {
 	if p := PrincipalOf(ctx); p != nil && !p.Owner {
 		return p.Name
@@ -153,8 +153,16 @@ func (s *Store) RedactLog(ctx context.Context, entries []Entry) ([]Entry, error)
 	if err != nil {
 		return nil, err
 	}
+	blockers, err := h.blockerEntries(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
 	out := entries[:0:0]
 	for _, e := range entries {
+		if b, ok := blockers[e.ID]; ok && e.Kind == "event" {
+			out = append(out, b)
+			continue
+		}
 		if e.Kind == "event" {
 			hidden, err := h.hides(ctx, e.Text)
 			if err != nil {

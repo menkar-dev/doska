@@ -345,10 +345,10 @@ func visibleText(body string) string {
 }
 
 // латиница, законная на русской странице: данные, клавиши, поля JQL
-var ruPageData = strings.Fields(`Doska Backlog Code review Device Owner Progress Review Testing Waiting Won't for Standard
+var ruPageData = strings.Fields(`Doska Backlog Bugs Code review Device Owner Progress Review Testing Waiting Won't for Standard
 	Child Hello Seeded Epic Done Blocked old cur next test work infra INF claude epic
 	Default Administrator Developer Viewer Contributor Project administrator developer viewer contributor
-	Del dod dor estimate fixVersion key label migration type schema`)
+	Del dod dor estimate fixVersion key label migration type schema branch Downloads`)
 
 func TestI18nNoEnglishInRussianPages(t *testing.T) {
 	known := map[string]bool{}

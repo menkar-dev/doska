@@ -16,13 +16,12 @@ import (
 
 type taskRepo struct {
 	q            Querier
-	d            Dialect
 	now          func() time.Time
 	archiveAfter func() time.Duration // читаются при каждом запросе: тесты подменяют их после сборки
 }
 
 func (s *Store) taskRepo() taskRepo {
-	return taskRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }, archiveAfter: func() time.Duration { return s.archiveAfter }}
+	return taskRepo{q: s.DB, now: func() time.Time { return s.Now() }, archiveAfter: func() time.Duration { return s.archiveAfter }}
 }
 
 func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
@@ -151,6 +150,12 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 		}
 	}
 	rows.Close()
+	if err := markBranches(ctx, q, byID); err != nil {
+		return err
+	}
+	if err := markPulls(ctx, q, byID); err != nil {
+		return err
+	}
 
 	rows, err = q.QueryContext(ctx, `SELECT l.kind, l.src, l.dst, ost.category, o.points, o.title, o.seq, ost.project_prefix, o.project, s.project
 		FROM task_links l JOIN tasks s ON s.id = l.src JOIN tasks o ON o.id = CASE l.kind WHEN '`+linkBlocks+`' THEN l.src ELSE l.dst END
@@ -269,7 +274,7 @@ func (r taskRepo) ResolveRef(ctx context.Context, ref string) (int64, error) {
 
 // В байтовом порядке.
 func (r taskRepo) Assignees(ctx context.Context) ([]string, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+AndVis(ctx, "project")+` GROUP BY assignee ORDER BY `+r.d.ByteOrder("assignee"))
+	rows, err := r.q.QueryContext(ctx, `SELECT assignee FROM tasks WHERE assignee <> ''`+AndVis(ctx, "project")+` GROUP BY assignee ORDER BY assignee COLLATE "C"`)
 	if err != nil {
 		return nil, err
 	}
@@ -399,12 +404,22 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	var jq *JQLQuery
 	if strings.TrimSpace(f.JQL) != "" {
 		var err error
-		if jq, err = CompileJQL(ctx, r.q, r.d, f.JQL, r.now()); err != nil {
+		if jq, err = CompileJQL(ctx, r.q, f.JQL, r.now()); err != nil {
 			return nil, err
 		}
 		if jq.Where != "" {
 			where = append(where, jq.Where)
 			args = append(args, jq.Args...)
+		}
+	}
+	for _, src := range f.Also {
+		q, err := CompileJQL(ctx, r.q, src, r.now())
+		if err != nil {
+			return nil, err
+		}
+		if q.Where != "" {
+			where = append(where, q.Where)
+			args = append(args, q.Args...)
 		}
 	}
 	if len(f.IDs) > 0 {
@@ -498,6 +513,13 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	if f.CountInto != nil {
 		return nil, r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+taskFrom+cond, args...).Scan(f.CountInto)
+	}
+	if f.CountByStatus != nil {
+		rows, err := r.q.QueryContext(ctx, `SELECT st.status_key, COUNT(*) FROM `+taskFrom+cond+` GROUP BY st.status_key`, args...)
+		if err != nil {
+			return nil, err
+		}
+		return nil, scanCounts(rows, f.CountByStatus)
 	}
 	q := `SELECT ` + taskCols + ` FROM ` + taskFrom + cond
 	switch {
@@ -646,4 +668,17 @@ func MineSQL(ctx context.Context) (string, any) {
 		return "(t.assignee_id IS NOT NULL AND t.assignee_id = ?)", self.UserID
 	}
 	return "t.assignee = ?", self.Author
+}
+
+func scanCounts(rows *sql.Rows, into map[string]int) error {
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		var n int
+		if err := rows.Scan(&key, &n); err != nil {
+			return err
+		}
+		into[key] = n
+	}
+	return rows.Err()
 }

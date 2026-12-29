@@ -40,7 +40,7 @@ var (
 )
 
 func TestMain(m *testing.M) {
-	code := m.Run()
+	code := store.PgTestMain(m)
 	if uiBrowser != nil {
 		uiBrowser.close()
 	}
@@ -141,7 +141,7 @@ func refreshScript() string {
 
 func (u *U) refreshEvery(ms int) { u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil) }
 
-// реальные 15 с: гонку тика с сохранениями проверяет TestBrowserEditTaskAllFieldsFastRefreshDOSKA252
+// реальные 15 с: гонку тика с сохранениями проверяет TestBrowserEditTaskAllFieldsFastRefresh
 func (u *U) slowRefresh() { u.refreshEvery(15000) }
 
 // провал — пропуск с ключом карточки, прохождение — провал с просьбой убрать строку
@@ -204,11 +204,10 @@ func newU(t *testing.T, b *browser) *U {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	dir := t.TempDir()
-	st, err := store.OpenStore(filepath.Join(dir, "taskboard.db"), 7*24*time.Hour, filepath.Join(dir, "backups"))
+	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store.FreeStandardWorkflow(t, st)
 	if st.Files, err = store.NewFiles(filepath.Join(dir, "attachments"), 10<<20, 24*time.Hour); err != nil {
 		st.Close()
 		t.Fatal(err)
@@ -226,7 +225,7 @@ func newU(t *testing.T, b *browser) *U {
 	rand.Read(tok)
 	token := hex.EncodeToString(tok)
 	host := ln.Addr().String()
-	h, err := newEnrollingHandler(st, nil, Config{Token: token, AllowedHosts: []string{host}})
+	h, err := newEnrollingHandler(st, Config{Token: token, AllowedHosts: []string{host}})
 	if err != nil {
 		ln.Close()
 		st.Close()

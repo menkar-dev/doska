@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -19,7 +20,6 @@ type app struct {
 	store   *store.Store
 	svc     *service.Service
 	pages   map[string]*pages
-	backups *store.Backups // nil — резервных копий нет (тесты без файла базы)
 	limiter *Limiter
 	// пусто — токена у сервиса нет
 	sharedMode SharedTokenMode
@@ -30,19 +30,15 @@ type app struct {
 	issueGen string
 }
 
-func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Config) (http.Handler, error) {
+func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler, error) {
 	p, err := loadPages(st)
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, svc: svc, pages: p, backups: bk, limiter: cfg.Limiter, pingEvery: cfg.runnerPing, issueGen: service.SecretGen(cfg.IssueSecret),
+	a := &app{store: st, svc: svc, pages: p, limiter: cfg.Limiter, pingEvery: cfg.runnerPing, issueGen: service.SecretGen(cfg.IssueSecret),
 		plainExternal: !cfg.HTTPSOnly && ExternalHosts(cfg.AllowedHosts)}
 	if cfg.Token != "" {
 		a.sharedMode = cfg.sharedMode()
-	}
-	if bk != nil && st.Snapshot == nil {
-		// только после свежей резервной копии
-		st.Snapshot = bk.Snapshot
 	}
 	cfg.auth, cfg.users, cfg.tokens, cfg.agents = svc.Auth(), svc.Users(), svc.Tokens(), svc.Agents()
 	cfg.forwardedNoted = new(atomic.Int64)
@@ -59,6 +55,13 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	if l := cfg.Limiter; l != nil && cfg.loginLimiter == nil {
 		cfg.loginLimiter = NewLimiter(int(l.burst)*loginBurstFactor, l.refill)
 	}
+	if l := cfg.Limiter; l != nil && cfg.knownLimiter == nil {
+		cfg.knownLimiter = NewLimiter(int(l.burst), l.refill)
+		cfg.knownLimiter.now = l.now
+	}
+	if cfg.now == nil {
+		cfg.now = time.Now
+	}
 	if cfg.open, err = openSet(cfg.Providers); err != nil {
 		return nil, err
 	}
@@ -70,6 +73,7 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	a.routesAgentTokens(rt)
 	a.routesPermissions(rt)
 	a.routesRuns(rt)
+	a.routesGit(rt, cfg)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
 	routesLang(mux, cfg.secure)
@@ -92,16 +96,12 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	})
-	// только «ok» или «degraded» (резервная копия не удалась); код не меняется: перезапуск копию не починит
+	// только «ok»; подробности — в логе
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		if err := st.Ping(r.Context()); err != nil {
 			log.Printf("healthz: база: %v", err)
 			http.Error(w, "unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		if s := bk.Status(); s != nil && !s.OK {
-			w.Write([]byte("degraded\n"))
 			return
 		}
 		w.Write([]byte("ok\n"))
@@ -120,11 +120,13 @@ func NewHandler(st *store.Store, svc *service.Service, bk *store.Backups, cfg Co
 	h = a.runnerGate(cfg, runners, h)
 	issuing := a.issueRoutes(cfg)
 	h = issueGate(issuing, h)
+	reports := a.gitReportRoutes(cfg)
+	h = gitGate(reports, h)
 	h = cfg.healthOnly(h, mux)
 	h = crossOrigin(h)
 	h = hostGuard(cfg.AllowedHosts, h)
 	h = cfg.securityHeaders(h)
-	return routed{h, rt.table, append(append(mux.patterns, runners.patterns...), issuing.patterns...)}, nil
+	return routed{h, rt.table, slices.Concat(mux.patterns, runners.patterns, issuing.patterns, reports.patterns)}, nil
 }
 
 // LISTEN_ADDR без хоста, 0.0.0.0 или :: слушает и loopback; с конкретным хостом — только его

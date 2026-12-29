@@ -25,7 +25,7 @@ type wstatusIn struct {
 	Color      string `json:"color,omitempty" jsonschema:"#rrggbb"`
 	Category   string `json:"category" jsonschema:"{categories}"`
 	WIP        *int   `json:"wip,omitempty" jsonschema:"work-in-progress limit"`
-	WaitsOwner bool   `json:"waits_owner,omitempty" jsonschema:"only category waiting: the issue waits for the owner"`
+	WaitsOwner bool   `json:"waits_owner,omitempty" jsonschema:"only category waiting: the issue waits for a decision"`
 	Queue      bool   `json:"queue,omitempty" jsonschema:"only category active: taken into a sprint, not started yet"`
 }
 
@@ -72,6 +72,17 @@ type unreleaseIn struct {
 type worklogDeleteIn struct {
 	Author string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token) — the author of the entry"`
 	ID     int64  `json:"id" jsonschema:"work log entry number (id in worklog from get_task)"`
+}
+
+type quickIn struct {
+	Action      string  `json:"action" jsonschema:"list, save (create, or change by id) or delete"`
+	Author      string  `json:"author,omitempty" jsonschema:"your agent name, for save and delete"`
+	ID          int64   `json:"id,omitempty" jsonschema:"filter number, to change or delete"`
+	Project     string  `json:"project,omitempty" jsonschema:"for list and a new filter; empty — workspace-wide"`
+	Name        *string `json:"name,omitempty" jsonschema:"button text, up to 40 characters"`
+	JQL         *string `json:"jql,omitempty" jsonschema:"query without ORDER BY"`
+	Description *string `json:"description,omitempty" jsonschema:"tooltip"`
+	Position    *int    `json:"position,omitempty" jsonschema:"place in the row, from 0"`
 }
 
 type filterDeleteIn struct {
@@ -266,7 +277,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "unrelease_version",
 		Annotations: closedW,
-		Description: "Take the release mark off a version. Only at the owner's request.",
+		Description: "Take the release mark off a version. Only when the user asks.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in unreleaseIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -285,7 +296,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "delete_worklog",
 		Annotations: destructiveW,
-		Description: "Delete your own work log entry (id from get_task, worklog): its time goes back to the remaining estimate. Other people's and the owner's — rejected.",
+		Description: "Delete your own work log entry (id from get_task, worklog): its time goes back to the remaining estimate. Other people's and the owner account's — rejected.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in worklogDeleteIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -299,7 +310,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "delete_filter",
 		Annotations: destructiveW,
-		Description: "Delete your own saved filter (name or number). Someone else's and the owner's — rejected.",
+		Description: "Delete your own saved filter (name or number). Someone else's and the owner account's — rejected.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in filterDeleteIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -333,7 +344,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "create_project",
 		Annotations: closedW,
-		Description: "Create a project (administrators only). Its workflow is workflow_id or the default one. Projects are the owner's decision: create them at his request.",
+		Description: "Create a project (administrators only). Its workflow is workflow_id or the default one. Projects are the user's decision: create them only when asked.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createProjectIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -370,7 +381,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "archive_project",
 		Annotations: closedW,
-		Description: "Archive a project: its issues become read-only. Requires confirm=true. Only at the owner's request.",
+		Description: "Archive a project: its issues become read-only. Requires confirm=true. Only when the user asks.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in archiveProjectIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -448,6 +459,40 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	})
 
 	addTool(s, &mcp.Tool{
+		Name:        "quick_filters",
+		Annotations: closedW,
+		Description: "Quick filter buttons above the board: list, save or delete. Writing: project administrators; workspace-wide ones: administrators only.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in quickIn) (*mcp.CallToolResult, any, error) {
+		if in.Action == "list" {
+			v, err := svc.QuickFilters().List(ctx, in.Project)
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(map[string]any{"items": v})
+		}
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		dto := service.QuickInputDTO{Name: in.Name, JQL: in.JQL, Description: in.Description, Position: in.Position, Author: in.Author}
+		var v any = map[string]bool{"ok": true}
+		var err error
+		switch {
+		case in.Action == "delete":
+			err = svc.QuickFilters().Delete(ctx, in.ID, in.Author)
+		case in.Action != "save":
+			err = i18n.Invalid("err.quick.action", in.Action)
+		case in.ID == 0:
+			v, err = svc.QuickFilters().Create(ctx, in.Project, dto)
+		default:
+			v, err = svc.QuickFilters().Update(ctx, in.ID, dto)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(v)
+	})
+
+	addTool(s, &mcp.Tool{
 		Name:        "create_label",
 		Annotations: closedW,
 		Description: "Create a label with a color and a description (create_labels=true in create_task makes one without them). Administrators only; create deliberately.",
@@ -511,7 +556,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "create_workflow",
 		Annotations: closedW,
-		Description: "Create a workflow (administrators only): name and statuses/transitions, or copy_from another workflow. It moves no issues. Workflows are the owner's decision: create them at his request.",
+		Description: "Create a workflow (administrators only): name and statuses/transitions, or copy_from another workflow. It moves no issues. Workflows are the user's decision: create them only when asked.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createWorkflowIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -528,7 +573,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Name:        "save_workflow",
 		Annotations: closedW,
 		Description: "Save a workflow whole: name, statuses, transitions (administrators only). Without dry_run=false it is only a plan (changes, moves: how many issues go from where to where), nothing is written. " +
-			"A status with issues cannot be removed without mapping (the refusal names how many it holds). need_backlog=true in the plan: no status of category backlog is left — give that category to one of the remaining statuses, otherwise the workflow is not saved. To rename a status key pass the status with its id (get_workflow): it is renamed in place, issues stay; without id the old key is removed and the new one added. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
+			"A status with issues cannot be removed without mapping (the refusal names how many it holds). need_backlog=true in the plan: no status of category backlog is left — give that category to one of the remaining statuses, otherwise the workflow is not saved. To rename a status key pass the status with its id (get_workflow): it is renamed in place, issues stay; without id the old key is removed and the new one added. Applying is allowed here only when no issue moves; a change that moves issues is applied by an administrator in the UI after looking at the plan.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in saveWorkflowIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -544,7 +589,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		Name:        "set_project_workflow",
 		Annotations: closedW,
 		Description: "Move a project to another workflow (administrators only). Without dry_run=false it is only a plan (moves: how many issues go from which status to which), nothing is written. " +
-			"mapping — old status -> new one. Applying is allowed here only when no issue moves; a change that moves issues is applied by the owner after looking at the plan.",
+			"mapping — old status -> new one. Applying is allowed here only when no issue moves; a change that moves issues is applied by an administrator in the UI after looking at the plan.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in setProjectWorkflowIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -613,7 +658,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "get_summary",
 		Annotations: readOnly,
-		Description: "Backlog header totals as in GET /api/summary: SP by status and by project, remaining SP, open and unestimated issues. Without the backup status; get_status is a different screen (/api/status).",
+		Description: "Backlog header totals as in GET /api/summary: SP by status and by project, remaining SP, open and unestimated issues. get_status is a different screen (/api/status).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in summaryIn) (*mcp.CallToolResult, any, error) {
 		sum, err := svc.Tasks().Summary(ctx, in.ArchivedProjects)
 		if err != nil {
@@ -624,7 +669,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 }
 
 // runPlan: сначала всегда пробный прогон; применять агенту можно, только если карточки
-// никуда не переезжают — перенос решает владелец по плану. Повторно это проверяет Store
+// никуда не переезжают — перенос применяет администратор по плану. Повторно это проверяет Store
 // внутри транзакции (NoMoves): между планом и записью карточки могли переехать.
 func runPlan(ctx context.Context, dry bool, run func(dry, noMoves bool) (*service.WorkflowPlanDTO, error)) (*mcp.CallToolResult, any, error) {
 	plan, err := run(true, false)

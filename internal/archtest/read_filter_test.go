@@ -25,7 +25,7 @@ var unfiltered = reasons(map[string][]string{
 		"store/run_repo.go:runRepo.RunIssueOf",
 		"store/run_repo.go:runRepo.StaleRuns",
 	},
-	"входящие демо владельцу сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
+	"входящие демо owner сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",
 		"store/label_repo.go:labelSelect",
@@ -113,6 +113,7 @@ var unfiltered = reasons(map[string][]string{
 		"store/workflow_repo.go:movableQuery",
 		"store/worklog_repo.go:worklogTx.DeleteWorklog",
 	},
+	"проверка перед стартом: есть ли на доске хоть что-то": {"store/pgstore.go:HoldsBoard"},
 	"только администратору": {
 		"store/user_repo.go:userRepo.LastSeen",
 		"store/workflow_repo.go:workflowRepo.StatusCounts",
@@ -122,7 +123,7 @@ var unfiltered = reasons(map[string][]string{
 		"store/report_repo.go:reportRepo.FlowSeedDay",
 		"store/report_repo.go:reportRepo.FlowDays",
 	},
-	"флаг «ждёт владельца»: по нему отбирают из уже видимых": {
+	"флаг «ждёт owner»: по нему отбирают из уже видимых": {
 		"store/report_repo.go:reportRepo.WaitsOwnerTasks",
 	},
 	"точки всей доски: отдаёт их SprintBurndown только видящему всё": {
@@ -133,13 +134,11 @@ var unfiltered = reasons(map[string][]string{
 
 // читают всю доску по роли файла
 var unfilteredFiles = map[string]string{
-	"store/schema.go":                 "миграции",
+	"store/journal_status_ids.go":     "миграции",
 	"store/sprint_tails_migration.go": "миграции",
 	"store/directory_migration.go":    "миграции",
 	"store/assignee_migration.go":     "migration: the whole board is read",
 	"store/demo_repo.go":              "заливка и удаление демо-проекта по его же ключу, только администратор",
-	"store/transfer.go":               "перенос SQLite → Postgres",
-	"store/backup.go":                 "проверка снимка",
 	"store/task_tx.go":                "единица работы: правила и записи задачи, право на которую уже проверено",
 }
 

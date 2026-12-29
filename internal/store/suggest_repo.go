@@ -14,14 +14,13 @@ import (
 
 type suggestRepo struct {
 	q   Querier
-	d   Dialect
 	now func() time.Time
 }
 
 var _ issue.SuggestRepo = suggestRepo{}
 
 func (s *Store) SuggestRepo() issue.SuggestRepo {
-	return suggestRepo{q: s.DB, d: s.Dialect, now: func() time.Time { return s.Now() }}
+	return suggestRepo{q: s.DB, now: func() time.Time { return s.Now() }}
 }
 
 func visPart(ctx context.Context, before, col, after sqlq.Frag) sqlq.Frag {
@@ -52,7 +51,7 @@ func visKeysPart(ctx context.Context, before, col, after sqlq.Frag) sqlq.Frag {
 }
 
 func (r suggestRepo) ValidateJQL(ctx context.Context, jql string) error {
-	_, err := CompileJQL(ctx, r.q, r.d, jql, r.now())
+	_, err := CompileJQL(ctx, r.q, jql, r.now())
 	return err
 }
 
@@ -277,10 +276,7 @@ func (r suggestRepo) SprintNames(ctx context.Context) ([]issue.SuggestSprint, er
 }
 
 func (r suggestRepo) Versions(ctx context.Context) ([]issue.SuggestVersion, error) {
-	projects := sqlq.Const(`group_concat(DISTINCT v.project)`)
-	if r.d.name() == "postgres" {
-		projects = sqlq.Const(`string_agg(DISTINCT v.project, ',')`)
-	}
+	projects := sqlq.Const(`string_agg(DISTINCT v.project, ',')`)
 	vis := visPart(ctx, sqlq.Const(` WHERE `), sqlq.Const(`v.project`), sqlq.Cat())
 	q := sqlq.Cat(sqlq.Const(`SELECT v.name, MIN(v.status), `), projects, sqlq.Const(`, COUNT(t.id)
 		FROM versions v LEFT JOIN tasks t ON t.fix_version = v.id`), vis, sqlq.Const(` GROUP BY v.name ORDER BY MIN(v.status) DESC, MAX(v.id) DESC LIMIT 60`))

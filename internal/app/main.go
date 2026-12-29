@@ -1,4 +1,4 @@
-// Doska — доска задач владельца и агентов.
+// Doska — доска задач для людей и агентов.
 package app
 
 import (
@@ -19,13 +19,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/github"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/view"
 	"github.com/menkar-dev/doska/internal/web"
 
 	_ "time/tzdata"
 
-	"github.com/menkar-dev/doska/internal/store" // в distroless нет зоны, а время в журнале владелец читает местное
+	"github.com/menkar-dev/doska/internal/store" // в distroless нет зон, а TZ должен работать
 )
 
 const defaultHosts = "127.0.0.1:8095,localhost:8095"
@@ -39,18 +40,11 @@ func env(key, def string) string {
 
 func Main() {
 	health := flag.Bool("health", false, "проверить /healthz локального сервиса, напечатать ответ и выйти (для HEALTHCHECK: в distroless нет curl)")
-	seed := flag.String("seed", "", "импортировать задачи из status-current.md в работающий сервис и выйти")
-	seedURL := flag.String("url", "http://127.0.0.1:8095", "адрес сервиса для -seed")
-	dry := flag.Bool("n", false, "с -seed: только показать, что будет создано; с -import-sqlite: перенести и сверить, но откатить")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
+	prepareFirst := flag.Bool("prepare", false, "compose: make the database passwords and copy the backup script into the shared volumes, then exit")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
 	keepTokens := flag.Bool("keep-tokens", false, "с -set-password: не отзывать личные токены пользователя")
-	snapshot := flag.Bool("snapshot", false, "снять резервную копию SQLite рядом с работающим сервисом (в его контейнере) и выйти")
 	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести без ролей), напечатать токен в stdout и выйти")
-	importSQLite := flag.String("import-sqlite", "", "перенести данные файла SQLite в Postgres (MIGRATE_DATABASE_URL), сверить и выйти; доска должна быть остановлена")
-	importReplace := flag.Bool("import-replace", false, "с -import-sqlite: заменить данные, если в Postgres уже есть задачи")
-	verifySQLite := flag.String("verify-sqlite", "", "сверить Postgres (MIGRATE_DATABASE_URL) с файлом SQLite, ничего не записывая, и выйти")
-	backToSQLite := flag.Bool("back-to-sqlite", false, "откат с Postgres: снять метку переноса с файла SQLite (DB_PATH), чтобы доска снова стартовала на нём, и выйти")
 	markRestored := flag.Bool("restored", false, "база восстановлена копией, которую сняла не доска (снимок тома, файл): отметить её до старта и выйти")
 	version := flag.Bool("version", false, "напечатать версию доски и Go, которым она собрана, и выйти")
 	flag.Parse()
@@ -62,18 +56,11 @@ func Main() {
 	if *health {
 		os.Exit(runHealth())
 	}
-	if *seed != "" {
-		if err := runSeed(*seed, *seedURL, *dry); err != nil {
-			log.Fatalf("seed: %v", err)
+	if *prepareFirst {
+		if err := prepare("/", os.Getenv); err != nil {
+			log.Fatalf("-prepare: %v", err)
 		}
 		return
-	}
-
-	if *backToSQLite {
-		os.Exit(runBackToSQLite(env("DB_PATH", "/data/taskboard.db")))
-	}
-	if *importSQLite != "" || *verifySQLite != "" {
-		os.Exit(runImport(*importSQLite, *verifySQLite, *dry, *importReplace))
 	}
 
 	addr := env("LISTEN_ADDR", ":8080")
@@ -94,6 +81,9 @@ func Main() {
 		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
 	}
+	if cfg.PublicURL, err = web.PublicURL(os.Getenv("PUBLIC_URL")); err != nil {
+		log.Fatal(err)
+	}
 	if s := os.Getenv(healthSecretEnv); s != "" && len(s) < 16 {
 		log.Fatalf("%s короче 16 символов — сгенерируйте случайный (docs/setup.ru.md, «Доступ»)", healthSecretEnv)
 	}
@@ -107,7 +97,10 @@ func Main() {
 		log.Fatal(err)
 	}
 	if *migrate {
-		url := env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL"))
+		url, err := withPassword(env("MIGRATE_DATABASE_URL", os.Getenv("DATABASE_URL")), os.Getenv("MIGRATE_DATABASE_PASSWORD_FILE"))
+		if err != nil {
+			log.Fatalf("-migrate: %v", err)
+		}
 		if url == "" {
 			log.Fatal("-migrate: задайте MIGRATE_DATABASE_URL (владелец схемы) или DATABASE_URL")
 		}
@@ -117,33 +110,26 @@ func Main() {
 		log.Printf("схема Postgres на версии %d", len(store.PgMigrations))
 		return
 	}
+	// its folder holds the attachments and session.key; the file itself is what a SQLite board left
 	dbPath := env("DB_PATH", "/data/taskboard.db")
 	days, err := strconv.Atoi(env("ARCHIVE_DAYS", "7"))
 	if err != nil || days < 0 {
 		log.Fatalf("ARCHIVE_DAYS=%q: ожидается число дней", os.Getenv("ARCHIVE_DAYS"))
 	}
-	backupDir := env("BACKUP_DIR", filepath.Join(filepath.Dir(dbPath), "backups"))
 	keep, err := strconv.Atoi(env("BACKUP_KEEP", "14"))
 	if err != nil || keep < 1 {
-		log.Fatalf("BACKUP_KEEP=%q: ожидается число снимков, не меньше 1", os.Getenv("BACKUP_KEEP"))
+		log.Fatalf("BACKUP_KEEP=%q: ожидается целое число не меньше 1", os.Getenv("BACKUP_KEEP"))
 	}
-	// задан — Postgres, пуст — файл SQLite
-	dbURL := os.Getenv("DATABASE_URL")
-	var st *store.Store
-	dbDesc := dbPath
-	if dbURL != "" {
-		st, err = store.OpenPG(dbURL, time.Duration(days)*24*time.Hour)
-		dbDesc = "postgres"
-	} else {
-		// старт на этом файле без DATABASE_URL молча расщепил бы доску надвое
-		if at, moved := movedToPostgres(dbPath); moved {
-			log.Fatalf("база %s перенесена в Postgres (%s), а DATABASE_URL не задан: доска на устаревшем файле не стартует. "+
-				"Верните DATABASE_URL в .env; осознанный откат на SQLite — doska -back-to-sqlite (docs/setup.ru.md)", dbPath, at)
-		}
-		st, err = store.OpenStore(dbPath, time.Duration(days)*24*time.Hour, backupDir)
-	}
+	dbURL, err := withPassword(os.Getenv("DATABASE_URL"), os.Getenv("DATABASE_PASSWORD_FILE"))
 	if err != nil {
-		log.Fatalf("база %s: %v", dbDesc, err)
+		log.Fatal(err)
+	}
+	if err := checkBoard(context.Background(), dbURL, dbPath); err != nil {
+		log.Fatal(err)
+	}
+	st, err := store.OpenPG(dbURL, time.Duration(days)*24*time.Hour)
+	if err != nil {
+		log.Fatalf("база postgres: %v", err)
 	}
 	defer st.Close()
 	svc := service.New(st)
@@ -198,31 +184,16 @@ func Main() {
 	if err != nil || totalMB < 0 {
 		log.Fatalf("ATTACH_TOTAL_MB=%q: ожидается число мегабайт (0 — без предела)", os.Getenv("ATTACH_TOTAL_MB"))
 	}
-	if err := store.CheckAttachDir(attachDir, filepath.Dir(dbPath), backupDir); err != nil {
+	if err := store.CheckAttachDir(attachDir, filepath.Dir(dbPath)); err != nil {
 		log.Fatal(err)
 	}
 	if st.Files, err = store.NewFiles(attachDir, int64(attachMB)<<20, time.Duration(keep+1)*24*time.Hour); err != nil {
 		log.Fatalf("каталог вложений %s: %v", attachDir, err)
 	}
 	st.Files.Total = int64(totalMB) << 20
-	// копии Postgres снимает pg_dump снаружи
-	var bk *store.Backups
-	if dbURL == "" {
-		bk = store.NewBackups(st, backupDir, keep)
-		st.Files.Oldest = bk.Oldest
-	}
-	if *snapshot {
-		if bk == nil {
-			log.Fatal("-snapshot: база в Postgres, копии снимает pgbackup")
-		}
-		if _, err := bk.Run(context.Background()); err != nil {
-			log.Fatalf("-snapshot: %v", err)
-		}
-		return
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	// после -snapshot и CLI-команд, когда вложения уже настроены
+	// после CLI-команд, когда вложения уже настроены
 	if err := svc.Demo().AutoInstall(ctx, env("DOSKA_DEMO", "on") != "off"); err != nil {
 		log.Printf("демо-проект не создан: %v", err)
 	}
@@ -238,7 +209,7 @@ func Main() {
 	if err := svc.Agents().RevokeSessions(ctx, service.SecretGen(cfg.IssueSecret)); err != nil {
 		log.Fatalf("токены агентов: %v", err)
 	}
-	if cfg.SharedMode, err = sharedMode(ctx, st, os.Getenv("TASKBOARD_SHARED_TOKEN_MODE")); err != nil {
+	if cfg.SharedMode, err = sharedMode(ctx, st, os.Getenv("TASKBOARD_SHARED_TOKEN_MODE"), cfg.HTTPSOnly || web.ExternalHosts(cfg.AllowedHosts)); err != nil {
 		log.Fatal(err)
 	}
 	var newKey bool
@@ -263,24 +234,25 @@ func Main() {
 	if cfg.HealthSecret = os.Getenv(healthSecretEnv); cfg.HealthSecret == "" {
 		cfg.HealthSecret, healthFile = newHealthSecret(), healthSecretPath(dbPath)
 	}
-	h, err := web.NewHandler(st, svc, bk, cfg)
+	secretKey := os.Getenv("TASKBOARD_SECRET_KEY")
+	if secretKey != "" && len(secretKey) < 32 {
+		log.Fatal("TASKBOARD_SECRET_KEY: не короче 32 символов")
+	}
+	svc.Git().UseServers(secretKey, github.New(github.API))
+	h, err := web.NewHandler(st, svc, cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Запись — с запасом на POST /api/admin/backup, который отвечает после снимка.
 	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 2 * time.Minute,
 		MaxHeaderBytes: 64 << 10}
 
 	legacyDone := make(chan struct{})
 	go func() { svc.Tokens().LoopLegacy(ctx, time.Minute); close(legacyDone) }()
+	gitDone := svc.Git().Start(ctx)
 	runsDone := make(chan struct{})
 	go func() { svc.Runs().Loop(ctx, 5*time.Second); close(runsDone) }()
 	srv.RegisterOnShutdown(svc.Runs().Close)
-	if bk != nil {
-		log.Printf("резервные копии: %s, хранить %d, раз в сутки", backupDir, keep)
-		go bk.Loop(ctx)
-	}
 	go func() {
 		t := time.NewTicker(24 * time.Hour)
 		defer t.Stop()
@@ -321,7 +293,7 @@ func Main() {
 			auth += ", выдача токенов агентам включена"
 		}
 		log.Printf("doska %s: слушаю %s, база %s, архив через %d дн., %s, Host: %s",
-			view.Version, addr, dbDesc, days, auth, strings.Join(cfg.AllowedHosts, ","))
+			view.Version, addr, "postgres", days, auth, strings.Join(cfg.AllowedHosts, ","))
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
@@ -332,6 +304,7 @@ func Main() {
 	srv.Shutdown(sctx)
 	<-legacyDone // до закрытия базы
 	<-runsDone
+	<-gitDone
 	log.Print("остановлен")
 }
 
@@ -341,4 +314,35 @@ func readPassword(in io.Reader) (string, error) {
 		return "", err
 	}
 	return strings.TrimRight(string(b), "\r\n"), nil
+}
+
+// checkBoard refuses to start where it would silently open an empty board next to a SQLite one. It writes nothing.
+func checkBoard(ctx context.Context, dbURL, dbPath string) error {
+	_, statErr := os.Stat(dbPath)
+	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+		return statErr
+	}
+	lite := statErr == nil
+	const howTo = `move the board with the last version that has the transfer (git tag sqlite-last, docs/setup.md, "Coming from SQLite"), then start this version again`
+	if dbURL == "" {
+		msg := "DATABASE_URL is not set: doska runs on Postgres only (docs/setup.md)"
+		if lite {
+			msg += fmt.Sprintf("; %s holds a SQLite board: %s; the file is left as it is", dbPath, howTo)
+		}
+		return errors.New(msg)
+	}
+	if !lite {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	held, err := store.HoldsBoard(ctx, dbURL)
+	if err != nil {
+		return fmt.Errorf("the database does not respond: %w", err)
+	}
+	if !held {
+		return fmt.Errorf("%s holds a SQLite board and the Postgres database is empty: %s. "+
+			"To start an empty board instead, move that file out of the data folder yourself", dbPath, howTo)
+	}
+	return nil
 }

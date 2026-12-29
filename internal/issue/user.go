@@ -17,7 +17,7 @@ const (
 	// и псевдоним его подписи
 	OwnerUser = "owner"
 
-	// владелец ровно один; агент — подпись в данных, без входа
+	// owner ровно один; агент — подпись в данных, без входа
 	KindOwner = "owner"
 	KindHuman = "human"
 	KindAgent = "agent"
@@ -51,7 +51,7 @@ type User struct {
 	CreatedAt   string
 }
 
-// Владелец — администратор всегда; блокировка — отдельно.
+// owner — администратор всегда; блокировка — отдельно.
 func GlobalAdmin(role, kind string) bool { return role == RoleAdmin || kind == KindOwner }
 
 func (u *User) IsAdmin() bool { return GlobalAdmin(u.Role, u.Kind) && !u.Disabled }

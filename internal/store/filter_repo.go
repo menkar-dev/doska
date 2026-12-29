@@ -10,11 +10,10 @@ import (
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
-// dialect и now нужны только для разбора JQL.
+// now нужно только для разбора JQL.
 type filterRepo struct {
-	q       Querier
-	dialect Dialect
-	now     func() time.Time
+	q   Querier
+	now func() time.Time
 	// Фильтр, запрос которого держится за невидимое, читающему не показывается; filterTx читает без отбора (имя уникально на всю доску, правка идёт по хранимому запросу).
 	scoped bool
 }
@@ -31,7 +30,7 @@ var (
 )
 
 func (s *Store) FilterRepo() issue.FilterRepo {
-	return filterRepo{q: s.DB, dialect: s.Dialect, now: func() time.Time { return s.Now() }, scoped: true}
+	return filterRepo{q: s.DB, now: func() time.Time { return s.Now() }, scoped: true}
 }
 
 func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) ([]*issue.SavedFilter, error) {
@@ -52,11 +51,11 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 		return out, err
 	}
 	rows.Close() // разбор запроса сам читает базу
-	return r.visible(ctx, out)
+	return r.narrow(ctx, out, func(*issue.SavedFilter) bool { return false })
 }
 
 // Сломанный для всех фильтр участнику не показывается.
-func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*issue.SavedFilter, error) {
+func (r filterRepo) narrow(ctx context.Context, fs []*issue.SavedFilter, inProject func(*issue.SavedFilter) bool) ([]*issue.SavedFilter, error) {
 	sight, err := statusRepo{q: r.q}.sight(ctx)
 	if err != nil {
 		return nil, err
@@ -64,11 +63,12 @@ func (r filterRepo) visible(ctx context.Context, fs []*issue.SavedFilter) ([]*is
 	me := issue.WriterOf(ctx)
 	seen := fs[:0]
 	for _, f := range fs {
-		jql, facts, err := NarrowJQLStatuses(ctx, r.q, r.dialect, f.JQL, r.now(), sight)
+		jql, facts, err := NarrowJQLStatuses(ctx, r.q, f.JQL, r.now(), sight)
 		if err != nil {
 			continue
 		}
 		if own := me != nil && f.Author != "" && (f.Author == me.Author || f.Author == me.Name); !own {
+			facts.NamesProject = facts.NamesProject || inProject(f)
 			ok, err := r.showsForeign(ctx, facts)
 			if err != nil {
 				return nil, err
@@ -145,11 +145,11 @@ func (r filterRepo) FilterNames(ctx context.Context) ([]string, error) {
 }
 
 func (r filterRepo) StoreJQL(ctx context.Context, jql string) (string, error) {
-	return RewriteJQLStatuses(ctx, r.q, r.dialect, jql, r.now(), true)
+	return RewriteJQLStatuses(ctx, r.q, jql, r.now(), true)
 }
 
 func (r filterRepo) ShowJQL(ctx context.Context, jql string) string {
-	if out, err := RewriteJQLStatuses(ctx, r.q, r.dialect, jql, r.now(), false); err == nil {
+	if out, err := RewriteJQLStatuses(ctx, r.q, jql, r.now(), false); err == nil {
 		return out
 	}
 	return jql

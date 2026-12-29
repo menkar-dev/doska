@@ -21,7 +21,7 @@ func newAdminMCP(t *testing.T) *adminMCP {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +430,7 @@ func (m *adminMCP) refused(name string, args map[string]any, want string) string
 }
 
 // и для последнего backlog-статуса, с need_backlog
-func TestMCPDeleteStatusWithCardsDOSKA259(t *testing.T) {
+func TestMCPDeleteStatusWithCards(t *testing.T) {
 	m := newAdminMCP(t)
 	w := func(kv map[string]any) map[string]any {
 		kv["author"] = "claude-a"

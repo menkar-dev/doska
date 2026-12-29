@@ -27,7 +27,7 @@ var providerRE = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 const maxSubject = 255
 
-// found == false и для отключённого, агента и владельца, названного внешним провайдером.
+// found == false и для отключённого, агента и owner, названного внешним провайдером.
 func LoginUser(ctx context.Context, users UserRepo, provider, subject string) (*User, bool, error) {
 	key := provider
 	if key == ProviderLegacy {

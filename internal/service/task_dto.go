@@ -58,6 +58,8 @@ type TaskDTO struct {
 	OpenBlockers  []int64  `json:"open_blockers,omitempty"`
 	// у задачи без проекта — #номер
 	BlockedByOpen []string                      `json:"blocked_by_open"`
+	HasBranch     bool                          `json:"has_branch,omitempty"`
+	PullState     string                        `json:"pull_state,omitempty"`
 	Parent        int64                         `json:"parent,omitempty"`
 	Subtasks      *RollupDTO                    `json:"subtasks_summary,omitempty"`
 	LeftSprint    bool                          `json:"left_sprint,omitempty"` // был в закрытом спринте при завершении, потом вынут
@@ -110,6 +112,7 @@ type TaskDetailDTO struct {
 	Attachments []*AttachmentDTO   `json:"attachments"`
 	Watchers    []*WatcherDTO      `json:"watchers"`
 	Sprints     []TaskSprintDTO    `json:"sprints,omitempty"` // нынешний последним
+	Git         []TaskGitDTO       `json:"git,omitempty"`
 }
 
 // outcome и points (SP при завершении) — только у закрытых
@@ -159,7 +162,7 @@ func NewTaskDTO(t *issue.Task) *TaskDTO {
 		ProjectArchived: t.ProjectArchived, ReadOnly: t.ReadOnly, AssigneeID: t.AssigneeID, FixVersionID: t.FixVersionID, FixVersion: t.FixVersion,
 		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState, NextSprint: t.NextSprint, Spent: t.Spent,
 		RemainingHours: t.RemainingHours, PriorityLabel: t.PriorityLabel, Score: t.Score, Overdue: t.Overdue,
-		OpenBlockers: t.OpenBlockers, BlockedByOpen: t.BlockedByOpen, Parent: t.Parent, LeftSprint: t.LeftSprint,
+		OpenBlockers: t.OpenBlockers, BlockedByOpen: t.BlockedByOpen, HasBranch: t.HasBranch, PullState: t.PullState, Parent: t.Parent, LeftSprint: t.LeftSprint,
 		Warnings: t.Warnings}
 	d.Subtasks = NewRollupDTO(t.Subtasks)
 	if t.Fields != nil {
@@ -198,7 +201,7 @@ func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 	}
 	return &TaskDetailDTO{TaskDTO: *NewTaskDTO(&d.Task), Relations: NewRelationsDTO(d.Relations), Log: EntryDTOs(d.Log),
 		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: attachmentDTOs(d.Attachments), Watchers: ws,
-		Sprints: taskSprintDTOs(d.Sprints)}
+		Sprints: taskSprintDTOs(d.Sprints), Git: TaskGitDTOs(d.Git)}
 }
 
 func NewSummaryDTO(s *issue.Summary) *SummaryDTO {

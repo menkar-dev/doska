@@ -18,7 +18,7 @@ import (
 )
 
 // Ответы на en и ru и дамп таблиц — байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestAdminCorpus|TestAdminRightsCorpus' (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestAdminCorpus|TestAdminRightsCorpus'.
 
 var adminTables = []struct{ name, order string }{
 	{"tasks", "id"},
@@ -141,7 +141,7 @@ func (h *adm) move(id int64, status string) {
 
 func compareAdminGolden(t *testing.T, name, res string) {
 	t.Helper()
-	gold := filepath.Join("testdata", "golden_"+name+"_"+scenarioBackend+".txt")
+	gold := filepath.Join("testdata", "golden_"+name+".txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(gold, []byte(res), 0o644); err != nil {
 			t.Fatal(err)
@@ -203,7 +203,7 @@ func TestAdminCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
-	h0, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h0, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,12 +493,8 @@ func TestAdminCorpus(t *testing.T) {
 	reopen := flowStatuses()
 	reopen[4]["category"] = "active"
 	h.both("wf archived reopen", "PUT", wp(flow), save(flow, "Flow", reopen, flowTransitions(), nil))
-	st.Snapshot = func(context.Context) error { return fmt.Errorf("диск полон") }
-	h.both("wf snapshot fails", "PUT", wp(flow), save(flow, "Flow", without(flowStatuses(), "review"), trWithout("review"), map[string]any{"mapping": map[string]string{"review": "done"}}))
-	st.Snapshot = func(context.Context) error { return nil }
 	h.one("wf apply recategorize", "PUT", wp(flow), save(flow, "Flow", recat, flowTransitions(), nil))
 	h.one("wf apply remove mapped", "PUT", wp(flow), save(flow, "Flow", without(recat, "review"), trWithout("review"), map[string]any{"mapping": map[string]string{"review": "done"}}))
-	st.Snapshot = nil
 	wf3 := without(recat, "review")
 	wf3[1] = map[string]any{"key": "doing", "label": "Doing", "color": "#3b5bdb", "category": "active", "wip": 3}
 	h.one("wf apply rename", "PUT", wp(flow), save(flow, "Flow v3", wf3, trWithout("review"), nil))
@@ -525,11 +521,7 @@ func TestAdminCorpus(t *testing.T) {
 	h.both("pwf unknown project", "POST", pw("ghost"), map[string]any{"workflow_id": 1, "author": "claude-dev"})
 	h.both("pwf archived", "POST", pw("old"), map[string]any{"workflow_id": 1, "author": "claude-dev"})
 	h.both("pwf apply needs mapping", "POST", pw("dev"), map[string]any{"workflow_id": 1, "author": "claude-dev"})
-	st.Snapshot = func(context.Context) error { return fmt.Errorf("диск полон") }
-	h.both("pwf snapshot fails", "POST", pw("dev"), map[string]any{"workflow_id": 1, "mapping": map[string]string{"doing": "in_progress", "blocked": "waiting_owner"}, "author": "claude-dev"})
-	st.Snapshot = func(context.Context) error { return nil }
 	h.one("pwf apply mapped", "POST", pw("dev"), map[string]any{"workflow_id": 1, "mapping": map[string]string{"doing": "in_progress", "blocked": "waiting_owner"}, "author": "claude-dev"})
-	st.Snapshot = nil
 	h.mcpBoth("mcp pwf dry", "set_project_workflow", map[string]any{"project": "mcpp", "workflow_id": flow2})
 	h.mcpOne("mcp pwf apply no moves", "set_project_workflow", map[string]any{"project": "mcpp", "workflow_id": flow2, "dry_run": false})
 	h.mcpBoth("mcp pwf apply with moves", "set_project_workflow", map[string]any{"project": "infra", "workflow_id": flow2, "dry_run": false})
@@ -551,12 +543,8 @@ func TestAdminCorpus(t *testing.T) {
 	h.both("project delete need confirm", "DELETE", "/api/projects/old?author=claude-dev", nil)
 	h.both("project delete wrong confirm", "DELETE", "/api/projects/old?delete_tasks=5&author=claude-dev", nil)
 	h.both("project delete unknown", "DELETE", "/api/projects/ghost?author=claude-dev", nil)
-	st.Snapshot = func(context.Context) error { return fmt.Errorf("диск полон") }
-	h.both("project delete snapshot fails", "DELETE", "/api/projects/old?delete_tasks=2&author=claude-dev", nil)
-	st.Snapshot = func(context.Context) error { return nil }
 	h.one("project delete confirmed", "DELETE", "/api/projects/old?delete_tasks=2&author=claude-dev", nil)
 	h.one("project delete empty", "DELETE", "/api/projects/mcpp?author=claude-dev", nil)
-	st.Snapshot = nil
 	h.one("project recreate old", "POST", "/api/projects", proj("old", nil))
 	tmp := h.id(h.one("wf create temp", "POST", "/api/workflows", wfBody("Temp", flowStatuses(), nil)))
 	h.one("workflow delete unused", "DELETE", wp(tmp)+"?author=claude-dev", nil)
@@ -714,7 +702,7 @@ func TestAdminRightsCorpus(t *testing.T) {
 	u.do("owner unreleases version", owner, "POST", fmt.Sprintf("/api/versions/%d/unrelease", v), map[string]any{})
 
 	af := u.once("agent saves filter", nil, "POST", "/api/filters?author=claude-a", map[string]any{"name": "Агентский", "jql": "project = doska", "author": "claude-a"})
-	of := u.once("owner saves filter", owner, "POST", "/api/filters", map[string]any{"name": "Владельца", "jql": "project = tracker"})
+	of := u.once("owner saves filter", owner, "POST", "/api/filters", map[string]any{"name": "owner", "jql": "project = tracker"})
 	uf := u.once("editor saves filter", alice, "POST", "/api/filters", map[string]any{"name": "Алисин", "jql": "project = doska", "author": "alice"})
 	_ = uf
 	fpath := func(id int64) string { return fmt.Sprintf("/api/filters/%d", id) }
@@ -725,12 +713,12 @@ func TestAdminRightsCorpus(t *testing.T) {
 	u.do("agent edits own filter", nil, "PATCH", fpath(af)+"?author=claude-a", map[string]any{"jql": "project = tracker", "author": "claude-a"})
 	u.do("editor edits owners filter", alice, "PATCH", fpath(of), map[string]any{"name": "Подмена alice", "author": "alice"})
 	u.do("editor deletes owners filter", alice, "DELETE", fpath(of)+"?author=alice", nil)
-	u.do("owner edits foreign filter", owner, "PATCH", fpath(af), map[string]any{"name": "Правка владельца"})
+	u.do("owner edits foreign filter", owner, "PATCH", fpath(af), map[string]any{"name": "Правка owner"})
 	u.do("owner deletes foreign filter", owner, "DELETE", fpath(af), nil)
 	u.do("agent deletes own filter", nil, "DELETE", fpath(uf)+"?author=alice", nil)
 	u.mcpTool("mcp agent saves", "save_filter", map[string]any{"author": "claude-a", "name": "Агент mcp", "jql": "project = doska"}, "en")
 	u.mcpBoth("mcp other agent replaces", "save_filter", map[string]any{"author": "claude-b", "name": "Агент mcp", "jql": "project = tracker"})
-	u.mcpBoth("mcp agent replaces owners", "save_filter", map[string]any{"author": "claude-a", "name": "Владельца", "jql": "project = doska"})
+	u.mcpBoth("mcp agent replaces owners", "save_filter", map[string]any{"author": "claude-a", "name": "owner", "jql": "project = doska"})
 	u.mcpBoth("mcp other agent deletes", "delete_filter", map[string]any{"author": "claude-b", "filter": "Агент mcp"})
 	u.mcpTool("mcp agent deletes own", "delete_filter", map[string]any{"author": "claude-a", "filter": "Агент mcp"}, "en")
 

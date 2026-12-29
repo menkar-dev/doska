@@ -16,7 +16,7 @@ import (
 )
 
 // Дамп таблиц и счётчики сессий байт в байт; пароли и хэши в эталон не попадают.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestUsersCorpus|TestUsersRightsCorpus|TestNotifyCorpus' (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestUsersCorpus|TestUsersRightsCorpus|TestNotifyCorpus'.
 
 // выдуманные пароли
 var corpusPasswords = []string{"corpus-pass-alice-1", "corpus-pass-bob-22", "corpus-pass-new-333", "corpus-pass-own-4444", "corpus-pass-owner-5", "owner-password-1"}
@@ -81,7 +81,7 @@ func TestUsersCorpus(t *testing.T) {
 	}
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
 	fixOwnerStamp(t, st)
-	h0, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h0, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func doLang(t *testing.T, srv *httptest.Server, s *sess, lang, method, path stri
 	return resp.StatusCode, raw
 }
 
-// владельца заводит OpenMem до того, как корпус зафиксировал часы
+// owner заводит OpenMem до того, как корпус зафиксировал часы
 func fixOwnerStamp(t *testing.T, st *store.Store) {
 	t.Helper()
 	if _, err := st.DB.Exec(`UPDATE users SET created_at = ? WHERE username = ?`, st.Stamp(), store.OwnerUser); err != nil {

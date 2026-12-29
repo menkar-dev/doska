@@ -226,7 +226,7 @@ var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch",
 	"CreateProject", "UpdateProject", "ArchiveProject", "UnarchiveProject", "DeleteProject",
 	"CreateWorkflow", "SaveWorkflow", "DeleteWorkflow", "SetProjectWorkflow",
 	"CreateLabel", "UpdateLabel", "MergeLabel", "DeleteLabel", "SetChecklists", "SetBoardSettings",
-	"CreateUser", "UpdateUser", "SetPassword", "SeedOwnerPassword", "SetMember", "OpenSession", "CloseSession", "Authenticate", "MarkRead", "Watch")
+	"CreateUser", "UpdateUser", "SetPassword", "SeedOwnerPassword", "SetMember", "OpenSession", "OpenKnownMark", "CloseSession", "Authenticate", "MarkRead", "Watch")
 
 func TestOnlyServiceRunsIssueScenarios(t *testing.T) {
 	dirs, err := filepath.Glob("../*")

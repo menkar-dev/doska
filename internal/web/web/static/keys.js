@@ -4,7 +4,7 @@
     d: "/dashboard", b: "/", l: "/backlog", s: "/sprints", r: "/releases", f: "/search", o: "/reports",
     m: "/roadmap", a: "/activity", t: "/status", n: "/sprints/plan", i: "/inbox", p: "/settings",
   };
-  // Справка по коду, а не по спеке §4.5: расхождения — планирование `g n`, a/Shift+A только там, Shift+x в списках и планировании. " / " — равноправные клавиши, " | " — «или».
+  // Справка повторяет обработчики: планирование `g n`, a/Shift+A только там, Shift+x в списках и планировании. " / " — равноправные клавиши, " | " — «или».
   const HELP = [
     ["general", [
       ["?", "help"], ["/", "search"], ["Esc", "close"],

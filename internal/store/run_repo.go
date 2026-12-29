@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
 	"strconv"
 	"time"
 
@@ -12,8 +11,7 @@ import (
 )
 
 type runRepo struct {
-	q  Querier
-	pg bool
+	q Querier
 }
 
 type runTx struct {
@@ -247,17 +245,10 @@ func (r runRepo) Launchers(ctx context.Context) (map[int64]bool, error) {
 	return out, rows.Err()
 }
 
-// A restored copy is told apart by launch_home: a marker in SQLite snapshots, table and xact ids in Postgres.
-const liteHome = "live"
-
+// A restored copy is told apart by launch_home: the table and the transaction that wrote the row.
 func (r runRepo) AtHome(ctx context.Context) (known, same bool, err error) {
 	var home, here string
-	if r.pg {
-		err = r.q.QueryRowContext(ctx, `SELECT home, 'launch_home'::regclass::oid::text || '/' || xmin::text FROM launch_home`).Scan(&home, &here)
-	} else {
-		here = liteHome
-		err = r.q.QueryRowContext(ctx, `SELECT home FROM launch_home`).Scan(&home)
-	}
+	err = r.q.QueryRowContext(ctx, `SELECT home, 'launch_home'::regclass::oid::text || '/' || xmin::text FROM launch_home`).Scan(&home, &here)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, false, nil
 	}
@@ -275,14 +266,9 @@ func (r runRepo) RestoredAt(ctx context.Context) (string, error) {
 
 func (r runTx) SetHome(ctx context.Context, restoredAt string) error {
 	at := sql.NullString{String: restoredAt, Valid: restoredAt != ""}
-	if r.pg {
-		_, err := r.tx.ExecContext(ctx, `INSERT INTO launch_home(id, home, restored_at)
-			VALUES (1, 'launch_home'::regclass::oid::text || '/' || pg_current_xact_id()::xid::text, ?)
-			ON CONFLICT (id) DO UPDATE SET home = excluded.home, restored_at = COALESCE(excluded.restored_at, launch_home.restored_at)`, at)
-		return err
-	}
-	_, err := r.tx.ExecContext(ctx, `INSERT INTO launch_home(id, home, restored_at) VALUES (1, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET home = excluded.home, restored_at = COALESCE(excluded.restored_at, launch_home.restored_at)`, liteHome, at)
+	_, err := r.tx.ExecContext(ctx, `INSERT INTO launch_home(id, home, restored_at)
+		VALUES (1, 'launch_home'::regclass::oid::text || '/' || pg_current_xact_id()::xid::text, ?)
+		ON CONFLICT (id) DO UPDATE SET home = excluded.home, restored_at = COALESCE(excluded.restored_at, launch_home.restored_at)`, at)
 	return err
 }
 
@@ -291,29 +277,6 @@ const markCopySQL = `INSERT INTO launch_home(id, home) VALUES (1, 'copy') ON CON
 func (r runTx) MarkCopy(ctx context.Context) error {
 	_, err := r.tx.ExecContext(ctx, markCopySQL)
 	return err
-}
-
-func markCopy(ctx context.Context, db *sql.DB) error {
-	var n int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'launch_home'`).Scan(&n); err != nil || n == 0 {
-		return err
-	}
-	_, err := db.ExecContext(ctx, markCopySQL)
-	return err
-}
-
-func MarkSQLiteCopy(ctx context.Context, path string) error {
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	return markCopy(ctx, db)
 }
 
 func (r runTx) SetLauncher(ctx context.Context, user int64, on bool, by, at string) (bool, error) {
@@ -424,10 +387,10 @@ func (r runTx) SetRunnerProject(ctx context.Context, runner int64, project strin
 	return err
 }
 
-func (s *Store) RunRepo() issue.RunRepo { return runRepo{s.DB, s.Dialect.name() == "postgres"} }
+func (s *Store) RunRepo() issue.RunRepo { return runRepo{s.DB} }
 
 func (u userUnit) RunTx() issue.RunTx {
-	return runTx{runRepo{u.tx, u.s.Dialect.name() == "postgres"}, u.tx}
+	return runTx{runRepo{u.tx}, u.tx}
 }
 
 func (u userUnit) Rights() issue.PermissionRepo { return permissionRepo{u.tx} }

@@ -34,7 +34,7 @@ func TestUnknownMentionAndPrune(t *testing.T) {
 		t.Fatalf("уведомления неизвестным: %d", rows)
 	}
 	if ns := inbox(t, s, Owner()); len(ns) != 1 || ns[0].Kind != "mention" {
-		t.Fatalf("владелец: %+v", ns)
+		t.Fatalf("owner: %+v", ns)
 	}
 	s.Comment(ctx, id, Owner(), "агенту")
 	MustExec(t, s.DB, `UPDATE notifications SET at = '2020-01-01T00:00:00.000Z'`)
@@ -42,7 +42,7 @@ func TestUnknownMentionAndPrune(t *testing.T) {
 		t.Fatalf("уборка непрочитанных агента: %d %v", n, err)
 	}
 	if u, _ := s.Unread(ctx, Owner()); u != 1 {
-		t.Fatal("непрочитанное владельца убрано")
+		t.Fatal("непрочитанное owner убрано")
 	}
 }
 
@@ -65,42 +65,13 @@ func TestBulkWakesEveryWatcher(t *testing.T) {
 	_, err := s.BulkEdit(ctx, BulkInput{IDs: ids, Priority: "P0", Author: "claude-a"})
 	Must(t, err)
 	if d := count(Owner()) - before[Owner()]; d != 3 {
-		t.Fatalf("владелец: +%d, ждали +3", d)
+		t.Fatalf("owner: +%d, ждали +3", d)
 	}
 	if d := count("claude-w") - before["claude-w"]; d != 3 {
 		t.Fatalf("подписчик: +%d, ждали +3", d)
 	}
 	if d := count("claude-a") - before["claude-a"]; d != 0 {
 		t.Fatalf("автор пакетной правки разбужен: +%d", d)
-	}
-}
-
-func TestMigration19DropsServiceWatchers(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v18.db")
-	db := MigrateTo(t, path, 18)
-	MustExec(t, db, `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, 'x')`)
-	MustExec(t, db, `INSERT INTO tasks(id, title, status, project, priority, rank, created_at, updated_at, search)
-		VALUES (1, 't', 'todo', 'p', 2, 'm', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 't')`)
-	MustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'event', 'api', 'Создана', '2026-01-01T00:00:00.000Z')`)
-	MustExec(t, db, `INSERT INTO watchers(task_id, who, since) VALUES (1, 'неизвестно', 'x'), (1, 'claude-b', 'x')`)
-	db.Close()
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v18 → v19: %v", err)
-	}
-	defer s.Close()
-	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v18-*.db")); len(snaps) != 1 {
-		t.Fatalf("снимок: %v", snaps)
-	}
-	if w := whoWatches(t, s, 1); len(w) != 1 || w[0] != "claude-b" {
-		t.Fatalf("наблюдатели после чистки: %q", w)
-	}
-	id, err := s.Create(context.Background(), NewTask{Title: "y"})
-	Must(t, err)
-	if w := whoWatches(t, s, id.ID); len(w) != 0 {
-		t.Fatalf("api следит: %q", w)
 	}
 }
 

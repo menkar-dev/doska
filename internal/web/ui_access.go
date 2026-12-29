@@ -63,7 +63,7 @@ type userRow struct {
 	Seen string
 }
 
-// у владельца токенов не бывает
+// у owner токенов не бывает
 func (u userRow) Tokens() bool { return u.Kind != service.KindOwner }
 
 type agentRow struct {

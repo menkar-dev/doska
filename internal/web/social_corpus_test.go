@@ -19,7 +19,7 @@ import (
 )
 
 // Ответы и дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestSocialCorpus|TestSocialRightsCorpus' (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestSocialCorpus|TestSocialRightsCorpus'.
 
 var socialTables = []struct{ name, order string }{
 	{"tasks", "id"},
@@ -34,7 +34,7 @@ var socialTables = []struct{ name, order string }{
 
 func compareSocialGolden(t *testing.T, name, res string) {
 	t.Helper()
-	gold := filepath.Join("testdata", "golden_"+name+"_"+scenarioBackend+".txt")
+	gold := filepath.Join("testdata", "golden_"+name+".txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(gold, []byte(res), 0o644); err != nil {
 			t.Fatal(err)
@@ -76,7 +76,7 @@ func TestSocialCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
+	h, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: usersToken})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestSocialCorpus(t *testing.T) {
 	mcpBoth("mcp unlink absent", "unlink_tasks", map[string]any{"from": f, "to": a, "type": "blocks"})
 	mcp("mcp unlink ok", "unlink_tasks", map[string]any{"from": f, "to": g, "type": "blocks"}, "en")
 
-	if _, err := st.Comment(ctx, g, store.Owner(), "слово владельца"); err != nil {
+	if _, err := st.Comment(ctx, g, store.Owner(), "слово owner"); err != nil {
 		t.Fatal(err)
 	}
 	rest("comment ok", "POST", fmt.Sprintf("/api/tasks/%d/comments", a), with(map[string]any{"text": "готово, @claude-qa и @claude-ba, @владелец, @неизвестный"}), "en")
@@ -278,7 +278,7 @@ func TestSocialCorpus(t *testing.T) {
 	both("comment unknown task", "POST", "/api/tasks/99999/comments", with(map[string]any{"text": "x"}))
 	cm := idOf(callAuth(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", e), with(map[string]any{"text": "первый вариант @claude-qa"}), 201))
 	foreign := idOf(callAuth(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/comments", e), map[string]any{"text": "чужой", "author": "claude-qa"}, 201))
-	oc, err := st.Comment(ctx, e, store.Owner(), "владельца")
+	oc, err := st.Comment(ctx, e, store.Owner(), "owner")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func TestSocialRightsCorpus(t *testing.T) {
 	tk := func(id int64, tail string) string { return fmt.Sprintf("/api/tasks/%d%s", id, tail) }
 
 	ac := once("alice comments", alice, "POST", tk(d1, "/comments"), map[string]any{"text": "от alice @bob @владелец", "author": "alice"}, nil)
-	oc := once("owner comments", owner, "POST", tk(d1, "/comments"), map[string]any{"text": "от владельца @alice", "author": "owner"}, nil)
+	oc := once("owner comments", owner, "POST", tk(d1, "/comments"), map[string]any{"text": "от owner @alice", "author": "owner"}, nil)
 	do("viewer comments", bob, "POST", tk(d1, "/comments"), map[string]any{"text": "наблюдатель", "author": "bob"}, nil)
 	do("outsider comments", carol, "POST", tk(tr, "/comments"), map[string]any{"text": "чужой проект", "author": "carol"}, nil)
 	do("invisible comments", alice, "POST", tk(ops, "/comments"), map[string]any{"text": "невидимый", "author": "alice"}, nil)
@@ -560,8 +560,8 @@ func TestSocialRightsCorpus(t *testing.T) {
 	do("alice edits owners", alice, "PATCH", fmt.Sprintf("/api/comments/%d", oc), map[string]any{"text": "подмена", "author": "alice"}, nil)
 	do("viewer edits", bob, "PATCH", fmt.Sprintf("/api/comments/%d", ac), map[string]any{"text": "подмена", "author": "bob"}, nil)
 	do("colleague edits", carol, "PATCH", fmt.Sprintf("/api/comments/%d", ac), map[string]any{"text": "подмена", "author": "carol"}, nil)
-	do("owner edits foreign", owner, "PATCH", fmt.Sprintf("/api/comments/%d", ac), map[string]any{"text": "владелец правит чужое", "author": "owner"}, nil)
-	do("owner edits own", owner, "PATCH", fmt.Sprintf("/api/comments/%d", oc), map[string]any{"text": "владелец правит своё", "author": "owner"}, nil)
+	do("owner edits foreign", owner, "PATCH", fmt.Sprintf("/api/comments/%d", ac), map[string]any{"text": "owner правит чужое", "author": "owner"}, nil)
+	do("owner edits own", owner, "PATCH", fmt.Sprintf("/api/comments/%d", oc), map[string]any{"text": "owner правит своё", "author": "owner"}, nil)
 	do("history visible", alice, "GET", fmt.Sprintf("/api/comments/%d/history", ac), nil, nil)
 	do("history hidden", carol, "GET", fmt.Sprintf("/api/comments/%d/history", once("tracker comment", bob, "POST", tk(tr, "/comments"), map[string]any{"text": "tracker", "author": "bob"}, nil)), nil, nil)
 	do("purge by editor", alice, "DELETE", fmt.Sprintf("/api/comments/%d/history", ac), nil, nil)

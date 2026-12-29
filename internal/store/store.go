@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -13,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
-	_ "modernc.org/sqlite"
 )
 
 var PointScale = issue.PointScale
@@ -28,14 +26,14 @@ const (
 
 // Подставляет пакет jql (init): реестр полей живёт выше хранилища.
 var (
-	CompileJQL = func(context.Context, Querier, Dialect, string, time.Time) (*JQLQuery, error) {
+	CompileJQL = func(context.Context, Querier, string, time.Time) (*JQLQuery, error) {
 		panic(hookUnset("CompileJQL", "jql.go"))
 	}
-	RewriteJQLStatuses = func(context.Context, Querier, Dialect, string, time.Time, bool) (string, error) {
+	RewriteJQLStatuses = func(context.Context, Querier, string, time.Time, bool) (string, error) {
 		panic(hookUnset("RewriteJQLStatuses", "status_rewrite.go"))
 	}
 	// sight по номеру статуса даёт номер видимого статуса с тем же ключом (0 — нет) и существует ли сам номер. Ошибка — запрос держится за невидимое.
-	NarrowJQLStatuses = func(_ context.Context, _ Querier, _ Dialect, _ string, _ time.Time, sight func(int64) (int64, bool)) (string, JQLFacts, error) {
+	NarrowJQLStatuses = func(_ context.Context, _ Querier, _ string, _ time.Time, sight func(int64) (int64, bool)) (string, JQLFacts, error) {
 		panic(hookUnset("NarrowJQLStatuses", "status_rewrite.go"))
 	}
 	CoercePatch = func(map[string]json.RawMessage) *string { panic(hookUnset("CoercePatch", "fields.go")) }
@@ -70,6 +68,7 @@ type TaskDetail struct {
 	Attachments []*Attachment
 	Watchers    []Watcher
 	Sprints     []issue.TaskSprint
+	Git         []*issue.GitWork
 }
 
 type (
@@ -82,46 +81,12 @@ var Summarize = issue.Summarize
 type StatusPoints = issue.StatusPoints
 
 type Store struct {
-	DB      *sql.DB
-	Dialect Dialect
-	// Тот же объект, что и d.
-	f Features
+	DB *sql.DB
 	// Проверка цикла и вставка связи должны видеть одно и то же состояние.
 	mu           sync.Mutex
 	Now          func() time.Time
 	archiveAfter time.Duration
-	// nil — без копии (тесты).
-	Snapshot        func(context.Context) error
-	schemaBackupDir string
-	Files           *Files
-}
-
-// Пустой schemaBackupDir — без снимка.
-func OpenStore(path string, archiveAfter time.Duration, schemaBackupDir ...string) (*Store, error) {
-	// secure_delete: стёртое затирается нулями в файле базы, а не лежит в свободных страницах.
-	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=secure_delete(1)"
-	if path != ":memory:" {
-		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
-	}
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		return nil, err
-	}
-	// :memory: иначе была бы своей базой на каждое соединение.
-	db.SetMaxOpenConns(1)
-	s := &Store{DB: db, Dialect: sqliteDialect{}, f: sqliteDialect{}, Now: time.Now, archiveAfter: archiveAfter}
-	if len(schemaBackupDir) > 0 && path != ":memory:" {
-		s.schemaBackupDir = schemaBackupDir[0]
-	}
-	if err := s.migrate(); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("migration: %w", err)
-	}
-	if err := s.EnsureOwner(context.Background()); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("owner: %w", err)
-	}
-	return s, nil
+	Files        *Files
 }
 
 func (s *Store) Close() error { return s.DB.Close() }
@@ -150,7 +115,7 @@ func authorOr(a string) string {
 const (
 	linkBlocks          = "blocks"
 	closedCategoriesSQL = `'done', 'cancelled'`
-	// `status = blocked` в старых запросах и фильтрах читается как «есть открытые блокеры». Статус с таким ключом, заведённый владельцем позже, имеет приоритет.
+	// `status = blocked` в старых запросах и фильтрах читается как «есть открытые блокеры». Статус с таким ключом, заведённый на доске позже, имеет приоритет.
 	LegacyBlockedKey = "blocked"
 )
 

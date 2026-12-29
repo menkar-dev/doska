@@ -2,11 +2,8 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"github.com/menkar-dev/doska/internal/issue"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -97,8 +94,6 @@ func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 	a := Mk(t, s, "a", InStrict)
 	SetStatus(t, s, a, "doing")
 	SetStatus(t, s, a, "review")
-	snaps := 0
-	s.Snapshot = func(context.Context) error { snaps++; return nil }
 	in := StrictFlow()
 	in.Statuses[2].Category = "done"
 	in.DryRun = true
@@ -107,8 +102,8 @@ func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 		t.Fatalf("предпросмотр смены категории: %v %+v", err, plan)
 	}
 	in.DryRun = false
-	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Moved != 1 || snaps != 1 {
-		t.Fatalf("применение: %v %+v, снимков %d", err, plan, snaps)
+	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Moved != 1 {
+		t.Fatalf("применение: %v %+v", err, plan)
 	}
 	tk, _ := s.Get(ctx, a)
 	if tk.DoneAt == "" || tk.Category != "done" || !LogHas(t, s, a, "category «"+workflow.CategoryLabel("waiting")+"» → «"+workflow.CategoryLabel("done")+"»") {
@@ -227,55 +222,5 @@ func TestSameWorkflowSwitchNoAudit(t *testing.T) {
 	}
 	if n1, _ := s.Audit(ctx, 100); len(n1) != len(n0) {
 		t.Fatal("запись в журнале настроек при смене процесса на тот же")
-	}
-}
-
-func TestMigrationPreflightFixesV1Data(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v1.db")
-	db, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(migrations[0].sql + `; PRAGMA user_version = 1;`); err != nil {
-		t.Fatal(err)
-	}
-	long := strings.Repeat("я", 300)
-	ins := `INSERT INTO tasks(id, title, description, status, project, priority, refs, due, points, hours, value, rank, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')`
-	MustExec(t, db, ins, 1, long, strings.Repeat("ж", 40000), "", " infra ", 9, "", "31.12.2026", 4, -1.0, 7, "a0")
-	MustExec(t, db, ins, 2, "   ", "", "todo", strings.Repeat("p", 70), 2, "", nil, 3, nil, nil, "b")
-	MustExec(t, db, ins, 3, "норм", "", "todo", "ok", 2, "", nil, nil, nil, nil, "C!")
-	MustExec(t, db, `INSERT INTO task_links(kind, src, dst, created_at) VALUES ('relates_to', 3, 1, 'x'), ('weird', 1, 2, 'x')`)
-	MustExec(t, db, `INSERT INTO entries(task_id, kind, author, text, at) VALUES (1, 'note', '', 't', 'x')`)
-	MustExec(t, db, `INSERT INTO task_tags(task_id, tag) VALUES (1, '  '), (2, ?), (3, 'ok')`, strings.Repeat("t", 80))
-	db.Close()
-
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция данных v1 с нарушениями: %v", err)
-	}
-	defer s.Close()
-	ctx := context.Background()
-	t1, _ := s.Get(ctx, 1)
-	if len([]rune(t1.Title)) != 200 || t1.Status != "todo" || t1.Project != "infra" || t1.Priority != 2 || t1.Due != "" ||
-		t1.Points != nil || t1.Hours != nil || t1.Value != nil || len(t1.Description) > 65536 {
-		t.Fatalf("#1 после подготовки: %+v", t1)
-	}
-	t2, _ := s.Get(ctx, 2)
-	if t2.Title != "(без заголовка)" || len(t2.Project) != 60 || len(t2.Tags) != 1 || len(t2.Tags[0]) != 60 {
-		t.Fatalf("#2 после подготовки: %+v", t2)
-	}
-	d1, _ := s.Detail(ctx, 1)
-	if len(d1.Relations.RelatesTo) != 1 || d1.Log[0].Author != "неизвестно" || d1.Log[0].Kind != "event" {
-		t.Fatalf("связи и журнал #1: %+v", d1)
-	}
-	ents, _ := os.ReadDir(filepath.Join(dir, "backups"))
-	if len(ents) != 1 || !strings.HasPrefix(ents[0].Name(), "premigration-schema-v1-") {
-		t.Fatalf("снимок перед миграцией схемы: %v", ents)
-	}
-	if got := CountTasks(t, filepath.Join(dir, "backups", ents[0].Name())); got != 3 {
-		t.Fatalf("в снимке %d задач", got)
 	}
 }

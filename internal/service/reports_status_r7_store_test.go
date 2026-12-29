@@ -173,7 +173,7 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 	store.Mk(t, s, "подзадача истории", in, func(n *store.NewTask) { n.Type = "subtask" }, child(story), store.WithStatus("testing"))
 	store.Mk(t, s, "ребёнок ревью", in, child(ep), store.WithStatus("review"))
 	store.Mk(t, s, "ребёнок готов", in, child(ep), store.WithStatus("ready"))
-	store.Mk(t, s, "сирота: ждёт владельца", in, store.WithStatus("waiting_owner"))
+	store.Mk(t, s, "сирота: ждёт owner", in, store.WithStatus("waiting_owner"))
 	store.Mk(t, s, "сирота: ждёт устройство", in, store.WithStatus("waiting_device"))
 	store.Mk(t, s, "сирота: тест", in, store.WithStatus("testing"))
 	blocker := store.Mk(t, s, "блокер", in, store.WithStatus("in_progress"))
@@ -240,7 +240,7 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 	}
 }
 
-// «ждёт владельца» — у статуса стандартного процесса, а не другого с тем же ключом
+// «ждёт owner» — у статуса стандартного процесса, а не другого с тем же ключом
 func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -260,10 +260,10 @@ func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 		}
 	}
 	// стандартный и pc в выборку не попадают
-	for _, p := range []string{"pc", "tracker", "prilavok", "taskboard", "infra"} {
+	for _, p := range []string{"pc", "tracker", "warehouse", "taskboard", "infra"} {
 		_, _ = s.ArchiveProject(ctx, p, true, "test")
 	}
-	store.Mk(t, s, "без проекта: ждёт владельца", store.WithStatus("waiting_owner"))
+	store.Mk(t, s, "без проекта: ждёт owner", store.WithStatus("waiting_owner"))
 	rep, err := New(s).Reports().Status(ctx, "", "")
 	if err != nil {
 		t.Fatal(err)

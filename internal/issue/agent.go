@@ -343,7 +343,7 @@ type CleanupPlan struct {
 	Items  []CleanupItem
 }
 
-// Все или ни одного; людей и владельца не касается, историю не переписывает.
+// Все или ни одного; людей и owner не касается, историю не переписывает.
 func CleanupAgents(ctx context.Context, units UserUnits, now time.Time, in CleanupInput) (*CleanupPlan, error) {
 	if in.Action != CleanupMerge && in.Action != CleanupDelete {
 		return nil, i18n.Invalid("err.agents.action")

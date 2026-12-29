@@ -52,7 +52,7 @@ func newRealBoard(t *testing.T) *realBoard {
 	loop, stop := context.WithCancel(ctx)
 	t.Cleanup(stop)
 	go svc.Runs().Loop(loop, 200*time.Millisecond)
-	h, err := web.NewHandler(st, svc, nil, web.Config{AllowedHosts: []string{"*"}, Token: "shared-token-of-the-test", IssueSecret: "issuing-secret-of-the-test"})
+	h, err := web.NewHandler(st, svc, web.Config{AllowedHosts: []string{"*"}, Token: "shared-token-of-the-test", IssueSecret: "issuing-secret-of-the-test"})
 	if err != nil {
 		t.Fatal(err)
 	}

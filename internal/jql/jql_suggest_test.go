@@ -272,7 +272,7 @@ func TestSuggestValuesByField(t *testing.T) {
 		t.Errorf("исполнитель: %+v", it)
 	}
 	if it := find(r, store.Owner()); it == nil || it.Hint != "owner" {
-		t.Errorf("владелец: %+v", it)
+		t.Errorf("owner: %+v", it)
 	}
 	r = sg(t, s, "sprint = |")
 	sp := find(r, "Спринт 1")
@@ -314,7 +314,7 @@ func TestSuggestInsertCompiles(t *testing.T) {
 			}
 			rs := []rune(q)
 			full := strings.TrimSpace(string(rs[:it.From]) + it.Insert + string(rs[it.To:]))
-			if _, err := CompileJQL(context.Background(), s.DB, s.Dialect, full, s.Now()); err != nil {
+			if _, err := CompileJQL(context.Background(), s.DB, full, s.Now()); err != nil {
 				t.Errorf("%q → %q не разбирается: %v", q, full, err)
 			}
 		}
@@ -322,7 +322,7 @@ func TestSuggestInsertCompiles(t *testing.T) {
 	r := sg(t, s, "status = |")
 	last := r.Items[len(r.Items)-1]
 	rs := []rune("status = ")
-	if _, err := CompileJQL(context.Background(), s.DB, s.Dialect, string(rs[:last.From])+last.Insert+string(rs[last.To:]), s.Now()); err != nil {
+	if _, err := CompileJQL(context.Background(), s.DB, string(rs[:last.From])+last.Insert+string(rs[last.To:]), s.Now()); err != nil {
 		t.Errorf("ярлык: %v", err)
 	}
 }

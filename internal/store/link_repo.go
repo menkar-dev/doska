@@ -84,6 +84,7 @@ func (t linkTx) InsertImportedLinks(ctx context.Context, links []issue.ImportLin
 		for _, l := range part {
 			args = append(args, l.Kind, l.Src, l.Dst, at)
 		}
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_links(kind, src, dst, created_at) VALUES `+valuesRows(len(part), 4), args...); err != nil {
 			return err
 		}

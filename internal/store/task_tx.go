@@ -77,7 +77,7 @@ func (t taskTx) Tags(ctx context.Context, id int64) ([]string, error) {
 	return out, rows.Err()
 }
 
-func (t taskTx) ParentOf(ctx context.Context, id int64) (int64, error) {
+func (t taskRepo) ParentOf(ctx context.Context, id int64) (int64, error) {
 	var parent int64
 	err := t.q.QueryRowContext(ctx, `SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?`, id).Scan(&parent)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -92,7 +92,7 @@ func (t taskTx) LastAuthor(ctx context.Context, id int64) string {
 	return who
 }
 
-func (t taskTx) TaskLabel(ctx context.Context, id int64) string { return taskLabel(ctx, t.q, id) }
+func (t taskRepo) TaskLabel(ctx context.Context, id int64) string { return taskLabel(ctx, t.q, id) }
 
 func (t taskTx) LinkTarget(ctx context.Context, id int64) (issue.LinkTarget, error) {
 	task, err := getTx(ctx, t.q, id)
@@ -215,7 +215,7 @@ func (t taskTx) Insert(ctx context.Context, r issue.Row) (int64, error) {
 	return InsertID(ctx, t.tx, `INSERT INTO tasks
 		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, next_sprint)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		r.Title, r.Description, sid, t.d.noProject(r.Project), r.Priority, NormAssignee(r.Assignee),
+		r.Title, r.Description, sid, nullStr(r.Project), r.Priority, NormAssignee(r.Assignee),
 		r.Refs, due, r.Points, r.Hours, r.Value, r.Rank,
 		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, r.Sprint, start, flagInt(r.NextSprint))
 }
@@ -256,6 +256,7 @@ func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]i
 				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq, version)
 		}
 		// Порядок RETURNING не обещан: номер задачи находится по seq.
+		// #nosec G202 -- only placeholders, by the number of rows
 		res, err := t.tx.QueryContext(ctx, `INSERT INTO tasks
 			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version)
 			VALUES `+valuesRows(len(part), 15)+` RETURNING id, seq`, args...)
@@ -284,6 +285,7 @@ func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]i
 // updated_at не сдвигается: дата из источника сохраняется.
 func (t taskTx) SetImportedAssignee(ctx context.Context, who string, ids []int64) error {
 	for part := range slices.Chunk(ids, batchRows) {
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `UPDATE tasks SET assignee = ? WHERE id IN (`+marks(len(part))+`)`,
 			int64Args(NormAssignee(who), part)...); err != nil {
 			return err
@@ -298,6 +300,7 @@ func (t taskTx) AddImportedTags(ctx context.Context, tags []issue.ImportTag) err
 		for _, x := range part {
 			args = append(args, x.Task, x.Tag)
 		}
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_tags(task_id, tag) VALUES `+valuesRows(len(part), 2), args...); err != nil {
 			return err
 		}
@@ -311,6 +314,7 @@ func (t taskTx) RememberKeys(ctx context.Context, keys []issue.KeyAlias) error {
 		for _, k := range part {
 			args = append(args, k.Key, k.Task)
 		}
+		// #nosec G202 -- only placeholders, by the number of rows
 		if _, err := t.tx.ExecContext(ctx, `INSERT INTO task_keys(key, task_id) VALUES `+valuesRows(len(part), 2)+
 			` ON CONFLICT DO NOTHING`, args...); err != nil {
 			return err
@@ -336,7 +340,7 @@ func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 	}
 	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET title=?, description=?, status_id=?, project=?, priority=?, assignee=?, refs=?,
 		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=?, next_sprint=? WHERE id=?`,
-		n.Title, n.Description, sid, t.d.noProject(n.Project), n.Priority, n.Assignee, n.Refs,
+		n.Title, n.Description, sid, nullStr(n.Project), n.Priority, n.Assignee, n.Refs,
 		due, n.Points, n.Hours, n.Value, searchText(n.Title, n.Description, n.Refs, n.Project),
 		t.stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, n.SprintID, n.ExplicitMin, start, n.Custom, flagInt(n.NextSprint), id)
 	return err

@@ -11,7 +11,7 @@ type TaskFilter struct {
 	Project         string
 	Tag             string
 	Q               string // "#12" или "12" ищет и по номеру
-	Assignee        string // "mine" — владелец, "agents" — любой не-владелец, "none" — без исполнителя, иначе точное имя
+	Assignee        string // "mine" — owner, "agents" — любой кроме owner, "none" — без исполнителя, иначе точное имя
 	Priority        *int
 	Blocked         bool // по связям blocked_by (статуса blocked нет)
 	HasOpenBlockers bool // для прежних клиентов
@@ -27,10 +27,14 @@ type TaskFilter struct {
 	Limit           int
 	// ORDER BY запроса важнее Sort; упомянутый в нём project показывает и проекты в архиве.
 	JQL string
+	// Ещё запросы через И (быстрые фильтры доски); порядок и архивные проекты они не меняют.
+	Also []string
 	// Вместе с архивом и давно закрытыми.
 	IDs []int64
 	// без Limit
 	CountInto *int
+	// вместо списка — число задач по ключам статусов
+	CountByStatus map[string]int
 }
 
 // Видимость списка — предикат SQL из принципала; карточку и связи проверяет сервис.
@@ -40,6 +44,8 @@ type TaskRepo interface {
 	Links(ctx context.Context, id int64) ([]TaskLink, error)
 	ProjectOf(ctx context.Context, id int64) (project string, found bool, err error)
 	Assignee(ctx context.Context, id int64) (name string, user int64, err error)
+	ParentOf(ctx context.Context, id int64) (int64, error)
+	TaskLabel(ctx context.Context, id int64) string
 	ResolveRef(ctx context.Context, ref string) (int64, error)
 	Assignees(ctx context.Context) ([]string, error)
 }

@@ -12,16 +12,13 @@ echo "== ворота: gosec G201/G202 (склейка SQL)"
 # Версия закреплена (на чистой машине нужна сеть). Слепые зоны gosec закрывает internal/sqlguard; каждое #nosec — с причиной.
 GOSEC_VERSION=v2.30.0
 go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" -include=G201,G202 -quiet ./...
-go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" -include=G201,G202 -quiet -tags pg ./...
-echo "== ворота: unit-тесты"
-go test ./... -count=1
 echo "== ворота: в прод-бинаре нет тестовой оснастки"
 bin=$(mktemp); trap 'rm -f "$bin"' EXIT
 go build -tags prod -o "$bin" ./cmd/doska
-if go tool nm "$bin" | grep -E 'NewTestStore|\.OpenMem|\.MustExec|\.RoleWF|\.SkipPG|testing\.'; then
+if go tool nm "$bin" | grep -E 'NewTestStore|\.OpenMem|\.MustExec|\.RoleWF|\.PgTestMain|\.PgTemplate|testing\.'; then
   echo "тестовая оснастка (*_kit.go) попала в прод-бинарь" >&2; exit 1
 fi
-echo "== ворота: тесты на Postgres (одноразовый контейнер)"
+echo "== ворота: тесты (одноразовый postgres)"
 scripts/pg-test.sh
 echo "== ворота: сборка Docker-образа"
 # Файл, не попавший в Dockerfile (*.sql под go:embed), проходит vet и тесты, но ломает сборку образа.

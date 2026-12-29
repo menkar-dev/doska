@@ -19,7 +19,7 @@ import (
 )
 
 // Ответы и дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestSprintsCorpus (на SQLite и с -tags pg).
+// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestSprintsCorpus.
 func TestSprintsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -51,7 +51,7 @@ func TestSprintsCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h, err := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestSprintsCorpus(t *testing.T) {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))
 	}
 	res := stableStamps(stableItemIDs(out.String()))
-	gold := filepath.Join("testdata", "golden_sprints_"+scenarioBackend+".txt")
+	gold := filepath.Join("testdata", "golden_sprints.txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(gold, []byte(res), 0o644); err != nil {
 			t.Fatal(err)
@@ -429,7 +429,7 @@ func TestSprintsRightsCorpus(t *testing.T) {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))
 	}
 	res := stableStamps(out.String())
-	gold := filepath.Join("testdata", "golden_sprints_rights_"+scenarioBackend+".txt")
+	gold := filepath.Join("testdata", "golden_sprints_rights.txt")
 	if os.Getenv("UPDATE_GOLDEN") != "" {
 		if err := os.WriteFile(gold, []byte(res), 0o644); err != nil {
 			t.Fatal(err)

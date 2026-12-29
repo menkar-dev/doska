@@ -64,7 +64,7 @@ func providerServer(t *testing.T, cfg Config) (*httptest.Server, *store.Store) {
 		}
 	}
 	cfg.AllowedHosts, cfg.Token = []string{"*"}, usersToken
-	h, err := newEnrollingHandler(st, nil, cfg)
+	h, err := newEnrollingHandler(st, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,12 +319,12 @@ func TestFakeProvidersPlugIn(t *testing.T) {
 	resp, _ = noRedirect().Get(srv.URL + "/login/fake/callback?sub=owner")
 	resp.Body.Close()
 	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
-		t.Errorf("владелец через чужой провайдер: %d", resp.StatusCode)
+		t.Errorf("owner через чужой провайдер: %d", resp.StatusCode)
 	}
 	resp, _ = noRedirect().PostForm(srv.URL+"/login", url.Values{"provider": {"ticket"}, "ticket": {"ticket-owner"}})
 	resp.Body.Close()
 	if resp.StatusCode != 401 || authCookieOf(resp) != nil {
-		t.Errorf("владелец через пропуск: %d", resp.StatusCode)
+		t.Errorf("owner через пропуск: %d", resp.StatusCode)
 	}
 	resp, _ = noRedirect().Get(srv.URL + "/login/fake/callback?sub=nobody")
 	resp.Body.Close()
@@ -341,7 +341,7 @@ func TestOpenModeBrowserWriteSignedByOwner(t *testing.T) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "lab", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := newEnrollingHandler(st, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, _ := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	srv := httptest.NewServer(h)
 	t.Cleanup(func() { srv.Close(); st.Close() })
 	for _, c := range []struct{ site, want string }{{"same-origin", store.Owner()}, {"", "api"}} {
@@ -403,7 +403,7 @@ func TestTwoPasswordProviders(t *testing.T) {
 		t.Error("встроенный пароль принят ldap")
 	}
 	if try(url.Values{"provider": {"ldap"}, "username": {"owner"}, "password": {"ldap-owner"}}) {
-		t.Error("ldap назвал владельца")
+		t.Error("ldap назвал owner")
 	}
 	if try(url.Values{"provider": {"nope"}, "username": {"alice"}, "password": {"alice-password-1"}}) {
 		t.Error("неизвестный провайдер впустил")
@@ -417,7 +417,7 @@ func TestProviderNamesChecked(t *testing.T) {
 	}
 	defer st.Close()
 	for _, ps := range [][]IdentityProvider{{namedProvider("builtin")}, {namedProvider("legacy")}, {namedProvider("")}, {fakeLDAP{}, fakeLDAP{}}} {
-		if _, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Providers: ps}); err == nil {
+		if _, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: usersToken, Providers: ps}); err == nil {
 			t.Errorf("провайдеры %v приняты", ps)
 		}
 	}
@@ -437,7 +437,7 @@ func TestLoginLimitAcrossAddresses(t *testing.T) {
 	if _, err := st.CreateUser(context.Background(), store.UserInput{Username: "alice", Password: "alice-password-1"}); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, Limiter: NewLimiter(2, time.Hour)})
+	h, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: usersToken, Limiter: NewLimiter(2, time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,7 +27,7 @@ type ProjectInput struct {
 	Color      *string
 	WorkflowID int64
 	Author     string
-	Owner      string // username or agent name; empty — as before, only the board owner
+	Owner      string // username or agent name; empty — as before, only the owner account
 }
 
 type BoardCfg struct {

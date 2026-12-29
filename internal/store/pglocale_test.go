@@ -1,5 +1,3 @@
-//go:build pg && !ui
-
 package store
 
 import (

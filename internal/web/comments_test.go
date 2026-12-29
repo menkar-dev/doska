@@ -16,10 +16,10 @@ func TestCommentsOverHTTP(t *testing.T) {
 	id := store.Mk(t, st, "<i>x</i>", func(n *store.NewTask) { n.Author = store.Owner() })
 	ctx := context.Background()
 	agent, _ := st.Comment(ctx, id, "claude-a", "агент")
-	own, _ := st.Comment(ctx, id, store.Owner(), "владелец <script>alert(1)</script>")
+	own, _ := st.Comment(ctx, id, store.Owner(), "owner <script>alert(1)</script>")
 	tok, js := bearer(testToken), header("Content-Type", "application/json")
 	if resp, _ := do(t, "PATCH", fmt.Sprintf("%s/api/comments/%d", srv.URL, own.ID), `{"author":"claude-a","text":"x"}`, tok, js); resp.StatusCode != 403 {
-		t.Fatalf("правка владельца по токену: %d", resp.StatusCode)
+		t.Fatalf("правка owner по токену: %d", resp.StatusCode)
 	}
 	if resp, _ := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d?author=claude-b", srv.URL, agent.ID), "", tok); resp.StatusCode != 403 {
 		t.Fatalf("удаление чужого по токену: %d", resp.StatusCode)
@@ -30,7 +30,7 @@ func TestCommentsOverHTTP(t *testing.T) {
 	ck := login(t, srv)
 	org := header("Origin", srv.URL)
 	if resp, out := do(t, "DELETE", fmt.Sprintf("%s/api/comments/%d?author=владелец", srv.URL, agent.ID), "", withCk(ck), org); resp.StatusCode != 200 {
-		t.Fatalf("владелец удаляет чужое: %d %s", resp.StatusCode, out)
+		t.Fatalf("owner удаляет чужое: %d %s", resp.StatusCode, out)
 	}
 	resp, out := do(t, "GET", fmt.Sprintf("%s/api/comments/%d/history", srv.URL, agent.ID), "", tok)
 	var h struct {
@@ -83,7 +83,7 @@ func TestCommentsOverMCP(t *testing.T) {
 	}
 }
 
-func TestEmptyCommentRefusedDOSKA35(t *testing.T) {
+func TestEmptyCommentRefused(t *testing.T) {
 	srv := newTestServer(t)
 	var tk service.TaskDTO
 	json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": "infra", "author": "o"}, 201), &tk)

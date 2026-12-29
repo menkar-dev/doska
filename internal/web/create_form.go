@@ -12,7 +12,7 @@ import (
 
 type createForm struct {
 	Sprints   []createSprint
-	Assignees []string // the owner first, then known names
+	Assignees []string // the owner account first, then known names
 	States    string   // JSON for app.js: project to "backlog"/"sprint" statuses, the landing one first
 }
 

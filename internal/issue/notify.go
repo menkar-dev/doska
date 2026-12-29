@@ -14,7 +14,7 @@ const NotifyMax = 200
 
 const notifyExcerpt = 240
 
-// Агент, который не забирает уведомления, копил бы их вечно; владельцу — без срока.
+// Агент, который не забирает уведомления, копил бы их вечно; owner — без срока.
 const unreadAgentDays = 30
 
 // Kind: watch — запись в задаче, за которой следят; mention — упомянули.
@@ -83,7 +83,7 @@ type NotificationTx interface {
 	MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error)
 	AddWatcher(ctx context.Context, task int64, who string) error
 	RemoveWatcher(ctx context.Context, task int64, who string) error
-	// Непрочитанные владельца не удаляются.
+	// Непрочитанные owner не удаляются.
 	Prune(ctx context.Context, readDays, unreadDays int, owner string) (int, error)
 }
 
@@ -124,19 +124,20 @@ func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityR
 	if !rights.SeesAll(ctx) {
 		es := make([]Entry, len(out))
 		for i, n := range out {
-			es[i] = Entry{ID: n.ID, Kind: n.EntryKind, Text: n.Text}
+			es[i] = Entry{ID: n.EntryID, Kind: n.EntryKind, Text: n.Text}
 		}
 		seen, err := red.RedactLog(ctx, es)
 		if err != nil {
 			return nil, err
 		}
-		kept := map[int64]bool{}
+		kept := map[int64]string{}
 		for _, e := range seen {
-			kept[e.ID] = true
+			kept[e.ID] = e.Text
 		}
 		vis := out[:0:0]
 		for _, n := range out {
-			if kept[n.ID] {
+			if text, ok := kept[n.EntryID]; ok {
+				n.Text = text
 				vis = append(vis, n)
 			}
 		}
@@ -158,7 +159,7 @@ func excerpt(s string, n int) string {
 	return string(r[:n]) + "…"
 }
 
-// Никто не назван — владелец.
+// Никто не назван — owner.
 func addressee(ctx context.Context, r NotificationRepo, who string) string {
 	if who = NormAssignee(r.Addressee(ctx, who)); who == "" {
 		return Owner()

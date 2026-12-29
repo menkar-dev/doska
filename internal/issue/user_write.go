@@ -62,7 +62,7 @@ func byOwner(ctx context.Context) bool {
 	return p != nil && p.Owner
 }
 
-// Право администратора проверяет вызывающий: этим пользуются и свой пароль, и -set-password без принципала. Пароль владельца меняет только он сам, у агента пароля нет.
+// Право администратора проверяет вызывающий: этим пользуются и свой пароль, и -set-password без принципала. Пароль owner меняется только из самой учётной записи, у агента пароля нет.
 func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens bool) error {
 	return setPassword(ctx, units, h, username, pw, revokeTokens, false)
 }
@@ -192,7 +192,7 @@ func CreateAgent(ctx context.Context, units UserUnits, author, role string) (int
 	return id, err
 }
 
-// Блокировка отзывает сессии; последнего администратора не отключить и не понизить. Роль и блокировка владельца неизменны; агента администратором делает только владелец.
+// Блокировка отзывает сессии; последнего администратора не отключить и не понизить. Роль и блокировка owner неизменны; агента администратором делает только owner.
 func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) error {
 	if p.Role != nil && *p.Role != RoleAdmin && *p.Role != RoleMember {
 		return i18n.Invalid("err.users.role")
@@ -308,6 +308,30 @@ func OpenSession(ctx context.Context, units UserUnits, userID int64, byToken boo
 			}
 		}
 		s := u.SessionTx()
+		if err := s.DeleteExpired(ctx, issued); err != nil {
+			return err
+		}
+		return s.InsertSession(ctx, Session{ID: id, UserID: userID, CreatedAt: issued, ExpiresAt: expires})
+	})
+	return id, err
+}
+
+// Метка знакомого браузера — строка sessions с id не из hex: прекращаются все входы — прекращается и она. Входом не служит.
+const knownMarkPrefix = "k"
+
+func OpenKnownMark(ctx context.Context, units UserUnits, userID int64, replaced string, issued, expires time.Time) (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	id := knownMarkPrefix + hex.EncodeToString(b)[1:]
+	err := units.Write(ctx, func(u UserUnit) error {
+		s := u.SessionTx()
+		if replaced != "" {
+			if err := s.DeleteSession(ctx, replaced); err != nil {
+				return err
+			}
+		}
 		if err := s.DeleteExpired(ctx, issued); err != nil {
 			return err
 		}

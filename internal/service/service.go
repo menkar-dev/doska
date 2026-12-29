@@ -16,6 +16,8 @@ type Service struct {
 	workflows     *WorkflowService
 	versions      *VersionService
 	filters       *FilterService
+	quick         *QuickService
+	git           *GitService
 	labels        *LabelService
 	projects      *ProjectService
 	sprints       *SprintService
@@ -39,7 +41,8 @@ type Service struct {
 func New(st *store.Store) *Service {
 	acl := principalAccess{}
 	hasher := st.Hasher()
-	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, st.SprintRepo(), acl)
+	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, st.SprintRepo(), st.GitRepo(), acl)
+	tasks.now = func() time.Time { return st.Now() }
 	versions := NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today)
 	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), tasks.Planning(st.PlanReads()), tasks, acl, st.Today)
 	projects := NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl)
@@ -47,10 +50,14 @@ func New(st *store.Store) *Service {
 	reports := NewReportService(st.ReportRepo(), st.Statuses(), tasks, sprints, projects, versions, func() time.Time { return st.Now() })
 	comments := NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl)
 	reports.demo, comments.demo = demos, demos
+	git := NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), st.UserRepo(), acl, func() time.Time { return st.Now() })
+	tasks.pullURL = git.pullURL
 	return &Service{st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
 		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
+		git:           git,
+		quick:         NewQuickService(st.QuickRepo(), st.ProjectRepo(), st.AdminRepo(), acl),
 		labels:        NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
 		projects:      projects,
 		sprints:       sprints,

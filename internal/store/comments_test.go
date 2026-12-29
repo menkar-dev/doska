@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,7 +15,7 @@ func TestCommentEditDeleteRules(t *testing.T) {
 	ctx := context.Background()
 	id := Mk(t, s, "x", func(n *NewTask) { n.Author = Owner() })
 	mine, _ := s.Comment(ctx, id, "claude-a", "первый вариант")
-	owners, _ := s.Comment(ctx, id, Owner(), "слово владельца")
+	owners, _ := s.Comment(ctx, id, Owner(), "слово owner")
 	var event int64
 	s.DB.QueryRow(`SELECT id FROM entries WHERE task_id = ? AND kind = 'event' LIMIT 1`, id).Scan(&event)
 
@@ -24,7 +23,7 @@ func TestCommentEditDeleteRules(t *testing.T) {
 		t.Fatalf("чужое: %v", err)
 	}
 	if _, err := s.EditComment(ctx, owners.ID, "claude-a", "подмена", false); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("владельца: %v", err)
+		t.Fatalf("owner: %v", err)
 	}
 	if _, err := s.EditComment(ctx, event, Owner(), "переписать историю", true); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("событие: %v", err)
@@ -39,8 +38,8 @@ func TestCommentEditDeleteRules(t *testing.T) {
 	if ns := inbox(t, s, "claude-z"); len(ns) != 1 || ns[0].Kind != "mention" {
 		t.Fatalf("новое упоминание при правке: %+v", ns)
 	}
-	if _, err := s.EditComment(ctx, mine.ID, Owner(), "владелец правит", true); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("владелец правит чужое: %v", err)
+	if _, err := s.EditComment(ctx, mine.ID, Owner(), "owner правит", true); !errors.Is(err, i18n.ErrForbidden) {
+		t.Fatalf("owner правит чужое: %v", err)
 	}
 	Must(t, s.DeleteComment(ctx, mine.ID, Owner(), true))
 	if err := s.DeleteComment(ctx, mine.ID, Owner(), true); !errors.Is(err, i18n.ErrInvalid) {
@@ -110,21 +109,5 @@ func TestActivityFeedFilters(t *testing.T) {
 	}
 	if _, _, err := s.Activity(ctx, ActivityFilter{Project: "nope"}); !errors.Is(err, i18n.ErrNotFound) {
 		t.Fatalf("неизвестный проект: %v", err)
-	}
-}
-
-func TestMigration17EntryHistory(t *testing.T) {
-	SkipPG(t, "миграции схемы SQLite v1..v25 и файл базы")
-	dir := t.TempDir()
-	path := filepath.Join(dir, "v16.db")
-	db := MigrateTo(t, path, 16)
-	db.Close()
-	s, err := OpenFile(t, path, 0, filepath.Join(dir, "backups"))
-	if err != nil {
-		t.Fatalf("миграция v16 → v17: %v", err)
-	}
-	defer s.Close()
-	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "premigration-schema-v16-*.db")); len(snaps) != 1 {
-		t.Fatalf("снимок: %v", snaps)
 	}
 }

@@ -56,10 +56,14 @@ type Config struct {
 	// без прокси X-Forwarded-Proto подделывает кто угодно
 	TrustForwardedProto bool
 	HTTPSOnly           bool
-	// по умолчанию владелец — только интерфейс
+	// по умолчанию owner — только интерфейс
 	OwnerBearer bool
 	// неудачные входы на логин со всех адресов
 	loginLimiter *Limiter
+	// попытки с меткой знакомого браузера, по метке
+	knownLimiter *Limiter
+	// часы метки; nil — time.Now
+	now func() time.Time
 	runnerPing   time.Duration
 	// опрашиваются после встроенных
 	Providers []IdentityProvider
@@ -67,6 +71,8 @@ type Config struct {
 	HealthSecret string
 	// «МЕТОД путь»
 	open map[string]bool
+	// the board's address as the hook script reaches it; empty — the address the script was downloaded from
+	PublicURL string
 	// когда в лог писали о чужом X-Forwarded-For
 	forwardedNoted *atomic.Int64
 }
@@ -406,7 +412,7 @@ func (c Config) withActor(next http.Handler) http.Handler {
 	})
 }
 
-// Иначе журнал врал бы, кто что решил. Пустой author и есть владелец.
+// Иначе журнал врал бы, кто что решил. Пустой author и есть owner.
 func (c Config) ownerGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
@@ -574,7 +580,7 @@ func (c Config) countLegacy(author string) {
 	}
 }
 
-// ?author= принудительно имя вошедшего; владелец остаётся под своей подписью
+// ?author= принудительно имя вошедшего; owner остаётся под своей подписью
 func userAuthor(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		write := r.Method != http.MethodGet && r.Method != http.MethodHead && strings.HasPrefix(r.URL.Path, "/api/")
@@ -650,12 +656,24 @@ func oneAuthor(next http.Handler) http.Handler {
 	})
 }
 
-// пока есть жетоны, проверка сразу; после — очередь, и limited получает только неверная попытка или переполнивший очередь
-func (c Config) checkLogin(r *http.Request, login string) (u *service.UserDTO, limited bool) {
+// пока есть жетоны, проверка сразу; после — очередь, и limited получает только неверная попытка или переполнивший очередь.
+// mark — метка знакомого браузера: пока в её ведре есть жетоны, чужие ведра и очереди попытку не задерживают.
+func (c Config) checkLogin(r *http.Request, login, mark string) (u *service.UserDTO, limited bool) {
 	if c.Limiter == nil {
 		return c.identify(r), false
 	}
 	ip := limitKey(c.clientIP(r))
+	if mark != "" && c.knownLimiter != nil && c.knownLimiter.Acquire(mark) {
+		// попытка числится и за адресом, но отказать по нему ей нельзя
+		counted := c.Limiter.Acquire(ip)
+		if u = c.identify(r); u != nil {
+			c.knownLimiter.Refund(mark)
+			if counted {
+				c.Limiter.Refund(ip)
+			}
+		}
+		return u, false
+	}
 	if len(login) > 64 { // ключ выбирает клиент: длинный не должен занимать память
 		login = login[:64]
 	}
@@ -733,7 +751,7 @@ func safeNext(v string) string {
 }
 
 // номер входа всегда новый (от фиксации сессии)
-func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string) {
+func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string, signedIn func()) {
 	name, allowed := c.sessionCookieName(r)
 	if !allowed {
 		barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
@@ -762,6 +780,9 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 		Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: c.secure(r),
 	})
+	if signedIn != nil {
+		signedIn()
+	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
@@ -778,7 +799,7 @@ func (c Config) routesLogin(mux Mux) {
 					}
 					return
 				}
-				c.startSession(w, r, u, "/")
+				c.startSession(w, r, u, "/", nil)
 			})
 		}
 	}
@@ -814,7 +835,8 @@ func (c Config) routesLogin(mux Mux) {
 			return
 		}
 		login := service.NormUsername(r.PostFormValue("username"))
-		u, limited := c.checkLogin(r, login)
+		mark := c.knownMark(r, login)
+		u, limited := c.checkLogin(r, login, mark)
 		if u == nil {
 			if limited {
 				w.Header().Set("Retry-After", "30")
@@ -824,7 +846,11 @@ func (c Config) routesLogin(mux Mux) {
 			page(http.StatusUnauthorized, i18n.Tr(langOf(r), "login.bad"))
 			return
 		}
-		c.startSession(w, r, u, next)
+		var signedIn func()
+		if u.Username == login && c.knownLimiter != nil {
+			signedIn = func() { c.setKnownMark(w, r, u, mark) }
+		}
+		c.startSession(w, r, u, next, signedIn)
 	})
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// отзыв на сервере: унесённая cookie больше не пускает

@@ -2,7 +2,6 @@ package jql
 
 import (
 	"context"
-	"database/sql/driver"
 	"errors"
 	"strconv"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
-	"modernc.org/sqlite"
 )
 
 // Значения идут параметрами, имена полей и сортировок — только из белого списка ниже.
@@ -147,11 +145,11 @@ func (p *jqlParser) next() jqlTok { t := p.toks[p.i]; p.i++; return t }
 
 func init() { store.CompileJQL = CompileJQL }
 
-func CompileJQL(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time) (*store.JQLQuery, error) {
-	return compileJQL(ctx, q, d, src, now, nil)
+func CompileJQL(ctx context.Context, q store.Querier, src string, now time.Time) (*store.JQLQuery, error) {
+	return compileJQL(ctx, q, src, now, nil)
 }
 
-func compileJQL(ctx context.Context, q store.Querier, d store.Dialect, src string, now time.Time, rw *statusRewrite) (*store.JQLQuery, error) {
+func compileJQL(ctx context.Context, q store.Querier, src string, now time.Time, rw *statusRewrite) (*store.JQLQuery, error) {
 	src = strings.TrimSpace(src)
 	if len(src) > JqlMaxLen {
 		return nil, i18n.Invalid("err.jql.too_long", JqlMaxLen)
@@ -160,7 +158,7 @@ func compileJQL(ctx context.Context, q store.Querier, d store.Dialect, src strin
 	if err != nil {
 		return nil, err
 	}
-	c := &jqlCompiler{q: q, d: d, now: now, rw: rw}
+	c := &jqlCompiler{q: q, now: now, rw: rw}
 	p := &jqlParser{toks: toks, c: c}
 	out := &store.JQLQuery{}
 	if !p.peek().is("order") && p.peek().kind != jEOF {
@@ -197,7 +195,7 @@ func compileJQL(ctx context.Context, q store.Querier, d store.Dialect, src strin
 				case part.nullFlag:
 					items = append(items, part.expr) // пустые — в конце при любом направлении
 				case part.text:
-					items = append(items, d.ByteOrder(part.expr)+dir)
+					items = append(items, part.expr+` COLLATE "C"`+dir)
 				default:
 					items = append(items, part.expr+dir)
 				}
@@ -414,7 +412,6 @@ func (p *jqlParser) value() (jqlVal, error) {
 
 type jqlCompiler struct {
 	q        store.Querier
-	d        store.Dialect
 	now      time.Time
 	projects bool
 	neg      int // сколько NOT над текущим условием
@@ -438,19 +435,6 @@ const jqlFlagNames = "is: blocked"
 type jqlOrderTerm struct {
 	expr           string
 	text, nullFlag bool
-}
-
-func init() {
-	// Встроенный в SQLite lower() понижает только ASCII. Только в запросах: в схеме его нет, иначе базу не открыл бы sqlite3.
-	sqlite.MustRegisterDeterministicScalarFunction("ulower", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-		switch v := args[0].(type) {
-		case string:
-			return strings.ToLower(v), nil
-		case []byte:
-			return strings.ToLower(string(v)), nil
-		}
-		return args[0], nil
-	})
 }
 
 func eqOnly(name, op string, pos int) error {
@@ -498,7 +482,7 @@ func jqlProject(ctx context.Context, c *jqlCompiler, name, op string, vals []jql
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		key, err := store.ProjectKeyByRef(ctx, c.q, v.s)
 		if err != nil {
-			return "", nil, jqlErr(v.pos, "err.jql.no_project", v.s, store.ProjectKeysHint(ctx, c.q, c.d))
+			return "", nil, jqlErr(v.pos, "err.jql.no_project", v.s, store.ProjectKeysHint(ctx, c.q))
 		}
 		return "t.project = ?", []any{key}, nil
 	})
@@ -519,7 +503,7 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 			return c.statusByID(ctx, op, v)
 		}
 		keys := store.StatusKeysByName(ctx, c.q, v.s)
-		// Статуса blocked больше нет: старые фильтры читаются как «есть открытые блокеры». Статус с таким именем, заведённый владельцем, имеет приоритет.
+		// Статуса blocked больше нет: старые фильтры читаются как «есть открытые блокеры». Статус с таким именем, заведённый на доске, имеет приоритет.
 		if len(keys) == 0 && !v.fn && strings.EqualFold(v.s, store.LegacyBlockedKey) {
 			return store.OpenBlockerSQL, nil, nil
 		}
@@ -967,6 +951,51 @@ func JqlPoints(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		cond = jqlNot("t.points = ?")
 	}
 	return cond, []any{n}, nil
+}
+
+func jqlBranch(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	has := store.GitBranchSQL
+	switch op {
+	case "empty", "not empty":
+		return emptyCond(op, "NOT "+has+")"), nil, nil
+	case "~", "!~":
+		v := strings.ToLower(strings.TrimSpace(vals[0].s))
+		if v == "" {
+			return "", nil, jqlErr(vals[0].pos, "err.jql.empty_search")
+		}
+		c.note(func(f *store.JQLFacts) { f.Free = true })
+		cond, args := store.TextMatch("ulower(gb.branch)", v)
+		cond = has + " AND " + cond + ")"
+		if op == "!~" {
+			cond = jqlNot(cond)
+		}
+		return cond, args, nil
+	}
+	if err := eqOnly(name, op, pos); err != nil {
+		return "", nil, err
+	}
+	c.note(func(f *store.JQLFacts) { f.Free = true })
+	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		return has + " AND gb.branch = ?)", []any{v.s}, nil
+	})
+}
+
+func jqlPull(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	has := store.GitPullSQL
+	if op == "empty" || op == "not empty" {
+		return emptyCond(op, "NOT "+has+")"), nil, nil
+	}
+	if err := eqOnly(name, op, pos); err != nil {
+		return "", nil, err
+	}
+	c.note(func(f *store.JQLFacts) { f.Free = true })
+	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		state := strings.ToLower(v.s)
+		if state != "open" && state != "merged" && state != "closed" {
+			return "", nil, jqlErr(v.pos, "err.jql.pr_value", v.s)
+		}
+		return has + " AND p.state = ?)", []any{state}, nil
+	})
 }
 
 func jqlBlocked(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {

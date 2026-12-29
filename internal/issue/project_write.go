@@ -148,6 +148,9 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		if err := insertProject(ctx, tx, key, name, color, wid, prefix); err != nil {
 			return err
 		}
+		if err := SeedQuick(ctx, atx.QuickTx(), key); err != nil {
+			return err
+		}
 		if err := atx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name)); err != nil {
 			return err
 		}
@@ -294,14 +297,6 @@ func UnarchiveProject(ctx context.Context, r AdminRepo, key, author string) erro
 
 // confirmTasks должен совпасть с числом задач.
 func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key string, confirmTasks int, author string) error {
-	if r.HasBackup() {
-		n := repo.ProjectTaskCount(ctx, key)
-		if n > 0 && n == confirmTasks { // без подтверждения откажем ниже — снимок не нужен
-			if err := r.Backup(ctx); err != nil {
-				return i18n.NewMsg(nil, "err.backup.before_delete", []any{i18n.Nested(err)})
-			}
-		}
-	}
 	author = AuthorOr(author)
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.ProjectTx()
@@ -341,12 +336,12 @@ func purgeProject(ctx context.Context, atx AdminTx, key string, tasks []Ref, aut
 			}
 		}
 	}
-	for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings} {
+	for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings, atx.GitTx().DropProjectGit} {
 		if err := rm(ctx, key); err != nil {
 			return err
 		}
 	}
-	return nil
+	return DropQuick(ctx, atx.QuickTx(), key)
 }
 
 func requireProject(ctx context.Context, q ProjectRepo, key string) error {

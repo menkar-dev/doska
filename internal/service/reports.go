@@ -82,7 +82,7 @@ func dashCounts(n map[string]int) []DashCountDTO {
 
 const dashLimit = 30
 
-// who "" — владелец; архивные проекты не показываются
+// who "" — owner; архивные проекты не показываются
 func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDTO, error) {
 	who = store.NormAssignee(store.WhoFor(ctx, who))
 	self := issue.Me(ctx)
@@ -136,7 +136,7 @@ func (s *ReportService) Dashboard(ctx context.Context, who string) (*DashboardDT
 	}
 	d.Mine = mine
 
-	// владельца ждёт статус с флагом «ждёт владельца», любого — задачи, которые держит его открытая задача
+	// owner ждёт статус с флагом waits_owner, любого — задачи, которые держит его открытая задача
 	blocked, err := s.tasks.List(ctx, store.Filter{Category: open, HasOpenBlockers: true, Sort: "priority"})
 	if err != nil {
 		return nil, err

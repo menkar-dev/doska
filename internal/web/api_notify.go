@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// who пуст — владелец, по личному токену — только свои; помечать прочитанными и подписывать можно только себя
+// who пуст — owner, по личному токену — только свои; помечать прочитанными и подписывать можно только себя
 func (a *app) routesNotify(mux *router) {
 	mux.api("GET /notifications", a.apiNotifications)
 	mux.api("POST /notifications/read", a.apiNotifyRead)

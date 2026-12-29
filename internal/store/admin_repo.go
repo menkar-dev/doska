@@ -19,10 +19,6 @@ func (r adminRepo) Reads() issue.AdminReads {
 	return adminUnit{s: r.s, q: r.s.DB}
 }
 
-func (r adminRepo) HasBackup() bool { return r.s.Snapshot != nil }
-
-func (r adminRepo) Backup(ctx context.Context) error { return r.s.Snapshot(ctx) }
-
 func (r adminRepo) Write(ctx context.Context, fn func(issue.AdminTx) error) error {
 	return r.s.Write(ctx, func(tx Tx) error { return fn(adminUnit{s: r.s, tx: tx, q: tx}) })
 }
@@ -57,7 +53,7 @@ func (u adminUnit) OpenProjectKeys(ctx context.Context) ([]string, error) {
 	return u.projectRepo().OpenProjectKeys(ctx)
 }
 
-func (u adminUnit) projectRepo() projectRepo { return projectRepo{q: u.q, d: u.s.Dialect} }
+func (u adminUnit) projectRepo() projectRepo { return projectRepo{q: u.q} }
 
 func (u adminUnit) ProjectTx() issue.ProjectTx { return projectTx{u.projectRepo(), u.tx, u.s.Stamp} }
 
@@ -74,7 +70,15 @@ func (u adminUnit) ClearVersion(ctx context.Context, id int64) error {
 }
 
 func (u adminUnit) FilterTx() issue.FilterTx {
-	return filterTx{filterRepo{q: u.q, dialect: u.s.Dialect, now: func() time.Time { return u.s.Now() }}, u.tx, u.s.Stamp}
+	return filterTx{filterRepo{q: u.q, now: func() time.Time { return u.s.Now() }}, u.tx, u.s.Stamp}
+}
+
+func (u adminUnit) QuickTx() issue.QuickTx {
+	return quickTx{quickRepo{filterRepo{q: u.q, now: func() time.Time { return u.s.Now() }}}, u.tx}
+}
+
+func (u adminUnit) GitTx() issue.GitTx {
+	return gitTx{gitRepo{u.q}, u.tasks().taskRepo, u.tx}
 }
 
 func (u adminUnit) WorkflowTx() issue.WorkflowTx {

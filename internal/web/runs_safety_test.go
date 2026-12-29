@@ -50,7 +50,7 @@ func TestSharedTokenCannotGrowLauncher(t *testing.T) {
 	powerless := func(s *sess, pw string) {
 		t.Helper()
 		if out := string(s.want(t, "POST", ownerPath+"/password", map[string]any{"password": pw}, 403)); !strings.Contains(out, "err.users.owner_first_password") {
-			t.Fatalf("первый пароль владельца: %s", out)
+			t.Fatalf("первый пароль owner: %s", out)
 		}
 		if code, _ := s.do(t, "POST", "/api/v1/account/password", map[string]any{"current": usersToken, "password": pw}); code < 400 {
 			t.Fatalf("свой пароль по токену: %d", code)
@@ -69,7 +69,7 @@ func TestSharedTokenCannotGrowLauncher(t *testing.T) {
 	}
 	eve := mustLogin(t, e.srv, "eve", "password-of-eve")
 	if code, out := e.tryLaunch(t, eve); code != 403 || !strings.Contains(out, "err.runs.owner_password") {
-		t.Fatalf("администратор при владельце без пароля: %d %s", code, out)
+		t.Fatalf("администратор при owner без пароля: %d %s", code, out)
 	}
 	for _, c := range [][3]any{{"PUT", launchPath, map[string]any{"enabled": true, "limit": 9}},
 		{"POST", "/api/v1/projects/infra/runners", map[string]any{"name": "x"}}} {
@@ -81,7 +81,7 @@ func TestSharedTokenCannotGrowLauncher(t *testing.T) {
 	}
 	eve.want(t, "POST", ownerPath+"/password", map[string]any{"password": "stolen-owner-pass"}, 403)
 	if code, out := e.tryLaunch(t, eve); code != 403 || !strings.Contains(out, "err.runs.not_allowed") {
-		t.Fatalf("тот же администратор после пароля владельца: %d %s", code, out)
+		t.Fatalf("тот же администратор после пароля owner: %d %s", code, out)
 	}
 	var me service.UserDTO
 	json.Unmarshal(eve.want(t, "POST", "/api/v1/users", map[string]any{"username": "mallory", "password": "password-of-mallory", "role": "admin"}, 201), &me)
@@ -101,7 +101,7 @@ func TestOwnerChoosesWhoLaunches(t *testing.T) {
 	mary, bob := e.human(t, "mary", "admin"), e.human(t, "bob", "admin")
 	member := e.human(t, "carol", "member")
 	s := mustLogin(t, e.srv, "mary", "password-of-mary")
-	if page := string(s.want(t, "GET", "/settings/projects/infra", nil, 200)); !strings.Contains(page, "has not allowed you") {
+	if page := string(s.want(t, "GET", "/settings/projects/infra", nil, 200)); !strings.Contains(page, "are not allowed") {
 		t.Error("настройки не говорят, чего не хватает")
 	}
 	e.admin.want(t, "PUT", fmt.Sprintf("/api/v1/launch/people/%d", member), map[string]any{"on": true}, 400)

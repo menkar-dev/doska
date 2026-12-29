@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
@@ -28,7 +27,7 @@ func readyGrants() map[string][]string {
 }
 
 // Adds the role and the scheme, gives them to nobody: rights stay as they were. A taken key or name is left alone.
-func addReadyMatrix(r migRunner, stamp string) error {
+func addReadyMatrix(r pgxRunner, stamp string) error {
 	roles, err := r.rows(`SELECT key, name FROM roles`)
 	if err != nil {
 		return err
@@ -91,7 +90,7 @@ func addReadyMatrix(r migRunner, stamp string) error {
 	return auditOnce(r, stamp, "Added role contributor (no members) and permission scheme "+limitedSchemeName+" (no projects)")
 }
 
-func hasGrants(r migRunner, scheme any, want map[string][]string) (bool, error) {
+func hasGrants(r pgxRunner, scheme any, want map[string][]string) (bool, error) {
 	rows, err := r.rows(`SELECT role, permission FROM scheme_grants WHERE scheme_id = ?`, scheme)
 	if err != nil {
 		return false, err
@@ -108,7 +107,7 @@ func hasGrants(r migRunner, scheme any, want map[string][]string) (bool, error) 
 	return len(rows) == n, nil
 }
 
-func auditOnce(r migRunner, stamp, text string) error {
+func auditOnce(r pgxRunner, stamp, text string) error {
 	have, err := r.rows(`SELECT 1 FROM audit WHERE author = 'migration' AND subject = 'permissions' AND text = ?`, text)
 	if err != nil || len(have) > 0 {
 		return err
@@ -117,7 +116,7 @@ func auditOnce(r migRunner, stamp, text string) error {
 }
 
 // A board created just now has nobody to keep the old rights for: the matrix becomes its default scheme.
-func adoptReadyMatrix(r migRunner) error {
+func adoptReadyMatrix(r pgxRunner) error {
 	lim, err := r.rows(`SELECT id FROM permission_schemes WHERE name = ? AND NOT is_default`, limitedSchemeName)
 	if err != nil || len(lim) == 0 {
 		return err
@@ -137,34 +136,6 @@ func adoptReadyMatrix(r migRunner) error {
 		return err
 	}
 	return r.exec(`UPDATE roles SET name = ? WHERE key = ? AND name = 'Administrator'`, projectOwnerName, issue.RoleKeyAdministrator)
-}
-
-func migrateReadyMatrixSQLite(ctx context.Context, tx *sql.Tx) error {
-	return addReadyMatrix(sqlRunner{ctx, tx}, time.Now().UTC().Format(TimeLayout))
-}
-
-func adoptReadyMatrixSQLite(ctx context.Context, conn *sql.Conn) error {
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := adoptReadyMatrix(sqlRunner{ctx, tx}); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func adoptReadyMatrixPG(ctx context.Context, conn *pgx.Conn) error {
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if err := adoptReadyMatrix(pgxRunner{ctx, tx}); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
 }
 
 func migrateReadyMatrixPG(ctx context.Context, tx pgx.Tx) error {

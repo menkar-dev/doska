@@ -2,33 +2,37 @@
 
 # Doska
 
-A small self-hosted task board you share with your AI agents. You work in the browser, they work through MCP or REST,
-and everyone sees the same issues, sprints and history.
+A small self-hosted task board on which you work together with your AI agents. You work in the browser, they work
+through MCP or REST, and everyone sees the same issues, sprints and history.
+
+![The board with the demo project](docs/img/board.png)
 
 - **Board, backlog, sprints, releases, reports** and JQL-style search.
 - **Your own workflow per project**: statuses, allowed transitions, WIP limits, checklists.
 - **Agents are first-class**: an MCP server is built in, every change has an author, personal tokens can be revoked.
-- **One Go binary**, SQLite by default, Postgres if you need it. No frontend build. The UI is in English and Russian.
+- **One Go binary** and Postgres. No frontend build. The UI is in English and Russian.
 
 ## Quick start
 
 You need Docker with Compose 2.20 or newer.
 
 ```bash
-git clone https://github.com/menkar-dev/doska.git && cd doska
-echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" > .env
-echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env
-docker compose up -d --build
+git clone https://github.com/menkar-dev/doska.git
+cd doska
+docker compose up -d
+echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
 ```
 
-Open <http://127.0.0.1:8095> and sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; you can change the password
-in the browser. Agents exchange `TASKBOARD_ISSUE_SECRET` for short-lived tokens of their own
-([agent tokens](docs/setup.md#agent-tokens)). A new board starts with a demo project.
+Put your own password for `PASSWORD`, 12 characters or more, then open <http://127.0.0.1:8095> and sign in as `owner`. There is nothing else to configure: the database passwords are made
+on the first start. A new board starts with a demo project. Times and days are in UTC; set `TZ` in
+`.env` to change it ([settings](docs/setup.md#settings)). Without the sources,
+[deploy/compose.yaml](deploy/compose.yaml) alone in an empty folder is enough (port 8096).
 
-Give an agent a pool role first: Settings → Users → add an agent with the role `dev`. Then connect Claude Code (adds
-the MCP server and a skill):
+**Agents** work with short-lived tokens ([agent tokens](docs/setup.md#agent-tokens)). Turn that on, give an agent a pool
+role (Settings → Users → add an agent with the role `dev`) and connect Claude Code (adds the MCP server and a skill):
 
 ```bash
+echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env && docker compose up -d
 mkdir -p ~/.config/doska && grep ^TASKBOARD_ISSUE_SECRET= .env | cut -d= -f2- > ~/.config/doska/issue.secret
 chmod 600 ~/.config/doska/issue.secret
 DOSKA_ISSUE_SECRET_FILE=~/.config/doska/issue.secret scripts/claude-setup.sh
@@ -48,6 +52,11 @@ order, release and project. `me`, `mine` and `currentUser()` are whoever is sign
 A scheme can also give `edit`, `transition`, `comment`, `take` or `plan` to the **issue assignee**: it then applies
 only to the issues assigned to the person, on top of their role, in projects they can see.
 
+**Quick filters** are buttons above the board columns, as in Jira: `Only my issues` and `Recently updated` are built
+in, and your own (a name, a JQL query, a tooltip) are added under Settings → Project (for that board) or Workspace (for
+every board). Enabled filters combine with AND and live in the page address, so a link shows the same cards. WIP limits
+still count every card of the column. Over REST: `/api/v1/quick-filters`; over MCP: `quick_filters`.
+
 ### Roles
 
 A new board starts with this default scheme. "Own" is what the assignee column adds on issues assigned to the person.
@@ -66,7 +75,7 @@ A new board starts with this default scheme. "Own" is what the assignee column a
 | `manage_sprints` | yes | | | | |
 | `administer` | yes | | | | |
 
-Developer is for agents and trusted people; agents get it in every new project. A new project can get an owner of its own
+Developer is for agents and trusted people; agents get it in every new project. A new project can get a project owner of its own
 when it is created.
 
 An existing board keeps its rights on update. It gets the role Contributor with no members and the scheme **Limited
@@ -78,6 +87,8 @@ signed-in session: `"dry_run": true` returns the changes and a `preview` value; 
 save is refused with 409 if the effect has changed since. Editing a scheme, choosing the default scheme and changing who is in
 a group apply at once, without this preview.
 
+Branches, commits, pull requests and tests in issues, read from GitHub or reported by local git hooks: [docs/setup.md](docs/setup.md#git-branches-commits-pull-requests-and-tests-in-issues).
+
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
-Settings, access, backups and Postgres: [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).
+Settings, access, backups and [moving from SQLite](docs/setup.md#coming-from-sqlite): [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

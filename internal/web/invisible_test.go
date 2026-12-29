@@ -96,6 +96,15 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
 	call("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
+	gitSeed := func(project, issueKey, mark, sha string) {
+		var v struct{ Token string }
+		if err := json.Unmarshal(owner.want(t, "POST", "/api/v1/projects/"+project+"/git/repos", map[string]any{}, 201), &v); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := gitPost(t, srv.URL, v.Token, gitMsg(mark+"-repo", issueKey+"-"+mark+"-branch", true, nil, [2]string{sha, mark + "-commit"})); code != 204 {
+			t.Fatalf("git seed: %d %s", code, out)
+		}
+	}
 	// метка видна всем, но число и выборки — без чужих задач
 	call("create_label", map[string]any{"key": "elsewhere"})
 	call("create_version", map[string]any{"project": "infra", "name": "v1"})
@@ -104,6 +113,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		"create_labels": true, "estimate": 3, "sprint": "Shared", "fix_version": "v1", "parent": epic}))
 	b := key(call("create_task", map[string]any{"project": "infra", "title": "infra b", "assignee": "bob", "estimate": 2, "sprint": "Shared"}))
 	watch(a)
+	gitSeed("infra", a, "infra", shaA)
 	call("add_comment", map[string]any{"id": a, "text": "infra comment"})
 	call("log_work", map[string]any{"id": a, "hours": 1.5})
 	call("update_task", map[string]any{"id": b, "status": "in_progress"})
@@ -142,6 +152,16 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		watch(h)
 		if err := st.SetMember(ctx, "zqhid", u.ID, ""); err != nil {
 			t.Fatal(err)
+		}
+		gitSeed("zqhid", h, "zq", shaB)
+		for _, q := range []string{
+			`INSERT INTO git_remotes(repo_id, path) SELECT id, 'zq-org/zq-repo' FROM git_repos WHERE project = 'zqhid'`,
+			`INSERT INTO git_pulls(repo_id, number, title, state, tests, branch, head) SELECT id, 7, 'zq-pull', 'open', 'failed', '', 'zq' FROM git_repos WHERE project = 'zqhid'`,
+			`INSERT INTO git_pull_links(repo_id, number, task_id) SELECT g.id, 7, t.id FROM git_repos g, tasks t WHERE g.project = 'zqhid' AND t.title = 'zq-ghost-title'`,
+		} {
+			if _, err := st.DB.Exec(q); err != nil {
+				t.Fatal(err)
+			}
 		}
 		call("add_comment", map[string]any{"id": h, "text": "zq-ghost-comment @alice"})
 		call("log_work", map[string]any{"id": h, "hours": 2.5, "comment": "zq-work"})
@@ -285,6 +305,10 @@ func zqRequests() []zqReq {
 		e("/api/v1/projects/zqhid/versions"),
 		e("/api/v1/projects/zqhid/workflow"),
 		e("/api/v1/projects/zqhid/checklists"),
+		c("/api/v1/projects/infra/git/repos"),
+		e("/api/v1/projects/zqhid/git/repos"),
+		e("/api/v1/projects/zqhid/git/script"),
+		c(q("/api/v1/search", "jql", "pr = open")),
 		b("/api/v1/activity"),
 		e("/api/v1/activity?project=zqhid"),
 		b("/api/v1/notifications?who=alice"),
@@ -307,6 +331,9 @@ func zqRequests() []zqReq {
 		e("/api/v1/reports/flow?project=zqhid"),
 		c("/api/v1/reports/releases?project=infra"),
 		e("/api/v1/reports/releases?project=zqhid"),
+		c("/api/v1/quick-filters"),
+		c("/api/v1/quick-filters?project=infra"),
+		e("/api/v1/quick-filters?project=zqhid"),
 		b("/api/v1/filters"),
 		c("/api/v1/filters?counts=1"),
 		e("/api/v1/filters/zq-status"),
@@ -314,6 +341,8 @@ func zqRequests() []zqReq {
 		b(q("/api/v1/search", "jql", "priority = P2")),
 		c(q("/api/v1/search", "jql", "assignee = bob")),
 		c(q("/api/v1/search", "jql", "label = common")),
+		c(q("/api/v1/search", "jql", "branch is not empty")),
+		e(q("/api/v1/search", "jql", "branch ~ zq")),
 		c(q("/api/v1/search", "jql", "sprint = Shared")),
 		c(q("/api/v1/search", "jql", "text ~ ghost")),
 		c(q("/api/v1/search", "jql", "project = nope")),
@@ -423,7 +452,7 @@ var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/agents": true, "/agents/settings": true, "/projects/{key}/members": true,
 	"/admin/legacy-usage": true, "/agent-tokens/self": true, "/users/{id}/tokens": true, "/users/{id}/identities": true,
-	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true, "/projects/{key}/launch": true}
+	"/roles": true, "/groups": true, "/git/servers": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true, "/projects/{key}/launch": true}
 
 func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)
@@ -628,7 +657,9 @@ func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered
 	}
 }
 
-var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago|just now)`)
+var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago|just now|` +
+	// shown times: the two boards are seeded one after the other and may straddle a minute
+	`\b\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) \d{1,2}, (\d{4} )?\d{2}:\d{2}\b)`)
 
 var zqPartialRe = regexp.MustCompile(` ?<span class="chip" title="[^"]*">partial</span>`)
 

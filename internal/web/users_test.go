@@ -33,7 +33,7 @@ func usersServer(t *testing.T, projects ...string) (*httptest.Server, *store.Sto
 	if err := st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
 		t.Fatal(err)
 	}
-	h, err := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken})
+	h, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: usersToken})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestSharedTokenNeverSignsIn(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		h, _ := newEnrollingHandler(st, nil, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode})
+		h, _ := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, Token: usersToken, SharedMode: mode})
 		srv := httptest.NewServer(h)
 		for _, user := range []string{"", "owner"} {
 			if s, code := loginAs(t, srv, user, usersToken); s != nil {
@@ -216,7 +216,7 @@ func TestUIWriteIsSignedWithUsername(t *testing.T) {
 			found = true
 		}
 		if e.Author == store.Owner() {
-			t.Errorf("запись подписана владельцем: %+v", e)
+			t.Errorf("запись подписана owner: %+v", e)
 		}
 	}
 	if !found {

@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
@@ -32,7 +31,7 @@ func seededGrants() map[string][]string {
 }
 
 // Every role with edit gets the three rights, so nobody's effective rights change.
-func grantSplitRights(r migRunner, stamp string) error {
+func grantSplitRights(r pgxRunner, stamp string) error {
 	rows, err := r.rows(`SELECT s.name, g.role FROM scheme_grants g JOIN permission_schemes s ON s.id = g.scheme_id
 		WHERE g.permission = 'edit'`)
 	if err != nil {
@@ -56,27 +55,6 @@ func grantSplitRights(r migRunner, stamp string) error {
 	slices.Sort(list)
 	text := fmt.Sprintf("Rights assign, take and plan added to every role that had edit: %s", strings.Join(list, ", "))
 	return r.exec(`INSERT INTO audit(at, author, subject, text) VALUES (?, 'migration', 'permissions', ?)`, stamp, text)
-}
-
-func migrateSplitRightsSQLite(ctx context.Context, tx *sql.Tx) error {
-	var done int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE name = 'scheme_grants' AND sql LIKE '%''plan''%'`).Scan(&done); err != nil || done > 0 {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `
-		CREATE TABLE scheme_grants_new (
-			scheme_id  INTEGER NOT NULL REFERENCES permission_schemes(id) ON DELETE CASCADE,
-			permission TEXT NOT NULL `+permissionCheck+`,
-			role       TEXT NOT NULL REFERENCES roles(key),
-			PRIMARY KEY (scheme_id, permission, role)
-		);
-		INSERT INTO scheme_grants_new(scheme_id, permission, role) SELECT scheme_id, permission, role FROM scheme_grants;
-		DROP TABLE scheme_grants;
-		ALTER TABLE scheme_grants_new RENAME TO scheme_grants;
-		CREATE INDEX scheme_grants_role ON scheme_grants(role);`); err != nil {
-		return err
-	}
-	return grantSplitRights(sqlRunner{ctx, tx}, time.Now().UTC().Format(TimeLayout))
 }
 
 func migrateSplitRightsPG(ctx context.Context, tx pgx.Tx) error {

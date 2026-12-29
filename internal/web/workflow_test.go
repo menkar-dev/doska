@@ -17,7 +17,7 @@ import (
 func flowServer(t *testing.T) (*httptest.Server, *store.Store, *workflow.Workflow) {
 	t.Helper()
 	s, wf := store.FlowStore(t)
-	h, err := newEnrollingHandler(s, nil, Config{noAuth: true, AllowedHosts: []string{"*"}})
+	h, err := newEnrollingHandler(s, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}

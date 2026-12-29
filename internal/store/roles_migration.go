@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 
 	"github.com/jackc/pgx/v5"
 
@@ -10,44 +9,6 @@ import (
 )
 
 // Прежняя project_members остаётся: по ней работают проверки, пока их не переведут на Can.
-
-// Без столбца projects.permission_scheme: повторный накат ничего не меняет.
-const rolesSQL = `
-	CREATE TABLE IF NOT EXISTS roles (
-		key  TEXT PRIMARY KEY CHECK (length(key) BETWEEN 2 AND 32),
-		name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64)
-	);
-	CREATE TABLE IF NOT EXISTS user_groups (
-		key  TEXT PRIMARY KEY CHECK (length(key) BETWEEN 2 AND 32),
-		name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64)
-	);
-	CREATE TABLE IF NOT EXISTS group_members (
-		group_key TEXT NOT NULL REFERENCES user_groups(key) ON DELETE CASCADE,
-		user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-		PRIMARY KEY (group_key, user_id)
-	);
-	CREATE INDEX IF NOT EXISTS group_members_user ON group_members(user_id);
-	CREATE TABLE IF NOT EXISTS permission_schemes (
-		id         INTEGER PRIMARY KEY AUTOINCREMENT,
-		name       TEXT NOT NULL UNIQUE CHECK (length(name) BETWEEN 1 AND 64),
-		is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1))
-	);
-	CREATE UNIQUE INDEX IF NOT EXISTS permission_schemes_one_default ON permission_schemes(is_default) WHERE is_default = 1;
-	CREATE TABLE IF NOT EXISTS scheme_grants (
-		scheme_id  INTEGER NOT NULL REFERENCES permission_schemes(id) ON DELETE CASCADE,
-		permission TEXT NOT NULL CHECK (permission IN ('browse', 'create', 'edit', 'transition', 'comment', 'delete', 'manage_sprints', 'administer')),
-		role       TEXT NOT NULL REFERENCES roles(key),
-		PRIMARY KEY (scheme_id, permission, role)
-	);
-	CREATE INDEX IF NOT EXISTS scheme_grants_role ON scheme_grants(role);
-	CREATE TABLE IF NOT EXISTS project_role_members (
-		project      TEXT NOT NULL REFERENCES projects(key) ON DELETE CASCADE,
-		subject_kind TEXT NOT NULL CHECK (subject_kind IN ('user', 'group')),
-		subject      TEXT NOT NULL,
-		role         TEXT NOT NULL REFERENCES roles(key),
-		PRIMARY KEY (project, subject_kind, subject)
-	);
-	CREATE INDEX IF NOT EXISTS project_role_members_role ON project_role_members(role);`
 
 // Только пока схем нет: повторный накат не возвращает снятых администратором участников.
 var seedRoleGrants = map[string][]string{
@@ -58,7 +19,7 @@ var seedRoleGrants = map[string][]string{
 		issue.PermDelete, issue.PermManageSprints, issue.PermAdminister},
 }
 
-func seedRoles(r migRunner) error {
+func seedRoles(r pgxRunner) error {
 	have, err := r.rows(`SELECT 1 FROM permission_schemes LIMIT 1`)
 	if err != nil || len(have) > 0 {
 		return err
@@ -99,31 +60,6 @@ func seedRoles(r migRunner) error {
 		return err
 	}
 	return nil
-}
-
-func migrateRolesSQLite(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, rolesSQL); err != nil {
-		return err
-	}
-	// После №37 столбцов subject нет.
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('project_role_members') WHERE name = 'subject_kind'`).Scan(&n); err != nil {
-		return err
-	}
-	if n > 0 {
-		if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS project_role_members_subject ON project_role_members(subject_kind, subject)`); err != nil {
-			return err
-		}
-	}
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('projects') WHERE name = 'permission_scheme'`).Scan(&n); err != nil {
-		return err
-	}
-	if n == 0 {
-		if _, err := tx.ExecContext(ctx, `ALTER TABLE projects ADD COLUMN permission_scheme INTEGER REFERENCES permission_schemes(id)`); err != nil {
-			return err
-		}
-	}
-	return seedRoles(sqlRunner{ctx, tx})
 }
 
 func seedRolesPG(ctx context.Context, tx pgx.Tx) error {

@@ -145,7 +145,7 @@ func TestLaunchOnlyFromPersonInBrowser(t *testing.T) {
 			t.Fatalf("%s, %s: запусков %d", who, what, n)
 		}
 	}
-	for who, cred := range map[string][2]string{"общий токен": {usersToken, "bot-dev-2"}, "общий токен владельцем": {usersToken, "owner"},
+	for who, cred := range map[string][2]string{"общий токен": {usersToken, "bot-dev-2"}, "общий токен owner": {usersToken, "owner"},
 		"сам агент": {usersToken, bot}, "личный токен администратора": {tok.Token, ""}} {
 		for what, c := range bodies(cred[1]) {
 			b, _ := json.Marshal(c.body)
@@ -161,7 +161,7 @@ func TestLaunchOnlyFromPersonInBrowser(t *testing.T) {
 	for what, c := range bodies("") {
 		if what == "создание" || what == "пакет" || what == "команда" {
 			code, out := e.admin.do(t, c.method, c.path, c.body)
-			check("владелец", what, code, string(out))
+			check("owner", what, code, string(out))
 		}
 	}
 	for tool, args := range map[string]map[string]any{
@@ -179,7 +179,7 @@ func TestLaunchOnlyFromPersonInBrowser(t *testing.T) {
 	id := e.task(t)
 	e.assign(t, id, bot)
 	if n := e.runs(t); n != 1 {
-		t.Fatalf("владелец назначил в браузере: запусков %d", n)
+		t.Fatalf("owner назначил в браузере: запусков %d", n)
 	}
 }
 
@@ -191,13 +191,13 @@ func TestLaunchNeedsOwnerPassword(t *testing.T) {
 	id := e.task(t)
 	code, out := e.admin.do(t, "POST", fmt.Sprintf("/api/v1/issues/%d/launch", id), map[string]any{"agent": "bot-dev-1"})
 	if code != 403 || !strings.Contains(string(out), "err.runs.owner_password") {
-		t.Fatalf("без пароля владельца: %d %s", code, out)
+		t.Fatalf("без пароля owner: %d %s", code, out)
 	}
 	e.assign(t, id, "bot-dev-1")
 	if n := e.runs(t); n != 0 {
 		t.Fatalf("запусков %d", n)
 	}
-	if page := string(e.admin.want(t, "GET", e.page(t, id), nil, 200)); !strings.Contains(page, "sets a password") {
+	if page := string(e.admin.want(t, "GET", e.page(t, id), nil, 200)); !strings.Contains(page, "first set a password") {
 		t.Error("страница не говорит о пароле")
 	}
 }
@@ -205,7 +205,7 @@ func TestLaunchNeedsOwnerPassword(t *testing.T) {
 // A board without the shared token is closed all the same, and its runners work.
 func TestLaunchWithoutSharedToken(t *testing.T) {
 	e := newRunsEnv(t, 1)
-	h, err := NewHandler(e.st, service.New(e.st), nil, Config{AllowedHosts: []string{"*"}})
+	h, err := NewHandler(e.st, service.New(e.st), Config{AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -527,17 +527,25 @@ func TestLostRun(t *testing.T) {
 	e.advance(31 * time.Second)
 
 	again := service.New(e.st)
-	loop := func(s *service.Service) {
-		c, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
-		defer cancel()
-		s.Runs().Loop(c, 10*time.Millisecond)
+	// runs the sweeper until the run reaches want; how soon a tick comes depends on the load
+	loopUntil := func(want string) {
+		t.Helper()
+		c, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() { again.Runs().Loop(c, 10*time.Millisecond); close(done) }()
+		defer func() { cancel(); <-done }()
+		for end := time.Now().Add(20 * time.Second); e.state(t, run) != want && time.Now().Before(end); {
+			time.Sleep(10 * time.Millisecond)
+		}
 	}
-	loop(again)
+	c, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+	again.Runs().Loop(c, 10*time.Millisecond)
+	cancel()
 	if s := e.state(t, run); s != "running" {
 		t.Fatalf("сразу после перезапуска: %s", s)
 	}
 	e.advance(91 * time.Second)
-	loop(again)
+	loopUntil("lost")
 	if s := e.state(t, run); s != "lost" {
 		t.Fatalf("замолчавший: %s", s)
 	}
@@ -552,7 +560,7 @@ func TestLostRun(t *testing.T) {
 		t.Errorf("имя вернувшегося запуска свободно: %d", code)
 	}
 	e.advance(91 * time.Second)
-	loop(again)
+	loopUntil("lost")
 	retry := fmt.Sprintf("/api/v1/issues/%d/runs/%d/retry", id, run)
 	e.admin.want(t, "POST", retry, nil, 201)
 	if code, _, out := e.run(t, run, "heartbeat", map[string]any{"claim": claimA, "running": true}); code != 409 || !strings.Contains(out, "err.runs.ended") {

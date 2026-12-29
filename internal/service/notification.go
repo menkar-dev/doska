@@ -33,7 +33,7 @@ func (s *NotificationService) List(ctx context.Context, f NotifyFilterDTO) (*Not
 	return notificationPageDTO(p), nil
 }
 
-// пустой — владелец; по личному токену — только свои
+// пустой — owner; по личному токену — только свои
 func (s *NotificationService) Unread(ctx context.Context, who string) (int, error) {
 	who, err := ActorOf(ctx).TokenReader(who)
 	if err != nil {

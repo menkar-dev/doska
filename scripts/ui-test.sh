@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # go test -tags ui в headless Chrome; сервер и база свои, рабочий экземпляр не трогается.
-#   scripts/ui-test.sh -run BOARD35          # один тест: по ключу карточки
+#   scripts/ui-test.sh -run Comment          # тесты по части имени
 #   scripts/ui-test.sh -run 'TestBrowserHotkeys$' -v
 # Нет браузера — провал, а не пропуск (UI_REQUIRE_CHROME=1). Окружение — в internal/web/ui_harness_test.go.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export UI_REQUIRE_CHROME="${UI_REQUIRE_CHROME:-1}"
+[ -n "${PG_TEST_URL:-}" ] || exec scripts/with-pg.sh scripts/ui-test.sh "$@"
 
 args=("$@")
 has_run=0

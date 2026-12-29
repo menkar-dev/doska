@@ -1517,7 +1517,7 @@
     else say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
   });
 
-  // новая задача не должна «пропадать» из списка, в который смотрел владелец
+  // новая задача не должна «пропадать» из списка, в который смотрел пользователь
   function announceCreated(t) {
     const title = t.title.length > 60 ? t.title.slice(0, 59) + "…" : t.title;
     toast.textContent = T("js.app.created");

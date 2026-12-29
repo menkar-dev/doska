@@ -97,7 +97,7 @@ func ownerSID() (*windows.SID, error) {
 	return u.User.Sid, nil
 }
 
-// Leaves the owner as the only access entry and cuts inheritance.
+// Leaves the file owner as the only access entry and cuts inheritance.
 func makePrivate(name string) error {
 	sid, err := ownerSID()
 	if err != nil {
