@@ -105,6 +105,10 @@ func TestGitScript(t *testing.T) {
 	git("commit", "-q", "--allow-empty", "-m", "start")
 	git("push", "-q", "origin", "main")
 
+	// read from GitHub, pushed to the local one: the script names the repository and nothing else of the address
+	git("remote", "set-url", "origin", "https://lydia:sesame@github.com/lydia/greenhouse-api.git")
+	git("remote", "set-url", "--push", "origin", remote)
+
 	// somebody else's hooks, in shell and not
 	hooks := filepath.Join(repo, ".git", "hooks")
 	mine := "#!/bin/sh\necho ran >>\"$(git rev-parse --git-common-dir)/mine-post-commit\"\n"
@@ -231,6 +235,12 @@ func TestGitScript(t *testing.T) {
 	wait("rebase", func() bool {
 		return rows(`sha = '`+old+`'`) == 0 && has("amended")()
 	})
+
+	var named string
+	store.Must(t, e.st.DB.QueryRow(`SELECT suggested FROM git_remotes`).Scan(&named))
+	if named != "lydia/greenhouse-api" {
+		t.Fatalf("github: %q", named)
+	}
 
 	// the token stays inside .git
 	if status := git("status", "--porcelain"); status != "" {

@@ -220,7 +220,7 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 		return c.ParseFS(webFS, files...)
 	}
 	var p pages
-	if p.board, err = one("board.html", "launch.html"); err != nil {
+	if p.board, err = one("board.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.backlog, err = one("backlog.html"); err != nil {
@@ -1523,6 +1523,7 @@ type gitSettings struct {
 	Project  string
 	ReadOnly bool
 	Repos    []service.GitRepoDTO
+	GitHub   *service.GitHubDTO
 }
 
 func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
@@ -1581,6 +1582,11 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	hub, err := a.svc.Git().GitHub(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	var launch *service.LaunchSettingsDTO
 	if service.IsAdmin(ctx) {
 		if launch, err = a.svc.Runs().Settings(ctx, proj.Key); err != nil {
@@ -1603,7 +1609,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		Git            gitSettings
 		Quick          []service.QuickDTO
 		Perms          []string
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, gitSettings{proj.Key, proj.Archived, repos}, quick, service.Permissions()})
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, gitSettings{proj.Key, proj.Archived, repos, hub}, quick, service.Permissions()})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {

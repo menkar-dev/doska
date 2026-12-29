@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/github"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/view"
 	"github.com/menkar-dev/doska/internal/web"
@@ -266,6 +267,11 @@ func Main() {
 	if cfg.HealthSecret = os.Getenv(healthSecretEnv); cfg.HealthSecret == "" {
 		cfg.HealthSecret, healthFile = newHealthSecret(), healthSecretPath(dbPath)
 	}
+	secretKey := os.Getenv("TASKBOARD_SECRET_KEY")
+	if secretKey != "" && len(secretKey) < 32 {
+		log.Fatal("TASKBOARD_SECRET_KEY: не короче 32 символов")
+	}
+	svc.Git().UseGitHub(github.New(github.API), secretKey)
 	h, err := web.NewHandler(st, svc, bk, cfg)
 	if err != nil {
 		log.Fatal(err)
@@ -277,6 +283,7 @@ func Main() {
 
 	legacyDone := make(chan struct{})
 	go func() { svc.Tokens().LoopLegacy(ctx, time.Minute); close(legacyDone) }()
+	gitDone := svc.Git().Start(ctx)
 	runsDone := make(chan struct{})
 	go func() { svc.Runs().Loop(ctx, 5*time.Second); close(runsDone) }()
 	srv.RegisterOnShutdown(svc.Runs().Close)
@@ -335,6 +342,7 @@ func Main() {
 	srv.Shutdown(sctx)
 	<-legacyDone // до закрытия базы
 	<-runsDone
+	<-gitDone
 	log.Print("остановлен")
 }
 

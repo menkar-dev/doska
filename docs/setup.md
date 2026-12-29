@@ -14,6 +14,7 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 | `DOSKA_ADMIN_PASSWORD` | empty | first password of the `owner` account, at least 12 characters; ignored once a password is set. A shorter one stops the start: the reason is in `docker compose logs` |
 | `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one and for any board with `HTTPS_ONLY` or an outside name in `ALLOWED_HOSTS` |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
+| `TASKBOARD_SECRET_KEY` | empty | key the GitHub tokens are encrypted with, at least 32 characters; empty: GitHub cannot be turned on |
 | `PUBLIC_URL` | empty | the board's address written into the git hook script; empty: the address the script was downloaded from |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
@@ -234,6 +235,24 @@ that issue of the same project, under "Code", and the board card gets a branch m
   commits off the issues.
 - `sh doska-git.sh --remove` takes the hooks out.
 - Search: `branch is not empty`, `branch is empty`, `branch ~ fix`.
+
+## Pull requests and tests from GitHub
+
+Off until a project administrator turns it on: Settings → Project → Git. The board asks GitHub every 5 minutes, so it
+needs no address reachable from outside.
+
+1. Set `TASKBOARD_SECRET_KEY` and restart. It must be random (`openssl rand -hex 32`), not a phrase. Changing it means
+   entering the tokens again.
+2. Make a fine-grained personal access token for the needed repositories only, with read access to Pull requests,
+   Actions and Commit statuses, and save it in the settings. The board only reads, but cannot check what else a token
+   may do; it never shows the token again.
+3. Confirm the GitHub repository (`owner/name`) of each connected repository. The hook only suggests the name; the board
+   reads nothing until an administrator confirms it. Another name removes the pull requests of the former one.
+
+A pull request shows in the issues its branch or title names; one from a fork only if its author is the owner, a member
+or a collaborator of the repository. An issue keeps the 20 newest. Test results are those of GitHub Actions and commit
+statuses. Without a connection the last data stays, with its time. Turning it off forgets the token and removes the pull
+requests. Search: `pr = open`, `pr = merged`, `pr is empty`.
 
 ## Launching agents from issues
 

@@ -708,6 +708,8 @@ var migrations = []migration{
 	{sql: `SELECT 1;`, fn: migrateReadyMatrixSQLite},
 	// №50
 	{sql: gitSQL},
+	// №51
+	{sql: githubSQL},
 }
 
 func addNextSprint(ctx context.Context, tx *sql.Tx) error {

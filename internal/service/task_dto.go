@@ -59,6 +59,7 @@ type TaskDTO struct {
 	// у задачи без проекта — #номер
 	BlockedByOpen []string                      `json:"blocked_by_open"`
 	HasBranch     bool                          `json:"has_branch,omitempty"`
+	PullState     string                        `json:"pull_state,omitempty"`
 	Parent        int64                         `json:"parent,omitempty"`
 	Subtasks      *RollupDTO                    `json:"subtasks_summary,omitempty"`
 	LeftSprint    bool                          `json:"left_sprint,omitempty"` // был в закрытом спринте при завершении, потом вынут
@@ -161,7 +162,7 @@ func NewTaskDTO(t *issue.Task) *TaskDTO {
 		ProjectArchived: t.ProjectArchived, ReadOnly: t.ReadOnly, AssigneeID: t.AssigneeID, FixVersionID: t.FixVersionID, FixVersion: t.FixVersion,
 		SprintID: t.SprintID, SprintName: t.SprintName, SprintState: t.SprintState, NextSprint: t.NextSprint, Spent: t.Spent,
 		RemainingHours: t.RemainingHours, PriorityLabel: t.PriorityLabel, Score: t.Score, Overdue: t.Overdue,
-		OpenBlockers: t.OpenBlockers, BlockedByOpen: t.BlockedByOpen, HasBranch: t.HasBranch, Parent: t.Parent, LeftSprint: t.LeftSprint,
+		OpenBlockers: t.OpenBlockers, BlockedByOpen: t.BlockedByOpen, HasBranch: t.HasBranch, PullState: t.PullState, Parent: t.Parent, LeftSprint: t.LeftSprint,
 		Warnings: t.Warnings}
 	d.Subtasks = NewRollupDTO(t.Subtasks)
 	if t.Fields != nil {
