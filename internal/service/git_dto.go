@@ -1,6 +1,11 @@
 package service
 
-import "github.com/menkar-dev/doska/internal/issue"
+import (
+	"slices"
+	"strconv"
+
+	"github.com/menkar-dev/doska/internal/issue"
+)
 
 type GitRepoDTO struct {
 	ID        int64  `json:"id"`
@@ -21,12 +26,34 @@ type TaskGitDTO struct {
 	Repo     string         `json:"repo"`
 	LastAt   string         `json:"last_at,omitempty"`
 	Branches []GitBranchDTO `json:"branches"`
+	Pulls    []GitPullDTO   `json:"pull_requests,omitempty"`
+	// set when the pull requests are older than they should be
+	StaleAt string `json:"pull_requests_as_of,omitempty"`
 }
 
 type GitBranchDTO struct {
 	Name    string         `json:"name"`
 	Total   int            `json:"commits_total"`
 	Commits []GitCommitDTO `json:"commits"`
+}
+
+type GitHubDTO struct {
+	// Available: the board has a key to keep tokens with.
+	Available bool     `json:"available"`
+	Enabled   bool     `json:"enabled"` // a token is stored; it is never sent back
+	CheckedAt string   `json:"checked_at,omitempty"`
+	Error     string   `json:"error,omitempty"` // token, access, missing, limit, net, key
+	Repos     []string `json:"repos"`
+}
+
+type GitPullDTO struct {
+	Number    int    `json:"number"`
+	Title     string `json:"title"`
+	State     string `json:"state"`
+	Tests     string `json:"tests,omitempty"`
+	Branch    string `json:"branch,omitempty"`
+	URL       string `json:"url"`
+	ChecksURL string `json:"checks_url"`
 }
 
 type GitCommitDTO struct {
@@ -50,6 +77,13 @@ func TaskGitDTOs(ws []*issue.GitWork) []TaskGitDTO {
 			}
 			d.Branches = append(d.Branches, x)
 		}
+		for _, p := range w.Pulls {
+			// the address is built from a checked "owner/name", never taken from an answer
+			url := "https://github.com/" + p.GitHub + "/pull/" + strconv.Itoa(p.Number)
+			d.Pulls = append(d.Pulls, GitPullDTO{Number: p.Number, Title: p.Title, State: p.State, Tests: p.Tests, Branch: p.Branch,
+				URL: url, ChecksURL: url + "/checks"})
+		}
+		d.StaleAt = w.StaleAt
 		out = append(out, d)
 	}
 	return out
@@ -64,4 +98,16 @@ func (b GitBranchDTO) Head() []GitCommitDTO {
 
 func (b GitBranchDTO) Rest() []GitCommitDTO {
 	return b.Commits[min(len(b.Commits), gitHeadCommits):]
+}
+
+// PullsOf lists the pull requests of a branch, "" those whose branch is not among the listed ones.
+func (d TaskGitDTO) PullsOf(branch string) []GitPullDTO {
+	var out []GitPullDTO
+	for _, p := range d.Pulls {
+		known := slices.ContainsFunc(d.Branches, func(b GitBranchDTO) bool { return b.Name == p.Branch })
+		if branch == "" && !known || branch != "" && p.Branch == branch {
+			out = append(out, p)
+		}
+	}
+	return out
 }

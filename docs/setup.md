@@ -14,6 +14,7 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 | `DOSKA_ADMIN_PASSWORD` | empty | first password of the `owner` account, at least 12 characters; ignored once a password is set. A shorter one stops the start: the reason is in `docker compose logs` |
 | `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
+| `TASKBOARD_SECRET_KEY` | empty | key the GitHub tokens are encrypted with, at least 32 characters; empty: GitHub cannot be turned on |
 | `PUBLIC_URL` | empty | the board's address written into the git hook script; empty: the address the script was downloaded from |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
@@ -234,6 +235,20 @@ that issue of the same project, under "Code", and the board card gets a branch m
   commits off the issues.
 - `sh doska-git.sh --remove` takes the hooks out.
 - Search: `branch is not empty`, `branch is empty`, `branch ~ fix`.
+
+## Pull requests and tests from GitHub
+
+Off until a project administrator turns it on: Settings → Project → Git. The board asks GitHub every 5 minutes, so it
+needs no address reachable from outside.
+
+1. Set `TASKBOARD_SECRET_KEY` (`openssl rand -hex 32`) and restart. Changing it means entering the tokens again.
+2. Run the current `doska-git.sh` in the repository: it names the GitHub repository (`owner/name`) to the board.
+3. Make a fine-grained personal access token for those repositories with read access to Pull requests, Actions and
+   Commit statuses, and save it in the settings. The board only reads; it never shows the token again.
+
+A pull request shows in the issues its branch or title names. Test results are those of GitHub Actions and commit
+statuses. Without a connection the last data stays, with its time. Turning it off forgets the token and removes the pull
+requests. Search: `pr = open`, `pr = merged`, `pr is empty`.
 
 ## Launching agents from issues
 

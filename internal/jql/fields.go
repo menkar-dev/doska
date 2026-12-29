@@ -198,6 +198,8 @@ func systemFields() []FieldDesc {
 			Pos: FieldPos{Names: 20, Suggest: 11}},
 		{Key: "branch", Names: []string{"branch"}, Type: FieldEnum, Class: fcEnum, Filter: jqlBranch, Hint: "Git branch",
 			Pos: FieldPos{Names: 24, Suggest: 24}},
+		{Key: "pr", Names: []string{"pr", "pullrequest"}, Type: FieldEnum, Class: fcEnum, Filter: jqlPull, Hint: "Pull request: open, merged, closed",
+			Pos: FieldPos{Names: 25, Suggest: 25}},
 		{Key: "dor", Names: []string{"dor"}, Type: FieldEnum, Class: fcEnum, Filter: jqlChecklist(store.FieldDoR), Hint: "Ready checklist: met, unmet", Values: "checklist",
 			Pos: FieldPos{Names: 21, Suggest: 21}},
 		{Key: "dod", Names: []string{"dod"}, Type: FieldEnum, Class: fcEnum, Filter: jqlChecklist(store.FieldDoD), Hint: "Done checklist: met, unmet", Values: "checklist",

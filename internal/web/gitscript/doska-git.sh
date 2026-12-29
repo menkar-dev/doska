@@ -91,6 +91,9 @@ mkdir -p "$dir/queue" || die 'cannot write into the git directory'
 printf '%s\n' "$token" >"$dir/token"
 printf '%s\n' "$url" >"$dir/url"
 printf '%s\n' "$name" >"$dir/name"
+# "owner/name" of a GitHub remote; whatever else the address carries stays here
+git config --get remote.origin.url |
+	sed -nE -e 's#/+$##' -e 's#\.git$##' -e 's#^(https://([^/@]*@)?|ssh://git@|git@)github\.com(:|/)([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$#\4#p' >"$dir/github"
 cat >"$dir/hook.sh" <<'DOSKA_HOOK'
 # Written by doska-git.sh. "hook.sh <hook> [args]" queues a report and leaves the sending to the background,
 # so that a commit or a push never waits for the board.
@@ -140,6 +143,9 @@ queue() {
 header() { # branch own
 	IFS= read -r name <"$d/name"
 	printf 'doska-git 1\nrepo %s\nhost %s\nbranch %s\nown %s\n' "$name" "$(hostname)" "$1" "$2"
+	github=
+	[ ! -f "$d/github" ] || IFS= read -r github <"$d/github"
+	[ -z "$github" ] || printf 'github %s\n' "$github"
 }
 # commits on stdin, one sha a line
 records() {
@@ -208,7 +214,10 @@ DOSKA_HOOK
 umask "$old_umask"
 
 hello=$dir/hello
-{ printf 'doska-git 1\nrepo %s\nhost %s\n' "$name" "$(hostname)"; } >"$hello"
+{
+	printf 'doska-git 1\nrepo %s\nhost %s\n' "$name" "$(hostname)"
+	[ ! -s "$dir/github" ] || printf 'github %s\n' "$(cat "$dir/github")"
+} >"$hello"
 code=$(cd "$dir" && printf 'header = "Authorization: Bearer %s"\n' "$token" |
 	curl -q -K - -s -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 20 \
 		-H 'Content-Type: text/plain; charset=utf-8' --data-binary @hello "$url/api/v1/git/report")

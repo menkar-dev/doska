@@ -13,7 +13,11 @@ import (
 
 // ЗАВОДИТ агента на каждое имя подписи: где проверяют отказ или состав справочника, берите NewHandler. Имена ghost-* не заводятся.
 func newEnrollingHandler(st *store.Store, bk *store.Backups, cfg Config) (http.Handler, error) {
-	h, err := NewHandler(st, service.New(st), bk, cfg)
+	return newEnrollingHandlerWith(st, service.New(st), bk, cfg)
+}
+
+func newEnrollingHandlerWith(st *store.Store, svc *service.Service, bk *store.Backups, cfg Config) (http.Handler, error) {
+	h, err := NewHandler(st, svc, bk, cfg)
 	if err != nil {
 		return nil, err
 	}

@@ -49,6 +49,9 @@ func (a *app) routesGit(mux *router, c Config) {
 	mux.api("GET /projects/{key}/git/repos", a.apiGitRepos)
 	mux.api("POST /projects/{key}/git/repos", a.apiGitConnect)
 	mux.api("DELETE /projects/{key}/git/repos/{id}", a.apiGitRemove)
+	mux.api("GET /projects/{key}/git/github", a.apiGitHub)
+	mux.api("PUT /projects/{key}/git/github", a.apiGitHubSave)
+	mux.api("DELETE /projects/{key}/git/github", a.apiGitHubOff)
 	mux.api("GET /projects/{key}/git/script", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.svc.Git().Require(r.Context(), r.PathValue("key")); err != nil {
 			writeErr(w, r, err)
@@ -89,6 +92,29 @@ func (a *app) apiGitRemove(w http.ResponseWriter, r *http.Request) {
 	} else {
 		err = a.svc.Git().Remove(r.Context(), r.PathValue("key"), id, r.URL.Query().Get("author"))
 	}
+	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+}
+
+func (a *app) apiGitHub(w http.ResponseWriter, r *http.Request) {
+	v, err := a.svc.Git().GitHub(r.Context(), r.PathValue("key"))
+	reply(w, r, http.StatusOK, v, err)
+}
+
+// the token goes in and never comes back out
+func (a *app) apiGitHubSave(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Token  string `json:"token"`
+		Author string `json:"author"`
+	}
+	err := readJSON(r, &in)
+	if err == nil {
+		err = a.svc.Git().EnableGitHub(r.Context(), r.PathValue("key"), in.Token, in.Author)
+	}
+	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+}
+
+func (a *app) apiGitHubOff(w http.ResponseWriter, r *http.Request) {
+	err := a.svc.Git().DisableGitHub(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
@@ -178,6 +204,8 @@ func parseGitReport(body string) (issue.GitReport, bool) {
 			in.Repo = value
 		case "host":
 			in.Host = value
+		case "github":
+			in.GitHub = value
 		case "branch":
 			in.Branch = value
 		case "own":

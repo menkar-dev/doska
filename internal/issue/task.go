@@ -64,6 +64,7 @@ type Task struct {
 	BlockedByOpen []string
 	// reported by a repository of the task's project
 	HasBranch bool
+	PullState string // "", open, passed, failed, running, merged, closed
 	// для маркера «Blocked by KEY Title»
 	BlockerRefs []BlockerRef
 	Parent      int64

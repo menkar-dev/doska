@@ -6,6 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -64,6 +65,9 @@ type GitWork struct {
 	Repo     string
 	LastAt   string
 	Branches []*GitBranch
+	Pulls    []*GitPullRow
+	// Set while the pull requests are older than they should be.
+	StaleAt string
 }
 
 type GitBranch struct {
@@ -74,6 +78,7 @@ type GitBranch struct {
 // GitReport is one message of the hook script; everything in it is untrusted.
 type GitReport struct {
 	Repo, Host, Branch string
+	GitHub             string // "owner/name" when the remote is on GitHub
 	// Own: the commits were made on Branch, so the keys in its name apply to them too.
 	Own     bool
 	Deleted []string
@@ -284,6 +289,11 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 				gone = append(gone, sha)
 			}
 		}
+		if GitRemote(in.GitHub) {
+			if err := tx.SetGitRemote(ctx, id, in.GitHub); err != nil {
+				return err
+			}
+		}
 		if branch != "" && len(gone) > 0 {
 			if err := tx.RemoveGitCommits(ctx, id, branch, gone); err != nil {
 				return err
@@ -352,7 +362,7 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 }
 
 // LoadTaskGit groups by repository name and branch: two clones of one repository read as one.
-func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string) ([]*GitWork, error) {
+func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, now time.Time) ([]*GitWork, error) {
 	if project == "" {
 		return nil, nil
 	}
@@ -391,6 +401,33 @@ func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string) ([
 		seen[key] = true
 		b := add(c.RepoName, c.Branch)
 		b.Commits = append(b.Commits, c.GitCommit)
+	}
+	pulls, err := r.TaskPulls(ctx, task, project)
+	if err != nil || len(pulls) == 0 {
+		return out, err
+	}
+	setting, found, err := r.GitHubSetting(ctx, project)
+	if err != nil || !found {
+		return out, err
+	}
+	stale := ""
+	if at, err := time.Parse(TimeLayout, setting.CheckedAt); err == nil && (setting.Error != "" || now.Sub(at) > GitHubStale) {
+		stale = setting.CheckedAt
+	}
+	dup := map[[2]string]bool{}
+	for _, p := range pulls {
+		key := [2]string{p.GitHub, strconv.Itoa(p.Number)}
+		if dup[key] {
+			continue
+		}
+		dup[key] = true
+		w := repos[p.RepoName]
+		if w == nil {
+			w = &GitWork{Repo: p.RepoName}
+			repos[p.RepoName] = w
+			out = append(out, w)
+		}
+		w.Pulls, w.StaleAt = append(w.Pulls, p), stale
 	}
 	return out, nil
 }

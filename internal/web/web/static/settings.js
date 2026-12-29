@@ -150,6 +150,29 @@
         }
       } catch (err) { fail(err); }
     });
+    const gh = gitSec.querySelector("[data-gh]");
+    if (gh) {
+      const ghURL = "/api/v1/projects/" + encodeURIComponent(gitSec.dataset.git) + "/git/github";
+      const check = gh.querySelector("[data-gh-check]"), body = gh.querySelector("[data-gh-body]"), form = gh.querySelector("[data-gh-form]");
+      check.addEventListener("change", async () => {
+        if (check.checked || gh.dataset.on !== "true") { body.hidden = !check.checked; return; }
+        try {
+          if (!await yes(T("js.settings.gh_off"))) { check.checked = true; return; }
+          await api("DELETE", ghURL);
+          done(T("js.settings.gh_removed"))();
+        } catch (err) { fail(err); }
+      });
+      gh.addEventListener("click", (e) => {
+        if (e.target.closest("[data-gh-replace]")) { form.hidden = false; form.querySelector("input").focus(); }
+      });
+      if (form) form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await api("PUT", ghURL, { token: form.querySelector("input").value });
+          done(T("js.settings.gh_saved"))();
+        } catch (err) { fail(err); }
+      });
+    }
   }
 
   const wfNew = root.querySelector("[data-wf-new]");
