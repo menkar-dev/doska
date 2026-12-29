@@ -155,7 +155,7 @@
       const ghURL = "/api/v1/projects/" + encodeURIComponent(gitSec.dataset.git) + "/git/github";
       const check = gh.querySelector("[data-gh-check]"), body = gh.querySelector("[data-gh-body]"), form = gh.querySelector("[data-gh-form]");
       check.addEventListener("change", async () => {
-        if (check.checked || gh.dataset.on !== "true") { body.hidden = !check.checked; return; }
+        if (check.checked || gh.dataset.on !== "1") { body.hidden = !check.checked; return; }
         try {
           if (!await yes(T("js.settings.gh_off"))) { check.checked = true; return; }
           await api("DELETE", ghURL);

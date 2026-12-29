@@ -41,7 +41,7 @@
     </tr>{{end}}
     </tbody></table>
   </div>{{end}}
-  {{if not .ReadOnly}}{{with .GitHub}}<div class="ps-opt ps-block git-gh" data-gh data-on="{{.Enabled}}">
+  {{if not .ReadOnly}}{{with .GitHub}}<div class="ps-opt ps-block git-gh" data-gh{{if .Enabled}} data-on="1"{{end}}>
     <label class="git-gh-on"><input type="checkbox" data-gh-check {{if .Enabled}}checked{{end}}> {{tr "git.gh_title"}}</label>
     <div data-gh-body {{if not .Enabled}}hidden{{end}}>{{if not .Available}}<p class="muted small">{{tr "git.gh_no_key"}}</p>{{else}}
       <div class="git-gh-row"><b id="h-gh-token">{{tr "git.gh_token"}}</b>{{if .Enabled}}<span class="muted">{{tr "git.gh_saved"}}</span><button type="button" data-gh-replace>{{tr "git.gh_replace"}}</button>{{end}}
