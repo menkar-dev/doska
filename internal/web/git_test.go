@@ -156,9 +156,9 @@ func TestGitReport(t *testing.T) {
 		return fmt.Sprint(len(ids), ids[one], ids[two], ids[alien])
 	}
 	for jql, want := range map[string]string{
-		"branch is not empty":                                  "2 true true false",
-		"branch ~ SOIL":                                        "2 true true false",
-		"branch = " + strings.ToLower(k1) + "-soil":            "2 true true false",
+		"branch is not empty":                                 "2 true true false",
+		"branch ~ SOIL":                                       "2 true true false",
+		"branch = " + strings.ToLower(k1) + "-soil":           "2 true true false",
 		"project = infra AND branch is empty AND key = " + k1: "0 false false false",
 	} {
 		if got := found(jql); got != want {
