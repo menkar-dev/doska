@@ -22,9 +22,10 @@ type sweepFixture struct {
 	names []string
 }
 
-// one comment per tool that reads or changes it, so that deleting does not starve editing
+// one of each per actor and per tool that changes it, so that one call does not starve another
 type sweepOwn struct {
-	read, edit, drop, attachment, worklog int64
+	read, edit, drop, attachment, worklog, version, linked int64
+	sprint                                                 string
 }
 
 // Everything in "zebra" carries one of the words named() looks for.
@@ -68,7 +69,6 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	store.Must(t, e.st.Link(ctx, f.theirs, "parent_of", f.child, "test"))
 	// known gap, DOSKA-324: closing "mine too" writes into the journal of the zebra issue
 	store.Must(t, e.st.Link(ctx, f.other, "blocks", f.child, "test"))
-	e.admin.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "S3"}, 201)
 	f.ownVersion = writtenID(t, e.admin.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": "1.0"}, 201))
 	for _, a := range e.actors {
 		made := func(tool string, args map[string]any) int64 {
@@ -87,10 +87,15 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 			t.Fatalf("save_filter: %s", text)
 		}
 		f.names = append(f.names, a.author)
+		sprint := "sprint of " + a.author
+		e.admin.want(t, "POST", "/api/v1/sprints", map[string]any{"name": sprint}, 201)
+		linked := e.card(t, "infra", "waits for mine too")
+		store.Must(t, e.st.Link(ctx, f.other, "blocks", linked, "test"))
 		comment := func() int64 {
 			return made("add_comment", map[string]any{"id": f.mine, "text": "x", "author": a.author})
 		}
-		f.own = append(f.own, sweepOwn{read: comment(), edit: comment(), drop: comment(),
+		f.own = append(f.own, sweepOwn{read: comment(), edit: comment(), drop: comment(), sprint: sprint, linked: linked,
+			version:    writtenID(t, e.admin.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": "1.0 of " + a.author}, 201)),
 			attachment: made("attach_file", map[string]any{"task": f.mine, "name": "a.txt", "text": "x", "author": a.author}),
 			worklog:    made("log_work", map[string]any{"id": f.mine, "hours": 1, "author": a.author})})
 	}
@@ -102,7 +107,7 @@ func (f sweepFixture) samples() map[string][2]any {
 	both := func(v any) [2]any { return [2]any{v, v} }
 	n := f.theirs
 	m := map[string][2]any{
-		"id": {f.mine, n}, "task": {f.mine, n}, "card": {f.mine, n}, "from": {f.mine, n}, "to": {f.other, n}, "parent": {"none", n},
+		"id": {f.mine, n}, "task": {f.mine, n}, "card": {f.mine, n}, "from": {f.mine, n}, "to": {f.other, n}, "parent": {"none", fmt.Sprint(n)},
 		"before": {f.other, n}, "after": {f.other, n}, "ids": {[]any{f.mine, f.other}, []any{f.other, n}},
 		"add": {[]any{f.mine}, []any{n}}, "remove": {[]any{f.mine}, []any{n}}, "blocked_by": {[]any{f.other}, []any{n}},
 		"project": {"infra", "zebra"}, "key": {"infra", "zebra"}, "sprint": {"S2", "S1"},
@@ -119,8 +124,9 @@ func (f sweepFixture) samples() map[string][2]any {
 		"max_text": both(100), "comments": both(20), "kind": both("velocity"), "unit": both("points"), "view": both("dev"),
 		"sort": both("rank"), "tag": both("x"), "tags": both([]any{"x"}), "add_labels": both([]any{"x"}), "remove_labels": both([]any{"x"}),
 		"log_kinds": both([]any{"all"}), "fields": both([]any{"title"}), "statuses": both([]any{}), "transitions": both([]any{}),
-		"mapping": both(map[string]any{}), "cf_dod": both(map[string]any{}), "cf_dor": both(map[string]any{}),
-		"check": both(map[string]any{}), "uncheck": both(map[string]any{}), "checklist": both(map[string]any{}),
+		"mapping": both(map[string]any{}), "cf_dod": both(map[string]any{"enabled": true, "mode": "none"}),
+		"cf_dor": both(map[string]any{"enabled": true, "mode": "none"}),
+		"check":  both(map[string]any{}), "uncheck": both(map[string]any{}), "checklist": both(map[string]any{}),
 		"if_updated_at": both(map[string]any{}), "day": both("2026-05-01"), "time": both("1h"), "color": both("#112233"),
 		"prefix": both("QQ"), "due": both("2026-06-01"), "due_before": both("2027-01-01"), "start_date": both("2026-05-01"),
 		"end_date": both("2026-06-01"), "release_date": both("2026-06-01"),
@@ -141,7 +147,10 @@ func (f sweepFixture) overrides(actor int) map[string][2]any {
 		"get_attachment.id": {o.attachment, f.attachment}, "delete_attachment.id": {o.attachment, f.attachment},
 		"delete_worklog.id": {o.worklog, f.worklog}, "list_workflows.id": {1, 1}, "save_workflow.id": {1, 1},
 		"link_tasks.type": {"blocked_by", "relates_to"}, "unlink_tasks.type": {"blocked_by", "relates_to"},
-		"delete_sprint.sprint": {"S3", "S1"}, "archive_project.confirm": {true, true}, "project_activity.kind": {"comment", "comment"},
+		"delete_sprint.sprint": {o.sprint, "S1"}, "unlink_tasks.from": {o.linked, f.theirs},
+		"release_version.version": {fmt.Sprint(o.version), fmt.Sprint(f.version)}, "unrelease_version.version": {fmt.Sprint(o.version), fmt.Sprint(f.version)},
+		"create_version.name": {"2.0 of " + f.names[actor], "x"}, "save_filter.name": {"new of " + f.names[actor], "x"},
+		"archive_project.confirm": {true, true}, "project_activity.kind": {"comment", "comment"},
 		"update_task.if_updated_at": {"2026-05-01T12:00:00.000Z", "2026-05-01T12:00:00.000Z"},
 		"attach_file.text":          {nil, nil},
 		"delete_filter.filter":      {"mine of " + f.names[actor], "1"}, "complete_sprint.sprint": {"S1", "S1"},
@@ -154,7 +163,7 @@ var sweepRefused = map[string]string{
 	"get_audit": "administrators only", "create_label": "administrators only", "update_label": "administrators only",
 	"create_project": "administrators only", "create_workflow": "administrators only", "save_workflow": "administrators only",
 	"set_project_workflow": "administrators only",
-	"claim_agent":          "already names you", "release_agent": "already names you",
+	"claim_agent":          "already names", "release_agent": "already names",
 	// the sprints are shared with the closed project
 	"complete_sprint": "forbidden", "start_sprint": "already running",
 }
@@ -229,9 +238,10 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 		return 1
 	}
 	slices.SortStableFunc(tools, func(a, b sweepTool) int { return rank(a) - rank(b) })
-	succeeded, refusals := map[string]bool{}, map[string][]string{}
+	succeeded, refusals := map[string]bool{}, map[string][]string{} // by tool and actor
 	for _, tool := range tools {
 		for actor, a := range e.actors {
+			who := tool.Name + " as " + a.name
 			over := f.overrides(actor)
 			for _, side := range []int{0, 1} {
 				required := map[string]any{}
@@ -288,11 +298,15 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 						}
 					}
 					store.Must(t, json.Unmarshal(out, &answer))
+					if strings.Contains(string(out), "validating") {
+						in, _ := json.Marshal(args)
+						t.Errorf("%s %s: the schema refused the sample, the tool was not reached: %.300s", who, in, out)
+					}
 					if side == 0 {
 						if answer.Result != nil && !answer.Result.IsError {
-							succeeded[tool.Name] = true
+							succeeded[who] = true
 						} else {
-							refusals[tool.Name] = append(refusals[tool.Name], string(out))
+							refusals[who] = append(refusals[who], string(out))
 						}
 					}
 					if found := e.leak(out, args, f.theirs, f.child); found != "" {
@@ -303,11 +317,14 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 			}
 		}
 		want, expected := sweepRefused[tool.Name]
-		switch said := refusals[tool.Name]; {
-		case !expected && !succeeded[tool.Name]:
-			t.Errorf("%s: no call inside the project succeeded, fix its sample values: %.300s", tool.Name, strings.Join(said, " "))
-		case expected && (succeeded[tool.Name] || !slices.ContainsFunc(said, func(r string) bool { return strings.Contains(r, want) })):
-			t.Errorf("%s: expected only the refusal %q: %.300s", tool.Name, want, strings.Join(said, " "))
+		for _, a := range e.actors {
+			who := tool.Name + " as " + a.name
+			switch said := refusals[who]; {
+			case !expected && !succeeded[who]:
+				t.Errorf("%s: no call inside the project succeeded, fix its sample values: %.300s", who, strings.Join(said, " "))
+			case expected && (succeeded[who] || !slices.ContainsFunc(said, func(r string) bool { return strings.Contains(r, want) })):
+				t.Errorf("%s: expected only the refusal %q: %.300s", who, want, strings.Join(said, " "))
+			}
 		}
 	}
 }
