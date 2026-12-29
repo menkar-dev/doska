@@ -22,7 +22,7 @@ case "$(envval TASKBOARD_SHARED_TOKEN_MODE)" in
 "" | on | warn | off) ;;
 *) echo "TASKBOARD_SHARED_TOKEN_MODE в .env: допустимо on, warn или off" >&2; exit 1 ;;
 esac
-for k in DATABASE_URL POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD MIGRATE_DATABASE_URL; do
+for k in POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD; do
 	[ -n "$(envval "$k")" ] || { echo "в .env нет $k (docs/setup.ru.md; доску на SQLite сначала перенести — «Переход с SQLite»)" >&2; exit 1; }
 done
 
@@ -73,16 +73,17 @@ out=$(docker compose run --rm --no-deps pgbackup once predeploy | tee /dev/stder
 PREDEPLOY_DUMP=$(echo "$out" | grep -o 'predeploy-[0-9]*-[0-9]*\.dump' | head -n 1 || true)
 echo "== Postgres: миграции под владельцем схемы"
 MIGRATING=1
-# URL владельца — через окружение: в argv и compose-файл не попадает.
-MIGRATE_DATABASE_URL=$(envval MIGRATE_DATABASE_URL) \
-	docker compose run --rm --no-deps -e MIGRATE_DATABASE_URL doska -migrate
+docker compose run --rm --no-deps migrate
 scripts/pg-app-role.sh
-echo "== Postgres: вход по DATABASE_URL"
-# До замены контейнера: расхождение URL и пароля роли иначе роняет доску после неё. Значение идёт через окружение и не печатается.
-DATABASE_URL=$(envval DATABASE_URL) \
-	docker compose run --rm --no-deps -e DATABASE_URL --entrypoint sh pgbackup \
-	-c 'test "$(psql -X -qtA "$DATABASE_URL" -c "select current_user")" = taskboard_app' ||
-	{ echo "DATABASE_URL из .env не входит в базу ролью taskboard_app (пароль, хост postgres, имя базы) — доска не заменена" >&2; exit 1; }
+# без ключа DATABASE_URL compose собирает его из того же пароля, расходиться нечему
+if [ -n "$(envval DATABASE_URL)" ]; then
+	echo "== Postgres: вход по DATABASE_URL"
+	# До замены контейнера: расхождение URL и пароля роли иначе роняет доску после неё. Значение идёт через окружение и не печатается.
+	DATABASE_URL=$(envval DATABASE_URL) \
+		docker compose run --rm --no-deps -e DATABASE_URL --entrypoint sh pgbackup \
+		-c 'test "$(psql -X -qtA "$DATABASE_URL" -c "select current_user")" = taskboard_app' ||
+		{ echo "DATABASE_URL из .env не входит в базу ролью taskboard_app (пароль, хост postgres, имя базы) — доска не заменена" >&2; exit 1; }
+fi
 
 echo "== подъём"
 docker compose up -d

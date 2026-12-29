@@ -91,6 +91,8 @@ services:
         SELECT format($$f$$ALTER ROLE taskboard_app LOGIN PASSWORD %L$$f$$, :'pw') \gexec
         SQL
     read_only: true
+    tmpfs:
+      - /tmp
     cap_drop:
       - ALL
     security_opt:
