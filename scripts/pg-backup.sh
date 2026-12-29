@@ -60,7 +60,7 @@ SELECT to_regclass('public.attachments') IS NOT NULL AS has_attachments \gset
 SELECT DISTINCT sha256 FROM attachments WHERE sha256 ~ '^[0-9a-f]{64}\$' ORDER BY 1;
 \endif
 \o
-\! pg_dump -Fc --snapshot="\$PGB_SNAP" --file="\$PGB_OUT" && : > "\$PGB_OUT.ok"
+\! pg_dump -Fc --lock-wait-timeout=60000 --snapshot="\$PGB_SNAP" --file="\$PGB_OUT" && : > "\$PGB_OUT.ok"
 COMMIT;
 SQL
 	if [ ! -f "$out.part.ok" ] || [ ! -s "$out.part" ] || ! pg_restore -l "$out.part" >/dev/null; then

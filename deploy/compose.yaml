@@ -1,6 +1,7 @@
 # The board from the published image, without the sources. Put this one file into an empty folder and run:
 #   docker compose up -d
-#   echo 'your password, 12+ characters' | docker exec -i doska /doska -set-password owner
+#   echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
+# with your own password for PASSWORD, 12 characters or more.
 # Settings are optional, in .env next to it (docs/setup.md).
 # Слушает 127.0.0.1:8096 — рядом с доской из исходников (8095) не конфликтует.
 # Обновление: docker compose pull && docker compose up -d (миграции накатывает сервис migrate).
@@ -90,11 +91,14 @@ services:
     entrypoint: ["bash", "-ec"]
     command:
       - |
-        export PGPASSWORD="$$(cat /secrets/owner/password)"
+        PGPASSWORD="$$(cat /secrets/owner/password)"
+        [ -n "$$PGPASSWORD" ]
+        export PGPASSWORD
         psql -X -qtA -h postgres -c 'select 1' >/dev/null 2>&1 && exit 0
         psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 <<'SQL'
         \getenv pw PGPASSWORD
         SET log_min_error_statement = panic;
+        SET log_statement = none;
         ALTER ROLE taskboard_owner PASSWORD :'pw';
         SQL
         psql -X -qtA -h postgres -c 'select 1' >/dev/null
@@ -145,11 +149,14 @@ services:
     entrypoint: ["bash", "-ec"]
     command:
       - |
-        export PGPASSWORD="$$(cat /secrets/owner/password)" TASKBOARD_APP_PASSWORD="$$(cat /secrets/app/password)"
+        PGPASSWORD="$$(cat /secrets/owner/password)"
+        [ -n "$$PGPASSWORD" ]
+        export PGPASSWORD TASKBOARD_APP_PASSWORD="$$(cat /secrets/app/password)"
         psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
         \getenv pw TASKBOARD_APP_PASSWORD
         -- упавший ALTER ROLE не должен попасть в журнал сервера вместе с паролем
         SET log_min_error_statement = panic;
+        SET log_statement = none;
         SELECT format($$f$$ALTER ROLE taskboard_app LOGIN PASSWORD %L$$f$$, :'pw') \gexec
         SQL
         # over the network, as the board signs in

@@ -53,7 +53,7 @@
 ## Доступ
 
 - **Браузер**: войдите под именем `owner`. Первый пароль, как и забытый, задаётся только на компьютере, где работает
-  доска: `echo 'ваш пароль' | docker exec -i doska /doska -set-password owner` (без Docker -
+  доска: `echo 'PASSWORD' | docker exec -i doska /doska -set-password owner` (без Docker -
   `./doska -set-password owner` с теми же `DB_PATH` и `DATABASE_URL`, что у доски). Пока у владельца нет пароля, войти
   не может никто. В `cmd.exe` пишите пароль без кавычек: там они станут его частью. Можно и задать
   `DOSKA_ADMIN_PASSWORD` в `.env` до первого запуска. Позже пароль меняется на странице вашей учётной записи.

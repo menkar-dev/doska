@@ -18,10 +18,10 @@
 git clone https://github.com/menkar-dev/doska.git
 cd doska
 docker compose up -d
-echo 'ваш пароль, от 12 знаков' | docker exec -i doska /doska -set-password owner
+echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
 ```
 
-Откройте <http://127.0.0.1:8095> и войдите как `owner`. Настраивать больше нечего: пароли базы создаются при первом
+Вместо `PASSWORD` впишите свой пароль от 12 знаков, затем откройте <http://127.0.0.1:8095> и войдите как `owner`. Настраивать больше нечего: пароли базы создаются при первом
 запуске. Новая доска начинается с демо-проекта. Без исходников достаточно одного файла
 [deploy/compose.yaml](deploy/compose.yaml) в пустом каталоге (порт 8096).
 

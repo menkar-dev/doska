@@ -15,7 +15,9 @@ PORT=${PORT:-18334}
 URL=http://127.0.0.1:$PORT
 WORK=$(mktemp -d)
 OWNER_PW="first-start-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-unset COMPOSE_PROJECT_NAME COMPOSE_FILE POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD DATABASE_URL MIGRATE_DATABASE_URL
+[[ $P =~ ^doska-.+ ]] || { echo "NAME must begin with doska-" >&2; exit 1; }
+export COMPOSE_PROJECT_NAME=$P
+unset COMPOSE_FILE COMPOSE_PROFILES DOSKA_IMAGE DOSKA_TAG DOSKA_BIND POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD DATABASE_URL MIGRATE_DATABASE_URL
 
 step() { echo; echo "== $*"; }
 ok() { echo "ok: $*"; }
@@ -31,19 +33,25 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-# names and port of the copy never meet a running board
-rename() {
-	sed -i -e 's/\r$//' -e "s/^name: doska\$/name: $P/" -e "s/container_name: doska\$/container_name: $P/" \
+# renamed <compose file> <copy>: names and port of the copy never meet a running board. A file with real names never
+# lies under the name compose reads: cleanup runs `down -v`.
+renamed() {
+	local new=$2.new
+	sed -e 's/\r$//' -e "s/^name: doska\$/name: $P/" -e "s/container_name: doska\$/container_name: $P/" \
 		-e "s/name: taskboard-data\$/name: $P-data/" -e "s/name: doska-data\$/name: $P-data/" \
 		-e "s/127\.0\.0\.1:809[56]/127.0.0.1:$PORT/g" -e "s/localhost:809[56]/localhost:$PORT/g" \
-		-e "s/doska:local/$P:local/g" -e "s|grinevr/doska:\${DOSKA_TAG:-latest}|$P:local|g" "$1"
+		-e "s/doska:local/$P:local/g" -e "s|grinevr/doska:\${DOSKA_TAG:-latest}|$P:local|g" "$1" >"$new"
+	! grep -nE '^name: doska$|container_name: doska$|name: (taskboard|doska)-data$|:809[56]|doska:local|grinevr/doska' "$new" ||
+		die "$1: a real name is left in the copy"
+	grep -qx "name: $P" "$new" && grep -q "container_name: $P\$" "$new" && grep -q "name: $P-data\$" "$new" ||
+		die "$1: the copy is not renamed"
+	mv "$new" "$2"
 }
 sources() { # <dir> <compose file>
 	mkdir -p "$1"
 	cp -r cmd internal scripts go.mod go.sum Dockerfile .dockerignore "$1"/
-	cp "$2" "$1/compose.yaml"
 	find "$1" -type f \( -name '*.sh' -o -name Dockerfile \) -exec sed -i 's/\r$//' {} +
-	rename "$1/compose.yaml"
+	renamed "$2" "$1/compose.yaml"
 }
 
 healthy() {
@@ -169,8 +177,7 @@ cd - >/dev/null
 
 step "deploy/compose.yaml alone in an empty folder"
 mkdir -p "$WORK/one"
-cp deploy/compose.yaml "$WORK/one/"
-rename "$WORK/one/compose.yaml"
+renamed deploy/compose.yaml "$WORK/one/compose.yaml"
 cd "$WORK/one"
 docker compose up -d
 healthy; set_owner; signin; make_issue; has_issue; no_leak
@@ -184,9 +191,10 @@ if [ -z "${OLD:-}" ]; then
 	OLD=$WORK/oldsrc
 	mkdir -p "$OLD" && git archive "${OLD_REF:-1535e67}" | tar -x -C "$OLD"
 fi
-cp -r "$OLD" "$WORK/up"
-find "$WORK/up" -type f \( -name '*.sh' -o -name Dockerfile -o -name compose.yaml \) -exec sed -i 's/\r$//' {} +
-rename "$WORK/up/compose.yaml"
+mkdir "$WORK/up"
+tar -c -C "$OLD" --exclude=./compose.yaml --exclude=./compose.override.yaml --exclude=./.env . | tar -x -C "$WORK/up"
+find "$WORK/up" -type f \( -name '*.sh' -o -name Dockerfile \) -exec sed -i 's/\r$//' {} +
+renamed "$OLD/compose.yaml" "$WORK/up/compose.yaml"
 printf 'POSTGRES_PASSWORD=oldowner%s\nTASKBOARD_APP_PASSWORD=oldapp%s\n' "$$" "$$" >"$WORK/up/.env"
 cd "$WORK/up"
 # the board first: older compose files may start the backup beside the first migrations, which can deadlock

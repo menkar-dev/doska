@@ -52,7 +52,7 @@ it already has, else makes a random one, and leaves it in a volume: `secret-owne
 ## Access
 
 - **Browser**: sign in as `owner`. The first password, and a forgotten one, is set only on the computer where the board
-  runs: `echo 'your password' | docker exec -i doska /doska -set-password owner` (without Docker:
+  runs: `echo 'PASSWORD' | docker exec -i doska /doska -set-password owner` (without Docker:
   `./doska -set-password owner` with the board's `DB_PATH` and `DATABASE_URL`). While the owner has no password, nobody
   signs in. In `cmd.exe` leave the quotes out: there they become a part of the password. Or put `DOSKA_ADMIN_PASSWORD`
   into `.env` before the first start. Change the password later on the page of your account.

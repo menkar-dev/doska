@@ -100,11 +100,14 @@ services:
     entrypoint: ["bash", "-ec"]
     command:
       - |
-        export PGPASSWORD="$$(cat /secrets/owner/password)"
+        PGPASSWORD="$$(cat /secrets/owner/password)"
+        [ -n "$$PGPASSWORD" ]
+        export PGPASSWORD
         psql -X -qtA -h postgres -c 'select 1' >/dev/null 2>&1 && exit 0
         psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 <<'SQL'
         \getenv pw PGPASSWORD
         SET log_min_error_statement = panic;
+        SET log_statement = none;
         ALTER ROLE taskboard_owner PASSWORD :'pw';
         SQL
         psql -X -qtA -h postgres -c 'select 1' >/dev/null
@@ -156,11 +159,14 @@ services:
     entrypoint: ["bash", "-ec"]
     command:
       - |
-        export PGPASSWORD="$$(cat /secrets/owner/password)" TASKBOARD_APP_PASSWORD="$$(cat /secrets/app/password)"
+        PGPASSWORD="$$(cat /secrets/owner/password)"
+        [ -n "$$PGPASSWORD" ]
+        export PGPASSWORD TASKBOARD_APP_PASSWORD="$$(cat /secrets/app/password)"
         psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
         \getenv pw TASKBOARD_APP_PASSWORD
         -- упавший ALTER ROLE не должен попасть в журнал сервера вместе с паролем
         SET log_min_error_statement = panic;
+        SET log_statement = none;
         SELECT format($$f$$ALTER ROLE taskboard_app LOGIN PASSWORD %L$$f$$, :'pw') \gexec
         SQL
         # over the network, as the board signs in
@@ -253,7 +259,7 @@ services:
 volumes:
   taskboard-data:
     name: taskboard-data
-  # Без явного name: том получает префикс проекта (taskboard_pgdata), в отличие от taskboard-data,
+  # Без явного name: том получает префикс проекта (doska_pgdata), в отличие от taskboard-data,
   # который держит прежнее имя; параллельный проект (-p ...) не заденет рабочие тома.
   pgdata:
   pgbackups:
