@@ -413,7 +413,7 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
 1. `git checkout sqlite-last`
 2. Выполните раздел «Postgres» из `docs/setup.ru.md` той версии (`scripts/pg-import.sh check`, `dry`, `apply`) и
    проверьте, что доска вся на месте.
-3. `git checkout main && docker compose up -d --build`. `taskboard.db` остаётся в томе `taskboard-data`; не удаляйте,
+3. `git checkout master && docker compose up -d --build`. `taskboard.db` остаётся в томе `taskboard-data`; не удаляйте,
    пока не убедитесь.
 
 ## Импорт из CSV

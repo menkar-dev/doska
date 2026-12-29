@@ -411,7 +411,7 @@ worked on.
 1. `git checkout sqlite-last`
 2. Follow "Postgres" in `docs/setup.md` of that version (`scripts/pg-import.sh check`, `dry`, `apply`) and check that the
    board is all there.
-3. `git checkout main && docker compose up -d --build`. `taskboard.db` stays in the `taskboard-data` volume; keep it
+3. `git checkout master && docker compose up -d --build`. `taskboard.db` stays in the `taskboard-data` volume; keep it
    until you are sure.
 
 ## Import from CSV
