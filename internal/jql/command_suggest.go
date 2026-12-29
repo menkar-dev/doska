@@ -112,8 +112,12 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 			}
 		}
 		for _, v := range refs.values(word) {
-			items = append(items, SuggestItem{Text: v.text, Insert: v.text + " ", Kind: "value", Category: v.category,
-				Count: v.count, Hint: v.hint, Color: v.color, Named: v.named})
+			it := SuggestItem{Text: v.text, Insert: v.text + " ", Kind: "value", Category: v.category,
+				Count: v.count, Hint: v.hint, Color: v.color, Named: v.named}
+			if v.category == "assignee" && len(v.accept) > 1 {
+				it.alt = v.accept[1]
+			}
+			items = append(items, it)
 		}
 	}
 	res.Prefix = prefix

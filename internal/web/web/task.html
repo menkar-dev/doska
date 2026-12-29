@@ -22,7 +22,7 @@
       </span>
     </nav>
     <h1 class="yt-summary"{{if not $ro}} data-inline="title" tabindex="0" title="{{tr "iss.edit_hint"}}"{{end}}>{{$t.Title}}</h1>
-    <div class="yt-created">{{with .Reporter}}{{tr "iss.created_by" . (whenEn $.ReporterAt)}} · {{end}}{{tr "iss.updated" (agoEn $t.UpdatedAt)}}{{with .LastAuthor}}{{tr "iss.by" .}}{{end}}{{if $t.DoneAt}}{{tr "iss.resolved" (whenEn $t.DoneAt)}}{{end}}</div>
+    <div class="yt-created">{{with .Reporter}}<span{{whoAttr .}}>{{tr "iss.created_by" (who .) (whenEn $.ReporterAt)}}</span> · {{end}}{{tr "iss.updated" (agoEn $t.UpdatedAt)}}{{with .LastAuthor}}<span{{whoAttr .}}>{{tr "iss.by" (who .)}}</span>{{end}}{{if $t.DoneAt}}{{tr "iss.resolved" (whenEn $t.DoneAt)}}{{end}}</div>
     {{template "blocker-mark" $t}}
     {{- template "run-panel" .}}
   </header>
@@ -86,7 +86,7 @@
         <li class="file"><span class="kind">{{fileKind .Name .Mime}} · {{sizeEn .Size}}</span>
           {{if .Image}}<a class="thumb-a" href="{{.URL}}" target="_blank" rel="noopener"><img class="thumb" src="{{.URL}}" alt="{{.Name}}" loading="lazy"></a>{{end}}
           <a class="t" href="{{.URL}}" {{if .Image}}target="_blank" rel="noopener"{{else}}download="{{.Name}}"{{end}}>{{.Name}}</a>
-          <span class="muted small">{{.Author}} · {{whenEn .CreatedAt}}</span>
+          <span class="muted small"{{whoAttr .Author}}>{{who .Author}} · {{whenEn .CreatedAt}}</span>
           {{if and (not $t.ProjectArchived) (or $del (and $com (eq .Author $.Owner)))}}<button type="button" class="x" data-attach-delete="{{.ID}}" data-name="{{.Name}}" title="{{tr "iss.att_delete"}}" aria-label="{{tr "iss.att_delete_aria" .Name}}">×</button>{{end}}</li>
       {{end}}</ul>{{end}}
       {{if not $ro}}<div class="yt-upload">
@@ -112,35 +112,35 @@
       <ol class="entries">
         {{range $act.Items}}{{if eq .Kind "comment"}}{{with .Entry}}
         <li class="entry comment yt-card{{if .DeletedAt}} deleted{{end}}" id="e{{.ID}}" data-act="comment">{{ava .Author true}}<div class="yt-evb">
-          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <time datetime="{{.At}}" title="{{.At}}">{{whenEn .At}}</time>
+          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}"{{whoAttr .Author}}>{{who .Author}}</b> <time datetime="{{.At}}" title="{{.At}}">{{whenEn .At}}</time>
             {{if .EditedAt}}<span class="muted small" title="{{tr "iss.edited_title" (whenEn .EditedAt)}}">{{tr "iss.edited"}}</span>{{end}}
             {{if not .DeletedAt}}<span class="entry-actions">
               {{if $com}}<button type="button" class="link small" data-reply="{{.ID}}" data-author="{{.Author}}">{{tr "iss.reply"}}</button>{{end}}
               {{if and $com (eq .Author $.Owner)}}<button class="link small" data-comment-edit="{{.ID}}">{{tr "iss.edit"}}</button>{{end}}
-              {{if or $del (and $com (eq .Author $.Owner))}}<button class="link small" data-comment-delete="{{.ID}}" data-author="{{.Author}}">{{tr "iss.delete"}}</button>{{end}}</span>{{end}}</div>
-          {{if .DeletedAt}}<div class="entry-text muted">{{tr "iss.c_deleted"}}{{if .DeletedBy}}{{tr "iss.c_deleted_by" .DeletedBy (whenEn .DeletedAt)}}{{end}}.</div>
+              {{if or $del (and $com (eq .Author $.Owner))}}<button class="link small" data-comment-delete="{{.ID}}" data-author="{{.Author}}" data-name="{{who .Author}}">{{tr "iss.delete"}}</button>{{end}}</span>{{end}}</div>
+          {{if .DeletedAt}}<div class="entry-text muted">{{tr "iss.c_deleted"}}{{if .DeletedBy}}<span{{whoAttr .DeletedBy}}>{{tr "iss.c_deleted_by" (who .DeletedBy) (whenEn .DeletedAt)}}</span>{{end}}.</div>
           {{else}}<div class="entry-text md">{{md .Text}}</div><template data-reply-text>{{.Text}}</template>{{end}}
           {{if and $com (eq .Author $.Owner) (not .DeletedAt)}}<form data-form="comment-edit" data-entry="{{.ID}}" class="comment-form" hidden>
             <textarea name="text" rows="4" required aria-label="{{tr "iss.c_text_aria"}}">{{.Text}}</textarea>
             <button>{{tr "iss.save"}}</button> <button type="button" class="link" data-comment-cancel>{{tr "iss.cancel"}}</button>
           </form>{{end}}
           {{if .History}}<details class="history small"><summary>{{tr "iss.history_n" (len .History)}}</summary><ol>
-            {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}{{tr "iss.hist_deleted_by"}}{{else}}{{tr "iss.hist_edited_by"}}{{end}} {{.Author}}, {{whenEn .At}}; {{tr "iss.hist_was"}}</span>{{if .PurgedAt}} <span class="muted">{{tr "iss.hist_erased" (whenEn .PurgedAt)}}</span>{{else}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
+            {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}{{tr "iss.hist_deleted_by"}}{{else}}{{tr "iss.hist_edited_by"}}{{end}} <span{{whoAttr .Author}}>{{who .Author}}</span>, {{whenEn .At}}; {{tr "iss.hist_was"}}</span>{{if .PurgedAt}} <span class="muted">{{tr "iss.hist_erased" (whenEn .PurgedAt)}}</span>{{else}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
           </ol>{{$live := false}}{{range .History}}{{if not .PurgedAt}}{{$live = true}}{{end}}{{end}}{{if and $live (can "administer" $t.Project)}}<button class="link small bad" data-history-purge="{{.ID}}" title="{{tr "iss.erase_hint"}}">{{tr "iss.erase"}}</button>{{end}}</details>{{end}}
         </div></li>{{end}}
         {{else if eq .Kind "history"}}
         <li class="entry event yt-hist" data-act="history">{{ava .Author true}}<div class="yt-evb">
-          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b>{{if gt (len .Changes) 1}} <span>{{trn "iss.changes" (len .Changes)}}</span>{{end}} <time datetime="{{.At}}" title="{{.At}}">{{whenEn .At}}</time></div>
+          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}"{{whoAttr .Author}}>{{who .Author}}</b>{{if gt (len .Changes) 1}} <span>{{trn "iss.changes" (len .Changes)}}</span>{{end}} <time datetime="{{.At}}" title="{{.At}}">{{whenEn .At}}</time></div>
           <ul class="yt-changes">{{range .Changes}}<li>
             {{- if .Text}}<span class="entry-text">{{.Text}}</span>
             {{- else if or .Old .Added}}<span class="f">{{trk "fld.h." .Field}}</span> {{if .Added}}{{tr "iss.added"}}{{else}}{{tr "iss.changed"}}{{end}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
               {{- with .Old}}<details class="was-text"><summary>{{tr "iss.prev_text"}}</summary><pre>{{.}}</pre></details>{{end}}
-            {{- else}}<span class="f">{{trk "fld.h." .Field}}:</span> {{if emptyVal .From}}<span class="muted">{{tr "iss.none"}}</span>{{else}}<s>{{.From}}</s>{{end}} <span aria-hidden="true">→</span> {{if emptyVal .To}}<span class="muted">{{tr "iss.none"}}</span>{{else}}<b>{{.To}}</b>{{end}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
+            {{- else}}{{$p := eq .Field "Assignee"}}<span class="f">{{trk "fld.h." .Field}}:</span> {{if emptyVal .From}}<span class="muted">{{tr "iss.none"}}</span>{{else if $p}}<s{{whoAttr .From}}>{{who .From}}</s>{{else}}<s>{{.From}}</s>{{end}} <span aria-hidden="true">→</span> {{if emptyVal .To}}<span class="muted">{{tr "iss.none"}}</span>{{else if $p}}<b{{whoAttr .To}}>{{who .To}}</b>{{else}}<b>{{.To}}</b>{{end}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
             {{- end}}</li>{{end}}</ul>
         </div></li>
         {{else}}{{with .Work}}
         <li class="entry event yt-time" data-act="time">{{ava .Author true}}<div class="yt-evb">
-          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b> <span>{{tr "iss.logged"}} <b class="spent">{{durEn .Minutes}}</b>{{if ne .Day (slice .CreatedAt 0 10)}}{{tr "iss.for_day" (dateEn .Day)}}{{end}}</span> <time datetime="{{.CreatedAt}}" title="{{.CreatedAt}}">{{whenEn .CreatedAt}}</time></div>
+          <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}"{{whoAttr .Author}}>{{who .Author}}</b> <span>{{tr "iss.logged"}} <b class="spent">{{durEn .Minutes}}</b>{{if ne .Day (slice .CreatedAt 0 10)}}{{tr "iss.for_day" (dateEn .Day)}}{{end}}</span> <time datetime="{{.CreatedAt}}" title="{{.CreatedAt}}">{{whenEn .CreatedAt}}</time></div>
           {{with .Comment}}<div class="entry-text">{{.}}</div>{{end}}
         </div></li>{{end}}{{end}}{{end}}
       </ol>
@@ -168,7 +168,7 @@
 <details class="yt-cl" data-checklist="{{$.Key}}"{{if $.Open}} open{{end}}>
   <summary><span class="cl-title">{{$.Title}}</span>{{if $n}} <span class="cl-prog" data-cl-prog title="{{tr "cl.prog_hint"}}">{{.Progress.Done}} / {{.Progress.Total}}</span>{{end}}</summary>
   {{if $n}}<ul class="cl-items">{{range $i, $it := .Items}}
-    <li class="cl-item{{if $it.Done}} done{{end}}" data-cl-id="{{$it.ID}}" data-cl-pos="{{$i}}"><label{{if $it.Done}} title="{{tr "cl.ticked_by" $it.By}}"{{end}}><input type="checkbox" data-cl-item="{{$it.ID}}"{{if $it.Done}} checked{{end}}{{if $.RO}} disabled{{end}}> <span class="cl-text">{{$it.Text}}</span></label>{{if $it.Required}} <span class="cl-req" title="{{tr "cl.required"}}">{{tr "cl.req_mark"}}</span>{{end}}
+    <li class="cl-item{{if $it.Done}} done{{end}}" data-cl-id="{{$it.ID}}" data-cl-pos="{{$i}}"><label{{if $it.Done}} title="{{tr "cl.ticked_by" (whoTitle $it.By)}}"{{end}}><input type="checkbox" data-cl-item="{{$it.ID}}"{{if $it.Done}} checked{{end}}{{if $.RO}} disabled{{end}}> <span class="cl-text">{{$it.Text}}</span></label>{{if $it.Required}} <span class="cl-req" title="{{tr "cl.required"}}">{{tr "cl.req_mark"}}</span>{{end}}
       {{- if not $.RO}}<span class="cl-acts">
         <button type="button" data-cl-act="req" aria-pressed="{{$it.Required}}" title="{{if $it.Required}}{{tr "cl.make_opt"}}{{else}}{{tr "cl.make_req"}}{{end}}" aria-label="{{if $it.Required}}{{tr "cl.make_opt"}}{{else}}{{tr "cl.make_req"}}{{end}}">!</button>
         <button type="button" data-cl-act="up" title="{{tr "cl.up"}}" aria-label="{{tr "cl.up"}}">↑</button>
@@ -212,12 +212,12 @@
 </div>
 <div class="fr" data-current="{{$t.Assignee}}" data-field="assignee" data-kind="list" data-search{{if $as}} data-free="{{tr "fld.assign_free"}}"{{end}}{{if or $as $tk}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.assignee"}}</span>
-  <span class="v{{if not $t.Assignee}} empty{{end}}">{{if $t.Assignee}}{{ava $t.Assignee false}} {{$t.Assignee}}{{else}}{{tr "fld.unassigned"}}{{end}}</span>
+  <span class="v{{if not $t.Assignee}} empty{{end}}"{{if $t.Assignee}}{{whoAttr $t.Assignee}}{{end}}>{{if $t.Assignee}}{{ava $t.Assignee false}} {{who $t.Assignee}}{{else}}{{tr "fld.unassigned"}}{{end}}</span>
   {{if or $as $tk}}<template><div class="opt" role="option" data-value="" data-label="{{tr "fld.unassigned"}}"{{template "opt-mark" (not $t.Assignee)}}><span class="muted">{{tr "fld.unassigned"}}</span></div>
-    {{if $as}}{{range .Assignees}}<div class="opt" role="option" data-value="{{.}}" data-label="{{.}}"{{template "opt-mark" (eq . $t.Assignee)}}>{{ava . false}}{{.}}</div>{{end}}{{else}}<div class="opt" role="option" data-value="{{$.Owner}}" data-label="{{$.Owner}}"{{template "opt-mark" (eq $.Owner $t.Assignee)}}>{{ava $.Owner false}}{{$.Owner}}</div>{{end}}</template>{{end}}
+    {{if $as}}{{range .Assignees}}<div class="opt" role="option" data-value="{{.}}" data-label="{{who .}}" data-also="{{.}}"{{whoAttr .}}{{template "opt-mark" (eq . $t.Assignee)}}>{{ava . false}}{{who .}}</div>{{end}}{{else}}<div class="opt" role="option" data-value="{{$.Owner}}" data-label="{{who $.Owner}}" data-also="{{$.Owner}}"{{whoAttr $.Owner}}{{template "opt-mark" (eq $.Owner $t.Assignee)}}>{{ava $.Owner false}}{{who $.Owner}}</div>{{end}}</template>{{end}}
 </div>
 <div class="fr ro" data-field="reporter">
-  <span class="k">{{tr "fld.reporter"}}</span><span class="v{{if not .Reporter}} empty{{end}}">{{with .Reporter}}{{ava . false}} {{.}}{{else}}—{{end}}</span>
+  <span class="k">{{tr "fld.reporter"}}</span><span class="v{{if not .Reporter}} empty{{end}}"{{with .Reporter}}{{whoAttr .}}{{end}}>{{with .Reporter}}{{ava . false}} {{who .}}{{else}}—{{end}}</span>
 </div>
 <div class="sep"></div>
 <div class="fr" data-current="{{with $t.SprintID}}{{.}}{{else}}{{if $t.NextSprint}}next{{end}}{{end}}" data-field="sprint" data-kind="list" data-search{{if $pl}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
@@ -277,7 +277,7 @@
       <div class="acts"><button>{{tr "fld.log_work"}}</button><span class="muted small">{{tr "fld.wl_keys"}}</span></div>
     </form>
     {{if $t.Worklog}}<ul class="yt-wl-list">{{range $t.Worklog}}
-      <li><b>{{durEn .Minutes}}</b> <span class="muted">{{dateEn .Day}} · {{.Author}}</span>{{with .Comment}} — {{.}}{{end}}
+      <li><b>{{durEn .Minutes}}</b> <span class="muted"{{whoAttr .Author}}>{{dateEn .Day}} · {{who .Author}}</span>{{with .Comment}} — {{.}}{{end}}
         {{if or $del (and $com (eq .Author $.Owner))}}<button type="button" class="x" data-worklog-delete="{{.ID}}" title="{{tr "fld.wl_delete"}}" aria-label="{{tr "fld.wl_delete_aria" (durEn .Minutes) .Day}}">×</button>{{end}}</li>
     {{end}}</ul>{{end}}</template>{{end}}
 </div>
@@ -304,5 +304,5 @@
   <span class="v">{{range $t.Watchers}}{{ava .Who false}}{{end}}{{if not $t.Watchers}}<span class="muted">{{tr "fld.nobody"}}</span>{{end}}
     {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}{{if can "browse" $t.Project}}<button type="button" class="link small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}">{{if $me}}{{tr "iss.unwatch"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}</span>
 </div>
-<p class="pf">{{with .Reporter}}{{tr "iss.created_by" . (whenEn $.ReporterAt)}} · {{end}}{{tr "iss.updated" (agoEn $t.UpdatedAt)}}{{if $t.DoneAt}}{{tr "iss.resolved" (whenEn $t.DoneAt)}}{{end}} · #{{$t.ID}}</p>
+<p class="pf">{{with .Reporter}}<span{{whoAttr .}}>{{tr "iss.created_by" (who .) (whenEn $.ReporterAt)}}</span> · {{end}}{{tr "iss.updated" (agoEn $t.UpdatedAt)}}{{if $t.DoneAt}}{{tr "iss.resolved" (whenEn $t.DoneAt)}}{{end}} · #{{$t.ID}}</p>
 {{end}}

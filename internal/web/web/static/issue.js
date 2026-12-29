@@ -211,7 +211,7 @@
     const ql = q.toLowerCase();
     let exact = false;
     for (const o of st.list.querySelectorAll(".opt:not(.free):not(.new)")) {
-      const text = ((o.dataset.label || "") + " " + o.textContent).toLowerCase();
+      const text = ((o.dataset.label || "") + " " + (o.dataset.also || "") + " " + o.textContent).toLowerCase();
       o.hidden = ql !== "" && !text.includes(ql);
       if ((o.dataset.value || "").toLowerCase() === ql || (o.dataset.label || "").toLowerCase() === ql) exact = true;
     }

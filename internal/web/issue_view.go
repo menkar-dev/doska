@@ -163,7 +163,7 @@ func avaColor(name string) string {
 }
 
 // агента отличает форма, а не только цвет
-func avatar(lang, name string, large bool) template.HTML {
+func avatar(lang string, people service.People, name string, large bool) template.HTML {
 	if name == "" {
 		return ""
 	}
@@ -171,13 +171,13 @@ func avatar(lang, name string, large bool) template.HTML {
 	if large {
 		cls += " lg"
 	}
-	title := name
-	if name != store.Owner() {
+	title := people.Title(name)
+	if people.IsAgent(name) {
 		cls += " agent"
 		title += i18n.Tr(lang, "pl.agent")
 	}
 	return template.HTML(`<span class="` + cls + `" style="--a:` + avaColor(name) + `" title="` +
-		template.HTMLEscapeString(title) + `" aria-hidden="true">` + template.HTMLEscapeString(initials(name)) + `</span>`)
+		template.HTMLEscapeString(title) + `" aria-hidden="true">` + template.HTMLEscapeString(initials(people.Name(name))) + `</span>`)
 }
 
 func init() {

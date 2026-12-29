@@ -28,7 +28,8 @@ type SuggestItem struct {
 	From     int    `json:"from"`
 	To       int    `json:"to"`
 
-	Named bool `json:"-"` // имя из данных: не переводится
+	Named bool   `json:"-"` // имя из данных: не переводится
+	alt   string // display name: matched like Text, never shown or inserted
 }
 
 type SuggestError struct {
@@ -563,7 +564,20 @@ func (it SuggestItem) altName() string {
 	if it.Kind == "value" && it.Category == "project" {
 		return strings.TrimSuffix(it.Hint, " (archived)")
 	}
+	if it.alt != "" {
+		return it.alt
+	}
 	return it.Text
+}
+
+func assigneeHint(a issue.SuggestAssignee) string {
+	switch {
+	case a.Name == store.Owner():
+		return "owner"
+	case a.Human:
+		return "person"
+	}
+	return "agent"
 }
 
 // не даёт вставке прилипнуть к слову и не удваивает пробел
@@ -683,11 +697,7 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		}
 		for _, a := range as {
 			it := val(a.Name, "assignee", a.Tasks)
-			if a.Name == store.Owner() {
-				it.Hint = "owner"
-			} else {
-				it.Hint = "agent"
-			}
+			it.Hint, it.alt = assigneeHint(a), a.Display
 			out = append(out, it)
 		}
 		return out, nil

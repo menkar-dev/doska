@@ -28,7 +28,7 @@
   <button class="yt-btn cmd-open" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}">{{.Tr "cmd.open"}}</button>
   <button class="keys-hint" type="button" data-keys-help title="{{.Tr "top.keys.hint"}}" aria-label="{{.Tr "top.keys"}}">?</button>
   <form class="lang" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button name="lang" value="{{.OtherLang}}" title="{{.Tr "top.lang.hint" (.Tr (printf "lang.%s" .OtherLang))}}">{{.OtherLangUpper}}</button></form>
-  {{if .Me}}<a class="who" href="/account" title="{{.Tr "nav.account.hint"}}">{{.Me}}</a>{{end}}
+  {{if .Me}}<a class="who" href="/account" title="{{if ne (who .Me) .Me}}{{whoTitle .Me}} · {{end}}{{.Tr "nav.account.hint"}}">{{who .Me}}</a>{{end}}
   <form class="logout" method="post" action="/logout"><button title="{{.Tr "top.logout.hint"}}">{{.Tr "top.logout"}}</button></form>
   <form class="search" action="{{if eq .Nav "backlog"}}/backlog{{else}}/{{end}}" method="get">
     <input type="search" name="q" value="{{.Query.Get "q"}}" placeholder="{{.Tr "top.search.placeholder"}}" aria-label="{{.Tr "top.search"}}">
@@ -117,7 +117,7 @@
   {{if .FixVersion}}<a class="ver" href="/releases?project={{.Project}}" title="{{tr "meta.release"}}">⛳ {{.FixVersion}}</a>{{end}}
   {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="{{tr "meta.label" .Key}}">#{{.Name}}</span>{{end}}
   {{template "cl-badges" .}}
-  {{if .Assignee}}<span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}
+  {{if .Assignee}}<span class="who{{if isAgent .Assignee}} agent{{end}}"{{whoAttr .Assignee}}>{{who .Assignee}}</span>{{end}}
   {{if .Start}}<span class="due" title="{{tr "meta.start_hint"}}">{{tr "meta.start" (date .Start)}}</span>{{end}}
   {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="{{tr "meta.due_hint"}}">{{tr "meta.due" (date .Due)}}</span>{{end}}
 </div>
@@ -149,9 +149,9 @@
 </div>{{end}}
 
 {{define "group-head"}}{{$g := .G}}<div class="grp-h grp-{{$g.Kind}}">
-  <button type="button" class="grp-toggle" aria-expanded="true" data-group-toggle aria-label="{{tr "grp.toggle" (or (and $g.Epic $g.Epic.Title) $g.Name (and (eq .Mode "assignee") (tr "brd.unassigned_lane")) (tr "grp.no_epic"))}}"><span class="caret" aria-hidden="true">▾</span></button>
+  <button type="button" class="grp-toggle" aria-expanded="true" data-group-toggle aria-label="{{tr "grp.toggle" (or (and $g.Epic $g.Epic.Title) (who $g.Name) (and (eq .Mode "assignee") (tr "brd.unassigned_lane")) (tr "grp.no_epic"))}}"><span class="caret" aria-hidden="true">▾</span></button>
   {{if $g.Epic}}{{with $g.Color}}<span class="grp-dot" style="--c:{{.}}"></span>{{end}}{{template "tid" $g.Epic}} <span class="grp-name">{{$g.Epic.Title}}</span>
-  {{else if eq $g.Kind "assignee"}}{{ava $g.Name true}} <span class="grp-name">{{$g.Name}}</span>
+  {{else if eq $g.Kind "assignee"}}{{ava $g.Name true}} <span class="grp-name"{{whoAttr $g.Name}}>{{who $g.Name}}</span>
   {{else if eq $g.Kind "status"}}<span class="pill" {{with $g.Color}}style="--st:{{.}}"{{end}}>{{$g.Name}}</span>
   {{else}}<span class="grp-name grp-none">{{if eq .Mode "assignee"}}{{tr "brd.unassigned_lane"}}{{else}}{{tr "grp.no_epic"}}{{end}}</span>{{end}}
   <span class="grp-meta"><span>{{trn "bl.count" (len $g.Tasks) $g.Points}}</span>{{if $g.Epic}}<span class="grp-bar" title="{{tr "brd.done_pct" $g.Pct}}"><i style="width:{{$g.Pct}}%"></i></span><span>{{$g.Pct}}%</span>{{end}}</span>
@@ -243,7 +243,7 @@
   <label class="f-wide"><span class="f-l">{{tr "ic.description"}}</span><textarea name="description" rows="10"></textarea></label>
   {{$cur := .Query.Get "project"}}<label class="f-project"><span class="f-l">{{tr "f.project"}}</span><select name="project">{{if can "create" ""}}<option value=""{{if can "transition" ""}} data-moves{{end}}>{{tr "ic.no_project"}}</option>{{end}}{{range .Projects}}{{if and (not .Archived) (can "create" .Key)}}<option value="{{.Key}}"{{if can "transition" .Key}} data-moves{{end}} {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
   <label class="f-type"><span class="f-l">{{tr "f.type"}}</span><select name="type">{{template "type-options" .}}</select></label>
-  <div class="f-ctl f-reporter"><span class="f-l">{{tr "fld.reporter"}}</span><span class="f-val" data-create-reporter title="{{tr "ic.reporter_hint"}}">{{ava .Owner false}} {{.Owner}}</span></div>
+  <div class="f-ctl f-reporter"><span class="f-l">{{tr "fld.reporter"}}</span><span class="f-val" data-create-reporter title="{{tr "ic.reporter_hint"}}">{{ava .Owner false}} {{who .Owner}}</span></div>
   <div class="f-ctl f-assignee"><label class="f-l" for="ic-assignee">{{tr "ic.assignee"}}</label><span class="f-row"><input name="assignee" id="ic-assignee" list="assignees" placeholder="{{tr "ic.unassigned"}}" autocomplete="off"><button type="button" class="link" data-create-me>{{tr "ic.assign_me"}}</button></span></div>
   <label class="f-status"><span class="f-l">{{tr "fld.state"}}</span><select name="status" title="{{tr "ic.state_hint"}}"></select></label>
   <label class="f-sprint"><span class="f-l">{{tr "f.sprint"}}</span><select name="sprint" title="{{tr "ic.sprint_hint"}}"><option value="" selected>{{tr "bl.backlog"}}</option>{{range .Create.Sprints}}<option value="{{.Value}}"{{if .ID}} data-id="{{.ID}}"{{end}}{{if .Enters}} data-enters{{end}}>{{if eq .Value "current"}}{{tr "bl.cur_sprint"}}: {{.Name}}{{else if eq .Value "next"}}{{tr "bl.next_sprint"}}{{with .Name}}: {{.}}{{end}}{{else}}{{.Name}}{{end}}</option>{{end}}</select></label>
@@ -255,7 +255,11 @@
   <label><span class="f-l">{{tr "ic.labels"}}</span><input name="tags" list="labels" placeholder="{{tr "ic.labels_ph"}}" autocomplete="off"></label>
   <div class="f-ctl f-wide f-link" hidden><label class="f-l" for="ic-link">{{tr "ic.link"}}</label><span class="f-row"><select name="link_type" id="ic-link"><option value="">{{tr "ic.link_none"}}</option>{{template "link-type-options"}}</select> <span data-create-link-to></span></span></div>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
-  <datalist id="assignees">{{range .Create.Assignees}}<option value="{{.}}"></option>{{end}}</datalist>{{end}}
+  <datalist id="assignees">{{range .Create.Assignees}}{{template "person-option" .}}{{end}}</datalist>{{end}}
+
+{{/* the value is the signature the API gets */}}
+{{define "person-option"}}<option value="{{.}}"{{if ne (who .) .}} label="{{whoTitle .}}" data-name="{{who .}}"{{end}}></option>{{end}}
+{{define "people-list"}}<datalist id="people">{{range .Create.Assignees}}{{template "person-option" .}}{{end}}</datalist>{{end}}
 
 {{define "link-type-options"}}<option value="blocks">{{tr "iss.l_blocks"}}</option><option value="blocked_by">{{tr "iss.l_blocked_by"}}</option><option value="relates_to">{{tr "iss.l_relates"}}</option>
             <option value="subtask_of">{{tr "iss.l_subtask_of"}}</option><option value="parent_of">{{tr "iss.l_parent_of"}}</option>

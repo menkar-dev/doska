@@ -97,7 +97,7 @@
   <header><h2 id="h-log">{{tr "set.audit"}}</h2><p>{{tr "set.audit_sub"}}</p></header>
   <div class="body">
   <ol class="entries ps-log">
-    {{range .Audit}}<li class="entry event"><div class="entry-head"><b>{{.Author}}</b> <time>{{when .At}}</time> · <code>{{.Subject}}</code></div><div class="entry-text">{{.Text}}</div></li>
+    {{range .Audit}}<li class="entry event"><div class="entry-head"><b{{whoAttr .Author}}>{{who .Author}}</b> <time>{{when .At}}</time> · <code>{{.Subject}}</code></div><div class="entry-text">{{.Text}}</div></li>
     {{else}}<li class="muted">{{tr "set.audit_empty"}}</li>{{end}}
   </ol>
   </div>

@@ -7,7 +7,7 @@
       <option value="comment" {{if eq ($.Query.Get "kind") "comment"}}selected{{end}}>{{tr "act.k_comment"}}</option>
       <option value="event" {{if eq ($.Query.Get "kind") "event"}}selected{{end}}>{{tr "act.k_event"}}</option>
     </select></label>
-    <label>{{tr "act.author"}} <input name="author" size="14" value="{{.Query.Get "author"}}" placeholder="{{tr "act.any"}}"></label>
+    <label>{{tr "act.author"}} <input name="author" size="14" value="{{.Query.Get "author"}}" list="people" placeholder="{{tr "act.any"}}">{{template "people-list" $}}</label>
     <button>{{tr "act.show"}}</button>
   </form>
 </section>
@@ -15,11 +15,11 @@
   <li>
     <div class="head">
       <a href="{{taskURL .TaskID .TaskKey}}#e{{.ID}}">{{if .TaskKey}}{{.TaskKey}}{{else}}#{{.TaskID}}{{end}} · {{.TaskTitle}}</a>
-      <b class="{{if isAgent .Author}}agent{{end}}">{{.Author}}</b>
+      <b class="{{if isAgent .Author}}agent{{end}}"{{whoAttr .Author}}>{{who .Author}}</b>
       <time class="muted small">{{when .At}}</time>
       {{if .EditedAt}}<span class="muted small">{{tr "act.edited"}}</span>{{end}}
     </div>
-    <div class="entry-text">{{if .DeletedAt}}<span class="muted">{{tr "act.deleted"}}</span>{{else if eq .Kind "comment"}}{{md .Text}}{{else}}<span class="muted">{{.Text}}</span>{{end}}</div>
+    <div class="entry-text">{{if .DeletedAt}}<span class="muted">{{tr "act.deleted"}}</span>{{else if eq .Kind "comment"}}{{md .Text}}{{else}}<span class="muted"{{if ne (eventText .Text) .Text}} title="{{.Text}}"{{end}}>{{eventText .Text}}</span>{{end}}</div>
   </li>{{end}}
 </ol>
 {{if .Next}}<p><a href="/activity?{{with .Query.Get "project"}}project={{.}}&amp;{{end}}{{with .Query.Get "kind"}}kind={{.}}&amp;{{end}}{{with .Query.Get "author"}}author={{.}}&amp;{{end}}before={{.Next}}">{{tr "act.more"}}</a></p>{{end}}

@@ -203,7 +203,7 @@ func TestBrowserSaveFilterAgents(t *testing.T) {
 			Filters []struct{ Name, JQL string } `json:"items"`
 		}
 		u.api("GET", "/api/filters", nil, &r)
-		if len(r.Filters) != 1 || !strings.Contains(r.Filters[0].JQL, "assignee is not empty") || !strings.Contains(r.Filters[0].JQL, "assignee != owner") {
+		if len(r.Filters) != 1 || !strings.Contains(r.Filters[0].JQL, "assignee in agents()") {
 			t.Fatalf("фильтры: %+v", r.Filters)
 		}
 		var found struct {

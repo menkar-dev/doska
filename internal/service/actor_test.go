@@ -80,10 +80,8 @@ func TestCanAnyAuthor(t *testing.T) {
 var allowedOwnerUse = map[string]string{
 	"auth.go:routesLogin":      "вход: лимит попыток по нормализованному логину",
 	"issue_view.go:avaColor":   "показ: цвет аватара owner",
-	"issue_view.go:avatar":     "показ: аватар owner",
 	"create_form.go:assignees": "показ: owner в списке исполнителей",
 	"ui.go:common":             "показ: имя owner в шапке и непрочитанные",
-	"ui.go:funcs":              "показ: isAgent в шаблонах",
 	"ui.go:pageDashboard":      "показ: сводка owner",
 }
 

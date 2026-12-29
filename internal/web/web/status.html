@@ -56,7 +56,7 @@
   {{if .Rows}}<ul class="dash-list">{{range .Rows}}
     <li class="dash-row"><span class="dash-key">{{template "tid" .Task}}</span> <a class="dash-title" href="{{taskURL .Task}}">{{.Title}}</a>
       <span class="dash-side"><span class="chip" title="{{tr "st.age_hint"}}">{{ageOf .AgeHours}}</span></span>
-      <span class="dash-sub">{{template "status-pill" .Task}}{{if .Assignee}} <span class="who{{if isAgent .Assignee}} agent{{end}}">{{.Assignee}}</span>{{end}}{{if .Blockers}} <span class="muted">{{tr "st.blocked_by"}} {{range $i, $b := .Blockers}}{{if $i}}, {{end}}{{$b}}{{end}}</span>{{end}}</span></li>
+      <span class="dash-sub">{{template "status-pill" .Task}}{{if .Assignee}} <span class="who{{if isAgent .Assignee}} agent{{end}}"{{whoAttr .Assignee}}>{{who .Assignee}}</span>{{end}}{{if .Blockers}} <span class="muted">{{tr "st.blocked_by"}} {{range $i, $b := .Blockers}}{{if $i}}, {{end}}{{$b}}{{end}}</span>{{end}}</span></li>
   {{end}}</ul>
   {{else}}<p class="muted small">{{tr "st.nothing"}}</p>{{end}}
 </article>

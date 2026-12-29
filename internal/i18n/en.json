@@ -2089,6 +2089,7 @@
   "hint.lowest": "Lowest",
   "hint.owner": "owner",
   "hint.agent": "agent",
+  "hint.person": "person",
   "hint.day_ago": "A day ago",
   "hint.week_ago": "A week ago",
   "hint.two_weeks_ago": "Two weeks ago",

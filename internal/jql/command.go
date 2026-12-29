@@ -187,9 +187,9 @@ func (g *Suggester) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 		return nil, err
 	}
 	for _, a := range as {
-		v := cmdVal{text: a.Name, accept: []string{a.Name}, value: a.Name, category: "assignee", count: PtrCount(a.Tasks), hint: "agent"}
-		if a.Name == store.Owner() {
-			v.hint = "owner"
+		v := cmdVal{text: a.Name, accept: []string{a.Name}, value: a.Name, category: "assignee", count: PtrCount(a.Tasks), hint: assigneeHint(a)}
+		if a.Display != "" {
+			v.accept = append(v.accept, a.Display)
 		}
 		r.assignees = append(r.assignees, v)
 	}
