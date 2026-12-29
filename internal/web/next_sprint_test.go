@@ -336,8 +336,13 @@ func TestNextSprintRights(t *testing.T) {
 		json.Unmarshal(admin.want(t, "GET", fmt.Sprintf("/api/tasks/%d", id), nil, 200), &x)
 		return x
 	}
-	if x := get(moved.ID); x.Next || x.SprintID == nil || *x.SprintID != sp.ID {
+	// the creator manages nothing in the hidden project, so its marks wait for someone who does
+	if x := get(moved.ID); !x.Next || x.SprintID != nil {
 		t.Fatalf("скрытая без прав заведшего: %+v", x)
+	}
+	admin.want(t, "POST", "/api/sprints", map[string]any{"name": "Beta"}, 201)
+	if x := get(moved.ID); x.Next || x.SprintID == nil || *x.SprintID != sp.ID {
+		t.Fatalf("скрытая после администратора: %+v", x)
 	}
 	if x := get(gated.ID); !x.Next {
 		t.Fatalf("скрытая не пущенная: %+v", x)
