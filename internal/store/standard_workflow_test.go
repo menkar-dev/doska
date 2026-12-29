@@ -37,7 +37,10 @@ func stdDump(t testing.TB, db *sql.DB) string {
 
 func stdVerify(t testing.TB, s *Store) {
 	t.Helper()
-	if err := verifyStandardWorkflow(pgxRunner{context.Background(), pgxTx(t, s)}); err != nil {
+	tx := pgxTx(t, s)
+	// an open transaction would block the next migration of the same test
+	defer tx.Rollback(context.Background())
+	if err := verifyStandardWorkflow(pgxRunner{context.Background(), tx}); err != nil {
 		t.Fatal(err)
 	}
 }
