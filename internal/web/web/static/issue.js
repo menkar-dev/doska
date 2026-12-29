@@ -491,6 +491,7 @@
     save.className = "primary";
     save.textContent = T("js.issue.save");
     save.dataset.inlineSave = ed.field;
+    save.disabled = !!ed.saving;
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.textContent = T("js.issue.cancel");
@@ -594,24 +595,29 @@
     const ed = editors.get(field);
     const el = inlineEl(field);
     const box = el && el.querySelector("[data-inline-input]");
-    if (!ed || !box) return;
+    if (!ed || !box || ed.saving) return;
     const v = field === "title" ? box.value.trim() : box.value;
     if (field === "title" && !v) { TB.say(T("js.issue.empty_summary"), true); box.focus(); return; }
     if (v === ed.start && !ed.conflict) { editors.delete(field); TB.refresh(); return; }
     ed.value = box.value;
     const btn = el.querySelector("[data-inline-save]");
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+    ed.saving = true;
+    const ready = () => {
+      ed.saving = false;
+      const now = inlineEl(field) && inlineEl(field).querySelector("[data-inline-save]"); // the page may have been drawn anew
+      if (now) { now.disabled = false; now.removeAttribute("aria-busy"); }
+    };
     const p = guarded(field, { base: ed.base, value: ed.start, at: ed.at }, (root) => rawOf(field, root), v, { [field]: v }).then((res) => {
       editors.delete(field); // перечитывание после успеха поле правки не возвращает
       return res;
     }).catch((e) => {
-      if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
       if (e.status === 409) {
         e.message = T("js.issue.conflict_short");
         ed.conflict = true;
         // следующее «Save» идёт от свежей версии — осознанная перезапись
-        TB.refresh().then(() => { ed.base = updatedAt(); ed.at = Date.now(); ed.start = rawOf(field); showConflict(ed); });
-      }
+        TB.refresh().then(() => { ed.base = updatedAt(); ed.at = Date.now(); ed.start = rawOf(field); showConflict(ed); }).finally(ready);
+      } else ready();
       throw e;
     });
     TB.run(p, T("js.issue.field_saved", NAMES[field]));
