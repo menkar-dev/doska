@@ -59,9 +59,11 @@ func (p People) Resolve(v string, offered []string) string {
 	v = strings.TrimSpace(v)
 	found := ""
 	for _, sig := range offered {
-		if sig == v {
-			return v
+		if strings.EqualFold(sig, v) {
+			return sig
 		}
+	}
+	for _, sig := range offered {
 		if strings.EqualFold(p.Name(sig), v) {
 			if found != "" {
 				return v

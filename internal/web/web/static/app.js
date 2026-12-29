@@ -210,7 +210,8 @@
     // a typed display name goes to the API as its signature
     const people = [...(f.elements.assignee.list?.options || [])];
     if (data.assignee && !people.some((o) => o.value === data.assignee)) {
-      const hit = people.filter((o) => (o.dataset.name || "").toLowerCase() === data.assignee.toLowerCase());
+      const typed = data.assignee.toLowerCase(), same = people.find((o) => o.value.toLowerCase() === typed);
+      const hit = same ? [same] : people.filter((o) => (o.dataset.name || "").toLowerCase() === typed);
       if (hit.length === 1) data.assignee = hit[0].value;
     }
     if (!st || st.dataset.how !== "initial") delete data.status;

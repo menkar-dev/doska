@@ -74,7 +74,7 @@ type listIn struct {
 	Project         string   `json:"project,omitempty" jsonschema:"project key — see list_projects"`
 	Tag             string   `json:"tag,omitempty" jsonschema:"label — see list_labels"`
 	Q               string   `json:"q,omitempty" jsonschema:"text search; #12 also searches by number"`
-	Assignee        string   `json:"assignee,omitempty" jsonschema:"assignee: a name, mine or me (you: the holder of the personal token; with the shared token the owner account), agents (anyone but the owner account), none"`
+	Assignee        string   `json:"assignee,omitempty" jsonschema:"assignee: a name, mine or me (you: the holder of the personal token; with the shared token the owner account), agents (accounts of agents and names without an account), none"`
 	Priority        string   `json:"priority,omitempty" jsonschema:"{priorities}"`
 	Blocked         bool     `json:"blocked,omitempty" jsonschema:"blocked only: has open blockers via blocked_by links (there is no Blocked status)"`
 	HasOpenBlockers bool     `json:"has_open_blockers,omitempty" jsonschema:"only with open blockers via links"`

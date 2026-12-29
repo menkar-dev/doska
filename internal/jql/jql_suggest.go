@@ -254,7 +254,7 @@ func suggestWalk(toks []sTok) sPos {
 			switch {
 			case t.kind == jLP:
 				p.state = sList
-			case t.kind == jWord:
+			case t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP:
 				p.state, p.afterFn = sFnOpen, sAfter
 			default:
 				p.state = sAfter
@@ -616,7 +616,7 @@ func suggestFuncs(field string) []SuggestItem {
 	}
 	switch valuesOf(field) {
 	case "assignee":
-		return []SuggestItem{fn("currentUser", "You")}
+		return []SuggestItem{fn("currentUser", "You"), fn("agents", "Agents, not people")}
 	case "sprint":
 		return []SuggestItem{fn("openSprints", "The running sprint"), fn("futureSprints", "Planned sprints"), fn("closedSprints", "Finished sprints")}
 	case "version":

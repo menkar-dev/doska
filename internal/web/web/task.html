@@ -214,7 +214,7 @@
   <span class="k">{{tr "fld.assignee"}}</span>
   <span class="v{{if not $t.Assignee}} empty{{end}}"{{if $t.Assignee}}{{whoAttr $t.Assignee}}{{end}}>{{if $t.Assignee}}{{ava $t.Assignee false}} {{who $t.Assignee}}{{else}}{{tr "fld.unassigned"}}{{end}}</span>
   {{if or $as $tk}}<template><div class="opt" role="option" data-value="" data-label="{{tr "fld.unassigned"}}"{{template "opt-mark" (not $t.Assignee)}}><span class="muted">{{tr "fld.unassigned"}}</span></div>
-    {{if $as}}{{range .Assignees}}<div class="opt" role="option" data-value="{{.}}" data-label="{{who .}}" data-also="{{.}}"{{whoAttr .}}{{template "opt-mark" (eq . $t.Assignee)}}>{{ava . false}}{{who .}}</div>{{end}}{{else}}<div class="opt" role="option" data-value="{{$.Owner}}" data-label="{{who $.Owner}}" data-also="{{$.Owner}}"{{whoAttr $.Owner}}{{template "opt-mark" (eq $.Owner $t.Assignee)}}>{{ava $.Owner false}}{{who $.Owner}}</div>{{end}}</template>{{end}}
+    {{if $as}}{{range .Assignees}}<div class="opt" role="option" data-value="{{.}}" data-label="{{who .}}" data-also="{{.}}"{{whoAttr .}}{{template "opt-mark" (eq . $t.Assignee)}}>{{ava . false}}{{whoTitle .}}</div>{{end}}{{else}}<div class="opt" role="option" data-value="{{$.Owner}}" data-label="{{who $.Owner}}" data-also="{{$.Owner}}"{{whoAttr $.Owner}}{{template "opt-mark" (eq $.Owner $t.Assignee)}}>{{ava $.Owner false}}{{whoTitle $.Owner}}</div>{{end}}</template>{{end}}
 </div>
 <div class="fr ro" data-field="reporter">
   <span class="k">{{tr "fld.reporter"}}</span><span class="v{{if not .Reporter}} empty{{end}}"{{with .Reporter}}{{whoAttr .}}{{end}}>{{with .Reporter}}{{ava . false}} {{who .}}{{else}}—{{end}}</span>

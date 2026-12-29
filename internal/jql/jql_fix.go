@@ -264,7 +264,7 @@ func (f *fixer) names(t sTok, se *SuggestError) {
 			words = append(words, c.Key)
 		}
 	case "err.jql.assignee_func":
-		words = []string{"currentUser"}
+		words = []string{"currentUser", "agents"}
 	case "err.jql.sprint_func":
 		words = []string{"openSprints", "futureSprints", "closedSprints"}
 	case "err.jql.version_func":
