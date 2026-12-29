@@ -27,6 +27,7 @@ type ProjectInput struct {
 	Color      *string
 	WorkflowID int64
 	Author     string
+	Owner      string // username or agent name; empty — as before, only the board owner
 }
 
 type BoardCfg struct {
@@ -83,6 +84,8 @@ type ProjectTx interface {
 	InsertProject(ctx context.Context, key, name, color string, workflow int64, prefix string) error
 	// kind: owner, agent.
 	AddKindMembers(ctx context.Context, project, kind, role string) error
+	// PutUserMember replaces the roles of an enabled user found by username; id 0 — no such user.
+	PutUserMember(ctx context.Context, project, username, role string) (id int64, err error)
 	SaveProject(ctx context.Context, key, name, color, prefix string) error
 	SetArchived(ctx context.Context, key string) error
 	SetProjectWorkflow(ctx context.Context, project string, wid int64) error

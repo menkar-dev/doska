@@ -58,14 +58,14 @@ func (s *NotificationService) Watchers(ctx context.Context, task int64) ([]*Watc
 	return watcherDTOs(ws), nil
 }
 
-// нужна запись в задачу
+// a reader may watch: whoever sees the issue
 func (s *NotificationService) Watch(ctx context.Context, task int64, who string, on bool) ([]*WatcherDTO, error) {
 	who, err := ActorOf(ctx).TokenAuthor(who)
 	if err != nil {
 		return nil, err
 	}
 	ctx = issue.Guarded(ctx)
-	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
+	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermBrowse); err != nil {
 		return nil, err
 	}
 	ws, err := issue.Watch(ctx, s.units, task, who, on)

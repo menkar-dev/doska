@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
@@ -76,6 +77,18 @@ func (s *TaskService) Detail(ctx context.Context, id int64) (*store.TaskDetail, 
 
 func (s *TaskService) List(ctx context.Context, f store.Filter) ([]*issue.Task, error) {
 	return s.repo.List(ctx, f)
+}
+
+// HasOwnIssue: is there an issue on which @assignee gives the caller anything.
+func (s *TaskService) HasOwnIssue(ctx context.Context) (bool, error) {
+	p := PrincipalOf(ctx)
+	if p == nil || !p.Rights.OwnAnywhere() {
+		return false, nil
+	}
+	ts, err := s.repo.List(ctx, store.Filter{Assignee: p.Name})
+	return slices.ContainsFunc(ts, func(t *issue.Task) bool {
+		return slices.ContainsFunc(issue.AssigneePermissions, func(perm string) bool { return p.CanOn(perm, t.Project, t.AssigneeID) })
+	}), err
 }
 
 func (s *TaskService) Summary(ctx context.Context, archivedProjects bool) (*issue.Summary, error) {

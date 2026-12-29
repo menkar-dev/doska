@@ -704,6 +704,8 @@ var migrations = []migration{
 	{sql: `SELECT 1;`, fn: migrateAssigneeRoleSQLite},
 	// №48
 	{sql: `SELECT 1;`, fn: addSessionRun},
+	// №49
+	{sql: `SELECT 1;`, fn: migrateReadyMatrixSQLite},
 }
 
 func addNextSprint(ctx context.Context, tx *sql.Tx) error {
@@ -1117,6 +1119,9 @@ func (s *Store) migrate() error {
 		}
 	}
 	if v == 0 {
+		if err := adoptReadyMatrixSQLite(ctx, conn); err != nil {
+			return err
+		}
 		if _, err := conn.ExecContext(ctx, freshSharedSQL); err != nil {
 			return err
 		}

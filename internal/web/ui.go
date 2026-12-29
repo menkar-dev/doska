@@ -680,7 +680,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
 	return common{Create: a.createForm(r.Context(), projects, sprints), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
-		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: readOnly(r.Context()), ctx: r.Context(),
+		Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, Backup: a.backups.Status().In(langOf(r)), ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
 }
@@ -1007,7 +1007,7 @@ func countColumns(ctx context.Context, list func(context.Context, store.Filter) 
 	}
 	for _, c := range cols {
 		if c.WIP != nil {
-			c.Total = n[c.Key]
+			c.Total = max(n[c.Key], len(c.Cards)) // JQL может показать и давно закрытые
 		}
 	}
 	return nil
@@ -1590,7 +1590,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		People         *service.ProjectPeopleDTO
 		Launch         *service.LaunchSettingsDTO
 		Quick          []service.QuickDTO
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, quick})
+		Perms          []string
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, quick, service.Permissions()})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {

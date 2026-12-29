@@ -53,6 +53,36 @@ in, and your own (a name, a JQL query, a tooltip) are added under Settings → P
 every board). Enabled filters combine with AND and live in the page address, so a link shows the same cards. WIP limits
 still count every card of the column. Over REST: `/api/v1/quick-filters`; over MCP: `quick_filters`.
 
+### Roles
+
+A new board starts with this default scheme. "Own" is what the assignee column adds on issues assigned to the person.
+
+| Right | Project owner (`administrator`) | Developer (`developer`) | Contributor (`contributor`) | Viewer (`viewer`) | Own |
+|---|---|---|---|---|---|
+| `browse`: see issues, watch them | yes | yes | yes | yes | |
+| `create` | yes | yes | yes | | |
+| `edit` | yes | yes | | | yes |
+| `transition` | yes | yes | | | yes |
+| `comment` | yes | yes | yes | | |
+| `take` a free issue | yes | yes | yes | | |
+| `assign` | yes | yes | | | |
+| `plan`: priority, value, dates, sprint, order, release, project | yes | yes | | | |
+| `delete` others' comments and files | yes | | | | |
+| `manage_sprints` | yes | | | | |
+| `administer` | yes | | | | |
+
+Developer is for agents and trusted people; agents get it in every new project. A new project can get an owner of its own
+when it is created.
+
+An existing board keeps its rights on update. It gets the role Contributor with no members and the scheme **Limited
+contributor** (the table above) with no projects; if the key or a name is already taken, neither is added and the settings
+journal says so. To move a project: Settings, the project, People — pick the scheme, then the roles. Before saving, the
+board shows what each person and agent gains and loses. To go back, pick the previous scheme there ("By default") and
+the previous roles. Over REST the same is `PUT /api/v1/projects/{key}/access/scheme` and `…/access/members` from a
+signed-in session: `"dry_run": true` returns the changes and a `preview` value; send it back as `if_preview`, and the
+save is refused with 409 if the effect has changed since. Editing a scheme, choosing the default scheme and changing who is in
+a group apply at once, without this preview.
+
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
 Settings, access, backups and Postgres: [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

@@ -18,7 +18,7 @@
       <span class="sep" aria-hidden="true">›</span>{{template "type-icon" $t.Type}}<span class="tid cur" title="#{{$t.ID}}">{{$t.Handle}}</span>
       <span class="yt-tools">{{template "sprint-pick" (pick $t.Task $.Quick false)}}
         {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}
-        {{if canOn "edit" $t.Project $t.AssigneeID}}<button type="button" class="yt-btn{{if $me}} on{{end}}" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" aria-pressed="{{if $me}}true{{else}}false{{end}}" title="{{tr "iss.watch_hint"}}">{{if $me}}{{tr "iss.watching"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}
+        {{if can "browse" $t.Project}}<button type="button" class="yt-btn{{if $me}} on{{end}}" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" aria-pressed="{{if $me}}true{{else}}false{{end}}" title="{{tr "iss.watch_hint"}}">{{if $me}}{{tr "iss.watching"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}
       </span>
     </nav>
     <h1 class="yt-summary"{{if not $ro}} data-inline="title" tabindex="0" title="{{tr "iss.edit_hint"}}"{{end}}>{{$t.Title}}</h1>
@@ -301,7 +301,7 @@
 <div class="fr ro" data-field="watchers">
   <span class="k">{{tr "fld.watchers"}}</span>
   <span class="v">{{range $t.Watchers}}{{ava .Who false}}{{end}}{{if not $t.Watchers}}<span class="muted">{{tr "fld.nobody"}}</span>{{end}}
-    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}{{if canOn "edit" $t.Project $t.AssigneeID}}<button type="button" class="link small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}">{{if $me}}{{tr "iss.unwatch"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}</span>
+    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}{{if can "browse" $t.Project}}<button type="button" class="link small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}">{{if $me}}{{tr "iss.unwatch"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}</span>
 </div>
 <p class="pf">{{with .Reporter}}{{tr "iss.created_by" . (whenEn $.ReporterAt)}} · {{end}}{{tr "iss.updated" (agoEn $t.UpdatedAt)}}{{if $t.DoneAt}}{{tr "iss.resolved" (whenEn $t.DoneAt)}}{{end}} · #{{$t.ID}}</p>
 {{end}}

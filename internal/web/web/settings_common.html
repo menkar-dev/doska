@@ -47,6 +47,7 @@
     <label title="{{tr "set.new_prefix_hint"}}"><span class="f-l">{{tr "set.prefix"}}</span><input name="prefix" size="8" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" autocomplete="off"></label>
     <label><span class="f-l">{{tr "set.color"}}</span><input type="color" name="color" value="#5c7cfa"></label>
     <label><span class="f-l">{{tr "set.workflow"}}</span><select name="workflow_id">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.new_owner"}}</span><select name="owner"><option value="">{{tr "set.new_owner_default"}}</option></select></label>
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.create_project"}}</button></div>
   </form>

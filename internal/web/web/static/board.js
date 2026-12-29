@@ -250,7 +250,8 @@
   function qfFocused() {
     const a = document.activeElement;
     if (!a || !a.closest("[data-qf]")) return "";
-    return a.dataset.qfId ? '[data-qf-id="' + CSS.escape(a.dataset.qfId) + '"]' : "[data-qf-toggle]";
+    if (a.dataset.qfId) return '[data-qf-id="' + CSS.escape(a.dataset.qfId) + '"]';
+    return ["[data-qf-reset]", ".qf-cfg"].find((sel) => a.matches(sel)) || "[data-qf-toggle]";
   }
   function qfFocus(sel) {
     const box = qfBox();

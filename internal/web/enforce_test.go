@@ -264,7 +264,7 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 		t.Fatalf("списание: %d %s", code, out)
 	}
 	// своё, а не данные проектов
-	personal := map[string]bool{"save_filter": true, "delete_filter": true, "mark_notifications_read": true, "my_notifications": true}
+	personal := map[string]bool{"save_filter": true, "delete_filter": true, "mark_notifications_read": true, "my_notifications": true, "watch_task": true}
 	before := boardState(t, st)
 	writes := 0
 	for _, tool := range list.Result.Tools {

@@ -1374,6 +1374,10 @@ dialog.modal.dlg-issue { width: min(760px, calc(100vw - 32px)); }
 .dlg-issue textarea[name="description"] { field-sizing: content; min-height: clamp(96px, 20vh, 320px); max-height: 55vh; }
 .dlg-issue .modal-acts { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--s5)) calc(-1 * var(--s5)); padding: var(--s3) var(--s5); background: var(--panel); border-top: 1px solid var(--line); }
 .modal-form .f-cap input { width: 8em; }
+.rights-list { max-height: 50vh; overflow-y: auto; overflow-wrap: anywhere; }
+.rights-who { padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.rights-who p { margin: 2px 0 0; }
+.rights-who .down { font-weight: 600; }
 .modal-form [hidden] { display: none; }
 .modal-form .form-err { grid-column: 1 / -1; margin: 0; color: var(--bad); }
 .modal-form .ask-text { grid-column: 1 / -1; margin: 0; white-space: pre-line; }
@@ -1618,7 +1622,7 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 }
 @media (max-width: 640px) {
   /* кнопка «Фильтры» встаёт в строку с дорожками и не добавляет высоты */
-  .yt-bhead .yt-tools { display: contents; }
+  .yt-bform ~ .yt-tools { display: contents; }
 }
 .ps-quick { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line-2); }
 .ps-quick .t { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
