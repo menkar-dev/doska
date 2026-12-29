@@ -1526,4 +1526,5 @@ ops | ops |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OP | 2 | <nil>
 cf_dod | Done | checklist | {"projects": {}} | <nil>
 cf_dor | Ready | checklist | {"projects": {}} | <nil>
 shared_default | Shared token default | settings | "off" | <nil>
+ui_quick | Quick filters | settings | {"next": 6, "projects": {"dev": [{"id": 1, "jql": "type = bug", "name": "Bugs"}, {"id": 2, "jql": "is:blocked", "name": "Blocked"}, {"id": 3, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "ops": [{"id": 4, "jql": "type = bug", "name": "Bugs"}, {"id": 5, "jql": "is:blocked", "name": "Blocked"}, {"id": 6, "jql": "priority in (P0, P1)", "name": "P0-P1"}]}} | <nil>
 == sprint_tasks (sprint_id, task_id, points, category)

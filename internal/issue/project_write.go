@@ -148,6 +148,9 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		if err := insertProject(ctx, tx, key, name, color, wid, prefix); err != nil {
 			return err
 		}
+		if err := SeedQuick(ctx, atx.QuickTx(), key); err != nil {
+			return err
+		}
 		if err := atx.Audit(ctx, in.Author, ProjectSubject(key), Ev("au.project_created", name, prefix, w.Name)); err != nil {
 			return err
 		}
@@ -346,7 +349,7 @@ func purgeProject(ctx context.Context, atx AdminTx, key string, tasks []Ref, aut
 			return err
 		}
 	}
-	return nil
+	return DropQuick(ctx, atx.QuickTx(), key)
 }
 
 func requireProject(ctx context.Context, q ProjectRepo, key string) error {

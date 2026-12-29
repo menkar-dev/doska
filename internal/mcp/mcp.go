@@ -30,7 +30,7 @@ const mcpInstructionsTpl = `Doska — a shared task board for the owner and agen
 Every project has its own workflow: a set of statuses and allowed transitions. Do not guess status keys — see get_workflow(project) or list_statuses; every status has a category ({categories}), and all board logic goes by it. A rejected transition lists where you can go.
 An issue can be named by number (12) or by project key (TSK-12: the project prefix and the number in it) — all tools accept both. Issue type — {types} (an epic has no parent, a subtask has no children of its own).
 Releases (project versions) — list_versions; set an issue's version with fix_version in create_task/update_task. Sprints — list_sprints/get_sprint; put an issue into a sprint with sprint in update_task (sprint=active — the running one). Releasing a version and starting or completing a sprint — only at the owner's request (update_sprint cannot start or complete one: it edits name, goal, dates and capacity only). Editing and deleting a planned sprint — update_sprint/delete_sprint. Log the time spent with log_work (how much, for which day, what was done).
-Settings (administrators only, at the owner's request): projects — create_project/update_project/archive_project/unarchive_project, set_project_checklists, set_board_settings; labels — create_label/update_label; workflows — list_workflows, create_workflow, save_workflow and set_project_workflow (dry_run first: the plan shows how many issues move; an agent applies only a change that moves none). Not given to agents: deleting versions, projects, workflows and labels, merging labels, backups. Reference data — get_meta, get_fields, jql_suggest, command_suggest, get_summary.
+Settings (administrators only, at the owner's request): projects — create_project/update_project/archive_project/unarchive_project, set_project_checklists, set_board_settings, quick_filters; labels — create_label/update_label; workflows — list_workflows, create_workflow, save_workflow and set_project_workflow (dry_run first: the plan shows how many issues move; an agent applies only a change that moves none). Not given to agents: deleting versions, projects, workflows and labels, merging labels, backups. Reference data — get_meta, get_fields, jql_suggest, command_suggest, get_summary.
 For complex selection — search_tasks with a JQL query (project = x AND status != done AND label = ui ORDER BY priority); named queries — list_filters/save_filter.
 How an agent works:
 1. Before you start: list_tasks (without filters — everything open on the board; backlog=true — the owner's queue in rank order). Look for your issue before creating a new one. Read economically: get_task view=brief|dev|review|qa gives the set for your role (dev/review/qa add the last reports of the neighbouring roles); get_task does not return the journal by default — comments=N gives the last N comments (log_kinds adds events), fields=[…] only the fields you need, max_text=K cuts long texts; verbose=true is the full former response; list_tasks/search_tasks take fields too. Writes (update_task, bulk_update, create_task, add_comment, link_tasks) answer short: key, status, updated_at, changed (what really changed), ignored (passed but not applied) and warnings — no need to re-read the card; verbose=true is the full former response. Projects — list_projects, labels — list_labels.
@@ -111,7 +111,7 @@ type createIn struct {
 	AckWarnings   bool     `json:"ack_warnings,omitempty" jsonschema:"with sprint: create anyway when the DoR checklist in mode warn has unmet required items (mode block refuses regardless)"`
 	Type          string   `json:"type,omitempty" jsonschema:"{types}; default task; with parent the default is task under an epic, otherwise subtask"`
 	FixVersion    string   `json:"fix_version,omitempty" jsonschema:"release: name or number of a project version (list_versions)"`
-	Sprint        string   `json:"sprint,omitempty" jsonschema:"sprint (shared by all projects): id, name, current (= active) or next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once it is created) (list_sprints); a task created in a sprint starts in To Do"`
+	Sprint        string   `json:"sprint,omitempty" jsonschema:"sprint (shared by all projects): id, name, current (= active) or next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once someone who may plan it creates one) (list_sprints); a task created in a sprint starts in To Do"`
 	Title         string   `json:"title" jsonschema:"short title"`
 	Description   string   `json:"description,omitempty" jsonschema:"description, markdown: what to do and how to verify"`
 	Project       string   `json:"project" jsonschema:"required: project key — see list_projects; not an archived one"`
@@ -136,7 +136,7 @@ type updateIn struct {
 	ID            any                           `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
 	Type          string                        `json:"type,omitempty" jsonschema:"change the type: {types} (an epic has no parent, a subtask has no children)"`
 	FixVersion    *string                       `json:"fix_version,omitempty" jsonschema:"release: name or number of a version of the issue's project; empty string or none clears it"`
-	Sprint        *string                       `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once it is created); empty or backlog removes it and clears the mark. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused"`
+	Sprint        *string                       `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once someone who may plan it creates one); empty or backlog removes it and clears the mark. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused"`
 	Status        string                        `json:"status,omitempty" jsonschema:"status key from the project's workflow — see get_workflow; an invalid transition is rejected with a list of allowed ones"`
 	Comment       string                        `json:"comment,omitempty" jsonschema:"comment on the change: reason for blocking, what was done, commit"`
 	Title         string                        `json:"title,omitempty"`
@@ -360,7 +360,7 @@ type bulkIn struct {
 	Category     string             `json:"category,omitempty" jsonschema:"instead of status: a category ({categories}) — each issue gets its first allowed status"`
 	Assignee     *string            `json:"assignee,omitempty" jsonschema:"assignee; an empty string clears it"`
 	Priority     string             `json:"priority,omitempty" jsonschema:"P0–P3"`
-	Sprint       string             `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once it is created); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog"`
+	Sprint       string             `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once someone who may plan it creates one); backlog removes from the sprint. Backlog tasks entering a sprint become To Do; a sprint is removed only from statuses that may go back to Backlog"`
 	FixVersion   string             `json:"fix_version,omitempty" jsonschema:"release: number or name; none clears it"`
 	AddLabels    []string           `json:"add_labels,omitempty" jsonschema:"labels to add"`
 	RemoveLabels []string           `json:"remove_labels,omitempty" jsonschema:"labels to remove"`
@@ -1265,7 +1265,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "create_sprint",
 		Annotations: closedW,
-		Description: "Plan a sprint (state=planned; a sprint is shared by all projects). Issues marked next_sprint move at once into the nearest planned sprint (not necessarily the new one): the answer lists them in adopted, names that sprint in adopted_into (adopted_skipped — refused by the rules, still marked). Issues go into it with update_task sprint=<number or name>. Planning is the owner's decision: create sprints at his request.",
+		Description: "Plan a sprint (state=planned; a sprint is shared by all projects). Issues marked next_sprint move at once into the nearest planned sprint (not necessarily the new one): the answer lists them in adopted, names that sprint in adopted_into (only issues you may plan move; adopted_skipped — refused by the rules or not yours to plan, still marked: whoever may plan one takes it in with update_task sprint=next; issues of projects you cannot see are not listed). Issues go into it with update_task sprint=<number or name>. Planning is the owner's decision: create sprints at his request.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createSprintIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
@@ -1360,7 +1360,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "complete_sprint",
 		Annotations: closedW,
-		Description: "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint; none planned — they are marked next_sprint), new (a new sprint), " +
+		Description: "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint; none planned — they are marked next_sprint), new (a new sprint; a new sprint takes marked issues as create_sprint does), " +
 			"backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Only at the owner's request.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintActIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {

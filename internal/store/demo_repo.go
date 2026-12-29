@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/demo"
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -256,6 +257,9 @@ func (d *demoInsert) project(ctx context.Context) error {
 			ON CONFLICT DO NOTHING`, key, id, issue.RoleKeyDeveloper); err != nil {
 			return err
 		}
+	}
+	if err := issue.SeedQuick(ctx, quickTx{quickRepo{filterRepo{q: d.tx, dialect: d.s.Dialect, now: func() time.Time { return d.s.Now() }}}, d.tx}, key); err != nil {
+		return err
 	}
 	return syncLegacyMembers(ctx, d.tx)
 }
