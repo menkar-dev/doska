@@ -393,7 +393,7 @@ func TestCreateAgent(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeUsers()
 	f.rows[1] = &fakeUser{name: "mia", author: "mia", role: RoleMember}
-	id, err := CreateAgent(ctx, f, "  bot-docs ", "")
+	id, err := CreateAgent(ctx, f, "  bot-docs ", "", "")
 	if err != nil || id == 0 {
 		t.Fatalf("агент: %d %v", id, err)
 	}
@@ -405,12 +405,12 @@ func TestCreateAgent(t *testing.T) {
 		t.Fatalf("журнал и участие: %s", log)
 	}
 	for _, name := range []string{"bot-docs", "mia", "MIA", "owner", "me", Owner()} {
-		if _, err := CreateAgent(ctx, f, name, ""); i18n.ErrCode(err) != 409 {
+		if _, err := CreateAgent(ctx, f, name, "", ""); i18n.ErrCode(err) != 409 {
 			t.Errorf("%q: %v, ждали 409", name, err)
 		}
 	}
 	for _, name := range []string{"", "   ", strings.Repeat("x", 201)} {
-		if _, err := CreateAgent(ctx, f, name, ""); i18n.ErrCode(err) != 400 {
+		if _, err := CreateAgent(ctx, f, name, "", ""); i18n.ErrCode(err) != 400 {
 			t.Errorf("%q: %v, ждали 400", name, err)
 		}
 	}

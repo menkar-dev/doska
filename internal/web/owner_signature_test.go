@@ -88,7 +88,7 @@ func checkOwnerSignature(t *testing.T, sig string) {
 		t.Errorf("MCP list_tasks assignee=owner: %s", txt)
 	}
 	for _, name := range []string{"owner", "me", sig, issue.LegacyOwnerAuthor, "Владелец"} {
-		if _, err := issue.CreateAgent(ctx, st.UserUnits(), name, ""); !errors.Is(err, i18n.ErrConflict) {
+		if _, err := issue.CreateAgent(ctx, st.UserUnits(), name, "", ""); !errors.Is(err, i18n.ErrConflict) {
 			t.Errorf("агент %q заведён: %v", name, err)
 		}
 	}

@@ -141,7 +141,6 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 			}
 			return name
 		},
-		"ava":       func(name string, large bool) template.HTML { return avatar(lang, name, large) },
 		"typeEn":    typeL,
 		"typeLabel": typeL,
 		"catEn":     catL,

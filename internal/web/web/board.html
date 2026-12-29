@@ -128,9 +128,9 @@
 {{range $l := .Lanes}}
   {{if $l.Header}}
   <div class="yt-lane" data-lane="{{$l.Key}}">
-    <button type="button" class="tw" data-lane-toggle="{{$l.Key}}" aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) $l.Name (tr "brd.uncategorized"))}}" title="{{tr "brd.lane_hint"}}">▾</button>
+    <button type="button" class="tw" data-lane-toggle="{{$l.Key}}" aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) (who $l.Name) (tr "brd.uncategorized"))}}" title="{{tr "brd.lane_hint"}}">▾</button>
     {{if $l.Epic}}{{template "tid" $l.Epic}} <b>{{$l.Epic.Title}}</b>
-    {{else if $l.Name}}{{ava $l.Name true}} <b>{{$l.Name}}</b>
+    {{else if $l.Name}}{{ava $l.Name true}} <b{{whoAttr $l.Name}}>{{who $l.Name}}</b>
     {{else}}<b>{{if eq $mode "assignee"}}{{tr "brd.unassigned_lane"}}{{else}}{{tr "brd.uncategorized_cards"}}{{end}}</b>{{end}}
     <span class="meta-l">{{trn "brd.lane_stats" $l.Cards $l.Points}}</span>
     <span class="bar-mini" title="{{tr "brd.done_pct" $l.Pct}}"><i style="width:{{$l.Pct}}%"></i></span>
@@ -156,7 +156,7 @@
         {{if .Points}}<span class="sp" title="{{tr "brd.sp_hint"}}">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "badge.no_estimate_hint"}}">{{tr "brd.no_est"}}</span>{{end}}
         {{if .Assignee}}{{ava .Assignee false}}{{end}}
       </div>
-      {{template "blocker-mark" .Task}}{{with .Run}}<div class="run-mark" title="{{tr "run.mark" .Who}}">{{template "run-state" .}} {{.Who}}</div>{{end}}
+      {{template "blocker-mark" .Task}}{{with .Run}}<div class="run-mark" title="{{tr "run.mark" (whoTitle .Who)}}">{{template "run-state" .}} {{who .Who}}</div>{{end}}
       {{if and .Targets $tr}}<select class="move" data-status-of="{{.ID}}" aria-label="{{tr "brd.status_of" .Handle}}">
         <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
         {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}

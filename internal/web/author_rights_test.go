@@ -13,21 +13,13 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// The default scheme of a new board plus the role "reporter": browse, create and comment.
+// A new board has the role "reporter" already.
 func authorBoard(t *testing.T) (*httptest.Server, *store.Store, *sess) {
 	t.Helper()
 	srv, st, admin, _ := rightsBoard(t)
 	files, err := store.NewFiles(t.TempDir(), 1024, time.Hour)
 	store.Must(t, err)
 	st.Files = files
-	admin.want(t, "POST", "/api/v1/roles", map[string]any{"key": "reporter", "name": "Reporter"}, 201)
-	grants := seededGrants(t, admin)
-	for _, p := range []string{"browse", "create", "comment"} {
-		grants[p] = append(grants[p], "reporter")
-	}
-	var schemes struct{ Items []struct{ ID int64 } }
-	json.Unmarshal(admin.want(t, "GET", "/api/v1/permission-schemes", nil, 200), &schemes)
-	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/permission-schemes/%d", schemes.Items[0].ID), map[string]any{"grants": grants}, 200)
 	admin.want(t, "PUT", "/api/v1/projects/infra/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "warn"}}, 200)
 	return srv, st, admin
 }

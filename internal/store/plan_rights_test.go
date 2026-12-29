@@ -60,7 +60,7 @@ func cutSuffix(s, suffix string) (string, bool) {
 
 func TestFreshBoardGrants(t *testing.T) {
 	s := NewTestStore(t)
-	want := []string{"Default/@author/edit"}
+	want := []string{"Default/@author/edit", "Default/reporter/browse", "Default/reporter/create", "Default/reporter/comment"}
 	for role, perms := range readyGrants() {
 		for _, p := range perms {
 			want = append(want, "Default/"+role+"/"+p)

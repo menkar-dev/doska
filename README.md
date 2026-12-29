@@ -73,25 +73,25 @@ still count every card of the column. Over REST: `/api/v1/quick-filters`; over M
 A new board starts with this default scheme. "Assignee" and "Author" are what a person gets on top of the role on an
 issue assigned to them or created by them.
 
-| Right | Project owner (`administrator`) | Developer (`developer`) | Contributor (`contributor`) | Viewer (`viewer`) | Assignee | Author |
-|---|---|---|---|---|---|---|
-| `browse`: see issues, watch them | yes | yes | yes | yes | | |
-| `create` | yes | yes | yes | | | |
-| `edit` | yes | yes | | | yes | yes |
-| `transition` | yes | yes | | | yes | |
-| `comment` | yes | yes | yes | | | |
-| `take` a free issue | yes | yes | yes | | | |
-| `assign` | yes | yes | | | | |
-| `plan`: priority, value, dates, sprint, order, release, project | yes | yes | | | | |
-| `delete` others' comments and files | yes | | | | | |
-| `manage_sprints` | yes | | | | | |
-| `administer` | yes | | | | | |
+| Right | Project owner (`administrator`) | Developer (`developer`) | Contributor (`contributor`) | Reporter (`reporter`) | Viewer (`viewer`) | Assignee | Author |
+|---|---|---|---|---|---|---|---|
+| `browse`: see issues, watch them | yes | yes | yes | yes | yes | | |
+| `create` | yes | yes | yes | yes | | | |
+| `edit` | yes | yes | | | | yes | yes |
+| `transition` | yes | yes | | | | yes | |
+| `comment` | yes | yes | yes | yes | | | |
+| `take` a free issue | yes | yes | yes | | | | |
+| `assign` | yes | yes | | | | | |
+| `plan`: priority, value, dates, sprint, order, release, project | yes | yes | | | | | |
+| `delete` others' comments and files | yes | | | | | | |
+| `manage_sprints` | yes | | | | | | |
+| `administer` | yes | | | | | | |
 
-Developer is for agents and trusted people; agents get it in every new project. A new project can get a project owner of its own
+Reporter files issues and edits only their own. Developer is for agents and trusted people; agents get it in every new project. A new project can get a project owner of its own
 when it is created.
 
 An existing board keeps its rights on update. It gets the role Contributor with no members and the scheme **Limited
-contributor** (the table above without the Author column) with no projects; if the key or a name is already taken, neither is added and the settings
+contributor** (the table above without Reporter and the Author column) with no projects; if the key or a name is already taken, neither is added and the settings
 journal says so. To move a project: Settings, the project, People — pick the scheme, then the roles. Before saving, the
 board shows what each person and agent gains and loses. To go back, pick the previous scheme there ("By default") and
 the previous roles. Over REST the same is `PUT /api/v1/projects/{key}/access/scheme` and `…/access/members` from a

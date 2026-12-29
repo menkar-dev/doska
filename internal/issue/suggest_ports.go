@@ -22,8 +22,11 @@ type (
 		Tasks      int
 	}
 	SuggestAssignee struct {
-		Name  string
+		Name  string // the signature
 		Tasks int
+		// empty when it is the signature, the account is disabled or there is none
+		Display string
+		Human   bool
 	}
 	SuggestSprint struct {
 		Name, State string

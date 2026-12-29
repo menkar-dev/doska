@@ -231,7 +231,7 @@ func freshStepPG(ctx context.Context, tx pgx.Tx, i int) error {
 		return err
 	}
 	if slices.Contains(PgMigrations, pgGoStep+"author-link") {
-		if err := grantAuthorEdit(pgxRunner{ctx, tx}); err != nil {
+		if err := addAuthorRights(pgxRunner{ctx, tx}); err != nil {
 			return err
 		}
 	}

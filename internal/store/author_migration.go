@@ -28,8 +28,19 @@ func migrateAuthorLinkPG(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
-// A board created just now lets the author edit their issue.
-func grantAuthorEdit(r pgxRunner) error {
+var reporterPerms = []string{issue.PermBrowse, issue.PermCreate, issue.PermComment}
+
+// A board created just now: the author edits their issue, and the role Reporter files issues and edits only those.
+func addAuthorRights(r pgxRunner) error {
+	if err := r.exec(`INSERT INTO roles(key, name) VALUES (?, 'Reporter')`, issue.RoleKeyReporter); err != nil {
+		return err
+	}
+	for _, p := range reporterPerms {
+		if err := r.exec(`INSERT INTO scheme_grants(scheme_id, permission, role)
+			SELECT id, ?, ? FROM permission_schemes WHERE is_default`, p, issue.RoleKeyReporter); err != nil {
+			return err
+		}
+	}
 	return r.exec(`INSERT INTO scheme_grants(scheme_id, permission, role)
 		SELECT id, ?, ? FROM permission_schemes WHERE is_default ON CONFLICT DO NOTHING`, issue.PermEdit, issue.RoleKeyAuthor)
 }

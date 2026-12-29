@@ -36,6 +36,7 @@ const (
 	RoleKeyDeveloper     = "developer"
 	RoleKeyViewer        = "viewer"
 	RoleKeyContributor   = "contributor"
+	RoleKeyReporter      = "reporter"
 )
 
 // Not roles anyone holds: their grants act for the assignee or the author of an issue, on that issue only.

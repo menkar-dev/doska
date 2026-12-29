@@ -10,16 +10,6 @@ func TestBrowserReporterEditsOwnIssuesOnly(t *testing.T) {
 		kim := u.person("kim")
 		other := u.task("alpha", "Write release notes", nil)
 		u.login()
-		if got := u.send("POST", "/api/v1/roles", `{"key":"reporter","name":"Reporter"}`); got != "201" {
-			u.Fatalf("role: %s", got)
-		}
-		if got := u.jsStr(`fetch("/api/v1/permission-schemes").then((r) => r.json()).then(({items: [s]}) => {
-			for (const p of ["browse", "create", "comment"]) s.grants[p].push("reporter");
-			return fetch("/api/v1/permission-schemes/" + s.id, {method: "PATCH", headers: {"Content-Type": "application/json"},
-				body: JSON.stringify({grants: s.grants})}).then((r) => String(r.status));
-		})`); got != "200" {
-			u.Fatalf("scheme: %s", got)
-		}
 		u.role("alpha", kim.ID, "reporter")
 
 		u.logout()

@@ -65,7 +65,7 @@ func TestBrowserCreateFromBacklogPeople(t *testing.T) {
 		check := func(who string) {
 			u.open("/backlog?project=alpha")
 			f := u.newForm("#main [data-new=issue]:not([data-parent])")
-			if !strings.HasSuffix(f["reporter"], who) || f["assignee"] != "" {
+			if !strings.HasSuffix(strings.ToLower(f["reporter"]), who) || f["assignee"] != "" {
 				u.Fatalf("%s: в форме автор %q, исполнитель %q", who, f["reporter"], f["assignee"])
 			}
 			if n := u.count(`#assignees option[value="bot-docs"]`); n != 1 {
@@ -81,7 +81,7 @@ func TestBrowserCreateFromBacklogPeople(t *testing.T) {
 			mine := u.submitNew("Mine by " + who)
 			u.open("/browse/" + mine.Handle())
 			for _, field := range []string{"reporter", "assignee"} {
-				if v := u.text(`.yt-fields .fr[data-field=` + field + `] .v`); !strings.HasSuffix(strings.TrimSpace(v), who) {
+				if v := u.text(`.yt-fields .fr[data-field=` + field + `] .v`); !strings.HasSuffix(strings.ToLower(strings.TrimSpace(v)), who) {
 					u.Errorf("%s: %s на странице задачи %q", who, field, v)
 				}
 			}
@@ -132,7 +132,7 @@ func TestBrowserCreatePlaces(t *testing.T) {
 					u.Errorf("%s: %s = %q, ждали %q", c.name, k, got[k], v)
 				}
 			}
-			if !strings.HasSuffix(got["reporter"], store.Owner()) {
+			if !strings.HasSuffix(strings.ToLower(got["reporter"]), store.Owner()) {
 				u.Errorf("%s: автор %q", c.name, got["reporter"])
 			}
 			if n := u.count("#dlg-issue .modal-form [hidden]:not(.f-link):not([data-create-parent-clear]):not(.form-err):not([type=hidden]):not(.f-parent)"); n != 0 {

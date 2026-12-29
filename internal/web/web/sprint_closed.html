@@ -2,7 +2,7 @@
 <li class="srow{{if .Cancel}} cancelled{{end}}" data-id="{{.ID}}">
   {{if $t}}{{template "tid" $t}}{{if or .Done .Cancel}} <span title="{{tr "sh.status_now"}}">{{template "status-pill" $t}}</span>{{end}} <a class="rel-title" href="{{taskURL $t}}">{{$t.Title}}</a>
   {{if .Points}}<span class="sp" title="{{tr "sh.sp_then"}}">{{pts .Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
-  {{if $t.Assignee}}<span class="who{{if isAgent $t.Assignee}} agent{{end}}">{{$t.Assignee}}</span>{{end}}
+  {{if $t.Assignee}}<span class="who{{if isAgent $t.Assignee}} agent{{end}}"{{whoAttr $t.Assignee}}>{{who $t.Assignee}}</span>{{end}}
   {{if .Open}}<span class="where">{{tr "sh.now"}} {{template "status-pill" $t}}{{if $t.SprintID}} · <a href="{{if eq $t.SprintState "closed"}}/sprints/{{deref $t.SprintID}}{{else}}/?sprint={{deref $t.SprintID}}{{end}}">{{$t.SprintName}}</a>{{end}}</span>{{end}}
   {{else}}<span class="tid muted" title="{{tr "sh.deleted_hint"}}">#{{.ID}}</span> <span class="rel-title muted" title="{{tr "sh.deleted_hint"}}">{{tr "sh.deleted"}}</span>
   {{if .Points}}<span class="sp">{{pts .Points}} SP</span>{{end}}{{end}}
@@ -38,7 +38,7 @@
     <select name="assignee" aria-label="{{tr "brd.l_assignee"}}">
       <option value="">{{tr "sh.all_assignees"}}</option>
       <option value="none" {{if eq $f.Assignee "none"}}selected{{end}}>{{tr "srch.unassigned"}}</option>
-      {{range .Assignees}}<option value="{{.}}" {{if eq . $f.Assignee}}selected{{end}}>{{.}}</option>{{end}}
+      {{range .Assignees}}<option value="{{.}}" {{if eq . $f.Assignee}}selected{{end}}>{{whoTitle .}}</option>{{end}}
     </select>
     <select name="type" aria-label="{{tr "f.type"}}">
       <option value="">{{tr "f.all_types"}}</option>

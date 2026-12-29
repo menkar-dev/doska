@@ -207,6 +207,13 @@
     const sid = f.elements.sprint.selectedOptions[0]?.dataset.id;
     if (sid) data.sprint = sid; // "next"/"current" may mean another sprint by now
     delete data.link_type;
+    // a typed display name goes to the API as its signature
+    const people = [...(f.elements.assignee.list?.options || [])];
+    if (data.assignee && !people.some((o) => o.value === data.assignee)) {
+      const typed = data.assignee.toLowerCase(), same = people.find((o) => o.value.toLowerCase() === typed);
+      const hit = same ? [same] : people.filter((o) => (o.dataset.name || "").toLowerCase() === typed);
+      if (hit.length === 1) data.assignee = hit[0].value;
+    }
     if (!st || st.dataset.how !== "initial") delete data.status;
     if (data.parent === "") delete data.parent; else data.parent = Number(data.parent);
     for (const k of ["estimate", "value", "assignee", "due", "description"]) if (!data[k]) delete data[k];
@@ -313,7 +320,10 @@
     const users = await apiAll("/api/v1/users");
     sel.length = 1;
     for (const u of users) {
-      if (u.kind !== "owner" && !u.disabled) sel.add(new Option(u.kind === "agent" ? u.author : u.username, u.username));
+      if (u.kind !== "owner" && !u.disabled) {
+        const key = u.kind === "agent" ? u.author : u.username;
+        sel.add(new Option(u.name && u.name !== key ? u.name + " (" + key + ")" : key, u.username));
+      }
     }
   }
   const newProject = () => keyedDialog("dlg-project", {
@@ -981,7 +991,7 @@
     const del = e.target.closest("button[data-comment-delete]");
     if (del) {
       e.preventDefault();
-      const whose = del.dataset.author === ME ? T("js.app.own_comment") : T("js.app.comment_of", del.dataset.author);
+      const whose = del.dataset.author === ME ? T("js.app.own_comment") : T("js.app.comment_of", del.dataset.name || del.dataset.author);
       if (!await yes(T("js.app.delete_confirm", whose))) return;
       run(api("DELETE", "/api/v1/comments/" + del.dataset.commentDelete), T("js.app.comment_deleted"));
     }
