@@ -32,6 +32,7 @@ The first public release: a task board for you and your AI agents, on your own m
 - One command starts the board with its Postgres; the database passwords are made on the first start.
 - One Go binary, no frontend build. The image runs without root rights and with a read-only file system.
 - Daily backups with attachments, and a script that proves the last dump can be restored.
+- Administrators see a line on every page when the last daily backup is older than 26 hours.
 
 ### If you already run the board
 

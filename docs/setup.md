@@ -23,6 +23,7 @@ Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example
 | `TASKBOARD_APP_PASSWORD` | made at first start | password of `taskboard_app`, the role the board works under |
 | `DATABASE_URL`, `MIGRATE_DATABASE_URL` | the `postgres` service | the URL of the board's role and of the schema owner; set them only to add connection parameters. The database is always the `postgres` service of this `compose.yaml` |
 | `PG_BACKUP_KEEP` | `14` | how many daily dumps to keep |
+| `BACKUP_STATE_FILE` | set by compose | where the board reads the time of the last dump; empty in `.env`: no check |
 | `TZ` | `UTC` | time zone of the board, an IANA name such as `Europe/Berlin`: dates and times in the journal, days of sprints and reports |
 
 Apply changes with `docker compose up -d`.
@@ -332,7 +333,16 @@ The `pgbackup` service makes a daily dump and copies the attachment files next t
 `pgbackups` volume; only new files are copied, and a file stays while any kept dump lists it, whatever `BACKUP_KEEP`
 says. A dump whose files could not be copied is not kept. The container turns `unhealthy` (`docker compose ps`) when
 there has been no good daily dump for 26 hours. `scripts/pg-restore-check.sh` proves that the last dump can be
-restored. The copies are on the same disk as the board, so move them elsewhere regularly:
+restored.
+
+The board says it too. When the last daily dump is older than 26 hours, or there is none after an hour of running,
+global administrators see a line on every page, and `/healthz` answers a second line, `backup: late`, with the same
+status. `pgbackup` writes only the time of that dump into the `backup-state` volume; the board reads it and has no
+access to the copies. Dumps with another prefix (`pgbackup once predeploy`) do not count. Without the `pgbackup`
+service, put an empty `BACKUP_STATE_FILE=` into `.env`. An installation from an earlier `compose.yaml` has the check
+off until it takes the new file.
+
+The copies are on the same disk as the board, so move them elsewhere regularly:
 
 ```bash
 docker compose cp pgbackup:/backups ./doska-pg-backups
