@@ -89,6 +89,8 @@ a group apply at once, without this preview.
 
 Branches, commits, pull requests and tests in issues, read from GitHub or reported by local git hooks: [docs/setup.md](docs/setup.md#git-branches-commits-pull-requests-and-tests-in-issues).
 
+Everything the board can do: [docs/features.md](docs/features.md).
+
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
 Settings, access, backups and [moving from SQLite](docs/setup.md#coming-from-sqlite): [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).

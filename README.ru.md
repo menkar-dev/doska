@@ -89,6 +89,8 @@ contributor** (таблица выше) без проектов; если клю
 
 Ветки, коммиты, pull request и тесты в задачах: доска читает GitHub, локальные git-хуки дополняют — [docs/setup.ru.md](docs/setup.ru.md#git-ветки-коммиты-pull-request-и-тесты-в-задачах).
 
+Всё, что умеет доска: [docs/features.ru.md](docs/features.ru.md).
+
 Запуск агентов на своём компьютере прямо из карточки: [docs/runner.ru.md](docs/runner.ru.md).
 
 Настройки, доступ, резервные копии и [переход с SQLite](docs/setup.ru.md#переход-с-sqlite): [docs/setup.ru.md](docs/setup.ru.md). Лицензия: [MIT](LICENSE).
