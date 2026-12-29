@@ -16,7 +16,7 @@ import (
 )
 
 type sweepFixture struct {
-	mine, other, free, theirs, child, comment, attachment, worklog, version, ownVersion int64
+	mine, other, free, theirs, child, comment, attachment, worklog, version, ownVersion, quick int64
 	// records of the actor itself in its project, by actor index
 	own   []sweepOwn
 	names []string
@@ -74,6 +74,8 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 		e.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", f.theirs), map[string]any{"status": status}, 200)
 	}
 	f.ownVersion = writtenID(t, e.admin.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": "1.0"}, 201))
+	f.quick = writtenID(t, e.admin.want(t, "POST", "/api/v1/quick-filters",
+		map[string]any{"project": "zebra", "name": "walrus filter", "jql": "text ~ walrus"}, 201))
 	for _, a := range e.actors {
 		made := func(tool string, args map[string]any) int64 {
 			ok, text := mcpTool(t, e.srv, a.token, tool, args)
@@ -158,6 +160,8 @@ func (f sweepFixture) overrides(actor int) map[string][2]any {
 		"update_task.if_updated_at": {"2026-05-01T12:00:00.000Z", "2026-05-01T12:00:00.000Z"},
 		"attach_file.text":          {nil, nil},
 		"delete_filter.filter":      {"mine of " + f.names[actor], "1"}, "complete_sprint.sprint": {"S1", "S1"},
+		"quick_filters.action": {"list", "save"}, "quick_filters.id": {0, f.quick},
+		"quick_filters.jql": {"priority = P1", "priority = P1"}, "quick_filters.position": {0, 0},
 		"move_in_backlog.id": {f.free, f.theirs}, "move_in_backlog.before": {f.other, f.theirs}, "move_in_backlog.after": {f.other, f.theirs},
 	}
 }
@@ -286,6 +290,15 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 					for _, v := range s.Enum {
 						args := maps.Clone(required)
 						args[p] = v
+						calls = append(calls, args)
+					}
+				}
+				if tool.Name == "quick_filters" { // one tool, three actions
+					for _, action := range []string{"list", "save", "delete"} {
+						args := map[string]any{"action": action, "author": a.author, "project": []string{"infra", "zebra"}[side], "name": "x", "jql": "priority = P1"}
+						if side == 1 {
+							args["id"] = f.quick
+						}
 						calls = append(calls, args)
 					}
 				}

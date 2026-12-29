@@ -77,6 +77,10 @@ func (u adminUnit) FilterTx() issue.FilterTx {
 	return filterTx{filterRepo{q: u.q, dialect: u.s.Dialect, now: func() time.Time { return u.s.Now() }}, u.tx, u.s.Stamp}
 }
 
+func (u adminUnit) QuickTx() issue.QuickTx {
+	return quickTx{quickRepo{filterRepo{q: u.q, dialect: u.s.Dialect, now: func() time.Time { return u.s.Now() }}}, u.tx}
+}
+
 func (u adminUnit) WorkflowTx() issue.WorkflowTx {
 	return workflowTx{workflowRepo{u.q}, u.tx, u.s.Stamp}
 }
