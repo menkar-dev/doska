@@ -2279,4 +2279,5 @@ cf_dod | Done | checklist | {"projects": {"infra": {"mode": "block", "enabled": 
 cf_dor | Ready | checklist | {"projects": {"dev": {"mode": "none", "enabled": true}, "infra": {"mode": "warn", "enabled": true}}} | <nil>
 shared_default | Shared token default | settings | "off" | <nil>
 ui_board | Board | settings | {"projects": {"dev": {"show_backlog": false, "collapse_groups": false}, "infra": {"show_backlog": true, "collapse_groups": false}}} | <nil>
+ui_quick | Quick filters | settings | {"next": 15, "projects": {"dev": [{"id": 4, "jql": "type = bug", "name": "Bugs"}, {"id": 5, "jql": "is:blocked", "name": "Blocked"}, {"id": 6, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "old": [{"id": 13, "jql": "type = bug", "name": "Bugs"}, {"id": 14, "jql": "is:blocked", "name": "Blocked"}, {"id": 15, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "infra": [{"id": 1, "jql": "type = bug", "name": "Bugs"}, {"id": 2, "jql": "is:blocked", "name": "Blocked"}, {"id": 3, "jql": "priority in (P0, P1)", "name": "P0-P1"}]}} | <nil>
 == sprint_tasks (sprint_id, task_id, points, category)
