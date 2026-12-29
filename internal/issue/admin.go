@@ -3,6 +3,7 @@ package issue
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -56,6 +57,7 @@ func CheckProjectWritable(ctx context.Context, q ProjectReader, key string) erro
 		if err != nil {
 			return err
 		}
+		keys = slices.DeleteFunc(keys, func(k string) bool { return !CanSee(ctx, k) })
 		return i18n.Invalid("err.project.unknown", key, strings.Join(keys, ", "))
 	}
 	if archived {
