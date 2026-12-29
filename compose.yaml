@@ -65,7 +65,12 @@ services:
   # into volumes; each service mounts only what it needs, the board never sees the schema owner's password.
   secrets:
     # the only service that builds the image: everything depends on it, and parallel builds of one tag collide
-    build: .
+    build:
+      context: .
+      args:
+        # set by scripts/deploy.sh; empty: the binary tells its version itself
+        VERSION: ${DOSKA_VERSION:-}
+        REVISION: ${DOSKA_REVISION:-}
     image: ${DOSKA_IMAGE:-doska:local}
     restart: "no"
     command: ["-prepare"]

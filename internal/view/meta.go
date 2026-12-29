@@ -33,5 +33,3 @@ func Meta(ctx context.Context, s *store.Store, svc *service.Service, archived bo
 		"labels":     labels,
 	}, nil
 }
-
-const Version = "0.9.0"

@@ -8,7 +8,9 @@ RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 ARG TARGETOS TARGETARCH
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags prod -trimpath -ldflags="-s -w" -o /doska ./cmd/doska \
+# empty: the binary tells its version itself (internal/view/version.go)
+ARG VERSION
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags prod -trimpath -ldflags="-s -w -X github.com/menkar-dev/doska/internal/view.stamped=$VERSION" -o /doska ./cmd/doska \
  && mkdir -p /data /volumes/secrets/owner /volumes/secrets/app /volumes/tools \
  && chmod 750 /volumes/secrets/owner /volumes/secrets/app
 
@@ -27,3 +29,6 @@ EXPOSE 8080
 VOLUME /data
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["/doska", "-health"]
 ENTRYPOINT ["/doska"]
+# last: they change with every commit
+ARG VERSION REVISION
+LABEL org.opencontainers.image.version="$VERSION" org.opencontainers.image.revision="$REVISION"
