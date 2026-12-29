@@ -4,7 +4,7 @@
 
 ## Settings
 
-Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. The ones you are likely to need:
+Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example` is the template. The ones you are likely to need:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -19,9 +19,9 @@ Settings live in `.env` next to `compose.yaml`; `.env.example` is the template. 
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
 | `TASKBOARD_HEALTH_SECRET` | empty | secret for `/healthz`, only for external monitoring |
-| `POSTGRES_PASSWORD` | required | password of `taskboard_owner`, the owner of the database schema |
-| `TASKBOARD_APP_PASSWORD` | required | password of `taskboard_app`, the role the board works under. Both go into URLs: use letters and digits (`openssl rand -hex 24`) |
-| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | built from the passwords | the URL of the board's role and of the schema owner; set them only to add connection parameters. The database is always the `postgres` service of this `compose.yaml` |
+| `POSTGRES_PASSWORD` | made at first start | password of `taskboard_owner`, the owner of the database schema ([database passwords](#database-passwords)) |
+| `TASKBOARD_APP_PASSWORD` | made at first start | password of `taskboard_app`, the role the board works under |
+| `DATABASE_URL`, `MIGRATE_DATABASE_URL` | the `postgres` service | the URL of the board's role and of the schema owner; set them only to add connection parameters. The database is always the `postgres` service of this `compose.yaml` |
 | `PG_BACKUP_KEEP` | `14` | how many daily dumps to keep |
 
 Apply changes with `docker compose up -d`.
@@ -38,13 +38,24 @@ the `environment` of the `doska` service.
 | `ATTACH_TOTAL_MB` | `2048` | size limit of all attachments, `0`: no limit |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy (without `HTTPS_ONLY`) |
 
+## Database passwords
+
+Nobody has to set them. On every `up` the one-shot service `secrets` takes each password from `.env`, else keeps the one
+it already has, else makes a random one, and leaves it in a volume: `secret-owner` (the schema owner: `postgres`,
+`pgowner`, `migrate`, `approle`, `pgbackup`) and `secret-app` (`approle` and the board, which never sees the owner's).
+
+- Passwords in `.env` win, so an installation that has them goes on as before. Removing the lines keeps the last values.
+- If the owner's password in use differs from the one the database holds (the volume is lost, `.env` changed), the
+  service `pgowner` sets it in the database and says so in `docker compose logs pgowner`. The data is not touched:
+  `docker compose up -d` is all it takes.
+
 ## Access
 
-- **Browser**: sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; after the first start you may delete that line.
-  Change the password on the page of your account. The first password, and a forgotten one, is set only on the computer
-  where the board runs: `echo 'your password' | docker exec -i doska /doska -set-password owner` (without Docker:
-  `./doska -set-password owner` with the board's `DB_PATH` and `DATABASE_URL`). While the owner has no password, nobody signs
-  in. In `cmd.exe` leave the quotes out: there they become a part of the password.
+- **Browser**: sign in as `owner`. The first password, and a forgotten one, is set only on the computer where the board
+  runs: `echo 'PASSWORD' | docker exec -i doska /doska -set-password owner` (without Docker:
+  `./doska -set-password owner` with the board's `DB_PATH` and `DATABASE_URL`). While the owner has no password, nobody
+  signs in. In `cmd.exe` leave the quotes out: there they become a part of the password. Or put `DOSKA_ADMIN_PASSWORD`
+  into `.env` before the first start. Change the password later on the page of your account.
 - **Agents**: an agent works with a short-lived token it gets for the issuing secret ([agent tokens](#agent-tokens)),
   or with a long-lived personal one from Settings → Users → Agents → Tokens (`docker exec doska /doska -token-for NAME`,
   shown once).
@@ -324,15 +335,16 @@ restored. The copies are on the same disk as the board, so move them elsewhere r
 docker compose cp pgbackup:/backups ./doska-pg-backups
 ```
 
-Keep `.env` with them: it is not in the copies, and without the same `TASKBOARD_SECRET_KEY` the tokens of git servers in a
-restored database cannot be read. On a new computer put `.env` back, prepare the server and bring the copies in, then
-restore as below, the attachment files included:
+If you have a `.env`, keep it with them: it is not in the copies, and without the same `TASKBOARD_SECRET_KEY` the
+tokens of git servers in a restored database cannot be read. Nothing else has to be copied: a new computer makes database
+passwords of its own. There put `.env` back (if any), prepare the server and bring the copies in, then restore as below,
+the attachment files included:
 
 ```bash
 docker compose up -d --wait postgres pgbackup
 # an empty schema brings the role of the board, a dump cannot be loaded without it
 docker compose run --rm --no-deps migrate
-scripts/pg-app-role.sh
+docker compose run --rm --no-deps approle
 docker compose cp ./doska-pg-backups/. pgbackup:/backups/
 ```
 
@@ -459,7 +471,8 @@ migration is undone only by restoring a dump. With the published image the last 
 `docker compose pull && docker compose up -d`. `scripts/deploy.sh` does all of it in one go. To undo an update, restore that dump (see Backups) and start the previous image: an older
 image does not start on a newer schema. After `scripts/deploy.sh` that is
 `docker tag doska:previous doska:local && docker compose up -d`. With the published image set `DOSKA_TAG` to the previous
-version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` and `doska_pgbackups`.
+version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` and `doska_pgbackups`. A version from before
+[database passwords](#database-passwords) were generated also needs the `compose.yaml` of that time.
 
 ### Upgrading to agent tokens
 

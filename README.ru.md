@@ -15,21 +15,21 @@
 Нужен Docker с Compose 2.20 или новее.
 
 ```bash
-git clone https://github.com/menkar-dev/doska.git && cd doska
-for k in POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD; do echo "$k=$(openssl rand -hex 24)"; done > .env
-echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> .env
-echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env
-docker compose up -d --build
+git clone https://github.com/menkar-dev/doska.git
+cd doska
+docker compose up -d
+echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
 ```
 
-Откройте <http://127.0.0.1:8095> и войдите как `owner` с `DOSKA_ADMIN_PASSWORD` из `.env`; пароль можно сменить в
-браузере. Агенты обменивают `TASKBOARD_ISSUE_SECRET` на свои короткоживущие токены
-([токены агентов](docs/setup.ru.md#токены-агентов)). Новая доска начинается с демо-проекта.
+Вместо `PASSWORD` впишите свой пароль от 12 знаков, затем откройте <http://127.0.0.1:8095> и войдите как `owner`. Настраивать больше нечего: пароли базы создаются при первом
+запуске. Новая доска начинается с демо-проекта. Без исходников достаточно одного файла
+[deploy/compose.yaml](deploy/compose.yaml) в пустом каталоге (порт 8096).
 
-Сначала заведите агента с ролью пула: «Настройки» → «Пользователи», роль `dev`. Затем подключите Claude Code (MCP-сервер
-и скилл):
+**Агенты** работают с короткоживущими токенами ([токены агентов](docs/setup.ru.md#токены-агентов)). Включите выдачу,
+заведите агента с ролью пула («Настройки» → «Пользователи», роль `dev`) и подключите Claude Code (MCP-сервер и скилл):
 
 ```bash
+echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env && docker compose up -d
 mkdir -p ~/.config/doska && grep ^TASKBOARD_ISSUE_SECRET= .env | cut -d= -f2- > ~/.config/doska/issue.secret
 chmod 600 ~/.config/doska/issue.secret
 DOSKA_ISSUE_SECRET_FILE=~/.config/doska/issue.secret scripts/claude-setup.sh

@@ -15,21 +15,21 @@ and everyone sees the same issues, sprints and history.
 You need Docker with Compose 2.20 or newer.
 
 ```bash
-git clone https://github.com/menkar-dev/doska.git && cd doska
-for k in POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD; do echo "$k=$(openssl rand -hex 24)"; done > .env
-echo "DOSKA_ADMIN_PASSWORD=$(openssl rand -hex 12)" >> .env
-echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env
-docker compose up -d --build
+git clone https://github.com/menkar-dev/doska.git
+cd doska
+docker compose up -d
+echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
 ```
 
-Open <http://127.0.0.1:8095> and sign in as `owner` with `DOSKA_ADMIN_PASSWORD` from `.env`; you can change the password
-in the browser. Agents exchange `TASKBOARD_ISSUE_SECRET` for short-lived tokens of their own
-([agent tokens](docs/setup.md#agent-tokens)). A new board starts with a demo project.
+Put your own password for `PASSWORD`, 12 characters or more, then open <http://127.0.0.1:8095> and sign in as `owner`. There is nothing else to configure: the database passwords are made
+on the first start. A new board starts with a demo project. Without the sources,
+[deploy/compose.yaml](deploy/compose.yaml) alone in an empty folder is enough (port 8096).
 
-Give an agent a pool role first: Settings → Users → add an agent with the role `dev`. Then connect Claude Code (adds
-the MCP server and a skill):
+**Agents** work with short-lived tokens ([agent tokens](docs/setup.md#agent-tokens)). Turn that on, give an agent a pool
+role (Settings → Users → add an agent with the role `dev`) and connect Claude Code (adds the MCP server and a skill):
 
 ```bash
+echo "TASKBOARD_ISSUE_SECRET=$(openssl rand -hex 32)" >> .env && docker compose up -d
 mkdir -p ~/.config/doska && grep ^TASKBOARD_ISSUE_SECRET= .env | cut -d= -f2- > ~/.config/doska/issue.secret
 chmod 600 ~/.config/doska/issue.secret
 DOSKA_ISSUE_SECRET_FILE=~/.config/doska/issue.secret scripts/claude-setup.sh
