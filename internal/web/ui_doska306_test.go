@@ -187,7 +187,7 @@ func TestBrowserQuickFiltersRussianDOSKA306(t *testing.T) {
 				const with_ = top(); q.style.display = "none"; const without = top(); q.style.display = "";
 				const side = document.documentElement.scrollWidth - document.documentElement.clientWidth;
 				return with_ === without && side <= 0 && spread < 8 ? "ok" :
-					`колонки ${with_}, без ряда ${without}, вбок ${side}, разброс ${spread}, ряд ${Math.round(q.getBoundingClientRect().width)}, инструменты ${Math.round(tools.getBoundingClientRect().width)}`;
+					JSON.stringify({columns: with_, hidden: without, side, spread, row: Math.round(q.getBoundingClientRect().width), tools: Math.round(tools.getBoundingClientRect().width)});
 			})()`)
 			if got != "ok" {
 				t.Errorf("1280x720 ru, %s: %s", x.name, got)
