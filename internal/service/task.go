@@ -16,6 +16,8 @@ type TaskExtras interface {
 
 // Видимость и права записи — через Access; в SQL списка видимость — предикат из принципала.
 type TaskService struct {
+	// the addresses of a pull request, built by the connector of its server
+	pullURL func(server, path string, number int) (string, string)
 	repo   issue.TaskRepo
 	wf     issue.WorkflowReader
 	works  issue.WorklogRepo
@@ -77,6 +79,13 @@ func (s *TaskService) Detail(ctx context.Context, id int64) (*store.TaskDetail, 
 	git, err := issue.LoadTaskGit(ctx, s.git, id, t.Project, s.now())
 	if err != nil {
 		return nil, err
+	}
+	for _, w := range git {
+		for _, p := range w.Pulls {
+			if s.pullURL != nil {
+				p.URL, p.ChecksURL = s.pullURL(p.Server, p.Path, p.Number)
+			}
+		}
 	}
 	return &store.TaskDetail{Git: git, Task: *t, Sprints: issue.SprintPath(past, t), Relations: issue.GroupLinks(links, s.canSee(ctx)), Log: x.Log,
 		Allowed: issue.AllowedFrom(w, t), Worklog: ws, Attachments: x.Attachments, Watchers: x.Watchers}, nil

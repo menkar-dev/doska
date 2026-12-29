@@ -50,11 +50,13 @@ func New(st *store.Store) *Service {
 	reports := NewReportService(st.ReportRepo(), st.Statuses(), tasks, sprints, projects, versions, func() time.Time { return st.Now() })
 	comments := NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl)
 	reports.demo, comments.demo = demos, demos
+	git := NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), st.UserRepo(), acl, func() time.Time { return st.Now() })
+	tasks.pullURL = git.pullURL
 	return &Service{st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
 		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
-		git:           NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), acl, func() time.Time { return st.Now() }),
+		git:           git,
 		quick:         NewQuickService(st.QuickRepo(), st.ProjectRepo(), st.AdminRepo(), acl),
 		labels:        NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
 		projects:      projects,

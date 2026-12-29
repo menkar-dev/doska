@@ -155,7 +155,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		}
 		gitSeed("zqhid", h, "zq", shaB)
 		for _, q := range []string{
-			`INSERT INTO git_remotes(repo_id, github) SELECT id, 'zq-org/zq-repo' FROM git_repos WHERE project = 'zqhid'`,
+			`INSERT INTO git_remotes(repo_id, path) SELECT id, 'zq-org/zq-repo' FROM git_repos WHERE project = 'zqhid'`,
 			`INSERT INTO git_pulls(repo_id, number, title, state, tests, branch, head) SELECT id, 7, 'zq-pull', 'open', 'failed', '', 'zq' FROM git_repos WHERE project = 'zqhid'`,
 			`INSERT INTO git_pull_links(repo_id, number, task_id) SELECT g.id, 7, t.id FROM git_repos g, tasks t WHERE g.project = 'zqhid' AND t.title = 'zq-ghost-title'`,
 		} {
@@ -308,8 +308,6 @@ func zqRequests() []zqReq {
 		c("/api/v1/projects/infra/git/repos"),
 		e("/api/v1/projects/zqhid/git/repos"),
 		e("/api/v1/projects/zqhid/git/script"),
-		c("/api/v1/projects/infra/git/github"),
-		e("/api/v1/projects/zqhid/git/github"),
 		c(q("/api/v1/search", "jql", "pr = open")),
 		b("/api/v1/activity"),
 		e("/api/v1/activity?project=zqhid"),
@@ -454,7 +452,7 @@ var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/agents": true, "/agents/settings": true, "/projects/{key}/members": true,
 	"/admin/legacy-usage": true, "/agent-tokens/self": true, "/users/{id}/tokens": true, "/users/{id}/identities": true,
-	"/roles": true, "/groups": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true, "/projects/{key}/launch": true}
+	"/roles": true, "/groups": true, "/git/servers": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true, "/projects/{key}/launch": true}
 
 func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)

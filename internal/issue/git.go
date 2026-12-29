@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/menkar-dev/doska/internal/gitserver"
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
@@ -52,15 +53,17 @@ type GitCommit struct {
 }
 
 type GitBranchRow struct {
-	RepoName, RepoLast, Branch string
+	Repo   int64
+	Branch string
+	Total  int // as the server counts, 0 when it has not said
 }
 
 type GitCommitRow struct {
-	RepoName string
+	Repo int64
 	GitCommit
 }
 
-// GitWork is what one repository name (all its clones) did on an issue.
+// GitWork is what one repository (the server's and all clones of it) did on an issue.
 type GitWork struct {
 	Repo     string
 	LastAt   string
@@ -73,6 +76,7 @@ type GitWork struct {
 
 type GitBranch struct {
 	Name    string
+	Total   int
 	Commits []GitCommit // newest first, without repeats between clones
 }
 
@@ -133,7 +137,7 @@ func ConnectGitRepo(ctx context.Context, units AdminRepo, project, author string
 			return err
 		}
 		tx := atx.GitTx()
-		all, err := tx.GitRepos(ctx, project)
+		all, err := tx.GitRemotes(ctx, project)
 		if err != nil {
 			return err
 		}
@@ -149,19 +153,33 @@ func ConnectGitRepo(ctx context.Context, units AdminRepo, project, author string
 	return repo, token, err
 }
 
+// RemoveGitRepo removes a repository with every connection that stands for it.
 func RemoveGitRepo(ctx context.Context, units AdminRepo, project string, id int64, author string) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		if err := CheckProjectWritable(ctx, atx.ProjectTx(), project); err != nil {
 			return err
 		}
-		name, found, err := atx.GitTx().RemoveGitRepo(ctx, project, id)
+		tx := atx.GitTx()
+		rows, err := tx.GitRemotes(ctx, project)
 		if err != nil {
 			return err
 		}
-		if !found {
-			return i18n.NotFound("err.nf.git_repo", id)
+		for _, u := range FoldGitRemotes(rows) {
+			if !slices.ContainsFunc(u.Rows, func(m GitRemoteRow) bool { return m.RepoID == id }) {
+				continue
+			}
+			for _, m := range u.Rows {
+				if _, _, err := tx.RemoveGitRepo(ctx, project, m.RepoID); err != nil {
+					return err
+				}
+			}
+			name := u.Path
+			if name == "" {
+				name = u.Name()
+			}
+			return atx.Audit(ctx, AuthorOr(author), ProjectSubject(project), Ev("au.git_removed", name))
 		}
-		return atx.Audit(ctx, AuthorOr(author), ProjectSubject(project), Ev("au.git_removed", name))
+		return i18n.NotFound("err.nf.git_repo", id)
 	})
 }
 
@@ -254,35 +272,7 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 		if err := tx.TouchGitRepo(ctx, id, name, gitText(in.Host, gitMaxName), now, len(in.Commits) > 0); err != nil {
 			return err
 		}
-		known := map[string]int64{} // 0: nothing to link to
-		issues := func(keys []string) ([]int64, error) {
-			var out []int64
-			for _, k := range keys {
-				task, ok := known[k]
-				if !ok {
-					var err error
-					if task, err = ResolveRef(ctx, tx, k); errors.Is(err, i18n.ErrNotFound) || errors.Is(err, i18n.ErrInvalid) {
-						task = 0
-					} else if err != nil {
-						return nil, err
-					}
-					if task != 0 {
-						p, found, err := tx.ProjectOf(ctx, task)
-						if err != nil {
-							return nil, err
-						}
-						if !found || p != repo.Project {
-							task = 0
-						}
-					}
-					known[k] = task
-				}
-				if task != 0 && !slices.Contains(out, task) {
-					out = append(out, task)
-				}
-			}
-			return out, nil
-		}
+		issues := gitIssues(ctx, tx, repo.Project)
 		branch := gitBranchName(in.Branch)
 		var gone []string
 		for _, sha := range in.Gone {
@@ -290,8 +280,8 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 				gone = append(gone, sha)
 			}
 		}
-		if GitRemote(in.GitHub) {
-			if err := tx.SuggestGitRemote(ctx, id, in.GitHub); err != nil {
+		if gitHubPath(in.GitHub) {
+			if err := tx.SuggestGitRemote(ctx, id, gitHubServer, in.GitHub); err != nil {
 				return err
 			}
 		}
@@ -312,7 +302,7 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 				return nil
 			}
 			touched[task] = true
-			return tx.AddGitBranch(ctx, id, task, branch, now)
+			return tx.AddGitBranch(ctx, id, task, branch, now, false, 0)
 		}
 		for _, task := range own {
 			if err := link(task); err != nil {
@@ -341,7 +331,7 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 				if err := link(task); err != nil {
 					return err
 				}
-				if err := tx.AddGitCommit(ctx, id, task, commit); err != nil {
+				if err := tx.AddGitCommit(ctx, id, task, commit, false); err != nil {
 					return err
 				}
 			}
@@ -362,7 +352,41 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 	})
 }
 
-// LoadTaskGit groups by repository name and branch: two clones of one repository read as one.
+// gitIssues resolves the keys of a text within one project. A key of any other project is skipped exactly like a key
+// that does not exist.
+func gitIssues(ctx context.Context, tx GitTx, project string) func(keys []string) ([]int64, error) {
+	known := map[string]int64{} // 0: nothing to link to
+	return func(keys []string) ([]int64, error) {
+		var out []int64
+		for _, k := range keys {
+			task, ok := known[k]
+			if !ok {
+				var err error
+				if task, err = ResolveRef(ctx, tx, k); errors.Is(err, i18n.ErrNotFound) || errors.Is(err, i18n.ErrInvalid) {
+					task = 0
+				} else if err != nil {
+					return nil, err
+				}
+				if task != 0 {
+					p, found, err := tx.ProjectOf(ctx, task)
+					if err != nil {
+						return nil, err
+					}
+					if !found || p != project {
+						task = 0
+					}
+				}
+				known[k] = task
+			}
+			if task != 0 && !slices.Contains(out, task) {
+				out = append(out, task)
+			}
+		}
+		return out, nil
+	}
+}
+
+// LoadTaskGit groups by repository and branch: what the server and the hooks tell of one branch reads as one.
 func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, now time.Time) ([]*GitWork, error) {
 	if project == "" {
 		return nil, nil
@@ -371,58 +395,109 @@ func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, no
 	if err != nil {
 		return nil, err
 	}
+	pulls, err := r.TaskPulls(ctx, task, project)
+	if err != nil || len(branches)+len(commits)+len(pulls) == 0 {
+		return nil, err
+	}
+	remotes, err := r.GitRemotes(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	units := map[int64]*GitUnit{}
+	// two folders without a server repository that carry one name are clones of one
+	names := map[string]int{}
+	folded := FoldGitRemotes(remotes)
+	read := map[string][]*GitUnit{} // by the name their hooks gave
+	for _, u := range folded {
+		if u.Path != "" && u.Name() != "" {
+			read[u.Name()] = append(read[u.Name()], u)
+		}
+	}
+	for _, u := range folded {
+		if same := read[u.Name()]; u.Path == "" && len(same) == 1 {
+			for _, m := range u.Rows {
+				units[m.RepoID] = same[0]
+			}
+			continue
+		}
+		for _, m := range u.Rows {
+			units[m.RepoID] = u
+		}
+		names[u.Name()]++
+	}
 	var out []*GitWork
 	repos, byBranch, seen := map[string]*GitWork{}, map[[2]string]*GitBranch{}, map[[2]string]bool{}
-	add := func(repo, branch string) *GitBranch {
-		w := repos[repo]
+	work := func(id int64) (string, *GitWork) {
+		u := units[id]
+		if u == nil {
+			return "", nil
+		}
+		key, name := u.Key, u.Name()
+		if u.Path == "" {
+			key = "name:" + name
+		} else if names[name] > 1 {
+			name = u.Path
+		}
+		w := repos[key]
 		if w == nil {
-			w = &GitWork{Repo: repo}
-			repos[repo] = w
+			w = &GitWork{Repo: name}
+			repos[key] = w
 			out = append(out, w)
 		}
-		b := byBranch[[2]string{repo, branch}]
+		for _, m := range u.Rows {
+			w.LastAt = max(w.LastAt, m.LastAt, m.CheckedAt)
+		}
+		return key, w
+	}
+	add := func(id int64, branch string) (string, *GitBranch) {
+		key, w := work(id)
+		if w == nil {
+			return "", nil
+		}
+		b := byBranch[[2]string{key, branch}]
 		if b == nil {
 			b = &GitBranch{Name: branch}
-			byBranch[[2]string{repo, branch}] = b
+			byBranch[[2]string{key, branch}] = b
 			w.Branches = append(w.Branches, b)
 		}
-		return b
+		return key, b
 	}
 	for _, x := range branches {
-		add(x.RepoName, x.Branch)
-		if w := repos[x.RepoName]; x.RepoLast > w.LastAt {
-			w.LastAt = x.RepoLast
+		if _, b := add(x.Repo, x.Branch); b != nil {
+			b.Total = max(b.Total, x.Total)
 		}
 	}
 	for _, c := range commits {
-		key := [2]string{c.RepoName, c.SHA}
-		if seen[key] {
+		u := units[c.Repo]
+		if u == nil {
 			continue
 		}
-		seen[key] = true
-		b := add(c.RepoName, c.Branch)
+		key := u.Key
+		if u.Path == "" {
+			key = "name:" + u.Name()
+		}
+		if seen[[2]string{key, c.SHA}] {
+			continue
+		}
+		seen[[2]string{key, c.SHA}] = true
+		_, b := add(c.Repo, c.Branch)
 		b.Commits = append(b.Commits, c.GitCommit)
 	}
-	pulls, err := r.TaskPulls(ctx, task, project)
-	if err != nil || len(pulls) == 0 {
-		return out, err
+	for _, w := range out {
+		for _, b := range w.Branches {
+			b.Total = max(b.Total, len(b.Commits))
+		}
 	}
 	dup := map[[2]string]bool{}
 	for _, p := range pulls {
-		key := [2]string{p.GitHub, strconv.Itoa(p.Number)}
-		if dup[key] {
+		key, w := work(p.Repo)
+		if w == nil || dup[[2]string{key, strconv.Itoa(p.Number)}] {
 			continue
 		}
-		dup[key] = true
-		w := repos[p.RepoName]
-		if w == nil {
-			w = &GitWork{Repo: p.RepoName}
-			repos[p.RepoName] = w
-			out = append(out, w)
-		}
+		dup[[2]string{key, strconv.Itoa(p.Number)}] = true
 		w.Pulls = append(w.Pulls, p)
 		at, err := time.Parse(TimeLayout, p.CheckedAt)
-		if err != nil || p.Error != "" || now.Sub(at) > GitHubStale {
+		if err != nil || p.Error != "" || slices.Contains(p.Missing, gitserver.PermPulls) || now.Sub(at) > GitStale {
 			if !w.Stale || p.CheckedAt < w.StaleAt {
 				w.StaleAt = p.CheckedAt
 			}

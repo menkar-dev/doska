@@ -82,7 +82,7 @@ func TestBrowserGitDOSKA280(t *testing.T) {
 		shot("board", 1440)
 
 		u.open("/settings/projects/garden")
-		u.wait("two repositories", `document.querySelectorAll("#git [data-git-repo]").length === 2 && document.querySelector("#git").textContent.includes("waiting for the first commit")`)
+		u.wait("two repositories", `document.querySelectorAll("#git [data-git-repo]").length === 2 && !!document.querySelector("#git [data-git-repo] .st-old")`)
 		if shots != "" {
 			// the new section alone, as in the mock-up
 			for _, lang := range []string{"ru", "en"} {

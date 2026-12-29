@@ -14,11 +14,12 @@ type GitService struct {
 	units issue.AdminRepo
 	acl   Access
 	now   func() time.Time
-	hub   *gitPoller
+	users issue.UserRepo
+	hub   *gitHub
 }
 
-func NewGitService(repo issue.GitReads, proj issue.ProjectReader, units issue.AdminRepo, acl Access, now func() time.Time) *GitService {
-	return &GitService{repo: repo, proj: proj, units: units, acl: acl, now: now}
+func NewGitService(repo issue.GitReads, proj issue.ProjectReader, units issue.AdminRepo, users issue.UserRepo, acl Access, now func() time.Time) *GitService {
+	return &GitService{repo: repo, proj: proj, units: units, users: users, acl: acl, now: now, hub: newGitHub("")}
 }
 
 func (s *Service) Git() *GitService { return s.git }
@@ -33,22 +34,6 @@ func (s *GitService) Require(ctx context.Context, project string) error {
 		return i18n.NotFound("err.nf.project", project)
 	}
 	return s.acl.Writer(ctx).Require(issue.PermAdminister, project)
-}
-
-func (s *GitService) List(ctx context.Context, project string) ([]GitRepoDTO, error) {
-	if err := s.Require(ctx, project); err != nil {
-		return nil, err
-	}
-	repos, err := s.repo.GitRepos(ctx, project)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]GitRepoDTO, len(repos))
-	for i, r := range repos {
-		out[i] = GitRepoDTO{ID: r.ID, Name: r.Name, Host: r.Host, CreatedAt: r.CreatedAt, LastAt: r.LastAt,
-			Committed: r.CommittedAt != "", QuietDays: issue.GitQuietDays(r.LastAt, s.now())}
-	}
-	return out, nil
 }
 
 // Connect: the answer is the only place the token is ever seen.

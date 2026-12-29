@@ -14,7 +14,7 @@ Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example
 | `DOSKA_ADMIN_PASSWORD` | empty | first password of the `owner` account, at least 12 characters; ignored once a password is set. A shorter one stops the start: the reason is in `docker compose logs` |
 | `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one and for any board with `HTTPS_ONLY` or an outside name in `ALLOWED_HOSTS` |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
-| `TASKBOARD_SECRET_KEY` | empty | key the GitHub tokens are encrypted with, at least 32 characters; empty: GitHub cannot be turned on |
+| `TASKBOARD_SECRET_KEY` | empty | key the tokens of git servers are encrypted with, at least 32 characters; empty: no token can be saved |
 | `PUBLIC_URL` | empty | the board's address written into the git hook script; empty: the address the script was downloaded from |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
@@ -235,37 +235,78 @@ server {
 Caddy needs the same rule: `respond /api/v1/agent-tokens 404` before `reverse_proxy`. Publish only the proxy and keep
 the board's port on `127.0.0.1`.
 
-## Branches and commits in issues
+## Git: branches, commits, pull requests and tests in issues
 
-Settings → Project → Git (project administrators): download `doska-git.sh`, get a repository token and run the script
-inside the repository (Git Bash on Windows). It adds local hooks (post-commit, post-checkout, post-merge, post-rewrite,
-pre-push); hooks that were there stay. A branch or commit that names an issue key (`ABC-12`, former keys too) shows up in
-that issue of the same project, under "Code", and the board card gets a branch mark. Git never changes an issue's status.
+Settings → Project → Git (project administrators): **Add a repository** and type `owner/name` or paste its link. The
+board reads it from GitHub every 5 minutes, so it needs no address reachable from outside. A branch or commit that names
+an issue key of the project (`ABC-12`, former keys too) shows up in that issue under "Code", and the board card gets a
+mark. Git never changes an issue's status.
 
-- Reports are queued in `.git/doska` and sent in the background: a commit or a push does not wait for the board, and
-  what was not delivered goes with a later one.
-- The token can only report for its repository; the board keeps its hash. "Remove" revokes it and takes its branches and
-  commits off the issues.
-- `sh doska-git.sh --remove` takes the hooks out.
-- Search: `branch is not empty`, `branch is empty`, `branch ~ fix`.
-
-## Pull requests and tests from GitHub
-
-Off until a project administrator turns it on: Settings → Project → Git. The board asks GitHub every 5 minutes, so it
-needs no address reachable from outside.
+First time:
 
 1. Set `TASKBOARD_SECRET_KEY` and restart. It must be random (`openssl rand -hex 32`), not a phrase. Changing it means
    entering the tokens again.
-2. Make a fine-grained personal access token for the needed repositories only, with read access to Pull requests,
-   Actions and Commit statuses, and save it in the settings. The board only reads, but cannot check what else a token
-   may do; it never shows the token again.
-3. Confirm the GitHub repository (`owner/name`) of each connected repository. The hook only suggests the name; the board
-   reads nothing until an administrator confirms it. Another name removes the pull requests of the former one.
+2. A global administrator, signed in with a personal account (not with `TASKBOARD_TOKEN`, in open mode or as an agent),
+   sets one token for the whole board: on the first visit of the Git settings, or under Settings →
+   Workspace → **Git servers**. Make a [fine-grained personal access token](https://github.com/settings/personal-access-tokens)
+   for the needed repositories only, with read access to **Contents**, **Pull requests**, **Actions** and **Commit
+   statuses** (the "Create on GitHub" link fills them in). *Contents* is what branches and commits need. The board only
+   reads and never asks for the code; it cannot check what else a token may do, and never shows it again. A token of
+   GitHub belongs to one owner (a user or an organization), so private repositories of two owners are not readable with
+   one token yet.
+3. The project administrators add the repositories of their projects.
 
-A pull request shows in the issues its branch or title names; one from a fork only if its author is the owner, a member
-or a collaborator of the repository. An issue keeps the 20 newest. Test results are those of GitHub Actions and commit
-statuses. Without a connection the last data stays, with its time. Turning it off forgets the token and removes the pull
-requests. Search: `pr = open`, `pr = merged`, `pr is empty`.
+What is read:
+
+- Branches other than the main one whose name or commits carry issue keys. The number of commits is the number the
+  branch has and the main one has not; an issue shows the newest 20. On the first reading of a branch with more than 100
+  own commits, keys named only in older ones are not seen.
+- The first 300 branches of a repository. A renamed repository reads as "No access": remove it and add it again.
+- Pull requests whose branch or title names an issue; one from a fork only if its author is the owner, a member or a
+  collaborator. An issue keeps the 20 newest. Test results are those of GitHub Actions and commit statuses.
+- Search: `branch is not empty`, `branch ~ fix`, `pr = open`, `pr = merged`, `pr is empty`.
+
+If the token lacks a permission, what it may read is still shown and the page names the missing one. Without a
+connection the last data stays, with its time. **Remove** takes a repository's branches, commits and pull requests off
+the issues. Deleting the token stops the reading and leaves what was read.
+
+**Who sees what.** The one token may read repositories a project administrator may not. An administrator of a project
+can add any repository the token reads, and then sees, in the issues of that project, the branch names, commit titles
+and pull requests that name its keys; he also learns whether a repository exists. Give the token only the repositories
+all project administrators may see.
+
+**Requests.** GitHub allows 5000 an hour for a token; unchanged answers are free. With 20 repositories of 10 branches
+and 5 open pull requests each, the first reading takes about 660 requests (about 760 with 100 pull requests in each), a
+round with nothing new about 260, none of which count, and a push to a branch about 3. A round reads at most 10 changed
+branches and 20 test results of a repository; near the limit the board waits for it to reset.
+
+Upgrading: connections, links and the tokens projects had are kept. A project's own token is used until the common one
+reads all repositories of that project without an error, and is deleted then (with an audit record).
+
+### The hook script: repositories elsewhere, and branches not pushed yet
+
+In the Git settings open **Not on GitHub, or a branch not pushed yet**: download `doska-git.sh`, get a repository token
+and run the script inside the repository (Git Bash on Windows). It adds local hooks (post-commit, post-checkout,
+post-merge, post-rewrite, pre-push); hooks that were there stay. A branch known from both the script and GitHub shows
+once.
+
+- Reports are queued in `.git/doska` and sent in the background: a commit or a push does not wait for the board, and
+  what was not delivered goes with a later one.
+- The token can only report for its repository; the board keeps its hash. "Remove" revokes it.
+- When the script sees a GitHub remote, the list offers **Read from GitHub**.
+- `sh doska-git.sh --remove` takes the hooks out.
+
+### Writing a connector
+
+A git server is a Go type with the methods of `GitServer`
+([internal/service/git_server.go](../internal/service/git_server.go)): what it is, which repository a typed path or link
+means, what a token may read, the branches with their commits, pull requests and test results. It takes and returns the
+plain values of [internal/gitserver](../internal/gitserver/gitserver.go) and its few errors (token refused, permission
+missing, not found, limit with the time to wait, network). It knows no projects or issues and stores nothing; the board
+matches issue keys and writes. It must pass the contract tests
+([internal/gitserver/gitservertest](../internal/gitserver/gitservertest/contract.go)) against a stub of its server, as
+[the GitHub connector](../internal/github/github_test.go) does, talk only to its server's fixed host over https, follow
+no redirect elsewhere, limit sizes and times, and never ask for code.
 
 ## Launching agents from issues
 
@@ -296,10 +337,10 @@ restored. The copies are on the same disk as the board, so move them elsewhere r
 docker compose cp pgbackup:/backups ./doska-pg-backups
 ```
 
-If you have a `.env`, keep it with them: it is not in the copies, and without the same `TASKBOARD_SECRET_KEY` the GitHub
-tokens in a restored database cannot be read. Nothing else has to be copied: a new computer makes database passwords of
-its own. There put `.env` back (if any), prepare the server and bring the copies in, then restore as below, the
-attachment files included:
+If you have a `.env`, keep it with them: it is not in the copies, and without the same `TASKBOARD_SECRET_KEY` the
+tokens of git servers in a restored database cannot be read. Nothing else has to be copied: a new computer makes database
+passwords of its own. There put `.env` back (if any), prepare the server and bring the copies in, then restore as below,
+the attachment files included:
 
 ```bash
 docker compose up -d --wait postgres pgbackup
@@ -434,6 +475,11 @@ image does not start on a newer schema. After `scripts/deploy.sh` that is
 `docker tag doska:previous doska:local && docker compose up -d`. With the published image set `DOSKA_TAG` to the previous
 version; the volumes of `deploy/compose.yaml` are `doska-data`, `doska_pgdata` and `doska_pgbackups`. A version from before
 [database passwords](#database-passwords) were generated also needs the `compose.yaml` of that time.
+
+### Upgrading to the Git settings without scripts
+
+The REST routes `GET/PUT/DELETE /api/v1/projects/{key}/git/github` and `PUT .../git/github/repos/{id}` are gone:
+repositories are under `.../git/repos`, the token under `/api/v1/git/servers/{server}/token`.
 
 ### Upgrading to agent tokens
 

@@ -7,376 +7,605 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
+	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/github"
+	"github.com/menkar-dev/doska/internal/github/githubtest"
+	"github.com/menkar-dev/doska/internal/gitserver"
+	"github.com/menkar-dev/doska/internal/gitserver/gitservertest"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
 const (
-	hubToken = "github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz0123456789"
+	hubToken = githubtest.Token
 	hubKey   = "test-key-test-key-test-key-test-key"
+	hubRepo  = "lydia/greenhouse-api"
 )
 
-// hubStub stands for api.github.com: it answers GET only, to one token.
-type hubStub struct {
-	calls, unchanged atomic.Int32
-	mode             atomic.Value // "", "token", "limit"
-	pulls            atomic.Value // json
-	single           sync.Map     // path of one pull request -> json
+// gitHubBoard is a board with a stub GitHub: the project infra with one issue, a global administrator signed in.
+type gitHubBoard struct {
+	*oneProject
+	world *gitservertest.World
+	stub  *githubtest.Stub
+	svc   *service.Service
+	srv   *httptest.Server
+	admin *sess
+	key   string // the handle of the issue
 }
 
-func (h *hubStub) start(t *testing.T) string {
-	h.mode.Store("")
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h.calls.Add(1)
-		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer "+hubToken {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		switch h.mode.Load() {
-		case "token":
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		case "limit":
-			w.Header().Set("X-RateLimit-Remaining", "0")
-			w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10))
-			w.WriteHeader(http.StatusForbidden)
-			return
-		}
-		body := ""
-		switch {
-		case r.URL.Path == "/repos/lydia/greenhouse-api/pulls":
-			body = h.pulls.Load().(string)
-		case r.URL.Path == "/repos/lydia/greenhouse-api/actions/runs" && strings.HasPrefix(r.URL.Query().Get("head_sha"), "b"):
-			body = `{"workflow_runs":[{"workflow_id":1,"status":"completed","conclusion":"failure"}]}`
-		case r.URL.Path == "/repos/lydia/greenhouse-api/actions/runs" && strings.HasPrefix(r.URL.Query().Get("head_sha"), "c"):
-			body = `{"workflow_runs":[{"workflow_id":1,"status":"in_progress"}]}`
-		case r.URL.Path == "/repos/lydia/greenhouse-api/actions/runs":
-			// the older run of the workflow failed: it no longer counts
-			body = `{"workflow_runs":[{"workflow_id":1,"status":"completed","conclusion":"success"},{"workflow_id":1,"status":"completed","conclusion":"failure"}]}`
-		case strings.HasPrefix(r.URL.Path, "/repos/lydia/greenhouse-api/pulls/"):
-			v, ok := h.single.Load(r.URL.Path)
-			if !ok {
-				w.WriteHeader(http.StatusNotFound)
-				return
-			}
-			body = v.(string)
-		case strings.HasSuffix(r.URL.Path, "/status"):
-			// a token without the permission
-			w.WriteHeader(http.StatusForbidden)
-			return
-		default:
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		etag := fmt.Sprintf(`"%d"`, len(body))
-		if r.Header.Get("If-None-Match") == etag {
-			h.unchanged.Add(1)
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
-		w.Header().Set("ETag", etag)
-		fmt.Fprint(w, body)
-	}))
-	t.Cleanup(s.Close)
-	return s.URL
-}
-
-func hubPull(n int, state, merged, title, branch, repo, sha string) string {
-	at := "null"
-	if merged != "" {
-		at = `"` + merged + `"`
-	}
-	return fmt.Sprintf(`{"number":%d,"state":%q,"merged_at":%s,"title":%q,"head":{"ref":%q,"sha":%q,"repo":{"full_name":%q}}}`,
-		n, state, at, title, branch, sha, repo)
-}
-
-func TestGitHubPulls(t *testing.T) {
+func newGitHubBoard(t *testing.T) *gitHubBoard {
+	t.Helper()
 	e := newOneProject(t)
-	one, alien := e.card(t, "infra", "one"), e.card(t, "zebra", "walrus one")
-	handle := func(id int64) string {
-		var key string
-		store.Must(t, e.st.DB.QueryRow(fmt.Sprintf(`SELECT p.prefix || '-' || t.seq FROM tasks t JOIN projects p ON p.key = t.project WHERE t.id = %d`, id)).Scan(&key))
-		return key
-	}
-	k, kz := handle(one), handle(alien)
-	stub, ctx := &hubStub{}, context.Background()
-	svc := service.New(e.st)
-	svc.Git().UseGitHub(github.New(stub.start(t)), hubKey)
+	b := &gitHubBoard{oneProject: e, world: gitservertest.New(githubtest.Token)}
+	b.key = b.handle(t, e.card(t, "infra", "one"))
+	b.stub = githubtest.Start(t, b.world)
+	b.svc = service.New(e.st)
+	b.svc.Git().UseServers(hubKey, github.New(b.stub.URL))
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	store.Must(t, err)
-	h, err := NewHandler(e.st, svc, Config{AllowedHosts: []string{ln.Addr().String()}})
+	h, err := NewHandler(e.st, b.svc, Config{AllowedHosts: []string{ln.Addr().String()}})
 	store.Must(t, err)
-	srv := httptest.NewUnstartedServer(h)
-	srv.Listener.Close()
-	srv.Listener = ln
-	srv.Start()
-	t.Cleanup(srv.Close)
-	admin := mustLogin(t, srv, "owner", "owner-password-1")
-	const at = "/api/v1/projects/infra/git/github"
+	b.srv = httptest.NewUnstartedServer(h)
+	b.srv.Listener.Close()
+	b.srv.Listener = ln
+	b.srv.Start()
+	t.Cleanup(b.srv.Close)
+	b.admin = mustLogin(t, b.srv, "owner", "owner-password-1")
+	return b
+}
+
+func (b *gitHubBoard) handle(t *testing.T, id int64) string {
+	t.Helper()
+	var key string
+	store.Must(t, b.st.DB.QueryRow(fmt.Sprintf(`SELECT p.prefix || '-' || t.seq FROM tasks t JOIN projects p ON p.key = t.project WHERE t.id = %d`, id)).Scan(&key))
+	return key
+}
+
+const gitRepos = "/api/v1/projects/infra/git/repos"
+
+func (b *gitHubBoard) add(t *testing.T, repo, token string, code int) []byte {
+	t.Helper()
+	return b.admin.want(t, "POST", gitRepos, map[string]any{"repo": repo, "token": token}, code)
+}
+
+func (b *gitHubBoard) poll() { b.svc.Git().Poll(context.Background()) }
+
+func (b *gitHubBoard) list(t *testing.T) *service.GitSettingsDTO {
+	t.Helper()
+	var v service.GitSettingsDTO
+	store.Must(t, json.Unmarshal(b.admin.want(t, "GET", gitRepos, nil, 200), &v))
+	return &v
+}
+
+type gitCard struct {
+	PullState string               `json:"pull_state"`
+	Git       []service.TaskGitDTO `json:"git"`
+}
+
+func (b *gitHubBoard) card(t *testing.T) gitCard {
+	t.Helper()
+	var c gitCard
+	store.Must(t, json.Unmarshal(b.admin.want(t, "GET", "/api/v1/issues/"+b.key, nil, 200), &c))
+	return c
+}
+
+func (b *gitHubBoard) set(fn func()) {
+	b.world.Lock()
+	defer b.world.Unlock()
+	fn()
+}
+
+func branchOf(c gitCard, name string) *service.GitBranchDTO {
+	for _, g := range c.Git {
+		for i, br := range g.Branches {
+			if br.Name == name {
+				return &g.Branches[i]
+			}
+		}
+	}
+	return nil
+}
+
+func TestGitServerRepository(t *testing.T) {
+	b := newGitHubBoard(t)
+	alien := b.handle(t, b.oneProject.card(t, "zebra", "walrus one"))
+	r := b.world.Repo(hubRepo, 150)
+	named := b.key + "-soil"
+	r.Branch(named, 1000, "second", "first")
+	r.Branch("work", 2000, "tidy up", "for "+b.key, "about "+alien)
+	r.Branch("other", 3000, "for "+alien)
+	head := gitservertest.SHA(1001)
+	r.Pulls = []gitservertest.Pull{
+		{Number: 58, Title: "Watering <script>x</script>", State: gitserver.Open, Branch: named, Head: head},
+		{Number: 59, Title: "from a fork " + b.key, State: gitserver.Open, Branch: "main", Head: head, Fork: true},
+		{Number: 60, Title: b.key + " first try", State: gitserver.Merged, Branch: "old", Head: head},
+		{Number: 61, Title: "for " + alien, State: gitserver.Open, Branch: "x", Head: head},
+	}
+	r.Tests[head] = gitserver.Passed
 
 	// a classic token may write to repositories
-	admin.want(t, "PUT", at, map[string]any{"token": "ghp_abcdefghijklmnopqrstuvwxyz0123456789"}, 400)
-	// the board without a key keeps nothing
-	if code, _ := e.admin.do(t, "PUT", "/api/v1/projects/infra/git/github", map[string]any{"token": hubToken}); code != 400 {
-		t.Fatalf("saved without a key: %d", code)
+	b.add(t, hubRepo, "ghp_abcdefghijklmnopqrstuvwxyz0123456789", 400)
+	if code, _ := b.oneProject.admin.do(t, "POST", gitRepos, map[string]any{"repo": hubRepo, "token": hubToken}); code != 400 {
+		t.Fatalf("added on a board without a key: %d", code)
 	}
-	admin.want(t, "PUT", at, map[string]any{"token": hubToken}, 200)
-	var sealed string
-	store.Must(t, e.st.DB.QueryRow(`SELECT token FROM git_github WHERE project = 'infra'`).Scan(&sealed))
-	if strings.Contains(sealed, hubToken[11:]) || e.count(t, `SELECT COUNT(*) FROM audit WHERE text LIKE '%github_pat%'`) != 0 {
-		t.Fatal("the token is stored as is")
+	for _, bad := range []string{"lydia/..", "https://gitlab.com/a/b", "a b/c"} {
+		b.add(t, bad, hubToken, 400)
 	}
-	if _, err := issue.OpenGitHubToken(hubKey, "zebra", sealed); err == nil {
-		t.Fatal("the token opens for another project")
+	b.add(t, "lydia/grenhouse-web", hubToken, 400)
+	b.add(t, "https://github.com/"+hubRepo+".git", "", 201)
+	b.add(t, "Lydia/Greenhouse-API", "", 400)
+	b.poll()
+
+	c := b.card(t)
+	if len(c.Git) != 1 || c.Git[0].Repo != "greenhouse-api" || len(c.Git[0].Branches) != 2 || c.PullState != "passed" {
+		t.Fatalf("card: %+v", c)
 	}
-	if got, err := issue.OpenGitHubToken(hubKey, "infra", sealed); err != nil || got != hubToken {
-		t.Fatalf("open: %v", err)
+	if br := branchOf(c, named); br == nil || br.Total != 2 || len(br.Commits) != 2 || br.Commits[0].Title != "second" {
+		t.Fatalf("the branch named after the issue: %+v", br)
+	}
+	if br := branchOf(c, "work"); br == nil || br.Total != 1 || br.Commits[0].Title != "for "+b.key {
+		t.Fatalf("a branch named by a commit only: %+v", br)
+	}
+	if p := c.Git[0].Pulls; len(p) != 2 || p[0].Number != 60 || p[1].Number != 58 || p[1].Tests != "passed" ||
+		p[1].ChecksURL != "https://github.com/"+hubRepo+"/pull/58/checks" {
+		t.Fatalf("pulls: %+v", p)
+	}
+	if ok, text := mcpTool(t, b.srv, b.oneProject.actors[0].token, "get_task", map[string]any{"id": b.key}); !ok || !strings.Contains(text, named) {
+		t.Fatalf("get_task: %s", text)
+	}
+	page := string(b.admin.want(t, "GET", "/browse/"+b.key, nil, 200))
+	if strings.Contains(page, "<script>x") || !strings.Contains(page, "Tests passed") || !strings.Contains(page, "#58") || !strings.Contains(page, "2 commits") {
+		t.Fatal("the page does not show the branch and the pull request as it should")
 	}
 
+	v := b.list(t)
+	if len(v.Repos) != 1 || v.Repos[0].State != "ok" || v.Repos[0].Path != hubRepo || v.Repos[0].ReadAt == "" || v.Servers[0].Token != "common" {
+		t.Fatalf("list: %+v", v)
+	}
+	// the token is stored sealed and never given back
+	var sealed string
+	store.Must(t, b.st.DB.QueryRow(`SELECT token FROM git_server_tokens`).Scan(&sealed))
+	if strings.Contains(sealed, hubToken[11:]) || b.count(t, `SELECT COUNT(*) FROM audit WHERE text LIKE '%github_pat%'`) != 0 {
+		t.Fatal("the token is stored as is")
+	}
+	if _, err := issue.OpenGitToken(hubKey, "infra", sealed); err == nil {
+		t.Fatal("the token opens as a project's")
+	}
+	for _, at := range []string{gitRepos, "/settings/projects/infra", "/settings/workspace", "/api/v1/git/servers", "/api/v1/audit"} {
+		code, out := b.admin.do(t, "GET", at, nil)
+		if code == 200 && strings.Contains(string(out), hubToken) {
+			t.Errorf("the token is shown by %s", at)
+		}
+	}
+
+	// an unchanged repository costs nothing against the limit
+	b.stub.Take()
+	b.poll()
+	if calls, unchanged, asked := b.stub.Take(); calls == 0 || calls != unchanged {
+		t.Errorf("%d requests, %d unchanged: %v", calls, unchanged, asked)
+	}
+
+	// rewritten history: the commits follow the server
+	b.set(func() { r.Branch(named, 1100, "rewritten") })
+	b.poll()
+	if br := branchOf(b.card(t), named); br == nil || br.Total != 1 || br.Commits[0].Title != "rewritten" {
+		t.Fatalf("after a force push: %+v", br)
+	}
+	// merged and deleted: the history stays on the issue
+	b.set(func() { r.Branches = r.Branches[:0] })
+	b.poll()
+	if br := branchOf(b.card(t), named); br == nil || br.Total != 1 {
+		t.Fatalf("after the branch is deleted: %+v", br)
+	}
+
+	b.admin.want(t, "DELETE", fmt.Sprintf("%s/%d", gitRepos, v.Repos[0].ID), nil, 200)
+	if c := b.card(t); len(c.Git) != 0 || b.count(t, `SELECT COUNT(*) FROM git_pulls`)+b.count(t, `SELECT COUNT(*) FROM git_heads`) != 0 {
+		t.Fatalf("after removing: %+v", c)
+	}
+}
+
+// A branch told by the hook and by the server is one, and the counts are the server's for a long one.
+func TestGitHookAndServer(t *testing.T) {
+	b := newGitHubBoard(t)
+	r := b.world.Repo(hubRepo, 150)
+	named := b.key + "-long"
+	long := make([]string, 260)
+	for i := range long {
+		long[i] = fmt.Sprintf("step %d", 260-i)
+	}
+	r.Branch(named, 1000, long...)
+
 	var v struct{ Token string }
-	store.Must(t, json.Unmarshal(admin.want(t, "POST", "/api/v1/projects/infra/git/repos", map[string]any{}, 201), &v))
-	report := func(remote string) {
-		if code, out := gitPost(t, srv.URL, v.Token, gitMsg("greenhouse-api", "", false, []string{"github " + remote})); code != 204 {
+	store.Must(t, json.Unmarshal(b.admin.want(t, "POST", gitRepos, map[string]any{}, 201), &v))
+	pushed, local := gitservertest.SHA(1259), strings.Repeat("e", 40)
+	report := func() {
+		if code, out := gitPost(t, b.srv.URL, v.Token, gitMsg("gh-clone", named, true, []string{"github " + hubRepo},
+			[2]string{pushed, "step 260"}, [2]string{local, "not pushed yet"})); code != 204 {
 			t.Fatalf("report: %d %s", code, out)
 		}
 	}
-	// the hook only suggests: nothing is asked until an administrator confirms
-	report("lydia/..")
-	report("lydia/greenhouse-api")
-	svc.Git().Poll(ctx)
-	if n := stub.calls.Load(); n != 0 {
-		t.Fatalf("%d requests for a suggestion", n)
+	report()
+	// the hook only names the repository: nothing is asked until an administrator says so
+	b.admin.want(t, "PUT", "/api/v1/git/servers/github/token", map[string]any{"token": hubToken}, 200)
+	b.stub.Take()
+	b.poll()
+	if _, _, asked := b.stub.Take(); len(asked) != 0 {
+		t.Fatalf("asked for a suggestion: %v", asked)
 	}
-	repo := int64(e.count(t, `SELECT id FROM git_repos WHERE project = 'infra'`))
-	confirm := fmt.Sprintf("%s/repos/%d", at, repo)
-	if s := string(admin.want(t, "GET", at, nil, 200)); !strings.Contains(s, `"github":""`) || !strings.Contains(s, `"suggested":"lydia/greenhouse-api"`) {
-		t.Fatalf("settings: %s", s)
+	list := b.list(t)
+	if len(list.Repos) != 1 || list.Repos[0].Suggested != hubRepo || !slices.Equal(list.Repos[0].From, []string{"hook"}) {
+		t.Fatalf("list: %+v", list.Repos)
 	}
-	for _, bad := range []string{"lydia/..", "https://github.com/lydia/greenhouse-api", "a/b?c"} {
-		admin.want(t, "PUT", confirm, map[string]any{"repo": bad}, 400)
+	b.admin.want(t, "PUT", fmt.Sprintf("/api/v1/projects/zebra/git/repos/%d/remote", list.Repos[0].ID), nil, 404)
+	b.admin.want(t, "PUT", fmt.Sprintf("%s/%d/remote", gitRepos, list.Repos[0].ID), nil, 200)
+	b.poll()
+	report()
+	c := b.card(t)
+	if len(c.Git) != 1 || len(c.Git[0].Branches) != 1 {
+		t.Fatalf("one branch: %+v", c.Git)
 	}
-	admin.want(t, "PUT", fmt.Sprintf("/api/v1/projects/zebra/git/github/repos/%d", repo), map[string]any{"repo": "a/b"}, 404)
-	admin.want(t, "PUT", confirm, map[string]any{"repo": "lydia/greenhouse-api"}, 200)
-	if n := e.count(t, `SELECT COUNT(*) FROM audit WHERE text LIKE '%lydia/greenhouse-api%'`); n != 1 {
+	if br := c.Git[0].Branches[0]; br.Total != 260 || len(br.Commits) != gitShownInTest {
+		t.Fatalf("counts: %d of %d", len(br.Commits), br.Total)
+	}
+	if n := b.count(t, `SELECT COUNT(*) FROM git_commits WHERE sha = '`+local+`'`); n != 1 {
+		t.Fatal("the commit that is not pushed is gone")
+	}
+	list = b.list(t)
+	if len(list.Repos) != 1 || !slices.Equal(list.Repos[0].From, []string{"server", "hook"}) {
+		t.Fatalf("one row: %+v", list.Repos)
+	}
+
+	// added by path first, the hook named it later: still one row and one branch
+	b2 := newGitHubBoard(t)
+	r2 := b2.world.Repo(hubRepo, 3)
+	r2.Branch(b2.key+"-x", 1000, "pushed")
+	b2.add(t, hubRepo, hubToken, 201)
+	b2.poll()
+	store.Must(t, json.Unmarshal(b2.admin.want(t, "POST", gitRepos, map[string]any{}, 201), &v))
+	if code, out := gitPost(t, b2.srv.URL, v.Token, gitMsg("gh-clone", b2.key+"-x", true, []string{"github " + hubRepo},
+		[2]string{gitservertest.SHA(1000), "pushed"})); code != 204 {
+		t.Fatalf("report: %d %s", code, out)
+	}
+	if list := b2.list(t); len(list.Repos) != 1 {
+		t.Fatalf("one row: %+v", list.Repos)
+	}
+	if c := b2.card(t); len(c.Git) != 1 || len(c.Git[0].Branches) != 1 || c.Git[0].Branches[0].Total != 1 {
+		t.Fatalf("one branch: %+v", c.Git)
+	}
+	b2.admin.want(t, "DELETE", fmt.Sprintf("%s/%d", gitRepos, b2.list(t).Repos[0].ID), nil, 200)
+	if n := b2.count(t, `SELECT COUNT(*) FROM git_repos`); n != 0 {
+		t.Fatalf("%d connections left", n)
+	}
+}
+
+const gitShownInTest = 20
+
+// The former token of a project works until the common one reads all its repositories, then goes.
+func TestGitProjectTokenRetires(t *testing.T) {
+	b := newGitHubBoard(t)
+	old := hubToken
+	b.world.Repo(hubRepo, 3).Branch(b.key+"-x", 1000, "one")
+	b.world.Repo("lydia/greenhouse-app", 3)
+	sealed, err := issue.SealGitToken(hubKey, "infra", old)
+	store.Must(t, err)
+	_, err = b.st.DB.Exec(`INSERT INTO git_project_tokens(project, token) VALUES ('infra', '` + sealed + `')`)
+	store.Must(t, err)
+	b.add(t, hubRepo, "", 201)
+	b.add(t, "lydia/greenhouse-app", "", 201)
+	b.poll()
+	if c := b.card(t); len(c.Git) != 1 || b.list(t).Servers[0].Token != "own" {
+		t.Fatalf("read with the project token: %+v", c)
+	}
+
+	// a common token that cannot read all of them: the old one stays and reads
+	const common = "github_pat_common00000000000000000000"
+	b.set(func() { b.world.Tokens[common] = []string{"lydia/greenhouse-app"} })
+	b.admin.want(t, "PUT", "/api/v1/git/servers/github/token", map[string]any{"token": common}, 200)
+	b.poll()
+	if n := b.count(t, `SELECT COUNT(*) FROM git_project_tokens`); n != 1 {
+		t.Fatal("the project token went though the common one is refused for it")
+	}
+	b.set(func() { b.world.Tokens[common] = nil; b.world.Denied[gitserver.PermRuns] = true })
+	b.poll()
+	if n := b.count(t, `SELECT COUNT(*) FROM git_project_tokens`); n != 1 {
+		t.Fatal("the project token went though the common one lacks a permission")
+	}
+	b.set(func() { delete(b.world.Denied, gitserver.PermRuns) })
+	b.poll()
+	if n := b.count(t, `SELECT COUNT(*) FROM git_project_tokens`); n != 0 {
+		t.Fatal("the project token is kept")
+	}
+	if n := b.count(t, `SELECT COUNT(*) FROM audit WHERE subject = 'project:infra' AND key = 'au.git_project_token_removed'`); n != 1 {
 		t.Fatalf("audit: %d", n)
 	}
-	report("someone/else") // a later suggestion leaves the confirmed name
+	if v := b.list(t); v.Servers[0].Token != "common" || v.Repos[0].State != "ok" {
+		t.Fatalf("list: %+v", v)
+	}
+}
 
-	sha := strings.Repeat("a", 40)
-	stub.pulls.Store("[" + strings.Join([]string{
-		hubPull(58, "open", "", "Watering <script>x</script>", k+"-soil", "lydia/greenhouse-api", sha),
-		hubPull(59, "open", "", "from a fork "+kz, "main", "stranger/greenhouse-api", sha),
-		hubPull(60, "closed", "2026-12-28T10:00:00Z", k+" first try", "old", "lydia/greenhouse-api", sha),
-		hubPull(61, "open", "", "nothing named", "main", "lydia/greenhouse-api", sha),
-	}, ",") + "]")
-	svc.Git().Poll(ctx)
-	if n := e.count(t, `SELECT COUNT(*) FROM git_pulls`); n != 2 {
-		t.Fatalf("kept %d pull requests", n)
+func TestGitPermissionsAndFailures(t *testing.T) {
+	b := newGitHubBoard(t)
+	r := b.world.Repo(hubRepo, 3)
+	r.Branch(b.key+"-x", 1000, "one")
+	r.Pulls = []gitservertest.Pull{{Number: 1, Title: b.key, State: gitserver.Open, Branch: b.key + "-x", Head: gitservertest.SHA(1000)}}
+	r.Tests[gitservertest.SHA(1000)] = gitserver.Passed
+	b.world.Denied[gitserver.PermRuns] = true
+	b.add(t, hubRepo, hubToken, 201)
+	b.poll()
+	v := b.list(t)
+	if v.Repos[0].State != "no_tests" || len(v.Servers[0].Missing) != 1 || v.Servers[0].Missing[0].ID != "runs" || v.Servers[0].Missing[0].Name != "Actions" {
+		t.Fatalf("list: %+v", v)
 	}
-
-	var card struct {
-		PullState string `json:"pull_state"`
-		Git       []struct {
-			StaleAt string `json:"pull_requests_as_of"`
-			Pulls   []struct {
-				Number       int
-				State, Tests string
-			} `json:"pull_requests"`
-		}
+	if c := b.card(t); len(c.Git) != 1 || len(c.Git[0].Pulls) != 1 || len(c.Git[0].Branches) != 1 {
+		t.Fatalf("what can be read is shown: %+v", c)
 	}
-	read := func() []byte {
-		raw := admin.want(t, "GET", "/api/v1/issues/"+k, nil, 200)
-		card.Git, card.PullState = nil, ""
-		store.Must(t, json.Unmarshal(raw, &card))
-		return raw
+	if p := string(b.admin.want(t, "GET", "/settings/workspace", nil, 200)); !strings.Contains(p, "Something is missing") {
+		t.Fatal("the workspace page")
 	}
-	raw := read()
-	if card.PullState != "passed" || len(card.Git) != 1 || len(card.Git[0].Pulls) != 2 || card.Git[0].StaleAt != "" {
-		t.Fatalf("card: %s", raw)
-	}
-	if p := card.Git[0].Pulls[1]; p.Number != 58 || p.State != "open" || p.Tests != "passed" {
-		t.Fatalf("pull: %s", raw)
-	}
-	if !strings.Contains(string(raw), "https://github.com/lydia/greenhouse-api/pull/58/checks") {
-		t.Fatalf("link: %s", raw)
-	}
-	if ok, text := mcpTool(t, e.srv, e.actors[0].token, "get_task", map[string]any{"id": k}); !ok || !strings.Contains(text, "pull/58") {
-		t.Fatalf("get_task: %s", text)
-	}
-	page := string(admin.want(t, "GET", "/browse/"+k, nil, 200))
-	if strings.Contains(page, "<script>x") || !strings.Contains(page, "Tests passed") || !strings.Contains(page, "#58") {
-		t.Fatal("the page does not show the pull request as it should")
-	}
-	for jql, want := range map[string]int{"pr = open": 1, "pr = merged": 1, "pr = closed": 0, "pr is not empty": 1, "pr in (closed, merged)": 1} {
-		var found struct{ Items []struct{ ID int64 } }
-		store.Must(t, json.Unmarshal(admin.want(t, "GET", "/api/v1/search?jql="+strings.ReplaceAll(jql, " ", "%20"), nil, 200), &found))
-		if len(found.Items) != want {
-			t.Errorf("%s: %d, want %d", jql, len(found.Items), want)
-		}
-	}
-	admin.want(t, "GET", "/api/v1/search?jql=pr%20%3D%20draft", nil, 400)
-
-	// an unchanged answer is asked for conditionally
-	svc.Git().Poll(ctx)
-	if stub.unchanged.Load() == 0 {
-		t.Fatal("no conditional requests")
-	}
-	settings := string(admin.want(t, "GET", at, nil, 200))
-	if strings.Contains(settings, "github_pat") || !strings.Contains(settings, "lydia/greenhouse-api") || strings.Contains(settings, `"error"`) {
-		t.Fatalf("settings: %s", settings)
-	}
-	if p := string(admin.want(t, "GET", "/settings/projects/infra", nil, 200)); strings.Contains(p, hubToken) || !strings.Contains(p, "stored, read only") {
-		t.Fatal("the settings page")
+	b.set(func() { delete(b.world.Denied, gitserver.PermRuns) })
+	b.admin.want(t, "POST", "/api/v1/git/servers/github/check", nil, 200)
+	b.poll()
+	if v := b.list(t); v.Repos[0].State != "ok" || len(v.Servers[0].Missing) != 0 {
+		t.Fatalf("after the token is repaired: %+v", v)
 	}
 
-	// a refused token: the data stays, with its time
-	stub.mode.Store("token")
-	svc.Git().Poll(ctx)
-	if s := string(admin.want(t, "GET", at, nil, 200)); !strings.Contains(s, `"error":"token"`) {
-		t.Fatalf("settings: %s", s)
+	b.set(func() { b.world.Denied[gitserver.PermBranches] = true; r.Branch(b.key+"-x", 1100, "two") })
+	b.poll()
+	if v := b.list(t); v.Repos[0].State != "no_branches" {
+		t.Fatalf("no contents: %+v", v.Repos[0])
 	}
-	if raw := read(); card.Git[0].StaleAt == "" {
-		t.Fatalf("stale: %s", raw)
-	}
+	b.set(func() { delete(b.world.Denied, gitserver.PermBranches) })
 
-	// a refused token is not offered again at once
-	stub.calls.Store(0)
-	svc.Git().Poll(ctx)
-	if n := stub.calls.Load(); n != 0 {
-		t.Fatalf("%d requests with a refused token", n)
+	// a refused token: the data stays, with its time, and is not offered again at once
+	b.set(func() { b.world.Mode = "token" })
+	b.poll()
+	v = b.list(t)
+	if !v.Servers[0].Refused || v.Servers[0].AsOf == "" || v.Repos[0].State != "waiting" {
+		t.Fatalf("refused: %+v", v)
+	}
+	if c := b.card(t); len(c.Git) != 1 || c.Git[0].StaleAt == "" {
+		t.Fatalf("stale: %+v", c)
+	}
+	b.stub.Take()
+	b.poll()
+	if _, _, asked := b.stub.Take(); len(asked) != 0 {
+		t.Fatalf("asked with a refused token: %v", asked)
 	}
 
 	// a spent limit is waited out
-	admin.want(t, "PUT", at, map[string]any{"token": hubToken}, 200)
-	stub.mode.Store("limit")
-	svc.Git().Poll(ctx)
-	stub.calls.Store(0)
-	svc.Git().Poll(ctx)
-	if n := stub.calls.Load(); n != 0 {
-		t.Fatalf("%d requests during the limit", n)
+	b.set(func() { b.world.Mode = "" })
+	b.admin.want(t, "PUT", "/api/v1/git/servers/github/token", map[string]any{"token": hubToken}, 200)
+	b.set(func() { b.world.Mode = "limit" })
+	b.poll()
+	b.stub.Take()
+	b.poll()
+	if _, _, asked := b.stub.Take(); len(asked) != 0 {
+		t.Fatalf("asked during the limit: %v", asked)
 	}
 
-	// another name: the pull requests of the former one go
-	admin.want(t, "PUT", confirm, map[string]any{"repo": "lydia/elsewhere"}, 200)
-	if raw := read(); card.PullState != "" || e.count(t, `SELECT COUNT(*) FROM git_pulls`) != 0 {
-		t.Fatalf("after another name: %s", raw)
+	// the token deleted: nothing more is read, what was read stays
+	b.set(func() { b.world.Mode = "" })
+	b.admin.want(t, "DELETE", "/api/v1/git/servers/github/token", nil, 200)
+	b.poll()
+	if _, _, asked := b.stub.Take(); len(asked) != 0 {
+		t.Fatalf("asked without a token: %v", asked)
 	}
-
-	// off: the token and the pull requests are gone, nothing is asked
-	admin.want(t, "DELETE", at, nil, 200)
-	stub.mode.Store("")
-	svc.Git().Poll(ctx)
-	if raw := read(); card.PullState != "" || e.count(t, `SELECT COUNT(*) FROM git_github`)+e.count(t, `SELECT COUNT(*) FROM git_pulls`) != 0 || stub.calls.Load() != 0 {
-		t.Fatalf("after off: %s", raw)
-	}
-
-	// an archived project is left alone
-	admin.want(t, "PUT", at, map[string]any{"token": hubToken}, 200)
-	admin.want(t, "POST", "/api/v1/projects/infra/archive", map[string]any{"confirm": true}, 200)
-	svc.Git().Poll(ctx)
-	if n := stub.calls.Load(); n != 0 {
-		t.Fatalf("%d requests for an archived project", n)
-	}
-	if code, out := admin.do(t, "DELETE", at, nil); code < 400 {
-		t.Fatalf("off in an archived project: %d %s", code, out)
+	if c := b.card(t); len(c.Git) != 1 {
+		t.Fatalf("gone: %+v", c)
 	}
 }
 
-// hubBoard is one project with GitHub on and the named repositories confirmed.
-func hubBoard(t *testing.T, repos ...string) (*hubStub, *service.Service, *oneProject, string, []int64) {
-	t.Helper()
-	e := newOneProject(t)
-	one := e.card(t, "infra", "one")
-	var key string
-	store.Must(t, e.st.DB.QueryRow(fmt.Sprintf(`SELECT p.prefix || '-' || t.seq FROM tasks t JOIN projects p ON p.key = t.project WHERE t.id = %d`, one)).Scan(&key))
-	stub := &hubStub{}
-	stub.pulls.Store("[]")
-	svc := service.New(e.st)
-	svc.Git().UseGitHub(github.New(stub.start(t)), hubKey)
-	ctx := context.Background()
-	var ids []int64
-	for _, name := range repos {
-		_, err := svc.Git().Connect(ctx, "infra", "owner")
+// Only a global administrator sets the token; a project administrator adds repositories to his project alone.
+func TestGitServerAccess(t *testing.T) {
+	b := newGitHubBoard(t)
+	b.world.Repo(hubRepo, 3)
+	b.admin.want(t, "PUT", "/api/v1/git/servers/github/token", map[string]any{"token": hubToken}, 200)
+	member := b.oneProject.actors[0].token
+	for _, req := range [][2]string{{"PUT", "/api/v1/git/servers/github/token"}, {"DELETE", "/api/v1/git/servers/github/token"},
+		{"POST", "/api/v1/git/servers/github/check"}, {"GET", "/api/v1/git/servers"}} {
+		if code, out := withToken(t, b.srv, member, req[0], req[1], map[string]any{"token": hubToken}); code != 403 {
+			t.Errorf("%s %s by a project administrator: %d %s", req[0], req[1], code, out)
+		}
+	}
+	if code, out := withToken(t, b.srv, member, "POST", gitRepos, map[string]any{"repo": hubRepo, "token": hubToken}); code != 403 {
+		t.Errorf("a token set with a repository: %d %s", code, out)
+	}
+	if code, out := withToken(t, b.srv, member, "POST", gitRepos, map[string]any{"repo": hubRepo}); code != 201 {
+		t.Errorf("added by the administrator of the project: %d %s", code, out)
+	}
+	if code, _ := withToken(t, b.srv, member, "POST", "/api/v1/projects/zebra/git/repos", map[string]any{"repo": hubRepo}); code != 404 {
+		t.Errorf("added to a hidden project: %d", code)
+	}
+}
+
+// A token of the board is set, deleted and checked by a person only.
+func TestGitTokenNeedsAPerson(t *testing.T) {
+	routes := [][2]string{{"PUT", "/api/v1/git/servers/github/token"}, {"DELETE", "/api/v1/git/servers/github/token"},
+		{"POST", "/api/v1/git/servers/github/check"}}
+	refused := func(t *testing.T, name string, req func(method, path string) (int, []byte)) {
+		t.Helper()
+		for _, r := range routes {
+			if code, out := req(r[0], r[1]); code != 403 {
+				t.Errorf("%s, %s %s: %d %s", name, r[0], r[1], code, out)
+			}
+		}
+	}
+	body := map[string]any{"token": githubtest.Token}
+
+	t.Run("shared token and agents", func(t *testing.T) {
+		srv, st := usersServer(t, "infra")
+		admin := mustLogin(t, srv, "owner", "owner-password-1")
+		if code, out := asAgent(t, srv, "POST", "/api/tasks", map[string]any{"title": "x", "project": "infra", "author": "bot-git"}); code != 201 {
+			t.Fatal(code, string(out))
+		}
+		agent := issueToken(t, admin, userByAuthor(t, admin, "bot-git").ID)
+		for name, token := range map[string]string{"the shared token": usersToken, "an agent token": agent.Token} {
+			refused(t, name, func(method, path string) (int, []byte) { return withToken(t, srv, token, method, path, body) })
+		}
+		ctx := service.WithAgentSession(service.WithPrincipal(service.WithActor(context.Background(),
+			service.Actor{Via: service.ViaREST}), &service.Principal{Admin: true}), 1)
+		if service.CanManageTokens(ctx) {
+			t.Error("an agent session manages tokens")
+		}
+		_ = st
+	})
+
+	t.Run("open mode", func(t *testing.T) {
+		st, err := store.OpenMem(t, time.Hour)
 		store.Must(t, err)
-		id := int64(e.count(t, `SELECT MAX(id) FROM git_repos`))
-		store.Must(t, svc.Git().ConfirmGitHubRepo(ctx, "infra", id, name, "owner"))
-		ids = append(ids, id)
-	}
-	store.Must(t, svc.Git().EnableGitHub(ctx, "infra", hubToken, "owner"))
-	return stub, svc, e, key, ids
+		t.Cleanup(func() { st.Close() })
+		h, err := newEnrollingHandler(st, Config{noAuth: true, AllowedHosts: []string{"*"}})
+		store.Must(t, err)
+		srv := httptest.NewServer(h)
+		t.Cleanup(srv.Close)
+		refused(t, "open mode", func(method, path string) (int, []byte) { return withToken(t, srv, "", method, path, body) })
+	})
 }
 
-func TestGitHubRepoFailsAlone(t *testing.T) {
-	stub, svc, e, key, ids := hubBoard(t, "lydia/gone", "lydia/greenhouse-api")
-	stub.pulls.Store("[" + hubPull(58, "open", "", key, "main", "lydia/greenhouse-api", strings.Repeat("a", 40)) + "]")
-	ctx := context.Background()
-	svc.Git().Poll(ctx)
-	got, err := svc.Git().GitHub(ctx, "infra")
-	store.Must(t, err)
-	if got.Error != "" || len(got.Repos) != 2 || got.Repos[0].ID != ids[0] || got.Repos[0].Error != "missing" || got.Repos[0].CheckedAt != "" ||
-		got.Repos[1].Error != "" || got.Repos[1].CheckedAt == "" {
-		t.Fatalf("settings: %+v", got)
+// A renamed branch is shown under its new name only; one the hook alone reported stays.
+func TestGitRenamedBranch(t *testing.T) {
+	b := newGitHubBoard(t)
+	r := b.world.Repo(hubRepo, 3)
+	r.Branch(b.key+"-old", 1000, "one")
+	r.Branch("other", 2000, "names "+b.key)
+	b.add(t, hubRepo, githubtest.Token, 201)
+	b.poll()
+	var token struct{ Token string }
+	store.Must(t, json.Unmarshal(b.admin.want(t, "POST", gitRepos, map[string]any{}, 201), &token))
+	if code, out := gitPost(t, b.srv.URL, token.Token, gitMsg("greenhouse-api", b.key+"-local", true, []string{"github " + hubRepo},
+		[2]string{gitservertest.SHA(9000), "local"})); code != 204 {
+		t.Fatal(code, string(out))
 	}
-	if n := e.count(t, `SELECT COUNT(*) FROM git_remotes WHERE error = '' AND checked_at IS NOT NULL`); n != 1 {
-		t.Fatalf("%d fresh repositories", n)
+	b.set(func() { r.Branches[0].Name = b.key + "-new" })
+	b.poll()
+	var names []string
+	rows, err := b.st.DB.Query(`SELECT branch FROM git_branches UNION SELECT branch FROM git_commits ORDER BY 1`)
+	store.Must(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var n string
+		store.Must(t, rows.Scan(&n))
+		names = append(names, n)
+	}
+	want := []string{b.key + "-local", b.key + "-new", "other"}
+	if !slices.Equal(names, want) {
+		t.Errorf("branches %v, want %v", names, want)
+	}
+	if n := b.count(t, fmt.Sprintf(`SELECT COUNT(*) FROM git_commits WHERE branch = '%s-new'`, b.key)); n != 1 {
+		t.Errorf("commits of the new name: %d", n)
+	}
+}
+
+// The requests for 20 repositories with 10 branches each: with 5 open pull requests (the card's case) and with 100.
+func TestGitRequestBudget(t *testing.T) {
+	for _, c := range []struct {
+		pulls, first, idle, active int
+	}{{5, 700, 280, 80}, {100, 800, 280, 80}} {
+		t.Run(fmt.Sprintf("%d pull requests", c.pulls), func(t *testing.T) { gitBudget(t, c.pulls, c.first, c.idle, c.active) })
+	}
+}
+
+func gitBudget(t *testing.T, pulls, firstMax, idleMax, activeMax int) {
+	b := newGitHubBoard(t)
+	// an issue keeps 20 pull requests of a repository: enough issues that each pull request is kept
+	keys := []string{b.key}
+	for i := 1; i < 5; i++ {
+		keys = append(keys, b.handle(t, b.oneProject.card(t, "infra", fmt.Sprintf("issue %d", i))))
+	}
+	var repos []*gitservertest.Repo
+	for i := range 20 {
+		r := b.world.Repo(fmt.Sprintf("lydia/repo-%d", i), 150)
+		for n := range 10 {
+			r.Branch(fmt.Sprintf("feature-%d", n), 1000+100*n, "work")
+		}
+		for n := range pulls {
+			r.Pulls = append(r.Pulls, gitservertest.Pull{Number: n + 1, Title: keys[n%len(keys)], State: gitserver.Open, Branch: fmt.Sprintf("feature-%d", n%10),
+				Head: gitservertest.SHA(1000 + 100*(n%10))})
+		}
+		repos = append(repos, r)
+		b.add(t, fmt.Sprintf("lydia/repo-%d", i), githubtest.Token, 201)
+	}
+	round := func(name string) (int, int) {
+		b.stub.Take()
+		b.poll()
+		calls, unchanged, _ := b.stub.Take()
+		t.Logf("%s: %d requests, %d counted against the limit", name, calls, calls-unchanged)
+		return calls, calls - unchanged
+	}
+	b.stub.Take()
+	if _, counted := round("first reading"); counted > firstMax {
+		t.Errorf("first reading: %d", counted)
+	}
+	round("second")
+	round("third")
+	round("fourth")
+	if calls, counted := round("nothing changed"); counted != 0 || calls > idleMax {
+		t.Errorf("idle: %d requests, %d counted", calls, counted)
+	}
+	b.set(func() {
+		for _, r := range repos {
+			r.Branch("feature-7", 5000, "more", "work")
+		}
+	})
+	if _, counted := round("one branch moved in each"); counted > activeMax {
+		t.Errorf("one moved branch: %d", counted)
 	}
 }
 
 func TestGitHubForks(t *testing.T) {
-	stub, svc, e, key, _ := hubBoard(t, "lydia/greenhouse-api")
-	sha := strings.Repeat("a", 40)
-	fork := func(n int, association string) string {
-		return strings.Replace(hubPull(n, "open", "", key, "main", "stranger/greenhouse-api", sha), "{",
-			`{"author_association":"`+association+`",`, 1)
-	}
-	list := []string{fork(1, "NONE"), fork(2, "CONTRIBUTOR"), fork(3, "COLLABORATOR"), fork(4, "MEMBER"), fork(5, "OWNER")}
-	stub.pulls.Store("[" + strings.Join(list, ",") + "]")
-	ctx := context.Background()
-	svc.Git().Poll(ctx)
-	if n := e.count(t, `SELECT COUNT(*) FROM git_pulls WHERE number IN (3, 4, 5)`); n != 3 || e.count(t, `SELECT COUNT(*) FROM git_pulls`) != 3 {
-		t.Fatalf("forks: %d", n)
-	}
+	b := newGitHubBoard(t)
+	r := b.world.Repo(hubRepo, 3)
 	for n := 10; n < 40; n++ {
-		list = append(list, hubPull(n, "open", "", key, "main", "lydia/greenhouse-api", sha))
+		r.Pulls = append(r.Pulls, gitservertest.Pull{Number: n, Title: b.key, State: gitserver.Open, Branch: "x", Head: gitservertest.SHA(1)})
 	}
-	stub.pulls.Store("[" + strings.Join(list, ",") + "]")
-	svc.Git().Poll(ctx)
-	if n := e.count(t, `SELECT COUNT(*) FROM git_pull_links`); n != 20 || e.count(t, `SELECT COUNT(*) FROM git_pulls`) != 20 ||
-		e.count(t, `SELECT MIN(number) FROM git_pulls`) != 20 {
+	b.add(t, hubRepo, hubToken, 201)
+	b.poll()
+	if n := b.count(t, `SELECT COUNT(*) FROM git_pull_links`); n != 20 || b.count(t, `SELECT MIN(number) FROM git_pulls`) != 20 {
 		t.Fatalf("kept %d per issue", n)
 	}
 }
 
 func TestGitHubOpenPullLeavesTheList(t *testing.T) {
-	stub, svc, e, key, _ := hubBoard(t, "lydia/greenhouse-api")
-	sha := strings.Repeat("a", 40)
-	pull := func(n int, state string) string {
-		return hubPull(n, state, "", key, "main", "lydia/greenhouse-api", sha)
-	}
-	stub.pulls.Store("[" + pull(1, "open") + "," + pull(2, "open") + "]")
-	ctx := context.Background()
-	svc.Git().Poll(ctx)
-	stub.pulls.Store("[]")
-	stub.single.Store("/repos/lydia/greenhouse-api/pulls/1", pull(1, "closed"))
-	// 2 is gone from GitHub
-	svc.Git().Poll(ctx)
+	b := newGitHubBoard(t)
+	r := b.world.Repo(hubRepo, 3)
+	pull := gitservertest.Pull{Number: 1, Title: b.key, State: gitserver.Open, Branch: "x", Head: gitservertest.SHA(1)}
+	two := pull
+	two.Number = 2
+	r.Pulls = []gitservertest.Pull{pull, two}
+	b.add(t, hubRepo, hubToken, 201)
+	b.poll()
+	// 1 is closed and no longer in the list; 2 is gone
+	pull.State, pull.Unlisted = gitserver.Closed, true
+	b.set(func() { r.Pulls = []gitservertest.Pull{pull} })
+	b.poll()
 	var numbers, state string
-	store.Must(t, e.st.DB.QueryRow(`SELECT CAST(number AS TEXT), state FROM git_pulls`).Scan(&numbers, &state))
-	if numbers != "1" || state != "closed" || e.count(t, `SELECT COUNT(*) FROM git_pulls`) != 1 {
+	store.Must(t, b.st.DB.QueryRow(`SELECT CAST(number AS TEXT), state FROM git_pulls`).Scan(&numbers, &state))
+	if numbers != "1" || state != "closed" || b.count(t, `SELECT COUNT(*) FROM git_pulls`) != 1 {
 		t.Fatalf("left: #%s %s", numbers, state)
 	}
 }
 
-func TestGitHubStopWaitsForThePoll(t *testing.T) {
+func TestGitArchivedProject(t *testing.T) {
+	b := newGitHubBoard(t)
+	b.world.Repo(hubRepo, 3)
+	b.add(t, hubRepo, hubToken, 201)
+	b.admin.want(t, "POST", "/api/v1/projects/infra/archive", map[string]any{"confirm": true}, 200)
+	b.stub.Take()
+	b.poll()
+	if _, _, asked := b.stub.Take(); len(asked) != 0 {
+		t.Fatalf("asked for an archived project: %v", asked)
+	}
+	if code, out := b.admin.do(t, "POST", gitRepos, map[string]any{"repo": "a/b"}); code != http.StatusBadRequest && code != http.StatusNotFound && code != http.StatusConflict {
+		t.Fatalf("added to an archived project: %d %s", code, out)
+	}
+}
+
+func TestGitStopWaitsForThePoll(t *testing.T) {
 	asked, dropped := make(chan struct{}, 1), make(chan struct{})
 	hang := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked <- struct{}{}
@@ -384,10 +613,12 @@ func TestGitHubStopWaitsForThePoll(t *testing.T) {
 		close(dropped)
 	}))
 	t.Cleanup(hang.Close)
-	_, svc, _, _, _ := hubBoard(t, "lydia/greenhouse-api")
-	svc.Git().UseGitHub(github.New(hang.URL), hubKey)
+	b := newGitHubBoard(t)
+	b.world.Repo(hubRepo, 3)
+	b.add(t, hubRepo, hubToken, 201)
+	b.svc.Git().UseServers(hubKey, github.New(hang.URL))
 	ctx, cancel := context.WithCancel(context.Background())
-	done := svc.Git().Start(ctx)
+	done := b.svc.Git().Start(ctx)
 	<-asked
 	select {
 	case <-done:
@@ -395,24 +626,6 @@ func TestGitHubStopWaitsForThePoll(t *testing.T) {
 	default:
 	}
 	cancel()
-	for _, c := range []<-chan struct{}{done, dropped} {
-		select {
-		case <-c:
-		case <-time.After(5 * time.Second):
-			t.Fatal("the poll did not stop")
-		}
-	}
-}
-
-func TestGitRemoteName(t *testing.T) {
-	for _, v := range []string{"a/b", "Lydia-1/green.house_api"} {
-		if !issue.GitRemote(v) {
-			t.Errorf("%q refused", v)
-		}
-	}
-	for _, v := range []string{"", "a", "a/..", "a/.", "../b", "a/b/c", "a/b?x=1", "a b/c", "a/b#"} {
-		if issue.GitRemote(v) {
-			t.Errorf("%q accepted", v)
-		}
-	}
+	<-done
+	<-dropped
 }

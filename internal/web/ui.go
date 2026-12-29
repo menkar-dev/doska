@@ -232,7 +232,7 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
-	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html"); err != nil {
+	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.imports, err = one("settings_import.html", "settings_common.html"); err != nil {
@@ -1521,8 +1521,9 @@ func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 type gitSettings struct {
 	Project  string
 	ReadOnly bool
+	Admin    bool // may set the common token
 	Repos    []service.GitRepoDTO
-	GitHub   *service.GitHubDTO
+	Server   *service.GitProjectServerDTO // nil without a connector
 }
 
 func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
@@ -1576,15 +1577,14 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
 	c.Scripts = []string{"/static/settings.js", "/static/people.js"}
-	repos, err := a.svc.Git().List(ctx, proj.Key)
+	git, err := a.svc.Git().List(ctx, proj.Key)
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	hub, err := a.svc.Git().GitHub(ctx, proj.Key)
-	if err != nil {
-		uiErr(w, r, err)
-		return
+	gitView := gitSettings{Project: proj.Key, ReadOnly: proj.Archived, Admin: service.CanManageTokens(ctx), Repos: git.Repos}
+	if len(git.Servers) > 0 {
+		gitView.Server = &git.Servers[0]
 	}
 	var launch *service.LaunchSettingsDTO
 	if service.IsAdmin(ctx) {
@@ -1608,7 +1608,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		Git            gitSettings
 		Quick          []service.QuickDTO
 		Perms          []string
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, gitSettings{proj.Key, proj.Archived, repos, hub}, quick, service.Permissions()})
+	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, gitView, quick, service.Permissions()})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
@@ -1672,6 +1672,11 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	servers, err := a.svc.Git().Servers(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
@@ -1679,5 +1684,6 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		Audit     []service.AuditEntryDTO
 		Demo      service.DemoDTO
 		Quick     []service.QuickDTO
-	}{c, wfs, cur, audit, demo, quick})
+		Git       []service.GitServerDTO
+	}{c, wfs, cur, audit, demo, quick, servers})
 }

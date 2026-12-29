@@ -1663,11 +1663,6 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .run-st.st-closed, .run-st.st-running { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .git-m.git-merged, .git-m.git-passed { background: var(--ok-bg); color: var(--ok); }
 .git-m.git-failed { background: var(--bad-bg); color: var(--bad); }
-.git-gh-on { display: flex; align-items: center; gap: var(--s2); font-weight: 600; }
-.git-gh-row, .git-gh form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); }
-.git-gh form input { flex: 1 1 220px; min-width: 0; max-width: 420px; }
-.git-gh form[hidden] { display: none; }
-.git-gh-repo b { min-width: 9em; overflow-wrap: anywhere; }
 .git-steps { list-style: none; counter-reset: s; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s3); }
 .git-steps li { counter-increment: s; display: grid; grid-template-columns: 24px 190px minmax(0, 1fr); gap: var(--s2); align-items: center; }
 .git-steps li::before { content: counter(s); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); font-size: var(--fs-xs); font-weight: 700; }
@@ -1677,16 +1672,58 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .git-steps button, .git-steps a { justify-self: start; }
 .git-off { margin-top: var(--s3); font-size: var(--fs-s); }
 .git-off .git-cmd { margin-top: var(--s2); }
-.git-tbl { margin-top: var(--s2); }
+.git-tbl { margin: 0; }
+.git-tbl td { height: 40px; }
+.git-tbl td b { overflow-wrap: anywhere; }
+.git-tbl .fix { display: block; color: var(--muted); font-size: var(--fs-s); margin-left: 18px; }
+.git-perm .fix { margin-left: 0; }
+.git-tbl td:nth-child(3), .git-tbl .git-from { white-space: nowrap; }
+.git-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+.git-add[hidden] { display: none; }
+.git-add input { flex: 1 1 220px; min-width: 0; max-width: 420px; }
+.git-add input[aria-invalid=true], .git-two input[aria-invalid=true] { border-color: var(--bad); }
+.git-err { flex-basis: 100%; margin: 0; color: var(--bad); font-size: var(--fs-s); }
+.git-tok { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.git-tok > a, .git-tok .end { margin-left: auto; }
+.git-foot { margin-top: var(--s3); }
+.git-foot > a { margin-left: 0; }
+.git-more > summary { color: var(--muted); font-size: var(--fs-s); }
+.git-more[open] > summary { color: var(--ink); margin-bottom: var(--s3); }
+.ps-sec > .conflict.git-note { margin: var(--s3) var(--s4) 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); align-items: center; }
+.git-note a { margin-left: auto; }
+.git-two { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--s3) var(--s4); align-items: center; }
+.git-two label { font-weight: 700; }
+.git-two .git-add { margin: 0; }
+.git-two .go, .git-two .git-err { grid-column: 2; justify-self: start; }
+.git-perm { margin-top: var(--s4); }
+.git-perm td:last-child { width: 25%; }
 .git-tbl td:first-child .gi { margin-right: 4px; color: var(--muted); }
 @media (max-width: 860px) {
+  .git-tbl:not(.git-perm) td { height: auto; }
+  .git-tbl:not(.git-perm) tr { display: flex; flex-wrap: wrap; align-items: center; padding: 6px 0; }
+  .git-tbl:not(.git-perm) td:nth-child(1) { flex: 1 1 calc(100% - 96px); min-width: 0; position: relative; padding-left: 26px; }
+  .git-tbl:not(.git-perm) td:nth-child(5) { order: 1; margin-left: auto; }
+  .git-tbl:not(.git-perm) td:nth-child(n+2):nth-child(-n+4) { order: 2; text-align: left; border-bottom: 0; }
+  .git-tbl:not(.git-perm) td:nth-child(5), .git-tbl:not(.git-perm) td:nth-child(1) { border-bottom: 0; }
+  .git-tbl:not(.git-perm) tr { border-bottom: 1px solid var(--line-2); }
+  .git-tbl:not(.git-perm) td:nth-child(4) { margin-left: auto; }
+  .git-tbl:not(.git-perm) td:nth-child(5):has(button + button) { order: 3; flex-basis: 100%; }
+  .git-tbl:not(.git-perm) tr:has(td:nth-child(5) button + button) td:first-child { flex-basis: 100%; }
+  .git-tbl:not(.git-perm) td:first-child .gi { position: absolute; left: 8px; top: 8px; }
+  .git-tbl:not(.git-perm) thead { display: none; }
+  .git-tbl .fix { margin-left: 0; }
+  .git-tbl:not(.git-perm), .git-tbl:not(.git-perm) tbody { display: block; }
+  .git-two { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+  .git-two .go, .git-two .git-err { grid-column: 1; margin-top: var(--s2); }
+  .git-two > .git-add { margin-bottom: var(--s2); }
   .git-steps li { grid-template-columns: 24px minmax(0, 1fr); }
   .git-steps li > :last-child { grid-column: 2; }
   .git-cmd { flex-wrap: wrap; }
   .git-cmd .ps-cmd { flex-basis: 100%; }
-  .git-tbl thead { display: none; }
-  .git-tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--line-2); padding: 4px 0; }
-  .git-tbl tr:last-child { border: 0; }
-  .git-tbl td { border: 0 !important; padding: 3px 8px !important; }
-  .git-tbl td:nth-child(2) { grid-row: 2; } .git-tbl td:nth-child(3) { grid-row: 2; text-align: right; }
+  .git-perm thead { display: none; }
+  .git-perm tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--line-2); padding: 4px 0; }
+  .git-perm tr:last-child { border: 0; }
+  .git-perm td { border: 0; height: auto; padding: 3px 8px; }
+  .git-perm td:first-child { grid-column: 1 / -1; }
+  .git-perm td:last-child { width: auto; }
 }

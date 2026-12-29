@@ -142,6 +142,9 @@
         } else if (b.hasAttribute("data-git-copy")) {
           await navigator.clipboard.writeText(b.parentElement.querySelector("code").textContent);
           say(T("js.settings.git_copied"));
+        } else if (b.hasAttribute("data-git-read")) {
+          await api("PUT", url + "/" + b.closest("[data-git-repo]").dataset.gitRepo + "/remote", {});
+          done(T("js.settings.git_added"))();
         } else if (b.hasAttribute("data-git-remove")) {
           const row = b.closest("[data-git-repo]");
           if (!await yes(T("js.settings.git_remove", row.dataset.name || "—"))) return;
@@ -150,37 +153,55 @@
         }
       } catch (err) { fail(err); }
     });
-    const gh = gitSec.querySelector("[data-gh]");
-    if (gh) {
-      const ghURL = "/api/v1/projects/" + encodeURIComponent(gitSec.dataset.git) + "/git/github";
-      const check = gh.querySelector("[data-gh-check]"), body = gh.querySelector("[data-gh-body]"), form = gh.querySelector("[data-gh-form]");
-      check.addEventListener("change", async () => {
-        if (check.checked || gh.dataset.on !== "1") { body.hidden = !check.checked; return; }
-        try {
-          if (!await yes(T("js.settings.gh_off"))) { check.checked = true; return; }
-          await api("DELETE", ghURL);
-          done(T("js.settings.gh_removed"))();
-        } catch (err) { fail(err); }
-      });
-      gh.addEventListener("click", (e) => {
-        if (e.target.closest("[data-gh-replace]")) { form.hidden = false; form.querySelector("input").focus(); }
-      });
-      gh.querySelectorAll("[data-gh-repo]").forEach((row) => row.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        try {
-          await api("PUT", ghURL + "/repos/" + row.dataset.ghRepo, { repo: row.querySelector("input").value });
-          done(T("js.settings.gh_repo_saved"))();
-        } catch (err) { fail(err); }
-      }));
-      if (form) form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        try {
-          await api("PUT", ghURL, { token: form.querySelector("input").value });
-          done(T("js.settings.gh_saved"))();
-        } catch (err) { fail(err); }
-      });
-    }
+    const add = gitSec.querySelector("[data-git-add]");
+    if (add) add.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const repo = add.querySelector("[name=repo]"), token = add.querySelector("[name=token]"), bad = add.querySelector(".git-err");
+      const button = add.querySelector("[type=submit]");
+      bad.hidden = true;
+      repo.removeAttribute("aria-invalid");
+      button.disabled = true;
+      try {
+        await api("POST", url, { repo: repo.value, server: add.dataset.server, token: token ? token.value : "" });
+        done(T("js.settings.git_added"))();
+      } catch (err) {
+        button.disabled = false;
+        bad.textContent = err.message;
+        bad.hidden = false;
+        repo.setAttribute("aria-invalid", "true");
+      }
+    });
   }
+
+  root.querySelectorAll("[data-git-server]").forEach((sec) => {
+    const url = "/api/v1/git/servers/" + encodeURIComponent(sec.dataset.gitServer);
+    const form = sec.querySelector("[data-git-save]");
+    if (form) form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("PUT", url + "/token", { token: form.querySelector("input").value });
+        done(T("js.settings.git_token_saved"))();
+      } catch (err) { fail(err); }
+    });
+    sec.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      try {
+        if (b.hasAttribute("data-git-replace")) {
+          form.hidden = false;
+          form.querySelector("input").focus();
+        } else if (b.hasAttribute("data-git-check")) {
+          b.disabled = true;
+          await api("POST", url + "/check", {});
+          done(T("js.settings.git_checked"))();
+        } else if (b.hasAttribute("data-git-drop")) {
+          if (!await yes(T("js.settings.git_drop", sec.dataset.name))) return;
+          await api("DELETE", url + "/token");
+          done(T("js.settings.git_token_removed"))();
+        }
+      } catch (err) { b.disabled = false; fail(err); }
+    });
+  });
 
   const wfNew = root.querySelector("[data-wf-new]");
   if (wfNew) {
