@@ -4,6 +4,7 @@
 # an installation with .env from the sources in OLD (default: OLD_REF, the last version that needed them).
 #   scripts/first-start-test.sh
 # Own project, container, volume and image names (NAME) and port (PORT); everything it made is removed at the end.
+# no `| grep -q` here: it stops reading at the first match, and pipefail turns that into "not found"
 set -Eeuo pipefail
 trap 'echo "FAIL: line $LINENO: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")/.."
@@ -96,10 +97,10 @@ backup_check() {
 	docker compose exec -T pgbackup sh -c 'echo 1 >/backup-state/last-backup'
 	docker compose restart doska >/dev/null 2>&1; healthy_line
 	[ "$(health)" = $'ok\nbackup: late' ] || die "the board did not read a late time: $(health)"
-	curl -s -b "$WORK/jar" "$URL/" | grep -q 'docs/setup[.a-z]*md#' || die "no banner about the backup"
+	curl -s -b "$WORK/jar" "$URL/" | grep 'docs/setup[.a-z]*md#' >/dev/null || die "no banner about the backup"
 	docker compose exec -T pgbackup sh -c "echo $t >/backup-state/last-backup"
 	docker compose restart doska >/dev/null 2>&1; healthy
-	! curl -s -b "$WORK/jar" "$URL/" | grep -q 'docs/setup[.a-z]*md#' || die "a banner with a fresh backup"
+	! curl -s -b "$WORK/jar" "$URL/" | grep 'docs/setup[.a-z]*md#' >/dev/null || die "a banner with a fresh backup"
 }
 healthy_line() {
 	for _ in $(seq 1 60); do
@@ -108,7 +109,7 @@ healthy_line() {
 	done
 	die "the board does not answer"
 }
-has_issue() { api "$URL/api/tasks?backlog=1" | grep -q '"survives"' || die "the issue is gone"; }
+has_issue() { api "$URL/api/tasks?backlog=1" | grep '"survives"' >/dev/null || die "the issue is gone"; }
 
 secret() { docker compose run --rm --no-deps -T --entrypoint cat approle "/secrets/$1/password" 2>/dev/null; }
 sql() { docker compose exec -T postgres psql -X -qtA -v ON_ERROR_STOP=1 -U taskboard_owner -d "${DB:-taskboard}" -c "$1"; }
@@ -126,7 +127,7 @@ no_leak() {
 	for pw in "$owner" "$app" "$OWNER_PW"; do
 		! grep -qF -- "$pw" "$WORK/logs" "$WORK/inspect" "$WORK/history" || die "a password in the log, inspect or layers"
 	done
-	! docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$P" | grep -q secret-owner || die "the board mounts the schema owner's secret"
+	! docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$P" | grep secret-owner >/dev/null || die "the board mounts the schema owner's secret"
 }
 
 step "fresh folder, no .env: docker compose up -d"
@@ -134,7 +135,7 @@ sources "$WORK/src" compose.yaml
 cd "$WORK/src"
 docker compose up -d
 healthy
-docker compose logs doska 2>&1 | grep -q 'set-password' || die "the log does not say how to set the password of the owner account"
+docker compose logs doska 2>&1 | grep 'set-password' >/dev/null || die "the log does not say how to set the password of the owner account"
 set_owner; signin; make_issue; has_issue; no_leak
 ok "up, sign-in, issue, no password in logs, inspect, layers"
 backup_check
@@ -170,7 +171,7 @@ printf 'POSTGRES_PASSWORD=envowner%s\nTASKBOARD_APP_PASSWORD=envapp%s\n' "$$" "$
 docker compose up -d
 healthy; signin; has_issue
 [ "$(secret owner)" = "envowner$$" ] && [ "$(secret app)" = "envapp$$" ] || die ".env does not win"
-docker compose logs pgowner 2>&1 | grep -q 'replaced' || die "pgowner did not say what it did"
+docker compose logs pgowner 2>&1 | grep 'replaced' >/dev/null || die "pgowner did not say what it did"
 rm .env
 docker compose up -d
 healthy; signin; has_issue
@@ -183,7 +184,7 @@ docker volume rm "${P}_secret-owner" "${P}_secret-app" "${P}_pgtools" >/dev/null
 docker compose up -d
 healthy; signin; has_issue
 [ "$(secret owner)" != "envowner$$" ] || die "no new password"
-docker compose run --rm --no-deps -T pgbackup once lost | grep -q lost- || die "backup after the new password"
+docker compose run --rm --no-deps -T pgbackup once lost | grep lost- >/dev/null || die "backup after the new password"
 no_leak
 ok "new passwords, the same data"
 
@@ -217,7 +218,7 @@ cd "$WORK/one"
 docker compose up -d
 healthy; set_owner; signin; make_issue; has_issue; no_leak
 backup_check
-docker compose run --rm --no-deps -T pgbackup once one | grep -q one- || die "backup without a script next to it"
+docker compose run --rm --no-deps -T pgbackup once one | grep one- >/dev/null || die "backup without a script next to it"
 docker compose down -v >/dev/null 2>&1
 ok "one file is enough"
 cd - >/dev/null
@@ -243,7 +244,7 @@ docker compose up -d --build
 healthy; signin; has_issue
 [ "$(verifier)" = "$old_verifier" ] || die "the upgrade changed the database password"
 [ "$(secret owner)" = "oldowner$$" ] && [ "$(secret app)" = "oldapp$$" ] || die "not the passwords of .env"
-! docker compose logs pgowner 2>&1 | grep -q replaced || die "pgowner touched a password that works"
+! docker compose logs pgowner 2>&1 | grep replaced >/dev/null || die "pgowner touched a password that works"
 # the dump of the old version is younger than a day: its time must be noted without a new one
 backup_noted
 ok "an installation with .env goes on as it was"
