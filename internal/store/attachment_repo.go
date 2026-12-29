@@ -189,6 +189,12 @@ func orphanSinceMap(ctx context.Context, q Querier) (map[string]time.Time, error
 	return out, nil
 }
 
+func noteOrphan(ctx context.Context, db *sql.DB, sum string) error {
+	_, err := db.ExecContext(ctx, `INSERT INTO attachment_orphans(sha256, since) VALUES (?, ?) ON CONFLICT (sha256) DO NOTHING`,
+		sum, time.Now().UTC().Format(TimeLayout))
+	return err
+}
+
 func forgetOrphan(ctx context.Context, db *sql.DB, sum string) {
 	db.ExecContext(ctx, `DELETE FROM attachment_orphans WHERE sha256 = ?`, sum)
 }

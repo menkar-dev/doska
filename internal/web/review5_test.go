@@ -92,6 +92,9 @@ func TestAttachTotalQuota(t *testing.T) {
 func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 	s, _ := filesStore(t, 1024)
 	dir := s.Files.Dir
+	// базу без единого вложения уборка не трогает
+	_, err := s.Attach(context.Background(), store.Mk(t, s, "x"), "kept.txt", "claude-a", strings.NewReader("kept"))
+	store.Must(t, err)
 	old := time.Now().Add(-48 * time.Hour)
 	write := func(name string, at time.Time) {
 		p := filepath.Join(dir, name)
@@ -99,22 +102,29 @@ func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 		store.Must(t, os.Chtimes(p, at, at))
 	}
 	hexName := func(c string) string { return strings.Repeat(c, 64) }
+	orphan := func(name string, at time.Time) {
+		_, err := s.DB.Exec(`INSERT INTO attachment_orphans(sha256, since) VALUES (?, ?)`, name, at.UTC().Format(store.TimeLayout))
+		store.Must(t, err)
+	}
 	write("notes.txt", old)             // чужой файл
 	write(strings.Repeat("g", 64), old) // не наш формат (не hex)
 	store.Must(t, os.Mkdir(filepath.Join(dir, "sub"), 0o750))
 	write(hexName("a"), old)        // давняя сирота — уходит
+	orphan(hexName("a"), old)
+	write(hexName("d"), old) // старый файл, который уборка видит впервые: срок с этой встречи
 	write(hexName("b"), time.Now()) // свежий файл без строки: как после восстановления старой базы
 	write(".upload-123", old)       // недописанная загрузка
 	if n, err := s.GCFiles(context.Background(), time.Hour); err != nil || n != 2 {
 		t.Fatalf("уборка: %d %v", n, err)
 	}
-	for _, keep := range []string{"notes.txt", strings.Repeat("g", 64), "sub", hexName("b")} {
+	for _, keep := range []string{"notes.txt", strings.Repeat("g", 64), "sub", hexName("b"), hexName("d")} {
 		if _, err := os.Stat(filepath.Join(dir, keep)); err != nil {
 			t.Fatalf("%s удалён: %v", keep, err)
 		}
 	}
 	// не меньше возраста самого старого снимка
 	write(hexName("c"), time.Now().Add(-5*24*time.Hour))
+	orphan(hexName("c"), time.Now().Add(-5*24*time.Hour))
 	s.Files.Oldest = func() time.Time { return time.Now().Add(-10 * 24 * time.Hour) }
 	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 0 {
 		t.Fatal("файл моложе самого старого снимка убран")

@@ -143,30 +143,6 @@ func migrateReadyMatrixSQLite(ctx context.Context, tx *sql.Tx) error {
 	return addReadyMatrix(sqlRunner{ctx, tx}, time.Now().UTC().Format(TimeLayout))
 }
 
-func adoptReadyMatrixSQLite(ctx context.Context, conn *sql.Conn) error {
-	tx, err := conn.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := adoptReadyMatrix(sqlRunner{ctx, tx}); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func adoptReadyMatrixPG(ctx context.Context, conn *pgx.Conn) error {
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	if err := adoptReadyMatrix(pgxRunner{ctx, tx}); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
 func migrateReadyMatrixPG(ctx context.Context, tx pgx.Tx) error {
 	return addReadyMatrix(pgxRunner{ctx, tx}, time.Now().UTC().Format(TimeLayout))
 }
