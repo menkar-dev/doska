@@ -261,6 +261,16 @@ func (s *AuthService) SessionUser(ctx context.Context, id string, now time.Time)
 	return userDTO(u), ok
 }
 
+// see issue.OpenKnownMark
+func (s *AuthService) OpenKnownMark(ctx context.Context, userID int64, replaced string, issued, expires time.Time) (string, error) {
+	return issue.OpenKnownMark(ctx, s.units, userID, replaced, issued, expires)
+}
+
+func (s *AuthService) KnownMarkUser(ctx context.Context, id string, now time.Time) (*UserDTO, bool) {
+	u, ok := issue.KnownMarkUser(ctx, s.sessions, s.users, id, now)
+	return userDTO(u), ok
+}
+
 // унесённая cookie после этого мертва
 func (s *AuthService) CloseSession(ctx context.Context, id string) error {
 	return issue.CloseSession(ctx, s.units, id)

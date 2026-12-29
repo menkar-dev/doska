@@ -316,6 +316,30 @@ func OpenSession(ctx context.Context, units UserUnits, userID int64, byToken boo
 	return id, err
 }
 
+// Метка знакомого браузера — строка sessions с id не из hex: прекращаются все входы — прекращается и она. Входом не служит.
+const knownMarkPrefix = "k"
+
+func OpenKnownMark(ctx context.Context, units UserUnits, userID int64, replaced string, issued, expires time.Time) (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	id := knownMarkPrefix + hex.EncodeToString(b)[1:]
+	err := units.Write(ctx, func(u UserUnit) error {
+		s := u.SessionTx()
+		if replaced != "" {
+			if err := s.DeleteSession(ctx, replaced); err != nil {
+				return err
+			}
+		}
+		if err := s.DeleteExpired(ctx, issued); err != nil {
+			return err
+		}
+		return s.InsertSession(ctx, Session{ID: id, UserID: userID, CreatedAt: issued, ExpiresAt: expires})
+	})
+	return id, err
+}
+
 // Унесённая cookie после этого мертва.
 func CloseSession(ctx context.Context, units UserUnits, id string) error {
 	return units.Write(ctx, func(u UserUnit) error { return u.SessionTx().DeleteSession(ctx, id) })
