@@ -75,7 +75,8 @@ journal says so. To move a project: Settings, the project, People — pick the s
 board shows what each person and agent gains and loses. To go back, pick the previous scheme there ("By default") and
 the previous roles. Over REST the same is `PUT /api/v1/projects/{key}/access/scheme` and `…/access/members` from a
 signed-in session: `"dry_run": true` returns the changes and a `preview` value; send it back as `if_preview`, and the
-save is refused with 409 if the effect has changed since.
+save is refused with 409 if the effect has changed since. Editing a scheme, choosing the default scheme and changing who is in
+a group apply at once, without this preview.
 
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 

@@ -275,12 +275,13 @@ func SetMember(ctx context.Context, units UserUnits, r UserRepo, checkProject fu
 			if err != nil {
 				return err
 			}
-			// repeating what the legacy list shows must not rewrite a finer role
-			if cur != "" && role == seen {
+			switch {
+			case role == RoleViewer && cur == RoleKeyViewer,
+				role == RoleEditor && (cur == RoleKeyDeveloper || cur == RoleKeyAdministrator):
 				return nil
-			}
-			if cur == RoleKeyContributor && role == RoleEditor {
-				return i18n.Conflict("err.users.contributor_editor")
+			// answering 200 without a change would look like a demotion that happened
+			case cur != "" && role == seen, cur == RoleKeyContributor && role == RoleEditor:
+				return i18n.Conflict("err.users.finer_role")
 			}
 		}
 		if err := u.UserTx().ReplaceMember(ctx, project, userID, role); err != nil {

@@ -153,12 +153,13 @@ func TestReadyMatrixPreviewAndThreeUsers(t *testing.T) {
 		}
 		return ""
 	}
-	legacy := func(r string, code int) {
+	legacy := func(who, r string, code int) {
 		t.Helper()
-		admin.want(t, "PUT", "/api/v1/projects/infra/members", map[string]any{"user_id": ids["kim"], "role": r}, code)
+		admin.want(t, "PUT", "/api/v1/projects/infra/members", map[string]any{"user_id": ids[who], "role": r}, code)
 	}
-	legacy("viewer", 200)
-	legacy("editor", 409)
+	legacy("kim", "viewer", 409)
+	legacy("kim", "editor", 409)
+	legacy("vera", "viewer", 200)
 	if got := role(); got != "contributor" {
 		t.Errorf("role after the legacy path: %q", got)
 	}
