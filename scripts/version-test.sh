@@ -124,6 +124,12 @@ export DOCKER_LOG="$tmp/docker.log" PATH="$tmp/bin:$PATH"
 repo v0.9.0
 mkdir -p scripts internal/view
 cp "$scripts/version.sh" "$scripts/snapshot.sh" "$scripts/publish.sh" scripts/
+for f in vulncheck pg-test; do
+	printf '#!/bin/sh\necho %s >>"$DOCKER_LOG"\n' "$f" >"scripts/$f.sh"
+	chmod +x "scripts/$f.sh"
+done
+git add scripts
+git update-index --chmod=+x scripts/vulncheck.sh scripts/pg-test.sh
 echo 'const release = "0.9.1"' >internal/view/version.go
 git add -A
 commit "Merge pull request #1 from menkar-dev/breaking/x"
@@ -135,18 +141,27 @@ ver="0.10.0-snapshot.1.${sha:0:7}"
 has "snapshot: amd64" "--platform linux/amd64 --build-arg VERSION=$ver --build-arg REVISION=$sha -t grinevr/doska:$ver-amd64 --load" "$log"
 has "snapshot: arm64" "-t grinevr/doska:$ver-arm64 --load" "$log"
 [[ $log != *latest* && $log != *--push* ]] || eq "snapshot: local, no latest" clean "$log"
+git init -q --bare "$tmp/origin.git"
+git remote add origin "$tmp/origin.git"
+git push -q origin v0.9.0 "v0.9.0^{commit}:refs/heads/master"
+: >"$DOCKER_LOG"
+PUSH=1 bash scripts/snapshot.sh >/dev/null 2>&1 && eq "push: a commit not on origin/master" refused accepted
+eq "push refused: nothing run" "" "$(cat "$DOCKER_LOG")"
+git push -q origin master
+PUSH=1 CHECKED=$sha bash scripts/snapshot.sh >/dev/null 2>&1 || eq "snapshot.sh PUSH=1 CHECKED" ok failed
+log=$(cat "$DOCKER_LOG")
+[[ $log != *pg-test* ]] || eq "CHECKED skips the tests" skipped "$log"
 : >"$DOCKER_LOG"
 PUSH=1 bash scripts/snapshot.sh >/dev/null 2>&1 || eq "snapshot.sh PUSH=1" ok failed
 log=$(cat "$DOCKER_LOG")
+has "push runs the tests first" $'vulncheck\npg-test\nbuildx' "$log"
 has "snapshot push" "--platform linux/amd64,linux/arm64" "$log"
-has "snapshot push tag" "-t grinevr/doska:$ver --push" "$log"
+has "snapshot push tags" "-t grinevr/doska:$ver -t grinevr/doska:snapshot --push" "$log"
 [[ $log != *latest* ]] || eq "snapshot push: no latest" clean "$log"
 : >"$DOCKER_LOG"
 bash scripts/snapshot.sh v0.9.0 >/dev/null 2>&1 && eq "snapshot of a released commit" refused accepted
 
 git tag v0.9.1
-git init -q --bare "$tmp/origin.git"
-git remote add origin "$tmp/origin.git"
 git push -q origin master v0.9.0 v0.9.1
 out=$(bash scripts/publish.sh 2>&1) && eq "publish: a version too low" refused accepted
 has "publish says why" "0.9.1 is lower than 0.10.0" "$out"
