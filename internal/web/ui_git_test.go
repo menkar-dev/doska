@@ -189,7 +189,7 @@ func TestBrowserGitServers(t *testing.T) {
 
 		set(func() { world.Mode = "" })
 		u.open("/settings/workspace")
-		u.click("[data-git-drop]")
+		u.clickJS("[data-git-drop]")
 		u.wait("asked", `!!document.querySelector("dialog[open]")`)
 		u.nav(func() { u.clickJS("dialog[open] [data-ask-ok]") })
 		u.wait("no token", `!document.querySelector("[data-git-drop]") && !!document.querySelector("[data-git-save] input")`)
@@ -197,7 +197,7 @@ func TestBrowserGitServers(t *testing.T) {
 
 		u.open(page)
 		u.wait("the rows stay", `document.querySelectorAll("[data-git-repo]").length >= 4`)
-		u.click("[data-git-repo] [data-git-remove]")
+		u.clickJS("[data-git-repo] [data-git-remove]")
 		u.wait("asked", `!!document.querySelector("dialog[open]")`)
 		u.nav(func() { u.clickJS("dialog[open] [data-ask-ok]") })
 		u.wait("one row less", `document.querySelectorAll("[data-git-repo]").length >= 3`)
