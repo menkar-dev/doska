@@ -165,6 +165,13 @@
       gh.addEventListener("click", (e) => {
         if (e.target.closest("[data-gh-replace]")) { form.hidden = false; form.querySelector("input").focus(); }
       });
+      gh.querySelectorAll("[data-gh-repo]").forEach((row) => row.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await api("PUT", ghURL + "/repos/" + row.dataset.ghRepo, { repo: row.querySelector("input").value });
+          done(T("js.settings.gh_repo_saved"))();
+        } catch (err) { fail(err); }
+      }));
       if (form) form.addEventListener("submit", async (e) => {
         e.preventDefault();
         try {

@@ -237,7 +237,7 @@ func TestGitScript(t *testing.T) {
 	})
 
 	var named string
-	store.Must(t, e.st.DB.QueryRow(`SELECT github FROM git_remotes`).Scan(&named))
+	store.Must(t, e.st.DB.QueryRow(`SELECT suggested FROM git_remotes`).Scan(&named))
 	if named != "lydia/greenhouse-api" {
 		t.Fatalf("github: %q", named)
 	}

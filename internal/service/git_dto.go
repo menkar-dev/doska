@@ -27,7 +27,8 @@ type TaskGitDTO struct {
 	LastAt   string         `json:"last_at,omitempty"`
 	Branches []GitBranchDTO `json:"branches"`
 	Pulls    []GitPullDTO   `json:"pull_requests,omitempty"`
-	// set when the pull requests are older than they should be
+	// the pull requests are older than they should be; read whole last at, when ever
+	Stale   bool   `json:"pull_requests_stale,omitempty"`
 	StaleAt string `json:"pull_requests_as_of,omitempty"`
 }
 
@@ -39,11 +40,21 @@ type GitBranchDTO struct {
 
 type GitHubDTO struct {
 	// Available: the board has a key to keep tokens with.
-	Available bool     `json:"available"`
-	Enabled   bool     `json:"enabled"` // a token is stored; it is never sent back
-	CheckedAt string   `json:"checked_at,omitempty"`
-	Error     string   `json:"error,omitempty"` // token, access, missing, limit, net, key
-	Repos     []string `json:"repos"`
+	Available bool `json:"available"`
+	Enabled   bool `json:"enabled"` // a token is stored; it is never sent back
+	// the token itself does not work: token, key
+	Error string          `json:"error,omitempty"`
+	Repos []GitHubRepoDTO `json:"repos"`
+}
+
+type GitHubRepoDTO struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// GitHub is read; Suggested is what the hook saw and waits for an administrator
+	GitHub    string `json:"github"`
+	Suggested string `json:"suggested,omitempty"`
+	CheckedAt string `json:"checked_at,omitempty"`
+	Error     string `json:"error,omitempty"` // token, access, missing, limit, net, key
 }
 
 type GitPullDTO struct {
@@ -83,7 +94,7 @@ func TaskGitDTOs(ws []*issue.GitWork) []TaskGitDTO {
 			d.Pulls = append(d.Pulls, GitPullDTO{Number: p.Number, Title: p.Title, State: p.State, Tests: p.Tests, Branch: p.Branch,
 				URL: url, ChecksURL: url + "/checks"})
 		}
-		d.StaleAt = w.StaleAt
+		d.Stale, d.StaleAt = w.Stale, w.StaleAt
 		out = append(out, d)
 	}
 	return out

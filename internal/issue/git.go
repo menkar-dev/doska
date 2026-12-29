@@ -66,7 +66,8 @@ type GitWork struct {
 	LastAt   string
 	Branches []*GitBranch
 	Pulls    []*GitPullRow
-	// Set while the pull requests are older than they should be.
+	// Stale: the pull requests are older than they should be, read last at StaleAt ("" never).
+	Stale   bool
 	StaleAt string
 }
 
@@ -290,7 +291,7 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 			}
 		}
 		if GitRemote(in.GitHub) {
-			if err := tx.SetGitRemote(ctx, id, in.GitHub); err != nil {
+			if err := tx.SuggestGitRemote(ctx, id, in.GitHub); err != nil {
 				return err
 			}
 		}
@@ -406,14 +407,6 @@ func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, no
 	if err != nil || len(pulls) == 0 {
 		return out, err
 	}
-	setting, found, err := r.GitHubSetting(ctx, project)
-	if err != nil || !found {
-		return out, err
-	}
-	stale := ""
-	if at, err := time.Parse(TimeLayout, setting.CheckedAt); err == nil && (setting.Error != "" || now.Sub(at) > GitHubStale) {
-		stale = setting.CheckedAt
-	}
 	dup := map[[2]string]bool{}
 	for _, p := range pulls {
 		key := [2]string{p.GitHub, strconv.Itoa(p.Number)}
@@ -427,7 +420,14 @@ func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, no
 			repos[p.RepoName] = w
 			out = append(out, w)
 		}
-		w.Pulls, w.StaleAt = append(w.Pulls, p), stale
+		w.Pulls = append(w.Pulls, p)
+		at, err := time.Parse(TimeLayout, p.CheckedAt)
+		if err != nil || p.Error != "" || now.Sub(at) > GitHubStale {
+			if !w.Stale || p.CheckedAt < w.StaleAt {
+				w.StaleAt = p.CheckedAt
+			}
+			w.Stale = true
+		}
 	}
 	return out, nil
 }

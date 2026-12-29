@@ -13,7 +13,7 @@
     {{with .Head}}{{template "git-commits" .}}{{end}}
     {{$b := .}}{{with .Rest}}<details class="cd-more"><summary>{{tr "git.more" (len .)}}</summary>{{template "git-commits" .}}{{if gt $b.Total (len $b.Commits)}}<p class="cd-shown">{{tr "git.shown" (len $b.Commits) $b.Total}}</p>{{end}}</details>{{end}}{{end}}
     {{range .PullsOf ""}}{{template "git-pull" .}}{{end}}
-    {{with .StaleAt}}<p class="cd-stale"><span class="run-st cd-st st-when">{{template "gi" "clock"}}{{tr "git.as_of" (whenEn .)}}</span></p>{{end}}
+    {{if .Stale}}<p class="cd-stale"><span class="run-st cd-st st-when">{{template "gi" "clock"}}{{with .StaleAt}}{{tr "git.as_of" (whenEn .)}}{{else}}{{tr "git.stale"}}{{end}}</span></p>{{end}}
   </div>{{else}}<p class="cd-empty">{{if .Connected}}{{tr "git.appears"}} <code>{{.Handle}}</code>{{else}}{{tr "git.none"}} <a href="/settings/projects/{{.Project}}#git">{{tr "git.connect"}}</a>{{end}}</p>{{end}}
 </section>{{end}}{{end}}
 
@@ -45,10 +45,13 @@
     <label class="git-gh-on"><input type="checkbox" data-gh-check {{if .Enabled}}checked{{end}}> {{tr "git.gh_title"}}</label>
     <div data-gh-body {{if not .Enabled}}hidden{{end}}>{{if not .Available}}<p class="muted small">{{tr "git.gh_no_key"}}</p>{{else}}
       <div class="git-gh-row"><b id="h-gh-token">{{tr "git.gh_token"}}</b>{{if .Enabled}}<span class="muted">{{tr "git.gh_saved"}}</span><button type="button" data-gh-replace>{{tr "git.gh_replace"}}</button>{{end}}
-        {{if .Error}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr (printf "git.gh_err_%s" .Error)}}</span>{{if .CheckedAt}}<span class="run-st cd-st st-when">{{template "gi" "clock"}}{{tr "git.as_of" (whenEn .CheckedAt)}}</span>{{end}}{{else if .CheckedAt}}<span class="run-st cd-st st-passed">{{template "gi" "passed"}}{{tr "git.gh_updated" (agoEn .CheckedAt)}}</span>{{end}}</div>
+        {{if .Error}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr (printf "git.gh_err_%s" .Error)}}</span>{{end}}</div>
       <form data-gh-form {{if .Enabled}}hidden{{end}}><input type="password" name="token" autocomplete="off" spellcheck="false" required aria-labelledby="h-gh-token"><button type="submit">{{tr "git.gh_save"}}</button></form>
       <p class="muted small">{{tr "git.gh_hint"}}</p>
-      <p class="muted small">{{if .Repos}}{{range .Repos}}<code>{{.}}</code> {{end}}{{else}}{{tr "git.gh_no_repos"}}{{end}}</p>{{end}}
+      {{if .Enabled}}{{range .Repos}}<form class="git-gh-repo" data-gh-repo="{{.ID}}">
+        <b>{{or .Name "—"}}</b><input type="text" name="repo" value="{{or .GitHub .Suggested}}" placeholder="owner/name" autocomplete="off" spellcheck="false" maxlength="140" aria-label="{{tr "git.gh_repo"}}"><button type="submit">{{tr "git.gh_confirm"}}</button>
+        {{if not .GitHub}}<span class="run-st cd-st st-when">{{tr "git.gh_unconfirmed"}}</span>{{else if .Error}}<span class="run-st cd-st st-failed">{{template "gi" "failed"}}{{tr (printf "git.gh_err_%s" .Error)}}</span>{{if .CheckedAt}}<span class="run-st cd-st st-when">{{template "gi" "clock"}}{{tr "git.as_of" (whenEn .CheckedAt)}}</span>{{end}}{{else if .CheckedAt}}<span class="run-st cd-st st-passed">{{template "gi" "passed"}}{{tr "git.gh_updated" (agoEn .CheckedAt)}}</span>{{end}}
+      </form>{{else}}<p class="muted small">{{tr "git.gh_no_repos"}}</p>{{end}}{{end}}{{end}}
     </div>
   </div>{{end}}{{end}}
   </div>

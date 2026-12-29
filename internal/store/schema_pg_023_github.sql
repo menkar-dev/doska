@@ -1,14 +1,15 @@
 -- Pull requests and test results read from GitHub (SQLite #51).
 CREATE TABLE IF NOT EXISTS git_remotes (
-	repo_id bigint PRIMARY KEY REFERENCES git_repos(id) ON DELETE CASCADE,
-	github  text   NOT NULL
+	repo_id    bigint PRIMARY KEY REFERENCES git_repos(id) ON DELETE CASCADE,
+	suggested  text   NOT NULL DEFAULT '',
+	github     text   NOT NULL DEFAULT '',
+	checked_at timestamptz,
+	error      text   NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS git_github (
-	project    text PRIMARY KEY,
-	token      text NOT NULL,
-	checked_at timestamptz,
-	error      text NOT NULL DEFAULT ''
+	project text PRIMARY KEY,
+	token   text NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS git_pulls (

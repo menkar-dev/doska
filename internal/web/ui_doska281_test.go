@@ -100,6 +100,11 @@ func TestBrowserGitDOSKA281(t *testing.T) {
 		u.fill("[data-gh-form] input", hubToken)
 		u.nav(func() { u.click("[data-gh-form] button") })
 		u.wait("saved", `document.querySelector("[data-gh-check]").checked && !!document.querySelector("[data-gh-replace]") && document.querySelector("[data-gh-form]").hidden`)
+		u.wait("the suggestion waits", `document.querySelector("[data-gh-repo] input").value === "lydia/greenhouse-api" && !!document.querySelector("[data-gh-repo] .st-when")`)
+		shoot("pr-settings-confirm", "/settings/projects/garden", section, 1440, 390)
+		u.open("/settings/projects/garden")
+		u.nav(func() { u.click("[data-gh-repo] button") })
+		u.wait("confirmed", `!document.querySelector("[data-gh-repo] .st-when")`)
 		svc.Git().Poll(context.Background())
 
 		u.open("/browse/" + main.Key)
@@ -110,7 +115,7 @@ func TestBrowserGitDOSKA281(t *testing.T) {
 		u.wait("the marks", `["passed", "failed", "running", "merged", "closed"].every((s) => document.querySelector(".board .card .git-m.git-" + s))`)
 		shoot("pr-board", "/?project=garden", func() {}, 1440)
 		u.open("/settings/projects/garden")
-		u.wait("updated", `!!document.querySelector("[data-gh] .st-passed")`)
+		u.wait("updated", `!!document.querySelector("[data-gh-repo] .st-passed")`)
 		if strings.Contains(u.jsStr(`document.documentElement.outerHTML`), hubToken) {
 			u.Errorf("the token is on the page")
 		}
@@ -119,8 +124,8 @@ func TestBrowserGitDOSKA281(t *testing.T) {
 		stub.mode.Store("token")
 		svc.Git().Poll(context.Background())
 		u.open("/settings/projects/garden")
-		u.wait("the error", `!!document.querySelector("[data-gh] .st-failed") && !!document.querySelector("[data-gh] .st-when")`)
-		shoot("pr-settings-error", "/settings/projects/garden", section, 1440)
+		u.wait("the error", `!!document.querySelector(".git-gh-row .st-failed") && !!document.querySelector("[data-gh-repo] .st-failed") && !!document.querySelector("[data-gh-repo] .st-when")`)
+		shoot("pr-settings-error", "/settings/projects/garden", section, 1440, 390)
 		u.open("/browse/" + main.Key)
 		u.wait("old data says its time", `!!document.querySelector(".yt-code .cd-stale .st-when")`)
 		shoot("pr-issue-stale", "/browse/"+main.Key, func() {}, 1440)

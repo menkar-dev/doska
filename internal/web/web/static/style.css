@@ -1680,6 +1680,7 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .git-gh-row, .git-gh form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); }
 .git-gh form input { flex: 1 1 220px; min-width: 0; max-width: 420px; }
 .git-gh form[hidden] { display: none; }
+.git-gh-repo b { min-width: 9em; overflow-wrap: anywhere; }
 .git-steps { list-style: none; counter-reset: s; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s3); }
 .git-steps li { counter-increment: s; display: grid; grid-template-columns: 24px 190px minmax(0, 1fr); gap: var(--s2); align-items: center; }
 .git-steps li::before { content: counter(s); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); font-size: var(--fs-xs); font-weight: 700; }

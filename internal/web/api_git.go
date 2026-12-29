@@ -52,6 +52,7 @@ func (a *app) routesGit(mux *router, c Config) {
 	mux.api("GET /projects/{key}/git/github", a.apiGitHub)
 	mux.api("PUT /projects/{key}/git/github", a.apiGitHubSave)
 	mux.api("DELETE /projects/{key}/git/github", a.apiGitHubOff)
+	mux.api("PUT /projects/{key}/git/github/repos/{id}", a.apiGitHubRepo)
 	mux.api("GET /projects/{key}/git/script", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.svc.Git().Require(r.Context(), r.PathValue("key")); err != nil {
 			writeErr(w, r, err)
@@ -109,6 +110,20 @@ func (a *app) apiGitHubSave(w http.ResponseWriter, r *http.Request) {
 	err := readJSON(r, &in)
 	if err == nil {
 		err = a.svc.Git().EnableGitHub(r.Context(), r.PathValue("key"), in.Token, in.Author)
+	}
+	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+}
+
+func (a *app) apiGitHubRepo(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Repo   string `json:"repo"`
+		Author string `json:"author"`
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		err = i18n.NotFound("err.nf.git_repo", 0)
+	} else if err = readJSON(r, &in); err == nil {
+		err = a.svc.Git().ConfirmGitHubRepo(r.Context(), r.PathValue("key"), id, in.Repo, in.Author)
 	}
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }

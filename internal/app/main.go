@@ -283,7 +283,7 @@ func Main() {
 
 	legacyDone := make(chan struct{})
 	go func() { svc.Tokens().LoopLegacy(ctx, time.Minute); close(legacyDone) }()
-	go svc.Git().Loop(ctx)
+	gitDone := svc.Git().Start(ctx)
 	runsDone := make(chan struct{})
 	go func() { svc.Runs().Loop(ctx, 5*time.Second); close(runsDone) }()
 	srv.RegisterOnShutdown(svc.Runs().Close)
@@ -342,6 +342,7 @@ func Main() {
 	srv.Shutdown(sctx)
 	<-legacyDone // до закрытия базы
 	<-runsDone
+	<-gitDone
 	log.Print("остановлен")
 }
 

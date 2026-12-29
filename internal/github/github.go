@@ -19,7 +19,8 @@ const API = "https://api.github.com"
 
 const (
 	answerMax = 8 << 20
-	cacheMax  = 500
+	// answers remembered per repository: the list, the pulls asked by number and the tests
+	cachePerRepo = 64
 	// requests left below this: wait for the window to reset
 	reserve = 20
 )
@@ -41,7 +42,9 @@ type Pull struct {
 	State  string `json:"state"`
 	Merged string `json:"merged_at"`
 	Update string `json:"updated_at"`
-	Head   struct {
+	// who opened it, as seen by the repository
+	Association string `json:"author_association"`
+	Head        struct {
 		Ref  string `json:"ref"`
 		SHA  string `json:"sha"`
 		Repo *struct {
@@ -75,23 +78,32 @@ type Client struct {
 	now  func() time.Time
 
 	mu    sync.Mutex
-	cache map[[32]byte]cached
+	tick  uint64
+	cache map[[32]byte]map[string]cached // by repository and token, then by path
 }
 
 type cached struct {
 	etag string
 	body []byte
+	used uint64
 }
 
 func New(base string) *Client {
-	return &Client{base: base, now: time.Now, cache: map[[32]byte]cached{}, hc: &http.Client{Timeout: 20 * time.Second,
+	return &Client{base: base, now: time.Now, cache: map[[32]byte]map[string]cached{}, hc: &http.Client{Timeout: 20 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 // Pulls returns the 50 pull requests of "owner/name" changed last.
 func (c *Client) Pulls(ctx context.Context, token, repo string) ([]Pull, error) {
 	var out []Pull
-	err := c.get(ctx, token, "/repos/"+repo+"/pulls?state=all&sort=updated&direction=desc&per_page=50", &out)
+	err := c.get(ctx, token, repo, "/pulls?state=all&sort=updated&direction=desc&per_page=50", &out)
+	return out, err
+}
+
+// Pull reads one by its number.
+func (c *Client) Pull(ctx context.Context, token, repo string, number int) (Pull, error) {
+	var out Pull
+	err := c.get(ctx, token, repo, "/pulls/"+strconv.Itoa(number), &out)
 	return out, err
 }
 
@@ -109,11 +121,11 @@ func (c *Client) Tests(ctx context.Context, token, repo, sha string) (Tests, err
 		Total int    `json:"total_count"`
 	}
 	sha = url.PathEscape(sha)
-	errRuns := c.get(ctx, token, "/repos/"+repo+"/actions/runs?per_page=50&head_sha="+sha, &runs)
+	errRuns := c.get(ctx, token, repo, "/actions/runs?per_page=50&head_sha="+sha, &runs)
 	if errRuns != nil && !errors.Is(errRuns, ErrAccess) && !errors.Is(errRuns, ErrMissing) {
 		return "", errRuns
 	}
-	errStatus := c.get(ctx, token, "/repos/"+repo+"/commits/"+sha+"/status", &status)
+	errStatus := c.get(ctx, token, repo, "/commits/"+sha+"/status", &status)
 	if errStatus != nil && (errRuns != nil || !errors.Is(errStatus, ErrAccess) && !errors.Is(errStatus, ErrMissing)) {
 		return "", errStatus
 	}
@@ -147,15 +159,13 @@ func (c *Client) Tests(ctx context.Context, token, repo, sha string) (Tests, err
 }
 
 // get asks with If-None-Match: an unchanged answer costs nothing against the limit.
-func (c *Client) get(ctx context.Context, token, path string, v any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
+func (c *Client) get(ctx context.Context, token, repo, path string, v any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/repos/"+repo+path, nil)
 	if err != nil {
 		return ErrNet
 	}
-	key := sha256.Sum256([]byte(token + "\x00" + path))
-	c.mu.Lock()
-	old, known := c.cache[key]
-	c.mu.Unlock()
+	key := sha256.Sum256([]byte(token + "\x00" + repo))
+	old, known := c.recall(key, path)
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -176,14 +186,14 @@ func (c *Client) get(ctx context.Context, token, path string, v any) error {
 		if err != nil || len(body) > answerMax {
 			return ErrNet
 		}
-		old = cached{etag: res.Header.Get("ETag"), body: body}
-		if old.etag != "" {
-			c.mu.Lock()
-			if len(c.cache) >= cacheMax {
-				clear(c.cache)
+		// only the fields read here are remembered
+		if json.Unmarshal(body, v) != nil {
+			return ErrNet
+		}
+		if etag := res.Header.Get("ETag"); etag != "" {
+			if small, err := json.Marshal(v); err == nil {
+				c.remember(key, path, cached{etag: etag, body: small})
 			}
-			c.cache[key] = old
-			c.mu.Unlock()
 		}
 	case res.StatusCode == http.StatusTooManyRequests,
 		res.StatusCode == http.StatusForbidden && (errLeft == nil && left == 0 || res.Header.Get("Retry-After") != ""):
@@ -197,13 +207,48 @@ func (c *Client) get(ctx context.Context, token, path string, v any) error {
 	default:
 		return ErrNet
 	}
-	if json.Unmarshal(old.body, v) != nil {
+	if res.StatusCode == http.StatusNotModified && json.Unmarshal(old.body, v) != nil {
 		return ErrNet
 	}
 	if res.StatusCode == http.StatusOK && errLeft == nil && left < reserve {
 		return LimitError{c.reset(res.Header)}
 	}
 	return nil
+}
+
+func (c *Client) recall(repo [32]byte, path string) (cached, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.cache[repo][path]
+	if ok {
+		c.tick++
+		e.used = c.tick
+		c.cache[repo][path] = e
+	}
+	return e, ok
+}
+
+// remember makes room by forgetting the answer of the repository used longest ago.
+func (c *Client) remember(repo [32]byte, path string, e cached) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m := c.cache[repo]
+	if m == nil {
+		m = map[string]cached{}
+		c.cache[repo] = m
+	}
+	if _, ok := m[path]; !ok && len(m) >= cachePerRepo {
+		oldest, at := "", uint64(0)
+		for p, x := range m {
+			if oldest == "" || x.used < at {
+				oldest, at = p, x.used
+			}
+		}
+		delete(m, oldest)
+	}
+	c.tick++
+	e.used = c.tick
+	m[path] = e
 }
 
 func (c *Client) reset(h http.Header) time.Time {

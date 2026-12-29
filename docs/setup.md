@@ -241,12 +241,16 @@ that issue of the same project, under "Code", and the board card gets a branch m
 Off until a project administrator turns it on: Settings → Project → Git. The board asks GitHub every 5 minutes, so it
 needs no address reachable from outside.
 
-1. Set `TASKBOARD_SECRET_KEY` (`openssl rand -hex 32`) and restart. Changing it means entering the tokens again.
-2. Run the current `doska-git.sh` in the repository: it names the GitHub repository (`owner/name`) to the board.
-3. Make a fine-grained personal access token for those repositories with read access to Pull requests, Actions and
-   Commit statuses, and save it in the settings. The board only reads; it never shows the token again.
+1. Set `TASKBOARD_SECRET_KEY` and restart. It must be random (`openssl rand -hex 32`), not a phrase. Changing it means
+   entering the tokens again.
+2. Make a fine-grained personal access token for the needed repositories only, with read access to Pull requests,
+   Actions and Commit statuses, and save it in the settings. The board only reads, but cannot check what else a token
+   may do; it never shows the token again.
+3. Confirm the GitHub repository (`owner/name`) of each connected repository. The hook only suggests the name; the board
+   reads nothing until an administrator confirms it. Another name removes the pull requests of the former one.
 
-A pull request shows in the issues its branch or title names. Test results are those of GitHub Actions and commit
+A pull request shows in the issues its branch or title names; one from a fork only if its author is the owner, a member
+or a collaborator of the repository. An issue keeps the 20 newest. Test results are those of GitHub Actions and commit
 statuses. Without a connection the last data stays, with its time. Turning it off forgets the token and removes the pull
 requests. Search: `pr = open`, `pr = merged`, `pr is empty`.
 
