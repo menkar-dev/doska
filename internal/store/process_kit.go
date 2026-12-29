@@ -18,7 +18,7 @@ func DoskaFlow() WorkflowInput {
 			{Key: "in_progress", Label: "In Progress", Category: "active"},
 			{Key: "review", Label: "Code Review", Category: "active"},
 			{Key: "blocked", Label: "Blocked", Category: "waiting"},
-			{Key: "waiting_owner", Label: "Waiting for Owner", Category: "waiting", WaitsOwner: true},
+			{Key: "waiting_owner", Label: "Waiting for a decision", Category: "waiting", WaitsOwner: true},
 			{Key: "done", Label: "Done", Category: "done"},
 			{Key: "cancelled", Label: "Won't Do", Category: "cancelled"},
 		},

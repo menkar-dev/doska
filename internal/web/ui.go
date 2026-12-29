@@ -615,6 +615,7 @@ type common struct {
 	People       service.People
 	IsAdmin      bool
 	OwnerNoPw    bool // админу — баннер «задайте пароль»
+	Backup       *lateBackup
 	ctx          context.Context
 	ReadOnly     bool       // нигде нет права писать: кнопки изменения скрыты
 	SN           i18n.Names // имена статусов по ролям в процессе страницы
@@ -642,6 +643,8 @@ func (c common) names() i18n.Names {
 }
 
 func (c *common) forWorkflow(w *workflow.Workflow) { c.SN = workflow.NamesOfWorkflow(w, c.Lang) }
+
+type lateBackup struct{ At string } // At is empty when there is no copy at all
 
 type sprintPick struct {
 	T     *store.Task
@@ -672,8 +675,15 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		}
 	}
 	noPw := false
+	var backup *lateBackup
 	if service.IsAdmin(r.Context()) && service.PrincipalOf(r.Context()) != nil {
 		noPw = a.svc.Users().OwnerWithoutPassword(r.Context())
+		if last, late := a.backup.state(); late {
+			backup = &lateBackup{}
+			if !last.IsZero() {
+				backup.At = last.UTC().Format(store.TimeLayout)
+			}
+		}
 	}
 	unread, _ := a.svc.Notifications().Unread(r.Context(), "")
 	people, _ := a.svc.Users().People(r.Context())
@@ -681,7 +691,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
-	return common{Create: a.createForm(r.Context(), projects, sprints), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
+	return common{Create: a.createForm(r.Context(), projects, sprints), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Backup: backup, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		People: people, Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}

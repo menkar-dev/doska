@@ -4,6 +4,7 @@
 # an installation with .env from the sources in OLD (default: OLD_REF, the last version that needed them).
 #   scripts/first-start-test.sh
 # Own project, container, volume and image names (NAME) and port (PORT); everything it made is removed at the end.
+# no `| grep -q` here: it stops reading at the first match, and pipefail turns that into "not found"
 set -Eeuo pipefail
 trap 'echo "FAIL: line $LINENO: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")/.."
@@ -76,7 +77,39 @@ make_issue() {
 	api -d '{"key":"first"}' "$URL/api/projects" >"$WORK/out" || die "create a project: $(cat "$WORK/out")"
 	api -d '{"title":"survives","project":"first"}' "$URL/api/tasks" >"$WORK/out" || die "create an issue: $(cat "$WORK/out")"
 }
-has_issue() { api "$URL/api/tasks?backlog=1" | grep -q '"survives"' || die "the issue is gone"; }
+# the time of the dump, through the volume the board only reads
+backup_time() { docker compose exec -T pgbackup cat /backup-state/last-backup 2>/dev/null | tr -d '\r'; }
+backup_noted() {
+	for _ in $(seq 1 60); do
+		[[ $(backup_time) =~ ^[0-9]+$ ]] && return 0
+		sleep 1
+	done
+	docker compose logs pgbackup --tail 20 >&2
+	die "no time of the last dump"
+}
+health() { docker exec "$P" /doska -health | tr -d '\r'; }
+backup_check() {
+	local t
+	backup_noted; t=$(backup_time)
+	docker inspect -f '{{range .Mounts}}{{.Destination}}={{.RW}} {{end}}' "$P" >"$WORK/mounts"
+	grep -q '/backup-state=false' "$WORK/mounts" && ! grep -q '/backups=' "$WORK/mounts" || die "the board's mounts: $(cat "$WORK/mounts")"
+	# a restart: the board reads the file at most once a minute
+	docker compose exec -T pgbackup sh -c 'echo 1 >/backup-state/last-backup'
+	docker compose restart doska >/dev/null 2>&1; healthy_line
+	[ "$(health)" = $'ok\nbackup: late' ] || die "the board did not read a late time: $(health)"
+	curl -s -b "$WORK/jar" "$URL/" | grep 'docs/setup[.a-z]*md#' >/dev/null || die "no banner about the backup"
+	docker compose exec -T pgbackup sh -c "echo $t >/backup-state/last-backup"
+	docker compose restart doska >/dev/null 2>&1; healthy
+	! curl -s -b "$WORK/jar" "$URL/" | grep 'docs/setup[.a-z]*md#' >/dev/null || die "a banner with a fresh backup"
+}
+healthy_line() {
+	for _ in $(seq 1 60); do
+		[ "$(health 2>/dev/null | head -1)" = ok ] && return 0
+		sleep 1
+	done
+	die "the board does not answer"
+}
+has_issue() { api "$URL/api/tasks?backlog=1" | grep '"survives"' >/dev/null || die "the issue is gone"; }
 
 secret() { docker compose run --rm --no-deps -T --entrypoint cat approle "/secrets/$1/password" 2>/dev/null; }
 sql() { docker compose exec -T postgres psql -X -qtA -v ON_ERROR_STOP=1 -U taskboard_owner -d "${DB:-taskboard}" -c "$1"; }
@@ -94,7 +127,7 @@ no_leak() {
 	for pw in "$owner" "$app" "$OWNER_PW"; do
 		! grep -qF -- "$pw" "$WORK/logs" "$WORK/inspect" "$WORK/history" || die "a password in the log, inspect or layers"
 	done
-	! docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$P" | grep -q secret-owner || die "the board mounts the schema owner's secret"
+	! docker inspect -f '{{range .Mounts}}{{.Name}} {{end}}' "$P" | grep secret-owner >/dev/null || die "the board mounts the schema owner's secret"
 }
 
 step "fresh folder, no .env: docker compose up -d"
@@ -102,9 +135,11 @@ sources "$WORK/src" compose.yaml
 cd "$WORK/src"
 docker compose up -d
 healthy
-docker compose logs doska 2>&1 | grep -q 'set-password' || die "the log does not say how to set the password of the owner account"
+docker compose logs doska 2>&1 | grep 'set-password' >/dev/null || die "the log does not say how to set the password of the owner account"
 set_owner; signin; make_issue; has_issue; no_leak
 ok "up, sign-in, issue, no password in logs, inspect, layers"
+backup_check
+ok "the time of the first dump is there, the board reads it and nothing else of the copies"
 docker compose run --rm --no-deps -T --entrypoint sh approle -c 'stat -c "%a %u:%g %n" /secrets/*/*'
 
 step "repeated up"
@@ -136,7 +171,7 @@ printf 'POSTGRES_PASSWORD=envowner%s\nTASKBOARD_APP_PASSWORD=envapp%s\n' "$$" "$
 docker compose up -d
 healthy; signin; has_issue
 [ "$(secret owner)" = "envowner$$" ] && [ "$(secret app)" = "envapp$$" ] || die ".env does not win"
-docker compose logs pgowner 2>&1 | grep -q 'replaced' || die "pgowner did not say what it did"
+docker compose logs pgowner 2>&1 | grep 'replaced' >/dev/null || die "pgowner did not say what it did"
 rm .env
 docker compose up -d
 healthy; signin; has_issue
@@ -149,7 +184,7 @@ docker volume rm "${P}_secret-owner" "${P}_secret-app" "${P}_pgtools" >/dev/null
 docker compose up -d
 healthy; signin; has_issue
 [ "$(secret owner)" != "envowner$$" ] || die "no new password"
-docker compose run --rm --no-deps -T pgbackup once lost | grep -q lost- || die "backup after the new password"
+docker compose run --rm --no-deps -T pgbackup once lost | grep lost- >/dev/null || die "backup after the new password"
 no_leak
 ok "new passwords, the same data"
 
@@ -182,7 +217,8 @@ renamed deploy/compose.yaml "$WORK/one/compose.yaml"
 cd "$WORK/one"
 docker compose up -d
 healthy; set_owner; signin; make_issue; has_issue; no_leak
-docker compose run --rm --no-deps -T pgbackup once one | grep -q one- || die "backup without a script next to it"
+backup_check
+docker compose run --rm --no-deps -T pgbackup once one | grep one- >/dev/null || die "backup without a script next to it"
 docker compose down -v >/dev/null 2>&1
 ok "one file is enough"
 cd - >/dev/null
@@ -208,7 +244,9 @@ docker compose up -d --build
 healthy; signin; has_issue
 [ "$(verifier)" = "$old_verifier" ] || die "the upgrade changed the database password"
 [ "$(secret owner)" = "oldowner$$" ] && [ "$(secret app)" = "oldapp$$" ] || die "not the passwords of .env"
-! docker compose logs pgowner 2>&1 | grep -q replaced || die "pgowner touched a password that works"
+! docker compose logs pgowner 2>&1 | grep replaced >/dev/null || die "pgowner touched a password that works"
+# the dump of the old version is younger than a day: its time must be noted without a new one
+backup_noted
 ok "an installation with .env goes on as it was"
 
 echo; echo "ALL OK"

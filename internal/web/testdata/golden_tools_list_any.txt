@@ -1435,7 +1435,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "The status screen: counters per status with SP (for \"done\" — also over 7 days), \"Blocked\" — a marker for open blockers, a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for a decision, waiting for a device, in review, blocked, in progress — with the age in status. Filters: project, label.",
+   "description": "The status screen: counters per status with SP (for \"done\" — also over 7 days), \"Blocked\" — a marker for open blockers, a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for a decision, waiting for something else (if the workflow has such a status), in review, blocked, in progress — with the age in status. Filters: project, label.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {

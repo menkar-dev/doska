@@ -173,7 +173,7 @@ func TestEffectsCorpus(t *testing.T) {
 	_ = m2
 	do("project workflow move", "POST", "/api/projects/mig/workflow", map[string]any{"workflow_id": free.ID, "author": "claude-dev",
 		"mapping": map[string]string{"todo": "open", "ready": "open", "in_progress": "closed", "review": "work", "qa": "work",
-			"waiting_owner": "work", "waiting_device": "work", "done": "closed", "cancelled": "closed"}})
+			"waiting_owner": "work", "done": "closed", "cancelled": "closed"}})
 
 	cm := mk("create watched", "infra", "Наблюдаемая", map[string]any{"assignee": "claude-review"})
 	do("watch by qa", "POST", path(cm)+"/watch", map[string]any{"author": "claude-qa"})

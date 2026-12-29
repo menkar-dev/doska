@@ -80,6 +80,7 @@ func Main() {
 		Limiter:             web.NewLimiter(10, 30*time.Second),
 		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
+		BackupStateFile:     os.Getenv("BACKUP_STATE_FILE"),
 	}
 	if cfg.PublicURL, err = web.PublicURL(os.Getenv("PUBLIC_URL")); err != nil {
 		log.Fatal(err)

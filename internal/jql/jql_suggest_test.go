@@ -157,8 +157,8 @@ func TestSuggestStatusValues(t *testing.T) {
 	if len(r.Items) < 2 || r.Items[0].Text != "In Progress" {
 		t.Errorf("префикс «in»: %v", texts(r))
 	}
-	// «Waiting for Owner» содержит «in», но стоит после «In Progress».
-	if it := find(r, "Waiting for Owner"); it == nil || r.Items[0].Text != "In Progress" {
+	// «Waiting for a decision» содержит «in», но стоит после «In Progress».
+	if it := find(r, "Waiting for a decision"); it == nil || r.Items[0].Text != "In Progress" {
 		t.Errorf("вхождение после префикса: %v", texts(r))
 	}
 	if r = sg(t, s, "status = zzz|"); len(r.Items) != 0 {

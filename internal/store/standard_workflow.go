@@ -92,6 +92,15 @@ func applyStandardWorkflow(tx pgxRunner) error {
 	if err != nil || !ok {
 		return err
 	}
+	gone, ok, err := standardWorkflowGone(tx, w)
+	if err != nil || !ok {
+		return err
+	}
+	for _, key := range gone {
+		if err := tx.exec(`DELETE FROM workflow_statuses WHERE workflow_id = 1 AND key = ?`, key); err != nil {
+			return err
+		}
+	}
 	for _, s := range w.Statuses {
 		var wip any
 		if s.WIP > 0 {
@@ -108,15 +117,44 @@ func applyStandardWorkflow(tx pgxRunner) error {
 			return err
 		}
 	}
+	moves := 0
 	for _, s := range w.Statuses {
+		moves += len(w.Transitions[s.Key])
 		for _, to := range w.Transitions[s.Key] {
 			if err := tx.exec(`INSERT INTO workflow_transitions (workflow_id, from_key, to_key) VALUES (1, ?, ?)`, s.Key, to); err != nil {
 				return err
 			}
 		}
 	}
-	return tx.exec(`INSERT INTO audit (at, author, subject, text) VALUES (now(), 'миграция', 'workflow:1',
-		'Процесс «Standard» доведён до формы живой доски: 9 статусов с флагами и WIP, 35 переходов')`)
+	// a board that starts has no history to keep
+	if n, err := tx.column(`SELECT CAST(count(*) AS TEXT) FROM tasks`); err != nil || len(n) != 1 || n[0] == "0" {
+		return err
+	}
+	return tx.exec(`INSERT INTO audit (at, author, subject, text) VALUES (now(), 'миграция', 'workflow:1', ?)`,
+		fmt.Sprintf("Процесс «Standard» доведён до формы живой доски: %d статусов с флагами и WIP, %d переходов", len(w.Statuses), moves))
+}
+
+// Statuses of the seed the target does not have. If one holds issues, the step leaves the workflow as it is: ok is false.
+func standardWorkflowGone(tx pgxRunner, w stdWorkflow) (gone []string, ok bool, err error) {
+	keep := map[string]bool{}
+	for _, s := range w.Statuses {
+		keep[s.Key] = true
+	}
+	for _, s := range w.Untouched {
+		if keep[s.Key] {
+			continue
+		}
+		// by label: at this step task_state has no key yet, and in the seed the labels are its own
+		n, err := tx.column(`SELECT CAST(count(*) AS TEXT) FROM task_state WHERE workflow_id = 1 AND label = ?`, s.Label)
+		if err != nil {
+			return nil, false, err
+		}
+		if len(n) != 1 || n[0] != "0" {
+			return nil, false, nil
+		}
+		gone = append(gone, s.Key)
+	}
+	return gone, true, nil
 }
 
 func verifyStandardWorkflow(tx pgxRunner) error {

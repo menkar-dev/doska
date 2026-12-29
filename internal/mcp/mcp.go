@@ -1407,7 +1407,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		Name:        "get_status",
 		Annotations: readOnly,
 		Description: "The status screen: counters per status with SP (for \"done\" — also over 7 days), \"Blocked\" — a marker for open blockers, " +
-			"a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for a decision, waiting for a device, in review, " +
+			"a breakdown by projects and epics with the share done, an epic × status matrix and lists: waiting for a decision, waiting for something else (if the workflow has such a status), in review, " +
 			"blocked, in progress — with the age in status. Filters: project, label.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in statusIn) (*mcp.CallToolResult, any, error) {
 		rep, err := svc.Reports().Status(ctx, in.Project, in.Label)
