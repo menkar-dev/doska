@@ -97,7 +97,7 @@ func TestPGCreatorUsesIndex(t *testing.T) {
 	store.Must(t, err)
 	store.Mk(t, s, "one", func(n *store.NewTask) { n.Project = "infra"; n.Author = "ada" })
 	store.MustExec(t, s.DB, `INSERT INTO tasks (title, status_id, project, rank, search, created_at, updated_at, type, seq)
-		SELECT title || g, status_id, project, rank + g, search, created_at, updated_at, type, seq + g FROM tasks, generate_series(1, 10000) g`)
+		SELECT title || g::text, status_id, project, rank + g, search, created_at, updated_at, type, seq + g FROM tasks, generate_series(1, 10000) g`)
 	store.MustExec(t, s.DB, `ANALYZE tasks`)
 	q, err := jql.CompileJQL(ctx, s.DB, "creator = ada", time.Now())
 	store.Must(t, err)
