@@ -8,6 +8,7 @@ hooks_used='post-commit post-checkout post-merge post-rewrite pre-push'
 begin='# >>> doska-git'
 end='# <<< doska-git'
 created='# doska-git: created'
+chain='# doska-git: chain'
 
 die() { printf 'doska-git: %s\n' "$1" >&2; exit 1; }
 
@@ -19,10 +20,12 @@ cd "$top" || die 'cannot enter the repository'
 common=$(cd "$(git rev-parse --git-common-dir)" && pwd) || die 'no git directory'
 hooks=$(git rev-parse --git-path hooks) && mkdir -p "$hooks" && hooks=$(cd "$hooks" && pwd) || die 'no hooks directory'
 dir=$common/doska
+# somebody else's hooks wait here under their own names: a hook may pick its job by its name
+side=$hooks/pre-doska.d
 
 # strips our lines; prints nothing when only the shebang and blanks would remain
 foreign_part() {
-	sed -e "/^$begin\$/,/^$end\$/d" -e "/^$created\$/d" -e '/\.pre-doska" "\$@"$/d' "$1"
+	sed -e "/^$begin\$/,/^$end\$/d" -e "/^$created\$/d" -e "/ $chain\$/d" "$1"
 }
 
 disconnect_hook() {
@@ -35,14 +38,24 @@ disconnect_hook() {
 			rm -f "$file"
 		fi
 	fi
-	if [ ! -e "$file" ] && { [ -e "$file.pre-doska" ] || [ -L "$file.pre-doska" ]; }; then
-		mv "$file.pre-doska" "$file"
+	if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+		if [ -L "$side/$1.link" ]; then
+			rm -f "$side/$1"
+			mv "$side/$1.link" "$file"
+		elif [ -e "$side/$1" ] || [ -L "$side/$1" ]; then
+			mv "$side/$1" "$file"
+		fi
+		rmdir "$side" 2>/dev/null
 	fi
+}
+disconnect_all() {
+	for h in $hooks_used; do disconnect_hook "$h"; done
 }
 
 if [ "${1:-}" = --remove ]; then
-	for h in $hooks_used; do disconnect_hook "$h"; done
+	disconnect_all
 	rm -rf "$dir"
+	case $hooks in "$common"/*) ;; *) printf 'doska-git: hooks are in %s (core.hooksPath): every repository that uses them stops reporting.\n' "$hooks" ;; esac
 	echo 'doska-git: disconnected. Remove the repository on the board too: Settings > Git.'
 	exit 0
 fi
@@ -69,7 +82,7 @@ fi
 printf '%s\n' "$token" | grep -Eq '^dsg_[0-9a-f]{12}_[0-9a-f]{64}$' || die 'this is not a repository token'
 
 # the last part of the remote address only: the rest may carry credentials
-name=$(git config --get remote.origin.url | sed -e 's#[/\\]*$##' -e 's#\.git$##' -e 's#.*[/\\:]##')
+name=$(git config --get remote.origin.url | sed -e 's#.*@##' -e 's#[/\\]*$##' -e 's#\.git$##' -e 's#.*[/\\:]##')
 [ -n "$name" ] || { name=$(basename "$common"); [ "$name" != .git ] || name=$(basename "$(dirname "$common")"); name=${name%.git}; }
 
 old_umask=$(umask)
@@ -204,6 +217,7 @@ if [ "$code" = 401 ]; then
 	if [ -n "$kept" ] && [ "$kept" != "$token" ]; then
 		printf '%s\n' "$kept" >"$dir/token"
 	else
+		disconnect_all
 		rm -rf "$dir"
 	fi
 	die 'the board did not accept the token'
@@ -232,25 +246,81 @@ EOF
 	echo "$end"
 }
 
-# a hook of somebody else stays as it was: a shell one gets our block after its first line, any other is called by ours
+# a hook of somebody else stays as it was: a shell one gets our block after its first line, any other is moved aside under
+# its own name and run by ours
+is_used() {
+	case " $hooks_used " in *" $1 "*) ;; *) return 1 ;; esac
+}
+# the hook next to it that a symlink points at
+sibling() {
+	to=$(readlink "$1") || return 1
+	to=${to#./}
+	case $to in */*) return 1 ;; esac
+	printf '%s' "$to"
+}
+moves() { # hook: is it moved aside
+	f=$hooks/$1
+	[ -e "$f" ] || [ -L "$f" ] || return 1
+	if [ -L "$f" ] || [ ! -f "$f" ] || [ ! -x "$f" ]; then return 0; fi
+	# a shell hook that others link to must not get our block: they would run it too
+	case $targets in *" $1 "*) return 0 ;; esac
+	! head -n 1 "$f" | grep -Eq '^#!.*[/ ](ba|da|a|z)?sh([[:space:]]|$)'
+}
+
 connect_hook() {
 	file=$hooks/$1
-	disconnect_hook "$1"
-	if [ -f "$file" ] && [ -x "$file" ] && [ ! -L "$file" ] && head -n 1 "$file" | grep -Eq '^#!.*[/ ](ba|da|a|z)?sh([[:space:]]|$)'; then
-		{ head -n 1 "$file"; block "$1"; tail -n +2 "$file"; } >"$file.doska-tmp" && cat "$file.doska-tmp" >"$file"
-		rm -f "$file.doska-tmp"
-		return
-	fi
-	call=
 	if [ -e "$file" ] || [ -L "$file" ]; then
-		[ ! -e "$file.pre-doska" ] || die "$file.pre-doska is in the way"
-		# a hook that was switched off stays off
-		[ ! -x "$file" ] || call="exec \"\$(dirname \"\$0\")/$1.pre-doska\" \"\$@\""
-		mv "$file" "$file.pre-doska"
+		if ! moves "$1"; then
+			{ head -n 1 "$file"; block "$1"; tail -n +2 "$file"; } >"$file.doska-tmp" && cat "$file.doska-tmp" >"$file"
+			rm -f "$file.doska-tmp"
+			return
+		fi
+		mkdir -p "$side" || die "cannot make $side"
+		to=
+		[ ! -L "$file" ] || to=$(readlink "$file")
+		case $to in
+		'' | /* | ?:*) mv "$file" "$side/$1" ;;
+		*)
+			if s=$(sibling "$file") && is_used "$s"; then
+				mv "$file" "$side/$1"
+			else
+				# a relative link would miss from one folder down: keep it for --remove, run through another
+				mv "$file" "$side/$1.link" && ln -s "../$to" "$side/$1"
+			fi
+			;;
+		esac
+		call=1
+	else
+		call=
 	fi
-	{ printf '#!/bin/sh\n%s\n' "$created"; block "$1"; [ -z "$call" ] || printf '%s\n' "$call"; } >"$file"
+	{
+		printf '#!/bin/sh\n%s\n' "$created"
+		block "$1"
+		[ -z "$call" ] || printf 'f=$(dirname "$0")/pre-doska.d/%s; [ ! -x "$f" ] || exec "$f" "$@" %s\n' "$1" "$chain"
+	} >"$file"
 	chmod +x "$file"
 }
+
+# everything that can stop the connecting is checked before the first hook changes
+disconnect_all
+refuse() {
+	rm -rf "$dir"
+	die "$1"
+}
+targets=' '
+for l in "$hooks"/*; do
+	[ -L "$l" ] && to=$(sibling "$l") && is_used "${l##*/}" && targets="$targets$to "
+done
+for h in $hooks_used; do
+	if moves "$h" && { [ -e "$side/$h" ] || [ -L "$side/$h" ] || [ -L "$side/$h.link" ]; }; then
+		refuse "$side/$h is in the way"
+	fi
+done
+for l in "$hooks"/*; do
+	if [ -L "$l" ] && ! is_used "${l##*/}" && to=$(sibling "$l") && is_used "$to" && moves "$to"; then
+		refuse "${l##*/} is a link to $to, which cannot be chained without breaking it; point it at another file"
+	fi
+done
 
 for h in $hooks_used; do connect_hook "$h"; done
 

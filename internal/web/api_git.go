@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -19,6 +20,12 @@ import (
 const gitReportPath = apiV1 + "/git/report"
 
 const gitReportMax = 1 << 20
+
+// accepted reports per repository: a long queue or a big rebase goes through at once, a loop does not
+const (
+	gitBurst  = 300
+	gitRefill = 2 * time.Second
+)
 
 //go:embed gitscript/doska-git.sh
 var gitScript string
@@ -70,6 +77,7 @@ func (a *app) apiGitRepos(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) apiGitConnect(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	v, err := a.svc.Git().Connect(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
 	reply(w, r, http.StatusCreated, v, err)
 }
@@ -86,6 +94,7 @@ func (a *app) apiGitRemove(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) gitReportRoutes(c Config) *recMux {
 	mux := &recMux{ServeMux: http.NewServeMux()}
+	pace := NewLimiter(gitBurst, gitRefill)
 	mux.HandleFunc("POST "+gitReportPath, func(w http.ResponseWriter, r *http.Request) {
 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		token = strings.TrimSpace(token)
@@ -107,6 +116,11 @@ func (a *app) gitReportRoutes(c Config) *recMux {
 		// the token first: a stranger learns nothing past 401
 		if err := a.svc.Git().Authenticate(r.Context(), token); err != nil {
 			fail(err)
+			return
+		}
+		// the public half of the token names the repository
+		if !pace.Acquire(token[:strings.LastIndexByte(token, '_')]) {
+			tooMany(w, r)
 			return
 		}
 		if ct, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); strings.TrimSpace(ct) != "text/plain" {

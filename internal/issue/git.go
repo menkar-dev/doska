@@ -145,6 +145,9 @@ func ConnectGitRepo(ctx context.Context, units AdminRepo, project, author string
 
 func RemoveGitRepo(ctx context.Context, units AdminRepo, project string, id int64, author string) error {
 	return units.Write(ctx, func(atx AdminTx) error {
+		if err := CheckProjectWritable(ctx, atx.ProjectTx(), project); err != nil {
+			return err
+		}
 		name, found, err := atx.GitTx().RemoveGitRepo(ctx, project, id)
 		if err != nil {
 			return err
@@ -234,15 +237,15 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 				return i18n.Invalid("err.git.report")
 			}
 		}
+		if archived, found, err := atx.ProjectTx().ProjectState(ctx, repo.Project); err != nil || archived || !found {
+			return err
+		}
 		now := atx.Stamp()
 		at, err := time.Parse(TimeLayout, now)
 		if err != nil {
 			return err
 		}
 		if err := tx.TouchGitRepo(ctx, id, name, gitText(in.Host, gitMaxName), now, len(in.Commits) > 0); err != nil {
-			return err
-		}
-		if archived, found, err := atx.ProjectTx().ProjectState(ctx, repo.Project); err != nil || archived || !found {
 			return err
 		}
 		known := map[string]int64{} // 0: nothing to link to

@@ -96,6 +96,15 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
 	call("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
+	gitSeed := func(project, issueKey, mark, sha string) {
+		var v struct{ Token string }
+		if err := json.Unmarshal(owner.want(t, "POST", "/api/v1/projects/"+project+"/git/repos", map[string]any{}, 201), &v); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := gitPost(t, srv.URL, v.Token, gitMsg(mark+"-repo", issueKey+"-"+mark+"-branch", true, nil, [2]string{sha, mark + "-commit"})); code != 204 {
+			t.Fatalf("git seed: %d %s", code, out)
+		}
+	}
 	// метка видна всем, но число и выборки — без чужих задач
 	call("create_label", map[string]any{"key": "elsewhere"})
 	call("create_version", map[string]any{"project": "infra", "name": "v1"})
@@ -104,6 +113,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		"create_labels": true, "estimate": 3, "sprint": "Shared", "fix_version": "v1", "parent": epic}))
 	b := key(call("create_task", map[string]any{"project": "infra", "title": "infra b", "assignee": "bob", "estimate": 2, "sprint": "Shared"}))
 	watch(a)
+	gitSeed("infra", a, "infra", shaA)
 	call("add_comment", map[string]any{"id": a, "text": "infra comment"})
 	call("log_work", map[string]any{"id": a, "hours": 1.5})
 	call("update_task", map[string]any{"id": b, "status": "in_progress"})
@@ -143,6 +153,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		if err := st.SetMember(ctx, "zqhid", u.ID, ""); err != nil {
 			t.Fatal(err)
 		}
+		gitSeed("zqhid", h, "zq", shaB)
 		call("add_comment", map[string]any{"id": h, "text": "zq-ghost-comment @alice"})
 		call("log_work", map[string]any{"id": h, "hours": 2.5, "comment": "zq-work"})
 		call("attach_file", map[string]any{"task": h, "name": "zq-ghost.txt", "text": "zq"})
@@ -320,6 +331,8 @@ func zqRequests() []zqReq {
 		b(q("/api/v1/search", "jql", "priority = P2")),
 		c(q("/api/v1/search", "jql", "assignee = bob")),
 		c(q("/api/v1/search", "jql", "label = common")),
+		c(q("/api/v1/search", "jql", "branch is not empty")),
+		e(q("/api/v1/search", "jql", "branch ~ zq")),
 		c(q("/api/v1/search", "jql", "sprint = Shared")),
 		c(q("/api/v1/search", "jql", "text ~ ghost")),
 		c(q("/api/v1/search", "jql", "project = nope")),

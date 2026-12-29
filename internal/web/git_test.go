@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -200,6 +202,86 @@ func TestGitReport(t *testing.T) {
 	script := string(e.admin.want(t, "GET", "/api/v1/projects/infra/git/script", nil, 200))
 	if !strings.Contains(script, "url='http://127.0.0.1:") || strings.Contains(script, "__DOSKA_URL__") {
 		t.Fatal("the script has no address")
+	}
+}
+
+func TestGitLimits(t *testing.T) {
+	e := newOneProject(t)
+	id := e.card(t, "infra", "one")
+	var key string
+	store.Must(t, e.st.DB.QueryRow(fmt.Sprintf(`SELECT p.prefix || '-' || t.seq FROM tasks t JOIN projects p ON p.key = t.project WHERE t.id = %d`, id)).Scan(&key))
+
+	req, err := http.NewRequest("POST", e.srv.URL+"/api/v1/projects/infra/git/repos", strings.NewReader("{}"))
+	store.Must(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(e.admin.cookie)
+	res, err := http.DefaultClient.Do(req)
+	store.Must(t, err)
+	res.Body.Close()
+	if res.StatusCode != 201 || res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("token answer: %d %q", res.StatusCode, res.Header.Get("Cache-Control"))
+	}
+	repoID, token := gitConnect(t, e, "infra")
+
+	// the card says what it leaves out
+	var commits [][2]string
+	for i := range 25 {
+		commits = append(commits, [2]string{fmt.Sprintf("%040x", i+1), fmt.Sprintf("step %d", i)})
+	}
+	if code, out := gitPost(t, e.srv.URL, token, gitMsg("api", key+"-x", true, nil, commits...)); code != 204 {
+		t.Fatalf("report: %d %s", code, out)
+	}
+	if page := string(e.admin.want(t, "GET", "/browse/"+key, nil, 200)); !strings.Contains(page, "Last 20 of 25") {
+		t.Fatal("the list is cut without a word")
+	}
+
+	// an archived project: nothing is written, nothing is removed
+	state := func() string {
+		var v string
+		store.Must(t, e.st.DB.QueryRow(`SELECT last_at || committed_at || (SELECT COUNT(*) FROM git_commits) || (SELECT COUNT(*) FROM git_repos)
+			FROM git_repos WHERE last_at IS NOT NULL`).Scan(&v))
+		return v
+	}
+	before := state()
+	e.admin.want(t, "POST", "/api/v1/projects/infra/archive", map[string]any{"confirm": true}, 200)
+	time.Sleep(10 * time.Millisecond)
+	if code, out := gitPost(t, e.srv.URL, token, gitMsg("api", key+"-y", true, nil, [2]string{shaA, "late"})); code != 204 {
+		t.Fatalf("report to an archived project: %d %s", code, out)
+	}
+	if code, out := e.admin.do(t, "DELETE", fmt.Sprintf("/api/v1/projects/infra/git/repos/%d", repoID), nil); code < 400 {
+		t.Fatalf("removal in an archived project: %d %s", code, out)
+	}
+	if after := state(); after != before {
+		t.Fatalf("an archived project changed: %s -> %s", before, after)
+	}
+
+	// accepted reports run out too, for one repository only
+	_, other := gitConnect(t, e, "zebra")
+	limited := false
+	for i := 0; i < gitBurst+200 && !limited; i++ {
+		code, _ := gitPost(t, e.srv.URL, token, gitMsg("api", "main", true, nil))
+		limited = code == 429
+		if !limited && code != 204 {
+			t.Fatalf("report %d: %d", i, code)
+		}
+		if i < gitBurst/2 && limited {
+			t.Fatalf("limited after %d reports", i)
+		}
+	}
+	if !limited {
+		t.Fatal("accepted reports are not limited")
+	}
+	if code, _ := gitPost(t, e.srv.URL, other, gitMsg("web", "main", true, nil)); code != 204 {
+		t.Fatalf("another repository is held back: %d", code)
+	}
+}
+
+func TestGitQuietDays(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	for ago, want := range map[time.Duration]int{6 * 24 * time.Hour: 0, issue.GitQuietAfter: 7, 30 * 24 * time.Hour: 30} {
+		if got := issue.GitQuietDays(now.Add(-ago).Format(issue.TimeLayout), now); got != want {
+			t.Errorf("%v: %d, want %d", ago, got, want)
+		}
 	}
 }
 

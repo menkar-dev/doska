@@ -2903,6 +2903,7 @@
   "git.copy_branch": "Copy branch name",
   "git.commits.one": "%d commit",
   "git.commits.other": "%d commits",
+  "git.shown": "Last %d of %d",
   "git.more": "%d more",
   "git.badge": "Has a branch",
   "git.add": "Connect a repository",

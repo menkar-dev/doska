@@ -8,7 +8,7 @@
     <div class="cd-h">{{template "gi" "repo"}}<b>{{.Repo}}</b>{{with .LastAt}}<time datetime="{{.}}" title="{{whenEn .}}">{{agoEn .}}</time>{{end}}</div>
     {{range .Branches}}<div class="cd-br">{{template "gi" "branch"}}<code title="{{.Name}}">{{.Name}}</code><button type="button" class="cd-copy" data-copy-branch="{{.Name}}" title="{{tr "git.copy_branch"}}" aria-label="{{tr "git.copy_branch"}}">{{template "gi" "copy"}}</button>{{if .Total}}<span class="cd-n">{{trn "git.commits" .Total}}</span>{{end}}</div>
     {{with .Head}}{{template "git-commits" .}}{{end}}
-    {{with .Rest}}<details class="cd-more"><summary>{{tr "git.more" (len .)}}</summary>{{template "git-commits" .}}</details>{{end}}{{end}}
+    {{$b := .}}{{with .Rest}}<details class="cd-more"><summary>{{tr "git.more" (len .)}}</summary>{{template "git-commits" .}}{{if gt $b.Total (len $b.Commits)}}<p class="cd-shown">{{tr "git.shown" (len $b.Commits) $b.Total}}</p>{{end}}</details>{{end}}{{end}}
   </div>{{else}}<p class="cd-empty">{{if .Connected}}{{tr "git.appears"}} <code>{{.Handle}}</code>{{else}}{{tr "git.none"}} <a href="/settings/projects/{{.Project}}#git">{{tr "git.connect"}}</a>{{end}}</p>{{end}}
 </section>{{end}}{{end}}
 

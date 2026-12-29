@@ -8,7 +8,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,8 +35,14 @@ func TestGitScript(t *testing.T) {
 	store.Must(t, e.st.DB.QueryRow(`SELECT p.prefix || '-' || t.seq FROM tasks t JOIN projects p ON p.key = t.project WHERE t.id = `+key).Scan(&key))
 
 	// the board the hooks see: it can be switched off and made slow
-	var down, slow bool
+	var down, slow, busy bool
+	var posts atomic.Int32
 	board := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		posts.Add(1)
+		if busy {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
 		if slow {
 			time.Sleep(8 * time.Second)
 		}
@@ -64,6 +73,16 @@ func TestGitScript(t *testing.T) {
 	store.Must(t, os.WriteFile(installer, []byte(script), 0o644))
 	env := append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=Lydia", "GIT_AUTHOR_EMAIL=l@example.com", "GIT_COMMITTER_NAME=Lydia", "GIT_COMMITTER_EMAIL=l@example.com")
+	// every argument the script hands to another program, as far as PATH reaches it
+	shims, argv := filepath.Join(root, "shims"), filepath.Join(root, "argv")
+	store.Must(t, os.MkdirAll(shims, 0o755))
+	for _, tool := range []string{"curl", "grep", "sed", "cat", "hostname"} {
+		if real, err := exec.LookPath(tool); err == nil {
+			store.Must(t, os.WriteFile(filepath.Join(shims, tool), fmt.Appendf(nil, "#!/bin/sh\nprintf '%%s\\n' \"%s $*\" >>'%s'\nexec '%s' \"$@\"\n",
+				tool, filepath.ToSlash(argv), filepath.ToSlash(real)), 0o755))
+		}
+	}
+	env = append(env, "PATH="+shims+string(os.PathListSeparator)+os.Getenv("PATH"))
 	run := func(dir string, extra []string, name string, args ...string) string {
 		t.Helper()
 		cmd := exec.Command(name, args...)
@@ -93,6 +112,21 @@ func TestGitScript(t *testing.T) {
 	// reads what git feeds pre-push: our block must hand it over untouched
 	push := "#!/bin/sh\ncat >>\"$(git rev-parse --git-common-dir)/mine-pre-push\"\n"
 	store.Must(t, os.WriteFile(filepath.Join(hooks, "pre-push"), []byte(push), 0o755))
+
+	// a dispatcher that picks its job by its name, linked as a hook, and a hook that another one links to
+	common := `"$(git rev-parse --git-common-dir)`
+	dispatch := "#!/bin/sh\nbasename \"$0\" >>" + common + "/dispatched\"\n[ ! -f " + common + "/refuse\" ] || exit 3\n"
+	store.Must(t, os.WriteFile(filepath.Join(hooks, "dispatch"), []byte(dispatch), 0o755))
+	links := map[string]string{}
+	if os.Symlink("dispatch", filepath.Join(hooks, "post-checkout")) == nil {
+		store.Must(t, os.WriteFile(filepath.Join(hooks, "post-merge"), []byte(dispatch), 0o755))
+		store.Must(t, os.Symlink("post-merge", filepath.Join(hooks, "post-rewrite")))
+		links["post-checkout"], links["post-rewrite"] = "dispatch", "post-merge"
+	}
+	ran := func(name string) bool {
+		n, _ := os.ReadFile(filepath.Join(repo, ".git", "dispatched"))
+		return slices.Contains(strings.Fields(string(n)), name)
+	}
 
 	out := run(repo, []string{"DOSKA_TOKEN=" + token}, sh, installer)
 	if !strings.Contains(out, "greenhouse-api is connected") {
@@ -127,6 +161,35 @@ func TestGitScript(t *testing.T) {
 		t.Fatal("the hook that was there is not run")
 	}
 
+	if len(links) > 0 {
+		git("commit", "-q", "--amend", "--allow-empty", "-m", "first")
+		for _, name := range []string{"post-checkout", "post-rewrite"} {
+			if !ran(name) {
+				t.Fatalf("the linked hook was not run as %s", name)
+			}
+		}
+		// the foreign hook's own refusal still counts
+		store.Must(t, os.WriteFile(filepath.Join(repo, ".git", "refuse"), nil, 0o644))
+		cmd := exec.Command("git", "checkout", "-q", "main")
+		cmd.Dir, cmd.Env = repo, env
+		if err := cmd.Run(); err == nil {
+			t.Fatal("the foreign hook's exit code is lost")
+		}
+		store.Must(t, os.Remove(filepath.Join(repo, ".git", "refuse")))
+		git("checkout", "-q", key+"-soil")
+	}
+
+	// a board that says "later" is asked once, not in a loop
+	time.Sleep(2 * time.Second)
+	busy = true
+	posts.Store(0)
+	git("commit", "-q", "--allow-empty", "-m", "while busy")
+	time.Sleep(3 * time.Second)
+	if n := posts.Load(); n != 1 {
+		t.Fatalf("a refused report was sent %d times", n)
+	}
+	busy = false
+
 	// a slow board does not hold git back, a missing one loses nothing
 	slow = true
 	started := time.Now()
@@ -147,6 +210,7 @@ func TestGitScript(t *testing.T) {
 	git("commit", "-q", "--allow-empty", "-m", "after")
 	wait("kept", has("while down"))
 	wait("after", has("after"))
+	wait("after busy", has("while busy"))
 
 	// amend replaces, a worktree shares the hooks
 	git("commit", "-q", "--amend", "--allow-empty", "-m", "amended")
@@ -180,7 +244,25 @@ func TestGitScript(t *testing.T) {
 			t.Errorf("%s after --remove: %v %q", name, err, got)
 		}
 	}
-	for _, gone := range []string{"hooks/post-merge", "hooks/post-checkout", "doska"} {
+	for name, want := range links {
+		if got, err := os.Readlink(filepath.Join(hooks, name)); err != nil || got != want {
+			t.Errorf("%s after --remove: %v %q", name, err, got)
+		}
+	}
+	calls, err := os.ReadFile(argv)
+	store.Must(t, err)
+	if strings.Contains(string(calls), token[17:]) {
+		t.Errorf("the token is in the arguments of a process")
+	}
+	// git on Windows puts its own programs first on PATH, so only elsewhere are the hooks surely seen
+	if runtime.GOOS != "windows" && !strings.Contains(string(calls), "curl -q -K -") {
+		t.Errorf("the calls were not watched")
+	}
+	left := []string{"hooks/pre-doska.d", "doska"}
+	if len(links) == 0 {
+		left = append(left, "hooks/post-merge", "hooks/post-checkout")
+	}
+	for _, gone := range left {
 		if _, err := os.Stat(filepath.Join(repo, ".git", gone)); !os.IsNotExist(err) {
 			t.Errorf("%s is left", gone)
 		}

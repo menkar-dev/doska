@@ -1653,6 +1653,7 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
 .cd-c time { color: var(--muted); font-size: var(--fs-xs); min-width: 92px; text-align: right; white-space: nowrap; }
 .cd-more > summary { padding: 6px 10px; font-weight: 600; color: var(--ink-2); font-size: var(--fs-s); }
 .cd-more .cd-list { padding-top: 0; border-top: 0; }
+.cd-shown { margin: 0; padding: 0 10px 8px; color: var(--muted); font-size: var(--fs-s); }
 .cd-empty { margin: 0; font-size: var(--fs-s); color: var(--muted); }
 @container (max-width: 480px) {
   .cd-c { display: grid; grid-template-columns: auto auto 1fr; gap: 0 var(--s2); padding: 5px 10px; }
