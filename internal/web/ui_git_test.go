@@ -120,9 +120,14 @@ func TestBrowserGitServers(t *testing.T) {
 
 		// the first visit of a global administrator: the token and the repository in one form
 		shoot("empty", "/settings/projects/meteo", none)
-		u.open(page)
+		u.open("/settings/projects/meteo")
 		u.wait("the first form", `!!document.querySelector("[data-git-add] [name=token]") && !!document.querySelector("[data-git-add] [name=repo]")`)
-		u.fill("[data-git-add] [name=token]", hubToken)
+		// a project with repositories of the hook asks for the token alone
+		shoot("token-alone", page, none)
+		u.open(page)
+		u.wait("the token alone", `!!document.querySelector("#git [data-git-save] input") && !document.querySelector("#git [name=repo]")`)
+		u.fill("#git [data-git-save] input", githubtest.Token)
+		u.nav(func() { u.click("#git [data-git-save] [type=submit]") })
 		u.fill("[data-git-add] [name=repo]", "https://github.com/lydia/greenhouse-api")
 		u.nav(func() { u.click("[data-git-add] [type=submit]") })
 		poll()
@@ -196,10 +201,6 @@ func TestBrowserGitServers(t *testing.T) {
 
 		u.open(page)
 		u.wait("the rows stay", `document.querySelectorAll("[data-git-repo]").length >= 4`)
-		u.wait("the token alone", `!!document.querySelector("#git [data-git-save] input") && !document.querySelector("#git [name=repo]")`)
-		section = "#git"
-		shoot("token-alone", page, none)
-		u.open(page)
 		u.nav(func() { u.clickJS("[data-git-repo] [data-git-remove]") })
 		u.wait("one row less", `document.querySelectorAll("[data-git-repo]").length >= 3`)
 	})
