@@ -38,15 +38,13 @@ func (r sprintUnits) Write(ctx context.Context, fn func(issue.SprintUnit) error)
 	return r.s.Write(ctx, func(tx Tx) error { return fn(newSprintUnit(r.s, tx)) })
 }
 
-// vis сужает состав до видимых принципалу задач.
-func sprintColsFor(vis string) string {
-	return `s.id, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
-	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled'),
-	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category = 'done'),
-	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled'),
-	(SELECT COALESCE(SUM(m.points), 0) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category = 'done'),
-	(SELECT COUNT(*) FROM sprint_members m WHERE m.sprint_id = s.id` + vis + ` AND m.category <> 'cancelled' AND m.points IS NULL)`
-}
+// The counts are over sprint_members m, grouped by s.id.
+const sprintCols = `s.id, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
+	COUNT(*) FILTER (WHERE m.category <> 'cancelled'),
+	COUNT(*) FILTER (WHERE m.category = 'done'),
+	COALESCE(SUM(m.points) FILTER (WHERE m.category <> 'cancelled'), 0),
+	COALESCE(SUM(m.points) FILTER (WHERE m.category = 'done'), 0),
+	COUNT(*) FILTER (WHERE m.category <> 'cancelled' AND m.points IS NULL)`
 
 // Удалённые не в счёт.
 func sprintPartial(cond string) string {
@@ -67,11 +65,10 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 	if cond != "" {
 		vis = " AND m.task_id IN (SELECT t.id FROM tasks t WHERE " + cond + ")"
 	}
-	var all []any
-	for i := 0; i < 6; i++ {
-		all = append(all, vargs...)
-	}
-	rows, err := q.QueryContext(ctx, `SELECT `+sprintColsFor(vis)+sprintPartial(cond)+` FROM sprints s WHERE `+where+sprintOrder, append(all, args...)...)
+	// vis belongs to ON: a sprint with no visible issue stays in the list
+	rows, err := q.QueryContext(ctx, `SELECT `+sprintCols+sprintPartial(cond)+
+		` FROM sprints s LEFT JOIN sprint_members m ON m.sprint_id = s.id`+vis+
+		` WHERE `+where+` GROUP BY s.id`+sprintOrder, slices.Concat(vargs, vargs, args)...)
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +338,9 @@ func (r sprintTx) SnapBurndown(ctx context.Context) error {
 		SELECT sp.id, ?,
 			COALESCE(SUM(CASE WHEN st.category <> 'cancelled' THEN t.points END), 0),
 			COALESCE(SUM(CASE WHEN st.category NOT IN ('done', 'cancelled') THEN t.points END), 0)
-		FROM sprints sp LEFT JOIN tasks t ON t.sprint = sp.id LEFT JOIN task_state st ON st.task_id = t.id
+		FROM sprints sp
+		LEFT JOIN tasks t ON t.sprint = sp.id
+		LEFT JOIN task_state st ON st.task_id = t.id
 		WHERE sp.state = 'active' GROUP BY sp.id
 		ON CONFLICT(sprint_id, day) DO UPDATE SET scope = excluded.scope, remaining = excluded.remaining`, r.today())
 	return err
