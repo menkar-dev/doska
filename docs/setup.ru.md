@@ -326,6 +326,10 @@ docker compose start
 docker compose --profile pg cp pgbackup:/backups ./doska-pg-backups
 ```
 
+Рядом храните `.env`: в копии его нет, а без прежнего `TASKBOARD_SECRET_KEY` токены GitHub из восстановленной базы не
+прочитать. На новом компьютере верните `.env`, выполните `docker compose --profile pg up -d postgres pgbackup`, затем
+`docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/`.
+
 База должна быть в UTF-8 с локалью, которая знает регистр: в `compose.yaml` это уже настроено.
 
 Восстановление: загрузить дамп в новую базу, проверить и только потом поменять имена:
@@ -358,11 +362,12 @@ docker compose up -d
 восстановлением):
 `docker compose exec -T postgres psql -U taskboard_owner -d postgres -c 'DROP DATABASE taskboard_old'`.
 
-Если потерян и том `taskboard-data`, верните файлы вложений:
+Если потерян и том `taskboard-data` или дамп старше двух недель, верните файлы вложений. Вместе с томом теряется
+`session.key`: доска сделает новый, и всем придётся войти заново.
 
 ```bash
 docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh -c '
-  mkdir -p /data/attachments && cp -r /backups/attachments/. /data/attachments/ && chown -R 65532:65532 /data/attachments'
+  mkdir -p /data/attachments && cp -r /backups/attachments/. /data/attachments/ && chown 65532:65532 /data && chown -R 65532:65532 /data/attachments'
 ```
 
 Токены программ запуска и здесь выдаются заново; восстановленный дамп доска замечает сама. То же после переезда из

@@ -35,9 +35,9 @@ services:
       TASKBOARD_HEALTH_SECRET: ${TASKBOARD_HEALTH_SECRET:-}
       # Адреса прокси перед доской: от них берётся адрес клиента из X-Forwarded-For.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-      # true — снаружи доска только по https: cookie Secure, HSTS.
       TASKBOARD_SECRET_KEY: ${TASKBOARD_SECRET_KEY:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # true — снаружи доска только по https: cookie Secure, HSTS.
       HTTPS_ONLY: ${HTTPS_ONLY:-false}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8095,localhost:8095}
       # Пусто — SQLite (DB_PATH). Значение только из .env: URL роли taskboard_app, хост `postgres`.
@@ -125,7 +125,6 @@ services:
       timeout: 30s
       retries: 3
       start_period: 10m
-      start_interval: 10s
     read_only: true
     tmpfs:
       - /tmp

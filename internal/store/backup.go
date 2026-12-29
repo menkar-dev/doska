@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -251,9 +252,28 @@ func schemaSnapshot(ctx context.Context, db *sql.DB, dir, name string, v int) (s
 }
 
 func sameFile(a, b string) bool {
-	x, err1 := os.ReadFile(a)
-	y, err2 := os.ReadFile(b)
-	return err1 == nil && err2 == nil && bytes.Equal(x, y)
+	x, err := os.Open(a)
+	if err != nil {
+		return false
+	}
+	defer x.Close()
+	y, err := os.Open(b)
+	if err != nil {
+		return false
+	}
+	defer y.Close()
+	bx, by := make([]byte, 1<<20), make([]byte, 1<<20)
+	for {
+		n, ex := io.ReadFull(x, bx)
+		m, ey := io.ReadFull(y, by)
+		if !bytes.Equal(bx[:n], by[:m]) {
+			return false
+		}
+		if ex != nil || ey != nil {
+			end := func(e error) bool { return e == io.EOF || e == io.ErrUnexpectedEOF }
+			return end(ex) && end(ey)
+		}
+	}
 }
 
 func prunePremigration(dir string, keep int) int {

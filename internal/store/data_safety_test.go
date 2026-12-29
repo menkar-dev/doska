@@ -140,8 +140,16 @@ func TestSweepSparesFilesTheDatabaseCannotJudge(t *testing.T) {
 		t.Fatalf("сразу после восстановления убрано %d", n)
 	}
 	restore(old)
-	if n := sweep(); n != 2 {
+	if n := sweep(); n != 1 { // b база не помнит: его срок идёт с этой встречи
 		t.Fatalf("после срока хранения убрано %d", n)
+	}
+	if n := sweep(); n != 0 {
+		t.Fatalf("файл, встреченный впервые, убран по времени файла: %d", n)
+	}
+	_, err = s.DB.Exec(`UPDATE attachment_orphans SET since = ? WHERE sha256 = ?`, old.UTC().Format(TimeLayout), filepath.Base(b))
+	Must(t, err)
+	if n := sweep(); n != 1 {
+		t.Fatalf("после срока с первой встречи убрано %d", n)
 	}
 }
 

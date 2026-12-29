@@ -37,11 +37,11 @@ copy_attachments() {
 	[ "$missing" = 0 ] || log "ПРЕДУПРЕЖДЕНИЕ: в $ATTACH нет файлов вложений, на которые ссылается база: $missing"
 }
 
-backup() {
+# loop и разовая копия deploy.sh не должны чистить каталог друг у друга
+backup() { (flock 9 && locked_backup "$1") 9>"$DIR/.lock"; }
+
+locked_backup() {
 	local prefix=$1 ts out
-	# loop и разовая копия deploy.sh не должны чистить каталог друг у друга
-	exec 9>"$DIR/.lock"
-	flock 9
 	ts=$(date +%Y%m%d-%H%M%S)
 	out="$DIR/$prefix-$ts.dump"
 	# .part от убитых прогонов иначе не убрал бы никто
@@ -52,10 +52,10 @@ backup() {
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot() \gset snap_
 \setenv PGB_SNAP :snap_pg_export_snapshot
-\o $out.counts.part
+\o '$out.counts.part'
 $COUNTS_SQL;
 SELECT to_regclass('public.attachments') IS NOT NULL AS has_attachments \gset
-\o $out.files.part
+\o '$out.files.part'
 \if :has_attachments
 SELECT DISTINCT sha256 FROM attachments WHERE sha256 ~ '^[0-9a-f]{64}\$' ORDER BY 1;
 \endif
@@ -73,17 +73,15 @@ SQL
 		log "копия $prefix не получилась: не скопированы вложения из $ATTACH"
 		return 1
 	fi
-	mv "$out.files.part" "$out.files"
-	mv "$out.counts.part" "$out.counts"
-	rm -f "$out.part.ok"
-	mv "$out.part" "$out"
+	# дамп последним: без списка его файлы никто не бережёт
+	mv "$out.files.part" "$out.files" && mv "$out.counts.part" "$out.counts" && rm -f "$out.part.ok" &&
+		mv "$out.part" "$out" || return 1
 	log "готово: $(basename "$out") ($(du -h "$out" | cut -f1), таблиц: $(wc -l <"$out.counts"))"
 	rotate "$prefix" "$out"
-	flock -u 9
 }
 
 rotate() {
-	local prefix=$1 just=$2 f
+	local prefix=$1 just=$2 f refs
 	# имена с меткой времени сортируются как по времени
 	ls -1 "$DIR"/"$prefix"-[0-9]*-[0-9]*.dump 2>/dev/null | sort -r | tail -n +"$((10#$KEEP + 1))" | while read -r f; do
 		[ "$f" != "$just" ] || continue # часы перевели назад
@@ -92,7 +90,9 @@ rotate() {
 	done
 	# из общего каталога уходит только то, чего нет ни в одном списке оставшихся копий
 	[ -d "$POOL" ] || return 0
-	LC_ALL=C comm -23 <(ls -1 "$POOL" | LC_ALL=C sort) <(cat "$DIR"/*.dump.files | LC_ALL=C sort -u) | while read -r f; do
+	refs=$(cat "$DIR"/*.dump.files) || { log "уборка вложений пропущена: списки копий не читаются"; return 0; }
+	[ -n "$refs" ] || return 0
+	LC_ALL=C comm -23 <(ls -1 "$POOL" | LC_ALL=C sort) <(LC_ALL=C sort -u <<<"$refs") | while read -r f; do
 		rm -f "$POOL/$f"
 	done
 }

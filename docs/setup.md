@@ -327,6 +327,10 @@ restored. The copies are on the same disk as the board, so move them elsewhere r
 docker compose --profile pg cp pgbackup:/backups ./doska-pg-backups
 ```
 
+Keep `.env` with them: it is not in the copies, and without the same `TASKBOARD_SECRET_KEY` the GitHub tokens in a
+restored database cannot be read. On a new computer put `.env` back, run `docker compose --profile pg up -d postgres
+pgbackup`, then `docker compose --profile pg cp ./doska-pg-backups/. pgbackup:/backups/`.
+
 To restore a dump, load it into a new database, check it, and only then swap the names:
 
 ```bash
@@ -356,11 +360,12 @@ docker compose up -d
 The old database stays as `taskboard_old`. Drop it when you no longer need it (before the next restore at the latest):
 `docker compose exec -T postgres psql -U taskboard_owner -d postgres -c 'DROP DATABASE taskboard_old'`.
 
-If the `taskboard-data` volume is lost too, put the attachment files back:
+If the `taskboard-data` volume is lost too, or the dump is older than two weeks, put the attachment files back. A lost
+volume also takes `session.key` with it: the board makes a new one, and everybody signs in again.
 
 ```bash
 docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh -c '
-  mkdir -p /data/attachments && cp -r /backups/attachments/. /data/attachments/ && chown -R 65532:65532 /data/attachments'
+  mkdir -p /data/attachments && cp -r /backups/attachments/. /data/attachments/ && chown 65532:65532 /data && chown -R 65532:65532 /data/attachments'
 ```
 
 Here too the runner tokens have to be issued again; the board notices a restored dump by itself. The same happens after

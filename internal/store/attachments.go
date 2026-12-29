@@ -214,13 +214,18 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 				continue
 			}
 		case contentName.MatchString(name) && !used[name]:
-			if since, ok := orphanSince[name]; ok && time.Since(since) < age {
-				age = time.Since(since)
-			}
 			if unknown || hold {
 				spared++
 				continue
 			}
+			since, ok := orphanSince[name]
+			if !ok { // время файла не говорит, когда он стал ничьим: срок идёт с этой встречи
+				if err := noteOrphan(ctx, s.DB, name); err != nil {
+					return n, err
+				}
+				continue
+			}
+			age = min(age, time.Since(since))
 			if age < keep || age < grace {
 				continue
 			}
