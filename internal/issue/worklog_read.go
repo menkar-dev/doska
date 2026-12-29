@@ -42,7 +42,7 @@ func CheckTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id
 	return err
 }
 
-// own: the answer depends on who the assignee is.
+// own: the answer depends on who the assignee or the author is.
 func checkTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64, perms ...string) (own bool, err error) {
 	w := checked(ctx, rights)
 	if w == nil {
@@ -58,6 +58,16 @@ func checkTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id
 	for _, perm := range perms {
 		if w.Can(perm, project) {
 			continue
+		}
+		if w.CanAuthor(perm, project) {
+			author, err := tasks.AuthorID(ctx, id)
+			if err != nil {
+				return false, err
+			}
+			if author == w.UserID {
+				own = true
+				continue
+			}
 		}
 		if !w.CanOwn(perm, project) {
 			return false, ForbiddenTaskPerm(perm, id, project)

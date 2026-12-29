@@ -109,7 +109,8 @@ func TestImportJira(t *testing.T) {
 			t.Errorf("по названию: %q", v.Suggest)
 		}
 	}
-	p, r := runImport(t, svc, ctx, data, newTarget("acme"))
+	signedIn := issue.WithPrincipal(ctx, &issue.Principal{Name: "importer", Author: "importer", Admin: true})
+	p, r := runImport(t, svc, signedIn, data, newTarget("acme"))
 	if p.Create != 5 || p.Fail != 1 || r.Imported != 5 || r.Failed != 1 {
 		t.Fatalf("%+v %+v", p, r)
 	}
@@ -120,6 +121,15 @@ func TestImportJira(t *testing.T) {
 		if got[k] != n {
 			t.Errorf("%s: %d, нужно %d (%v)", k, got[k], n, got)
 		}
+	}
+
+	// the account that ran the import is the author, not the reporter of the file
+	if n := count(t, s, `SELECT COUNT(*) FROM tasks t WHERE t.project = 'acme' AND t.author_id IS DISTINCT FROM
+		(SELECT u.id FROM users u JOIN entries e ON e.author = u.author WHERE e.task_id = t.id ORDER BY e.id LIMIT 1)`); n != 0 {
+		t.Errorf("imported issues with a wrong author: %d", n)
+	}
+	if n := count(t, s, "SELECT COUNT(DISTINCT author_id) FROM tasks WHERE project = 'acme'"); n != 1 {
+		t.Errorf("authors of the import: %d", n)
 	}
 
 	story := taskByKey(t, s, svc, ctx, "ACME-2")
@@ -364,8 +374,8 @@ type failingImport struct {
 	f failingUnits
 }
 
-func (t failingImport) InsertImported(ctx context.Context, r []issue.ImportRow) ([]int64, error) {
-	ids, err := t.ImportTx.InsertImported(ctx, r)
+func (t failingImport) InsertImported(ctx context.Context, author string, r []issue.ImportRow) ([]int64, error) {
+	ids, err := t.ImportTx.InsertImported(ctx, author, r)
 	return ids, t.f.step(err)
 }
 func (t failingImport) AddImportedTags(ctx context.Context, v []issue.ImportTag) error {

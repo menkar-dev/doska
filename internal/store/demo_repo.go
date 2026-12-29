@@ -393,11 +393,11 @@ func (d *demoInsert) tasks(ctx context.Context) error {
 			custom = string(b)
 		}
 		id, err := InsertID(ctx, d.tx, `INSERT INTO tasks
-			(title, description, status_id, project, priority, assignee, refs, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, custom)
-			VALUES (?,?,?,?,?,?,'',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			(title, description, status_id, project, priority, assignee, refs, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, custom, author_id)
+			VALUES (?,?,?,?,?,?,'',?,?,?,?,?,?,?,?,?,?,?,?,?,(`+accountSQL+`))`,
 			t.Title, t.Desc, sid, d.m.Project, t.Priority, t.Assignee, due, points, ranks[i],
 			searchText(t.Title, t.Desc, "", d.m.Project), t.Created.UTC().Format(TimeLayout), t.Updated.UTC().Format(TimeLayout),
-			done, t.Type, i+1, version, sprint, start, custom)
+			done, t.Type, i+1, version, sprint, start, custom, t.Entries[0].Author)
 		if err != nil {
 			return fmt.Errorf("demo task %s: %w", t.Ref, err)
 		}

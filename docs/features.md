@@ -39,7 +39,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 
 - Personal accounts and tokens; everything but a short list of addresses needs a sign-in.
 - Roles and permission schemes in each project. A project you have no access to is not shown.
-- Rights for the assignee on their own issues only.
+- Rights for the assignee or the author of an issue on that issue only.
 - A preview of who gains and loses what when a project changes its scheme or roles.
 
 ## Installing and backups

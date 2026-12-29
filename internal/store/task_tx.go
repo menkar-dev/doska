@@ -213,11 +213,19 @@ func (t taskTx) Insert(ctx context.Context, r issue.Row) (int64, error) {
 		start = r.Start
 	}
 	return InsertID(ctx, t.tx, `INSERT INTO tasks
-		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, next_sprint)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, next_sprint, author_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(`+accountSQL+`))`,
 		r.Title, r.Description, sid, nullStr(r.Project), r.Priority, NormAssignee(r.Assignee),
 		r.Refs, due, r.Points, r.Hours, r.Value, r.Rank,
-		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, r.Sprint, start, flagInt(r.NextSprint))
+		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, r.Sprint, start, flagInt(r.NextSprint), r.Author)
+}
+
+// accountSQL is the account of a signature; a merged agent's one is its main.
+const accountSQL = `SELECT COALESCE(p.alias_of, u.id) FROM users u LEFT JOIN agent_profiles p ON p.user_id = u.id WHERE u.author = ?`
+
+func moveAuthor(ctx context.Context, tx *sql.Tx, from, to int64) error {
+	_, err := tx.ExecContext(ctx, `UPDATE tasks SET author_id = ? WHERE author_id = ?`, to, from)
+	return err
 }
 
 func flagInt(b bool) int {
@@ -228,11 +236,15 @@ func flagInt(b bool) int {
 }
 
 // Исполнители назначаются отдельно.
-func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]int64, error) {
+func (t taskTx) InsertImported(ctx context.Context, author string, rows []issue.ImportRow) ([]int64, error) {
+	var by sql.NullInt64
+	if err := t.tx.QueryRowContext(ctx, accountSQL, author).Scan(&by); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
 	status := map[string]int64{}
 	ids := make([]int64, 0, len(rows))
 	for part := range slices.Chunk(rows, batchRows) {
-		args := make([]any, 0, len(part)*15)
+		args := make([]any, 0, len(part)*16)
 		for _, r := range part {
 			sid, ok := status[r.Status]
 			if !ok {
@@ -253,13 +265,13 @@ func (t taskTx) InsertImported(ctx context.Context, rows []issue.ImportRow) ([]i
 				due = r.Due
 			}
 			args = append(args, r.Title, r.Description, sid, r.Project, r.Priority, due, r.Points, r.Rank,
-				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq, version)
+				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq, version, by)
 		}
 		// Порядок RETURNING не обещан: номер задачи находится по seq.
 		// #nosec G202 -- only placeholders, by the number of rows
 		res, err := t.tx.QueryContext(ctx, `INSERT INTO tasks
-			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version)
-			VALUES `+valuesRows(len(part), 15)+` RETURNING id, seq`, args...)
+			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version, author_id)
+			VALUES `+valuesRows(len(part), 16)+` RETURNING id, seq`, args...)
 		if err != nil {
 			return nil, err
 		}

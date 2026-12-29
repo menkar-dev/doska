@@ -81,7 +81,11 @@ func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, err
 		if err != nil {
 			return out, err
 		}
-		if !WriterOf(ctx).CanOn(PermPlan, cur.Project, assignee) {
+		authorID, err := tasks.AuthorID(ctx, t.ID)
+		if err != nil {
+			return out, err
+		}
+		if !WriterOf(ctx).CanOn(PermPlan, cur.Project, assignee, authorID) {
 			if visible[t.ID] && !cur.ProjectArchived && !workflow.IsClosed(cur.Category) {
 				out.Skipped = append(out.Skipped, t)
 				out.Into = into.Name

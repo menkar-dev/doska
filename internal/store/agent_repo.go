@@ -213,6 +213,9 @@ func (r agentTx) MakeAlias(ctx context.Context, id, main int64) error {
 		ON CONFLICT (user_id) DO UPDATE SET alias_of = excluded.alias_of, leased_until = NULL, lease_session = 0`, id, main); err != nil {
 		return err
 	}
+	if err := moveAuthor(ctx, r.tx, id, main); err != nil {
+		return err
+	}
 	return dropUserRoles(ctx, r.tx, id)
 }
 

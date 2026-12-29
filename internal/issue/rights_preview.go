@@ -18,6 +18,9 @@ type RightsChange struct {
 	Lost      []string
 	OwnGained []string
 	OwnLost   []string
+	// the same for issues the account created
+	AuthorGained []string
+	AuthorLost   []string
 }
 
 type RightsPreview struct {
@@ -174,18 +177,26 @@ func previewRights(ctx context.Context, r PermissionRepo, project string, c righ
 			if owned && !own && !can {
 				x.OwnLost = append(x.OwnLost, p)
 			}
+			author, authored := !can && will.Authored(p, project), !could && was.Authored(p, project)
+			if author && !authored {
+				x.AuthorGained = append(x.AuthorGained, p)
+			}
+			if authored && !author && !can {
+				x.AuthorLost = append(x.AuthorLost, p)
+			}
 		}
-		if len(x.Gained)+len(x.Lost)+len(x.OwnGained)+len(x.OwnLost) > 0 {
+		if len(x.Gained)+len(x.Lost)+len(x.OwnGained)+len(x.OwnLost)+len(x.AuthorGained)+len(x.AuthorLost) > 0 {
 			out.Changes = append(out.Changes, x)
 		}
 	}
 	type row struct {
 		ID                              int64
 		Gained, Lost, OwnGained, OwnLost []string
+		AuthorGained, AuthorLost         []string `json:",omitempty"`
 	}
 	rows := make([]row, len(out.Changes))
 	for i, x := range out.Changes {
-		rows[i] = row{x.User.ID, x.Gained, x.Lost, x.OwnGained, x.OwnLost}
+		rows[i] = row{x.User.ID, x.Gained, x.Lost, x.OwnGained, x.OwnLost, x.AuthorGained, x.AuthorLost}
 	}
 	b, err := json.Marshal([]any{project, c.what, rows})
 	if err != nil {

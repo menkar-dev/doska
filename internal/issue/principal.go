@@ -64,9 +64,15 @@ func (p *Principal) CanOwn(perm, project string) bool {
 	return p != nil && p.UserID != 0 && p.Rights.Own(perm, project)
 }
 
-// CanOn answers for one issue; assignee is its linked user, 0 for none.
-func (p *Principal) CanOn(perm, project string, assignee int64) bool {
-	return p.Can(perm, project) || assignee != 0 && p.CanOwn(perm, project) && assignee == p.UserID
+// CanAuthor: would perm pass on an issue of project created by p.
+func (p *Principal) CanAuthor(perm, project string) bool {
+	return p != nil && p.UserID != 0 && p.Rights.Authored(perm, project)
+}
+
+// CanOn answers for one issue; assignee and author are its linked accounts, 0 for none.
+func (p *Principal) CanOn(perm, project string, assignee, author int64) bool {
+	return p.Can(perm, project) || assignee != 0 && p.CanOwn(perm, project) && assignee == p.UserID ||
+		author != 0 && p.CanAuthor(perm, project) && author == p.UserID
 }
 
 func (p *Principal) Anywhere(perm string) bool {

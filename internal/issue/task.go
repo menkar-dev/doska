@@ -82,6 +82,7 @@ type Task struct {
 	// the assignee name is linked to a user
 	AssigneeLinked bool
 	AssigneeID     int64 // 0 — not linked
+	AuthorID       int64 // 0 — no account
 }
 
 // Забытое кодирование мимо DTO падает, а не меняет ответ молча.

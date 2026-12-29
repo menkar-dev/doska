@@ -204,8 +204,8 @@ func (a *app) pagePermissions(w http.ResponseWriter, r *http.Request) {
 		Schemes []schemeRow
 		Perms   []string
 		Users   []*service.UserDTO
-		Own     []string // the rights @assignee may get
-	}{c, roles, groups, rows, service.Permissions(), users, service.AssigneePermissions()})
+		Own     []string // the rights @assignee and @author may get
+	}{c, roles, groups, rows, service.Permissions(), users, service.OwnPermissions()})
 }
 
 func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {

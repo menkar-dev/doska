@@ -151,6 +151,9 @@ type RightsChangeDTO struct {
 	Lost      []string `json:"lost,omitempty"`
 	OwnGained []string `json:"own_gained,omitempty"` // only on issues assigned to the account
 	OwnLost   []string `json:"own_lost,omitempty"`
+	// only on issues the account created
+	AuthorGained []string `json:"author_gained,omitempty"`
+	AuthorLost   []string `json:"author_lost,omitempty"`
 }
 
 type RightsPreviewDTO struct {
@@ -167,7 +170,8 @@ func rightsPreviewDTO(p *issue.RightsPreview) *RightsPreviewDTO {
 	for _, x := range p.Changes {
 		u := userDTO(x.User)
 		out.Changes = append(out.Changes, &RightsChangeDTO{UserID: u.ID, Label: u.Login(), Name: u.Name, Kind: u.Kind,
-			Gained: x.Gained, Lost: x.Lost, OwnGained: x.OwnGained, OwnLost: x.OwnLost})
+			Gained: x.Gained, Lost: x.Lost, OwnGained: x.OwnGained, OwnLost: x.OwnLost,
+			AuthorGained: x.AuthorGained, AuthorLost: x.AuthorLost})
 	}
 	return out
 }
