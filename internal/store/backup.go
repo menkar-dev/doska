@@ -394,16 +394,28 @@ func (b *Backups) rotate(s *BackupStatus) (int, error) {
 	return removed, nil
 }
 
-func (b *Backups) Loop(ctx context.Context) {
-	due := func() {
-		b.mu.Lock()
-		last := b.lastOK
-		b.mu.Unlock()
-		if last.IsZero() || b.Now().Sub(last) >= backupEvery {
-			b.Run(ctx)
-		}
+// SQLite collects no statistics by itself, and without them the planner walks every issue to find the blocked ones.
+// The mask: analyze (0x02) with a row limit (0x10), tables this connection has not read too (0x10000).
+func (s *Store) optimize(ctx context.Context) error {
+	_, err := s.DB.ExecContext(ctx, `PRAGMA optimize=0x10012`)
+	return err
+}
+
+func (b *Backups) runDue(ctx context.Context) {
+	b.mu.Lock()
+	last := b.lastOK
+	b.mu.Unlock()
+	if !last.IsZero() && b.Now().Sub(last) < backupEvery {
+		return
 	}
-	due()
+	b.Run(ctx)
+	if err := b.store.optimize(ctx); err != nil {
+		log.Printf("table statistics were not refreshed: %v", err)
+	}
+}
+
+func (b *Backups) Loop(ctx context.Context) {
+	b.runDue(ctx)
 	t := time.NewTicker(backupCheck)
 	defer t.Stop()
 	for {
@@ -411,7 +423,7 @@ func (b *Backups) Loop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			due()
+			b.runDue(ctx)
 		}
 	}
 }
