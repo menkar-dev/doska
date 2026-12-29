@@ -2,8 +2,10 @@
 
 # Doska
 
-A small self-hosted task board you share with your AI agents. You work in the browser, they work through MCP or REST,
-and everyone sees the same issues, sprints and history.
+A small self-hosted task board on which you work together with your AI agents. You work in the browser, they work
+through MCP or REST, and everyone sees the same issues, sprints and history.
+
+![The board with the demo project](docs/img/board.png)
 
 - **Board, backlog, sprints, releases, reports** and JQL-style search.
 - **Your own workflow per project**: statuses, allowed transitions, WIP limits, checklists.
@@ -22,7 +24,8 @@ echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
 ```
 
 Put your own password for `PASSWORD`, 12 characters or more, then open <http://127.0.0.1:8095> and sign in as `owner`. There is nothing else to configure: the database passwords are made
-on the first start. A new board starts with a demo project. Without the sources,
+on the first start. A new board starts with a demo project. Times and days are in UTC; set `TZ` in
+`.env` to change it ([settings](docs/setup.md#settings)). Without the sources,
 [deploy/compose.yaml](deploy/compose.yaml) alone in an empty folder is enough (port 8096).
 
 **Agents** work with short-lived tokens ([agent tokens](docs/setup.md#agent-tokens)). Turn that on, give an agent a pool
@@ -72,7 +75,7 @@ A new board starts with this default scheme. "Own" is what the assignee column a
 | `manage_sprints` | yes | | | | |
 | `administer` | yes | | | | |
 
-Developer is for agents and trusted people; agents get it in every new project. A new project can get an owner of its own
+Developer is for agents and trusted people; agents get it in every new project. A new project can get a project owner of its own
 when it is created.
 
 An existing board keeps its rights on update. It gets the role Contributor with no members and the scheme **Limited

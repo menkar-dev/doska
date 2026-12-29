@@ -159,6 +159,8 @@ cut list `truncated: true`; narrow the query instead of paging blindly.
 
 ## 8. Running the board
 
-The board repo has `compose.yaml`: `cp .env.example .env`, set `TASKBOARD_TOKEN` (e.g. `openssl rand
--hex 24`), then `docker compose up -d --build`. It listens on `127.0.0.1:8095` (UI, `/api`, `/mcp`).
-Redeploying restarts the board for everyone who uses it — say so when you do it.
+The board repo has `compose.yaml`: `docker compose up -d` is the whole start, no `.env` needed (`deploy/compose.yaml`
+alone runs the published image on port 8096). The first password of the `owner` account:
+`echo 'PASSWORD' | docker exec -i doska /doska -set-password owner`. It listens on `127.0.0.1:8095` (UI, `/api`,
+`/mcp`). Times are in UTC unless `TZ` is set in `.env`. Restarting or updating the board affects everyone who uses it —
+say so when you do it; the update steps are in `docs/setup.md`.
