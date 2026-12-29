@@ -82,7 +82,7 @@
   },
   {
    "key": "waiting_owner",
-   "label": "Waiting for Owner",
+   "label": "Waiting for a decision",
    "color": "#b54708",
    "category": "waiting",
    "waits_owner": true

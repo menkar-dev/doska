@@ -94,7 +94,7 @@
    },
    {
     "key": "waiting_owner",
-    "label": "Waiting for Owner",
+    "label": "Waiting for a decision",
     "category": "waiting",
     "color": "#b54708",
     "n": 1,
@@ -367,7 +367,7 @@
    },
    {
     "key": "waiting_owner",
-    "label": "Waiting for Owner",
+    "label": "Waiting for a decision",
     "category": "waiting",
     "color": "#b54708",
     "n": 0,

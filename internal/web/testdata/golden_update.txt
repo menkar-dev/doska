@@ -148,11 +148,11 @@
 
 ## transition refused
 -- PATCH /api/tasks/2 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"Backlog\" → \"Done\"; from \"Backlog\" allowed: «To Do» (ready), «Waiting for Owner» (waiting_owner), «Won't Do» (cancelled)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"Backlog\" → \"Done\"; from \"Backlog\" allowed: «To Do» (ready), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)"}
 
 ## transition unknown status
 -- PATCH /api/tasks/2 400
-{"code":"err.wf.status_unknown","error":"invalid request: status \"nope\" is not in workflow \"Strict\"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for Owner» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (see get_workflow)"}
+{"code":"err.wf.status_unknown","error":"invalid request: status \"nope\" is not in workflow \"Strict\"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for a decision» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (see get_workflow)"}
 
 ## transition ok
 -- PATCH /api/tasks/2 200
@@ -168,7 +168,7 @@
 
 ## transition refused from in_progress
 -- PATCH /api/tasks/2 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"In Progress\" → \"Done\"; from \"In Progress\" allowed: «To Do» (ready), «Code Review» (review), «Testing» (qa), «Waiting for Owner» (waiting_owner), «Waiting for Device» (waiting_device), «Won't Do» (cancelled)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"In Progress\" → \"Done\"; from \"In Progress\" allowed: «To Do» (ready), «Code Review» (review), «Testing» (qa), «Waiting for a decision» (waiting_owner), «Waiting for Device» (waiting_device), «Won't Do» (cancelled)"}
 
 ## transition and bad title
 -- PATCH /api/tasks/2 400
@@ -228,7 +228,7 @@
 
 ## sprint with unreachable status
 -- PATCH /api/tasks/9 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"To Do\" → \"Done\"; from \"To Do\" allowed: «Backlog» (todo), «In Progress» (in_progress), «Waiting for Owner» (waiting_owner), «Won't Do» (cancelled)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"To Do\" → \"Done\"; from \"To Do\" allowed: «Backlog» (todo), «In Progress» (in_progress), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)"}
 
 ## status Backlog into sprint
 -- PATCH /api/tasks/9 200
@@ -384,7 +384,7 @@
 
 ## dor warn and transition refused
 -- PATCH /api/tasks/21 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"Backlog\" → \"Done\"; from \"Backlog\" allowed: «To Do» (ready), «Waiting for Owner» (waiting_owner), «Won't Do» (cancelled)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"Backlog\" → \"Done\"; from \"Backlog\" allowed: «To Do» (ready), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)"}
 
 ## dod add item
 -- PATCH /api/tasks/22 200
@@ -432,7 +432,7 @@
 
 ## mcp transition refused
 -- mcp update_task err=true
-invalid request: workflow "Strict" does not allow the transition "Backlog" → "Done"; from "Backlog" allowed: «To Do» (ready), «Waiting for Owner» (waiting_owner), «Won't Do» (cancelled)
+invalid request: workflow "Strict" does not allow the transition "Backlog" → "Done"; from "Backlog" allowed: «To Do» (ready), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)
 ## mcp transition ok
 -- mcp update_task err=false
 {
@@ -447,7 +447,7 @@ invalid request: workflow "Strict" does not allow the transition "Backlog" → "
 }
 ## mcp unknown status
 -- mcp update_task err=true
-invalid request: status "nope" is not in workflow "Strict"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for Owner» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (see get_workflow)
+invalid request: status "nope" is not in workflow "Strict"; existing: «Backlog» (todo), «To Do» (ready), «In Progress» (in_progress), «Code Review» (review), «Testing» (qa), «Waiting for a decision» (waiting_owner), «Waiting for Device» (waiting_device), «Done» (done), «Won't Do» (cancelled) (see get_workflow)
 ## mcp sprint and status in one call
 -- mcp update_task err=false
 {

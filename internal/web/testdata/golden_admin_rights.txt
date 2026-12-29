@@ -553,7 +553,7 @@ tracker | tracker |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | TRC | 2 | <nil>
 1 | in_progress | In Progress | #3b5bdb | active | 3 | 2 | false | false
 1 | review | Code Review | #0c8599 | active | 3 | 3 | false | false
 1 | qa | Testing | #5f3dc4 | active | 2 | 4 | false | false
-1 | waiting_owner | Waiting for Owner | #b54708 | waiting | <nil> | 5 | true | false
+1 | waiting_owner | Waiting for a decision | #b54708 | waiting | <nil> | 5 | true | false
 1 | waiting_device | Waiting for Device | #7048e8 | waiting | <nil> | 6 | false | false
 1 | done | Done | #2b8a3e | done | <nil> | 7 | false | false
 1 | cancelled | Won't Do | #adb5bd | cancelled | <nil> | 8 | false | false
