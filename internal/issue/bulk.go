@@ -30,6 +30,9 @@ type BulkFailure struct {
 	// Ответ — 409.
 	Warnings []string    `json:"warnings,omitempty"`
 	Unmet    []UnmetList `json:"unmet,omitempty"`
+	// Extensions that refused this issue, and the status it was refused.
+	Refused []RefusedItem `json:"refused,omitempty"`
+	To      string        `json:"to,omitempty"`
 }
 
 func FailureOf(id int64, err error) BulkFailure {
@@ -57,6 +60,10 @@ func (e *BulkError) LocalFailures(lang string) []BulkFailure {
 	for i := range out {
 		if out[i].Err != nil {
 			out[i].Error = i18n.ErrText(lang, out[i].Err)
+			var re *RefusedError
+			if errors.As(out[i].Err, &re) {
+				out[i].Refused, out[i].To = re.Items(lang), re.To
+			}
 		}
 	}
 	return out
@@ -284,7 +291,11 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 		return nil, i18n.Invalid("err.jql.category", b.Category)
 	}
 	out := &BatchOut{}
+	ctx = prefetchRuleGit(ctx, r, b.IDs...)
 	err := r.Write(ctx, func(tx Tx) error {
+		if s := tx.Extensions(); s != nil && b.Dry {
+			s.Preview()
+		}
 		if b.Before != nil {
 			fails, err := b.Before(tx)
 			if err != nil {

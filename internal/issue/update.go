@@ -49,6 +49,9 @@ func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) erro
 	if err := r.CheckUpdate(ctx, id, p); err != nil {
 		return nil, err
 	}
+	if p.Status != nil || p.Sprint != nil {
+		ctx = prefetchRuleGit(ctx, r, id)
+	}
 	err = r.Write(ctx, func(tx Tx) error {
 		if before != nil {
 			if err := before(tx); err != nil {
@@ -625,8 +628,14 @@ func (u *upd) checks(ctx context.Context) error {
 			d.events = append(d.events, evs...)
 		}
 	}
-	if next.Category != cur.Category {
-		evs, err := CheckTransition(ctx, u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle())
+	if next.Category != cur.Category || next.Status != cur.Status {
+		var tags []string
+		if d.tagsChanged {
+			tags = d.tags
+		}
+		ask := askRules(u.tx, &moveAsk{who: d.author, task: cur.ID, state: next, tags: tags,
+			from: u.curWF.Status(cur.Status), to: u.nextWF.Status(next.Status), simple: u.nextWF.Project != ""})
+		evs, err := CheckTransition(ctx, u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle(), ask)
 		if err != nil {
 			return err
 		}

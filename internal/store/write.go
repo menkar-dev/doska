@@ -29,8 +29,21 @@ func beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 
 // Снимки burndown и flow — до фиксации, той же транзакцией.
 func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
+	var run issue.RuleRun
+	// Deferred first, so it runs after the lock is free: End writes on its own.
+	defer func() {
+		if run != nil {
+			run.End(context.WithoutCancel(ctx))
+		}
+	}()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.rules != nil {
+		if run = s.rules.Begin(); run != nil {
+			s.session = run
+			defer func() { s.session = nil }()
+		}
+	}
 	tx, err := beginWrite(ctx, s.DB)
 	if err != nil {
 		return err

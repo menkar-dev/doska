@@ -3,6 +3,7 @@ package service
 
 import (
 	"context"
+	"log"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/jql"
@@ -29,6 +30,7 @@ type Service struct {
 	tokens        *TokenService
 	permissions   *PermissionService
 	audit         *AuditService
+	extensions    *ExtensionService
 	tasks         *TaskService
 	comments      *CommentService
 	worklogs      *WorklogService
@@ -53,7 +55,12 @@ func New(st *store.Store) *Service {
 	reports.demo, comments.demo = demos, demos
 	git := NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), st.UserRepo(), acl, func() time.Time { return st.Now() })
 	tasks.pullURL = git.pullURL
-	return &Service{st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
+	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), st.Stamp)
+	st.SetRules(extensions.Rules())
+	if err := extensions.Load(context.Background()); err != nil {
+		log.Printf("extensions: %v", err)
+	}
+	return &Service{extensions: extensions, st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
 		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
@@ -82,6 +89,8 @@ func New(st *store.Store) *Service {
 }
 
 func (s *Service) Tasks() *TaskService { return s.tasks }
+
+func (s *Service) Extensions() *ExtensionService { return s.extensions }
 
 func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {
 	return s.tasks.Resolve(ctx, ref)

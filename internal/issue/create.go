@@ -67,6 +67,7 @@ type Repo interface {
 
 type Reads interface {
 	Lists
+	RuleFacts
 	Claims
 	Author(a string) string
 	Stamp() string
@@ -272,7 +273,10 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	// DoR проверяется как на переходе: у новой задачи отметок нет.
 	var checkEvents []i18n.M
 	if st.Category != "backlog" && !(w.Project != "" && st.Key == w.InitialStatus().Key) {
-		if checkEvents, err = CheckTransition(ctx, tx, n.AckWarnings, warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue")); err != nil {
+		fresh := &State{Type: typ, Title: n.Title, Description: n.Description, Project: n.Project, Priority: prio,
+			Assignee: n.Assignee, Due: n.Due, Start: n.Start, Points: n.Points, Hours: n.Hours, Value: n.Value}
+		ask := askRules(tx, &moveAsk{who: author, state: fresh, to: st, simple: w.Project != "", tags: NormTags(n.Tags), blockers: n.BlockedBy})
+		if checkEvents, err = CheckTransition(ctx, tx, n.AckWarnings, warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue"), ask); err != nil {
 			return 0, err
 		}
 	}

@@ -256,6 +256,10 @@ func Main() {
 	svc.Git().UseServers(secretKey, github.New(github.API))
 	svc.SecondStep().UseSecretKey(secretKey)
 	svc.SecondStep().Allow(os.Getenv("SECOND_STEP") == "true")
+	if env("DOSKA_EXTENSIONS", "on") == "off" {
+		svc.Extensions().TurnAllOff()
+		log.Print("extensions are turned off by DOSKA_EXTENSIONS=off")
+	}
 	h, err := web.NewHandler(st, svc, cfg)
 	if err != nil {
 		log.Fatal(err)
@@ -270,6 +274,8 @@ func Main() {
 	runsDone := make(chan struct{})
 	go func() { svc.Runs().Loop(ctx, 5*time.Second); close(runsDone) }()
 	srv.RegisterOnShutdown(svc.Runs().Close)
+	extensionsDone := make(chan struct{})
+	go func() { svc.Extensions().Watch(ctx, 10*time.Second); close(extensionsDone) }()
 	go func() {
 		t := time.NewTicker(24 * time.Hour)
 		defer t.Stop()
@@ -321,6 +327,7 @@ func Main() {
 	srv.Shutdown(sctx)
 	<-legacyDone // до закрытия базы
 	<-runsDone
+	<-extensionsDone
 	<-gitDone
 	log.Print("остановлен")
 }

@@ -99,6 +99,9 @@ type TaskUnit interface {
 	Labels() LabelTx
 	Links() LinkTx
 	Checklists() Lists
+	// Extensions is nil when no rule can be asked in this write.
+	Extensions() RuleSession
+	RuleGit(ctx context.Context, task int64, project string) (RuleGit, error)
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 	Stamp() string
 }
@@ -175,9 +178,13 @@ func (s scope) ParentOf(ctx context.Context, id int64) (int64, error) {
 }
 
 func (s scope) TaskLabel(ctx context.Context, id int64) string { return s.TaskTx.TaskLabel(ctx, id) }
-func (s scope) Author(a string) string                         { return AuthorOr(a) }
-func (s scope) Stamp() string                                  { return s.u.Stamp() }
-func (s scope) RankOverflow(rank string) bool                  { return RankOverflow(rank) }
+func (s scope) Extensions() RuleSession                        { return s.u.Extensions() }
+func (s scope) RuleGit(ctx context.Context, task int64, project string) (RuleGit, error) {
+	return s.u.RuleGit(ctx, task, project)
+}
+func (s scope) Author(a string) string        { return AuthorOr(a) }
+func (s scope) Stamp() string                 { return s.u.Stamp() }
+func (s scope) RankOverflow(rank string) bool { return RankOverflow(rank) }
 
 func (s scope) NextSeq(ctx context.Context, project string) (*int64, error) {
 	return s.u.Projects().NextSeq(ctx, project)
@@ -372,6 +379,13 @@ type taskWriter struct {
 }
 
 func NewRepo(units TaskUnits, acc TaskAccess) Repo { return taskWriter{acc, units} }
+
+func (w taskWriter) PrefetchRuleGit(ctx context.Context, ids []int64) map[int64]RuleGit {
+	if p, ok := w.units.(RuleGitPrefetcher); ok {
+		return p.PrefetchRuleGit(ctx, ids)
+	}
+	return nil
+}
 
 func (w taskWriter) Write(ctx context.Context, fn func(Tx) error) error {
 	return w.units.Write(ctx, func(u TaskUnit) error { return fn(NewScope(u)) })

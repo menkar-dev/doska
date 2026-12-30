@@ -66,6 +66,10 @@ var unfiltered = reasons(map[string][]string{
 		"store/task_repo.go:taskRepo.TaskBySeq",
 		"store/task_repo.go:taskRepo.TaskByOldKey",
 	},
+	"журнал ошибок расширений: только администратору доски": {
+		"store/extension_repo.go:extensionRepo.ExtensionErrors",
+		"store/extension_repo.go:extensionTx.AddExtensionError",
+	},
 	"невидимые концы связей скрывает decorateIn и сценарий": {
 		"store/task_repo.go:taskRepo.Links",
 	},
