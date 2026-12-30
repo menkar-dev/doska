@@ -532,6 +532,8 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
   .row:not(:hover):not(:focus-within):not(.kb-cur) .row-body > .sprint-pick { position: absolute; opacity: 0; pointer-events: none; }
   .row:not(:hover):not(:focus-within):not(.kb-cur) > .arrows { opacity: 0; }
   .row > .arrows { flex-direction: row; }
+}
+@media (min-width: 761px) {
   .row { min-height: 40px; padding-block: 4px; box-sizing: border-box; }
 }
 @media (hover: none), (max-width: 760px) {

@@ -263,7 +263,7 @@ func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 			u.Fatalf("порядок спринтов: %v", names)
 		}
 		u.fill(`.fr[data-field=sprint] .yt-pop .q`, "Sprint 5")
-		u.wait("фильтр", `[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt")].filter((o) => !o.hidden).length === 1`)
+		u.wait("фильтр", `[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt:not(.new)")].filter((o) => !o.hidden).length === 1`)
 		u.key("Enter")
 		u.waitToast("Moved to Sprint 5", false)
 		if sp := u.get(f.Blocks1.ID).SprintName; sp != "Sprint 5" {
