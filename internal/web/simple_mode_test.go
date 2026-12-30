@@ -201,6 +201,8 @@ func TestSwitchToSimpleAndBack(t *testing.T) {
 		t.Fatalf("columns %v, card %s", got, issueStatus(t, admin, waiting))
 	}
 
+	// the columns of the full mode already are as many as allowed
+	admin.want(t, "DELETE", "/api/v1/projects/shop/columns/review", nil, 200)
 	admin.want(t, "POST", "/api/v1/projects/shop/columns", map[string]any{"label": "Ask"}, 201)
 	admin.want(t, "PATCH", wpath, map[string]any{"status": "ask"}, 200)
 	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", other), map[string]any{"status": "done"}, 200)
