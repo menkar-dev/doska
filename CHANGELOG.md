@@ -2,6 +2,18 @@
 
 # Release notes
 
+## Unreleased
+
+**Full mode: calmer pages**
+
+- The issue window folds what is empty: fields under one line, empty sections into one row of buttons. On a phone four
+  fields come first, then the description. An unmet required checklist item keeps its list open.
+- The form of a new issue shows six fields; the rest open by one press and stay open if you left them so. What came from
+  a column or a link is in sight. Without a project on the page it picks the last one you used.
+- The backlog is one line per issue (two on a phone). Filters, sums and grouping are behind two buttons; the New issue
+  button is the one in the header; the sums by project show names instead of keys.
+- Dashboard: headings of renamed people are headings again, and there is no empty "waits for".
+
 ## 0.10.0 - 30 December 2026
 
 **If you already run the board**
