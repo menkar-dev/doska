@@ -202,7 +202,6 @@ func TestDecideRefusals(t *testing.T) {
 		{"closed sprint", taskIn("todo", "backlog"), Patch{Sprint: str("Closed")}, "err.sprint.closed_add"},
 		{"mark from doing", taskIn("doing", "active"), Patch{Sprint: str("next")}, "err.sprint.move_first"},
 		{"mark closed", taskIn("done", "done"), Patch{Sprint: str("next")}, "err.sprint.next_closed"},
-		{"leave from doing", inSprint(taskIn("doing", "active"), "active"), Patch{Sprint: str("backlog")}, "err.sprint.move_first"},
 		{"finished stays in active sprint", inSprint(taskIn("done", "done"), "active"), Patch{Sprint: str("backlog")}, "err.sprint.finished_stays"},
 		{"close and leave active sprint", inSprint(taskIn("doing", "active"), "active"), Patch{Status: str("done"), Sprint: str("backlog")}, "err.task.in_active_sprint"},
 		{"backlog status into sprint", taskIn("ready", "active"), Patch{Status: str("todo"), Sprint: str("A")}, "err.task.sprint_status"},

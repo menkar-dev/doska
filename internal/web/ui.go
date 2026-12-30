@@ -784,6 +784,7 @@ type card struct {
 	*store.Task
 	Targets []workflow.WStatus
 	Run     *service.RunDTO
+	Via     string // очередь по дороге в бэклог
 	// only the board of a simple project counts them
 	Comments, Files int
 }
@@ -863,6 +864,7 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 		}
 		if w != nil {
 			out[i].Targets = w.AllowedFrom(t.Status)
+			out[i].Via = viaLabel(w, t)
 		}
 	}
 	return out
@@ -1068,7 +1070,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	if sprint != nil {
 		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
-	c.Scripts = []string{"/static/board.js", "/static/groups.js"}
+	c.Scripts = []string{"/static/board.js", "/static/groups.js", "/static/move.js"}
 	if f.Project != "" && service.PrincipalOf(r.Context()).Require(service.PermAdminister, f.Project) == nil {
 		bar.Configure = "/settings/projects/" + url.PathEscape(f.Project) + "#quick"
 	} else if f.Project == "" && service.IsAdmin(r.Context()) {
@@ -1220,7 +1222,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	}
 	bulk := a.bulkOptions(r.Context(), f.Project, langOf(r))
 	c := a.common(r, "backlog", "title.backlog")
-	c.Scripts = []string{"/static/groups.js"}
+	c.Scripts = []string{"/static/groups.js", "/static/move.js"}
 	for i := range byProject {
 		for _, p := range c.Projects {
 			if p.Key == byProject[i].Key {
@@ -1453,7 +1455,7 @@ func closedResetURL(q url.Values) string {
 func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "sprints", "title.sprints")
-	c.Scripts = []string{"/static/groups.js"}
+	c.Scripts = []string{"/static/groups.js", "/static/move.js"}
 	var proj *service.ProjectDTO
 	if want := r.URL.Query().Get("project"); want != "" {
 		proj, _ = a.svc.Projects().Get(ctx, want)
@@ -1473,7 +1475,9 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		Next          nextGroup
 		Targets       []*service.SprintDTO
 		Group         string
-	}{common: c, Project: proj, Group: groupChoice(r, "sprints"), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
+		Via           map[int64]string // через какую очередь строка уйдёт в бэклог
+		Bulk          []bulkOption
+	}{Via: map[int64]string{}, common: c, Project: proj, Group: groupChoice(r, "sprints"), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
 	data.ClosedReset = closedResetURL(r.URL.Query())
 	data.ClosedOpen = r.URL.Query().Get("closed") != "" || data.ClosedQ != ""
 	{
@@ -1491,6 +1495,14 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			if b.Tasks, err = a.svc.Sprints().Tasks(ctx, sp.ID); err != nil {
 				uiErr(w, r, err)
 				return
+			}
+			rows, err := a.planRows(ctx, langOf(r), b.Tasks)
+			if err != nil {
+				uiErr(w, r, err)
+				return
+			}
+			for _, row := range rows {
+				data.Via[row.T.ID] = row.Via
 			}
 			// по всему спринту: завершение и удаление действуют на весь
 			b.All = len(b.Tasks)
@@ -1545,6 +1557,11 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	bulkProject := ""
+	if proj != nil {
+		bulkProject = proj.Key
+	}
+	data.Bulk = a.bulkOptions(ctx, bulkProject, langOf(r))
 	a.render(w, r, a.pg(r).sprints, data)
 }
 

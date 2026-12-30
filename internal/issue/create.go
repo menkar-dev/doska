@@ -252,6 +252,10 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 			return 0, i18n.Invalid("err.sprint.next_closed", n.Title)
 		}
 		to, err := SprintMoveStatus(w, Placed{Status: st.Key, StatusLabel: st.Label, Category: st.Category, Handle: n.Title}, nil)
+		if err == nil && to != "" && !w.CanMove(st.Key, to) {
+			via, _ := w.SprintLeaveVia(st.Key)
+			err = i18n.Invalid("err.sprint.move_first", n.Title, st.Label, w.Status(via).Label)
+		}
 		if err != nil {
 			return 0, err
 		}

@@ -35,7 +35,7 @@ func TestSprintStatusRule(t *testing.T) {
 			t.Fatalf("%s из спринта: %v %+v", st, err, tk)
 		}
 	}
-	for _, st := range []string{"in_progress", "review"} {
+	for _, st := range []string{"review"} {
 		x := D46Task(t, s, st, st, cur)
 		_, err := s.Update(ctx, x, Patch{Sprint: Ptr(""), Author: "test"})
 		if !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "move it to To Do first") {
@@ -44,6 +44,12 @@ func TestSprintStatusRule(t *testing.T) {
 		if tk, _ := s.Get(ctx, x); tk.Status != st || tk.SprintID == nil {
 			t.Fatalf("%s после отказа: %+v", st, tk)
 		}
+	}
+	// начатая, у которой есть путь через To Do, уходит одним движением, и история помнит оба шага
+	via := D46Task(t, s, "via", "in_progress", cur)
+	tk, err = s.Update(ctx, via, Patch{Sprint: Ptr(""), Author: "test"})
+	if err != nil || tk.Status != "backlog" || tk.SprintID != nil || !LogHas(t, s, via, "State: In Progress → To Do, State: To Do → Backlog") {
+		t.Fatalf("через To Do: %v %+v %+v", err, tk, detailLog(t, s, via))
 	}
 	done := D46Task(t, s, "done", "done", cur)
 	for _, to := range []string{"", "next"} {
@@ -118,6 +124,7 @@ func TestBulkSprintAllOrNothingAndDryRun(t *testing.T) {
 		t.Fatalf("bulk: %v %+v", err, res)
 	}
 	SetStatus(t, s, b, "in_progress")
+	SetStatus(t, s, b, "review")
 	var be *BulkError
 	_, err = s.BulkEdit(ctx, BulkInput{IDs: []int64{a, b}, Sprint: "backlog", Author: "test"})
 	if !errors.As(err, &be) || len(be.Failures) != 1 || be.Failures[0].ID != b || !strings.Contains(be.Failures[0].Error, "move it to To Do first") {

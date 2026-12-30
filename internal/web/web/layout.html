@@ -140,6 +140,8 @@
 {{/* принимает Task или Ref */}}
 {{define "tid"}}{{template "type-icon" .Type}}<a class="tid" href="{{taskURL .}}" title="{{.Title}}">{{.Handle}}</a>{{end}}
 
+{{define "move-attrs"}}data-id="{{.ID}}" data-sp="{{with .Points}}{{.}}{{else}}0{{end}}" data-title="{{.Title}}" data-at="{{if .SprintID}}{{.SprintID}}{{else if .NextSprint}}next{{end}}" data-at-name="{{.SprintName}}" data-type="{{.Type}}" data-handle="{{.Handle}}" data-status="{{.Status}}" data-status-label="{{.StatusLabel}}" data-updated="{{.UpdatedAt}}"{{end}}
+
 {{define "group-switch"}}<div class="grp-tools" data-group-current="{{.Mode}}"{{if .Collapsed}} data-group-default="collapsed"{{end}}>
   {{if ne .Mode "none"}}
   <span class="muted" data-fold-state role="status"></span>

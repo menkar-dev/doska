@@ -354,16 +354,3 @@ func (p boardPage) Active() []activeFilter {
 	}
 	return out
 }
-
-func (p boardPage) NextSprint() *service.SprintDTO {
-	var best *service.SprintDTO
-	for _, sp := range p.Sprints {
-		if sp.State != "planned" || sp.Demo {
-			continue
-		}
-		if best == nil || (sp.StartDate != "" && (best.StartDate == "" || sp.StartDate < best.StartDate)) {
-			best = sp
-		}
-	}
-	return best
-}

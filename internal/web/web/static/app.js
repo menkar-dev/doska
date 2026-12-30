@@ -1428,16 +1428,21 @@
 
   function bulkFail(e) {
     const f = e.data && e.data.failures;
-    if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
+    const name = (id) => { const r = main.querySelector('li[data-handle][data-id="' + id + '"]'); return r ? r.dataset.handle : "#" + id; };
+    if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => name(x.id) + ": " + x.error).join("; ");
     throw e;
   }
   function pickedIDs() { return [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value)); }
 
   async function bulkSprint(sprint, el) {
-    const ids = pickedIDs();
+    let ids = pickedIDs();
     if (!ids.length) return;
     const done = busy(el);
     try {
+      if (window.TBMove && sprint !== "backlog") {
+        ids = await TBMove.expandIDs(ids, sprint === "next" ? "next" : "0");
+        if (!ids.length) { say(T("js.app.nothing_to_move")); return; }
+      }
       const body = { ids, sprint };
       let acked = {};
       // пробный прогон тоже проверяет DoR: подтверждение берём здесь и переносим на настоящий
@@ -1461,6 +1466,8 @@
 
   async function markNext(ids) {
     try {
+      if (window.TBMove) ids = await TBMove.expandIDs(ids, "next");
+      if (!ids.length) { say(T("js.app.nothing_to_move")); return; }
       await ack((x) => api("POST", "/api/v1/issues/bulk", { ids, sprint: "next", ...x })).catch(bulkFail);
       say(T("js.app.bs_added", T("js.app.next_sprint"), ids.length));
     } catch (e) {
@@ -1597,11 +1604,11 @@
     combo = { box, btn, outside, sels: selectorsOf(btn) };
     btn.setAttribute("aria-expanded", "true");
     (btn.closest("dialog") || document.body).append(box); // under a modal dialog the list would be invisible
+    draw();
     const r = btn.getBoundingClientRect();
     box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + "px";
     const below = r.bottom + 4;
     box.style.top = (below + box.offsetHeight > innerHeight && r.top > box.offsetHeight + 8 ? r.top - box.offsetHeight - 4 : below) + "px";
-    draw();
     input.focus({ preventScroll: true });
   }
 
@@ -1720,7 +1727,10 @@
       return;
     }
     const brm = e.target.closest("button[data-bulk-sprint-remove]");
-    if (brm) { e.preventDefault(); bulkSprint("backlog", brm); }
+    if (brm) { e.preventDefault(); if (brm.getAttribute("aria-disabled") === "true") say(brm.title, true); else if (window.TBMove) {
+      const items = [...main.querySelectorAll("input.pick:checked")].map((c) => c.closest("[data-at]")).filter(Boolean).map(TBMove.item);
+      TBMove.move(items, "backlog").then((done) => { if (done) main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }); });
+    } else bulkSprint("backlog", brm); }
   });
   document.addEventListener("tb:sprint", (e) => {
     const row = e.detail.row;
@@ -1891,15 +1901,15 @@
     for (const c of main.querySelectorAll("input.pick:checked")) pts += Number((c.closest("[data-points]") || { dataset: {} }).dataset.points) || 0;
     bar.querySelector("[data-bulk-count]").textContent = T("js.app.selected", n) + (pts ? " · " + pts + " SP" : "");
     const sp = bar.querySelector("[data-sprint-pick=bulk]");
-    if (sp) sp.textContent = T("js.app.add_n_sprint", n);
+    if (sp) sp.textContent = main.querySelector("[data-groups=sprints]") ? T("js.app.other_sprint") : T("js.app.add_n_sprint", n);
   }
 
   main.addEventListener("dragstart", (e) => {
-    const el = e.target.closest("[draggable=true][data-id]");
+    const el = e.target.closest(".card[draggable=true][data-id]");
     if (!el) return;
     dragging = el;
     el.classList.add("dragging");
-    if (el.matches(".card")) main.querySelectorAll("[data-drop-status], [data-drop-cat]").forEach((c) => {
+    main.querySelectorAll("[data-drop-status], [data-drop-cat]").forEach((c) => {
       if (dropTarget(el, c)) c.classList.add("can-drop");
     });
     e.dataTransfer.effectAllowed = "move";
@@ -1908,7 +1918,7 @@
   main.addEventListener("dragend", () => {
     if (dragging) dragging.classList.remove("dragging");
     dragging = null;
-    main.querySelectorAll(".drop-before, .drop-after, .drop-col, .can-drop").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-col", "can-drop"));
+    main.querySelectorAll(".drop-col, .can-drop").forEach((x) => x.classList.remove("drop-col", "can-drop"));
   });
 
   // сервер всё равно проверит
@@ -1931,21 +1941,13 @@
     if (card.hasAttribute("data-assign")) return false;
     return !(card.hasAttribute("data-take") && col.dataset.lane === "a:" + document.body.dataset.me);
   }
-  // чужой эпик перетаскиванием не назначается
-  const sameGroup = (a, b) => a.closest("[data-group]") === b.closest("[data-group]");
   main.addEventListener("dragover", (e) => {
     if (!dragging) return;
     const col = e.target.closest("[data-drop-status], [data-drop-cat]");
-    const row = e.target.closest("ol.ranked li.row");
-    if (col && dragging.matches(".card") && dropTarget(dragging, col)) {
+    if (col && dropTarget(dragging, col)) {
       e.preventDefault();
       main.querySelectorAll(".drop-col").forEach((x) => x !== col && x.classList.remove("drop-col"));
       col.classList.add("drop-col");
-    } else if (row && dragging.matches("li.row") && row !== dragging && !row.hasAttribute("data-noplan") && sameGroup(row, dragging)) {
-      e.preventDefault();
-      const after = e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
-      main.querySelectorAll(".drop-before, .drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
-      row.classList.add(after ? "drop-after" : "drop-before");
     }
   });
   main.addEventListener("drop", (e) => {
@@ -1953,15 +1955,7 @@
     e.preventDefault();
     const id = dragging.dataset.id;
     const col = e.target.closest("[data-drop-status], [data-drop-cat]");
-    const row = e.target.closest("ol.ranked li.row");
-    if (col && dragging.matches(".card")) {
-      const st = dropTarget(dragging, col);
-      if (st) run(ack((x) => api("PATCH", "/api/v1/issues/" + id, { status: st, ...x })), T("js.app.status_changed"));
-    } else if (row && row !== dragging && !row.hasAttribute("data-noplan") && sameGroup(row, dragging)) {
-      const after = row.classList.contains("drop-after");
-      const body = {};
-      body[after ? "after" : "before"] = Number(row.dataset.id);
-      run(api("POST", "/api/v1/issues/" + id + "/move", body));
-    }
+    const st = col && dropTarget(dragging, col);
+    if (st) run(ack((x) => api("PATCH", "/api/v1/issues/" + id, { status: st, ...x })), T("js.app.status_changed"));
   });
 })();

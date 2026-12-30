@@ -69,9 +69,6 @@ func TestBrowserPlanDragDrop(t *testing.T) {
 		if got := u.get(w.todo.ID); got.SprintID != nil || got.Status != "backlog" {
 			u.Errorf("todo: %v %s", got.SprintID, got.Status)
 		}
-		if u.jsBool(`document.querySelector(` + jsq(spr+u.planRow(w.wip.ID)) + `).getAttribute("draggable") === "true"`) {
-			u.Errorf("начатая задача перетаскивается")
-		}
 		u.wait("b3 в бэклоге", `!!document.querySelector(`+jsq(back+u.planRow(w.b3.ID))+`)`)
 		r = u.planDrag(back+u.planRow(w.b3.ID), back+u.planRow(w.b2.ID), 0.1)
 		if !r.Accepted {

@@ -137,7 +137,7 @@
   {{range $i, $c := $.Columns}}
   <div class="col yt-cell{{if $.Empty $c}} collapsed{{end}}" data-col="{{$c.Key}}" data-lane="{{$l.Key}}"{{if $.Empty $c}} data-empty{{end}} {{with $c.Color}}style="--st:{{.}}"{{end}} {{if $c.ByStatus}}data-drop-status="{{$c.Key}}"{{else}}data-drop-cat="{{$c.Key}}"{{end}}>
     {{range index $l.Cells $i}}{{$tr := and (not .ProjectArchived) (canOn "transition" .Project .AssigneeID .AuthorID)}}
-    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if $tr}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}"{{if can "assign" .Project}} data-assign{{else if and (can "take" .Project) (not .Assignee)}} data-take{{end}}>
+    <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if $tr}}draggable="true"{{end}} {{template "move-attrs" .Task}}{{with .Via}} data-via="{{.}}"{{end}} data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}"{{if can "assign" .Project}} data-assign{{else if and (can "take" .Project) (not .Assignee)}} data-take{{end}}>
       <div class="card-head">
         {{template "tid" .Task}}
         <span class="grow"></span>
@@ -170,7 +170,8 @@
 <div class="yt-selbar" data-board-bar role="status" hidden>
   <b data-board-count></b>
   <button type="button" class="yt-btn" data-board-assign>{{tr "brd.assign_me"}} <span class="yt-kbd">Ctrl M</span></button>
-  {{with .NextSprint}}<button type="button" class="yt-btn" data-board-sprint="{{.ID}}" data-name="{{.Name}}">{{tr "brd.move_to" .Name}}</button>{{end}}
+  {{if canAny "plan"}}<button type="button" class="yt-btn" data-bulk-sprint-remove title="{{tr "bulk.remove_sprint_hint"}}">{{tr "bulk.remove_sprint"}}</button>
+  <button type="button" class="yt-btn" data-sprint-pick="bulk" aria-haspopup="listbox" aria-expanded="false" title="{{tr "bulk.add_sprint_hint"}}">{{tr "js.app.other_sprint"}}</button>{{end}}
   <button type="button" class="yt-btn" data-command-open title="{{tr "cmd.open_hint"}}">{{tr "cmd.open"}} <span class="yt-kbd">Ctrl Alt J</span></button>
   <button type="button" class="yt-btn" data-board-clear>{{tr "brd.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>

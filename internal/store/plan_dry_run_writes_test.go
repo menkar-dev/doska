@@ -55,7 +55,7 @@ func TestPlanAddRemoveAndAllOrNothing(t *testing.T) {
 	ctx := context.Background()
 	a := D46Task(t, s, "Первая", "backlog", nil)
 	b := D46Task(t, s, "Вторая", "backlog", nil)
-	started := D46Task(t, s, "Начатая", "in_progress", cur)
+	started := D46Task(t, s, "Начатая", "review", cur)
 	todo := D46Task(t, s, "Готовая к работе", "ready", cur)
 	_, err := s.Plan(ctx, cur.ID, PlanInput{Add: []int64{a}, Remove: []int64{started, todo}, Author: "test"})
 	var be *BulkError
