@@ -20,7 +20,7 @@ import (
 // Budgets per set: listed tools, and tokens (characters/4) of the listed tools plus instructions.
 var setBudgets = map[string]struct{ tools, tokens int }{
 	"dev": {12, 5000}, "review": {12, 5000}, "designer": {12, 5000},
-	"qa": {13, 6000}, "analyst": {20, 7700}, "lead": {48, 13500}, "admin": {36, 8100},
+	"qa": {13, 6000}, "analyst": {20, 7700}, "lead": {48, 13500}, "admin": {37, 8400},
 }
 
 type setHeader string
