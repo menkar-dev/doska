@@ -25,7 +25,7 @@ func TestWaitingFilterAndQuietColumns(t *testing.T) {
 	}
 
 	page = string(call(t, srv, "GET", "/?project=alpha&sprint=&jql=nonsense+%3D", nil, 400))
-	if strings.Contains(page, `yt-filters" open`) || !strings.Contains(page, `jql-err`) {
+	if strings.Contains(page, `yt-filters" open`) || !strings.Contains(page, `jql-problem-jql`) {
 		t.Error("a broken search opens the filters")
 	}
 }
