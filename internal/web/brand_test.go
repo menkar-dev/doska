@@ -19,7 +19,7 @@ func TestPageCarriesTheProductName(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := string(raw)
-	for _, want := range []string{"· Doska</title>", "</svg>Doska</a>"} {
+	for _, want := range []string{"· Doska</title>", `</svg><span class="brand-name">Doska</span></a>`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("no %q in the page", want)
 		}
