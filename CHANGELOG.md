@@ -8,6 +8,7 @@
   column names take two lines. On a computer the header holds "Settings", "Command", the shortcuts and the language; the
   version and source link are in the avatar menu.
 - The whole heading of a board column is coloured by its status again.
+- A long line of an issue's history stays beside the avatar.
 - Extensions, for authors: `doska ext new`, `test` and `pack` make, check and pack an extension on your own computer,
   with types for the editor, two examples and [docs/extensions.md](docs/extensions.md). The API, version 1, is a trial one
   until 1.0. A manifest with an unknown key or point is now refused.
