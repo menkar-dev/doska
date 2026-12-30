@@ -24,7 +24,8 @@
   <a href="#quick">{{tr "set.quick_title"}}</a>
   <a href="#checklists">{{tr "cl.set_title"}}</a>
   <a href="#git">{{tr "git.title"}}</a>
-  {{if .Launch}}<a href="#launch">{{tr "lch.title"}}</a>
+  {{if .Extensions}}<a href="#extensions">{{tr "set.ext_title"}}</a>
+  {{end}}  {{if .Launch}}<a href="#launch">{{tr "lch.title"}}</a>
   {{end}}<a href="#links">{{tr "set.links_title"}}</a>
   {{if .IsAdmin}}<h4>{{tr "set.tab_workspace"}}</h4>
   <a href="/settings/workspace">{{tr "set.ws_link"}}</a>{{end}}
@@ -145,6 +146,8 @@
 </section>
 
 {{template "git-settings" .Git}}
+
+{{with .Extensions}}{{template "ext-project" .}}{{end}}
 
 {{if .Launch}}{{template "launch-settings" .}}
 

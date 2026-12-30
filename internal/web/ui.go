@@ -20,6 +20,7 @@ import (
 	"github.com/menkar-dev/doska/internal/jql"
 	"github.com/menkar-dev/doska/internal/view"
 
+	"github.com/menkar-dev/doska/internal/extension"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/service"
@@ -137,8 +138,8 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	errpage                                                                                                                                                                             *template.Template
-	board, backlog, task, settings, settingsWS, imports, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
+	errpage                                                                                                                                                                                        *template.Template
+	board, backlog, task, settings, settingsWS, imports, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan, extension *template.Template
 }
 
 // *Task, Ref или номер с необязательным ключом
@@ -230,10 +231,13 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	if p.task, err = one("task.html", "settings_common.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
-	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html", "launch.html", "git.html"); err != nil {
+	if p.settings, err = one("settings_project.html", "settings_common.html", "settings_people.html", "launch.html", "git.html", "extensions.html"); err != nil {
 		return nil, err
 	}
-	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html", "git.html"); err != nil {
+	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html", "git.html", "extensions.html"); err != nil {
+		return nil, err
+	}
+	if p.extension, err = one("extension.html", "settings_common.html", "extensions.html"); err != nil {
 		return nil, err
 	}
 	if p.imports, err = one("settings_import.html", "settings_common.html"); err != nil {
@@ -306,6 +310,7 @@ func (a *app) routesUI(mux Mux) {
 	mux.HandleFunc("GET /settings", a.pageSettings)
 	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)
 	mux.HandleFunc("GET /settings/workspace", a.pageSettingsWorkspace)
+	mux.HandleFunc("GET /settings/extensions/{id}", a.pageExtension)
 	mux.HandleFunc("GET /settings/import", a.pageImport)
 	mux.HandleFunc("GET /settings/users", a.pageUsers)
 	mux.HandleFunc("GET /settings/permissions", a.pagePermissions)
@@ -1725,7 +1730,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: settingsProjectCookie, Value: proj.Key, Path: "/settings", MaxAge: 365 * 24 * 3600, SameSite: http.SameSiteLaxMode, HttpOnly: true})
 	c := a.common(r, "settings", "title.settings")
-	c.Scripts = []string{"/static/settings.js", "/static/people.js"}
+	c.Scripts = []string{"/static/settings.js", "/static/people.js", "/static/extensions.js"}
 	git, err := a.svc.Git().List(ctx, proj.Key)
 	if err != nil {
 		uiErr(w, r, err)
@@ -1743,6 +1748,18 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		}
 		c.Scripts = append(c.Scripts, "/static/launch.js")
 	}
+	var ext *projectExtensions
+	// a simple project keeps the rules it has, without their settings
+	if proj.Mode != "simple" {
+		list, err := a.svc.Extensions().ForProject(ctx, proj.Key)
+		if err != nil {
+			uiErr(w, r, err)
+			return
+		}
+		if len(list) > 0 {
+			ext = &projectExtensions{Project: proj.Key, ReadOnly: proj.Archived, AllOff: a.svc.Extensions().AllOff(), MaxFails: extension.MaxFails, List: list}
+		}
+	}
 	a.render(w, r, a.pg(r).settings, struct {
 		common
 		AllProjects    []*service.ProjectDTO
@@ -1758,7 +1775,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		Git            gitSettings
 		Quick          []service.QuickDTO
 		Perms          []string
-	}{c, projects, proj, shared, cur, board.ShowBacklog, board.CollapseGroups, slots, len(labels), people, launch, gitView, quick, service.Permissions()})
+		Extensions     *projectExtensions
+	}{c, projects, proj, shared, cur, board.ShowBacklog, board.CollapseGroups, slots, len(labels), people, launch, gitView, quick, service.Permissions(), ext})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
@@ -1811,7 +1829,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		cur = &wfs[0]
 	}
 	c := a.common(r, "settings", "title.settings")
-	c.Scripts = []string{"/static/settings.js"}
+	c.Scripts = []string{"/static/settings.js", "/static/extensions.js"}
 	demo, err := a.svc.Demo().State(ctx)
 	if err != nil {
 		uiErr(w, r, err)
@@ -1827,6 +1845,12 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	installed, err := a.svc.Extensions().List(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	ext := extensionList{List: installed, AllOff: a.svc.Extensions().AllOff(), CanInstall: service.CanManageTokens(ctx), MaxFails: extension.MaxFails}
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
@@ -1835,5 +1859,6 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		Demo      service.DemoDTO
 		Quick     []service.QuickDTO
 		Git       []service.GitServerDTO
-	}{c, wfs, cur, audit, demo, quick, servers})
+		Ext       extensionList
+	}{c, wfs, cur, audit, demo, quick, servers, ext})
 }

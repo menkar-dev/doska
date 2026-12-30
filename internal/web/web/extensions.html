@@ -1,0 +1,35 @@
+{{define "ext-pill"}}{{if eq . "on"}}<span class="run-st cd-st st-passed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>{{tr "set.ext_on"}}</span>{{else if eq . "errors"}}<span class="run-st cd-st st-failed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2zM8 6.5v3.2M8 11.6v.1"/></svg>{{tr "set.ext_self"}}</span>{{else}}<span class="run-st cd-st st-old">{{tr "set.ext_off"}}</span>{{end}}{{end}}
+
+{{define "ext-upload"}}<input type="file" accept=".zip,application/zip" data-ext-file hidden>{{end}}
+
+{{define "ext-off-note"}}{{if .}}<p class="conflict"><span>{{tr "set.ext_all_off"}}</span></p>{{end}}{{end}}
+
+{{define "ext-list"}}<section class="ps-sec" id="extensions" data-ext-admin aria-labelledby="h-extensions">
+  <header><h2 id="h-extensions">{{tr "set.ext_title"}}</h2>{{if .List}}<p>{{tr "set.ext_sub"}}</p>{{end}}</header>
+  {{template "ext-off-note" .AllOff}}
+  <div class="body">
+  {{range .List}}<div class="ext-row" data-ext="{{.ID}}">
+    <div class="ext-main"><b><a href="/settings/extensions/{{.ID}}">{{.Name}}</a></b> <span class="ext-meta">{{.Version}}{{with .Author}} · {{.}}{{end}}</span><p>{{.Description}}</p></div>
+    <span class="ext-meta">{{trn "set.ext_nproj" (len .Projects)}}</span>
+    <div class="ext-state">{{template "ext-pill" .State}}</div>
+    {{if eq .State "errors"}}<div class="ext-why"><span>{{with .Last}}{{tr "set.ext_self_why" $.MaxFails (whenEn .At)}} <code>{{.Text}}</code>{{end}}</span>{{if $.CanInstall}}<button type="button" data-ext-on>{{tr "set.ext_again"}}</button>{{end}}</div>{{end}}
+  </div>{{else}}<div class="ext-empty"><b>{{tr "set.ext_empty_title"}}</b><p>{{tr "set.ext_empty"}}</p>{{if .CanInstall}}<button type="button" class="primary" data-ext-install>{{tr "set.ext_install"}}</button>{{end}}</div>{{end}}
+  </div>
+  {{if and .List .CanInstall}}<footer><button type="button" class="primary" data-ext-install>{{tr "set.ext_install"}}</button></footer>{{end}}
+  {{template "ext-upload"}}
+</section>{{end}}
+
+{{define "ext-project"}}<section class="ps-sec" id="extensions" data-sec="extensions" data-ext-project="{{.Project}}" aria-labelledby="h-extensions">
+  <header><h2 id="h-extensions">{{tr "set.ext_title"}}</h2><p>{{tr "set.ext_psub"}}</p></header>
+  {{template "ext-off-note" .AllOff}}
+  <div class="body">
+  {{range .List}}<div class="ext-p{{if ne .State "on"}} off{{end}}" data-ext="{{.ID}}">
+    <label><input type="checkbox" data-track data-ext-use {{if .On}}checked{{end}} {{if or $.ReadOnly (ne .State "on")}}disabled{{end}}> <b>{{.Name}}</b></label>
+    <div class="ext-b"><p>{{.Description}}</p>
+      {{if eq .State "on"}}<label class="ext-strict" {{if not .On}}hidden{{end}}><input type="checkbox" data-track data-ext-strict {{if .Strict}}checked{{end}} {{if $.ReadOnly}}disabled{{end}}> {{tr "set.ext_strict"}}</label>
+      {{else if eq .State "errors"}}<p><span class="bad">{{tr "set.ext_self_project" $.MaxFails}}</span></p>
+      {{else}}<p>{{tr "set.ext_off_project"}}</p>{{end}}</div>
+  </div>{{end}}
+  </div>
+  {{if not .ReadOnly}}{{template "set-save" "extensions"}}{{end}}
+</section>{{end}}

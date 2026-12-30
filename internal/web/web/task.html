@@ -114,7 +114,7 @@
       </div>
       <div class="yt-stream">
       <ol class="entries">
-        {{range $act.Items}}{{if eq .Kind "comment"}}{{with .Entry}}
+        {{range $i := $act.Items}}{{if eq .Kind "comment"}}{{with .Entry}}
         <li class="entry comment yt-card{{if .DeletedAt}} deleted{{end}}" id="e{{.ID}}" data-act="comment">{{ava .Author true}}<div class="yt-evb">
           <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}"{{whoAttr .Author}}>{{who .Author}}</b> <time datetime="{{.At}}" title="{{.At}}">{{whenEn .At}}</time>
             {{if .EditedAt}}<span class="muted small" title="{{tr "iss.edited_title" (whenEn .EditedAt)}}">{{tr "iss.edited"}}</span>{{end}}
@@ -131,6 +131,11 @@
           {{if .History}}<details class="history small"><summary>{{tr "iss.history_n" (len .History)}}</summary><ol>
             {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}{{tr "iss.hist_deleted_by"}}{{else}}{{tr "iss.hist_edited_by"}}{{end}} <span{{whoAttr .Author}}>{{who .Author}}</span>, {{whenEn .At}}; {{tr "iss.hist_was"}}</span>{{if .PurgedAt}} <span class="muted">{{tr "iss.hist_erased" (whenEn .PurgedAt)}}</span>{{else}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
           </ol>{{$live := false}}{{range .History}}{{if not .PurgedAt}}{{$live = true}}{{end}}{{end}}{{if and $live (can "administer" $t.Project)}}<button class="link small bad" data-history-purge="{{.ID}}" title="{{tr "iss.erase_hint"}}">{{tr "iss.erase"}}</button>{{end}}</details>{{end}}
+        </div></li>{{end}}
+        {{else if eq .Kind "ext"}}{{with index .Changes 0}}
+        <li class="entry event yt-hist ext-rule" data-act="history"><span class="yt-ava lg" aria-hidden="true">!</span><div class="yt-evb">
+          <div class="entry-head"><b>{{.Rule}}</b> <time datetime="{{$i.At}}" title="{{$i.At}}">{{whenEn $i.At}}</time></div>
+          <ul class="yt-changes"><li><span class="run-st st-when">{{tr "iss.ext_broke"}}</span><span class="entry-text">{{.Text}}</span></li></ul>
         </div></li>{{end}}
         {{else if eq .Kind "history"}}
         <li class="entry event yt-hist" data-act="history">{{ava .Author true}}<div class="yt-evb">

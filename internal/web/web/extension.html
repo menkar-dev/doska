@@ -1,0 +1,56 @@
+{{define "main"}}
+<div class="settings ps-page" data-ext-page>
+<div class="ps-bar">
+  {{template "set-tabs" "workspace"}}
+  <span class="grow"></span>
+  <span class="muted small">{{tr "set.ws_all"}}</span>
+</div>
+<div class="ps-grid">
+<nav class="ps-side" aria-label="{{tr "set.sections"}}">
+  <h4>{{tr "set.tab_workspace"}}</h4>
+  <a href="/settings/workspace#workflows">{{tr "set.workflows"}}</a>
+  <a href="/settings/workspace#quick">{{tr "set.quick_title"}}</a>
+  {{if .Git}}<a href="/settings/workspace#git-servers">{{tr "wsgit.title"}}</a>{{end}}
+  <a href="/settings/workspace#extensions" class="on">{{tr "set.ext_title"}}</a>
+  <a href="/settings/workspace#labels">{{tr "set.labels"}}</a>
+  <a href="/settings/import">{{tr "set.import"}}</a>
+  <a href="/settings/workspace#demo">{{tr "set.demo"}}</a>
+  <a href="/settings/workspace#log">{{tr "set.audit"}}</a>
+  <h4>{{tr "set.tab_project"}}</h4>
+  <a href="/settings">{{tr "set.back_projects"}}</a>
+</nav>
+{{$e := .Ext}}
+<div class="ps-main" data-ext-admin data-ext="{{$e.ID}}" data-name="{{$e.Name}}">
+<a class="ext-back" href="/settings/workspace#extensions">{{tr "set.ext_back"}}</a>
+<section class="ps-sec">
+  {{template "ext-off-note" .AllOff}}
+  <div class="body ext-top"><div><h2>{{$e.Name}}</h2> {{template "ext-pill" $e.State}}<p>{{$e.Description}}</p><p class="ext-meta">{{$e.Version}}{{with $e.Author}} · {{.}}{{end}}</p></div>
+  {{if .CanInstall}}{{if eq $e.State "on"}}<button type="button" data-ext-off>{{tr "set.ext_off_all"}}</button>{{else if eq $e.State "errors"}}<button type="button" data-ext-on>{{tr "set.ext_again"}}</button>{{else}}<button type="button" data-ext-on>{{tr "set.ext_on_all"}}</button>{{end}}{{end}}</div>
+</section>
+
+<section class="ps-sec"><header><h2>{{tr "set.ext_where"}}</h2></header><div class="body">
+  {{range $e.Projects}}<div class="ext-line" data-project="{{.Project}}" data-strict="{{.Strict}}"><span class="t"><span class="ps-dot" style="--c:{{.Color}}"></span> <a href="/settings/projects/{{.Project}}#extensions"><b>{{.Name}}</b></a> <span class="ext-meta">· {{if .Strict}}{{tr "set.ext_is_strict"}}{{else}}{{tr "set.ext_is_soft"}}{{end}}</span></span><span class="end"><button type="button" data-ext-project-off>{{tr "set.ext_off_one"}}</button></span></div>
+  {{else}}<p class="muted">{{tr "set.ext_nowhere"}}</p>{{end}}
+</div></section>
+
+<section class="ps-sec"><header><h2>{{tr "set.ext_errors"}}</h2></header><div class="body">
+  {{if $e.Errors}}<table class="set-table ext-errors"><thead><tr><th>{{tr "set.ext_th_when"}}</th><th>{{tr "set.ext_th_issue"}}</th><th>{{tr "set.ext_th_what"}}</th></tr></thead><tbody>
+  {{range $e.Errors}}<tr><td><time datetime="{{.At}}">{{whenEn .At}}</time></td><td>{{if .Issue}}<a href="/browse/{{.Issue}}">{{.Issue}}</a>{{else}}—{{end}}</td><td>{{.Text}}</td></tr>{{end}}
+  </tbody></table>{{else}}<p class="muted">{{tr "set.ext_no_errors"}}</p>{{end}}
+</div></section>
+
+<section class="ps-sec"><header><h2>{{tr "set.ext_versions"}}</h2></header><div class="body">
+  {{range $e.Versions}}<div class="ext-line"><span class="t"><b>{{.Version}}</b> <span class="ext-meta">{{tr "set.ext_installed_at" (whenEn .InstalledAt)}}</span></span><span class="end">{{if .Current}}<span class="run-st cd-st st-passed">{{tr "set.ext_current"}}</span>{{else if $.CanInstall}}<button type="button" data-ext-version="{{.Seq}}">{{tr "set.ext_return"}}</button>{{end}}</span></div>{{end}}
+</div>
+  {{if .CanInstall}}<footer><button type="button" data-ext-install>{{tr "set.ext_upload"}}</button></footer>{{template "ext-upload"}}{{end}}
+</section>
+
+<section class="ps-sec"><header><h2>{{tr "set.ext_files"}}</h2><p>{{tr "set.ext_files_hint"}}</p></header><div class="body">
+  {{range $e.Files}}<details class="ext-file"><summary><code>{{.Name}}</code></summary><pre>{{.Text}}</pre></details>{{end}}
+</div></section>
+
+{{if .CanInstall}}<div class="ps-zone"><div><b>{{tr "set.ext_delete"}}</b><span>{{trn "set.ext_delete_hint" (len $e.Projects)}}</span></div><button type="button" class="danger" data-ext-remove>{{tr "set.ext_delete_btn"}}</button></div>{{end}}
+</div>
+</div>
+</div>
+{{end}}
