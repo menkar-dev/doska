@@ -183,6 +183,26 @@ func (t extensionTx) SetExtensionState(ctx context.Context, id, disabled string,
 	return t.touch(ctx)
 }
 
+func (t extensionTx) CountExtensionErrors(ctx context.Context, id string, version int64, fails int) error {
+	if _, err := t.tx.ExecContext(ctx, `UPDATE extensions SET fails = ? WHERE id = ? AND current = ?`, fails, id, version); err != nil {
+		return err
+	}
+	return t.touch(ctx)
+}
+
+func (t extensionTx) TurnOffExtension(ctx context.Context, id string, version int64) (bool, error) {
+	res, err := t.tx.ExecContext(ctx, `UPDATE extensions SET disabled = ? WHERE id = ? AND disabled = '' AND current = ?`,
+		issue.ExtTurnedOff, id, version)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil || n == 0 {
+		return false, err
+	}
+	return true, t.touch(ctx)
+}
+
 func (t extensionTx) RemoveExtension(ctx context.Context, id string) error {
 	if _, err := t.tx.ExecContext(ctx, `DELETE FROM extensions WHERE id = ?`, id); err != nil {
 		return err
@@ -267,6 +287,22 @@ func (u taskUnit) RuleGit(ctx context.Context, task int64, project string) (issu
 	return ruleGit(ctx, u.q, task, project)
 }
 
+// PrefetchMarkedRuleGit reads for the issues that the next sprint will take.
+func (r sprintUnits) PrefetchMarkedRuleGit(ctx context.Context) map[int64]issue.RuleGit {
+	if r.s.rules == nil || !r.s.rules.Active() {
+		return nil
+	}
+	marked, err := sprintRepo{r.s.DB}.NextMarked(ctx, false)
+	if err != nil {
+		return nil
+	}
+	ids := make([]int64, len(marked))
+	for i, t := range marked {
+		ids[i] = t.ID
+	}
+	return taskUnits{r.s}.PrefetchRuleGit(ctx, ids)
+}
+
 // PrefetchRuleGit reads outside the write lock. What it cannot read is read again inside.
 func (r taskUnits) PrefetchRuleGit(ctx context.Context, ids []int64) map[int64]issue.RuleGit {
 	if r.s.rules == nil || !r.s.rules.Active() {
@@ -275,7 +311,7 @@ func (r taskUnits) PrefetchRuleGit(ctx context.Context, ids []int64) map[int64]i
 	out := map[int64]issue.RuleGit{}
 	for _, id := range ids {
 		project, err := r.s.projectOfTask(ctx, id)
-		if err != nil {
+		if err != nil || !r.s.rules.Wants(project) {
 			continue
 		}
 		if g, err := ruleGit(ctx, r.s.DB, id, project); err == nil {

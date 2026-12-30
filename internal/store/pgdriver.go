@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -98,6 +99,15 @@ func rebind(q string) string {
 	return b.String()
 }
 
+// counted is set only by tests that bound the queries of an operation.
+var counted atomic.Pointer[atomic.Int64]
+
+func count() {
+	if n := counted.Load(); n != nil {
+		n.Add(1)
+	}
+}
+
 type pgConnector struct{ inner driver.Connector }
 
 func (c pgConnector) Connect(ctx context.Context) (driver.Conn, error) {
@@ -139,10 +149,12 @@ func (c *pgConn) BeginTx(ctx context.Context, o driver.TxOptions) (driver.Tx, er
 }
 
 func (c *pgConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	count()
 	return c.inner.(driver.ExecerContext).ExecContext(ctx, rebind(q), args)
 }
 
 func (c *pgConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	count()
 	rows, err := c.inner.(driver.QueryerContext).QueryContext(ctx, rebind(q), args)
 	if err != nil {
 		return nil, err

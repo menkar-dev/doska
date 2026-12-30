@@ -59,6 +59,10 @@ type ExtensionTx interface {
 	SetExtensionCurrent(ctx context.Context, id string, seq int64) error
 	// SetExtensionState writes why it is off and the errors in a row.
 	SetExtensionState(ctx context.Context, id, disabled string, fails int) error
+	// CountExtensionErrors writes the errors in a row of the version that is still in use.
+	CountExtensionErrors(ctx context.Context, id string, version int64, fails int) error
+	// TurnOffExtension turns off for errors what is still on with that version, and reports whether it did.
+	TurnOffExtension(ctx context.Context, id string, version int64) (bool, error)
 	RemoveExtension(ctx context.Context, id string) error
 	SetExtensionUse(ctx context.Context, id, project string, on, strict bool) error
 	AddExtensionError(ctx context.Context, f ExtensionFailure) error

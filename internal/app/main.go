@@ -137,7 +137,12 @@ func Main() {
 		log.Fatalf("база postgres: %v", err)
 	}
 	defer st.Close()
-	svc := service.New(st)
+	var opts []service.Option
+	if env("DOSKA_EXTENSIONS", "on") == "off" {
+		opts = append(opts, service.WithoutExtensions())
+		log.Print("extensions are turned off by DOSKA_EXTENSIONS=off")
+	}
+	svc := service.New(st, opts...)
 	if err := st.DropChecklistTemplates(context.Background()); err != nil {
 		log.Printf("шаблоны DoR/DoD прежней модели не сняты: %v", err)
 	}
@@ -256,10 +261,6 @@ func Main() {
 	svc.Git().UseServers(secretKey, github.New(github.API))
 	svc.SecondStep().UseSecretKey(secretKey)
 	svc.SecondStep().Allow(os.Getenv("SECOND_STEP") == "true")
-	if env("DOSKA_EXTENSIONS", "on") == "off" {
-		svc.Extensions().TurnAllOff()
-		log.Print("extensions are turned off by DOSKA_EXTENSIONS=off")
-	}
 	h, err := web.NewHandler(st, svc, cfg)
 	if err != nil {
 		log.Fatal(err)

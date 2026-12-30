@@ -25,24 +25,22 @@ type program interface {
 	Run(event map[string]any, l luarule.Limits) (luarule.Verdict, error)
 }
 
+// Broken is the program of an installed package that does not load: its rule stays and fails, as any broken one.
+func Broken(err error) program { return broken{err} }
+
+type broken struct{ err error }
+
+func (b broken) Run(map[string]any, luarule.Limits) (luarule.Verdict, error) {
+	return luarule.Verdict{}, &luarule.Error{Text: b.err.Error()}
+}
+
 // Rule is one extension that is on somewhere.
 type Rule struct {
+	Version  int64
 	ID, Name string
 	Program  program
 	Fails    int
 	Projects map[string]bool // project -> strict
-}
-
-// Report is what one write leaves to be stored.
-type Report struct {
-	Failures []issue.ExtensionFailure
-	// States of the extensions whose count of errors changed.
-	States map[string]State
-}
-
-type State struct {
-	Fails     int
-	TurnedOff bool
 }
 
 // Registry keeps the compiled rules in memory, so that a write reads nothing about them.
@@ -50,7 +48,7 @@ type Registry struct {
 	mu    sync.Mutex
 	rules []*Rule
 	// Persist stores a report; it is called after the write, outside its lock.
-	Persist func(ctx context.Context, r Report)
+	Persist func(ctx context.Context, r issue.RuleReport)
 }
 
 var _ issue.RuleSource = (*Registry)(nil)
@@ -73,6 +71,10 @@ func (g *Registry) Active() bool {
 	return len(g.rules) > 0
 }
 
+func (g *Registry) Wants(project string) bool {
+	return slices.ContainsFunc(g.snapshot(), func(r *Rule) bool { _, ok := r.Projects[project]; return ok })
+}
+
 func (g *Registry) Begin() issue.RuleRun {
 	rules := g.snapshot()
 	if len(rules) == 0 {
@@ -88,17 +90,18 @@ type session struct {
 	off     map[*Rule]bool // turned off during this write
 	spent   time.Duration
 	preview bool
-	report  Report
+	report  issue.RuleReport
 }
 
 func (s *session) Preview() { s.preview = true }
 
 func (s *session) Wants(project string) bool {
-	return slices.ContainsFunc(s.rules, func(r *Rule) bool { _, ok := r.Projects[project]; return ok })
+	return slices.ContainsFunc(s.rules, func(r *Rule) bool { _, ok := r.Projects[project]; return ok && !s.off[r] })
 }
 
-func (s *session) Ask(project string, task int64, event map[string]any) []issue.RuleAnswer {
+func (s *session) Ask(project string, task int64, facts func() (map[string]any, error)) ([]issue.RuleAnswer, error) {
 	var out []issue.RuleAnswer
+	var event map[string]any
 	for _, r := range s.rules {
 		strict, ok := r.Projects[project]
 		if !ok || s.off[r] {
@@ -110,6 +113,12 @@ func (s *session) Ask(project string, task int64, event map[string]any) []issue.
 			a.Kind, a.Reason = issue.RuleBroken, issue.Ev("ev.ext.no_time", int(WriteTime/time.Millisecond))
 			out = append(out, a)
 			continue
+		}
+		if event == nil {
+			var err error
+			if event, err = facts(); err != nil {
+				return nil, err
+			}
 		}
 		limit := min(CallTime, left)
 		at := time.Now()
@@ -130,7 +139,15 @@ func (s *session) Ask(project string, task int64, event map[string]any) []issue.
 			s.failed(r, task, a.Reason)
 		}
 	}
-	return out
+	return out, nil
+}
+
+func (s *session) Created(task int64) {
+	for i := range s.report.Failures {
+		if s.report.Failures[i].Task == 0 {
+			s.report.Failures[i].Task = task
+		}
+	}
 }
 
 // Reason says in the reader's language why a rule did not answer.
@@ -144,9 +161,10 @@ func Reason(err error) i18n.M {
 	return issue.Ev("ev.ext.error", err.Error())
 }
 
-func (s *session) state(r *Rule, st State) {
+func (s *session) state(r *Rule, st issue.RuleState) {
+	st.Version = r.Version
 	if s.report.States == nil {
-		s.report.States = map[string]State{}
+		s.report.States = map[string]issue.RuleState{}
 	}
 	s.report.States[r.ID] = st
 }
@@ -159,7 +177,7 @@ func (s *session) succeeded(r *Rule) {
 	defer s.g.mu.Unlock()
 	if r.Fails > 0 {
 		r.Fails = 0
-		s.state(r, State{})
+		s.state(r, issue.RuleState{})
 	}
 }
 
@@ -171,7 +189,7 @@ func (s *session) failed(r *Rule, task int64, reason i18n.M) {
 	defer s.g.mu.Unlock()
 	r.Fails++
 	s.report.Failures = append(s.report.Failures, issue.ExtensionFailure{Extension: r.ID, Task: task, Reason: reason})
-	st := State{Fails: r.Fails, TurnedOff: r.Fails >= MaxFails}
+	st := issue.RuleState{Fails: r.Fails, TurnedOff: r.Fails >= MaxFails}
 	if st.TurnedOff {
 		s.off[r] = true
 		s.g.rules = slices.DeleteFunc(s.g.rules, func(x *Rule) bool { return x == r })

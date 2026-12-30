@@ -110,6 +110,7 @@ func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, err
 		switch {
 		case errors.Is(err, i18n.ErrInvalid) || errors.Is(err, i18n.ErrConflict):
 			list = &out.Skipped
+			t.Reason = i18n.ErrText(i18n.LangOfCtx(ctx), err)
 		case err != nil:
 			return out, err
 		}
@@ -123,6 +124,7 @@ func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, err
 
 // id перечитывает вызывающий.
 func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64, adopted Adopted, err error) {
+	ctx = prefetchMarkedRuleGit(ctx, r)
 	err = r.Write(ctx, func(u SprintUnit) error {
 		if id, err = insertSprint(ctx, u, in, in.Author); err != nil {
 			return err
@@ -322,6 +324,7 @@ func leaveToBacklog(ctx context.Context, u SprintUnit, t Ref, msg i18n.M) (i18n.
 // Sprint в ответе заполняет вызывающий: числа зависят от принципала.
 func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInput) (*CompleteResult, error) {
 	res := &CompleteResult{Moved: []Ref{}}
+	ctx = prefetchMarkedRuleGit(ctx, r)
 	err := r.Write(ctx, func(u SprintUnit) error {
 		tx := u.SprintTx()
 		author := u.Author(in.Author)

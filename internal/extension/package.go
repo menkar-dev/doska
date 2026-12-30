@@ -167,7 +167,7 @@ func (p *Package) Compile() (*luarule.Program, error) {
 			files = append(files, file)
 		}
 	}
-	prog, err := luarule.Compile(append(files, main...))
+	prog, err := luarule.Compile(append(files, main...), luarule.Limits{Time: CallTime, Memory: CallMemory})
 	if err != nil {
 		return nil, i18n.Invalid("err.ext.script", Reason(err))
 	}

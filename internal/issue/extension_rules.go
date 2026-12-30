@@ -14,8 +14,11 @@ import (
 type RuleSession interface {
 	// Wants reports whether a rule is on in the project, so that nothing is read for it otherwise.
 	Wants(project string) bool
-	// Ask runs the rules of the project; task is 0 while the issue is not there yet.
-	Ask(project string, task int64, event map[string]any) []RuleAnswer
+	// Ask runs the rules of the project; task is 0 while the issue is not there yet. The event is read only when a
+	// rule is going to run.
+	Ask(project string, task int64, event func() (map[string]any, error)) ([]RuleAnswer, error)
+	// Created gives the errors met before the issue was there its number.
+	Created(task int64)
 	// Preview marks a write that is rolled back on purpose: its errors are not counted.
 	Preview()
 }
@@ -54,9 +57,25 @@ type RuleGit struct {
 
 type ruleGitKey struct{}
 
+type knownTagsKey struct{}
+
 // RuleGitPrefetcher reads the git facts before the write lock is taken.
 type RuleGitPrefetcher interface {
 	PrefetchRuleGit(ctx context.Context, ids []int64) map[int64]RuleGit
+}
+
+// MarkedRuleGitPrefetcher does it for the issues that wait for the next sprint.
+type MarkedRuleGitPrefetcher interface {
+	PrefetchMarkedRuleGit(ctx context.Context) map[int64]RuleGit
+}
+
+func prefetchMarkedRuleGit(ctx context.Context, r any) context.Context {
+	if p, ok := r.(MarkedRuleGitPrefetcher); ok {
+		if m := p.PrefetchMarkedRuleGit(ctx); len(m) > 0 {
+			return context.WithValue(ctx, ruleGitKey{}, m)
+		}
+	}
+	return ctx
 }
 
 func prefetchRuleGit(ctx context.Context, r any, ids ...int64) context.Context {
@@ -118,11 +137,7 @@ type moveAsk struct {
 }
 
 func (a *moveAsk) answers(ctx context.Context, tx RuleFacts, s RuleSession) ([]RuleAnswer, error) {
-	ev, err := a.event(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	return s.Ask(a.state.Project, a.task, ev), nil
+	return s.Ask(a.state.Project, a.task, func() (map[string]any, error) { return a.event(ctx, tx) })
 }
 
 func stringList(v []string) []any {
@@ -232,6 +247,8 @@ type RuleRun interface {
 type RuleSource interface {
 	// Active reports whether any rule is on anywhere.
 	Active() bool
+	// Wants reports whether a rule is on in the project.
+	Wants(project string) bool
 	// Begin returns nil when none is.
 	Begin() RuleRun
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -56,8 +57,9 @@ type Program struct{ units []*code.Unit }
 
 var compileLimits = Limits{Time: time.Second, Memory: 64 << 20}
 
-// Compile builds the files, in the order given, and runs them once to see that they register a rule.
-func Compile(files []File) (*Program, error) {
+// Compile builds the files, in the order given, and runs them once, within the limits of a call, to see that they
+// register a rule.
+func Compile(files []File, trial Limits) (*Program, error) {
 	p := &Program{}
 	r, _ := newRuntime()
 	err := guard(r, compileLimits, func() error {
@@ -70,10 +72,13 @@ func Compile(files []File) (*Program, error) {
 		}
 		return nil
 	})
+	if errors.Is(err, ErrTime) {
+		return nil, &Error{Text: "the package takes too long to compile"}
+	}
 	if err != nil {
 		return nil, err
 	}
-	if _, err := p.run(nil, compileLimits); err != nil {
+	if _, err := p.bounded(nil, trial); err != nil {
 		return nil, err
 	}
 	return p, nil
@@ -84,7 +89,49 @@ func (p *Program) Run(event map[string]any, l Limits) (Verdict, error) {
 	if event == nil {
 		event = map[string]any{}
 	}
-	return p.run(event, l)
+	return p.bounded(event, l)
+}
+
+// The engine looks at its clock once in 10 000 steps, and one step may compare two strings of megabytes. So the call
+// has its own goroutine, left behind at the limit; the engine ends it at its next look.
+const (
+	maxAbandoned = 4
+	graceTime    = 10 * time.Millisecond
+)
+
+var abandoned atomic.Int32
+
+// bounded touches nothing of the caller after it returns: the goroutine only reads the program and the event.
+func (p *Program) bounded(event map[string]any, l Limits) (Verdict, error) {
+	if abandoned.Load() >= maxAbandoned {
+		return Verdict{}, ErrTime
+	}
+	type result struct {
+		v   Verdict
+		err error
+	}
+	done := make(chan result, 1)
+	var settled atomic.Bool // by whoever comes first: the end of the call or the end of the waiting
+	go func() {
+		v, err := p.run(event, l)
+		if !settled.CompareAndSwap(false, true) {
+			abandoned.Add(-1)
+		}
+		done <- result{v, err}
+	}()
+	timer := time.NewTimer(l.Time + graceTime)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return r.v, r.err
+	case <-timer.C:
+	}
+	if settled.CompareAndSwap(false, true) {
+		abandoned.Add(1)
+		return Verdict{}, ErrTime
+	}
+	r := <-done
+	return r.v, r.err
 }
 
 // run with a nil event only loads the package.

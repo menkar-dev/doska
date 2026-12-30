@@ -1,7 +1,6 @@
 package service
 
 import (
-	"bytes"
 	"context"
 	"log"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/extension"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/luarule"
 )
 
 const extensionErrorsShown = 20
@@ -22,6 +22,8 @@ type ExtensionService struct {
 	units    issue.ExtensionUnits
 	stamp    func() string
 	registry *extension.Registry
+
+	installing sync.Mutex // the check for a taken version and its write go together
 
 	mu       sync.Mutex
 	disabled bool // by the start flag
@@ -38,14 +40,6 @@ func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, 
 // Rules is what the writes of the board ask.
 func (s *ExtensionService) Rules() issue.RuleSource { return s.registry }
 
-// TurnAllOff is the start flag: nothing is asked until the next start without it.
-func (s *ExtensionService) TurnAllOff() {
-	s.mu.Lock()
-	s.disabled = true
-	s.mu.Unlock()
-	s.registry.Set(nil)
-}
-
 func (s *ExtensionService) AllOff() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -56,6 +50,9 @@ func (s *ExtensionService) AllOff() bool {
 func (s *ExtensionService) Load(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.disabled {
+		return nil
+	}
 	rev, err := s.repo.ExtensionRev(ctx)
 	if err != nil {
 		return err
@@ -67,42 +64,43 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 	var rules []*extension.Rule
 	compiled := map[int64]*extension.Rule{}
 	for _, e := range rows {
-		if s.disabled || e.Disabled != "" || len(e.Uses) == 0 {
+		if e.Disabled != "" || len(e.Uses) == 0 {
 			continue
 		}
 		rule := s.compiled[e.Current]
 		if rule == nil {
-			if rule, err = s.compile(ctx, e.Current); err != nil {
-				log.Printf("extension %s: %v", e.ID, err)
-				continue
+			v, err := s.repo.ExtensionVersion(ctx, e.Current)
+			if err != nil {
+				return err
 			}
+			if prog, err := compilePackage(v.Package); err != nil {
+				// not cached: the next load tries again
+				log.Printf("extension %s: %v", e.ID, err)
+				rule = &extension.Rule{Program: extension.Broken(err)}
+			} else {
+				rule = &extension.Rule{Program: prog}
+				compiled[e.Current] = rule
+			}
+		} else {
+			compiled[e.Current] = rule
 		}
-		compiled[e.Current] = rule
 		projects := map[string]bool{}
 		for _, u := range e.Uses {
 			projects[u.Project] = u.Strict
 		}
-		rules = append(rules, &extension.Rule{ID: e.ID, Name: e.Name, Program: rule.Program, Fails: e.Fails, Projects: projects})
+		rules = append(rules, &extension.Rule{Version: e.Current, ID: e.ID, Name: e.Name, Program: rule.Program, Fails: e.Fails, Projects: projects})
 	}
 	s.compiled, s.rev = compiled, rev
 	s.registry.Set(rules)
 	return nil
 }
 
-func (s *ExtensionService) compile(ctx context.Context, seq int64) (*extension.Rule, error) {
-	v, err := s.repo.ExtensionVersion(ctx, seq)
+func compilePackage(data []byte) (*luarule.Program, error) {
+	p, err := extension.Read(data)
 	if err != nil {
 		return nil, err
 	}
-	p, err := extension.Read(v.Package)
-	if err != nil {
-		return nil, err
-	}
-	prog, err := p.Compile()
-	if err != nil {
-		return nil, err
-	}
-	return &extension.Rule{Program: prog}, nil
+	return p.Compile()
 }
 
 // Watch reads the packages again when another process of the board has changed them.
@@ -136,9 +134,12 @@ func (s *ExtensionService) reload(ctx context.Context) {
 	}
 }
 
-// persist stores what a write met: errors, their count, and turning off.
-func (s *ExtensionService) persist(ctx context.Context, r extension.Report) {
-	author := issue.AuditWho(ctx)
+// persist stores what a write met, in a write of its own.
+func (s *ExtensionService) persist(ctx context.Context, r issue.RuleReport) {
+	author := ""
+	if p := issue.WriterOf(ctx); p != nil {
+		author = p.Name
+	}
 	// not the request's context: its guards belong to the change that is over
 	ctx = context.Background()
 	rows, err := s.repo.Extensions(ctx)
@@ -146,62 +147,28 @@ func (s *ExtensionService) persist(ctx context.Context, r extension.Report) {
 		log.Printf("extensions: %v", err)
 		return
 	}
-	err = s.units.Write(ctx, func(tx issue.ExtensionTx) error {
-		last := map[string]issue.ExtensionFailure{}
-		for _, f := range r.Failures {
-			f.At = s.stamp()
-			if err := tx.AddExtensionError(ctx, f); err != nil {
-				return err
-			}
-			if f.Task != 0 {
-				last[f.Extension] = f
+	earlier := map[string][]issue.ExtensionFailure{}
+	for id, st := range r.States {
+		if st.TurnedOff {
+			if earlier[id], err = s.repo.ExtensionErrors(ctx, id, extensionErrorsShown); err != nil {
+				log.Printf("extensions: %v", err)
 			}
 		}
-		for _, e := range rows {
-			st, ok := r.States[e.ID]
-			if !ok {
-				continue
-			}
-			off := st.TurnedOff && e.Disabled == ""
-			disabled := e.Disabled
-			if off {
-				disabled = issue.ExtTurnedOff
-			}
-			if err := tx.SetExtensionState(ctx, e.ID, disabled, st.Fails); err != nil {
-				return err
-			}
-			if !off {
-				continue
-			}
-			note := issue.Ev("ev.ext_off", e.Name, extension.MaxFails)
-			if err := tx.Audit(ctx, author, extensionSubject(e.ID), issue.Ev("au.ext_turned_off", e.Name, extension.MaxFails)); err != nil {
-				return err
-			}
-			if f, ok := last[e.ID]; ok {
-				// the issue may have gone with the write that was rolled back
-				_, found, err := tx.Tasks().SprintOf(ctx, f.Task)
-				if err != nil {
-					return err
-				}
-				if found {
-					entry := &issue.EntryAppended{Task: f.Task, Author: author, Event: note}
-					if err := tx.Emit(ctx, entry); err != nil {
-						return err
-					}
-					if err := tx.NotifyAdmins(ctx, f.Task, entry.ID); err != nil {
-						return err
-					}
-				}
-			}
-		}
-		return nil
-	})
+	}
+	err = issue.StoreRuleReport(ctx, s.units, issue.RuleReportIn{RuleReport: r, Extensions: rows, Earlier: earlier,
+		Author: author, Stamp: s.stamp, Limit: extension.MaxFails})
 	if err != nil {
 		log.Printf("extensions: %v", err)
 	}
 }
 
 func extensionSubject(id string) string { return "extension:" + id }
+
+// isPerson: a signed-in human, not an agent by its own token or session, nor the shared token.
+func isPerson(ctx context.Context) bool {
+	a := ActorOf(ctx)
+	return issue.PrincipalOf(ctx) != nil && (a.Via == ViaUI || a.Via == ViaREST) && issue.AgentSessionOf(ctx) == 0
+}
 
 // Code on the server is changed by a person who administers the board, not by an agent or a shared token.
 func requireInstaller(ctx context.Context) error {
@@ -318,6 +285,10 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	if err := requireInstaller(ctx); err != nil {
 		return nil, err
 	}
+	// compiling runs the code, and the start flag says no code runs
+	if s.AllOff() {
+		return nil, i18n.Invalid("err.ext.all_off")
+	}
 	p, err := extension.Read(data)
 	if err != nil {
 		return nil, err
@@ -325,6 +296,8 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	if _, err := p.Compile(); err != nil {
 		return nil, err
 	}
+	s.installing.Lock()
+	defer s.installing.Unlock()
 	out := &ExtensionPreviewDTO{ID: p.ID, Name: p.Name, Version: p.Version, Author: p.Author, Description: p.Description}
 	versions, err := s.repo.ExtensionVersions(ctx, p.ID)
 	if err != nil {
@@ -343,7 +316,11 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 		if err != nil {
 			return nil, err
 		}
-		if !bytes.Equal(old.Package, data) {
+		was, err := extension.Read(old.Package)
+		if err != nil {
+			return nil, err
+		}
+		if !sameFiles(was.Files, p.Files) {
 			return nil, i18n.Invalid("err.ext.version_taken", p.Version)
 		}
 		same = v.Seq
@@ -372,6 +349,14 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	}
 	s.reload(ctx)
 	return out, nil
+}
+
+// sameFiles compares the code, not the archive: the same files packed again are the same package.
+func sameFiles(a, b []extension.File) bool {
+	sorted := func(f []extension.File) []extension.File {
+		return slices.SortedFunc(slices.Values(f), func(x, y extension.File) int { return strings.Compare(x.Name, y.Name) })
+	}
+	return slices.Equal(sorted(a), sorted(b))
 }
 
 // change runs one board-level change of an installed extension with its audit line.
@@ -431,7 +416,7 @@ func (s *ExtensionService) Remove(ctx context.Context, id string) error {
 
 // ForProject lists the switches of one project.
 func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]ProjectExtensionDTO, error) {
-	if err := PrincipalOf(ctx).Require(PermAdminister, project); err != nil {
+	if err := issue.WriterOf(ctx).Require(PermAdminister, project); err != nil {
 		return nil, err
 	}
 	rows, err := s.repo.Extensions(ctx)
@@ -456,8 +441,12 @@ func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]Pr
 
 // SetForProject is all a project administrator decides: on or off, and whether a broken rule refuses.
 func (s *ExtensionService) SetForProject(ctx context.Context, project, id string, on, strict bool) error {
-	if err := PrincipalOf(ctx).Require(PermAdminister, project); err != nil {
+	if err := issue.WriterOf(ctx).Require(PermAdminister, project); err != nil {
 		return err
+	}
+	// a rule is not switched off by whom it restrains
+	if !isPerson(ctx) {
+		return i18n.Forbidden("err.ext.project_person")
 	}
 	e, err := s.find(ctx, id)
 	if err != nil {

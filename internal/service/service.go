@@ -42,7 +42,18 @@ type Service struct {
 	suggest       *jql.Suggester
 }
 
-func New(st *store.Store) *Service {
+type Option func(*options)
+
+type options struct{ extensionsOff bool }
+
+// WithoutExtensions is the start flag: no package is read, compiled or run until the next start without it.
+func WithoutExtensions() Option { return func(o *options) { o.extensionsOff = true } }
+
+func New(st *store.Store, opts ...Option) *Service {
+	var o options
+	for _, f := range opts {
+		f(&o)
+	}
 	acl := principalAccess{}
 	hasher := st.Hasher()
 	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, st.SprintRepo(), st.GitRepo(), acl)
@@ -57,6 +68,7 @@ func New(st *store.Store) *Service {
 	git := NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), st.UserRepo(), acl, func() time.Time { return st.Now() })
 	tasks.pullURL = git.pullURL
 	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), st.Stamp)
+	extensions.disabled = o.extensionsOff
 	st.SetRules(extensions.Rules())
 	if err := extensions.Load(context.Background()); err != nil {
 		log.Printf("extensions: %v", err)

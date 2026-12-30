@@ -16,7 +16,7 @@ func rule(body string) string { return "doska.rule.status(function(e) " + body +
 
 func ask(t *testing.T, src string, event map[string]any) (Verdict, error) {
 	t.Helper()
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(src)}})
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(src)}}, test)
 	if err != nil {
 		return Verdict{}, err
 	}
@@ -93,10 +93,67 @@ func TestHostileScripts(t *testing.T) {
 			}
 		})
 	}
+	defer drain(t)
+	// one step of the engine that takes long: its own clock is looked at too rarely to stop these in time
+	slow := map[string]string{
+		"compare_long_strings": rule(`local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`),
+		"next_on_emptied":      rule(`local t = {} for i = 1, 100000 do t[i] = i end for i = 1, 100000 do t[i] = nil end while true do next(t) end`),
+	}
+	for name, src := range slow {
+		t.Run(name, func(t *testing.T) {
+			p, err := Compile([]File{{Name: "main.lua", Source: []byte(src)}}, test)
+			if err != nil {
+				t.Fatal(err)
+			}
+			at := time.Now()
+			_, err = p.Run(map[string]any{}, test)
+			if d := time.Since(at); err == nil || d > 200*time.Millisecond {
+				t.Errorf("%v after %v", err, d)
+			}
+			if !errors.Is(err, ErrTime) {
+				t.Error("not stopped by time:", err)
+			}
+			if v, err := ask(t, normal, map[string]any{"pulls": []any{}}); err != nil || v.Kind != "warn" {
+				t.Fatalf("the next rule: %v %v", v, err)
+			}
+		})
+	}
+}
+
+// drain waits for the engine to end what was left behind, so that the next test does not meet the cap.
+func drain(t *testing.T) {
+	t.Helper()
+	for at := time.Now(); abandoned.Load() > 0; time.Sleep(10 * time.Millisecond) {
+		if time.Since(at) > time.Minute {
+			t.Fatal("the engine does not end what was left behind")
+		}
+	}
+}
+
+func TestAbandonedCallsAreBounded(t *testing.T) {
+	drain(t)
+	defer drain(t)
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`))}}, test)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 3 * maxAbandoned {
+		p.Run(map[string]any{}, test)
+	}
+	if n := abandoned.Load(); n > maxAbandoned {
+		t.Errorf("%d calls left behind", n)
+	}
+	at := time.Now()
+	if _, err := p.Run(map[string]any{}, test); !errors.Is(err, ErrTime) {
+		t.Error(err)
+	}
+	if n, d := abandoned.Load(), time.Since(at); n == maxAbandoned && d > 20*time.Millisecond {
+		t.Errorf("over the cap a call still waited %v", d)
+	}
 }
 
 func TestRunStopsAtTheLimit(t *testing.T) {
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`while e.go do end`))}})
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`while e.go do end`))}}, test)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +173,7 @@ func TestErrorTextIsBoundedAndPlain(t *testing.T) {
 }
 
 func TestStateIsNotKeptBetweenCalls(t *testing.T) {
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(`n = 0 ` + rule(`n = n + 1 if n > 1 then return doska.refuse("kept") end`))}})
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(`n = 0 ` + rule(`n = n + 1 if n > 1 then return doska.refuse("kept") end`))}}, test)
 	if err != nil {
 		t.Fatal(err)
 	}

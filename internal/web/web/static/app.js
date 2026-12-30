@@ -114,6 +114,7 @@
     const keys = (l) => l.map((x) => x.key || "#" + x.id).join(", ");
     const lines = [["adopted", "js.app.next_adopted"], ["adopted_skipped", "js.app.next_skipped"]]
       .filter(([k]) => r && r[k] && r[k].length).map(([k, m]) => Tn(m, r[k].length, keys(r[k]), r.adopted_into));
+    for (const x of (r && r.adopted_skipped) || []) if (x.reason) lines.push(x.reason);
     if (lines.length) await ask(lines.join("\n\n"), { notice: true });
   }
   const issueDlg = document.getElementById("dlg-issue");

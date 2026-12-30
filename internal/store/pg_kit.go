@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +24,16 @@ var pgTpl struct {
 	name  string
 	admin *sql.DB
 	err   error
+}
+
+// CountQueries counts the statements of every store of the process until the returned function is called.
+func CountQueries() func() int64 {
+	n := &atomic.Int64{}
+	counted.Store(n)
+	return func() int64 {
+		counted.Store(nil)
+		return n.Load()
+	}
 }
 
 var pgURLs sync.Map

@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -222,28 +224,43 @@ func TestExtensionTimeOfABulkEdit(t *testing.T) {
 	e := newExtEnv(t)
 	// about 10 ms a call: the write runs out of its 250 ms long before the last issue
 	e.install(t, "slow", "1.0.0", `local x = 0 for i = 1, 300000 do x = x + i end`)
+	e.install(t, "quick", "1.0.0", `return`)
 	var ids []int64
 	for i := range 200 {
 		ids = append(ids, e.card(t, fmt.Sprint("card ", i)))
 	}
-	at := time.Now()
-	e.owner.want(t, "POST", "/api/v1/issues/bulk", map[string]any{"ids": ids, "status": "todo"}, 200)
-	plain := time.Since(at)
+	// the queries and the time of one move of all of them
+	bulk := func(to string, code int) (int64, time.Duration) {
+		done := store.CountQueries()
+		at := time.Now()
+		e.owner.want(t, "POST", "/api/v1/issues/bulk", map[string]any{"ids": ids, "status": to}, code)
+		return done(), time.Since(at)
+	}
+	plain, plainTime := bulk("ready", 200)
+	e.use(t, "quick", "infra", false)
+	asked, _ := bulk("in_progress", 200)
+	e.owner.want(t, "PUT", "/api/v1/extensions/quick", map[string]any{"enabled": false}, 200)
 	e.use(t, "slow", "infra", false)
-	at = time.Now()
-	e.owner.want(t, "POST", "/api/v1/issues/bulk", map[string]any{"ids": ids, "status": "in_progress"}, 200)
-	ruled := time.Since(at)
-	notes := e.count(t, `SELECT COUNT(*) FROM entries WHERE text LIKE '%no time was left%' OR text LIKE '%не осталось времени%'`)
-	t.Logf("plain %v, with the rule %v, issues left unchecked: %d", plain, ruled, notes)
+	cut, cutTime := bulk("review", 200)
+	notes := e.count(t, `SELECT COUNT(*) FROM entries WHERE args LIKE '%ev.ext.no_time%'`)
+	t.Logf("queries: plain %d, every issue asked %d, out of time %d; %v and %v; left unchecked %d", plain, asked, cut, plainTime, cutTime, notes)
 	if notes == 0 || notes >= 200 {
 		t.Errorf("unchecked issues: %d", notes)
 	}
-	if n := e.count(t, `SELECT fails FROM extensions`); n != 0 {
+	// a fact is a query or a few for an issue that is asked about, and none for one that is not
+	if perIssue := (asked - plain) / 200; perIssue > 4 {
+		t.Errorf("queries an issue for the rules: %d", perIssue)
+	}
+	// an unchecked issue gets its note instead of the read of its facts, not beside it
+	if cut-plain > asked-plain+10 { // a few are of storing what the write met
+		t.Errorf("the unchecked issues still cost a read: %d against %d", cut-plain, asked-plain)
+	}
+	if n := e.count(t, `SELECT fails FROM extensions WHERE id = 'slow'`); n != 0 {
 		t.Errorf("what was not run counted as errors: %d", n)
 	}
 	// strict: the rest is refused, so the batch is
 	e.use(t, "slow", "infra", true)
-	e.owner.want(t, "POST", "/api/v1/issues/bulk", map[string]any{"ids": ids, "status": "review"}, 400)
+	bulk("qa", 400)
 }
 
 func TestExtensionVersionsAndRights(t *testing.T) {
@@ -275,6 +292,8 @@ func TestExtensionVersionsAndRights(t *testing.T) {
 	if out := e.move(t, id, "in_progress", false, 400); !strings.Contains(out, "one") {
 		t.Errorf("going back: %s", out)
 	}
+	// the same files packed again are the same package
+	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": extZip(t, "gate", "1.0.0", `return doska.refuse("one")`), "preview": true}, 200)
 	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": extZip(t, "gate", "1.0.0", `return doska.refuse("other")`)}, 400)
 	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": make([]byte, 1<<20+1)}, 400)
 
@@ -292,6 +311,58 @@ func TestExtensionVersionsAndRights(t *testing.T) {
 	p.want(t, "GET", "/api/v1/extensions", nil, 403)
 	p.want(t, "PUT", "/api/v1/projects/infra/extensions/gate", map[string]any{"on": false}, 200)
 	p.want(t, "PUT", "/api/v1/projects/other/extensions/gate", map[string]any{"on": true}, 404)
+
+	// an agent does not switch off what restrains it: by its own token with and without the right, nor the shared one
+	agent := func(name string) (int64, string) {
+		var v struct{ ID int64 }
+		store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/users", map[string]any{"kind": "agent", "name": name}, 201), &v))
+		var tok struct{ Token string }
+		store.Must(t, json.Unmarshal(e.owner.want(t, "POST", fmt.Sprintf("/api/v1/users/%d/tokens", v.ID), map[string]any{"name": "t"}, 201), &tok))
+		return v.ID, tok.Token
+	}
+	by := func(token, method, path string, body any) (int, string) {
+		b, _ := json.Marshal(body)
+		req, _ := http.NewRequest(method, e.srv.URL+path, bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		res, err := http.DefaultClient.Do(req)
+		store.Must(t, err)
+		defer res.Body.Close()
+		out, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(out)
+	}
+	plainID, plain := agent("bot-plain")
+	adminID, admin := agent("bot-admin")
+	setRole(t, e.owner, "infra", plainID, "developer")
+	setRole(t, e.owner, "infra", adminID, "administrator")
+	setRole(t, e.owner, "other", plainID, "")
+	setRole(t, e.owner, "other", adminID, "")
+	off := map[string]any{"on": false, "strict": false}
+	for name, c := range map[string]struct {
+		token, project string
+		code           int
+	}{
+		"agent without the right":   {plain, "infra", 403},
+		"agent with the right":      {admin, "infra", 403},
+		"shared token":              {usersToken, "infra", 403},
+		"agent, an invisible board": {plain, "other", 404},
+	} {
+		if code, out := by(c.token, "PUT", "/api/v1/projects/"+c.project+"/extensions/gate", off); code != c.code {
+			t.Errorf("%s: %d, want %d: %s", name, code, c.code, out)
+		}
+	}
+	for code, path := range map[int]string{403: "/api/v1/projects/infra/extensions", 404: "/api/v1/projects/other/extensions"} {
+		if got, out := by(plain, "GET", path, nil); got != code {
+			t.Errorf("GET %s by an agent: %d: %s", path, got, out)
+		}
+	}
+	if n := e.count(t, `SELECT COUNT(*) FROM extension_projects`); n != 0 {
+		t.Errorf("uses left: %d", n)
+	}
+	e.use(t, "gate", "infra", false)
+	setRole(t, e.owner, "other", piper, "administrator")
+	setRole(t, e.owner, "infra", piper, "developer")
+	p.want(t, "PUT", "/api/v1/projects/infra/extensions/gate", off, 403)
 
 	e.owner.want(t, "PUT", "/api/v1/extensions/gate", map[string]any{"enabled": false}, 200)
 	e.owner.want(t, "DELETE", "/api/v1/extensions/gate", nil, 200)
@@ -347,10 +418,20 @@ func TestExtensionStartFlag(t *testing.T) {
 	id := e.card(t, "x")
 	e.move(t, id, "in_progress", false, 400)
 
-	svc.Extensions().TurnAllOff()
+	// the next start with the flag: nothing of what is installed is read or run
+	off := service.New(st, service.WithoutExtensions())
+	if off.Extensions().Rules().Active() {
+		t.Fatal("a rule was loaded despite the flag")
+	}
+	h2, err := newEnrollingHandlerWith(st, off, Config{AllowedHosts: []string{"*"}, Token: usersToken})
+	store.Must(t, err)
+	srv2 := httptest.NewServer(h2)
+	t.Cleanup(srv2.Close)
+	e = &extEnv{srv2, st, mustLogin(t, srv2, "owner", "owner-password-1")}
 	e.move(t, id, "in_progress", false, 200)
-	// a change in the settings must not bring them back before the next start
-	e.install(t, "gate", "1.1.0", `return doska.refuse("no")`)
+	// installing would compile and run the code
+	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": extZip(t, "gate", "1.1.0", `return`)}, 400)
+	e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/gate", map[string]any{"on": true, "strict": false}, 200)
 	e.move(t, id, "review", false, 200)
 	if !strings.Contains(string(e.owner.want(t, "GET", "/settings/workspace", nil, 200)), "DOSKA_EXTENSIONS") {
 		t.Error("the page does not say why nothing runs")
@@ -381,5 +462,51 @@ func TestHostileExtensionsLeaveTheBoardWorking(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT COUNT(*) FROM extension_errors`); n != 7 {
 		t.Errorf("errors noted: %d", n)
+	}
+}
+
+func TestExtensionSeesWhatTheMoveChanges(t *testing.T) {
+	e := newExtEnv(t)
+	e.install(t, "say", "1.0.0", `return doska.refuse("labels=" .. #e.issue.labels .. " sprint=" .. e.issue.sprint .. " version=" .. e.issue.fix_version)`)
+	id := e.card(t, "tagged")
+	e.owner.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"tags": []string{"ui"}, "create_labels": true}, 200)
+	e.owner.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "Sprint 1"}, 201)
+	e.owner.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": "2.0"}, 201)
+	e.use(t, "say", "infra", false)
+	out := string(e.owner.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"status": "in_progress", "tags": []string{}, "sprint": "Sprint 1", "fix_version": "2.0"}, 400))
+	if want := "labels=0 sprint=Sprint 1 version=2.0"; !strings.Contains(out, want) {
+		t.Errorf("a change of fields with the status: %s", out)
+	}
+	out = string(e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": "new", "project": "infra", "sprint": "Sprint 1", "fix_version": "2.0"}, 400))
+	if want := "sprint=Sprint 1 version=2.0"; !strings.Contains(out, want) {
+		t.Errorf("a new issue: %s", out)
+	}
+}
+
+func TestFifthErrorOnANewIssueTellsAdministrators(t *testing.T) {
+	e := newExtEnv(t)
+	e.install(t, "bad", "1.0.0", `error("boom")`)
+	e.use(t, "bad", "infra", false)
+	e.owner.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "Sprint 1"}, 201)
+	for i := range 5 {
+		e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": fmt.Sprint("new ", i), "project": "infra", "sprint": "Sprint 1"}, 201)
+	}
+	if n := e.count(t, `SELECT COUNT(*) FROM extension_errors WHERE task_id IS NOT NULL`); n != 5 {
+		t.Errorf("errors with their issue: %d", n)
+	}
+	if n := e.count(t, `SELECT COUNT(*) FROM notifications WHERE who = 'owner' AND kind = 'mention'`); n != 1 {
+		t.Errorf("messages: %d", n)
+	}
+}
+
+func TestMarkedIssuesKeptOutByARuleSayWhy(t *testing.T) {
+	e := newExtEnv(t)
+	e.install(t, "gate", "1.0.0", `return doska.refuse("not ready for a sprint")`)
+	id := e.card(t, "waiting")
+	e.owner.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"status": "todo", "sprint": "next"}, 200)
+	e.use(t, "gate", "infra", false)
+	out := string(e.owner.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "Sprint 1"}, 201))
+	if !strings.Contains(out, `"adopted_skipped"`) || !strings.Contains(out, "not ready for a sprint") {
+		t.Errorf("%s", out)
 	}
 }

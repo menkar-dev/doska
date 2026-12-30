@@ -3329,6 +3329,8 @@
   "err.ext.api": "the package needs API %d, this board speaks %d",
   "err.ext.script": "the script does not load: %s",
   "err.ext.version_taken": "version %s is already installed with other content: give the package a new version",
+  "err.ext.all_off": "extensions are turned off by DOSKA_EXTENSIONS=off: nothing is installed until the board is started without it",
+  "err.ext.project_person": "only a person who administers the project turns its extensions on and off, not an agent or the shared token",
   "err.ext.person": "only a person with the administrator role installs and changes extensions",
   "err.ext.not_found": "there is no extension %s",
   "err.ext.no_version": "%s has no such version",
