@@ -82,6 +82,9 @@ func Main() {
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
 		BackupStateFile:     os.Getenv("BACKUP_STATE_FILE"),
 	}
+	if os.Getenv("BACKUP_SECOND") != "" {
+		cfg.SecondStateFile = os.Getenv("BACKUP_SECOND_STATE_FILE")
+	}
 	if cfg.PublicURL, err = web.PublicURL(os.Getenv("PUBLIC_URL")); err != nil {
 		log.Fatal(err)
 	}

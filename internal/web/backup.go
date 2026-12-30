@@ -9,7 +9,8 @@ import (
 	"time"
 )
 
-// pgbackup writes the Unix time of the last daily dump into a file; the board sees nothing else of the copies.
+// pgbackup and pgoffsite write the Unix time of the last daily dump into a file each; the board sees nothing else of
+// the copies.
 const (
 	backupLateAfter = 26 * time.Hour
 	backupGrace     = time.Hour // a first start: no dump yet
