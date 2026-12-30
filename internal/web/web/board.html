@@ -17,25 +17,12 @@
       {{range .Sprints}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "sprint")}}selected{{end}}>{{.Name}}{{if eq .State "active"}} {{tr "brd.active"}}{{end}}</option>{{end}}
     </select>
   </span>{{else}}{{with $.Query.Get "sprint"}}<input type="hidden" name="sprint" value="{{.}}">{{end}}{{end}}
-  <div class="yt-tools">
-    {{template "group-switch" (dict "Path" "/" "Mode" .LanesMode "Q" .Query "Collapsed" .GroupsCollapsed)}}
-    <details class="menu yt-view">
-      <summary class="yt-btn">{{template "sic" "view"}}{{tr "brd.view"}}</summary>
-      <div class="menu-box">
-    <div class="yt-lbl">{{tr "brd.cards"}} <span class="yt-seg" role="group" aria-label="{{tr "brd.card_size"}}">
-      <button type="button" data-size="s" {{if eq .Size "s"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_s"}}">S</button>
-      <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_m"}}">M</button>
-      <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_l"}}">L</button>
-    </span></div>
-      </div>
-    </details>
-  </div>
   <div class="yt-query fq" role="group" aria-label="{{tr "qf.toggle"}}">
     <div class="fq-in" data-qf data-qf-say="{{trn "qf.count" $.Shown}}">
     <details class="menu yt-filters">
-      <summary data-qf-toggle>{{template "sic" "filter"}}{{tr "qf.toggle"}}{{with len .Active}}<span class="vh">{{trn "qf.on_count" .}}</span>{{end}}</summary>
+      <summary data-qf-toggle>{{template "sic" "filter"}}{{tr "qf.toggle"}}{{with len .Active}}<span class="badge" aria-hidden="true">{{.}}</span><span class="vh">{{trn "qf.on_count" .}}</span>{{end}}</summary>
       <div class="menu-box yt-filters-box">
-        <div class="qf" role="group" aria-label="{{tr "qf.group"}}">{{range .Quick.Rest}}
+        <div class="qf" role="group" aria-label="{{tr "qf.group"}}">{{range .Quick.Items}}
           <button type="button" class="yt-btn qf-item{{if .On}} on{{end}}" data-qf-id="{{.ID}}" aria-pressed="{{.On}}"{{with .Desc}} title="{{.}}"{{end}}>{{.Name}}</button>{{end}}
         </div>
         <select name="type" aria-label="{{tr "f.type"}}">
@@ -71,13 +58,24 @@
         </div>{{end}}
       </div>
     </details>
-    {{range .Quick.Pinned}}<button type="button" class="yt-btn qf-item{{if .On}} on{{end}}" data-qf-id="{{.ID}}" aria-pressed="{{.On}}"{{with .Desc}} title="{{.}}"{{end}}>{{.Name}}</button>
-    {{end}}
     </div>
     {{with .Active}}<div class="f-on" role="group" aria-label="{{tr "brd.active_filters"}}">{{range .}}<a class="f-chip" href="{{.Remove}}" title="{{tr "brd.remove_filter" .Label}}" aria-label="{{tr "brd.remove_filter" .Label}}"><span>{{.Label}}</span>{{template "sic" "x"}}</a>{{end}}</div>{{end}}
     <input type="text" name="jql" title="{{tr "brd.jql_hint"}}" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}"{{if .Problem}} aria-invalid="true" aria-describedby="jql-problem-jql"{{end}} aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
     <button type="button" class="ico" data-new="filter" data-jql="{{.Quick.SaveJQL $.Query}}" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
     {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
+  </div>
+  <div class="yt-tools">
+    {{template "group-switch" (dict "Path" "/" "Mode" .LanesMode "Q" .Query "Collapsed" .GroupsCollapsed)}}
+    <details class="menu yt-view">
+      <summary class="yt-btn">{{template "sic" "view"}}{{tr "brd.view"}}</summary>
+      <div class="menu-box">
+    <div class="yt-lbl">{{tr "brd.cards"}} <span class="yt-seg" role="group" aria-label="{{tr "brd.card_size"}}">
+      <button type="button" data-size="s" {{if eq .Size "s"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_s"}}">S</button>
+      <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_m"}}">M</button>
+      <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_l"}}">L</button>
+    </span></div>
+      </div>
+    </details>
   </div>
   {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
   <input type="hidden" name="lanes" value="{{.LanesMode}}">

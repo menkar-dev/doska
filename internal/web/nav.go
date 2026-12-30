@@ -1,8 +1,14 @@
 package web
 
-import "net/url"
+import (
+	"net/url"
+	"slices"
+)
 
-type navItem struct{ Key, Href, Label, Hint string }
+type navItem struct {
+	Key, Href, Label, Hint string
+	Second                 bool // moves to "More" when the window is narrow
+}
 
 var navPages = []struct {
 	key, path, hint string
@@ -20,13 +26,11 @@ var navPages = []struct {
 	{key: "activity", path: "/activity", scoped: true},
 }
 
-func (c common) nav(keep func(main, here bool) bool) []navItem {
+// NavRow is every page: a wide window shows them all.
+func (c common) NavRow() []navItem {
 	var out []navItem
 	for _, p := range navPages {
-		if !keep(p.main, p.key == c.Nav) {
-			continue
-		}
-		it := navItem{Key: p.key, Href: p.path, Label: c.Tr("nav." + p.key)}
+		it := navItem{Key: p.key, Href: p.path, Label: c.Tr("nav." + p.key), Second: !p.main && p.key != c.Nav}
 		if v := c.Query.Get("project"); p.scoped && v != "" {
 			it.Href += "?project=" + url.QueryEscape(v)
 		}
@@ -38,11 +42,6 @@ func (c common) nav(keep func(main, here bool) bool) []navItem {
 	return out
 }
 
-// the open page stays in the row even when it belongs to "More"
-func (c common) NavRow() []navItem {
-	return c.nav(func(main, here bool) bool { return main || here })
-}
-
 func (c common) NavMore() []navItem {
-	return c.nav(func(main, here bool) bool { return !main && !here })
+	return slices.DeleteFunc(c.NavRow(), func(it navItem) bool { return !it.Second })
 }

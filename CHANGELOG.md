@@ -8,9 +8,11 @@
   may let a move pass, warn or refuse with its own words, the same on the screen, over REST, MCP, commands and bulk edit.
   A rule that breaks lets the move pass and says so in the issue; five failures in a row turn it off.
   `DOSKA_EXTENSIONS=off` starts the board without them.
-- One field above the board holds "Filters", the two pinned quick filters, everything that is on, and the JQL query.
+- Every section is back in the top bar; "More" is left for narrow windows.
+- The JQL query stands in the top row of the board, between the sprint and the grouping. "Filters" and everything that is on
+  are in the same field; the quick filters are inside "Filters".
 - Grouping is the same on the board, in the backlog, search, sprints and planning: one switch in sight at the top and one
-  button that folds or opens all groups (`Z`). Each screen remembers its choice. The board had it as "Swimlanes" inside "View".
+  button that folds or opens all groups (`Z`). Each screen remembers its choice, and the buttons stay in place when it changes. The board had it as "Swimlanes" inside "View".
 - Usage statistics kept inside the board: daily counters of screens and controls, people and agents apart, off until an
   administrator turns them on in the workspace settings. Nothing leaves the server.
 
