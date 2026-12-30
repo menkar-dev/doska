@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Behaviour change, REST and MCP too: a started issue sent to the backlog now goes there through To Do in one step instead of being refused; it needs the right to change status.
 - Issues are dragged into a sprint, one or all ticked ones, on Sprints, planning and in the backlog; an epic, or its group head, takes its issues. One undo.
 - More fits on the screen: a board card of size M has one bottom line, backlog rows are lower, margins are narrower and
   column names take two lines. On a computer the header holds "Settings", "Command", the shortcuts and the language; the

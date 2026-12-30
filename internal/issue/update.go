@@ -113,6 +113,7 @@ type upd struct {
 	curWF, nextWF *workflow.Workflow
 	sprintEvent   int    // статус по правилу «спринт ⇔ статус» пишется в него же
 	sprintBare    i18n.M // без пояснения: у составной записи оно в конце
+	via           string // очередь, пройденная по дороге в бэклог
 }
 
 func decide(ctx context.Context, tx Reads, cur *State, p Patch, warned *[]string) (*decision, error) {
@@ -468,20 +469,35 @@ func (u *upd) status(ctx context.Context) error {
 	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
 	// начатую задачу по тому же правилу не пускает
 	marking := next.NextSprint && !cur.NextSprint
+	// Шаг sprint применяется первым (Backlog → To Do), переход state проверяется от него, если оттуда он есть.
+	from, stepTo := cur.Status, ""
 	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && (OptID(next.SprintID) != OptID(cur.SprintID) || marking) {
 		to, err := SprintMoveStatus(nextWF, cur.Placed(), next.SprintID)
-		if err != nil && p.LeaveStarted && next.SprintID == nil && !workflow.IsClosed(cur.Category) {
-			to, err = "", nil
+		via := ""
+		if err == nil && to != "" && next.SprintID == nil && !nextWF.CanMove(cur.Status, to) {
+			via, _ = nextWF.SprintLeaveVia(cur.Status)
+		}
+		// отметка «следующий» — не бэклог: начатую туда не сбрасываем
+		if via != "" && marking {
+			err = i18n.Invalid("err.sprint.move_first", cur.Handle(), cur.StatusLabel, nextWF.Status(via).Label)
+		}
+		if p.LeaveStarted && next.SprintID == nil && !workflow.IsClosed(cur.Category) && (err != nil || via != "") {
+			to, via, err = "", "", nil
 		}
 		if err != nil {
 			return err
 		}
 		if to != "" {
 			target, bySprint = to, true
+			if via != "" {
+				// проход через очередь — смена статуса, одного права на план для неё мало
+				if err := u.mayTransition(ctx); err != nil {
+					return err
+				}
+				from, stepTo, u.via = via, via, via
+			}
 		}
 	}
-	// Шаг sprint применяется первым (Backlog → To Do), переход state проверяется от него, если оттуда он есть.
-	from, stepTo := cur.Status, ""
 	if statusGiven && p.Sprint != nil && next.SprintID != nil && OptID(next.SprintID) != OptID(cur.SprintID) && nextWF.ID == curWF.ID {
 		if to, err := SprintMoveStatus(nextWF, cur.Placed(), next.SprintID); err == nil && to != "" && to != cur.Status && nextWF.Status(to) != nil && nextWF.CanMove(to, target) {
 			from, stepTo = to, to
@@ -579,6 +595,25 @@ func (u *upd) status(ctx context.Context) error {
 	return nil
 }
 
+func (u *upd) mayTransition(ctx context.Context) error {
+	w, cur := WriterOf(ctx), u.d.cur
+	if w == nil || w.Can(PermTransition, cur.Project) {
+		return nil
+	}
+	assignee, err := u.tx.AssigneeID(ctx, cur.ID)
+	if err != nil {
+		return err
+	}
+	author, err := u.tx.AuthorID(ctx, cur.ID)
+	if err != nil {
+		return err
+	}
+	if !w.CanOn(PermTransition, cur.Project, assignee, author) {
+		return ForbiddenPerm(PermTransition, cur.Project)
+	}
+	return nil
+}
+
 // Пока задача в закрытом спринте сделана или отменена, её не переносят и SP не меняют. Переоткрытая вынимается; отчёт закрытого читает замороженный sprint_tasks.
 func (u *upd) closedSprint(ctx context.Context) error {
 	d := u.d
@@ -639,13 +674,26 @@ func (u *upd) checks(ctx context.Context) error {
 		if d.tagsChanged {
 			tags = append([]string{}, d.tags...) // none left is not "read them"
 		}
-		ask := askRules(u.tx, &moveAsk{who: d.author, task: cur.ID, state: next, tags: tags,
-			from: u.curWF.Status(cur.Status), to: u.nextWF.Status(next.Status), simple: u.nextWF.Project != ""})
-		evs, err := CheckTransition(ctx, u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle(), ask)
-		if err != nil {
+		move := func(from, to *workflow.WStatus, fromCat string, state *State) error {
+			ask := askRules(u.tx, &moveAsk{who: d.author, task: cur.ID, state: state, tags: tags, from: from, to: to, simple: u.nextWF.Project != ""})
+			evs, err := CheckTransition(ctx, u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, fromCat, state.Category, cur.Handle(), ask)
+			d.events = append(d.events, evs...)
 			return err
 		}
-		d.events = append(d.events, evs...)
+		from, fromCat := u.curWF.Status(cur.Status), cur.Category
+		// проход через очередь проверяется как два перехода
+		if u.via != "" {
+			mid := u.nextWF.Status(u.via)
+			at := *next
+			at.Status, at.Category = mid.Key, mid.Category
+			if err := move(from, mid, fromCat, &at); err != nil {
+				return err
+			}
+			from, fromCat = mid, mid.Category
+		}
+		if err := move(from, u.nextWF.Status(next.Status), fromCat, next); err != nil {
+			return err
+		}
 	}
 	return nil
 }

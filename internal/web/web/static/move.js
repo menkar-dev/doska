@@ -56,7 +56,7 @@
   async function move(items, to) {
     try { items = await expand(items, to); } catch (e) { TB.say(e.message, true); return; }
     items = items.filter((it) => movable(it, to));
-    if (!items.length) { TB.say(T("js.move.nothing")); return; }
+    if (!items.length) { TB.say(T("js.app.nothing_to_move")); return; }
     const ids = items.map((it) => it.id);
     const seen = stamps(items);
     const known = Object.keys(seen).length ? { if_updated_at: seen } : {};
@@ -134,7 +134,7 @@
   badge.className = "drag-count";
   function count() {
     if (!drag || !drag.counted) return;
-    badge.textContent = drag.count ? Tn("js.move.n_issues", drag.count) : T("js.move.nothing");
+    badge.textContent = drag.count ? Tn("js.move.n_issues", drag.count) : T("js.app.nothing_to_move");
     if (!badge.isConnected) document.body.append(badge);
   }
   function place(e) {
@@ -219,7 +219,7 @@
     const d = drag, after = t.row && below(e, t.row);
     end();
     if (t.row) rank(d.items.map((it) => it.id), Number(t.row.dataset.id), after, t.scope.dataset.rank === "say");
-    else if (t.empty) TB.say(T("js.move.nothing"));
+    else if (t.empty) TB.say(T("js.app.nothing_to_move"));
     else move(d.items, t.to);
   });
 

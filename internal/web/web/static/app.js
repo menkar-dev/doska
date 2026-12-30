@@ -1440,7 +1440,7 @@
     try {
       if (window.TBMove && sprint !== "backlog") {
         ids = await TBMove.expandIDs(ids, sprint === "next" ? "next" : "0");
-        if (!ids.length) { say(T("js.move.nothing")); return; }
+        if (!ids.length) { say(T("js.app.nothing_to_move")); return; }
       }
       const body = { ids, sprint };
       let acked = {};
@@ -1466,7 +1466,7 @@
   async function markNext(ids) {
     try {
       if (window.TBMove) ids = await TBMove.expandIDs(ids, "next");
-      if (!ids.length) { say(T("js.move.nothing")); return; }
+      if (!ids.length) { say(T("js.app.nothing_to_move")); return; }
       await ack((x) => api("POST", "/api/v1/issues/bulk", { ids, sprint: "next", ...x })).catch(bulkFail);
       say(T("js.app.bs_added", T("js.app.next_sprint"), ids.length));
     } catch (e) {

@@ -312,7 +312,8 @@ func leaveToBacklog(ctx context.Context, u SprintUnit, t Ref, msg i18n.M) (i18n.
 		return msg, err
 	}
 	st, err := SprintMoveStatus(wf, Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, Handle: t.Handle()}, nil)
-	if err != nil || st == "" {
+	// через очередь сам по себе завершённый спринт задачу не ведёт
+	if err != nil || st == "" || !wf.CanMove(t.Status, st) {
 		return msg, nil
 	}
 	if err := u.SetStatus(ctx, t.ID, st); err != nil {

@@ -36,6 +36,9 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 	if key != "" {
 		return key, nil
 	}
+	if _, back := wf.SprintLeaveVia(t.Status); back != "" {
+		return back, nil
+	}
 	if hint != nil {
 		return "", i18n.Invalid("err.sprint.move_first", t.Handle, t.StatusLabel, hint.Label)
 	}
