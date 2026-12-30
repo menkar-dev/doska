@@ -45,7 +45,7 @@ func TestBrowserNewIssueShortForm(t *testing.T) {
 		// what was typed stays in sight when the rest is folded; a half-typed date is shown, not a silent refusal
 		open("/activity", "header.top [data-new=issue]")
 		u.click("#dlg-issue [data-create-more]")
-		u.fill("#dlg-issue input[name=due]", "2030-01-05")
+		u.setValue("#dlg-issue input[name=due]", "2030-01-05")
 		u.click("#dlg-issue [data-create-more]")
 		if got := u.jsStr(createSeen); got != "title,description,project,type,assignee,priority,due" && got != "title,description,project,type,assignee,due,priority" {
 			u.Errorf("a typed date is folded: %s", got)
