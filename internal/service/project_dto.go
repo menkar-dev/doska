@@ -1,6 +1,9 @@
 package service
 
-import "github.com/menkar-dev/doska/internal/issue"
+import (
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/workflow"
+)
 
 type ProjectDTO struct {
 	Key        string `json:"key"`
@@ -13,6 +16,7 @@ type ProjectDTO struct {
 	ArchivedAt string `json:"archived_at,omitempty"`
 	Open       int    `json:"open_tasks"`
 	Total      int    `json:"tasks"`
+	Mode       string `json:"mode"` // simple | full
 }
 
 func projectDTO(p *issue.Project) *ProjectDTO {
@@ -20,7 +24,7 @@ func projectDTO(p *issue.Project) *ProjectDTO {
 		return nil
 	}
 	return &ProjectDTO{Key: p.Key, Prefix: p.Prefix, Name: p.Name, Color: p.Color, WorkflowID: p.WorkflowID,
-		Workflow: p.Workflow, Archived: p.Archived, ArchivedAt: p.ArchivedAt, Open: p.Open, Total: p.Total}
+		Workflow: p.Workflow, Archived: p.Archived, ArchivedAt: p.ArchivedAt, Open: p.Open, Total: p.Total, Mode: p.Mode}
 }
 
 func projectDTOs(ps []*issue.Project) []*ProjectDTO {
@@ -40,19 +44,55 @@ type ProjectInputDTO struct {
 	Author     string  `json:"author"`
 	// creation only: who gets the administrator role of the project
 	Owner string `json:"owner"`
+	// creation only: simple or full, full by default
+	Mode string `json:"mode"`
 }
 
 func (in ProjectInputDTO) model() issue.ProjectInput {
-	return issue.ProjectInput{Key: in.Key, Prefix: in.Prefix, Name: in.Name, Color: in.Color, WorkflowID: in.WorkflowID, Author: in.Author, Owner: in.Owner}
+	return issue.ProjectInput{Key: in.Key, Prefix: in.Prefix, Name: in.Name, Color: in.Color, WorkflowID: in.WorkflowID, Author: in.Author, Owner: in.Owner, Mode: in.Mode}
 }
 
 type BoardCfgDTO struct {
 	ShowBacklog    bool `json:"show_backlog"`
 	CollapseGroups bool `json:"collapse_groups"`
+	// absent without a saved setting
+	Columns []BoardColumnDTO `json:"columns,omitempty"`
+}
+
+type BoardColumnDTO struct {
+	Status string `json:"status"`
+	Shown  bool   `json:"shown"`
+}
+
+type ColumnSlot = issue.ColumnSlot
+
+// BoardLayout and BacklogInColumns are the board rules of issue, for the pages.
+func BoardLayout(statuses []workflow.WStatus, saved []issue.BoardColumn) []ColumnSlot {
+	return issue.BoardLayout(statuses, saved)
+}
+
+func BacklogInColumns(layout []ColumnSlot, sprint bool) bool {
+	return issue.BacklogInColumns(layout, sprint)
+}
+
+func boardPatch(show, collapse *bool, columns *[]BoardColumnDTO) issue.BoardPatch {
+	p := issue.BoardPatch{ShowBacklog: show, CollapseGroups: collapse}
+	if columns != nil {
+		cols := make([]issue.BoardColumn, len(*columns))
+		for i, c := range *columns {
+			cols[i] = issue.BoardColumn{Status: c.Status, Shown: c.Shown}
+		}
+		p.Columns = &cols
+	}
+	return p
 }
 
 func boardCfgDTO(c issue.BoardCfg) BoardCfgDTO {
-	return BoardCfgDTO{ShowBacklog: c.ShowBacklog, CollapseGroups: c.CollapseGroups}
+	d := BoardCfgDTO{ShowBacklog: c.ShowBacklog, CollapseGroups: c.CollapseGroups}
+	for _, col := range c.Columns {
+		d.Columns = append(d.Columns, BoardColumnDTO{Status: col.Status, Shown: col.Shown})
+	}
+	return d
 }
 
 type ChecklistCfgDTO struct {

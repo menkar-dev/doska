@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"errors"
 	"html/template"
 	"io/fs"
 	"log"
@@ -220,7 +221,7 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 		return c.ParseFS(webFS, files...)
 	}
 	var p pages
-	if p.board, err = one("board.html", "launch.html", "git.html"); err != nil {
+	if p.board, err = one("board.html", "board_simple.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.backlog, err = one("backlog.html"); err != nil {
@@ -598,6 +599,7 @@ type common struct {
 	Title        string // пусто — берётся TitleKey
 	TitleKey     string
 	Query        url.Values
+	Bar          *topBar               // nil — the usual header
 	Projects     []*service.ProjectDTO // без архивных, если их не показывают
 	Labels       []*service.LabelDTO
 	PointScale   []int
@@ -755,6 +757,8 @@ type card struct {
 	*store.Task
 	Targets []workflow.WStatus
 	Run     *service.RunDTO
+	// only the board of a simple project counts them
+	Comments, Files int
 }
 
 // через пробел, для перетаскивания
@@ -788,6 +792,7 @@ type column struct {
 	Points   int
 	WIP      *int
 	Category string
+	Chosen   bool // shown by the saved column setting
 	// разные лимиты на один ключ — числа нет
 	wipMixed bool
 	seen     int  // сколько процессов описывают этот ключ
@@ -838,6 +843,17 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 
 func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	simple := a.simpleProject(r.Context(), q.Get("project"))
+	if simple {
+		// the full board's filter form comes along with the project, and this screen can neither show nor clear it
+		kept := url.Values{}
+		for _, k := range []string{"project", "q", "archived", "archived_projects"} {
+			if q.Has(k) {
+				kept[k] = q[k]
+			}
+		}
+		q = kept
+	}
 	f, err := filterFromQuery(q)
 	if err != nil {
 		uiErr(w, r, err)
@@ -849,7 +865,11 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	// без параметра — идущий спринт, sprint= пустой — вся доска
 	var sprint *service.SprintDTO
 	sprintNote := ""
-	if !q.Has("sprint") {
+	if simple {
+		// the order is the one made by hand, and sprints go on unseen
+		f.Sort, f.Sprint = "rank", ""
+	}
+	if !q.Has("sprint") && !simple {
 		if sp, _ := a.svc.Sprints().Active(r.Context()); sp != nil {
 			f.Sprint = "active"
 		}
@@ -873,12 +893,29 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if f.Sprint != "" && !strings.EqualFold(f.Sprint, "none") {
 		cats = append([]string{"backlog"}, cats...)
 	}
-	if f.IncludeArchived {
+	if simple && cats[0] != "backlog" {
+		cats = append([]string{"backlog"}, cats...)
+	}
+	if f.IncludeArchived || simple {
 		cats = append(cats, "cancelled")
 	}
 	f.Category, f.Status = cats, nil
+	var saved []issue.BoardColumn
+	if f.Project != "" && !simple {
+		if saved, err = a.svc.Projects().BoardColumns(r.Context(), f.Project); err != nil {
+			uiErr(w, r, err)
+			return
+		}
+	}
+	backlogToo := cats[0] == "backlog"
+	sprintBoard := f.Sprint != "" && !strings.EqualFold(f.Sprint, "none")
+	if len(saved) > 0 {
+		f.Category = nil // any status may be a column, and hidden ones are counted
+	}
 	bar := a.quickBar(r, f.Project)
-	f.Also = bar.queries()
+	if !simple {
+		f.Also = bar.queries()
+	}
 	tasks, problem, err := a.listTasks(r, &f)
 	if err != nil {
 		uiErr(w, r, err)
@@ -886,17 +923,21 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	var cols []*column
 	var wf *workflow.Workflow
+	var layout []service.ColumnSlot
 	byKey := map[string]*column{}
 	if f.Project != "" {
 		if wf, err = a.svc.Workflows().ProjectModel(r.Context(), f.Project); err != nil {
 			uiErr(w, r, err)
 			return
 		}
-		for _, st := range wf.Statuses {
-			if (st.Category == "backlog" && cats[0] != "backlog") || (st.Category == "cancelled" && !f.IncludeArchived) {
+		layout = service.BoardLayout(wf.Statuses, saved)
+		for _, slot := range layout {
+			st := slot.Status
+			if !slot.Drawn(backlogToo, f.IncludeArchived || simple) {
 				continue
 			}
-			c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, Category: st.Category}
+			c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, Category: st.Category,
+				Chosen: slot.Listed && slot.Shown}
 			cols = append(cols, c)
 			byKey[st.Key] = c
 		}
@@ -951,7 +992,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	// правило «статус ⇔ спринт» не оставляет в спринте задач бэклога
 	kept := cols[:0]
 	for _, c := range cols {
-		if c.Category == "backlog" && len(c.Cards) == 0 {
+		if c.Category == "backlog" && len(c.Cards) == 0 && !simple && !c.Chosen {
 			continue
 		}
 		kept = append(kept, c)
@@ -964,7 +1005,19 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	a.markAddable(r.Context(), cols, f.Project, sprint)
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	c := a.common(r, "board", "title.board")
-	showPanel := a.svc.Projects().BoardBacklogShown(r.Context(), f.Project, c.Projects)
+	showPanel := !simple && !service.BacklogInColumns(layout, sprintBoard) &&
+		a.svc.Projects().BoardBacklogShown(r.Context(), f.Project, c.Projects)
+	shown, hidden, hiddenURL := len(tasks), 0, ""
+	if len(saved) > 0 {
+		shown = 0
+		for _, col := range cols {
+			shown += len(col.Cards)
+		}
+		away := hiddenOnBoard(tasks, layout, backlogToo, f.IncludeArchived, showPanel && !sprintBoard)
+		if hidden = len(away); hidden > 0 {
+			hiddenURL = hiddenSearchURL(f, away)
+		}
+	}
 	var panel backlogPanel
 	if showPanel {
 		panel = a.boardBacklog(r, f, q.Get("bq"))
@@ -991,8 +1044,20 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if problem != nil {
 		code = http.StatusBadRequest
 	}
+	var view *simpleView
+	if simple {
+		view = a.simpleBoard(r, &c, f, projName, cols)
+	}
 	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, len(tasks)})
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, shown, hidden, hiddenURL, view})
+}
+
+func (a *app) simpleProject(ctx context.Context, key string) bool {
+	if key == "" {
+		return false
+	}
+	p, err := a.svc.Projects().Get(ctx, key)
+	return err == nil && p.Mode == "simple"
 }
 
 // Отобрано ли на доске что-то сверх проекта и спринта.
@@ -1562,7 +1627,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, i18n.NotFound("err.nf.project", r.PathValue("key")))
 		return
 	}
-	wfs, err := a.svc.Workflows().Views(ctx)
+	wfs, err := a.svc.Workflows().Shared(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -1573,10 +1638,31 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 			cur = &wfs[i]
 		}
 	}
+	shared, err := a.svc.Workflows().Shared(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	// a simple project's own columns are not in the list of workflows
+	if cur == nil {
+		if v, err := a.svc.Workflows().Get(ctx, proj.WorkflowID); err == nil {
+			cur = v
+		}
+	}
 	board, err := a.svc.Projects().BoardSettings(ctx, proj.Key)
 	if err != nil {
 		uiErr(w, r, err)
 		return
+	}
+	var slots []service.ColumnSlot
+	if proj.Mode != "simple" {
+		model, err := a.svc.Workflows().ProjectModel(ctx, proj.Key)
+		saved, err2 := a.svc.Projects().BoardColumns(ctx, proj.Key)
+		if err = errors.Join(err, err2); err != nil {
+			uiErr(w, r, err)
+			return
+		}
+		slots = service.BoardLayout(model.Statuses, saved)
 	}
 	people, err := a.svc.Permissions().ProjectPeople(ctx, proj.Key)
 	if err != nil {
@@ -1617,13 +1703,14 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		Current        *service.WorkflowView
 		ShowBacklog    bool
 		CollapseGroups bool
+		Columns        []service.ColumnSlot
 		LabelCount     int
 		People         *service.ProjectPeopleDTO
 		Launch         *service.LaunchSettingsDTO
 		Git            gitSettings
 		Quick          []service.QuickDTO
 		Perms          []string
-	}{c, projects, proj, wfs, cur, board.ShowBacklog, board.CollapseGroups, len(labels), people, launch, gitView, quick, service.Permissions()})
+	}{c, projects, proj, shared, cur, board.ShowBacklog, board.CollapseGroups, slots, len(labels), people, launch, gitView, quick, service.Permissions()})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
@@ -1637,7 +1724,7 @@ func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	wfs, err := a.svc.Workflows().Views(ctx)
+	wfs, err := a.svc.Workflows().Shared(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return

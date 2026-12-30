@@ -29,6 +29,7 @@ func (r wfRepo) StatusCounts(context.Context, int64, bool) (map[string]int, erro
 func (r wfRepo) ProjectStatusCounts(context.Context, string) (map[string]int, error) { return nil, nil }
 func (r wfRepo) WorkflowNameTaken(context.Context, string, int64) (bool, error)      { return false, nil }
 func (r wfRepo) ArchivedIn(context.Context, int64, []string) ([]Ref, error)          { return nil, nil }
+func (r wfRepo) RememberedBy(context.Context, int64) ([]string, error)               { return nil, nil }
 func (r wfRepo) MovableTasks(context.Context, string, MoveScope) ([]MovableTask, error) {
 	return nil, nil
 }

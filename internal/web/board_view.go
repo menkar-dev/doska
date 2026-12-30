@@ -236,6 +236,9 @@ type boardPage struct {
 	Problem     *jqlProblem // jql доски не разобрался и не применён
 	Quick       quickBar
 	Shown       int // карточек на доске
+	Hidden      int // issues of hidden columns
+	HiddenURL   string
+	Simple      *simpleView // the board of a simple project
 }
 
 func (p boardPage) LaneURL(mode string) string {

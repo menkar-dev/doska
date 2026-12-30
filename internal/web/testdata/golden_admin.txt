@@ -252,15 +252,15 @@ conflict: workflow "Mcp flow" already exists
 
 ## project infra [en]
 -- POST /api/projects 201
-{"key":"infra","prefix":"INF","name":"Инфра","color":"#3b5bdb","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+{"key":"infra","prefix":"INF","name":"Инфра","color":"#3b5bdb","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0,"mode":"full"}
 
 ## project dev [en]
 -- POST /api/projects 201
-{"key":"dev","prefix":"DV","name":"dev","color":"","workflow_id":2,"workflow":"Flow","archived":false,"open_tasks":0,"tasks":0}
+{"key":"dev","prefix":"DV","name":"dev","color":"","workflow_id":2,"workflow":"Flow","archived":false,"open_tasks":0,"tasks":0,"mode":"full"}
 
 ## project old [en]
 -- POST /api/projects 201
-{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow","archived":false,"open_tasks":0,"tasks":0}
+{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow","archived":false,"open_tasks":0,"tasks":0,"mode":"full"}
 
 ## project exists [en]
 -- POST /api/projects 409
@@ -289,7 +289,8 @@ conflict: workflow "Mcp flow" already exists
   "workflow": "Standard",
   "archived": false,
   "open_tasks": 0,
-  "tasks": 0
+  "tasks": 0,
+  "mode": "full"
 }
 ## mcp mcp project bad key [en]
 -- mcp create_project err=true
@@ -299,19 +300,19 @@ invalid request: project key "Bad Key": lowercase Latin letters, digits, . _ -; 
 неверный запрос: ключ проекта "Bad Key": строчные латинские буквы, цифры, . _ -; до 60 символов
 ## project rename [en]
 -- PATCH /api/projects/infra 200
-{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#3b5bdb","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#3b5bdb","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0,"mode":"full"}
 
 ## project recolor [en]
 -- PATCH /api/projects/infra 200
-{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0,"mode":"full"}
 
 ## project nothing [en]
 -- PATCH /api/projects/infra 200
-{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0,"mode":"full"}
 
 ## project nothing [ru]
 -- PATCH /api/projects/infra 200
-{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+{"key":"infra","prefix":"INF","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0,"mode":"full"}
 
 ## project bad name [en]
 -- PATCH /api/projects/infra 400
@@ -363,7 +364,7 @@ invalid request: project key "Bad Key": lowercase Latin letters, digits, . _ -; 
 
 ## project prefix change [en]
 -- PATCH /api/projects/infra 200
-{"key":"infra","prefix":"IFR","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":3,"tasks":3}
+{"key":"infra","prefix":"IFR","name":"Инфраструктура","color":"#d9443a","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":3,"tasks":3,"mode":"full"}
 
 ## mcp mcp project update [en]
 -- mcp update_project err=false
@@ -376,7 +377,8 @@ invalid request: project key "Bad Key": lowercase Latin letters, digits, . _ -; 
   "workflow": "Standard",
   "archived": false,
   "open_tasks": 0,
-  "tasks": 0
+  "tasks": 0,
+  "mode": "full"
 }
 ## mcp mcp project update unknown [en]
 -- mcp update_project err=true
@@ -394,7 +396,7 @@ not found: project "ghost"
 
 ## archive confirmed [en]
 -- POST /api/projects/old/archive 200
-{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow","archived":true,"archived_at":"2026-12-01T10:00:00.000Z","open_tasks":1,"tasks":2}
+{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow","archived":true,"archived_at":"2026-12-01T10:00:00.000Z","open_tasks":1,"tasks":2,"mode":"full"}
 
 ## version no name [en]
 -- POST /api/projects/infra/versions 400
@@ -1920,7 +1922,7 @@ not found: project "ghost"
 
 ## archive again [en]
 -- POST /api/projects/old/archive 200
-{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow v3","archived":true,"archived_at":"2026-12-01T10:00:00.000Z","open_tasks":1,"tasks":2}
+{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":2,"workflow":"Flow v3","archived":true,"archived_at":"2026-12-01T10:00:00.000Z","open_tasks":1,"tasks":2,"mode":"full"}
 
 ## archived prefix change [en]
 -- PATCH /api/projects/old 400
@@ -1940,7 +1942,7 @@ not found: project "ghost"
 
 ## unarchive not archived [en]
 -- POST /api/projects/dev/unarchive 200
-{"key":"dev","prefix":"DV","name":"dev","color":"","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":2,"tasks":5}
+{"key":"dev","prefix":"DV","name":"dev","color":"","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":2,"tasks":5,"mode":"full"}
 
 ## mcp mcp archive [en]
 -- mcp archive_project err=false
@@ -1954,7 +1956,8 @@ not found: project "ghost"
   "archived": true,
   "archived_at": "2026-12-01T10:00:00.000Z",
   "open_tasks": 0,
-  "tasks": 0
+  "tasks": 0,
+  "mode": "full"
 }
 ## mcp mcp archive unknown [en]
 -- mcp archive_project err=true
@@ -1973,7 +1976,8 @@ not found: project "ghost"
   "workflow": "Flow copy 2",
   "archived": false,
   "open_tasks": 0,
-  "tasks": 0
+  "tasks": 0,
+  "mode": "full"
 }
 ## mcp mcp unarchive unknown [en]
 -- mcp unarchive_project err=true
@@ -2015,7 +2019,7 @@ not found: project "ghost"
 
 ## project recreate old [en]
 -- POST /api/projects 201
-{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0}
+{"key":"old","prefix":"OLD","name":"old","color":"","workflow_id":1,"workflow":"Standard","archived":false,"open_tasks":0,"tasks":0,"mode":"full"}
 
 ## wf create temp [en]
 -- POST /api/workflows 201
@@ -2199,10 +2203,10 @@ dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.
 INF-1 | 1
 INF-2 | 2
 INF-3 | 3
-== projects (key, name, color, workflow_id, archived_at, created_at, prefix, next_seq, permission_scheme)
-dev | dev |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | DV | 6 | <nil>
-infra | Инфраструктура | #d9443a | 3 | <nil> | 2026-12-01T10:00:00.000Z | IFR | 4 | <nil>
-old | old |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OLD | 1 | <nil>
+== projects (key, name, color, workflow_id, archived_at, created_at, prefix, next_seq, permission_scheme, mode, full_workflow_id)
+dev | dev |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | DV | 6 | <nil> | full | <nil>
+infra | Инфраструктура | #d9443a | 3 | <nil> | 2026-12-01T10:00:00.000Z | IFR | 4 | <nil> | full | <nil>
+old | old |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OLD | 1 | <nil> | full | <nil>
 == versions (id, project, name, description, start_date, release_date, status, released_at, created_at)
 2 | infra | 2.0 |  | <nil> | 2026-12-06 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
 3 | infra | 3.1 | третий | <nil> | 2026-12-29 | unreleased | <nil> | 2026-12-01T10:00:00.000Z
@@ -2210,11 +2214,11 @@ old | old |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OLD | 1 | <nil>
 5 | dev | solo |  | <nil> | <nil> | unreleased | <nil> | 2026-12-01T10:00:00.000Z
 == saved_filters (id, name, name_key, jql, author, created_at, updated_at)
 2 | Dev work | dev work | project = dev AND type = task | claude-dev | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
-== workflows (id, name, is_default, created_at, updated_at)
-1 | Standard | true | <wall> | <wall>
-2 | Flow v3 | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
-3 | Flow copy 2 | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
-4 | Mcp flow | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z
+== workflows (id, name, is_default, created_at, updated_at, project_key)
+1 | Standard | true | <wall> | <wall> | <nil>
+2 | Flow v3 | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil>
+3 | Flow copy 2 | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil>
+4 | Mcp flow | false | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil>
 == workflow_statuses (workflow_id, key, label, color, category, wip, pos, waits_owner, queue)
 1 | todo | Backlog | #868e96 | backlog | <nil> | 0 | false | false
 1 | ready | To Do | #495057 | active | <nil> | 1 | false | true

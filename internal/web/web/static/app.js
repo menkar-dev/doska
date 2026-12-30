@@ -328,7 +328,12 @@
   }
   const newProject = () => keyedDialog("dlg-project", {
     prepare: (f) => { listOwners(f).catch((e) => say(e.message, true)); },
-    submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/v1/projects", d); },
+    submit: (d) => {
+      // a simple project has columns of its own; the full mode then uses the default workflow
+      if (d.mode === "simple") delete d.workflow_id;
+      else d.workflow_id = Number(d.workflow_id);
+      return api("POST", "/api/v1/projects", d);
+    },
   });
   creators.filter = async (btn) => {
     const q = main.querySelector("input[name=jql]");
@@ -462,6 +467,8 @@
     const fresh = doc.getElementById("main");
     if (!fresh) return;
     if (auto === true ? held() : inDrag() || (selectOpen() && !quiet(IDLE_MS))) { owed = true; return; }
+    // the project changed its mode: the other board has its own header and scripts
+    if (document.body.classList.contains("simple") !== doc.body.classList.contains("simple")) { location.reload(); return; }
     owed = false;
     stale(false);
     const open = [...main.querySelectorAll("details[open]")].map(detailsKey);

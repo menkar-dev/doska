@@ -18,6 +18,10 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 		}
 		return "", nil
 	}
+	// the sprint of a simple project goes on unseen: it never moves a card
+	if wf.Project != "" {
+		return "", nil
+	}
 	if to != nil {
 		if t.Category != "backlog" {
 			return "", nil

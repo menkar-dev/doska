@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 
 	"github.com/menkar-dev/doska/internal/service"
@@ -125,11 +126,22 @@ func (a *app) markAddable(ctx context.Context, cols []*column, project string, s
 			wfs = append(wfs, w)
 		}
 	} else {
-		wfs, _ = a.svc.Workflows().Models(ctx)
+		all, _ := a.svc.Workflows().Models(ctx)
+		// a simple project's columns take cards on its own board, not on everyone's
+		for _, w := range all {
+			if w.Project == "" {
+				wfs = append(wfs, w)
+			}
+		}
 	}
 	open := map[string]bool{}
 	for _, w := range wfs {
-		for i, s := range w.EntryStatuses(sprint != nil) {
+		entry := w.EntryStatuses(sprint != nil)
+		// a simple project's own columns all take cards, the closed ones too
+		if w.Project != "" && len(entry) > 0 {
+			entry = append(entry[:1:1], slices.DeleteFunc(slices.Clone(w.Statuses), func(s workflow.WStatus) bool { return s.Key == entry[0].Key })...)
+		}
+		for i, s := range entry {
 			open[s.Key] = open[s.Key] || i == 0 || s.Category == "backlog" || may(service.PermTransition)
 		}
 	}
