@@ -31,7 +31,10 @@ fail() { log "$*" >&2; return 1; }
 setup() {
 	[ -z "$TO_DIR" ] || [ -z "$TO_SSH" ] || { fail "заданы и BACKUP_SECOND_DIR, и BACKUP_SECOND_SSH — нужно одно"; return 1; }
 	[ -n "$TO_DIR$TO_SSH" ] || { fail "не задано ни BACKUP_SECOND_DIR, ни BACKUP_SECOND_SSH"; return 1; }
-	mkdir -p "$WORK/lists" && rm -rf "$WORK"/tmp && mkdir -p "$WORK/tmp" || return 1
+	mkdir -p "$WORK" && exec 9>"$WORK/.lock" || return 1
+	# проверка руками рядом с loop затёрла бы его временные файлы
+	flock 9 || return 1
+	mkdir -p "$WORK/lists" "$WORK/tmp" || return 1
 	[ -n "$TO_SSH" ] || return 0
 	local re='^([^:]*\[[^]]*\]|[^:[]+):(.*)$'
 	[[ $TO_SSH =~ $re ]] || { fail "BACKUP_SECOND_SSH: нужно [user@]host:путь"; return 1; }
