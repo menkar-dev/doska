@@ -189,8 +189,8 @@ func TestBrowserChecklistTick(t *testing.T) {
 		if got := u.text(`.yt-cl[data-checklist=cf_dod] [data-cl-prog]`); got != "0 / 3" {
 			u.Errorf("прогресс: %q", got)
 		}
-		if u.count(`.yt-cl[data-checklist=cf_dod] .cl-req`) != 2 {
-			u.Errorf("обязательных отметок: %d", u.count(`.yt-cl[data-checklist=cf_dod] .cl-req`))
+		if u.count(`.yt-cl[data-checklist=cf_dod] [data-cl-act=req][aria-pressed=true]`) != 2 {
+			u.Errorf("обязательных отметок: %d", u.count(`.yt-cl[data-checklist=cf_dod] [data-cl-act=req][aria-pressed=true]`))
 		}
 		u.js(`window.__qaNoReload = 1`, nil)
 		u.clickJS(`.yt-cl[data-checklist=cf_dod] input[data-cl-item=i1]`)
@@ -505,7 +505,7 @@ func TestBrowserChecklistPerIssueEdit(t *testing.T) {
 			u.Fatalf("новая задача не пуста")
 		}
 		items := func() string {
-			return u.jsStr(`[...document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-item")].map((li) => li.querySelector(".cl-text").textContent + (li.querySelector(".cl-req") ? "*" : "")).join("|")`)
+			return u.jsStr(`[...document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-item")].map((li) => li.querySelector(".cl-text").textContent + (li.querySelector("[data-cl-act=req][aria-pressed=true]") ? "*" : "")).join("|")`)
 		}
 		add := func(text string, req bool) {
 			u.js(fmt.Sprintf(`(() => { const f = document.querySelector(%s); f.elements.text.value = %s; f.elements.required.checked = %v; f.requestSubmit(); })()`, jsq(dod+"[data-cl-add]"), jsq(text), req), nil)
@@ -526,7 +526,7 @@ func TestBrowserChecklistPerIssueEdit(t *testing.T) {
 		u.js(`(() => { const i = document.querySelector(".cl-edit-in"); i.value = "Docs updated"; i.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true})); })()`, nil)
 		u.wait("переименован", `[...document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-text")].some((s) => s.textContent === "Docs updated")`)
 		u.clickJS(row(1) + `[data-cl-act=req]`)
-		u.wait("обязательный", `document.querySelectorAll(".yt-cl[data-checklist=cf_dod] .cl-req").length === 2`)
+		u.wait("обязательный", `document.querySelectorAll(".yt-cl[data-checklist=cf_dod] [data-cl-act=req][aria-pressed=true]").length === 2`)
 		u.clickJS(row(2) + `[data-cl-act=up]`)
 		u.wait("переставлен", `document.querySelector(".yt-cl[data-checklist=cf_dod] .cl-item[data-cl-pos='1'] .cl-text").textContent === "Extra"`)
 		u.clickJS(row(0) + `[data-cl-act=del]`)

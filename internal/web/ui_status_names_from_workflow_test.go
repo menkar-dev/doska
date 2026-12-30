@@ -139,7 +139,7 @@ func TestBrowserStatusNamesFromWorkflow(t *testing.T) {
 		}
 		u.open("/t/" + id(viaTask.ID))
 		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
-  document.querySelector(".sprint-pick").append(b); b.click(); })()`, nil)
+  document.querySelector(".fr[data-field=sprint]").append(b); b.click(); })()`, nil)
 		u.waitToast("back in Stockpile", false)
 		if tt := u.toast(); defaultNamesEN.MatchString(tt) {
 			u.Errorf("тост задачи: %q", tt)

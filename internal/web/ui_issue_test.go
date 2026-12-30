@@ -549,7 +549,7 @@ func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 		u.open("/t/" + id(tk.ID))
 		// кнопки в разметке нет, обработчик остался
 		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
-  document.querySelector(".sprint-pick").append(b); b.click(); })()`, nil)
+  document.querySelector(".fr[data-field=sprint]").append(b); b.click(); })()`, nil)
 		u.waitToast("back in Backlog", false)
 		if got := u.get(tk.ID); got.SprintID != nil || got.Status != "backlog" {
 			u.Fatalf("после снятия: %v %s", got.SprintID, got.Status)

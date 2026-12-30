@@ -186,7 +186,7 @@ func TestBrowserCreateLinked(t *testing.T) {
 		a := u.task("alpha", "Source", nil)
 		u.login()
 		u.open("/browse/" + a.Handle())
-		u.click("details.yt-add > summary")
+		u.click("[data-unfold=link]")
 		u.setValue("form[data-form=link] select[name=type]", "blocks")
 		u.click("[data-link-pick]")
 		u.wait("комбобокс", `document.activeElement.matches(".combo input")`)
