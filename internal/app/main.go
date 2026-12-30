@@ -176,6 +176,9 @@ func Main() {
 	if svc.Users().OwnerWithoutPassword(context.Background()) {
 		log.Print("ПРЕДУПРЕЖДЕНИЕ: у owner нет пароля — в браузер никто не войдёт; задайте DOSKA_ADMIN_PASSWORD или doska -set-password owner")
 	}
+	if svc.Projects().MaxColumns, err = maxColumns(os.Getenv(maxColumnsEnv)); err != nil {
+		log.Fatal(err)
+	}
 	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
 	attachMB, err := strconv.Atoi(env("ATTACH_MAX_MB", "10"))
 	if err != nil || attachMB < 1 || attachMB > 1024 {

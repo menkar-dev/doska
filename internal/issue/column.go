@@ -12,8 +12,8 @@ import (
 
 // Columns of a simple project. Rights are the caller's.
 
-// MaxColumns is the five starting columns and three more.
-const MaxColumns = 8
+// DefaultMaxColumns is the five starting columns and three more.
+const DefaultMaxColumns = 8
 
 type ColumnInput struct {
 	Label *string
@@ -96,12 +96,12 @@ func columnKey(label, category string, w, full *workflow.Workflow) string {
 	}
 }
 
-func AddColumn(ctx context.Context, r AdminRepo, project string, in ColumnInput) (*workflow.Workflow, error) {
+func AddColumn(ctx context.Context, r AdminRepo, project string, in ColumnInput, limit int) (*workflow.Workflow, error) {
 	author := AuthorOr(in.Author)
 	return columnEdit(ctx, r, project, func(atx AdminTx, w *workflow.Workflow) error {
 		wf := atx.WorkflowTx()
-		if len(w.Statuses) >= MaxColumns {
-			return i18n.Invalid("err.column.too_many", MaxColumns)
+		if len(w.Statuses) >= limit {
+			return i18n.Invalid("err.column.too_many", limit)
 		}
 		raw := ""
 		if in.Label != nil {

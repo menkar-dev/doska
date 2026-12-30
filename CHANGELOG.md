@@ -31,7 +31,7 @@ backlog only.
 **Simple mode**
 
 A project is now either simple or full. A simple project has its own columns, a card goes to any of them, and its
-administrators add, rename, move and remove columns, at most eight in all. A new one starts with To do, In progress, Waiting for a decision,
+administrators add, rename, move and remove columns, at most eight in all (`SIMPLE_MAX_COLUMNS`). A new one starts with To do, In progress, Waiting for a decision,
 Done and Won't do. The dialog of a new project offers both modes with Simple selected; existing projects, and projects made
 through REST or MCP without `mode`, are full.
 

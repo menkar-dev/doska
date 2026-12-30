@@ -422,7 +422,7 @@ func TestMCPSetProjectMode(t *testing.T) {
 	m.ok("set_project_mode", args("full", false))
 	m.ok("set_project_mode", args("simple", false))
 	label := "Ask"
-	_, err := issue.AddColumn(context.Background(), m.st.AdminRepo(), "fair", issue.ColumnInput{Label: &label})
+	_, err := issue.AddColumn(context.Background(), m.st.AdminRepo(), "fair", issue.ColumnInput{Label: &label}, issue.DefaultMaxColumns)
 	store.Must(t, err)
 	m.ok("create_task", map[string]any{"author": "claude-a", "project": "fair", "title": "a", "status": "ask"})
 	if plan := m.ok("set_project_mode", args("full", true)); !strings.Contains(plan, `"from": "ask"`) {

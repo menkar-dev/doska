@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
@@ -50,7 +49,7 @@ func (a *app) simpleBoard(r *http.Request, c *common, f store.Filter, name strin
 	c.Scripts = []string{"/static/simple.js"}
 	v := &simpleView{
 		Admin:   service.PrincipalOf(ctx).Require(service.PermAdminister, f.Project) == nil,
-		Room:    len(cols) < issue.MaxColumns,
+		Room:    len(cols) < a.svc.Projects().MaxColumns,
 		Empty:   cards == 0 && bar.Find == "",
 		Labels:  len(c.Labels),
 		Showing: f.IncludeArchived,

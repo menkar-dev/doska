@@ -41,6 +41,14 @@ func TestAgentTokenTTLBounds(t *testing.T) {
 	}
 }
 
+func TestMaxColumnsBounds(t *testing.T) {
+	for v, want := range map[string]int{"": 8, "5": 5, "30": 30, "4": 0, "31": 0, "many": 0} {
+		if got, err := maxColumns(v); got != want || (err == nil) != (want > 0) {
+			t.Errorf("%q: %v %v", v, got, err)
+		}
+	}
+}
+
 func TestSharedModeByDatabase(t *testing.T) {
 	ctx := context.Background()
 	st, err := store.OpenMem(t, time.Hour)

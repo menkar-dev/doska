@@ -28,6 +28,7 @@ services:
       # The time of the last daily dump, for the "backups are late" banner; BACKUP_STATE_FILE= in .env turns it off.
       BACKUP_STATE_FILE: ${BACKUP_STATE_FILE-/backup-state/last-backup}
       ARCHIVE_DAYS: ${ARCHIVE_DAYS:-7}
+      SIMPLE_MAX_COLUMNS: ${SIMPLE_MAX_COLUMNS:-8}
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:-}
       DOSKA_ADMIN_PASSWORD: ${DOSKA_ADMIN_PASSWORD:-}
       TASKBOARD_SHARED_TOKEN_MODE: ${TASKBOARD_SHARED_TOKEN_MODE:-}
