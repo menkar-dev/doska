@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -28,19 +29,17 @@ func migrateAuthorLinkPG(ctx context.Context, tx pgx.Tx) error {
 	return err
 }
 
-var reporterPerms = []string{issue.PermBrowse, issue.PermCreate, issue.PermComment}
-
-// A board created just now: the author edits their issue, and the role Reporter files issues and edits only those.
-func addAuthorRights(r pgxRunner) error {
-	if err := r.exec(`INSERT INTO roles(key, name) VALUES (?, 'Reporter')`, issue.RoleKeyReporter); err != nil {
+// A board created just now: the role Reporter, and what the standard table adds to the ready matrix.
+func addStandardRights(r pgxRunner) error {
+	if err := r.exec(`INSERT INTO roles(key, name) VALUES (?, ?)`, issue.RoleKeyReporter, reporterRoleName); err != nil {
 		return err
 	}
-	for _, p := range reporterPerms {
+	for _, g := range grantList(standardGrants()) {
+		role, perm, _ := strings.Cut(g, "/")
 		if err := r.exec(`INSERT INTO scheme_grants(scheme_id, permission, role)
-			SELECT id, ?, ? FROM permission_schemes WHERE is_default`, p, issue.RoleKeyReporter); err != nil {
+			SELECT id, ?, ? FROM permission_schemes WHERE is_default ON CONFLICT DO NOTHING`, perm, role); err != nil {
 			return err
 		}
 	}
-	return r.exec(`INSERT INTO scheme_grants(scheme_id, permission, role)
-		SELECT id, ?, ? FROM permission_schemes WHERE is_default ON CONFLICT DO NOTHING`, issue.PermEdit, issue.RoleKeyAuthor)
+	return nil
 }

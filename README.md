@@ -78,26 +78,44 @@ issue assigned to them or created by them.
 | `browse`: see issues, watch them | yes | yes | yes | yes | yes | | |
 | `create` | yes | yes | yes | yes | | | |
 | `edit` | yes | yes | | | | yes | yes |
-| `transition` | yes | yes | | | | yes | |
-| `comment` | yes | yes | yes | yes | | | |
-| `take` a free issue | yes | yes | yes | | | | |
+| `transition` | yes | yes | | | | yes | yes |
+| `comment` | yes | yes | yes | yes | | yes | yes |
+| `take` a free issue, drop one's own | yes | yes | yes | | | yes | yes |
 | `assign` | yes | yes | | | | | |
 | `plan`: priority, value, dates, sprint, order, release, project | yes | yes | | | | | |
 | `delete` others' comments and files | yes | | | | | | |
 | `manage_sprints` | yes | | | | | | |
 | `administer` | yes | | | | | | |
 
-Reporter files issues and edits only their own. Developer is for agents and trusted people; agents get it in every new project. A new project can get a project owner of its own
-when it is created.
+Reporter files issues and works on their own ones only. Developer is for agents and trusted people; agents get it in every
+new project. A new project can get a project owner of its own when it is created.
 
-An existing board keeps its rights on update. It gets the role Contributor with no members and the scheme **Limited
-contributor** (the table above without Reporter and the Author column) with no projects; if the key or a name is already taken, neither is added and the settings
-journal says so. To move a project: Settings, the project, People — pick the scheme, then the roles. Before saving, the
-board shows what each person and agent gains and loses. To go back, pick the previous scheme there ("By default") and
-the previous roles. Over REST the same is `PUT /api/v1/projects/{key}/access/scheme` and `…/access/members` from a
-signed-in session: `"dry_run": true` returns the changes and a `preview` value; send it back as `if_preview`, and the
-save is refused with 409 if the effect has changed since. Editing a scheme, choosing the default scheme and changing who is in
-a group apply at once, without this preview.
+What "Assignee" and "Author" give a viewer: a viewer who is assigned to an issue can edit it, move it, comment on it and
+drop it (no `plan`, no `create`). The author column works only for those who still have `create` in the project, so a
+viewer who created an issue earlier gets nothing from it.
+
+**On update** an existing board gets the role Reporter (no members). Its default permission scheme is brought to the table
+above if nobody has changed it, that is, it still is what 0.9.0 or an earlier version made. Rights are only added:
+
+- an assignee gets `comment` and `take` (on a board older than 0.9.0 also `edit` and `transition`), viewers included;
+- an author who has `create` in the project gets `edit`, `transition`, `comment` and `take` on the issues they created;
+  in practice a contributor now moves and edits their own issues;
+- on a board older than 0.9.0, members of Contributor get the rights of its column.
+
+The settings journal lists the rights added. A changed default scheme and every other scheme stay as they are, and the
+journal says that the default one was left. One thing is filled in even then: if Contributor has no members and no rights
+in the default scheme, it gets `browse`, `create`, `comment` and `take` there; nobody gains a right by that. A role with the key `reporter` that the board already had keeps its name and
+rights and gets nothing (it counts as built in from now on: it can be renamed, not deleted); if another role is named
+Reporter, none is added. To go back, open Settings, Permissions and clear in the default scheme the rights the journal
+lists: the change applies at once.
+
+A board updated from a version before 0.9.0 also has the scheme **Limited contributor** (the table without Reporter and
+the Author column, the assignee with `edit` and `transition` only) with no projects. To move a project to another scheme:
+Settings, the project, People — pick the scheme, then the roles. Before saving, the board shows what each person and agent
+gains and loses; to go back, pick the previous scheme there ("By default") and the previous roles. Over REST the same is
+`PUT /api/v1/projects/{key}/access/scheme` and `…/access/members` from a signed-in session: `"dry_run": true` returns the
+changes and a `preview` value; send it back as `if_preview`, and the save is refused with 409 if the effect has changed
+since. Editing a scheme, choosing the default scheme and changing who is in a group apply at once, without this preview.
 
 Branches, commits, pull requests and tests in issues, read from GitHub or reported by local git hooks: [docs/setup.md](docs/setup.md#git-branches-commits-pull-requests-and-tests-in-issues).
 

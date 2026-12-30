@@ -27,6 +27,7 @@ func TestPgMigrationAuthor(t *testing.T) {
 	Must(t, err)
 	db, err := openPGDB(url)
 	Must(t, err)
+	changeDefaultScheme(t, db)
 	before := seedRightsBefore(t, db)
 	MustExec(t, db, `INSERT INTO users(id, username, author, name, kind, created_at) VALUES (73, 'bot-a', 'bot-a', '', 'agent', `+matrixStamp+`), (74, 'bot-b', 'bot-b', '', 'agent', `+matrixStamp+`)`)
 	MustExec(t, db, `INSERT INTO agent_profiles(user_id, alias_of) VALUES (73, 74)`)

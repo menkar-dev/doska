@@ -93,6 +93,7 @@ func rightsRows(t *testing.T, db *sql.DB) []string {
 func checkReadyUpgrade(t *testing.T, db *sql.DB, upgrade func() *sql.DB, rerun func()) {
 	t.Helper()
 	seedMatrixBase(t, db)
+	changeDefaultScheme(t, db)
 	before, members := allRights(t, db), rightsRows(t, db)
 	if len(before) < 40 {
 		t.Fatalf("too few rights to compare: %v", before)

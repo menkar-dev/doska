@@ -17,7 +17,7 @@ import (
 var pgSchemaFS embed.FS
 
 // Номер миграции — позиция + 1. Применённая миграция не правится, новая схема — новый файл в конец; исключение — защиты повторного наката, не меняющие результат первого.
-var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql", pgGoStep + "member-refs", "schema_pg_014_identities.sql", "schema_pg_015_agents.sql", "schema_pg_016_next_sprint.sql", "schema_pg_017_task_imports.sql", "schema_pg_018_runs.sql", pgGoStep + "branch-catch-up", pgGoStep + "assignee-link", pgGoStep + "split-rights", "schema_pg_020_agent_tokens.sql", pgGoStep + "assignee-role", "schema_pg_021_launch_tokens.sql", pgGoStep + "ready-matrix", "schema_pg_022_git.sql", "schema_pg_023_github.sql", "schema_pg_024_git_servers.sql", pgGoStep + "author-link"}
+var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql", pgGoStep + "member-refs", "schema_pg_014_identities.sql", "schema_pg_015_agents.sql", "schema_pg_016_next_sprint.sql", "schema_pg_017_task_imports.sql", "schema_pg_018_runs.sql", pgGoStep + "branch-catch-up", pgGoStep + "assignee-link", pgGoStep + "split-rights", "schema_pg_020_agent_tokens.sql", pgGoStep + "assignee-role", "schema_pg_021_launch_tokens.sql", pgGoStep + "ready-matrix", "schema_pg_022_git.sql", "schema_pg_023_github.sql", "schema_pg_024_git_servers.sql", pgGoStep + "author-link", pgGoStep + "standard-scheme"}
 
 const pgGoStep = "go:"
 
@@ -34,6 +34,7 @@ var pgGoSteps = map[string]func(context.Context, pgx.Tx) error{
 	pgGoStep + "assignee-role":       migrateAssigneeRolePG,
 	pgGoStep + "ready-matrix":        migrateReadyMatrixPG,
 	pgGoStep + "author-link":         migrateAuthorLinkPG,
+	pgGoStep + "standard-scheme":     migrateStandardSchemePG,
 }
 
 // Bases that ran the launch branch used numbers 20 and 21 for other files and skipped these.
@@ -231,7 +232,7 @@ func freshStepPG(ctx context.Context, tx pgx.Tx, i int) error {
 		return err
 	}
 	if slices.Contains(PgMigrations, pgGoStep+"author-link") {
-		if err := addAuthorRights(pgxRunner{ctx, tx}); err != nil {
+		if err := addStandardRights(pgxRunner{ctx, tx}); err != nil {
 			return err
 		}
 	}
