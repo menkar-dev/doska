@@ -1,0 +1,9 @@
+{
+  "id": "estimate-to-start",
+  "name": "Estimate to start",
+  "version": "1.0.0",
+  "author": "Doska examples",
+  "description": "Work on an issue starts when it has an estimate.",
+  "api": 1,
+  "points": ["rule.status"]
+}
