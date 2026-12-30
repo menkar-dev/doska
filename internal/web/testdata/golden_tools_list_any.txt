@@ -1220,7 +1220,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default).",
+   "description": "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default), columns (the chosen board columns, absent by default; set over REST).",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
