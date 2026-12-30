@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/luarule"
 )
 
 type entry struct {
@@ -60,23 +62,23 @@ func TestReadRefuses(t *testing.T) {
 		data []byte
 		key  string
 	}{
-		"not a zip":    {[]byte("hello"), "err.ext.not_zip"},
-		"over 1 MB":    {make([]byte, MaxPackage+1), "err.ext.too_big"},
-		"bomb":         {pack(t, man, main0, bomb), "err.ext.too_big"},
-		"big source":   {pack(t, man, entry{name: "main.lua", text: big}), "err.ext.source_too_big"},
-		"climbs out":   {pack(t, man, main0, entry{name: "../x.lua"}), "err.ext.file_name"},
-		"absolute":     {pack(t, man, main0, entry{name: "/x.lua"}), "err.ext.file_name"},
-		"backslash":    {pack(t, man, main0, entry{name: `a\x.lua`}), "err.ext.file_name"},
-		"deep":         {pack(t, man, main0, entry{name: "a/b/x.lua"}), "err.ext.file_name"},
-		"other kind":   {pack(t, man, main0, entry{name: "run.sh"}), "err.ext.file_name"},
-		"link":         {pack(t, man, main0, entry{name: "x.lua", mode: fs.ModeSymlink}), "err.ext.file_name"},
-		"twice":        {pack(t, man, main0, entry{name: "MAIN.lua"}), "err.ext.file_name"},
-		"binary":       {pack(t, man, main0, entry{name: "x.lua", text: "\x1bLua\x00"}), "err.ext.not_text"},
-		"no main":      {pack(t, man), "err.ext.no_file"},
-		"no manifest":  {pack(t, main0), "err.ext.no_file"},
-		"bad id":       {pack(t, entry{name: "manifest.json", text: `{"id":"A b","name":"n","version":"1","api":1}`}, main0), "err.ext.manifest"},
-		"newer api":    {pack(t, entry{name: "manifest.json", text: `{"id":"ab","name":"n","version":"1","api":2}`}, main0), "err.ext.api"},
-		"many files":   {pack(t, append([]entry{man, main0}, make([]entry, maxFiles)...)...), "err.ext.files"},
+		"not a zip":     {[]byte("hello"), "err.ext.not_zip"},
+		"over 1 MB":     {make([]byte, MaxPackage+1), "err.ext.too_big"},
+		"bomb":          {pack(t, man, main0, bomb), "err.ext.too_big"},
+		"big source":    {pack(t, man, entry{name: "main.lua", text: big}), "err.ext.source_too_big"},
+		"climbs out":    {pack(t, man, main0, entry{name: "../x.lua"}), "err.ext.file_name"},
+		"absolute":      {pack(t, man, main0, entry{name: "/x.lua"}), "err.ext.file_name"},
+		"backslash":     {pack(t, man, main0, entry{name: `a\x.lua`}), "err.ext.file_name"},
+		"deep":          {pack(t, man, main0, entry{name: "a/b/x.lua"}), "err.ext.file_name"},
+		"other kind":    {pack(t, man, main0, entry{name: "run.sh"}), "err.ext.file_name"},
+		"link":          {pack(t, man, main0, entry{name: "x.lua", mode: fs.ModeSymlink}), "err.ext.file_name"},
+		"twice":         {pack(t, man, main0, entry{name: "MAIN.lua"}), "err.ext.file_name"},
+		"binary":        {pack(t, man, main0, entry{name: "x.lua", text: "\x1bLua\x00"}), "err.ext.not_text"},
+		"no main":       {pack(t, man), "err.ext.no_file"},
+		"no manifest":   {pack(t, main0), "err.ext.no_file"},
+		"bad id":        {pack(t, entry{name: "manifest.json", text: `{"id":"A b","name":"n","version":"1","api":1}`}, main0), "err.ext.manifest"},
+		"newer api":     {pack(t, entry{name: "manifest.json", text: `{"id":"ab","name":"n","version":"1","api":2}`}, main0), "err.ext.api"},
+		"many files":    {pack(t, append([]entry{man, main0}, make([]entry, maxFiles)...)...), "err.ext.files"},
 		"broken script": {pack(t, man, entry{name: "main.lua", text: "nonsense("}), "err.ext.script"},
 	} {
 		p, err := Read(c.data)
@@ -94,5 +96,27 @@ func TestNoRuleNoSession(t *testing.T) {
 	g := &Registry{}
 	if g.Active() || g.Begin() != nil {
 		t.Fatal("an empty registry must cost a write nothing")
+	}
+}
+
+type busy struct{}
+
+func (busy) Run(map[string]any, luarule.Limits) (luarule.Verdict, error) {
+	return luarule.Verdict{}, luarule.ErrBusy
+}
+
+// A rule that was not started because of the others is not to blame: a strict one still refuses, but nothing is counted.
+func TestBusyIsNotAnError(t *testing.T) {
+	g := &Registry{}
+	g.Set([]*Rule{{ID: "ok", Program: busy{}, Projects: map[string]bool{"infra": true}}})
+	s := g.Begin().(*session)
+	for range 2 * MaxFails {
+		got, err := s.Ask("infra", 1, func() (map[string]any, error) { return map[string]any{}, nil })
+		if err != nil || len(got) != 1 || got[0].Kind != issue.RuleBroken || !got[0].Strict || got[0].Reason.Key != "ev.ext.busy" {
+			t.Fatalf("%+v %v", got, err)
+		}
+	}
+	if len(s.report.Failures) != 0 || len(s.report.States) != 0 {
+		t.Fatalf("counted: %+v", s.report)
 	}
 }

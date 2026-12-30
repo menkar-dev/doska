@@ -441,7 +441,7 @@ func (u *upd) place(ctx context.Context) error {
 			u.sprintBare = Ev("ev.chg", Fld("Sprint"), from, name, Paren(nil))
 			next.SprintID, next.NextSprint, next.SprintName = want, marked, ""
 			if want != nil {
-				next.SprintName = tx.SprintName(ctx, *want)
+				next.SprintName, _ = name.(string)
 			}
 		}
 	}

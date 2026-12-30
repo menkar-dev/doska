@@ -46,6 +46,7 @@
 </section>
 
 <section class="ps-sec"><header><h2>{{tr "set.ext_files"}}</h2><p>{{tr "set.ext_files_hint"}}</p></header><div class="body">
+  {{with $e.Unreadable}}<p class="ext-unreadable">{{tr "set.ext_unreadable" .}}</p>{{end}}
   {{range $e.Files}}<details class="ext-file"><summary><code>{{.Name}}</code></summary><pre>{{.Text}}</pre></details>{{end}}
 </div></section>
 

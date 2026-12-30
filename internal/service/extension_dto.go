@@ -41,9 +41,10 @@ type ExtensionFileDTO struct {
 
 type ExtensionDetailDTO struct {
 	ExtensionDTO
-	Versions []ExtensionVersionDTO `json:"versions"`
-	Errors   []ExtensionErrorDTO   `json:"errors"`
-	Files    []ExtensionFileDTO    `json:"files"`
+	Versions   []ExtensionVersionDTO `json:"versions"`
+	Errors     []ExtensionErrorDTO   `json:"errors"`
+	Files      []ExtensionFileDTO    `json:"files"`
+	Unreadable string                `json:"unreadable,omitempty"`
 }
 
 // ExtensionPreviewDTO is what a chosen file would install.

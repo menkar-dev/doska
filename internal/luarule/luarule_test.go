@@ -144,7 +144,7 @@ func TestAbandonedCallsAreBounded(t *testing.T) {
 		t.Errorf("%d calls left behind", n)
 	}
 	at := time.Now()
-	if _, err := p.Run(map[string]any{}, test); !errors.Is(err, ErrTime) {
+	if _, err := p.Run(map[string]any{}, test); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTime) {
 		t.Error(err)
 	}
 	if n, d := abandoned.Load(), time.Since(at); n == maxAbandoned && d > 20*time.Millisecond {

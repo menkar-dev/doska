@@ -275,10 +275,11 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	if st.Category != "backlog" && !(w.Project != "" && st.Key == w.InitialStatus().Key) {
 		fresh := &State{Type: typ, Title: n.Title, Description: n.Description, Project: n.Project, Priority: prio,
 			Assignee: n.Assignee, Due: n.Due, Start: n.Start, Points: n.Points, Hours: n.Hours, Value: n.Value}
-		if spr != nil {
+		rules := tx.Extensions() != nil
+		if rules && spr != nil {
 			fresh.SprintName = tx.SprintName(ctx, *spr)
 		}
-		if fixv != nil {
+		if rules && fixv != nil {
 			fresh.FixVersion = tx.VersionName(ctx, *fixv)
 		}
 		ask := askRules(tx, &moveAsk{who: author, state: fresh, to: st, simple: w.Project != "", tags: NormTags(n.Tags), blockers: n.BlockedBy})

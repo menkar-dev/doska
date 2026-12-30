@@ -2126,6 +2126,7 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 .ext-line .t { flex: 1 1 200px; min-width: 0; }
 .ext-line .end { min-width: 110px; text-align: right; }
 .ext-errors { margin: 0; }
+.ext-unreadable { margin: 0; color: var(--bad); overflow-wrap: anywhere; }
 .ext-errors td { overflow-wrap: anywhere; }
 .ext-errors td:first-child { white-space: nowrap; }
 .ext-file pre { max-height: 360px; overflow: auto; margin: var(--s2) 0; padding: var(--s3); background: var(--sunk); border-radius: var(--r-panel); }

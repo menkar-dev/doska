@@ -45,6 +45,8 @@ type Verdict struct {
 var (
 	ErrTime   = errors.New("time limit")
 	ErrMemory = errors.New("memory limit")
+	// ErrBusy: too many calls are left behind, so this one was not started
+	ErrBusy = errors.New("too many calls are still running")
 )
 
 // Error is a fault of the script itself; its text is untrusted.
@@ -104,7 +106,7 @@ var abandoned atomic.Int32
 // bounded touches nothing of the caller after it returns: the goroutine only reads the program and the event.
 func (p *Program) bounded(event map[string]any, l Limits) (Verdict, error) {
 	if abandoned.Load() >= maxAbandoned {
-		return Verdict{}, ErrTime
+		return Verdict{}, ErrBusy
 	}
 	type result struct {
 		v   Verdict
@@ -136,6 +138,12 @@ func (p *Program) bounded(event map[string]any, l Limits) (Verdict, error) {
 
 // run with a nil event only loads the package.
 func (p *Program) run(event map[string]any, l Limits) (v Verdict, err error) {
+	// this goroutine has nobody above it to catch a panic
+	defer func() {
+		if p := recover(); p != nil {
+			v, err = Verdict{}, &Error{Text: clean(fmt.Sprint("engine fault: ", p))}
+		}
+	}()
 	r, env := newRuntime()
 	var handler rt.Value
 	verdicts := map[*rt.Table]Verdict{}

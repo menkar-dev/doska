@@ -399,6 +399,21 @@ func TestExtensionSettingsPages(t *testing.T) {
 	}
 }
 
+// The page holds the only buttons to turn an extension off, go back and remove it.
+func TestExtensionPageOpensForAnUnreadablePackage(t *testing.T) {
+	e := newExtEnv(t)
+	e.install(t, "old", "1.0.0", `return`)
+	if _, err := e.st.DB.Exec(`UPDATE extension_versions SET package = ?`, []byte("not a zip")); err != nil {
+		t.Fatal(err)
+	}
+	page := string(e.owner.want(t, "GET", "/settings/extensions/old", nil, 200))
+	for _, want := range []string{"cannot be read by the board", "data-ext-off", "data-ext-remove"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %s", want)
+		}
+	}
+}
+
 func TestExtensionStartFlag(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	store.Must(t, err)

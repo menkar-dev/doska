@@ -74,7 +74,7 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 				return err
 			}
 			if prog, err := compilePackage(v.Package); err != nil {
-				// not cached: the next load tries again
+				// not cached: tried again after the next change of the packages
 				log.Printf("extension %s: %v", e.ID, err)
 				rule = &extension.Rule{Program: extension.Broken(err)}
 			} else {
@@ -270,9 +270,11 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 	if err != nil {
 		return nil, err
 	}
+	// the page has the only buttons to turn it off, go back and remove, so it opens in any case
 	p, err := extension.Read(cur.Package)
 	if err != nil {
-		return nil, err
+		d.Unreadable = i18n.ErrText(i18n.LangOfCtx(ctx), err)
+		return d, nil
 	}
 	for _, f := range p.Files {
 		d.Files = append(d.Files, ExtensionFileDTO{f.Name, f.Text})

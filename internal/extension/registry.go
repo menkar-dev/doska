@@ -134,8 +134,8 @@ func (s *session) Ask(project string, task int64, facts func() (map[string]any, 
 		}
 		a.Kind, a.Reason = issue.RuleBroken, Reason(err)
 		out = append(out, a)
-		// a call cut short by what the others spent says nothing about this rule
-		if !errors.Is(err, luarule.ErrTime) || limit == CallTime {
+		// a call cut short or not started because of the others says nothing about this rule
+		if !errors.Is(err, luarule.ErrBusy) && (!errors.Is(err, luarule.ErrTime) || limit == CallTime) {
 			s.failed(r, task, a.Reason)
 		}
 	}
@@ -155,6 +155,8 @@ func Reason(err error) i18n.M {
 	switch {
 	case errors.Is(err, luarule.ErrTime):
 		return issue.Ev("ev.ext.time", int(CallTime/time.Millisecond))
+	case errors.Is(err, luarule.ErrBusy):
+		return issue.Ev("ev.ext.busy")
 	case errors.Is(err, luarule.ErrMemory):
 		return issue.Ev("ev.ext.memory", CallMemory>>20)
 	}
