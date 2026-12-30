@@ -119,6 +119,7 @@
         if (value !== e.was) {
           e.was = value;
           e.base = base;
+          e.asked = true; // only Enter or Save replaces the other text now
           throw new Error(T("js.simplecard.conflict"));
         }
       }
@@ -202,7 +203,7 @@
   async function close() {
     if (closing) return;
     closing = true;
-    if (edit && edit.name !== "description") endEdit(true, false);
+    if (edit && edit.name !== "description" && !edit.asked) endEdit(true, false);
     // a request that hangs, or a long upload, must not hold the window
     const waiting = await Promise.race([queue.then(() => false), new Promise((ok) => setTimeout(ok, 2000, true))]);
     // replaced, so that Back does not open the card again
@@ -286,7 +287,7 @@
     // a refresh takes the field away too; only leaving it by hand saves
     setTimeout(() => {
       // a dialog takes the focus too, and its answer decides about the text
-      if (document.querySelector("dialog[open]")) return;
+      if (edit?.asked || document.querySelector("dialog[open]")) return;
       if (e.target.isConnected && !holder(edit?.name)?.contains(document.activeElement)) endEdit(true, false);
     }, 0);
   });
