@@ -87,16 +87,38 @@ func TestExtensionSettings(t *testing.T) {
 		t.Errorf("%d lines of history, want 4", history)
 	}
 
-	// the shared token changes nothing; agents and members without the right are in TestExtensionRights
+	// the shared token changes nothing; agents and members without the right are in TestExtensionVersionsAndRights
 	body := map[string]any{"on": true, "settings": map[string]any{"who": "eve"}}
 	if code, got := asAgent(t, e.srv, "PUT", at, body); code != 403 {
 		t.Errorf("shared token: %d %s", code, got)
 	}
 
+	// without "on" the switch stays as it is
+	e.owner.want(t, "PUT", at, map[string]any{"settings": map[string]any{"max": 4}}, 200)
+	if n := e.count(t, `SELECT COUNT(*) FROM extension_projects`); n != 1 {
+		t.Errorf("settings alone switched it off")
+	}
+	e.owner.want(t, "PUT", at, map[string]any{"on": false}, 200)
+	e.owner.want(t, "PUT", at, map[string]any{"settings": map[string]any{"max": nil}}, 200)
+	if n := e.count(t, `SELECT COUNT(*) FROM extension_projects`); n != 0 {
+		t.Errorf("settings alone switched it on")
+	}
+	e.owner.want(t, "PUT", at, map[string]any{"on": true}, 200)
+
 	// a new version keeps what still fits and asks for what is new
 	newer := `[{"key":"who","title":"Who","type":"text"},{"key":"mode","title":"Mode","type":"choice","options":["x"],"default":"x"},
 		{"key":"extra","title":"Extra","type":"text","required":true}]`
-	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": settingsZip(t, "2", newer)}, 200)
+	for _, preview := range []bool{true, false} {
+		got := string(e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": settingsZip(t, "2", newer), "preview": preview}, 200))
+		if !strings.Contains(got, `"needs_settings":[{"project":"infra"`) {
+			t.Errorf("preview %v does not name the project: %s", preview, got)
+		}
+	}
+	for _, path := range []string{"/settings/workspace", "/settings/extensions/cap"} {
+		if page := string(e.owner.want(t, "GET", path, nil, 200)); !strings.Contains(page, "Needs settings") || !strings.Contains(page, `/settings/projects/infra#extensions`) {
+			t.Errorf("%s does not say that settings are needed", path)
+		}
+	}
 	if got := e.move(t, id, "ready", false, 200); strings.Contains(got, "err.ext.refused") {
 		t.Errorf("a rule with a setting missing was asked: %s", got)
 	}
@@ -107,9 +129,14 @@ func TestExtensionSettings(t *testing.T) {
 		t.Errorf("counted as an error of the code: %d", n)
 	}
 	page = string(e.owner.want(t, "GET", "/settings/projects/infra", nil, 200))
-	if !strings.Contains(page, "ext-miss") {
+	if !strings.Contains(page, "moves pass unchecked") {
 		t.Error("the page does not ask to fill it in")
 	}
+	e.owner.want(t, "PUT", at, map[string]any{"strict": true}, 200)
+	if page = string(e.owner.want(t, "GET", "/settings/projects/infra", nil, 200)); !strings.Contains(page, "moves are refused") {
+		t.Error("the page does not say that moves are refused")
+	}
+	e.owner.want(t, "PUT", at, map[string]any{"strict": false}, 200)
 	e.move(t, id, "todo", true, 200)
 	set(true, map[string]any{"extra": "y"}, 200)
 	if got := e.move(t, id, "ready", false, 400); !strings.Contains(got, "/nil/x") || !strings.Contains(got, "al") {

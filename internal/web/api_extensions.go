@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/service"
 )
 
 // room for a 1 MB package in base64
@@ -53,6 +54,7 @@ func (a *app) apiExtensionChange(w http.ResponseWriter, r *http.Request) {
 	}
 	err := readJSON(r, &in)
 	ext, id := a.svc.Extensions(), r.PathValue("id")
+	var needs service.NeedsSettingsDTO
 	if err == nil {
 		switch {
 		case in.Version != "" && in.Enabled == nil:
@@ -60,7 +62,7 @@ func (a *app) apiExtensionChange(w http.ResponseWriter, r *http.Request) {
 			if seq, err = strconv.ParseInt(in.Version, 10, 64); err != nil {
 				err = i18n.NotFound("err.ext.no_version", id)
 			} else {
-				err = ext.Use(r.Context(), id, seq)
+				needs, err = ext.Use(r.Context(), id, seq)
 			}
 		case in.Enabled != nil && in.Version == "":
 			err = ext.Switch(r.Context(), id, *in.Enabled)
@@ -68,14 +70,17 @@ func (a *app) apiExtensionChange(w http.ResponseWriter, r *http.Request) {
 			err = i18n.Invalid("err.ext.change")
 		}
 	}
-	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
+	reply(w, r, http.StatusOK, struct {
+		OK bool `json:"ok"`
+		service.NeedsSettingsDTO
+	}{true, needs}, err)
 }
 
 func (a *app) apiProjectExtension(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		On     bool `json:"on"`
-		Strict bool `json:"strict"`
-		// only what changes; null goes back to the default
+		// only what changes; in settings null goes back to the default
+		On     *bool `json:"on"`
+		Strict *bool `json:"strict"`
 		Settings map[string]any `json:"settings"`
 	}
 	err := readJSON(r, &in)

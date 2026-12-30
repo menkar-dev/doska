@@ -141,13 +141,17 @@ A `text` setting is a `string` (up to 500 characters), `number` a number (a whol
 
 A project administrator fills them in on the settings of the project, section Extensions, where the extension is turned
 on. Over REST, `PUT /api/v1/projects/{key}/extensions/{id}` takes `"settings": {"max_points": 5}` with `on` and
-`strict`: only what is sent changes, and `null` or `""` goes back to the default. As with turning on, this is for a
+`strict`: only what is sent changes (without `on` the extension stays on or off as it was), and `null` or `""` goes back to the default. As with turning on, this is for a
 person with the right to administer the project, not for an agent or the shared token.
 
 The values are kept per project, also while the extension is off. After a new version, or a return to an earlier one, a
-value that still fits its setting is used and any other gives way to the default. If the new version has a required
-setting without a default, the rule is not asked until it is filled in: the change is treated as with a broken rule, and
-no error is counted.
+value that still fits its setting is used and any other gives way to the default. When a required setting is left without a
+value and has no default (a new one, or one whose value no longer fits), the rule is not asked until it is filled in:
+the change is treated as with a broken rule, so moves pass unchecked, or are refused where the project refuses on a
+broken rule. No error is counted. The update dialog and the list of extensions name such projects.
+
+The package is also loaded at installing with the defaults only, so in code outside the rule function a required
+setting without a default is `nil`.
 
 **Settings are not for secrets.** The values are shown on the page and written to the history of the project. Version 1
 has no place for tokens or passwords.

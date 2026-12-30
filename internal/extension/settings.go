@@ -54,7 +54,7 @@ func (s Setting) Value(v any) (any, bool) {
 		if !ok {
 			return nil, false
 		}
-		t = printable(t, MaxValue+1)
+		t = printable(t, len(t))
 		return t, t != "" && utf8.RuneCountInString(t) <= MaxValue
 	case luaapi.SettingNumber:
 		var n float64

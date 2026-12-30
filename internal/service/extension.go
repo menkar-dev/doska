@@ -273,6 +273,26 @@ func (s *ExtensionService) failures(ctx context.Context, id string, limit int) (
 	return out, nil
 }
 
+// needs are the projects where these settings leave a required one empty.
+func (s *ExtensionService) needs(ctx context.Context, e *issue.ExtensionRow, settings []extension.Setting) (NeedsSettingsDTO, error) {
+	var out NeedsSettingsDTO
+	stored, err := s.stored(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, u := range e.Uses {
+		if _, missing := extension.Effective(settings, stored[projectExtension{e.ID, u.Project}]); missing == "" {
+			continue
+		}
+		if issue.CanSee(ctx, u.Project) {
+			out.Needs = append(out.Needs, ExtensionUseDTO{Project: u.Project, Name: u.Name, Color: u.Color, Strict: u.Strict})
+		} else {
+			out.Hidden++
+		}
+	}
+	return out, nil
+}
+
 // List is the page of the board's administrator.
 func (s *ExtensionService) List(ctx context.Context) ([]ExtensionDTO, error) {
 	if err := RequireAdmin(ctx); err != nil {
@@ -285,6 +305,13 @@ func (s *ExtensionService) List(ctx context.Context) ([]ExtensionDTO, error) {
 	out := []ExtensionDTO{}
 	for _, e := range rows {
 		d := extensionDTO(ctx, e)
+		settings, err := s.settingsOf(ctx, e)
+		if err != nil {
+			return nil, err
+		}
+		if d.NeedsSettingsDTO, err = s.needs(ctx, e, settings); err != nil {
+			return nil, err
+		}
 		if e.Disabled == issue.ExtTurnedOff {
 			last, err := s.failures(ctx, e.ID, 1)
 			if err != nil {
@@ -328,6 +355,9 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 		d.Unreadable = i18n.ErrText(i18n.LangOfCtx(ctx), err)
 		return d, nil
 	}
+	if d.NeedsSettingsDTO, err = s.needs(ctx, e, p.Settings); err != nil {
+		return nil, err
+	}
 	for _, f := range p.Files {
 		d.Files = append(d.Files, ExtensionFileDTO{f.Name, f.Text})
 	}
@@ -361,6 +391,9 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	current := int64(0)
 	if e, err := s.find(ctx, p.ID); err == nil {
 		out.Installed, current = e.Version, e.Current
+		if out.NeedsSettingsDTO, err = s.needs(ctx, e, p.Settings); err != nil {
+			return nil, err
+		}
 	}
 	for _, v := range versions {
 		if v.Version != p.Version {
@@ -438,18 +471,31 @@ func (s *ExtensionService) change(ctx context.Context, id string, fn func(issue.
 }
 
 // Use goes back, or forward, to an installed version.
-func (s *ExtensionService) Use(ctx context.Context, id string, seq int64) error {
+func (s *ExtensionService) Use(ctx context.Context, id string, seq int64) (NeedsSettingsDTO, error) {
+	var none NeedsSettingsDTO
 	versions, err := s.repo.ExtensionVersions(ctx, id)
 	if err != nil {
-		return err
+		return none, err
 	}
 	i := slices.IndexFunc(versions, func(v issue.ExtensionVersion) bool { return v.Seq == seq })
-	return s.change(ctx, id, func(tx issue.ExtensionTx, e *issue.ExtensionRow) (i18n.M, error) {
+	err = s.change(ctx, id, func(tx issue.ExtensionTx, e *issue.ExtensionRow) (i18n.M, error) {
 		if i < 0 {
 			return i18n.M{}, i18n.NotFound("err.ext.no_version", id)
 		}
 		return issue.Ev("au.ext_version", e.Name, versions[i].Version), tx.SetExtensionCurrent(ctx, id, seq)
 	})
+	if err != nil {
+		return none, err
+	}
+	e, err := s.find(ctx, id)
+	if err != nil {
+		return none, err
+	}
+	settings, err := s.settingsOf(ctx, e)
+	if err != nil {
+		return none, err
+	}
+	return s.needs(ctx, e, settings)
 }
 
 // Switch turns an extension off or on for the whole board; turning it on forgets the errors.
@@ -558,8 +604,8 @@ func shortText(s string, max int) string {
 }
 
 // SetForProject is all a project administrator decides: on or off, whether a broken rule refuses, and the settings.
-// given holds only the settings to change; nil or "" goes back to the default.
-func (s *ExtensionService) SetForProject(ctx context.Context, project, id string, on, strict bool, given map[string]any) error {
+// What is nil or left out of given stays; nil or "" in given goes back to the default.
+func (s *ExtensionService) SetForProject(ctx context.Context, project, id string, newOn, newStrict *bool, given map[string]any) error {
 	if err := issue.WriterOf(ctx).Require(PermAdminister, project); err != nil {
 		return err
 	}
@@ -573,6 +619,13 @@ func (s *ExtensionService) SetForProject(ctx context.Context, project, id string
 	}
 	i := slices.IndexFunc(e.Uses, func(u issue.ExtensionUse) bool { return u.Project == project })
 	was, wasStrict := i >= 0, i >= 0 && e.Uses[i].Strict
+	on, strict := was, wasStrict
+	if newOn != nil {
+		on = *newOn
+	}
+	if newStrict != nil {
+		strict = *newStrict
+	}
 	strict = strict && on
 	settings, err := s.settingsOf(ctx, e)
 	if err != nil {

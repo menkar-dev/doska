@@ -15,6 +15,13 @@
     r.readAsDataURL(file);
   });
 
+  // where the rule stops until required settings are filled in; "" when nowhere
+  const stops = (r) => {
+    const names = (r.needs_settings || []).map((u) => u.name);
+    if (r.needs_settings_hidden) names.push(T("js.extensions.stops_more", r.needs_settings_hidden));
+    return names.length ? T("js.extensions.stops", names.join(", ")) : "";
+  };
+
   // what the chosen file would do, before anything is installed
   function confirmInstall(p) {
     return new Promise((resolve) => {
@@ -30,7 +37,9 @@
       no.type = "button";
       go.value = "ok";
       acts.append(no, go);
-      form.append(can, mk("p", "f-wide ext-meta", T("js.extensions.cannot")), mk("p", "f-wide", T(p.installed ? "js.extensions.after_update" : "js.extensions.after")), acts);
+      form.append(can, mk("p", "f-wide ext-meta", T("js.extensions.cannot")), mk("p", "f-wide", T(p.installed ? "js.extensions.after_update" : "js.extensions.after")));
+      if (stops(p)) form.append(mk("p", "f-wide bad", stops(p)));
+      form.append(acts);
       d.append(form);
       no.addEventListener("click", () => d.close(""));
       d.addEventListener("close", () => { resolve(d.returnValue === "ok"); d.remove(); });
@@ -68,8 +77,10 @@
           await api("PUT", path(id), { enabled: b.hasAttribute("data-ext-on") });
           later(T("js.extensions.saved"));
         } else if (b.dataset.extVersion) {
-          await api("PUT", path(id), { version: b.dataset.extVersion });
-          later(T("js.extensions.saved"));
+          const warn = stops(await api("PUT", path(id), { version: b.dataset.extVersion }));
+          if (!warn) return later(T("js.extensions.saved"));
+          say(warn, true);
+          setTimeout(() => location.reload(), 5000);
         } else if (b.hasAttribute("data-ext-project-off")) {
           const project = b.closest("[data-project]").dataset.project;
           await api("PUT", "/api/v1/projects/" + encodeURIComponent(project) + "/extensions/" + encodeURIComponent(id), { on: false, strict: false });
@@ -101,7 +112,7 @@
           for (const i of row.querySelectorAll("[data-ext-set]")) {
             const box = i.dataset.type === "boolean";
             // a number field with a slip in it reads as empty
-            if (i.validity.badInput) throw new Error(T("js.extensions.bad_number"));
+            if (i.validity.badInput) throw new Error(T("js.extensions.bad_number", row.querySelector(`label[for="${i.id}"]`).firstChild.textContent));
             if ((box ? String(i.checked) : i.value) === i.dataset.orig) continue;
             settings[i.dataset.extSet] = box ? i.checked : i.value === "" ? null : i.dataset.type === "number" ? Number(i.value) : i.value;
             changed = true;

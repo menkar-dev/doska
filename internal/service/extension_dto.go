@@ -17,6 +17,20 @@ type ExtensionDTO struct {
 	State    string             `json:"state"`
 	Projects []ExtensionUseDTO  `json:"projects"`
 	Last     *ExtensionErrorDTO `json:"last_error,omitempty"`
+	NeedsSettingsDTO
+}
+
+// NeedsSettingsDTO names where the rule stops until a required setting is filled in. Hidden counts the projects the
+// person does not see.
+type NeedsSettingsDTO struct {
+	Needs  []ExtensionUseDTO `json:"needs_settings,omitempty"`
+	Hidden int               `json:"needs_settings_hidden,omitempty"`
+}
+
+func (d NeedsSettingsDTO) Stops() bool { return len(d.Needs) > 0 || d.Hidden > 0 }
+
+func (d NeedsSettingsDTO) NeedsIn(project string) bool {
+	return slices.ContainsFunc(d.Needs, func(u ExtensionUseDTO) bool { return u.Project == project })
 }
 
 type ExtensionUseDTO struct {
@@ -62,6 +76,7 @@ type ExtensionPreviewDTO struct {
 	Description string `json:"description"`
 	// Installed is the version in use now; "" for a new extension.
 	Installed string `json:"installed,omitempty"`
+	NeedsSettingsDTO
 }
 
 // ProjectExtensionDTO is a switch in the settings of a project.
