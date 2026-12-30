@@ -13,14 +13,17 @@
       <li class="scard" data-id="{{.ID}}" data-handle="{{.Handle}}"{{if $plan}} data-plan{{end}}{{if $tr}} data-allowed="{{.Allowed}}"{{end}}{{if or $tr $plan}} draggable="true"{{end}}>
         {{with .LabelInfo}}<div class="lbs">{{range .}}<span class="lb" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span>{{end}}</div>{{end}}
         <a class="stitle" href="{{taskURL .}}"{{if or $tr $plan}} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="{{tr "sb.order_hint"}}"{{end}}>{{.Title}}</a>
-        {{$ck := .Checks}}{{if or .Due $ck .Assignee}}<div class="ft">
+        {{$agent := and .Assignee (isAgent .Assignee)}}{{$runs := and .Run .Run.Active}}
+        {{$did := and $agent (eq .Category "done")}}{{$working := or $runs (and $agent (eq .Category "active"))}}
+        {{$ava := and .Assignee (not (or $did (and $agent $working)))}}
+        {{$ck := .Checks}}{{if or .Due $ck $ava}}<div class="ft">
           {{if .Due}}<span class="due-b{{if .Overdue}} late{{end}}" title="{{tr "sb.due"}}">{{template "sic" "cal"}}{{shortDate .Due}}</span>{{end}}
           {{with $ck}}<span{{if eq .Done .Total}} class="full"{{end}} title="{{tr "sb.checklist"}}">{{template "sic" "list"}}{{.Done}}/{{.Total}}</span>{{end}}
-          {{if and .Assignee (not (isAgent .Assignee))}}{{ava .Assignee true}}{{end}}
+          {{if $ava}}{{ava .Assignee true}}{{end}}
         </div>{{end}}
         {{template "blocker-mark" .Task}}
-        {{if and .Run .Run.Active}}<div class="work"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{tr "sb.working" (who .Run.Who)}}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
-        {{else if and .Assignee (isAgent .Assignee)}}{{if eq .Category "done"}}<div class="work done">{{template "sic" "check"}}<span>{{tr "sb.did" (who .Assignee)}}</span></div>{{else if eq .Category "active"}}<div class="work"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{tr "sb.working" (who .Assignee)}}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>{{else}}<div class="work idle"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{who .Assignee}}</span></div>{{end}}{{end}}
+        {{if $working}}<div class="work"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{if $runs}}{{tr "sb.working" (who .Run.Who)}}{{else}}{{tr "sb.working" (who .Assignee)}}{{end}}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        {{else if $did}}<div class="work done">{{template "sic" "check"}}<span>{{tr "sb.did" (who .Assignee)}}</span></div>{{end}}
       </li>
     {{end}}
     </ul>

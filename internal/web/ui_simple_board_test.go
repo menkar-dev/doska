@@ -204,6 +204,9 @@ func TestBrowserSimpleBoardPhone(t *testing.T) {
 		if !u.jsBool(`(() => { const b = document.querySelector(".sb"); return b.scrollWidth > b.clientWidth; })()`) {
 			u.Errorf("the columns do not scroll inside the board")
 		}
+		u.click(`[data-add-column]`)
+		u.wait("the name of a new column", `!!document.querySelector("[data-col-new]")`)
+		u.key("Escape")
 		u.click(`[data-find-toggle]`)
 		u.wait("find", `document.activeElement.matches(".sb-find input[type=search]")`)
 		u.click(`.sc[data-col="todo"] [data-add-here]`)
