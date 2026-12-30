@@ -90,7 +90,8 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 		want    []string // nil: the default scheme stays as it was
 		role    string   // the reporter row after, "" for none
 		journal []string
-		filled  bool // the empty Contributor got its four rights
+		filled  bool   // the empty Contributor got its four rights
+		silent  string // no journal line about it
 	}{
 		{name: "0.9.0", from: release, want: brought(), role: "reporter=Reporter",
 			journal: []string{"Added role reporter", "brought to the standard one"}},
@@ -119,6 +120,10 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 			want: brought("reporter"), journal: []string{"name is already taken", "brought to the standard one"}},
 		{name: "own contributor role", from: older, before: []string{`INSERT INTO roles(key, name) VALUES ('contributor', 'Partner')`},
 			want: brought("contributor"), role: "reporter=Reporter", journal: []string{"Rights of the role contributor", "brought to the standard one"}},
+		{name: "older seed, contributor with a member", from: older, late: true, before: []string{member},
+			want: brought("contributor"), role: "reporter=Reporter", journal: []string{"has members and no rights", "brought to the standard one"}},
+		{name: "contributor renamed", from: release, before: []string{`UPDATE roles SET name = 'Partner' WHERE key = 'contributor'`},
+			want: brought(), role: "reporter=Reporter", journal: []string{"brought to the standard one"}, silent: "contributor"},
 		{name: "limited chosen as default", from: older, late: true, before: []string{
 			`UPDATE permission_schemes SET is_default = (name = 'Limited contributor')`,
 		}, role: "reporter=Reporter", journal: []string{"not brought to the standard one"}},
@@ -207,6 +212,13 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 			}
 			migrate(len(all))
 			check()
+			if c.silent != "" {
+				for _, l := range memberRefsStrings(t, db, noticeRows)[notices:] {
+					if strings.Contains(l, "Rights of the role "+c.silent) {
+						t.Errorf("a false journal line: %q", l)
+					}
+				}
+			}
 			for _, r := range roles {
 				if !slices.Contains(memberRefsStrings(t, db, roleRows), r) {
 					t.Errorf("role %s is gone", r)

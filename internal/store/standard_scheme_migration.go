@@ -55,7 +55,7 @@ func schemeGrants(r pgxRunner, scheme any) (map[string][]string, error) {
 }
 
 // Brings the default scheme to the standard table if it still is what an older version made. Only adds rows.
-// In a changed scheme only a Contributor that nobody holds and that has no rights is filled.
+// Contributor is filled in any default scheme, but only if nobody holds it and it has no rights there.
 // A role under a key or name of ours that an administrator made gets nothing.
 func adoptStandardScheme(r pgxRunner, stamp string) error {
 	ran, err := r.rows(`SELECT 1 FROM audit WHERE author = 'migration' AND subject = 'permissions' AND text LIKE ?`, standardNotice+"%")
@@ -110,18 +110,8 @@ func adoptStandardScheme(r pgxRunner, stamp string) error {
 	case done || len(def) == 0:
 	case !untouched:
 		notes = append(notes, standardNotice+name+" differs from the one an older version made: not brought to the standard one")
-		note, err := fillEmptyContributor(r, def[0][0], name, roles[issue.RoleKeyContributor], have[issue.RoleKeyContributor])
-		if err != nil {
-			return err
-		}
-		if note != "" {
-			notes = append(notes, note)
-		}
 	default:
-		if roles[issue.RoleKeyContributor] != contributorRoleName {
-			skip = append(skip, issue.RoleKeyContributor)
-			notes = append(notes, "Rights of the role "+issue.RoleKeyContributor+" not added: the board has no role "+contributorRoleName+" under this key")
-		}
+		skip = append(skip, issue.RoleKeyContributor) // filled below
 		old := grantList(have)
 		var added []string
 		for _, g := range grantList(standardGrants(), skip...) {
@@ -136,6 +126,15 @@ func adoptStandardScheme(r pgxRunner, stamp string) error {
 		}
 		notes = append(notes, standardNotice+name+" brought to the standard one, rights added: "+strings.Join(added, ", "))
 	}
+	if !done && len(def) > 0 {
+		note, err := fillEmptyContributor(r, def[0][0], name, roles[issue.RoleKeyContributor], have[issue.RoleKeyContributor])
+		if err != nil {
+			return err
+		}
+		if note != "" {
+			notes = append(notes, note)
+		}
+	}
 	for _, n := range notes {
 		if err := auditOnce(r, stamp, n); err != nil {
 			return err
@@ -147,11 +146,14 @@ func adoptStandardScheme(r pgxRunner, stamp string) error {
 // The update to the ready matrix gave Contributor its rights in the limited scheme only. Without members nobody gains.
 func fillEmptyContributor(r pgxRunner, scheme any, schemeName, roleName string, have []string) (string, error) {
 	want := readyGrants()[issue.RoleKeyContributor]
-	if roleName != contributorRoleName || slices.Equal(slices.Sorted(slices.Values(have)), slices.Sorted(slices.Values(want))) {
+	if slices.Equal(slices.Sorted(slices.Values(have)), slices.Sorted(slices.Values(want))) {
 		return "", nil
 	}
 	if len(have) > 0 {
 		return "Role " + issue.RoleKeyContributor + " has its own rights in scheme " + schemeName + ": left as they are", nil
+	}
+	if roleName != contributorRoleName {
+		return "Rights of the role " + issue.RoleKeyContributor + " not added: the board has no role " + contributorRoleName + " under this key", nil
 	}
 	members, err := r.rows(`SELECT 1 FROM project_role_members WHERE role = ? LIMIT 1`, issue.RoleKeyContributor)
 	if err != nil {
@@ -171,7 +173,7 @@ func fillEmptyContributor(r pgxRunner, scheme any, schemeName, roleName string, 
 func migrateStandardSchemePG(ctx context.Context, tx pgx.Tx) error {
 	r := pgxRunner{ctx, tx}
 	// a board being created gets the table from freshStepPG and has nothing to tell
-	fresh, err := r.rows(`SELECT 1 WHERE to_regclass('fresh_init') IS NOT NULL`)
+	fresh, err := r.rows(`SELECT 1 WHERE to_regclass('public.fresh_init') IS NOT NULL`)
 	if err != nil || len(fresh) > 0 {
 		return err
 	}

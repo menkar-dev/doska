@@ -11,14 +11,13 @@ A new board starts with it: the table in [README](README.md#roles). The role Rep
 If you already run the board, the update adds the role Reporter and, if nobody has changed the default permission scheme,
 brings it to the standard one. Rights are only added:
 
-- an assignee gets `comment` and `take` on their issue (before 0.9.0 also `edit` and `transition`), viewers included;
+- an assignee gets `comment` and `take` on their issue (on a board created before 0.9.0 also `edit` and `transition`), viewers included;
 - an author who can create issues in the project edits, moves, comments on and takes the issues they created, so a
-  contributor now moves and edits their own;
-- before 0.9.0, members of Contributor get browse, create, comment and take.
+  contributor now moves and edits their own.
 
-In a changed default scheme, Contributor gets browse, create, comment and take if it has no rights there and no members.
-Otherwise a changed scheme, other schemes and a `reporter` role you already had keep their rights. The settings journal says what was
-added or left. To go back, clear the listed rights in the default scheme (Settings, Permissions).
+In any default scheme Contributor gets browse, create, comment and take if it has no rights there and no members.
+Otherwise a changed scheme, other schemes and a `reporter` role you already had keep their rights; that role can no
+longer be deleted, only renamed. The settings journal says what was added or left. To go back, clear the listed rights in the default scheme (Settings, Permissions).
 
 ## 0.9.0 - 30 December 2026
 

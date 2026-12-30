@@ -97,16 +97,18 @@ viewer who created an issue earlier gets nothing from it.
 **On update** an existing board gets the role Reporter (no members). Its default permission scheme is brought to the table
 above if nobody has changed it, that is, it still is what 0.9.0 or an earlier version made. Rights are only added:
 
-- an assignee gets `comment` and `take` (on a board older than 0.9.0 also `edit` and `transition`), viewers included;
+- an assignee gets `comment` and `take` (on a board created before 0.9.0 also `edit` and `transition`), viewers included;
 - an author who has `create` in the project gets `edit`, `transition`, `comment` and `take` on the issues they created;
-  in practice a contributor now moves and edits their own issues;
-- on a board older than 0.9.0, members of Contributor get the rights of its column.
+  in practice a contributor now moves and edits their own issues.
 
 The settings journal lists the rights added. A changed default scheme and every other scheme stay as they are, and the
-journal says that the default one was left. One thing is filled in even then: if Contributor has no members and no rights
-in the default scheme, it gets `browse`, `create`, `comment` and `take` there; nobody gains a right by that. A role with the key `reporter` that the board already had keeps its name and
-rights and gets nothing (it counts as built in from now on: it can be renamed, not deleted); if another role is named
-Reporter, none is added. To go back, open Settings, Permissions and clear in the default scheme the rights the journal
+journal says that the default one was left.
+
+In any default scheme, changed or not, Contributor gets `browse`, `create`, `comment` and `take` if it has no rights there
+and no members, so nobody gains a right by that. With members it stays without rights, and the journal says so.
+
+A role with the key `reporter` that the board already had keeps its name and rights and gets nothing (it counts as built
+in from now on: it can be renamed, not deleted); if another role is named Reporter, none is added. To go back, open Settings, Permissions and clear in the default scheme the rights the journal
 lists: the change applies at once.
 
 A board updated from a version before 0.9.0 also has the scheme **Limited contributor** (the table without Reporter and
