@@ -151,7 +151,6 @@ button.link.bad { color: var(--bad); }
 .top .find-b { display: none; }
 .top.f { flex-wrap: nowrap; }
 @media (max-width: 960px) {
-  .top.f .search input { width: 130px; }
   .top.f .create-text { display: none; }
 }
 .create-open { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
@@ -179,6 +178,13 @@ details.menu > summary::-webkit-details-marker { display: none; }
 .more > .menu-box { left: 0; right: auto; }
 @media (min-width: 1200px) { .top nav .more { display: none; } }
 @media (max-width: 1199px) { .top nav > a.second { display: none; } }
+/* one line with any font: the search field gives way, the sections do not */
+@media (min-width: 761px) {
+  .top.f nav { flex: 1 0 auto; flex-wrap: nowrap; }
+  .top.f .search { flex: 0 1 210px; min-width: 60px; }
+  .top.f .search input { width: 100%; min-width: 0; box-sizing: border-box; }
+}
+@media (min-width: 761px) and (max-width: 1360px) { .top.f nav > a, .top.f .more > summary { padding: 0 6px; } .top.f { gap: var(--s1) var(--s2); } }
 .me > summary { display: inline-flex; align-items: center; justify-content: center; min-width: var(--ctl-h); min-height: var(--ctl-h); border-radius: 50%; }
 .bell.on { background: var(--chip); }
 .badge {
@@ -358,7 +364,7 @@ form.filters.yt-bform { display: contents; }
 .fq > :is(button, a).ico:hover { color: var(--ink); }
 .fq > .jql-pop { left: clamp(0px, var(--at, 0px), calc(100% - 480px)); width: 480px; }
 @media (min-width: 641px) and (max-width: 1400px) {
-  .yt-bform .yt-sprint .bar-mini { display: none; }
+  .yt-bform .yt-sprint :is(.bar-mini, .dates) { display: none; }
 }
 .f-on { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .f-chip {
@@ -1595,7 +1601,8 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
 /* the board shares its row with the query: the button keeps its icon and its hint */
 .yt-bform .grp-fold { min-width: 0; padding: 0 8px; }
 .yt-bform .grp-fold kbd { display: none; }
-.yt-bform :is([data-fold-label], [data-fold-state]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* the count of folded groups is for screen readers: in sight it would push the row onto a second line */
+.yt-bform [data-fold-label], [data-fold-state] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* the row stays one line high: what is on shrinks and at last leaves only its number on "Filters" */
 @media (min-width: 1101px) {
   .yt-query.fq, .fq > .f-on { flex-wrap: nowrap; }
@@ -1615,8 +1622,7 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
   .grp-tools [data-fold-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .grp-fold { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; min-width: 156px; padding: 0 10px 0 8px; font-size: var(--fs-s); color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
-.grp-tools { min-height: 30px; align-self: center; }
-[data-fold-state]:empty { margin-right: calc(-1 * var(--s2)); }
+.grp-tools { position: relative; min-height: 30px; align-self: center; }
 .grp-fold svg { width: 16px; height: 16px; flex: none; }
 .grp-fold kbd { margin-left: auto; font-size: 11px; line-height: 16px; padding: 0 4px; color: var(--muted); }
 .grp-fold:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

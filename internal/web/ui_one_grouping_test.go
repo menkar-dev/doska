@@ -72,7 +72,6 @@ func TestBrowserGroupingModesStayInPlace(t *testing.T) {
 				want := where()
 				same := func(when string) {
 					if got := where(); got != want {
-						t.Log(u.jsStr(`JSON.stringify([scrollY, ...[document.querySelector(".grp-tools").parentElement, ...document.querySelector(".grp-tools").parentElement.children, ...document.querySelector(".grp-tools").children].map((e) => { const r = e.getBoundingClientRect(); return e.className + ":" + r.top + "+" + r.height; })])`))
 						u.Errorf("%d %s, %s: %s, was %s", w, path, when, got, want)
 					}
 				}
