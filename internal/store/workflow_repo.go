@@ -30,7 +30,7 @@ func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{q: s.DB}
 
 func (r workflowRepo) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
 	w := &workflow.Workflow{ID: id, Statuses: []workflow.WStatus{}, Transitions: []workflow.Transition{}, Projects: []string{}}
-	err := r.q.QueryRowContext(ctx, `SELECT name, is_default, updated_at FROM workflows WHERE id = ?`, id).Scan(&w.Name, &w.Default, &w.UpdatedAt)
+	err := r.q.QueryRowContext(ctx, `SELECT name, is_default, updated_at, COALESCE(project_key, '') FROM workflows WHERE id = ?`, id).Scan(&w.Name, &w.Default, &w.UpdatedAt, &w.Project)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -194,6 +194,23 @@ func (r workflowRepo) MovableTasks(ctx context.Context, status string, scope iss
 
 func (r workflowTx) InsertWorkflow(ctx context.Context, name string) (int64, error) {
 	return InsertID(ctx, r.tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, name, r.stamp(), r.stamp())
+}
+
+func (r workflowTx) InsertPrivateWorkflow(ctx context.Context, project string) (int64, error) {
+	base := project + " (simple)"
+	name := base
+	for i := 2; ; i++ {
+		taken, err := r.WorkflowNameTaken(ctx, name, 0)
+		if err != nil {
+			return 0, err
+		}
+		if !taken {
+			break
+		}
+		name = base + " " + strconv.Itoa(i)
+	}
+	return InsertID(ctx, r.tx, `INSERT INTO workflows(name, created_at, updated_at, project_key) VALUES (?,?,?,?)`,
+		name, r.stamp(), r.stamp(), project)
 }
 
 // Удалённые статусы к этому моменту уже без карточек.

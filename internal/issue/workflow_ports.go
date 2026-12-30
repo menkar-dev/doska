@@ -19,6 +19,8 @@ type WorkflowRepo interface {
 	WorkflowNameTaken(ctx context.Context, name string, except int64) (bool, error)
 	// Только из архивных проектов.
 	ArchivedIn(ctx context.Context, wid int64, statuses []string) ([]Ref, error)
+	// projects in simple mode that go back to this workflow
+	RememberedBy(ctx context.Context, wid int64) ([]string, error)
 	// scope.Archived — из всех проектов, иначе только из живых.
 	MovableTasks(ctx context.Context, status string, scope MoveScope) ([]MovableTask, error)
 }
@@ -26,6 +28,10 @@ type WorkflowRepo interface {
 type WorkflowTx interface {
 	WorkflowRepo
 	InsertWorkflow(ctx context.Context, name string) (int64, error)
+	// an empty workflow owned by the project, under a free name
+	InsertPrivateWorkflow(ctx context.Context, project string) (int64, error)
+	// the columns a new simple project starts with
+	SimpleTemplate() []workflow.WStatus
 	// Удалённые статусы к этому моменту уже без карточек.
 	WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error
 	// За пределами порядка, чтобы карточки было куда перевезти.

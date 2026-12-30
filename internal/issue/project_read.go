@@ -62,7 +62,9 @@ func BoardSettingsOf(ctx context.Context, r ProjectRepo, project string, canSee 
 	if err != nil {
 		return BoardCfg{}, err
 	}
-	return recs[project].CfgOf(), nil
+	cfg := recs[project].CfgOf()
+	cfg.Columns, err = r.BoardColumns(ctx, project)
+	return cfg, err
 }
 
 func ChecklistsOf(ctx context.Context, r ProjectRepo, project string, canSee func(string) bool) (map[string]ChecklistView, error) {

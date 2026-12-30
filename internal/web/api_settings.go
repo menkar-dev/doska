@@ -27,6 +27,10 @@ func (a *app) routesSettings(mux *router) {
 	mux.api("POST /projects/{key}/workflow", a.apiProjectSetWorkflow)
 	mux.api("GET /projects/{key}/checklists", a.apiChecklists)
 	mux.api("PUT /projects/{key}/checklists", a.apiChecklistsSet)
+	mux.api("PUT /projects/{key}/mode", a.apiProjectMode)
+	mux.api("POST /projects/{key}/columns", a.apiColumnAdd)
+	mux.api("PATCH /projects/{key}/columns/{status}", a.apiColumnUpdate)
+	mux.api("DELETE /projects/{key}/columns/{status}", a.apiColumnRemove)
 	mux.api("GET /projects/{key}/board", a.apiBoardSettings)
 	mux.api("PUT /projects/{key}/board", a.apiBoardSettingsSet)
 
@@ -141,6 +145,44 @@ func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, p, err)
 }
 
+// dry_run — only what would move and what the screen keeps and hides
+func (a *app) apiProjectMode(w http.ResponseWriter, r *http.Request) {
+	var in service.ModeInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	p, err := a.svc.Projects().SetMode(r.Context(), r.PathValue("key"), in)
+	reply(w, r, http.StatusOK, p, err)
+}
+
+func (a *app) apiColumnAdd(w http.ResponseWriter, r *http.Request) {
+	var in service.ColumnInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	c, err := a.svc.Projects().AddColumn(r.Context(), r.PathValue("key"), in)
+	reply(w, r, http.StatusCreated, c, err)
+}
+
+func (a *app) apiColumnUpdate(w http.ResponseWriter, r *http.Request) {
+	var in service.ColumnInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	c, err := a.svc.Projects().UpdateColumn(r.Context(), r.PathValue("key"), r.PathValue("status"), in)
+	reply(w, r, http.StatusOK, c, err)
+}
+
+// to — where the cards of the removed column go
+func (a *app) apiColumnRemove(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	c, err := a.svc.Projects().RemoveColumn(r.Context(), r.PathValue("key"), r.PathValue("status"), q.Get("to"), q.Get("author"))
+	reply(w, r, http.StatusOK, c, err)
+}
+
 func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	if key == "-" { // задачи без проекта
@@ -180,7 +222,7 @@ func (a *app) apiWorkflows(w http.ResponseWriter, r *http.Request) {
 		add("-name", func(x service.WorkflowView) []string { return []string{ksd(ks(x.Name))} }).
 		add("id", func(x service.WorkflowView) []string { return nil })
 	listPage(w, r, ss, func(x service.WorkflowView) string { return itoa(x.ID) }, func() ([]service.WorkflowView, error) {
-		return a.svc.Workflows().Views(r.Context())
+		return a.svc.Workflows().Shared(r.Context())
 	}, nil)
 }
 
@@ -377,15 +419,25 @@ func (a *app) apiBoardSettings(w http.ResponseWriter, r *http.Request) {
 // заданные поля меняются, остальные как были
 func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ShowBacklog    *bool  `json:"show_backlog"`
-		CollapseGroups *bool  `json:"collapse_groups"`
-		Author         string `json:"author"`
+		ShowBacklog    *bool `json:"show_backlog"`
+		CollapseGroups *bool `json:"collapse_groups"`
+		// absent — unchanged, null or [] — the default board
+		Columns json.RawMessage `json:"columns"`
+		Author  string          `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.svc.Projects().SetBoardSettings(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups, in.Author)
+	var columns *[]service.BoardColumnDTO
+	if len(in.Columns) > 0 {
+		columns = &[]service.BoardColumnDTO{}
+		if err := json.Unmarshal(in.Columns, columns); err != nil {
+			writeErr(w, r, i18n.Invalid("err.settings.columns_json"))
+			return
+		}
+	}
+	v, err := a.svc.Projects().SetBoardSettings(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups, columns, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }
 

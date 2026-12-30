@@ -13,6 +13,7 @@ type Project struct {
 	ArchivedAt string
 	Open       int
 	Total      int
+	Mode       string
 }
 
 type ProjectDetail struct {
@@ -28,11 +29,42 @@ type ProjectInput struct {
 	WorkflowID int64
 	Author     string
 	Owner      string // username or agent name; empty — as before, only the owner account
+	Mode       string // creation only; empty — full
+}
+
+type ModeState struct {
+	Mode string
+	// the private columns of the project, 0 — none yet
+	Private int64
+	// the workflow to return to from simple mode, 0 — the default one
+	Full     int64
+	Workflow int64
+	Archived bool
+}
+
+// what a mode switch keeps on screen and what it hides
+type ModeCounts struct {
+	Columns, Cards, Labels, Comments, Files    int
+	Sprints, Estimates, Epics, Links, Releases int
+}
+
+// a card that left a column of simple mode and still stands where the switch put it
+type ParkedCard struct {
+	MovableTask
+	Column, At string
 }
 
 type BoardCfg struct {
 	ShowBacklog    bool
 	CollapseGroups bool
+	Columns        []BoardColumn // empty — the default board
+}
+
+// BoardPatch changes what it names; an empty non-nil Columns removes the column setting.
+type BoardPatch struct {
+	ShowBacklog    *bool
+	CollapseGroups *bool
+	Columns        *[]BoardColumn
 }
 
 // nil — не задано, действует умолчание
@@ -67,8 +99,13 @@ type ProjectRepo interface {
 	TaskLabels(ctx context.Context, ids []int64) string
 	OtherLinked(ctx context.Context, task int64, project string) ([]int64, error)
 	ProjectTaskCount(ctx context.Context, project string) int
+	ModeState(ctx context.Context, key string) (s ModeState, found bool, err error)
+	ModeCounts(ctx context.Context, key string) (ModeCounts, error)
+	ParkedCards(ctx context.Context, project string) ([]ParkedCard, error)
 	// проекта нет в карте — запись не задана
 	BoardRecs(ctx context.Context) (map[string]BoardRec, error)
+	// saved order, only statuses the workflow of the project has
+	BoardColumns(ctx context.Context, project string) ([]BoardColumn, error)
 	ChecklistFieldKeys(ctx context.Context) ([]string, error)
 	ChecklistViews(ctx context.Context, project string) (map[string]ChecklistView, error)
 }
@@ -93,10 +130,16 @@ type ProjectTx interface {
 	Restore(ctx context.Context, key string) (bool, error)
 	// Порядок вызовов: задачи, строка проекта, срезы потока, настройки чеклистов и доски.
 	RemoveProject(ctx context.Context, key string) error
+	SetMode(ctx context.Context, key, mode string, wid, full int64) error
+	ParkCard(ctx context.Context, task int64, column, at string) error
+	DropParked(ctx context.Context, project string) error
 	RemoveFlowDaily(ctx context.Context, key string) error
 	DropChecklistProject(ctx context.Context, key string) error
 	DropBoardSettings(ctx context.Context, key string) error
 	PutBoardSettings(ctx context.Context, project string, c BoardCfg) error
+	PutBoardColumns(ctx context.Context, project string, cols []BoardColumn) error
+	// carries saved columns along a rename of status keys of the full workflow wid
+	RenameBoardColumns(ctx context.Context, wid int64, ren []StatusRename) error
 	// Остальные поля проекта остаются.
 	PutChecklist(ctx context.Context, field, project string, c ChecklistCfg) error
 }

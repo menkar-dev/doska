@@ -142,6 +142,7 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 			Must(t, err)
 			t.Cleanup(func() { admin.ExecContext(ctx, `DROP DATABASE `+dbName+` WITH (FORCE)`) })
 			url := PgDBURL(raw, dbName)
+			at := slices.Index(all, pgGoStep+"standard-scheme")
 			migrate := func(upTo int) {
 				t.Helper()
 				PgMigrations = slices.Clone(all[:upTo])
@@ -155,7 +156,7 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 			defer db.Close()
 			MustExec(t, db, project)
 			if c.late {
-				migrate(len(all) - 1)
+				migrate(at)
 			}
 			for _, q := range c.before {
 				MustExec(t, db, q)
@@ -165,7 +166,7 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 					t.Fatalf("not a 0.9.0 board: %v", got)
 				}
 			}
-			migrate(len(all) - 1)
+			migrate(at)
 			defaults := memberRefsStrings(t, db, defaultRows)
 			others := memberRefsStrings(t, db, otherRows)
 			roles := memberRefsStrings(t, db, roleRows)
@@ -210,7 +211,7 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 					}
 				}
 			}
-			migrate(len(all))
+			migrate(at + 1)
 			check()
 			if c.silent != "" {
 				for _, l := range memberRefsStrings(t, db, noticeRows)[notices:] {
@@ -229,9 +230,9 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 					t.Errorf("right %s is lost", g)
 				}
 			}
-			MustExec(t, db, `DELETE FROM schema_version WHERE version = `+itoa(int64(len(all))))
+			MustExec(t, db, `DELETE FROM schema_version WHERE version = `+itoa(int64(at+1)))
 			after := memberRefsStrings(t, db, noticeRows)
-			migrate(len(all))
+			migrate(at + 1)
 			check()
 			if again := memberRefsStrings(t, db, noticeRows); !slices.Equal(again, after) {
 				t.Errorf("the second run wrote to the journal: %q", again)

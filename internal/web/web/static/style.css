@@ -1524,6 +1524,10 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
 .ps-opt .t span { color: var(--muted); font-size: var(--fs-s); }
 .ps-opt label.sw { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 120px; }
 .ps-opt.ps-block { display: block; }
+.ps-cols { list-style: none; margin: var(--s3) 0; padding: 0; }
+.ps-cols li { display: flex; align-items: center; gap: var(--s3); padding: 2px 0; }
+.ps-cols li[draggable] { cursor: grab; }
+.ps-cols li label { flex: 1; min-width: 0; }
 .ps-cmd { background: var(--sunk); border: 1px solid var(--line-2); padding: 8px 12px; border-radius: var(--r-ctl); overflow-x: auto; font-size: 13px; margin: 4px 0 var(--s3); user-select: all; }
 .ps-wip { margin-top: var(--s2); }
 .set-table td.r, .set-table th.r { text-align: right; }
@@ -1737,3 +1741,19 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
   .git-perm td:first-child { grid-column: 1 / -1; }
   .git-perm td:last-child { width: auto; }
 }
+
+.wf-unused { display: block; font-weight: 400; }
+.mode-pick { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); min-width: 0; }
+.mode-pick > legend, .mode-pick > p { grid-column: 1 / -1; margin: 0; }
+.modal-form .mode-tile { border: 1px solid var(--line); border-radius: var(--r-panel); padding: var(--s3); cursor: pointer; }
+.modal-form .mode-tile:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.mode-name { display: flex; align-items: center; gap: var(--s1); }
+.mode-pic { display: flex; gap: 6px; height: 72px; padding: 8px; background: var(--bg); border-radius: var(--r-ctl); }
+.mode-pic i { flex: 1; border-radius: 3px; background: linear-gradient(var(--line) 0 0) 4px 10px / calc(100% - 8px) 9px no-repeat, linear-gradient(var(--line) 0 0) 4px 24px / calc(100% - 8px) 9px no-repeat, var(--panel); border-top: 3px solid var(--ink-2); }
+.mode-pic i.chart { flex: 2; background: linear-gradient(to top right, transparent 48%, var(--ink-2) 49% 51%, transparent 52%), var(--panel); }
+.modal-form:has(input[name=mode][value=simple]:checked) .f-full { display: none; }
+.mode-box { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s3); }
+.mode-box.hidden-box { background: var(--bg); border-style: dashed; }
+.mode-box dl { display: grid; grid-template-columns: 1fr auto; gap: 4px var(--s2); margin: var(--s2) 0 0; }
+.mode-box dd { margin: 0; text-align: right; }
+#dlg-mode [hidden] { display: none; }

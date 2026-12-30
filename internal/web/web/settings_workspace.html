@@ -25,13 +25,13 @@
   <header><h2 id="h-workflows">{{tr "set.workflows"}}</h2><p>{{tr "set.hint"}}</p></header>
   <div class="body">
   <nav class="tabs">
-    {{range .Workflows}}<a href="/settings/workspace?wf={{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}class="on"{{end}}>{{.Name}}{{if .Default}}{{tr "set.default"}}{{end}}</a>{{end}}
+    {{range .Workflows}}<a href="/settings/workspace?wf={{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}class="on"{{end}}>{{.Name}}{{if .Default}}{{tr "set.default"}}{{end}}{{if .KeptFor}}<small class="muted wf-unused">{{tr "set.wf_kept" (join .KeptFor ", ")}}</small>{{else if not .Projects}}<small class="muted wf-unused">{{tr "set.wf_unused"}}</small>{{end}}</a>{{end}}
     <button type="button" class="link" data-new="workflow">{{tr "set.new_workflow"}}</button>
   </nav>
   {{with .Current}}
   <div class="wf-editor" data-wf="{{.ID}}" data-default="{{.Default}}">
     <label>{{tr "set.wf_title"}} <input name="wf-name" value="{{.Name}}" maxlength="80"></label>
-    <p class="small muted">{{tr "set.wf_projects"}} {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/settings/projects/{{$p}}">{{$p}}</a>{{else}}{{tr "set.wf_none"}}{{end}}.
+    <p class="small muted">{{tr "set.wf_projects"}} {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/settings/projects/{{$p}}">{{$p}}</a>{{else}}{{tr "set.wf_none"}}{{end}}.{{with .KeptFor}} {{tr "set.wf_kept" (join . ", ")}}.{{end}}
       {{tr "set.wf_key_note"}}</p>
     <table class="set-table statuses">
       <thead><tr><th></th><th>{{tr "set.st_key"}}</th><th>{{tr "set.st_label"}}</th><th>{{tr "set.st_color"}}</th><th>{{tr "set.st_cat"}}</th><th title="{{tr "set.st_wait_hint"}}">{{tr "set.st_wait"}}</th><th>{{tr "set.st_wip"}}</th><th>{{tr "set.st_cards"}}</th><th></th></tr></thead>

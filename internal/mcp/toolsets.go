@@ -101,6 +101,7 @@ var toolSets = map[string]string{
 	"create_workflow":        "admin",
 	"save_workflow":          "admin",
 	"set_project_workflow":   "admin",
+	"set_project_mode":       "admin",
 	"create_version":         "admin",
 	"update_version":         "admin",
 	"release_version":        "admin",

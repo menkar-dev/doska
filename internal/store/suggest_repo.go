@@ -103,8 +103,10 @@ func (r suggestRepo) Statuses(ctx context.Context, projects []string) ([]issue.S
 			sqlq.Const(`) OR prefix IN (`), sqlq.In(upper), sqlq.Const(`) OR ulower(name) IN (`), sqlq.In(lower), sqlq.Const(`))`))
 	}
 	// статусы процесса только чужих проектов выдали бы их
+	own := visPart(ctx, sqlq.Const(` OR w.project_key IN (SELECT key FROM projects WHERE `), sqlq.Const(`key`), sqlq.Const(`)`))
 	if vis := visPart(ctx, sqlq.Const(`(w.id IN (SELECT workflow_id FROM projects WHERE `), sqlq.Const(`key`),
-		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = w.id))`)); vis.SQL() != "" {
+		sqlq.Cat(sqlq.Const(`)`), own,
+			sqlq.Const(` OR w.project_key IS NULL AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = w.id))`))); vis.SQL() != "" {
 		if where.SQL() == "" {
 			where = sqlq.Cat(sqlq.Const(` WHERE `), vis)
 		} else {
