@@ -44,16 +44,15 @@ type ModePlanDTO struct {
 	Moved   int           `json:"moved"`
 	Applied bool          `json:"applied"`
 	Counts  ModeCountsDTO `json:"counts"`
-	moves   []issue.Move
+	// only a global administrator may make this switch
+	NeedsAdmin bool `json:"needs_admin,omitempty"`
 }
-
-func (p *ModePlanDTO) NoMovesCheck() error { return issue.NoMovesCheck(p.moves) }
 
 func modePlanDTO(p *issue.ModePlan) *ModePlanDTO {
 	if p == nil {
 		return nil
 	}
-	d := &ModePlanDTO{Mode: p.Mode, Moves: []ModeMoveDTO{}, Moved: p.Moved, Applied: p.Applied, Counts: ModeCountsDTO(p.Counts), moves: p.Moves}
+	d := &ModePlanDTO{Mode: p.Mode, Moves: []ModeMoveDTO{}, Moved: p.Moved, Applied: p.Applied, Counts: ModeCountsDTO(p.Counts), NeedsAdmin: p.NeedsAdmin}
 	for _, m := range p.Moves {
 		d.Moves = append(d.Moves, ModeMoveDTO{From: m.From, FromLabel: m.FromLabel, To: m.To, ToLabel: m.ToLabel, Count: m.Count + m.Archived})
 	}

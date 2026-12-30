@@ -79,8 +79,11 @@ func columnKey(label, category string, w, full *workflow.Workflow) string {
 		}
 	}
 	base := strings.TrimRight(b.String()[:min(b.Len(), 30)], "_")
-	if base == "" {
+	switch {
+	case base == "":
 		base = "column"
+	case base[0] < 'a':
+		base = "c_" + base
 	}
 	key := base
 	for i := 2; ; i++ {

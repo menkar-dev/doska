@@ -45,6 +45,8 @@ type WorkflowView struct {
 	Counts map[string]int `json:"counts,omitempty"`
 	// их карточки миграция не трогает
 	ArchivedCounts map[string]int `json:"archived_counts,omitempty"`
+	// simple projects that will return to this workflow: it is in use though they do not work by it now
+	KeptFor []string `json:"kept_for,omitempty"`
 }
 
 type StatusInfo struct {

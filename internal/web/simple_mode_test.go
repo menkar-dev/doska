@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -261,4 +263,134 @@ func TestSimpleCardIsFoundInFullMode(t *testing.T) {
 			t.Errorf("%s: %+v", jql, found.Items)
 		}
 	}
+}
+
+func TestStrictWorkflowIsLeftOnlyByTheGlobalAdministrator(t *testing.T) {
+	srv, _, admin := simpleBoard(t)
+	lead, leadID := agentWithRole(t, srv, admin, "bot-lead", "developer")
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "strict"}, 201)
+	var free struct{ ID int64 }
+	json.Unmarshal(admin.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "Loose", "statuses": []any{
+		map[string]any{"key": "todo", "label": "T", "category": "backlog"},
+		map[string]any{"key": "done", "label": "D", "category": "done"}}}, 201), &free)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "loose", "workflow_id": free.ID}, 201)
+	setRole(t, admin, "strict", leadID, "administrator")
+	setRole(t, admin, "loose", leadID, "administrator")
+
+	const strict = "/api/v1/projects/strict/mode"
+	code, out := withToken(t, srv, lead, "PUT", strict, map[string]any{"mode": "simple", "dry_run": true})
+	if code != 200 || !strings.Contains(strings.ReplaceAll(string(out), " ", ""), `"needs_admin":true`) {
+		t.Fatalf("the plan says it beforehand: %d %s", code, out)
+	}
+	if code, out := withToken(t, srv, lead, "PUT", strict, map[string]any{"mode": "simple"}); code != 403 {
+		t.Fatalf("project administrator leaves a strict workflow: %d %s", code, out)
+	}
+	admin.want(t, "PUT", strict, map[string]any{"mode": "simple"}, 200)
+	for _, c := range []struct{ path, mode string }{
+		{strict, "full"}, {"/api/v1/projects/loose/mode", "simple"}, {"/api/v1/projects/loose/mode", "full"},
+	} {
+		if code, out := withToken(t, srv, lead, "PUT", c.path, map[string]any{"mode": c.mode}); code != 200 {
+			t.Errorf("%s to %s: %d %s", c.path, c.mode, code, out)
+		}
+	}
+}
+
+func TestProjectAdministratorStaysInOwnProject(t *testing.T) {
+	srv, _, admin := simpleBoard(t)
+	other, otherID := agentWithRole(t, srv, admin, "bot-other", "developer")
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "yard", "mode": "simple"}, 201)
+	setRole(t, admin, "yard", otherID, "administrator")
+	for _, c := range []struct{ method, path string }{
+		{"POST", "/api/v1/projects/fair/columns"}, {"PATCH", "/api/v1/projects/fair/columns/todo"},
+		{"DELETE", "/api/v1/projects/fair/columns/todo"}, {"PUT", "/api/v1/projects/fair/mode"},
+	} {
+		if code, out := withToken(t, srv, other, c.method, c.path, map[string]any{"label": "x", "mode": "full"}); code != 403 {
+			t.Errorf("%s %s: %d %s", c.method, c.path, code, out)
+		}
+	}
+}
+
+// A template project goes to full and back with exactly the columns it had.
+func TestSimpleRoundTripKeepsTheColumns(t *testing.T) {
+	_, _, admin := simpleBoard(t)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	admin.want(t, "POST", "/api/v1/projects/fair/columns", map[string]any{"label": "Ask"}, 201)
+	id, _ := made(t, admin, map[string]any{"project": "fair", "status": "ask"})
+	before := columnsOf(t, admin, "fair")
+
+	admin.want(t, "PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": "full"}, 200)
+	if s := issueStatus(t, admin, id); s == "ask" {
+		t.Fatal("the card stayed in a column the full workflow lacks")
+	}
+	admin.want(t, "PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": "simple"}, 200)
+	if got := columnsOf(t, admin, "fair"); !slices.Equal(got, before) || issueStatus(t, admin, id) != "ask" {
+		t.Fatalf("columns %v, were %v; card %s", got, before, issueStatus(t, admin, id))
+	}
+}
+
+func TestSimpleProjectRemembersTheNamedWorkflow(t *testing.T) {
+	_, _, admin := simpleBoard(t)
+	var wf struct{ ID int64 }
+	json.Unmarshal(admin.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "Kept", "copy_from": 1}, 201), &wf)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple", "workflow_id": wf.ID}, 201)
+	path := fmt.Sprintf("/api/v1/workflows/%d", wf.ID)
+
+	var v struct {
+		KeptFor []string `json:"kept_for"`
+	}
+	json.Unmarshal(admin.want(t, "GET", path, nil, 200), &v)
+	if !slices.Equal(v.KeptFor, []string{"fair"}) {
+		t.Fatalf("kept for %v", v.KeptFor)
+	}
+	admin.want(t, "DELETE", path, nil, 400)
+	page := string(admin.want(t, "GET", fmt.Sprintf("/settings/workspace?wf=%d", wf.ID), nil, 200))
+	if !strings.Contains(page, "Kept for simple projects: fair") {
+		t.Error("the list of workflows does not say what keeps it")
+	}
+	admin.want(t, "PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": "full"}, 200)
+	_, now := projectMode(t, projectJSON(t, admin, "fair"))
+	if now != wf.ID {
+		t.Fatalf("full mode uses %d, want %d", now, wf.ID)
+	}
+}
+
+func TestHiddenSprintMovesNoSimpleCard(t *testing.T) {
+	_, _, admin := simpleBoard(t)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	out, opath := made(t, admin, map[string]any{"project": "fair", "status": "in_progress"})
+	left, lpath := made(t, admin, map[string]any{"project": "fair", "status": "in_progress"})
+	todo, tpath := made(t, admin, map[string]any{"project": "fair"})
+	var sp struct{ ID int64 }
+	json.Unmarshal(admin.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "Week"}, 201), &sp)
+	for _, p := range []string{opath, lpath, tpath} {
+		admin.want(t, "PATCH", p, map[string]any{"sprint": "Week"}, 200)
+	}
+	admin.want(t, "POST", fmt.Sprintf("/api/v1/sprints/%d/start", sp.ID), map[string]any{}, 200)
+	admin.want(t, "PATCH", opath, map[string]any{"sprint": "backlog"}, 200)
+	admin.want(t, "POST", fmt.Sprintf("/api/v1/sprints/%d/complete", sp.ID), map[string]any{"move_to": "backlog"}, 200)
+	for id, want := range map[int64]string{out: "in_progress", left: "in_progress", todo: "todo"} {
+		if s := issueStatus(t, admin, id); s != want {
+			t.Errorf("card %d: %s, want %s", id, s, want)
+		}
+	}
+}
+
+func TestMCPSetProjectMode(t *testing.T) {
+	m := newAdminMCP(t)
+	args := func(mode string, dry bool) map[string]any {
+		return map[string]any{"author": "claude-a", "project": "fair", "mode": mode, "dry_run": dry}
+	}
+	m.ok("create_project", map[string]any{"author": "claude-a", "key": "fair", "mode": "simple"})
+	// no card has to move
+	m.ok("set_project_mode", args("full", false))
+	m.ok("set_project_mode", args("simple", false))
+	label := "Ask"
+	_, err := issue.AddColumn(context.Background(), m.st.AdminRepo(), "fair", issue.ColumnInput{Label: &label})
+	store.Must(t, err)
+	m.ok("create_task", map[string]any{"author": "claude-a", "project": "fair", "title": "a", "status": "ask"})
+	if plan := m.ok("set_project_mode", args("full", true)); !strings.Contains(plan, `"from": "ask"`) {
+		t.Fatalf("plan: %s", plan)
+	}
+	m.refused("set_project_mode", args("full", false), "")
 }

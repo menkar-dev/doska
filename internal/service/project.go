@@ -119,7 +119,9 @@ func (s *ProjectService) SetMode(ctx context.Context, key string, in ModeInputDT
 	if err := s.requireAdminister(ctx, key); err != nil {
 		return nil, err
 	}
-	p, err := issue.SetProjectMode(ctx, s.units, key, in.model())
+	m := in.model()
+	m.KeepRules = !s.acl.IsAdmin(ctx)
+	p, err := issue.SetProjectMode(ctx, s.units, key, m)
 	return modePlanDTO(p), err
 }
 

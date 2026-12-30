@@ -3083,5 +3083,8 @@
   "mode.back": "Switch to Full and it is all back.",
   "mode.switch": "Switch",
   "set.columns_hint": "The columns of this project. Any card goes to any column.",
-  "set.wf_unused": "Not used by any project"
+  "set.wf_unused": "Not used by any project",
+  "err.project.mode_restricted": "the workflow of project «%s» restricts transitions: only a global administrator switches it to the simple mode",
+  "mode.restricted": "This project's workflow restricts transitions. Only a global administrator can switch it to Simple.",
+  "set.wf_kept": "Kept for simple projects: %s"
 }

@@ -58,6 +58,9 @@ func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 	out := make([]WorkflowView, len(wfs))
 	for i, w := range wfs {
 		out[i] = workflowView(w)
+		if out[i].KeptFor, err = s.keptFor(ctx, w.ID); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -69,6 +72,17 @@ func (s *WorkflowService) Shared(ctx context.Context) ([]WorkflowView, error) {
 	for _, v := range all {
 		if v.Project == "" {
 			out = append(out, v)
+		}
+	}
+	return out, err
+}
+
+func (s *WorkflowService) keptFor(ctx context.Context, id int64) ([]string, error) {
+	all, err := s.repo.RememberedBy(ctx, id)
+	var out []string
+	for _, k := range all {
+		if s.acl.CanSee(ctx, k) {
+			out = append(out, k)
 		}
 	}
 	return out, err
@@ -107,6 +121,9 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 		return nil, i18n.NotFound("err.nf.workflow", id)
 	}
 	v := workflowView(vw)
+	if v.KeptFor, err = s.keptFor(ctx, id); err != nil {
+		return nil, err
+	}
 	if !s.acl.IsAdmin(ctx) {
 		return &v, nil
 	}
