@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+**A second place for the copies**
+
+The daily dumps, their lists and the attachment files can go by themselves to a folder or to another computer over SSH,
+encrypted to your public key. Off by default: set it up as in [the guide](docs/setup.md#a-second-place-for-the-copies).
+Global administrators and `/healthz` are told when the copy there is older than 26 hours.
+
+## Unreleased
+
 **If you already run the board**
 
 - Make a backup before the update and keep the old image: 0.9.0 does not start on the updated database.
