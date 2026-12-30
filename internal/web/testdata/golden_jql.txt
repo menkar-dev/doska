@@ -117,6 +117,6 @@ ORDER BY updated => WEB-2 OPS-1 OPS-2 OPS-3 OPS-4 #11 INF-5 INF-6 INF-4 INF-7 WE
 ORDER BY rank => INF-1 INF-2 INF-3 INF-4 WEB-1 WEB-2 OPS-1 OPS-2 OPS-3 OPS-4 #11 INF-5 INF-6 INF-7 WEB-3 INF-8 INF-9 INF-10 INF-11 INF-12 INF-13 WEB-4
 ORDER BY key DESC => WEB-4 INF-13 INF-12 INF-11 INF-10 INF-9 INF-8 WEB-3 INF-7 INF-6 INF-5 #11 OPS-4 OPS-3 OPS-2 OPS-1 WEB-2 WEB-1 INF-4 INF-3 INF-2 INF-1
 project = infra AND status != done ORDER BY due, priority, created DESC => INF-2 INF-8 INF-7 INF-3 INF-12 INF-10 INF-6 INF-4
-nofield = 1 => ОШИБКА: invalid request: query, position 1: no field "nofield": project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount, branch, pr
+nofield = 1 => ОШИБКА: invalid request: query, position 1: no field "nofield": project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount, branch, pr, creator
 created >= вчера => ОШИБКА: invalid request: query, position 12: date "вчера": YYYY-MM-DD, "YYYY-MM-DD HH:MM", -7d, -2w, -3h or now(), startOfDay(), startOfWeek()
 priority ~ x => ОШИБКА: invalid request: query, position 1: priority is compared with =, !=, IN, >, <: P0 is the highest

@@ -1616,8 +1616,11 @@ dialog.modal.dlg-wide { width: min(900px, calc(100vw - 32px)); max-width: none; 
   /* русский ряд фильтров и «Дорожки» встают в одну строку: подписи групп есть у самих групп */
   .yt-bhead .qf ~ .yt-tools .yt-lbl { gap: 0; font-size: 0; }
   .yt-bhead .qf ~ .yt-tools .yt-lbl .yt-seg { font-size: var(--fs-s); }
-  .qf .qf-cfg { font-size: 0; }
+  .qf .qf-cfg, .qf .qf-reset { font-size: 0; }
   .qf .qf-cfg::before { content: "⚙" / ""; font-size: var(--fs-s); }
+  .qf .qf-reset::before { content: "✕" / ""; font-size: var(--fs-s); }
+  .qf { gap: 2px; }
+  .qf .yt-btn { padding: 3px 4px; }
 }
 @media (max-width: 640px) {
   /* кнопка «Фильтры» встаёт в строку с дорожками и не добавляет высоты */

@@ -71,7 +71,7 @@ it already has, else makes a random one, and leaves it in a volume: `secret-owne
 - **External sign-in**: an identity is linked to a person explicitly, in Settings → Users → Sign-in links; users are
   never matched by name.
 - **Saved filters**: a member (or an agent) sees someone else's filter only if the versions and issues it names are
-  visible to them, and `text`, `title`, `description` or `assignee` only next to a visible `project =`.
+  visible to them, and `text`, `title`, `description`, `assignee` or `creator` only next to a visible `project =`.
 
 Without signing in the board serves only the sign-in page and its style sheet; `POST /api/v1/agent-tokens` answers
 to the issuing secret alone. Nothing about access depends on the client address, `Host` or `X-Forwarded-*`. The key
