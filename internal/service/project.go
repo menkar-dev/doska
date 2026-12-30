@@ -11,10 +11,12 @@ type ProjectService struct {
 	repo  issue.ProjectRepo
 	units issue.AdminRepo
 	acl   Access
+
+	MaxColumns int // of a simple project
 }
 
 func NewProjectService(repo issue.ProjectRepo, units issue.AdminRepo, acl Access) *ProjectService {
-	return &ProjectService{repo: repo, units: units, acl: acl}
+	return &ProjectService{repo: repo, units: units, acl: acl, MaxColumns: issue.DefaultMaxColumns}
 }
 
 func (s *Service) Projects() *ProjectService { return s.projects }
@@ -129,7 +131,7 @@ func (s *ProjectService) AddColumn(ctx context.Context, project string, in Colum
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return nil, err
 	}
-	w, err := issue.AddColumn(ctx, s.units, project, in.model())
+	w, err := issue.AddColumn(ctx, s.units, project, in.model(), s.MaxColumns)
 	return columnsDTO(project, w), err
 }
 
