@@ -21,7 +21,7 @@
 
 <article class="report">
   <h2{{whoAttr $d.Who}}>{{if eq $d.Who $.Owner}}{{tr "dash.waiting_me"}}{{else}}{{tr "dash.waiting_who" (who $d.Who)}}{{end}} <span class="count">{{$d.WaitingTotal}}{{if gt $d.WaitingTotal (len $d.WaitingOnMe)}} {{tr "dash.first_n" (len $d.WaitingOnMe)}}{{end}}</span></h2>
-  {{if $d.WaitingOnMe}}<ul class="dash-list">{{range $d.WaitingOnMe}}<li class="dash-row"><span class="dash-key">{{template "tid" .Task}}</span> <a class="dash-title" href="{{taskURL .Task}}">{{.Task.Title}}</a> <span class="dash-sub">{{template "status-pill" .Task}} <span class="muted">{{tr "dash.waits" (join .Blocks ", ")}}</span></span></li>{{end}}</ul>
+  {{if $d.WaitingOnMe}}<ul class="dash-list">{{range $d.WaitingOnMe}}<li class="dash-row"><span class="dash-key">{{template "tid" .Task}}</span> <a class="dash-title" href="{{taskURL .Task}}">{{.Task.Title}}</a> <span class="dash-sub">{{template "status-pill" .Task}}{{if .Blocks}} <span class="muted">{{tr "dash.waits" (join .Blocks ", ")}}</span>{{end}}</span></li>{{end}}</ul>
   {{else}}<p class="muted small">{{tr "dash.nobody"}}</p>{{end}}
 </article>
 

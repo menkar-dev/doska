@@ -230,6 +230,45 @@
     return t;
   }
 
+  // Six fields in sight, the rest by one press; what came filled is in sight. Whether the rest was open is the person's choice.
+  const MORE = "tb.create.more", LAST_PROJECT = "tb.create.project";
+  const REST = ["sprint", "estimate", "tags", "status", "parent", "value", "due"];
+  const storage = (key, value) => {
+    try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (_) { /* private mode */ }
+    return null;
+  };
+  function foldIssue(f, filled, open) {
+    const hidden = [];
+    for (const name of REST) {
+      const el = f.elements[name].closest("label, .f-ctl"), rest = !filled[name];
+      el.classList.toggle("f-more", rest);
+      if (rest && !el.hidden) hidden.push(el.querySelector(".f-l").textContent.trim());
+    }
+    let b = f.querySelector("[data-create-more]");
+    if (!b) {
+      b = document.createElement("button");
+      b.type = "button";
+      b.className = "yt-more f-wide";
+      b.dataset.createMore = "";
+      f.querySelector("[data-dialog-err]").before(b);
+    }
+    f.classList.toggle("all", open);
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+    b.hidden = !hidden.length;
+    const names = hidden.slice(0, 3).map((n, i) => (i ? n.toLocaleLowerCase() : n)).join(", ");
+    b.dataset.closed = hidden.length > 3 ? T("js.app.more_fields", names, hidden.length - 3) : names;
+    b.textContent = open ? T("js.app.fields_less") : b.dataset.closed;
+  }
+  issueDlg.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-create-more]");
+    if (!b) return;
+    const open = !issueForm().classList.contains("all");
+    storage(MORE, open ? "1" : "0");
+    issueForm().classList.toggle("all", open);
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+    b.textContent = open ? T("js.app.fields_less") : b.dataset.closed;
+  });
+
   async function newIssue(btn, from) {
     const o = (btn && btn.dataset) || {}, d = issueDlg;
     if (d.open) return;
@@ -240,7 +279,10 @@
     const t = await formDialog(d, {
       focus: "input[name=title]",
       prepare(f) {
-        choose(f.elements.project, o.project !== undefined ? o.project : page ? page.dataset.project : undefined);
+        const here = o.project !== undefined ? o.project : page ? page.dataset.project : undefined;
+        // nothing on the page names a project: the last one a card went to
+        if (here !== undefined) choose(f.elements.project, here);
+        else if (!new URLSearchParams(location.search).get("project")) choose(f.elements.project, storage(LAST_PROJECT) || undefined);
         f.elements.title.value = o.summary || "";
         f.elements.type.value = o.type || "task";
         f.elements.assignee.value = o.assignee || "";
@@ -254,14 +296,26 @@
         d.querySelector("[data-create-link-to]").textContent = o.linkLabel || o.linkTo || "";
         const h = d.querySelector("[data-dlg-title]");
         h.textContent = o.title || h.dataset.default;
+        const e = f.elements;
+        foldIssue(f, { status: !!o.status, sprint: !!e.sprint.value, parent: !!e.parent.value, estimate: !!e.estimate.value,
+          value: !!e.value.value, due: !!e.due.value, tags: !!e.tags.value }, storage(MORE) === "1");
       },
-      submit: (f) => createIssue(f, o.linkTo),
+      async submit(f) {
+        try {
+          const made = await createIssue(f, o.linkTo);
+          if (made.project) storage(LAST_PROJECT, made.project);
+          return made;
+        } catch (e) {
+          if (!e.cancelled) f.classList.add("all"); // the refusal may be about a folded field
+          throw e;
+        }
+      },
     });
     if (t) {
       const add = o.linkTo && from.closest("details.yt-add");
       if (add) { // an open link form would reopen the issue picker after the reload
         add.open = false;
-        back.unshift("details.yt-add:has(form[data-form=link]) > summary");
+        back.unshift("[data-unfold=link]");
       }
       // settings pages hold unsaved input
       if (!main.querySelector("[data-settings]")) await refresh();
@@ -396,6 +450,32 @@
 
   // страницы со своим состоянием поверх серверной разметки (issue.js): refresh зовёт их вокруг подмены #main
   const hooks = [];
+  // the filters and the grouping of a list, and the actions of a row on a phone: one press, kept across refreshes
+  const panel = (id, open) => {
+    const el = document.getElementById(id), b = main.querySelector('[data-panel-toggle="' + id + '"]');
+    if (!el || !b) return;
+    el.hidden = !open;
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-panel-toggle]");
+    if (b) { panel(b.dataset.panelToggle, b.getAttribute("aria-expanded") !== "true"); return; }
+    const m = e.target.closest("[data-row-more]");
+    if (m) m.setAttribute("aria-expanded", m.closest("li.row").classList.toggle("acts-open") ? "true" : "false");
+  });
+  hooks.push({
+    save() {
+      return { panels: [...main.querySelectorAll("[data-panel-toggle]")].map((b) => [b.dataset.panelToggle, b.getAttribute("aria-expanded") === "true"]),
+        rows: [...main.querySelectorAll("li.row.acts-open")].map((li) => li.dataset.id) };
+    },
+    restore(st) {
+      for (const [id, open] of st.panels) panel(id, open);
+      for (const id of st.rows) {
+        const b = main.querySelector('li.row[data-id="' + id + '"] [data-row-more]');
+        if (b) b.click();
+      }
+    },
+  });
 
   function closeSprintEdit(det, quiet) {
     if (!det) return;
@@ -1456,7 +1536,7 @@
     const bulk = mode === "bulk";
     // значение — номер спринта, выбор отдаётся plan.js
     const plan = mode === "plan" || mode === "plan-bulk";
-    const pick = bulk || plan ? null : btn.closest(".sprint-pick");
+    const pick = bulk || plan ? null : btn.closest("[data-pick-of]");
     let list0;
     try {
       list0 = await apiAll("/api/v1/sprints");
@@ -1555,9 +1635,9 @@
       return;
     }
     const q = e.target.closest("button[data-sprint-quick]");
-    if (q) { e.preventDefault(); moveSprint(q.closest(".sprint-pick"), q.dataset.sprintId, q); return; }
+    if (q) { e.preventDefault(); moveSprint(q.closest("[data-pick-of]"), q.dataset.sprintId, q); return; }
     const rm = e.target.closest("button[data-sprint-remove]");
-    if (rm) { e.preventDefault(); moveSprint(rm.closest(".sprint-pick"), "", rm); return; }
+    if (rm) { e.preventDefault(); moveSprint(rm.closest("[data-pick-of]"), "", rm); return; }
     const um = e.target.closest("button[data-next-remove]");
     if (um) {
       e.preventDefault();
@@ -1569,6 +1649,10 @@
   });
   document.addEventListener("tb:sprint", (e) => {
     const row = e.detail.row;
+    if (row && row.matches(".yt-ihead") && window.TBIssue) {
+      if (!TBIssue.sprintKey(e.detail.choose)) say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
+      return;
+    }
     const b = row && row.querySelector(e.detail.choose ? "button[data-sprint-pick]" : "button[data-sprint-quick]");
     if (b) { remember(b); b.click(); }
     else say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
@@ -1718,7 +1802,7 @@
     }
   });
 
-  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

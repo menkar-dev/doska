@@ -16,9 +16,9 @@
       {{if $t.Project}}<a href="/?project={{$t.Project}}">{{$t.ProjectName}}</a>{{else}}<span>{{tr "iss.no_project"}}</span>{{end}}
       {{with $t.Relations.Parent}}<span class="sep" aria-hidden="true">›</span>{{template "tid" .}}{{end}}
       <span class="sep" aria-hidden="true">›</span>{{template "type-icon" $t.Type}}<span class="tid cur" title="#{{$t.ID}}">{{$t.Handle}}</span>
-      <span class="yt-tools">{{template "sprint-pick" (pick $t.Task $.Quick false)}}
+      <span class="yt-tools">
         {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}
-        {{if can "browse" $t.Project}}<button type="button" class="yt-btn{{if $me}} on{{end}}" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" aria-pressed="{{if $me}}true{{else}}false{{end}}" title="{{tr "iss.watch_hint"}}">{{if $me}}{{tr "iss.watching"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}
+        {{if can "browse" $t.Project}}<button type="button" class="yt-btn{{if $me}} on{{end}}" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}" aria-pressed="{{if $me}}true{{else}}false{{end}}" title="{{tr "iss.watch_hint"}}">{{if $me}}{{tr "iss.watching"}}{{else}}{{tr "iss.watch"}}{{end}}{{with $t.Watchers}} · {{len .}}{{end}}</button>{{end}}
       </span>
     </nav>
     <h1 class="yt-summary"{{if not $ro}} data-inline="title" tabindex="0" title="{{tr "iss.edit_hint"}}"{{end}}>{{$t.Title}}</h1>
@@ -37,15 +37,14 @@
     </section>
 
     {{if $t.Refs}}<section class="yt-block yt-refs-wrap"><h3>{{tr "iss.references"}}</h3><div class="yt-refs md"{{if not $ro}} data-inline="refs" tabindex="0" title="{{tr "iss.refs_edit"}}"{{end}}>{{md $t.Refs}}</div></section>
-    {{else if not $ro}}<section class="yt-block yt-refs-wrap" hidden data-refs-empty><h3>{{tr "iss.references"}}</h3><div class="yt-refs md" data-inline="refs" tabindex="0"></div></section>
-    <button type="button" class="link small yt-add-refs" data-add-refs>{{tr "iss.add_refs"}}</button>{{end}}
+    {{else if not $ro}}<section class="yt-block yt-refs-wrap" hidden data-refs-empty><h3>{{tr "iss.references"}}</h3><div class="yt-refs md" data-inline="refs" tabindex="0"></div></section>{{end}}
     <section class="yt-checklists">{{template "checklists" .}}</section>
-    {{template "git-block" .Code}}
+    {{if .Code.Repos}}{{template "git-block" .Code}}{{else if .Code.Show}}<div class="yt-fold" data-fold="code">{{template "git-block" .Code}}</div>{{end}}
     {{/* markdown как есть, экранирован шаблоном */}}
     {{if not $ro}}<template data-raw="title">{{$t.Title}}</template><template data-raw="description">{{$t.Description}}</template><template data-raw="refs">{{$t.Refs}}</template>{{end}}
 
     {{with $t.Relations}}
-    <section class="yt-block" aria-label="{{tr "iss.links"}}">
+    <section class="yt-block{{if not $.LinkCount}} yt-fold" data-fold="link{{end}}" aria-label="{{tr "iss.links"}}">
       <h3>{{tr "iss.links"}} <span>{{$.LinkCount}}</span></h3>
       {{if $.LinkCount}}<ul class="yt-links">
         {{with .Parent}}{{template "link-row" (dict "R" . "Kind" (or (and (eq .Type "epic") (tr "iss.k_epic")) (tr "iss.k_parent")) "Type" "subtask_of" "RO" $ro)}}{{end}}
@@ -55,8 +54,8 @@
         {{range .Duplicates}}{{template "link-row" (dict "R" . "Kind" (tr "iss.k_duplicates") "Type" "duplicates" "RO" $ro)}}{{end}}
         {{range .DuplicatedBy}}{{template "link-row" (dict "R" . "Kind" (tr "iss.k_duplicated_by") "Type" "duplicated_by" "RO" $ro)}}{{end}}
       </ul>{{end}}
-      {{if not $ro}}<details class="yt-add">
-        <summary>{{tr "iss.add_link"}}</summary>
+      {{if not $ro}}<details class="yt-add yt-add-link">
+        <summary>{{tr "iss.add_link_short"}}</summary>
         <form data-form="link" class="inline-form"{{if can "create" $t.Project}} data-link-new="{{$t.Handle}}" data-link-title="{{$t.Title}}"{{end}}>
           <span>{{tr "iss.this_issue"}}</span>
           <select name="type" aria-label="{{tr "iss.link_type"}}">
@@ -68,7 +67,7 @@
       </details>{{end}}
     </section>
 
-    <section class="yt-block" aria-label="{{if eq $t.Type "epic"}}{{tr "iss.in_epic"}}{{else}}{{tr "iss.subtasks"}}{{end}}">
+    {{if .Subtasks}}<section class="yt-block" aria-label="{{if eq $t.Type "epic"}}{{tr "iss.in_epic"}}{{else}}{{tr "iss.subtasks"}}{{end}}">
       <h3>{{if eq $t.Type "epic"}}{{tr "iss.in_epic"}}{{else}}{{tr "iss.subtasks"}}{{end}} <span>{{len .Subtasks}}</span>
         {{with $t.Subtasks}}<span class="yt-prog" title="{{tr "iss.prog_hint"}}">
           <span class="bar"><i style="width:{{pct .Done .Total}}%"></i></span>{{tr "iss.prog" .Done .Total .DonePoints .Points}}{{if .Unestimated}}{{tr "iss.unest" .Unestimated}}{{end}}</span>{{end}}
@@ -76,11 +75,10 @@
       {{if .Subtasks}}<ul class="yt-links yt-subs">
         {{range .Subtasks}}{{template "link-row" (dict "R" . "Kind" "" "Type" "parent_of" "RO" $ro)}}{{end}}
       </ul>{{end}}
-      {{if and (not $ro) (ne $t.Type "subtask") (can "create" $t.Project)}}<button type="button" class="link yt-add-btn" data-new="issue" data-parent="{{$t.ID}}" data-parent-label="{{$t.Handle}} {{$t.Title}}" data-parent-type="{{$t.Type}}" data-project="{{$t.Project}}" data-type="{{if eq $t.Type "epic"}}task{{else}}subtask{{end}}" data-title="{{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}">+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}</button>{{end}}
-    </section>
+    </section>{{end}}
     {{end}}
 
-    <section class="yt-block" aria-label="{{tr "iss.attachments"}}">
+    {{if $t.Attachments}}<section class="yt-block" aria-label="{{tr "iss.attachments"}}">
       <h3>{{tr "iss.attachments"}} <span>{{len $t.Attachments}}</span></h3>
       {{if $t.Attachments}}<ul class="yt-links yt-files">{{range $t.Attachments}}
         <li class="file"><span class="kind">{{fileKind .Name .Mime}} · {{sizeEn .Size}}</span>
@@ -89,11 +87,17 @@
           <span class="muted small"{{whoAttr .Author}}>{{who .Author}} · {{whenEn .CreatedAt}}</span>
           {{if and (not $t.ProjectArchived) (or $del (and $com (eq .Author $.Owner)))}}<button type="button" class="x" data-attach-delete="{{.ID}}" data-name="{{.Name}}" title="{{tr "iss.att_delete"}}" aria-label="{{tr "iss.att_delete_aria" .Name}}">×</button>{{end}}</li>
       {{end}}</ul>{{end}}
-      {{if not $ro}}<div class="yt-upload">
-        <label class="yt-btn">{{tr "iss.attach"}} <input type="file" multiple data-attach="{{$t.ID}}"></label>
-        <span class="muted small">{{if .AttachMax}}{{tr "iss.attach_hint" (sizeEn .AttachMax)}}{{else}}{{tr "iss.attach_off"}}{{end}}</span>
-      </div>{{end}}
-    </section>
+    </section>{{end}}
+
+    {{/* what is empty is one button here, the section it belongs to stays folded until then */}}
+    <div class="yt-addrow">
+      {{if not $ro}}{{range $key := list "cf_dor" "cf_dod"}}{{with index $t.Fields $key}}{{if not .Items}}<button type="button" class="yt-btn" data-unfold="{{$key}}">+ {{if eq $key "cf_dor"}}{{tr "cl.dor"}}{{else}}{{tr "cl.dod"}}{{end}}</button>{{end}}{{end}}{{end}}
+      <button type="button" class="yt-btn" data-unfold="link">+ {{tr "iss.add_link_short"}}</button>
+      {{if and (ne $t.Type "subtask") (can "create" $t.Project)}}<button type="button" class="yt-btn yt-add-btn" data-new="issue" data-parent="{{$t.ID}}" data-parent-label="{{$t.Handle}} {{$t.Title}}" data-parent-type="{{$t.Type}}" data-project="{{$t.Project}}" data-type="{{if eq $t.Type "epic"}}task{{else}}subtask{{end}}" data-title="{{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}">+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask_short"}}{{end}}</button>{{end}}
+      <label class="yt-btn yt-attach" title="{{if .AttachMax}}{{tr "iss.attach_hint" (sizeEn .AttachMax)}}{{else}}{{tr "iss.attach_off"}}{{end}}">+ {{tr "iss.attach_short"}} <input type="file" multiple data-attach="{{$t.ID}}" aria-label="{{tr "iss.attach"}}"></label>
+      {{if not $t.Refs}}<button type="button" class="yt-btn" data-add-refs>+ {{tr "iss.add_refs_short"}}</button>{{end}}{{end}}
+      {{if and .Code.Show (not .Code.Repos)}}<button type="button" class="yt-btn" data-unfold="code">+ {{tr "iss.add_repo"}}</button>{{end}}
+    </div>
 
     {{/* ставит issue.js из localStorage; без скрипта видно всё по порядку */}}
     {{$act := .Activity}}
@@ -165,11 +169,12 @@
 {{end}}
 
 {{define "checklist"}}{{with index .T.Fields .Key}}{{$n := len .Items}}
-<details class="yt-cl" data-checklist="{{$.Key}}"{{if $.Open}} open{{end}}>
+{{$left := .Progress.RequiredLeft}}{{$mixed := false}}{{range .Items}}{{if .Required}}{{$mixed = true}}{{end}}{{end}}
+<details class="yt-cl{{if not $n}} yt-fold" data-fold="{{$.Key}}{{end}}" data-checklist="{{$.Key}}"{{if or $.Open $left (not $n)}} open{{end}}>
   <summary><span class="cl-title">{{$.Title}}</span>{{if $n}} <span class="cl-prog" data-cl-prog title="{{tr "cl.prog_hint"}}">{{.Progress.Done}} / {{.Progress.Total}}</span>{{end}}</summary>
   {{if $n}}<ul class="cl-items">{{range $i, $it := .Items}}
-    <li class="cl-item{{if $it.Done}} done{{end}}" data-cl-id="{{$it.ID}}" data-cl-pos="{{$i}}"><label{{if $it.Done}} title="{{tr "cl.ticked_by" (whoTitle $it.By)}}"{{end}}><input type="checkbox" data-cl-item="{{$it.ID}}"{{if $it.Done}} checked{{end}}{{if $.RO}} disabled{{end}}> <span class="cl-text">{{$it.Text}}</span></label>{{if $it.Required}} <span class="cl-req" title="{{tr "cl.required"}}">{{tr "cl.req_mark"}}</span>{{end}}
-      {{- if not $.RO}}<span class="cl-acts">
+    <li class="cl-item{{if $it.Done}} done{{end}}" data-cl-id="{{$it.ID}}" data-cl-pos="{{$i}}"><label{{if $it.Done}} title="{{tr "cl.ticked_by" (whoTitle $it.By)}}"{{end}}><input type="checkbox" data-cl-item="{{$it.ID}}"{{if $it.Done}} checked{{end}}{{if $.RO}} disabled{{end}}> <span class="cl-text">{{$it.Text}}</span></label>{{if and $mixed (not $it.Required)}} <span class="cl-opt">{{tr "cl.opt_mark"}}</span>{{end}}
+      {{- if not $.RO}}<button type="button" class="cl-more" data-cl-more aria-expanded="false" aria-label="{{tr "cl.more"}}" title="{{tr "cl.more"}}">…</button><span class="cl-acts">
         <button type="button" data-cl-act="req" aria-pressed="{{$it.Required}}" title="{{if $it.Required}}{{tr "cl.make_opt"}}{{else}}{{tr "cl.make_req"}}{{end}}" aria-label="{{if $it.Required}}{{tr "cl.make_opt"}}{{else}}{{tr "cl.make_req"}}{{end}}">!</button>
         <button type="button" data-cl-act="up" title="{{tr "cl.up"}}" aria-label="{{tr "cl.up"}}">↑</button>
         <button type="button" data-cl-act="down" title="{{tr "cl.down"}}" aria-label="{{tr "cl.down"}}">↓</button>
@@ -177,8 +182,8 @@
         <button type="button" data-cl-act="del" class="danger" title="{{tr "cl.remove"}}" aria-label="{{tr "cl.remove"}}">×</button>
       </span>{{end}}</li>{{end}}
   </ul>{{else}}<p class="cl-empty muted small">{{tr "cl.empty"}}</p>{{end}}
-  {{if .Progress.RequiredLeft}}<p class="cl-left muted small">{{tr "cl.req_left" .Progress.RequiredLeft}}</p>{{end}}
-  {{if not $.RO}}<form class="cl-add" data-cl-add>
+  {{if not $.RO}}{{if $n}}<button type="button" class="link small cl-add-btn" data-unfold="add:{{$.Key}}">+ {{tr "cl.add_item"}}</button>{{end}}
+  <form class="cl-add{{if $n}} yt-fold{{end}}"{{if $n}} data-fold="add:{{$.Key}}"{{end}} data-cl-add="{{$.Key}}">
     <input name="text" maxlength="200" required placeholder="{{tr "cl.add_ph"}}" aria-label="{{tr "cl.add_ph"}}">
     <label class="cl-rq"><input type="checkbox" name="required"> {{tr "cl.required"}}</label>
     <button type="submit">{{tr "cl.add"}}</button>
@@ -220,7 +225,7 @@
   <span class="k">{{tr "fld.reporter"}}</span><span class="v{{if not .Reporter}} empty{{end}}"{{with .Reporter}}{{whoAttr .}}{{end}}>{{with .Reporter}}{{ava . false}} {{who .}}{{else}}—{{end}}</span>
 </div>
 <div class="sep"></div>
-<div class="fr" data-current="{{with $t.SprintID}}{{.}}{{else}}{{if $t.NextSprint}}next{{end}}{{end}}" data-field="sprint" data-kind="list" data-search{{if $pl}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+<div class="fr"{{if $pl}} data-pick-of="{{$t.ID}}" data-pick-status="{{$t.Status}}" data-pick-status-label="{{$t.StatusLabel}}" data-pick-sprint="{{with $t.SprintID}}{{.}}{{else}}{{if $t.NextSprint}}next{{end}}{{end}}" data-pick-sprint-name="{{if $t.NextSprint}}{{tr "bl.next_sprint"}}{{else}}{{$t.SprintName}}{{end}}" data-pick-handle="{{$t.Handle}}"{{if not (or $t.SprintID $t.NextSprint)}}{{with .Quick}} data-quick="{{.ID}}"{{else}}{{if and (ne $t.Category "done") (ne $t.Category "cancelled")}} data-quick="next"{{end}}{{end}}{{end}}{{end}} data-current="{{with $t.SprintID}}{{.}}{{else}}{{if $t.NextSprint}}next{{end}}{{end}}" data-field="sprint" data-kind="list" data-search{{if $pl}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.sprint"}}</span>
   <span class="v{{if not (or $t.SprintName $t.NextSprint)}} empty{{end}}">{{if $t.SprintName}}{{if eq $t.SprintState "closed"}}<a href="/sprints/{{deref $t.SprintID}}">{{$t.SprintName}}</a>{{else}}{{$t.SprintName}}{{end}}{{range .TaskSprints}}{{if and $t.SprintID (eq .ID (deref $t.SprintID))}}{{if eq .State "active"}}{{with .DaysLeft}} <span class="muted">{{trn "fld.days_left" .}}</span>{{end}}{{else}} <span class="muted">{{tr "fld.planned"}}</span>{{end}}{{end}}{{end}}{{if eq $t.SprintState "closed"}} <span class="muted">{{tr "fld.closed"}}</span>{{end}}{{else}}{{if $t.NextSprint}}{{tr "bl.next_sprint"}}{{else}}—{{end}}{{end}}</span>
   {{if $pl}}<template>
@@ -229,7 +234,8 @@
     {{$grp := ""}}{{range .TaskSprints}}{{if ne .State $grp}}{{$grp = .State}}<div class="grp">{{if eq .State "active"}}{{tr "fld.g_active"}}{{else}}{{tr "fld.g_planned"}}{{end}}</div>{{end}}
     <div class="opt" role="option" data-value="{{.ID}}" data-label="{{.Name}}"{{template "opt-mark" (and $t.SprintID (eq .ID (deref $t.SprintID)))}}><span>{{.Name}}</span><span class="oh">{{if .StartDate}}{{dateEn .StartDate}}{{end}}{{if .EndDate}} – {{dateEn .EndDate}}{{end}} · {{.Points}}{{with .Capacity}} / {{.}}{{end}} SP</span></div>
     {{else}}<div class="note">{{tr "fld.no_open_sprints"}} {{if canSprint 0}}<button type="button" class="link" data-new="sprint" data-task="{{$t.ID}}">{{tr "pl.new"}}</button>{{end}}</div>{{end}}
-    {{if and (ne $t.Category "done") (ne $t.Category "cancelled")}}<div class="opt" role="option" data-value="next" data-label="{{tr "bl.next_sprint"}}"{{template "opt-mark" $t.NextSprint}}><span>{{tr "bl.next_sprint"}}</span></div>{{end}}</template>{{end}}
+    {{if and (ne $t.Category "done") (ne $t.Category "cancelled")}}<div class="opt" role="option" data-value="next" data-label="{{tr "bl.next_sprint"}}"{{template "opt-mark" $t.NextSprint}}><span>{{tr "bl.next_sprint"}}</span></div>{{end}}
+    {{if and .TaskSprints (canSprint 0)}}<div class="opt new" role="option" data-create="sprint" data-label="{{tr "js.app.new_sprint_opt"}}">{{tr "js.app.new_sprint_opt"}}</div>{{end}}</template>{{end}}
 </div>
 {{if .SprintPast}}<div class="fr ro" data-field="sprints">
   <span class="k">{{tr "fld.sprints"}}</span>
@@ -301,8 +307,6 @@
 <div class="sep"></div>
 <div class="fr ro" data-field="watchers">
   <span class="k">{{tr "fld.watchers"}}</span>
-  <span class="v">{{range $t.Watchers}}{{ava .Who false}}{{end}}{{if not $t.Watchers}}<span class="muted">{{tr "fld.nobody"}}</span>{{end}}
-    {{$me := false}}{{range $t.Watchers}}{{if eq .Who $.Owner}}{{$me = true}}{{end}}{{end}}{{if can "browse" $t.Project}}<button type="button" class="link small" data-watch="{{$t.ID}}" data-on="{{if $me}}0{{else}}1{{end}}">{{if $me}}{{tr "iss.unwatch"}}{{else}}{{tr "iss.watch"}}{{end}}</button>{{end}}</span>
+  <span class="v">{{range $t.Watchers}}{{ava .Who false}}{{end}}{{if not $t.Watchers}}<span class="muted">{{tr "fld.nobody"}}</span>{{end}}</span>
 </div>
-<p class="pf">{{with .Reporter}}<span{{whoAttr .}}>{{tr "iss.created_by" (who .) (whenEn $.ReporterAt)}}</span> · {{end}}{{tr "iss.updated" (agoEn $t.UpdatedAt)}}{{if $t.DoneAt}}{{tr "iss.resolved" (whenEn $t.DoneAt)}}{{end}} · #{{$t.ID}}</p>
 {{end}}

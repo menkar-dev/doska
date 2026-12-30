@@ -64,7 +64,7 @@ func TestBrowserCreateFromBacklogPeople(t *testing.T) {
 		u.task("alpha", "Known assignee", map[string]any{"assignee": "bot-docs"})
 		check := func(who string) {
 			u.open("/backlog?project=alpha")
-			f := u.newForm("#main [data-new=issue]:not([data-parent])")
+			f := u.newForm("header.top [data-new=issue]")
 			if !strings.HasSuffix(strings.ToLower(f["reporter"]), who) || f["assignee"] != "" {
 				u.Fatalf("%s: в форме автор %q, исполнитель %q", who, f["reporter"], f["assignee"])
 			}
@@ -76,7 +76,7 @@ func TestBrowserCreateFromBacklogPeople(t *testing.T) {
 			if !strings.HasPrefix(strings.TrimPrefix(u.url(), u.base), "/backlog") || plain.Assignee != "" {
 				u.Errorf("%s: адрес %s, исполнитель %q", who, u.url(), plain.Assignee)
 			}
-			u.newForm("#main [data-new=issue]:not([data-parent])")
+			u.newForm("header.top [data-new=issue]")
 			u.click("#dlg-issue [data-create-me]")
 			mine := u.submitNew("Mine by " + who)
 			u.open("/browse/" + mine.Handle())
@@ -115,14 +115,15 @@ func TestBrowserCreatePlaces(t *testing.T) {
 			{"бэклог доски", "/?project=alpha", `[data-backlog-panel] [data-new=issue]`, map[string]string{"sprint": ""}, "backlog", 0, 0},
 			{"дорожка эпика", "/?project=alpha&lanes=epic", fmt.Sprintf(`.yt-lane[data-lane=e%d] [data-add-card]`, epic.ID),
 				map[string]string{"parent": id(epic.ID), "sprint": "current", "type": "task"}, "ready", w.cur.ID, epic.ID},
-			{"бэклог", "/backlog?project=alpha", "#main [data-new=issue]", map[string]string{"project": "alpha", "sprint": ""}, "backlog", 0, 0},
+			{"бэклог", "/backlog?project=alpha", "header.top [data-new=issue]", map[string]string{"project": "alpha", "sprint": ""}, "backlog", 0, 0},
 			{"идущий спринт", "/sprints?project=alpha", fmt.Sprintf(`[data-new=issue][data-in-sprint="%d"]`, w.cur.ID), map[string]string{"project": "alpha", "sprint": "current"}, "ready", w.cur.ID, 0},
 			{"следующий спринт", "/sprints", fmt.Sprintf(`[data-new=issue][data-in-sprint="%d"]`, w.next.ID), map[string]string{"sprint": "next"}, "ready", w.next.ID, 0},
 			{"дальний спринт", "/sprints", fmt.Sprintf(`[data-new=issue][data-in-sprint="%d"]`, later.ID), map[string]string{"sprint": id(later.ID)}, "ready", later.ID, 0},
 			{"эпик", "/browse/" + epic.Handle(), ".yt-add-btn[data-new=issue]", map[string]string{"parent": id(epic.ID), "type": "task", "project": "alpha"}, "backlog", 0, epic.ID},
 			{"подзадача", "/browse/" + w.b1.Handle(), ".yt-add-btn[data-new=issue]", map[string]string{"parent": id(w.b1.ID), "type": "subtask"}, "backlog", 0, w.b1.ID},
 			{"дорожная карта", "/roadmap?project=beta", "#main [data-new=issue]", map[string]string{"type": "epic", "project": "beta"}, "backlog", 0, 0},
-			{"импорт из CSV", "/settings/import", "header.top [data-new=issue]", map[string]string{"project": "", "sprint": ""}, "backlog", 0, 0},
+			// no project on the page: the one the last card went to
+			{"импорт из CSV", "/settings/import", "header.top [data-new=issue]", map[string]string{"project": "beta", "sprint": ""}, "backlog", 0, 0},
 		} {
 			u.open(c.path)
 			got := u.newForm(c.sel)
@@ -164,7 +165,7 @@ func TestBrowserCreateNextSprintMark(t *testing.T) {
 		u.project("alpha", "Alpha")
 		u.login()
 		u.open("/backlog?project=alpha")
-		u.newForm("#main [data-new=issue]")
+		u.newForm("header.top [data-new=issue]")
 		u.setValue("#dlg-issue select[name=sprint]", "next")
 		tk := u.submitNew("Later")
 		u.waitToast("Next sprint", false)
@@ -185,7 +186,7 @@ func TestBrowserCreateLinked(t *testing.T) {
 		a := u.task("alpha", "Source", nil)
 		u.login()
 		u.open("/browse/" + a.Handle())
-		u.click("details.yt-add > summary")
+		u.click("[data-unfold=link]")
 		u.setValue("form[data-form=link] select[name=type]", "blocks")
 		u.click("[data-link-pick]")
 		u.wait("комбобокс", `document.activeElement.matches(".combo input")`)
@@ -366,7 +367,7 @@ func TestBrowserCreatePhone(t *testing.T) {
 			u.viewport(390, 844)
 			u.open("/backlog?project=alpha")
 			snap("phone-page-"+lang, 390, 844)
-			u.newForm("#main [data-new=issue]")
+			u.newForm("header.top [data-new=issue]")
 			if over := u.jsInt(`(() => { const d = ` + issueDlg + `; return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); })()`); over > 0 {
 				u.Errorf("%s: лишняя ширина %d", lang, over)
 			}
@@ -381,7 +382,7 @@ func TestBrowserCreatePhone(t *testing.T) {
 				u.dark(dark)
 				theme := map[bool]string{false: "light", true: "dark"}[dark]
 				u.open("/backlog?project=alpha")
-				u.newForm("#main [data-new=issue]")
+				u.newForm("header.top [data-new=issue]")
 				snap("backlog-"+lang+"-"+theme, 1280, 900)
 				u.open("/?project=alpha")
 				snap("board-"+lang+"-"+theme, 1280, 900)

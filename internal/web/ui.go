@@ -1205,6 +1205,17 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	bulk := a.bulkOptions(r.Context(), f.Project, langOf(r))
 	c := a.common(r, "backlog", "title.backlog")
 	c.Scripts = []string{"/static/groups.js"}
+	for i := range byProject {
+		for _, p := range c.Projects {
+			if p.Key == byProject[i].Key {
+				byProject[i].Label = p.Name
+			}
+		}
+	}
+	filtered := false
+	for k, v := range q {
+		filtered = filtered || (k != "group" && strings.Join(v, "") != "" && !(k == "sort" && v[0] == "rank"))
+	}
 	mode := listGroupMode(q.Get("group"))
 	code := http.StatusOK
 	if problem != nil {
@@ -1223,7 +1234,10 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Groups    []*listGroup
 		Problem   *jqlProblem
 		Next      nextGroup
-	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode), problem, next})
+		Filtered  bool // a filter in the address opens the panel
+		ByValue   bool // value and score are what the list is ordered by
+	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode), problem, next,
+		filtered, f.Sort == "score"})
 }
 
 // старые /t/{id|KEY}: 301 на /browse/KEY
