@@ -376,10 +376,20 @@ func TestSecretIsSealedWithTheServerKey(t *testing.T) {
 	}
 	// the same database under another key: the app's codes cannot be checked, recovery codes still work
 	e.svc.SecondStep().UseSecretKey("another-server-key-0123456789abcdef")
-	p := e.code(t, e.pending(t, "anna", "anna-password-1"), d.next())
-	if p.code == 303 || !strings.Contains(p.body, "server key has changed") {
-		t.Fatalf("another key: %d %s", p.code, p.body)
+	owner := e.signIn(t, store.OwnerUser, "owner-password-1")
+	// whoever has only the password is told nothing of the server; an administrator is told in the settings
+	for key, told := range map[string]string{"another-server-key-0123456789abcdef": "not the one the second step was set up with",
+		"": "the server has no TASKBOARD_SECRET_KEY"} {
+		e.svc.SecondStep().UseSecretKey(key)
+		p := e.code(t, e.pending(t, "anna", "anna-password-1"), d.next())
+		if p.code != 401 || !strings.Contains(p.body, "The code was not accepted.") || strings.Contains(p.body, "TASKBOARD") || strings.Contains(p.body, "server key") {
+			t.Fatalf("code page under key %q: %d %s", key, p.code, p.body)
+		}
+		if got := e.browse(t, "/settings/users", nil, owner); !strings.Contains(got.body, told) {
+			t.Fatalf("settings under key %q do not say what is wrong", key)
+		}
 	}
+	p := answer{}
 	if p = e.code(t, e.pending(t, "anna", "anna-password-1"), codes[0]); p.code != 303 {
 		t.Fatalf("a recovery code under another key: %d", p.code)
 	}
@@ -460,6 +470,12 @@ func TestSecondStepReset(t *testing.T) {
 	if p := e.browse(t, "/settings/users", nil, b); !strings.Contains(p.body, `data-act="reset-second"`) {
 		t.Fatal("no reset button")
 	}
+	// not by a token, an administrator's own included
+	var mine struct{ Token string }
+	jsonInto(t, admin.want(t, "POST", fmt.Sprintf("/api/v1/users/%d/tokens", boris), map[string]any{"name": "ci"}, 201), &mine)
+	if code, out := withToken(t, e.srv, mine.Token, "DELETE", path(anna), nil); code != 403 {
+		t.Fatalf("a personal token resets: %d %s", code, out)
+	}
 	admin.want(t, "DELETE", path(boris), nil, 403)
 	admin.want(t, "DELETE", path(ownerID), nil, 403)
 	if code, _ := asAgent(t, e.srv, "DELETE", path(anna), nil); code != 403 {
@@ -538,6 +554,7 @@ func TestRequiredForAdministrators(t *testing.T) {
 
 func TestTokensPassTheSecondStep(t *testing.T) {
 	e := newRunsEnv(t, 5, func(c *Config) { c.IssueSecret = testIssueSecret })
+	e.svc.SecondStep().UseSecretKey(testSecretKey)
 	var owner, bot int64
 	if err := e.st.DB.QueryRow(`SELECT id FROM users WHERE kind = 'owner'`).Scan(&owner); err != nil {
 		t.Fatal(err)
@@ -556,13 +573,17 @@ func TestTokensPassTheSecondStep(t *testing.T) {
 		if _, err := tx.PutPendingSecret(context.Background(), owner, "sealed"); err != nil {
 			return err
 		}
-		if _, err := tx.EnableSecondStep(context.Background(), owner, "sealed", 1); err != nil {
-			return err
-		}
-		return tx.SetAdminsNeedSecondStep(context.Background(), true)
+		_, err := tx.EnableSecondStep(context.Background(), owner, "sealed", 1)
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	require, _ := http.NewRequest("POST", e.srv.URL+"/settings/users/second-step", strings.NewReader("required=true"))
+	require.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	require.AddCookie(e.admin.cookie)
+	if resp, err := http.DefaultTransport.RoundTrip(require); err != nil || resp.StatusCode != 303 {
+		t.Fatalf("require: %v %v", err, resp)
 	}
 	if code, _ := boris.do(t, "GET", "/api/v1/projects", nil); code != 403 {
 		t.Fatalf("the browser session of boris: %d", code)
@@ -608,4 +629,170 @@ func TestSecondStepPagesInRussianAndTheGuideForALostPhone(t *testing.T) {
 			t.Errorf("%s does not say what to do when the phone is lost: %v", file, err)
 		}
 	}
+}
+
+// gives a wrong code to a fresh pending sign-in
+func (e *secondEnv) miss(t *testing.T, d *device) answer {
+	t.Helper()
+	return e.code(t, e.pending(t, "anna", "anna-password-1"), d.wrong())
+}
+
+// what a right code gets now: a session, or the pause it has to wait out
+func (e *secondEnv) try(t *testing.T, d *device) (answer, bool) {
+	t.Helper()
+	p := e.code(t, e.pending(t, "anna", "anna-password-1"), d.now())
+	return p, p.cookie(authCookie) != nil
+}
+
+func TestWrongCodesArePausedPerAccount(t *testing.T) {
+	e := newSecondEnv(t, testSecretKey)
+	e.account(t, "anna", "member")
+	mine := e.signIn(t, "anna", "anna-password-1")
+	d, codes := e.enroll(t, mine, "anna-password-1")
+	paused := func(p answer, minutes int) bool {
+		return p.code == 429 && p.cookie(authCookie) == nil && strings.Contains(p.body, fmt.Sprintf("Try again in %d min", minutes))
+	}
+	// past the pause, and on to a code not used yet
+	wait := func(d0 time.Duration) { e.ahead.Add(int64(d0 + 30*time.Second)) }
+
+	step := e.pending(t, "anna", "anna-password-1")
+	for n := range 4 {
+		if p := e.code(t, step, d.wrong()); p.code != 401 || !strings.Contains(p.body, "not accepted") {
+			t.Fatalf("wrong code %d: %d", n+1, p.code)
+		}
+	}
+	fifth := d.wrong()
+	p := e.code(t, step, fifth)
+	if p.code != 401 || !strings.Contains(p.body, "Enter your password again") || !strings.Contains(p.body, `name="password"`) {
+		t.Fatalf("the fifth wrong code ends the pending sign-in: %d %s", p.code, p.body)
+	}
+	if got := e.code(t, step, d.next()); got.header.Get("Location") != "/login" || got.cookie(authCookie) != nil {
+		t.Fatalf("an ended pending sign-in: %d", got.code)
+	}
+	if e.audited(t, "au.second_burned") != 1 || e.audited(t, "au.second_pause") != 1 {
+		t.Fatal("the ended sign-in and the pause are in the audit")
+	}
+	var written string
+	if err := e.st.DB.QueryRow(`SELECT string_agg(text || coalesce(args, ''), ' ') FROM audit WHERE key IN ('au.second_burned', 'au.second_pause')`).Scan(&written); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(written, fifth) {
+		t.Fatal("the code is in the audit")
+	}
+
+	// a right code is not looked at during the pause, and asking does not end the sign-in or lengthen the pause
+	step = e.pending(t, "anna", "anna-password-1")
+	for range 7 {
+		if p := e.code(t, step, d.now()); !paused(p, 1) {
+			t.Fatalf("during the pause: %d %s", p.code, p.body)
+		}
+	}
+	// kept in the database, so a restart does not end it
+	restarted := service.New(e.st)
+	restarted.SecondStep().UseSecretKey(testSecretKey)
+	h, err := newEnrollingHandlerWith(e.st, restarted, Config{AllowedHosts: []string{"*"}, SessionKey: []byte(testSecretKey)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	other := &secondEnv{srv: srv, st: e.st, svc: restarted}
+	if p := other.code(t, step, d.now()); !paused(p, 1) {
+		t.Fatalf("after a restart: %d", p.code)
+	}
+	// nor do the forms of a signed-in person get around it
+	got := e.browse(t, "/account/second-step/off", url.Values{"password": {"anna-password-1"}, "code": {d.now()}}, mine)
+	if got.code == 303 || !strings.Contains(got.body, "Try again in") {
+		t.Fatalf("turning off during the pause: %d", got.code)
+	}
+
+	for _, v := range []struct {
+		before time.Duration
+		pause  int
+	}{{time.Minute, 5}, {5 * time.Minute, 15}, {15 * time.Minute, 60}, {time.Hour, 60}} {
+		wait(v.before)
+		if p := e.miss(t, d); p.code != 401 {
+			t.Fatalf("after %v: %d", v.before, p.code)
+		}
+		if p, in := e.try(t, d); in || !paused(p, v.pause) {
+			t.Fatalf("after %v want a pause of %d min: %d %s", v.before, v.pause, p.code, p.body)
+		}
+	}
+
+	// a right code ends the count
+	wait(time.Hour)
+	if p, in := e.try(t, d); !in {
+		t.Fatalf("after the pause: %d %s", p.code, p.body)
+	}
+	for range 4 {
+		e.miss(t, d)
+	}
+	d.next()
+	if p, in := e.try(t, d); !in {
+		t.Fatalf("four in a row pause nothing: %d %s", p.code, p.body)
+	}
+
+	// recovery codes are not paused, and one of them ends the pause too
+	for range 5 {
+		e.miss(t, d)
+	}
+	if p, in := e.try(t, d); in || !paused(p, 1) {
+		t.Fatalf("not paused: %d", p.code)
+	}
+	if p := e.code(t, e.pending(t, "anna", "anna-password-1"), codes[0]); p.cookie(authCookie) == nil {
+		t.Fatalf("a recovery code during the pause: %d %s", p.code, p.body)
+	}
+	d.next()
+	if p, in := e.try(t, d); !in {
+		t.Fatalf("after a recovery code: %d %s", p.code, p.body)
+	}
+}
+
+func TestCodesGivenAtOnceAreCountedOneByOne(t *testing.T) {
+	e := newSecondEnv(t, testSecretKey)
+	e.account(t, "anna", "member")
+	d, _ := e.enroll(t, e.signIn(t, "anna", "anna-password-1"), "anna-password-1")
+	steps := make([]*http.Cookie, 12)
+	for i := range steps {
+		steps[i] = e.pending(t, "anna", "anna-password-1")
+	}
+	wrong := d.wrong()
+	var wg sync.WaitGroup
+	for _, s := range steps {
+		wg.Go(func() { e.code(t, s, wrong) })
+	}
+	wg.Wait()
+	var checked int
+	if err := e.st.DB.QueryRow(`SELECT wrong_codes FROM second_steps`).Scan(&checked); err != nil {
+		t.Fatal(err)
+	}
+	if checked != 5 {
+		t.Fatalf("codes looked at before the pause: %d", checked)
+	}
+}
+
+func TestPendingSignInEndsWithTheAccountsSessions(t *testing.T) {
+	e := newSecondEnv(t, testSecretKey)
+	anna := e.account(t, "anna", "member")
+	_, codes := e.enroll(t, e.signIn(t, "anna", "anna-password-1"), "anna-password-1")
+	owner := &sess{e.srv, e.signIn(t, store.OwnerUser, "owner-password-1")}
+	user := fmt.Sprintf("/api/v1/users/%d", anna)
+	gone := func(what, pw string, change func()) {
+		t.Helper()
+		step := e.pending(t, "anna", pw)
+		change()
+		if p := e.code(t, step, codes[0]); p.header.Get("Location") != "/login" || p.cookie(authCookie) != nil {
+			t.Errorf("after %s the pending sign-in lives: %d", what, p.code)
+		}
+	}
+	gone("a password change", "anna-password-1", func() {
+		owner.want(t, "POST", user+"/password", map[string]any{"password": "anna-password-2"}, 200)
+	})
+	gone("a block", "anna-password-2", func() {
+		owner.want(t, "PATCH", user, map[string]any{"disabled": true}, 200)
+	})
+	owner.want(t, "PATCH", user, map[string]any{"disabled": false}, 200)
+	gone("a reset", "anna-password-2", func() {
+		owner.want(t, "DELETE", user+"/second-step", nil, 200)
+	})
 }

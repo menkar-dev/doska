@@ -90,7 +90,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	second, required, err := a.svc.SecondStep().Overview(ctx)
+	second, err := a.svc.SecondStep().Overview(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -109,8 +109,8 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	var agents, retired []agentRow
 	for _, u := range all {
 		p := service.PrincipalOf(ctx)
-		row := userRow{UserDTO: u, Seen: seen[u.ID], Second: second[u.ID],
-			Resettable: second[u.ID] && u.Kind == service.KindHuman && p != nil && p.UserID != u.ID}
+		row := userRow{UserDTO: u, Seen: seen[u.ID], Second: second.On[u.ID],
+			Resettable: second.On[u.ID] && u.Kind == service.KindHuman && p != nil && p.UserID != u.ID}
 		if u.Kind != service.KindAgent {
 			people = append(people, row)
 			continue
@@ -156,7 +156,9 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		// внешнее имя без HTTPS_ONLY
 		PlainExternal  bool
 		SecondRequired bool
-	}{c, people, agents, retired, lease, roles, string(a.sharedMode), usage, service.LegacyAll, a.plainExternal, required})
+		KeyMissing     bool
+		KeyChanged     bool
+	}{c, people, agents, retired, lease, roles, string(a.sharedMode), usage, service.LegacyAll, a.plainExternal, second.Required, second.KeyMissing, second.KeyChanged})
 }
 
 type schemeRow struct {

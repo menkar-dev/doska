@@ -200,6 +200,7 @@ func (s fakeSessions) DeleteExpired(context.Context, time.Time) error {
 }
 func (s fakeSessions) DeleteSession(context.Context, string) error                  { s.f.call("close"); return nil }
 func (s fakeSessions) DeleteOtherUserSessions(context.Context, int64, string) error { return nil }
+func (s fakeSessions) CountWrongOnPending(context.Context, string) (int, error)     { return 0, nil }
 func (s fakeSessions) TakeSession(context.Context, string) (bool, error)            { return false, nil }
 
 type noSecondStep struct{ SecondStepTx }

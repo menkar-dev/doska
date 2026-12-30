@@ -95,6 +95,11 @@ app for time-based one-time codes), then the code the app shows. The board then 
 on signing in takes the password and a code. It needs `TASKBOARD_SECRET_KEY` (`openssl rand -hex 32`); keep the key with
 your backups. Keep the clock of the server right: a code is taken within one step of 30 seconds either way.
 
+Five wrong codes from the app in a row, and the board stops taking them for that account: for 1 minute, then 5, 15
+and 60 with each further wrong one, until a right code. Recovery codes are taken meanwhile, so nobody who knows your
+password can lock you out. Five wrong codes also end the sign-in that waits for one: the password is asked again. Pauses
+and ended sign-ins are written to the audit; if you did not cause them, change your password.
+
 Turning it off and making new recovery codes ask for the password and a code, and end your other sessions. A global
 administrator can require the second step from global administrators (Settings, Users): one who has not turned it on
 sees only the page where it is turned on. Tokens of agents, REST, MCP and `doska-runner` work as before.
@@ -109,6 +114,13 @@ sees only the page where it is turned on. Tokens of agents, REST, MCP and `doska
    `DB_PATH` and `DATABASE_URL`), with the name of the account.
 
 Resets end the sessions of the person and are written to the audit.
+
+**A lost or changed `TASKBOARD_SECRET_KEY`.** Codes from the apps can no longer be checked; recovery codes still work,
+and the list of users says what is wrong. If the former key is in a backup of `.env`, put it back and restart: nothing
+else is needed. Otherwise set a new key and have everyone set the second step up again: a person with a recovery code
+signs in, turns it off with another recovery code and turns it on; the others are reset as above
+(`-reset-second-step` for the owner). While there is no key, nobody can turn the second step on, so administrators who
+are required to have it and do not cannot get past that page until a key is set.
 
 ## Agent tokens
 

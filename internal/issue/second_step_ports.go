@@ -1,6 +1,9 @@
 package issue
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // SecondStep is the authenticator of one person.
 type SecondStep struct {
@@ -10,19 +13,27 @@ type SecondStep struct {
 	// false: shown, but no code has confirmed it yet
 	Enabled  bool
 	LastStep int64
+	// no six-digit code is taken before this moment
+	PausedUntil time.Time
 }
 
 type SecondStepRepo interface {
 	SecondStepOf(ctx context.Context, userID int64) (s SecondStep, found bool, err error)
 	RecoveryCodesLeft(ctx context.Context, userID int64) (int, error)
-	// those who have it on
-	SecondStepUsers(ctx context.Context) (map[int64]bool, error)
+	// those that are on
+	EnabledSecondSteps(ctx context.Context) ([]SecondStep, error)
 	AdminsNeedSecondStep(ctx context.Context) (bool, error)
 }
 
 // Every write reports whether it applied, so that two requests cannot both use one thing.
 type SecondStepTx interface {
 	SecondStepRepo
+	// reads and holds the row until the transaction ends, so that attempts on one account take turns
+	LockSecondStep(ctx context.Context, userID int64) (SecondStep, bool, error)
+	// one more wrong six-digit code; returns how many in a row
+	CountWrongCode(ctx context.Context, userID int64) (int, error)
+	PauseCodes(ctx context.Context, userID int64, until time.Time) error
+	ForgetWrongCodes(ctx context.Context, userID int64) error
 	// false: it is already on
 	PutPendingSecret(ctx context.Context, userID int64, sealed string) (bool, error)
 	// false: the pending secret is another one by now

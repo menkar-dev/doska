@@ -68,6 +68,8 @@ type SessionTx interface {
 	DeleteUserSessions(ctx context.Context, userID int64) error
 	// keep empty: all of them
 	DeleteOtherUserSessions(ctx context.Context, userID int64, keep string) error
+	// one more wrong code for a pending sign-in; returns how many it had
+	CountWrongOnPending(ctx context.Context, id string) (int, error)
 	// false: there was no such row
 	TakeSession(ctx context.Context, id string) (bool, error)
 }

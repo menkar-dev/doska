@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -9,9 +11,10 @@ import (
 )
 
 var (
-	ErrSecondStep = issue.ErrSecondStep
-	ErrNoPending  = issue.ErrNoPending
-	ErrBadCode    = issue.ErrBadCode
+	ErrSecondStep   = issue.ErrSecondStep
+	ErrNoPending    = issue.ErrNoPending
+	ErrBadCode      = issue.ErrBadCode
+	ErrPendingSpent = issue.ErrPendingSpent
 )
 
 const PendingTTL = issue.PendingTTL
@@ -29,6 +32,9 @@ type SecondStepService struct {
 	acl      Access
 	now      func() time.Time
 	key      string
+	// whether administrators must have it, read once: only Require changes it
+	required atomic.Pointer[bool]
+	writing  sync.Mutex
 }
 
 func NewSecondStepService(repo issue.SecondStepRepo, users issue.UserRepo, sessions issue.SessionRepo, units issue.UserUnits,
@@ -131,26 +137,51 @@ func (s *SecondStepService) ResetOnServer(ctx context.Context, username string) 
 }
 
 // Overview is what the list of users shows.
-func (s *SecondStepService) Overview(ctx context.Context) (on map[int64]bool, required bool, err error) {
+func (s *SecondStepService) Overview(ctx context.Context) (*SecondStepsDTO, error) {
 	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	if on, err = s.repo.SecondStepUsers(ctx); err != nil {
-		return nil, false, err
+	steps, err := s.repo.EnabledSecondSteps(ctx)
+	if err != nil {
+		return nil, err
 	}
-	required, err = s.repo.AdminsNeedSecondStep(ctx)
-	return on, required, err
+	out := &SecondStepsDTO{On: map[int64]bool{}}
+	for _, x := range steps {
+		out.On[x.UserID] = true
+	}
+	out.KeyMissing, out.KeyChanged = issue.KeyTrouble(s.key, steps)
+	out.Required, err = s.repo.AdminsNeedSecondStep(ctx)
+	return out, err
 }
 
 func (s *SecondStepService) Require(ctx context.Context, on bool) error {
 	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
 		return err
 	}
-	return issue.RequireSecondStep(ctx, s.units, s.key, on)
+	s.writing.Lock()
+	defer s.writing.Unlock()
+	if err := issue.RequireSecondStep(ctx, s.units, s.key, on); err != nil {
+		return err
+	}
+	s.required.Store(&on)
+	return nil
 }
 
 // MustEnroll: this browser session may open nothing but the page where the second step is turned on.
 func (s *SecondStepService) MustEnroll(ctx context.Context, u *UserDTO) (bool, error) {
+	required := s.required.Load()
+	if required == nil {
+		on, err := s.repo.AdminsNeedSecondStep(ctx)
+		if err != nil {
+			return false, err
+		}
+		// not over what Require has stored meanwhile
+		s.required.CompareAndSwap(nil, &on)
+		required = s.required.Load()
+	}
+	if !*required {
+		return false, nil
+	}
 	return issue.MustEnroll(ctx, s.repo, &issue.User{ID: u.ID, Kind: u.Kind, Role: u.Role, HasPassword: u.HasPassword})
 }
 

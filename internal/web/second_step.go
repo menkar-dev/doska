@@ -106,23 +106,38 @@ func (c Config) routesCode(mux Mux) {
 		now := time.Now()
 		var session string
 		var failed error
+		ran := false
 		passed, limited := c.checkAttempt(r, u.Username, mark, func() bool {
+			ran = true
 			session, failed = c.second.Pass(r.Context(), id, r.PostFormValue("code"), now.Add(service.SessionIdle))
 			return failed == nil
 		})
-		switch {
-		case limited && !passed:
+		var msg *i18n.MsgError
+		errors.As(failed, &msg)
+		tooMany := func() {
 			w.Header().Set("Retry-After", "30")
 			page(w, r, http.StatusTooManyRequests, next, i18n.Tr(langOf(r), "login.too_many"))
+		}
+		switch {
+		case !ran:
+			tooMany()
 		case errors.Is(failed, service.ErrNoPending):
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
+		case errors.Is(failed, service.ErrPendingSpent):
+			c.setStepCookie(w, r, "", -1)
+			renderSecond(w, http.StatusUnauthorized, loginPage, loginData(r, next, i18n.Tr(langOf(r), msg.Key)))
+		case msg != nil && msg.Key == "err.second.paused":
+			page(w, r, http.StatusTooManyRequests, next, i18n.Tr(langOf(r), msg.Key, msg.Args...))
+		case limited && !passed:
+			tooMany()
+		case failed != nil && msg == nil:
+			uiErr(w, r, failed)
 		case failed != nil:
-			var msg *i18n.MsgError
-			if !errors.As(failed, &msg) {
-				uiErr(w, r, failed)
-				return
+			// whoever has only the password learns nothing about the server
+			if msg.Key != "err.second.code" {
+				log.Printf("second step: the code of %s was not checked: %v", u.Username, failed)
 			}
-			page(w, r, http.StatusUnauthorized, next, i18n.Tr(langOf(r), msg.Key, msg.Args...))
+			page(w, r, http.StatusUnauthorized, next, i18n.Tr(langOf(r), "err.second.code"))
 		default:
 			c.setStepCookie(w, r, "", -1)
 			c.dropSession(r)

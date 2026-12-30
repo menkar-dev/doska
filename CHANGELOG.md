@@ -2,7 +2,7 @@
 
 # Release notes
 
-## 0.10.0 - 30 December 2026
+## Unreleased
 
 **If you already run the board**
 
@@ -14,9 +14,10 @@
 On the account page everyone can turn on a second step: after the password the board asks for a code from an
 authenticator app. Ten recovery codes cover a lost phone; another administrator or
 `doska -reset-second-step <name>` on the server resets it. A global administrator can require it from global
-administrators. Tokens of agents, REST, MCP and `doska-runner` are not affected.
+administrators. After several wrong codes in a row the board stops taking app codes for a while; recovery codes still
+work. Tokens of agents, REST, MCP and `doska-runner` are not affected.
 
-## Unreleased
+## 0.10.0 - 30 December 2026
 
 **If you already run the board**
 

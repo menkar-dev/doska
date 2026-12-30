@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -29,14 +30,48 @@ var (
 
 func (s *Store) SecondStepRepo() issue.SecondStepRepo { return secondStepRepo{s.DB} }
 
-func (r secondStepRepo) SecondStepOf(ctx context.Context, userID int64) (issue.SecondStep, bool, error) {
-	s := issue.SecondStep{UserID: userID}
-	err := r.q.QueryRowContext(ctx, `SELECT secret, enabled_at IS NOT NULL, last_step FROM second_steps WHERE user_id = ?`, userID).
-		Scan(&s.Secret, &s.Enabled, &s.LastStep)
+const secondStepCols = `user_id, secret, enabled_at IS NOT NULL, last_step, paused_until`
+
+func scanSecondStep(r rowScanner) (issue.SecondStep, error) {
+	var s issue.SecondStep
+	var paused sql.NullString
+	err := r.Scan(&s.UserID, &s.Secret, &s.Enabled, &s.LastStep, &paused)
+	if err == nil && paused.Valid {
+		s.PausedUntil, err = time.Parse(TimeLayout, paused.String)
+	}
+	return s, err
+}
+
+func oneSecondStep(row *sql.Row) (issue.SecondStep, bool, error) {
+	s, err := scanSecondStep(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s, false, nil
 	}
 	return s, err == nil, err
+}
+
+func (r secondStepRepo) SecondStepOf(ctx context.Context, userID int64) (issue.SecondStep, bool, error) {
+	return oneSecondStep(r.q.QueryRowContext(ctx, `SELECT `+secondStepCols+` FROM second_steps WHERE user_id = ?`, userID))
+}
+
+func (r secondStepTx) LockSecondStep(ctx context.Context, userID int64) (issue.SecondStep, bool, error) {
+	return oneSecondStep(r.tx.QueryRowContext(ctx, `SELECT `+secondStepCols+` FROM second_steps WHERE user_id = ? FOR UPDATE`, userID))
+}
+
+func (r secondStepTx) CountWrongCode(ctx context.Context, userID int64) (int, error) {
+	var n int
+	err := r.tx.QueryRowContext(ctx, `UPDATE second_steps SET wrong_codes = wrong_codes + 1 WHERE user_id = ? RETURNING wrong_codes`, userID).Scan(&n)
+	return n, err
+}
+
+func (r secondStepTx) PauseCodes(ctx context.Context, userID int64, until time.Time) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE second_steps SET paused_until = ? WHERE user_id = ?`, until.UTC().Format(TimeLayout), userID)
+	return err
+}
+
+func (r secondStepTx) ForgetWrongCodes(ctx context.Context, userID int64) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE second_steps SET wrong_codes = 0, paused_until = NULL WHERE user_id = ?`, userID)
+	return err
 }
 
 func (r secondStepRepo) RecoveryCodesLeft(ctx context.Context, userID int64) (int, error) {
@@ -45,19 +80,19 @@ func (r secondStepRepo) RecoveryCodesLeft(ctx context.Context, userID int64) (in
 	return n, err
 }
 
-func (r secondStepRepo) SecondStepUsers(ctx context.Context) (map[int64]bool, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT user_id FROM second_steps WHERE enabled_at IS NOT NULL`)
+func (r secondStepRepo) EnabledSecondSteps(ctx context.Context) ([]issue.SecondStep, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT `+secondStepCols+` FROM second_steps WHERE enabled_at IS NOT NULL`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[int64]bool{}
+	var out []issue.SecondStep
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		x, err := scanSecondStep(rows)
+		if err != nil {
 			return nil, err
 		}
-		out[id] = true
+		out = append(out, x)
 	}
 	return out, rows.Err()
 }

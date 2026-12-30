@@ -62,7 +62,7 @@
 </section>
 <section class="ps-sec" id="second-step" aria-labelledby="h-second">
   <header><h2 id="h-second">{{tr "second.title"}}</h2><p>{{tr "second.require_hint"}}</p></header>
-  <div class="body"><form class="ps-flat" method="post" action="/settings/users/second-step">
+  <div class="body">{{if .KeyMissing}}<p class="bad" role="status">{{tr "second.key_missing"}}</p>{{end}}{{if .KeyChanged}}<p class="bad" role="status">{{tr "second.key_changed"}}</p>{{end}}<form class="ps-flat" method="post" action="/settings/users/second-step">
     <b>{{if .SecondRequired}}{{tr "second.required_on"}}{{else}}{{tr "second.required_off"}}{{end}}</b>
     <button name="required" value="{{not .SecondRequired}}">{{if .SecondRequired}}{{tr "second.require_stop"}}{{else}}{{tr "second.require"}}{{end}}</button></form></div>
 </section>
