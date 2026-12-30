@@ -137,7 +137,12 @@ func Main() {
 		log.Fatalf("база postgres: %v", err)
 	}
 	defer st.Close()
-	svc := service.New(st)
+	var opts []service.Option
+	if env("DOSKA_EXTENSIONS", "on") == "off" {
+		opts = append(opts, service.WithoutExtensions())
+		log.Print("extensions are turned off by DOSKA_EXTENSIONS=off")
+	}
+	svc := service.New(st, opts...)
 	if err := st.DropChecklistTemplates(context.Background()); err != nil {
 		log.Printf("шаблоны DoR/DoD прежней модели не сняты: %v", err)
 	}
@@ -272,6 +277,8 @@ func Main() {
 	runsDone := make(chan struct{})
 	go func() { svc.Runs().Loop(ctx, 5*time.Second); close(runsDone) }()
 	srv.RegisterOnShutdown(svc.Runs().Close)
+	extensionsDone := make(chan struct{})
+	go func() { svc.Extensions().Watch(ctx, 10*time.Second); close(extensionsDone) }()
 	go func() {
 		t := time.NewTicker(24 * time.Hour)
 		defer t.Stop()
@@ -323,6 +330,7 @@ func Main() {
 	srv.Shutdown(sctx)
 	<-legacyDone // до закрытия базы
 	<-runsDone
+	<-extensionsDone
 	<-gitDone
 	<-usageDone
 	// after Shutdown, so the last requests are in it

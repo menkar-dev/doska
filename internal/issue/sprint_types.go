@@ -107,8 +107,10 @@ type Ref struct {
 	StatusLabel string `json:"status_label"`
 	Category    string `json:"category"`
 	StatusColor string `json:"status_color,omitempty"`
-	Priority    int    `json:"priority"`
-	Points      *int   `json:"estimate,omitempty"`
+	// why it was not taken into a sprint
+	Reason   string `json:"reason,omitempty"`
+	Priority int    `json:"priority"`
+	Points   *int   `json:"estimate,omitempty"`
 	// ни номера, ни заголовка
 	Hidden bool `json:"hidden,omitempty"`
 }

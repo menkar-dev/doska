@@ -31,6 +31,7 @@ func (f *updTx) call(n string) { f.calls = append(f.calls, n) }
 
 func (f *updTx) Author(a string) string { return a }
 func (f *updTx) Stamp() string          { return "2026-12-01T10:00:00.000Z" }
+func (f *updTx) Extensions() RuleSession { return nil }
 func (f *updTx) LastAuthor(context.Context, int64) string {
 	f.call("last_author")
 	return f.lastBy

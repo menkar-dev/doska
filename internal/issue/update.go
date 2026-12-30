@@ -49,6 +49,9 @@ func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) erro
 	if err := r.CheckUpdate(ctx, id, p); err != nil {
 		return nil, err
 	}
+	if p.Status != nil || p.Sprint != nil {
+		ctx = prefetchRuleGit(ctx, r, id)
+	}
 	err = r.Write(ctx, func(tx Tx) error {
 		if before != nil {
 			if err := before(tx); err != nil {
@@ -404,7 +407,10 @@ func (u *upd) place(ctx context.Context) error {
 				name = tx.VersionName(ctx, *want)
 			}
 			u.change("Fix version", OptStr(cur.FixVersion), name)
-			next.FixVersionID = want
+			next.FixVersionID, next.FixVersion = want, ""
+			if want != nil {
+				next.FixVersion = name
+			}
 		}
 	}
 	// Спринт общий для всех проектов: перенос задачи спринта не меняет.
@@ -433,7 +439,10 @@ func (u *upd) place(ctx context.Context) error {
 			u.change("Sprint", from, name)
 			u.sprintEvent = len(d.events) - 1
 			u.sprintBare = Ev("ev.chg", Fld("Sprint"), from, name, Paren(nil))
-			next.SprintID, next.NextSprint = want, marked
+			next.SprintID, next.NextSprint, next.SprintName = want, marked, ""
+			if want != nil {
+				next.SprintName, _ = name.(string)
+			}
 		}
 	}
 	return nil
@@ -581,7 +590,7 @@ func (u *upd) closedSprint(ctx context.Context) error {
 	switch {
 	case reopened:
 		if OptID(next.SprintID) == OptID(cur.SprintID) {
-			next.SprintID = nil
+			next.SprintID, next.SprintName = nil, ""
 			d.events = append(d.events, Ev("ev.sprint_detached", cur.SprintName))
 		}
 	case next.Project != cur.Project:
@@ -625,8 +634,14 @@ func (u *upd) checks(ctx context.Context) error {
 			d.events = append(d.events, evs...)
 		}
 	}
-	if next.Category != cur.Category {
-		evs, err := CheckTransition(ctx, u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle())
+	if next.Category != cur.Category || next.Status != cur.Status {
+		tags, _ := ctx.Value(knownTagsKey{}).([]string)
+		if d.tagsChanged {
+			tags = append([]string{}, d.tags...) // none left is not "read them"
+		}
+		ask := askRules(u.tx, &moveAsk{who: d.author, task: cur.ID, state: next, tags: tags,
+			from: u.curWF.Status(cur.Status), to: u.nextWF.Status(next.Status), simple: u.nextWF.Project != ""})
+		evs, err := CheckTransition(ctx, u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, cur.Category, next.Category, cur.Handle(), ask)
 		if err != nil {
 			return err
 		}

@@ -1,0 +1,344 @@
+package extdev
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/menkar-dev/doska/internal/extension"
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/luarule"
+	"github.com/menkar-dev/doska/internal/workflow"
+)
+
+// what a test file may take to build its cases
+var testLimits = luarule.Limits{Time: time.Second, Memory: 64 << 20}
+
+// Board is the made-up board of one test file.
+type Board struct {
+	Project  string
+	Statuses []workflow.WStatus
+}
+
+// standard_workflow.json of the board; a test holds them together
+var standardStatuses = []workflow.WStatus{
+	{Key: "todo", Label: "Backlog", Category: "backlog"},
+	{Key: "ready", Label: "To Do", Category: "active"},
+	{Key: "in_progress", Label: "In Progress", Category: "active"},
+	{Key: "review", Label: "Code Review", Category: "active"},
+	{Key: "qa", Label: "Testing", Category: "active"},
+	{Key: "waiting_owner", Label: "Waiting for a decision", Category: "waiting"},
+	{Key: "done", Label: "Done", Category: "done"},
+	{Key: "cancelled", Label: "Won't Do", Category: "cancelled"},
+}
+
+func (b *Board) status(key string) *workflow.WStatus {
+	i := slices.IndexFunc(b.Statuses, func(s workflow.WStatus) bool { return s.Key == key })
+	if i < 0 {
+		return nil
+	}
+	return &b.Statuses[i]
+}
+
+// Case is one change of status and what the rule is expected to say.
+type Case struct {
+	File string
+	Line int
+	Name string
+
+	Board    *Board
+	From, To string
+	Who      string
+	Issue    map[string]any // as the test gave it
+	Want     string
+	Text     string
+}
+
+// Answer of the rule to a case; Kind is "pass", "warn", "refuse" or "broken".
+type Answer struct{ Kind, Text string }
+
+// Cases reads tests/*.lua of the folder, in the order of the files.
+func Cases(dir string) ([]*Case, error) {
+	entries, err := os.ReadDir(filepath.Join(dir, testsDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	var out []*Case
+	for _, e := range entries {
+		if e.IsDir() || path.Ext(e.Name()) != ".lua" || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		name := testsDir + "/" + e.Name()
+		src, err := os.ReadFile(filepath.Join(dir, testsDir, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		cases, err := casesOf(luarule.File{Name: name, Source: src})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, cases...)
+	}
+	return out, nil
+}
+
+func casesOf(f luarule.File) ([]*Case, error) {
+	calls, err := luarule.Record(f, []string{"test", "board"}, testLimits)
+	switch {
+	case errors.Is(err, luarule.ErrTime) || errors.Is(err, luarule.ErrMemory):
+		return nil, fmt.Errorf("%s: %s", f.Name, extension.Reason(err).Text(i18n.LangEN))
+	case err != nil:
+		return nil, err
+	}
+	board := &Board{Project: "DEMO", Statuses: standardStatuses}
+	var out []*Case
+	for _, c := range calls {
+		at := func(err error) error { return fmt.Errorf("%s:%d: %w", f.Name, c.Line, err) }
+		if c.Name == "board" {
+			if len(out) > 0 || len(c.Args) != 1 {
+				return nil, at(errors.New("board { ... } takes one table and goes before the cases"))
+			}
+			if err := check(c.Args[0], "doska.Board", "board"); err != nil {
+				return nil, at(err)
+			}
+			if err := board.set(c.Args[0].(map[string]any)); err != nil {
+				return nil, at(err)
+			}
+			continue
+		}
+		if len(c.Args) != 2 {
+			return nil, at(errors.New("test(name, case) takes a name and a table"))
+		}
+		name, ok := c.Args[0].(string)
+		if !ok {
+			return nil, at(errors.New("the name of a test is a text"))
+		}
+		if err := check(c.Args[1], "doska.Case", "case"); err != nil {
+			return nil, at(err)
+		}
+		m := c.Args[1].(map[string]any)
+		one := &Case{File: f.Name, Line: c.Line, Name: name, Board: board, Who: "tester"}
+		for _, req := range []string{"from", "to", "want"} {
+			if _, ok := m[req]; !ok {
+				return nil, at(fmt.Errorf("case.%s is missing", req))
+			}
+		}
+		one.From, one.To, one.Want = m["from"].(string), m["to"].(string), m["want"].(string)
+		if who, ok := m["who"].(string); ok {
+			one.Who = who
+		}
+		one.Text, _ = m["text"].(string)
+		one.Issue, _ = m["issue"].(map[string]any)
+		if one.From == "" {
+			for _, k := range []string{"key", "fields", "checklists", "branches", "pulls"} {
+				if _, ok := one.Issue[k]; ok {
+					return nil, at(fmt.Errorf("case.issue.%s: a new issue has none, the board gives it empty", k))
+				}
+			}
+		}
+		if one.From != "" && board.status(one.From) == nil {
+			return nil, at(fmt.Errorf("the board has no status %q", one.From))
+		}
+		if board.status(one.To) == nil {
+			return nil, at(fmt.Errorf("the board has no status %q", one.To))
+		}
+		out = append(out, one)
+	}
+	return out, nil
+}
+
+func (b *Board) set(m map[string]any) error {
+	if p, ok := m["project"].(string); ok {
+		b.Project = p
+	}
+	v, given := m["statuses"]
+	if !given {
+		return nil
+	}
+	list, _ := v.([]any)
+	if len(list) == 0 {
+		return errors.New("statuses is empty: give at least one, or leave it out for the standard workflow")
+	}
+	b.Statuses = nil
+	for _, v := range list {
+		s := v.(map[string]any)
+		key, _ := s["key"].(string)
+		label, _ := s["label"].(string)
+		category, _ := s["category"].(string)
+		if key == "" || !slices.Contains([]string{"backlog", "active", "waiting", "done", "cancelled"}, category) {
+			return errors.New("a status needs a key and a category: backlog, active, waiting, done or cancelled")
+		}
+		if label == "" {
+			label = key
+		}
+		b.Statuses = append(b.Statuses, workflow.WStatus{Key: key, Label: label, Category: category})
+	}
+	return nil
+}
+
+// Run puts a case to the package the way a write of the board does: its event, its limits, its reading of the answer.
+func Run(b *Built, c *Case) (Answer, error) {
+	from, to := c.Board.status(c.From), c.Board.status(c.To)
+	// the board asks nothing when the status stays, or when an issue is created in the backlog
+	if c.From == c.To || (from == nil && to.Category == "backlog") {
+		return Answer{Kind: "pass"}, nil
+	}
+	facts, change, err := c.facts()
+	if err != nil {
+		return Answer{}, err
+	}
+	change.From, change.To = from, to
+	g := &extension.Registry{}
+	g.Set([]*extension.Rule{{ID: b.Package.ID, Name: b.Package.Name, Program: b.Program,
+		Projects: map[string]bool{change.State.Project: false}}})
+	session := g.Begin()
+	session.Preview()
+	got, err := issue.Ask(context.Background(), facts, session, change)
+	if err != nil || len(got) == 0 {
+		return Answer{Kind: "pass"}, err
+	}
+	if got[0].Kind == issue.RuleBroken {
+		return Answer{issue.RuleBroken, got[0].Reason.Text(i18n.LangEN)}, nil
+	}
+	return Answer{got[0].Kind, got[0].Text}, nil
+}
+
+// decode moves a value of a test into its Go form through JSON, over what is already there.
+func decode(v, into any) error {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, into)
+}
+
+func (c *Case) facts() (*facts, issue.Change, error) {
+	var in struct {
+		Key, Type, Title, Description, Project, Assignee, Due, Sprint string
+		Priority                                                      string
+		Start                                                         string `json:"start_date"`
+		FixVersion                                                    string `json:"fix_version"`
+		Estimate, Value                                               *int
+		Hours                                                         *float64 `json:"estimate_hours"`
+		Fields                                                        map[string]any
+		Checklists                                                    struct {
+			Dor, Dod json.RawMessage
+		}
+		Labels, Branches json.RawMessage
+		Blockers         int `json:"blockers_open"`
+		Pulls            json.RawMessage
+	}
+	in.Type, in.Project = "task", c.Board.Project
+	change := issue.Change{Who: c.Who}
+	if err := decode(c.Issue, &in); err != nil {
+		return nil, change, err
+	}
+	if c.From != "" {
+		change.Task, in.Key = 1, cmp.Or(in.Key, in.Project+"-1")
+	}
+	typ, err := issue.NormType(in.Type)
+	if err != nil {
+		return nil, change, errors.New(i18n.ErrText(i18n.LangEN, err))
+	}
+	in.Type = cmp.Or(typ, "task")
+	prio, err := issue.ParsePriority(in.Priority)
+	if err != nil {
+		return nil, change, errors.New(i18n.ErrText(i18n.LangEN, err))
+	}
+
+	f := &facts{git: issue.RuleGit{Project: in.Project}}
+	// an empty Lua table arrives as {}: only a list is read
+	list := func(raw json.RawMessage, into any) error {
+		if len(raw) == 0 || raw[0] != '[' {
+			return nil
+		}
+		return json.Unmarshal(raw, into)
+	}
+	custom := map[string]any{}
+	for k, v := range in.Fields {
+		custom[k] = v
+	}
+	for field, raw := range map[string]json.RawMessage{issue.FieldDoR: in.Checklists.Dor, issue.FieldDoD: in.Checklists.Dod} {
+		items := []issue.ChecklistItemState{}
+		if err := list(raw, &items); err != nil {
+			return nil, change, err
+		}
+		custom[field] = items
+	}
+	var pulls []struct {
+		Number                      *int
+		State, Title, Tests, Branch string
+	}
+	if err := errors.Join(list(in.Labels, &f.tags), list(in.Branches, &f.git.Branches), list(in.Pulls, &pulls)); err != nil {
+		return nil, change, err
+	}
+	for i, p := range pulls {
+		row := &issue.GitPullRow{}
+		row.Number, row.State = i+1, "open"
+		if p.Number != nil {
+			row.Number = *p.Number
+		}
+		if p.State != "" {
+			row.State = p.State
+		}
+		row.Title, row.Tests, row.Branch = p.Title, p.Tests, p.Branch
+		f.git.Pulls = append(f.git.Pulls, row)
+	}
+	// as the board does inside one repository: the highest number first
+	slices.SortStableFunc(f.git.Pulls, func(a, b *issue.GitPullRow) int { return b.Number - a.Number })
+	for i := range in.Blockers {
+		f.blockers = append(f.blockers, int64(i+2))
+	}
+	f.tags = issue.NormTags(f.tags) // as the board stores them
+	// a new issue has neither git facts nor links yet, only the blockers named at its creation
+	if change.Task == 0 {
+		change.Tags, change.Blockers = f.tags, f.blockers
+	}
+	raw, err := json.Marshal(custom)
+	if err != nil {
+		return nil, change, err
+	}
+	change.State = &issue.State{Key: in.Key, Type: in.Type, Title: in.Title, Description: in.Description, Project: in.Project,
+		Priority: prio, Assignee: in.Assignee, Due: in.Due, Start: in.Start, SprintName: in.Sprint, FixVersion: in.FixVersion,
+		Points: in.Estimate, Hours: in.Hours, Value: in.Value, Custom: string(raw)}
+	return f, change, nil
+}
+
+// facts answers the board's questions about one made-up issue.
+type facts struct {
+	tags     []string
+	blockers []int64
+	git      issue.RuleGit
+}
+
+func (f *facts) ChecklistFields(context.Context, string) (map[string]issue.ChecklistView, error) {
+	return nil, nil
+}
+
+func (f *facts) ChecklistItems(_ context.Context, custom, field string) ([]issue.ChecklistItemState, error) {
+	m, err := issue.ParseCustom(custom)
+	if err != nil {
+		return nil, err
+	}
+	return issue.ItemsOf(m, field)
+}
+
+func (f *facts) Tags(context.Context, int64) ([]string, error)        { return f.tags, nil }
+func (f *facts) OpenBlockers(context.Context, int64) ([]int64, error) { return f.blockers, nil }
+func (f *facts) Current(context.Context, int64) (*issue.State, error) {
+	return &issue.State{Category: "active"}, nil
+}
+func (f *facts) Extensions() issue.RuleSession { return nil }
+func (f *facts) RuleGit(context.Context, int64, string) (issue.RuleGit, error) {
+	return f.git, nil
+}

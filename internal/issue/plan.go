@@ -99,7 +99,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 		}
 		return fails, nil
 	}
-	out, err := RunBatch(ctx, r, Batch{IDs: ids, Perms: []string{PermPlan}, Ack: in.AckWarnings, Dry: in.DryRun, Before: check, Patch: func(cur *State) Patch {
+	out, err := RunBatch(ctx, r, Batch{IDs: ids, Perms: []string{PermPlan}, Ack: in.AckWarnings, Dry: in.DryRun, Before: check, Moves: true, Patch: func(cur *State) Patch {
 		p := Patch{Author: in.Author, IfUpdatedAt: ifUpdated[strconv.FormatInt(cur.ID, 10)]}
 		to := ref
 		if isRemove[cur.ID] {

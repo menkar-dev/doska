@@ -87,6 +87,8 @@ type Store struct {
 	Now          func() time.Time
 	archiveAfter time.Duration
 	Files        *Files
+	rules        issue.RuleSource
+	session      issue.RuleRun // of the write holding mu
 }
 
 func (s *Store) Close() error { return s.DB.Close() }

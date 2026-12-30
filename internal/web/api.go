@@ -45,6 +45,7 @@ func (a *app) routesAPI(mux *router) {
 	a.routesAttach(mux)
 	a.routesNotify(mux)
 	a.routesComments(mux)
+	a.routesExtensions(mux)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -68,6 +69,10 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.As(err, &we) {
 		body["warnings"] = we.Warnings
 		body["unmet"] = we.Unmet
+	}
+	var re *issue.RefusedError
+	if errors.As(err, &re) {
+		body["refused"], body["to"], body["simple"] = re.Items(lang), re.To, re.Simple
 	}
 	var ce *store.ConfirmError
 	if errors.As(err, &ce) {

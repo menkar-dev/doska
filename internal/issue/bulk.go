@@ -30,6 +30,9 @@ type BulkFailure struct {
 	// Ответ — 409.
 	Warnings []string    `json:"warnings,omitempty"`
 	Unmet    []UnmetList `json:"unmet,omitempty"`
+	// Extensions that refused this issue, and the status it was refused.
+	Refused []RefusedItem `json:"refused,omitempty"`
+	To      string        `json:"to,omitempty"`
 }
 
 func FailureOf(id int64, err error) BulkFailure {
@@ -57,6 +60,10 @@ func (e *BulkError) LocalFailures(lang string) []BulkFailure {
 	for i := range out {
 		if out[i].Err != nil {
 			out[i].Error = i18n.ErrText(lang, out[i].Err)
+			var re *RefusedError
+			if errors.As(out[i].Err, &re) {
+				out[i].Refused, out[i].To = re.Items(lang), re.To
+			}
 		}
 	}
 	return out
@@ -163,6 +170,8 @@ type Batch struct {
 	Perms []string
 	// The assignee the batch sets, for the rights it brings.
 	Assignee *string
+	// Moves: the patches change a status, so the rules will want the git facts.
+	Moves bool
 }
 
 type BatchOut struct {
@@ -234,7 +243,8 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	if in.Category != "" {
 		asked.Status = &in.Category // категория — та же смена статуса, сам статус у каждой задачи свой
 	}
-	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(asked), Assignee: in.Assignee}
+	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(asked), Assignee: in.Assignee,
+		Moves: p.Status != nil || in.Category != "" || p.Sprint != nil}
 	// Метки ложатся в правку каждой задачи отдельно (b.Patch), в p их нет.
 	if (len(add) > 0 || len(remove) > 0) && !slices.Contains(b.Perms, PermEdit) {
 		b.Perms = append(b.Perms, PermEdit)
@@ -284,7 +294,13 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 		return nil, i18n.Invalid("err.jql.category", b.Category)
 	}
 	out := &BatchOut{}
+	if b.Moves {
+		ctx = prefetchRuleGit(ctx, r, b.IDs...)
+	}
 	err := r.Write(ctx, func(tx Tx) error {
+		if s := tx.Extensions(); s != nil && b.Dry {
+			s.Preview()
+		}
 		if b.Before != nil {
 			fails, err := b.Before(tx)
 			if err != nil {
@@ -333,7 +349,9 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 			}
 			var warned []string
 			one.AckWarnings = one.AckWarnings || b.Ack
-			if err := Apply(ctx, tx, id, one, &warned); err != nil {
+			// the labels are read already: the rules need not read them again
+			known := context.WithValue(ctx, knownTagsKey{}, append([]string{}, cur.Tags...))
+			if err := Apply(known, tx, id, one, &warned); err != nil {
 				if !errors.Is(err, i18n.ErrInvalid) && !errors.Is(err, i18n.ErrNotFound) && !errors.Is(err, i18n.ErrConflict) {
 					return err
 				}

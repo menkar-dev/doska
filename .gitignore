@@ -7,6 +7,7 @@
 
 # Токен доступа (TASKBOARD_TOKEN) — секрет, в git не кладётся
 .env
+/doska
 /doska.exe
 __pycache__/
 *.pyc

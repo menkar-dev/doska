@@ -190,14 +190,18 @@ func (u unitSprints) SprintName(context.Context, int64) string {
 
 type fakeUnit struct{ log *unitLog }
 
-func (f fakeUnit) Tasks() TaskTx                     { return unitTasks{log: f.log} }
-func (f fakeUnit) Workflows() WorkflowReader         { return nil }
-func (f fakeUnit) Projects() ProjectNumbers          { return unitProjects{log: f.log} }
-func (f fakeUnit) Versions() VersionNames            { return unitVersions{log: f.log} }
-func (f fakeUnit) Sprints() TaskSprints              { return unitSprints{log: f.log} }
-func (f fakeUnit) Labels() LabelTx                   { return nil }
-func (f fakeUnit) Links() LinkTx                     { return unitLinks{log: f.log} }
-func (f fakeUnit) Checklists() Lists                 { return nil }
+func (f fakeUnit) Tasks() TaskTx             { return unitTasks{log: f.log} }
+func (f fakeUnit) Workflows() WorkflowReader { return nil }
+func (f fakeUnit) Projects() ProjectNumbers  { return unitProjects{log: f.log} }
+func (f fakeUnit) Versions() VersionNames    { return unitVersions{log: f.log} }
+func (f fakeUnit) Sprints() TaskSprints      { return unitSprints{log: f.log} }
+func (f fakeUnit) Labels() LabelTx           { return nil }
+func (f fakeUnit) Links() LinkTx             { return unitLinks{log: f.log} }
+func (f fakeUnit) Checklists() Lists         { return nil }
+func (f fakeUnit) Extensions() RuleSession   { return nil }
+func (f fakeUnit) RuleGit(context.Context, int64, string) (RuleGit, error) {
+	return RuleGit{}, nil
+}
 func (f fakeUnit) Emit(context.Context, Event) error { return nil }
 func (f fakeUnit) Stamp() string                     { return "2026-12-01T10:00:00.000Z" }
 func (f fakeUnit) Audit(context.Context, string, string, i18n.M) error {

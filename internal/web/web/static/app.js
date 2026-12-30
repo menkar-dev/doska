@@ -114,6 +114,7 @@
     const keys = (l) => l.map((x) => x.key || "#" + x.id).join(", ");
     const lines = [["adopted", "js.app.next_adopted"], ["adopted_skipped", "js.app.next_skipped"]]
       .filter(([k]) => r && r[k] && r[k].length).map(([k, m]) => Tn(m, r[k].length, keys(r[k]), r.adopted_into));
+    for (const x of (r && r.adopted_skipped) || []) if (x.reason) lines.push(x.reason);
     if (lines.length) await ask(lines.join("\n\n"), { notice: true });
   }
   const issueDlg = document.getElementById("dlg-issue");
@@ -782,7 +783,7 @@
     const d = e.status === 409 && e.data;
     if (!d) return null;
     const rows = [];
-    const add = (who, list) => list.forEach((u) => rows.push({ who, label: u.label, items: u.items }));
+    const add = (who, list) => list.forEach((u) => rows.push({ who, label: u.label, items: u.items, ext: String(u.field).startsWith("ext:") }));
     if (Array.isArray(d.unmet) && d.unmet.length) add("", d.unmet);
     const fails = d.failures || [];
     if (fails.some((f) => !(f.unmet && f.unmet.length))) return null;
@@ -795,7 +796,7 @@
       const prev = document.activeElement;
       const n = rows.reduce((a, r) => a + r.items.length, 0);
       const mk = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
-      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", Tn("js.app.ack_title", n));
+      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", rows.some((r) => r.ext) ? T("js.app.ack_warn_title") : Tn("js.app.ack_title", n));
       wrap.id = "ack-dialog";
       wrap.setAttribute("role", "dialog");
       wrap.setAttribute("aria-modal", "true");
@@ -841,19 +842,87 @@
     });
   }
 
+  // a move an extension refused: one issue, or a batch in which every failure is such a refusal
+  function refusedOf(e) {
+    const d = e.data;
+    if (!d) return null;
+    if (d.refused) return { to: d.to, simple: d.simple, rows: d.refused.map((r) => ({ who: "", ...r })) };
+    const fails = d.failures || [];
+    if (!fails.length || fails.some((f) => !f.refused)) return null;
+    const rows = [];
+    for (const f of fails) f.refused.forEach((r) => rows.push({ who: handleOf(f.id), ...r }));
+    return { to: fails[0].to, simple: document.body.classList.contains("simple"), rows };
+  }
+
+  // stays until it is read; the text is the extension's own
+  function showRefused(x) {
+    return new Promise((resolve) => {
+      const prev = document.activeElement;
+      const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", T(x.simple ? "js.app.refused_simple" : "js.app.refused_title", x.to));
+      wrap.id = "ack-dialog";
+      wrap.dataset.refused = "";
+      wrap.setAttribute("role", "alertdialog");
+      wrap.setAttribute("aria-modal", "true");
+      wrap.setAttribute("aria-labelledby", "ack-title");
+      title.id = "ack-title";
+      box.append(title);
+      for (const r of x.rows) {
+        if (x.simple) { box.append(mk("p", "refused-only", (r.who ? r.who + " · " : "") + r.text)); continue; }
+        box.append(mk("p", "ack-head", (r.who ? r.who + " · " : "") + r.name));
+        const ul = mk("ul", "ack-items");
+        ul.append(mk("li", "", r.text));
+        box.append(ul);
+      }
+      const acts = mk("div", "ack-acts"), ok = mk("button", "primary", T("js.app.refused_ok"));
+      ok.type = "button";
+      ok.dataset.ackOk = "";
+      acts.append(ok);
+      box.append(acts);
+      wrap.append(box);
+      const close = () => {
+        document.removeEventListener("keydown", onKey, true);
+        wrap.remove();
+        if (prev && prev.isConnected) prev.focus();
+        resolve();
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+        else if (e.key === "Tab") e.preventDefault();
+        else if (e.key !== "Enter" && e.key !== " ") e.stopPropagation();
+      };
+      document.addEventListener("keydown", onKey, true);
+      ok.addEventListener("click", close);
+      document.body.append(wrap);
+      wrap.showModal();
+      ok.focus();
+    });
+  }
+
+  function stopped(message, refused) {
+    const c = new Error(message);
+    c.cancelled = true;
+    c.refused = refused;
+    return c;
+  }
+
   // отказ человека — ошибка с cancelled: run её не показывает
   async function ack(send) {
-    try {
-      return await send({});
-    } catch (e) {
-      const rows = unmetOf(e);
-      if (!rows) throw e;
-      if (!(await confirmUnmet(rows))) {
-        const c = new Error(T("js.app.ack_cancelled"));
-        c.cancelled = true;
-        throw c;
+    let extra = {};
+    for (;;) {
+      try {
+        return await send(extra);
+      } catch (e) {
+        const no = refusedOf(e);
+        if (no) {
+          await showRefused(no);
+          throw stopped(e.message, true);
+        }
+        const rows = !extra.ack_warnings && unmetOf(e);
+        if (!rows) throw e;
+        if (!(await confirmUnmet(rows))) throw stopped(T("js.app.ack_cancelled"));
+        extra = { ack_warnings: true };
       }
-      return send({ ack_warnings: true });
     }
   }
 
@@ -961,7 +1030,8 @@
       return refresh().then(() => res);
     }).catch((e) => {
       // селект иначе показывал бы выбранное, а не серверное
-      if (e.cancelled) return from && from.matches && from.matches("select") ? refresh() : undefined;
+      // after a refusal the page may show a move that did not happen
+      if (e.cancelled) return e.refused || (from && from.matches && from.matches("select")) ? refresh() : undefined;
       say(e.message, true);
       if (e.status !== 409) return refresh();
     }).finally(done);

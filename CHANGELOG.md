@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+- Extensions, for authors: `doska ext new`, `test` and `pack` make, check and pack an extension on your own computer,
+  with types for the editor, two examples and [docs/extensions.md](docs/extensions.md). The API, version 1, is a trial one
+  until 1.0. A manifest with an unknown key or point is now refused.
+- Extensions: an administrator installs a package of Lua rules, and each project turns on the ones it wants. A rule
+  may let a move pass, warn or refuse with its own words, the same on the screen, over REST, MCP, commands and bulk edit.
+  A rule that breaks lets the move pass and says so in the issue; five failures in a row turn it off.
+  `DOSKA_EXTENSIONS=off` starts the board without them.
 - Every section is back in the top bar; "More" is left for narrow windows.
 - The JQL query stands in the top row of the board, between the sprint and the grouping. "Filters" and everything that is on
   are in the same field; the quick filters are inside "Filters".

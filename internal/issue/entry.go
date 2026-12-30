@@ -38,7 +38,8 @@ type EntryChange struct {
 	Note  string
 	Old   string // прежний текст описания или ссылок
 	Text  string
-	Added bool // появились впервые
+	Added bool   // появились впервые
+	Rule  string // of an extension whose rule did not work
 }
 
 type Revision struct {

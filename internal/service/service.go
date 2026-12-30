@@ -3,6 +3,7 @@ package service
 
 import (
 	"context"
+	"log"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/jql"
@@ -29,6 +30,7 @@ type Service struct {
 	tokens        *TokenService
 	permissions   *PermissionService
 	audit         *AuditService
+	extensions    *ExtensionService
 	tasks         *TaskService
 	usage         *UsageService
 	comments      *CommentService
@@ -40,7 +42,18 @@ type Service struct {
 	suggest       *jql.Suggester
 }
 
-func New(st *store.Store) *Service {
+type Option func(*options)
+
+type options struct{ extensionsOff bool }
+
+// WithoutExtensions is the start flag: no package is read, compiled or run until the next start without it.
+func WithoutExtensions() Option { return func(o *options) { o.extensionsOff = true } }
+
+func New(st *store.Store, opts ...Option) *Service {
+	var o options
+	for _, f := range opts {
+		f(&o)
+	}
 	acl := principalAccess{}
 	hasher := st.Hasher()
 	tasks := NewTaskService(st.TaskRepo(), st.TaskUnits(), st.WorkflowRepo(), st.WorklogRepo(), st, st.SprintRepo(), st.GitRepo(), acl)
@@ -54,7 +67,13 @@ func New(st *store.Store) *Service {
 	reports.demo, comments.demo = demos, demos
 	git := NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), st.UserRepo(), acl, func() time.Time { return st.Now() })
 	tasks.pullURL = git.pullURL
-	return &Service{st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
+	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), st.Stamp)
+	extensions.disabled = o.extensionsOff
+	st.SetRules(extensions.Rules())
+	if err := extensions.Load(context.Background()); err != nil {
+		log.Printf("extensions: %v", err)
+	}
+	return &Service{extensions: extensions, st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
 		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
@@ -84,6 +103,8 @@ func New(st *store.Store) *Service {
 }
 
 func (s *Service) Tasks() *TaskService { return s.tasks }
+
+func (s *Service) Extensions() *ExtensionService { return s.extensions }
 
 func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {
 	return s.tasks.Resolve(ctx, ref)

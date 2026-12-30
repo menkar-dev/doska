@@ -3,6 +3,7 @@ package issue
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -72,6 +73,9 @@ type WarnError struct {
 func (e *WarnError) Error() string { return e.Text(i18n.LangEN) }
 
 func (e *WarnError) Text(lang string) string {
+	if slices.ContainsFunc(e.Unmet, func(l UnmetList) bool { return strings.HasPrefix(l.Field, "ext:") }) {
+		return i18n.Tr(lang, "err.ext.warn", strings.Join(e.Warnings, " | "))
+	}
 	return i18n.Tr(lang, "err.rules.warn", strings.Join(e.Warnings, " | "))
 }
 
@@ -118,7 +122,8 @@ func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to
 }
 
 // block — 400, warn без ack — WarnError.
-func CheckTransition(ctx context.Context, l Lists, ack bool, warned *[]string, project, custom, from, to string, handle any) ([]i18n.M, error) {
+// ask is nil when no extension has a say.
+func CheckTransition(ctx context.Context, l Lists, ack bool, warned *[]string, project, custom, from, to string, handle any, ask *ruleCall) ([]i18n.M, error) {
 	block, warn, err := evalTransitionRules(ctx, l, project, custom, from, to)
 	if err != nil {
 		return nil, err
@@ -130,16 +135,42 @@ func CheckTransition(ctx context.Context, l Lists, ack bool, warned *[]string, p
 		}
 		return nil, i18n.Invalid("err.rules.unmet", handle, strings.Join(parts, " | "))
 	}
+	var events []i18n.M
+	var refused []RuleRefusal
+	if ask != nil {
+		answers, err := ask.move.answers(ctx, ask.tx, ask.session)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range answers {
+			switch {
+			case a.Kind == RuleRefuse:
+				refused = append(refused, RuleRefusal{Name: a.Name, Text: a.Text})
+			case a.Kind == RuleBroken && a.Strict:
+				refused = append(refused, RuleRefusal{Name: a.Name, Text: Ev("ev.ext_strict", a.Reason)})
+			case a.Kind == RuleBroken:
+				events = append(events, Ev("ev.ext_broke", a.Name, a.Reason))
+			case a.Kind == RuleWarn:
+				warn = append(warn, ruleHit{field: "ext:" + a.ID, label: a.Name, unmet: []string{a.Text}})
+			}
+		}
+		if len(refused) > 0 {
+			return nil, &RefusedError{Handle: handle, To: ask.move.to.Label, Simple: ask.move.simple, List: refused}
+		}
+	}
 	if len(warn) == 0 {
-		return nil, nil
+		return events, nil
 	}
 	var warnings []string
-	var events []i18n.M
 	var lists []UnmetList
 	for _, h := range warn {
 		warnings = append(warnings, h.String())
 		lists = append(lists, UnmetList{Field: h.field, Label: h.label, Items: h.unmet})
-		events = append(events, Ev("ev.moved_unmet", h.label, strings.Join(h.unmet, "; ")))
+		key := "ev.moved_unmet"
+		if strings.HasPrefix(h.field, "ext:") {
+			key = "ev.ext_warned"
+		}
+		events = append(events, Ev(key, h.label, strings.Join(h.unmet, "; ")))
 	}
 	if !ack {
 		return nil, &WarnError{Warnings: warnings, Unmet: lists}
@@ -164,4 +195,18 @@ func WarnsOf(err error) []string {
 		return we.Warnings
 	}
 	return nil
+}
+
+type ruleCall struct {
+	tx      RuleFacts
+	session RuleSession
+	move    *moveAsk
+}
+
+func askRules(tx RuleFacts, m *moveAsk) *ruleCall {
+	s := tx.Extensions()
+	if s == nil || !s.Wants(m.state.Project) {
+		return nil
+	}
+	return &ruleCall{tx, s, m}
 }

@@ -76,6 +76,12 @@ func BuildActivity(log []Entry, work []*Worklog) ActivityView {
 		if e.Ev == nil {
 			ch = ParseEvent(e.Text)
 		}
+		if len(ch) == 1 && ch[0].Rule != "" {
+			// a rule that did not work stands apart from what the person did
+			a.Items = append(a.Items, ActItem{Kind: "ext", Author: e.Author, At: e.At, Changes: ch})
+			a.History++
+			continue
+		}
 		if n := len(a.Items); n > 0 {
 			last := &a.Items[n-1]
 			if last.Kind == "history" && last.Author == e.Author && near(last.At, e.At) {
@@ -124,6 +130,8 @@ func evChanges(lang string, m i18n.M) []actChange {
 		return ""
 	}
 	switch m.Key {
+	case "ev.ext_broke":
+		return []actChange{{Rule: argText(at(0)), Text: i18n.Tr(lang, "iss.ext_broke_text", argText(at(1)))}}
 	case i18n.EvJoinKey:
 		var out []actChange
 		for _, a := range m.Args {

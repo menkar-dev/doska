@@ -45,6 +45,7 @@ services:
       # true — снаружи доска только по https: cookie Secure, HSTS.
       TASKBOARD_SECRET_KEY: ${TASKBOARD_SECRET_KEY:-}
       SECOND_STEP: ${SECOND_STEP:-false}
+      DOSKA_EXTENSIONS: ${DOSKA_EXTENSIONS:-on}
       PUBLIC_URL: ${PUBLIC_URL:-}
       HTTPS_ONLY: ${HTTPS_ONLY:-false}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8096,localhost:8096}
