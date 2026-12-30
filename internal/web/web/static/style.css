@@ -1591,7 +1591,8 @@ body.ro [data-new], body.ro .top .cmd-open { display: none; }
 .bar-row > .grp-tools { margin-left: auto; }
 /* the row is held at its right end, so what comes and goes stands on the left and the modes stay under the cursor */
 .grp-tools .yt-seg > a.on { font-weight: inherit; }
-.yt-size > button, .yt-size > button.on { min-width: 32px; padding: 3px 0; text-align: center; font-weight: inherit; }
+form.filters .yt-size > button { min-width: 28px; padding: 3px 0; text-align: center; font-weight: inherit; }
+@media (max-width: 760px) { form.filters .yt-size > button { min-width: 40px; } }
 html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
 /* the board shares its row with the query: the button keeps its icon and its hint */
 .yt-bform .grp-fold { min-width: 0; padding: 0 8px; }

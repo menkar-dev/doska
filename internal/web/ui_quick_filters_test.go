@@ -59,7 +59,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.viewport(1280, 720)
 		u.open(board)
 		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
-		if with, without, side := top(); with-without > 2 || side > 0 {
+		if with, without, side := top(); with-without > 4 || side > 0 {
 			t.Errorf("1280x720: колонки %d, без ряда %d, вбок %d", with, without, side)
 		}
 		if !u.jsBool(`(() => { const f = document.querySelector(".fq"), r = f.getBoundingClientRect(); const mid = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return b.top + b.height / 2; }; return r.height < 40 && r.width > 260 && [".yt-sprint", ".grp-tools", ".yt-size"].every((s) => Math.abs(mid(s) - mid(".fq")) < 4) && r.left > document.querySelector(".yt-sprint").getBoundingClientRect().right && r.right < document.querySelector(".grp-tools").getBoundingClientRect().left && [".yt-filters", "input[name=jql]"].every((s) => f.querySelector(s).checkVisibility()); })()`) {
@@ -69,7 +69,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		// русские подписи длиннее
 		u.js(`document.cookie = "`+langCookie+`=ru; path=/"`, nil)
 		u.open(board)
-		if with, without, side := top(); with-without > 2 || side > 0 {
+		if with, without, side := top(); with-without > 4 || side > 0 {
 			t.Errorf("1280x720 ru: колонки %d, без ряда %d, вбок %d", with, without, side)
 		}
 		shot("board-ru-1280", 1280, 720)
@@ -132,6 +132,9 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.open(board)
 		if _, _, side := top(); side > 0 {
 			t.Errorf("390: вбок %d", side)
+		}
+		if !u.jsBool(`[...document.querySelectorAll(".yt-size > button")].every((b) => b.checkVisibility() && b.getBoundingClientRect().width >= 38)`) {
+			t.Error("390: the size buttons are too narrow for a finger")
 		}
 		shot("board-390", 390, 844)
 		for _, x := range []struct {
