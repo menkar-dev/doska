@@ -31,6 +31,7 @@
   <h1>{{tr "pl.title"}}</h1>
   <span class="muted small">{{tr "pl.one"}}</span>
   <div class="yt-tools">
+    {{template "group-switch" (dict "Path" "/sprints/plan" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}
     {{if .Tabs}}<nav class="yt-seg" aria-label="{{tr "pl.sprint"}}">
       {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{trk "pl.state." .State}}</a>{{end}}
     </nav>{{end}}
@@ -39,9 +40,7 @@
   </div>
 </section>
 
-<div data-groups="plan">{{template "group-switch" (dict "Path" "/sprints/plan" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}</div>
-
-<div class="sp-grid" data-plan data-sprint-id="{{with .Sel}}{{.ID}}{{end}}" data-sprint-name="{{with .Sel}}{{.Name}}{{end}}">
+<div class="sp-grid" data-groups="plan" data-plan data-sprint-id="{{with .Sel}}{{.ID}}{{end}}" data-sprint-name="{{with .Sel}}{{.Name}}{{end}}">
 <section class="sp-panel" aria-label="{{tr "pl.backlog"}}" data-plan-side="backlog">
   <header>
     <h2>{{tr "pl.backlog"}} <span>{{trn "pl.bl_stats" .BacklogTotal .BacklogSP}}{{if .BacklogNoEst}}{{tr "pl.no_est_n" .BacklogNoEst}}{{end}}{{tr "pl.ranked"}}</span></h2>

@@ -86,7 +86,7 @@ func TestBrowserBacklogGrouping(t *testing.T) {
 		}
 		u.open("/backlog?group=assignee")
 		u.nav(func() { u.click(`a[data-group-mode="none"]`) })
-		if strings.Contains(u.url(), "group=") || u.count("[data-group]") != 0 {
+		if !strings.Contains(u.url(), "group=none") || u.count("[data-group]") != 0 {
 			u.Errorf("«None» должен убрать группировку: %s", u.url())
 		}
 	})

@@ -5,7 +5,8 @@
 ## Unreleased
 
 - The JQL field is back in sight, in the middle of the row above the board. The other filters stay behind "Filters".
-- Grouping of the backlog is in sight again: none, epic, assignee, status.
+- Grouping is the same on the board, in the backlog, search, sprints and planning: one switch in sight at the top and one
+  button that folds or opens all groups (`Z`). Each screen remembers its choice. The board had it as "Swimlanes" inside "View".
 
 ## 0.11.0 - 30 December 2026
 

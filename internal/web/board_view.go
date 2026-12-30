@@ -241,19 +241,6 @@ type boardPage struct {
 	Simple      *simpleView // the board of a simple project
 }
 
-func (p boardPage) LaneURL(mode string) string {
-	q := url.Values{}
-	for k, v := range p.Query {
-		q[k] = v
-	}
-	if mode == "none" {
-		q.Set("lanes", "none")
-	} else {
-		q.Set("lanes", mode)
-	}
-	return "/?" + q.Encode()
-}
-
 func (p boardPage) ClearJQL() string {
 	q := url.Values{}
 	for k, v := range p.Query {

@@ -30,7 +30,7 @@
   <h1>{{tr "title.backlog"}}</h1>
   <span class="bl-sum">{{trn "bl.count" (len .Tasks) .Points}}{{if .Summary.Unestimated}} · <a href="/backlog?unestimated=1">{{.Summary.Unestimated}} {{tr "bl.unest"}}</a>{{end}}</span>
   <span class="grow"></span>
-  {{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Groups" .Groups "Collapsed" .GroupsCollapsed)}}
+  {{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}
   <button type="button" class="yt-btn" data-panel-toggle="bl-filters" aria-expanded="{{if .Filtered}}true{{else}}false{{end}}" aria-controls="bl-filters">{{tr "bl.filters"}}</button>
 </div>
 
