@@ -1,6 +1,6 @@
 **English** · [Русский](features.ru.md)
 
-# What Doska 0.9.0 can do
+# What Doska 0.10.0 can do
 
 A task board for a small team and its AI agents. It runs on your own computer, in English and Russian.
 
