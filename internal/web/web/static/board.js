@@ -18,10 +18,6 @@
   const setCookie = (name, v) => { document.cookie = "tb_" + name + "=" + encodeURIComponent(v) + "; path=/; max-age=31536000; SameSite=Lax"; };
   const hasCookie = (name) => document.cookie.split("; ").some((c) => c.startsWith("tb_" + name + "="));
   for (const k of ["lanes", "size"]) if (!hasCookie(k)) { const v = LS.get(k, ""); if (v) setCookie(k, v); }
-  main.addEventListener("click", (e) => {
-    const a = e.target.closest("a[data-lanes]");
-    if (a) { LS.set("lanes", a.dataset.lanes); setCookie("lanes", a.dataset.lanes); }
-  });
 
   function setSize(size, remember) {
     const b = board();
@@ -75,18 +71,16 @@
     b.style.setProperty("--tpl", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "minmax(112px, " + wide + ")")).join(" "));
     b.style.setProperty("--tpl-s", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "86vw")).join(" "));
   }
-  // «Uncategorized» эпиков и «Unassigned» — разные; cols общий для всех проектов и не чистится намеренно
-  const laneKey = (k) => ((board() || {}).dataset || {}).lanes + ":" + k;
+  // groups.js folds a lane; its cells are beside it, not inside
   function applyLanes() {
-    const off = new Set(list("lanes-off"));
-    for (const l of main.querySelectorAll(".yt-lane")) {
-      const c = off.has(laneKey(l.dataset.lane));
-      l.classList.toggle("collapsed", c);
-      const t = l.querySelector("[data-lane-toggle]");
-      if (t) t.setAttribute("aria-expanded", c ? "false" : "true");
+    const off = new Set([...main.querySelectorAll(".yt-lane.collapsed")].map((l) => l.dataset.lane));
+    for (const c of main.querySelectorAll(".col[data-lane]")) {
+      const hide = off.has(c.dataset.lane);
+      c.classList.toggle("lane-off", hide);
+      if (hide) for (const p of c.querySelectorAll("input.pick:checked")) { p.checked = false; p.dispatchEvent(new Event("change", { bubbles: true })); }
     }
-    for (const c of main.querySelectorAll(".col[data-lane]")) c.classList.toggle("lane-off", c.dataset.lane !== "" && off.has(laneKey(c.dataset.lane)));
   }
+  document.addEventListener("tb:groups", applyLanes);
   function apply() {
     const p = params();
     setSize(p.get("size") || LS.get("size", "m"), false);
@@ -148,8 +142,6 @@
       if (next) next.focus();
       return;
     }
-    const ln = e.target.closest("button[data-lane-toggle]");
-    if (ln) { toggleIn("lanes-off", laneKey(ln.dataset.laneToggle)); applyLanes(); return; }
     const bl = e.target.closest("button[data-backlog-add]");
     if (bl) { backlogAdd(bl.dataset.backlogAdd, null, bl); return; }
   });

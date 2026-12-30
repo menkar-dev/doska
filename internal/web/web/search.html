@@ -35,6 +35,7 @@
   <div class="yt-ltools">
     <span><b>{{trn "srch.count" .Result.Count}}</b> · {{.Result.Points}} SP{{with .Filter}} ·{{tr "srch.filter" .Name}}{{end}}{{if .Result.Truncated}} · <span class="chip bad">{{tr "srch.truncated" .Result.Count .Result.Total}}</span>{{end}}</span>
     <div class="yt-tools">
+      {{template "group-switch" (dict "Path" "/search" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}
       <span class="yt-seg" role="group" aria-label="{{tr "srch.view"}}"><button type="button" data-list-view="table" class="on" aria-pressed="true">{{tr "srch.table"}}</button><button type="button" data-list-view="list" aria-pressed="false">{{tr "srch.list"}}</button></span>
       <span class="yt-seg" role="group" aria-label="{{tr "srch.density"}}"><button type="button" data-list-dens="compact" class="on" aria-pressed="true">{{tr "srch.compact"}}</button><button type="button" data-list-dens="detailed" aria-pressed="false">{{tr "srch.detailed"}}</button></span>
       <details class="yt-cols">
@@ -45,8 +46,7 @@
       </details>
     </div>
   </div>
-  <div data-groups="search">{{template "group-switch" (dict "Path" "/search" "Mode" .Group "Q" .Query "Groups" .Groups "Collapsed" .GroupsCollapsed)}}</div>
-  <table class="yt-tbl search-results" data-list-table>
+  <table class="yt-tbl search-results" data-list-table data-groups="search">
     <thead><tr>
       <th class="c-pick">{{if not .ReadOnly}}<input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}">{{end}}</th>
       {{range .Heads}}<th class="c-{{.Key}}{{if .Num}} num{{end}}{{if .Hide}} hide-s{{end}}{{if .Sorted}} sorted{{end}}"{{if .Sorted}} aria-sort="{{if .Desc}}descending{{else}}ascending{{end}}"{{end}}>{{if .URL}}<a href="{{.URL}}" title="{{tr "srch.sort_by" (trk "col." .Key)}}">{{trk "col." .Key}}{{if .Sorted}}<span class="arrow" aria-hidden="true">{{if .Desc}} ↓{{else}} ↑{{end}}</span>{{end}}</a>{{else}}{{trk "col." .Key}}{{end}}</th>{{end}}

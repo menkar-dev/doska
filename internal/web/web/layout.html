@@ -139,11 +139,10 @@
     <a href="{{groupURL .Path .Q "none"}}" data-group-mode="none" {{if eq .Mode "none"}}class="on" aria-current="true"{{end}}>{{tr "grp.none"}}</a>
     <a href="{{groupURL .Path .Q "epic"}}" data-group-mode="epic" {{if eq .Mode "epic"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_epic"}}</a>
     <a href="{{groupURL .Path .Q "assignee"}}" data-group-mode="assignee" {{if eq .Mode "assignee"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_assignee"}}</a>
-    <a href="{{groupURL .Path .Q "status"}}" data-group-mode="status" {{if eq .Mode "status"}}class="on" aria-current="true"{{end}}>{{tr "grp.status"}}</a>
+    {{if ne .Path "/"}}<a href="{{groupURL .Path .Q "status"}}" data-group-mode="status" {{if eq .Mode "status"}}class="on" aria-current="true"{{end}}>{{tr "grp.status"}}</a>{{end}}
   </span></span>
   {{if ne .Mode "none"}}
   <button type="button" class="grp-fold" data-group-fold title="{{tr "grp.collapse_title"}}" aria-keyshortcuts="z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3 4 4 4-4"/><path d="M4 12h16"/><path d="m8 21 4-4 4 4"/></svg><span data-fold-label>{{tr "grp.collapse_all"}}</span><kbd aria-hidden="true">Z</kbd></button>
-  {{if .Groups}}<span class="muted">{{tr "grp.count" (len .Groups)}}</span>{{end}}
   <span class="muted" data-fold-state role="status"></span>
   {{end}}
 </div>{{end}}

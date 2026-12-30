@@ -42,6 +42,9 @@ func TestBrowserBacklogOneLine(t *testing.T) {
 		if u.seen("#bl-filters") {
 			u.Errorf("панель фильтров открыта без фильтра")
 		}
+		if !u.seen(`.bl-bar [data-group-mode=epic]`) {
+			u.Errorf("grouping is not in sight")
+		}
 		u.click("[data-panel-toggle=bl-filters]")
 		u.wait("панель", `!document.querySelector("#bl-filters").hidden`)
 		u.patch(long.ID, map[string]any{"title": "Переименована"})

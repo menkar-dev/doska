@@ -25,7 +25,7 @@ func TestBrowserBoardSwimlanesEpic(t *testing.T) {
 			u.Errorf("без дорожек заголовков быть не должно: %d", n)
 		}
 
-		u.nav(func() { u.menu("yt-view", `.yt-seg a[data-lanes="epic"]`) })
+		u.nav(func() { u.click(`a[data-group-mode="epic"]`) })
 		if !strings.Contains(u.url(), "lanes=epic") {
 			u.Errorf("режим не в адресе: %s", u.url())
 		}
@@ -46,13 +46,13 @@ func TestBrowserBoardSwimlanesEpic(t *testing.T) {
 			u.count(`.col[data-lane="uncat"] article.card[data-id="`+id(lone.ID)+`"]`) != 1 {
 			u.Errorf("карточки разложены по дорожкам неверно")
 		}
-		if v := u.jsStr(`localStorage.getItem("tb.board.lanes")`); v != "epic" {
+		if v := u.jsStr(`document.cookie`); !strings.Contains(v, "tb_lanes=epic") {
 			u.Errorf("выбор не запомнен: %q", v)
 		}
 
-		u.clickJS(fmt.Sprintf(`[data-lane-toggle="e%d"]`, epic.ID))
+		u.clickJS(fmt.Sprintf(`[data-group="e%d"] [data-group-toggle]`, epic.ID))
 		u.wait("дорожка свёрнута", fmt.Sprintf(`document.querySelector('%s').offsetParent === null`, lane))
-		u.clickJS(fmt.Sprintf(`[data-lane-toggle="e%d"]`, epic.ID))
+		u.clickJS(fmt.Sprintf(`[data-group="e%d"] [data-group-toggle]`, epic.ID))
 		u.wait("дорожка развёрнута", fmt.Sprintf(`document.querySelector('%s').offsetParent !== null`, lane))
 
 		u.clickJS(fmt.Sprintf(`.yt-lane[data-lane="e%d"] [data-add-card]`, epic.ID))
@@ -76,7 +76,7 @@ func TestBrowserBoardSwimlanesEpic(t *testing.T) {
 		}
 
 		// выбор помнится кукой, её читает сервер
-		u.nav(func() { u.menu("yt-view", `.yt-seg a[data-lanes="assignee"]`) })
+		u.nav(func() { u.click(`a[data-group-mode="assignee"]`) })
 		if !strings.Contains(u.text(".yt-lane"), "claude") || !strings.Contains(u.text(`.yt-lane[data-lane="uncat"]`), "Unassigned") {
 			u.Errorf("дорожки исполнителей: %q … %q", u.text(".yt-lane"), u.text(`.yt-lane[data-lane="uncat"]`))
 		}

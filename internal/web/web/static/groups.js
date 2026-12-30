@@ -2,7 +2,13 @@
 (() => {
   const page = document.querySelector("[data-groups]");
   if (!page) return;
-  const store = "tb.groups." + page.dataset.groups;
+  const screen = page.dataset.groups;
+  // the server reads the choice on the next visit
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-group-mode]");
+    if (a) document.cookie = "tb_" + (screen === "board" ? "lanes" : "group_" + screen) + "=" + a.dataset.groupMode + "; path=/; max-age=31536000; SameSite=Lax";
+  });
+  const store = "tb.groups." + screen;
   const storeOpen = store + ".open";
   const mode = (document.querySelector("[data-group-current]") || {}).dataset?.groupCurrent || "none";
   if (mode === "none") return;
@@ -24,6 +30,7 @@
   const fold = () => document.querySelector("[data-group-fold]");
   // подпись — следующее действие
   const paint = () => {
+    document.dispatchEvent(new CustomEvent("tb:groups"));
     const b = fold();
     if (!b) return;
     const all = groups(), n = all.filter((g) => g.classList.contains("collapsed")).length;
@@ -39,6 +46,12 @@
       st.textContent = n > 0 && n < all.length ? t("js.groups.partial", n, all.length) : "";
     }
   };
+
+  if (screen === "board") try {
+    const old = JSON.parse(localStorage.getItem("tb.board.lanes-off") || "null");
+    if (Array.isArray(old)) save(store, new Set([...load(store), ...old.map((x) => String(x).replace(":", "/"))]));
+    localStorage.removeItem("tb.board.lanes-off");
+  } catch (e) { /* хранилище недоступно */ }
 
   let n = 0;
   const setup = () => {
@@ -77,8 +90,8 @@
 
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-group-fold]")) { foldAll(); return; }
-    const h = e.target.closest(".grp-h");
-    if (!h || e.target.closest("a")) return;
+    const h = e.target.closest(".grp-h, .yt-lane");
+    if (!h || e.target.closest("a") || (e.target.closest("button") && !e.target.closest("[data-group-toggle]"))) return;
     const g = h.closest("[data-group]");
     apply(g, !g.classList.contains("collapsed"));
     persist([g]);

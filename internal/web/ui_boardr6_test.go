@@ -26,7 +26,7 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 			u.Errorf("группа кнопок внутри <label>")
 		}
 
-		u.nav(func() { u.menu("yt-view", `.yt-seg a[data-lanes="epic"]`) })
+		u.nav(func() { u.click(`a[data-group-mode="epic"]`) })
 		u.open("/?project=r6&sprint=")
 		u.wait("дорожки по эпикам", `document.querySelector(".board").dataset.lanes === "epic" && !!document.querySelector(".yt-lane")`)
 		if strings.Contains(u.url(), "lanes=") {
@@ -34,9 +34,9 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 		}
 
 		// «Uncategorized» эпик-режима не трогает «Unassigned» режима исполнителей
-		u.clickJS(`[data-lane-toggle="uncat"]`)
+		u.clickJS(`[data-group="uncat"] [data-group-toggle]`)
 		u.wait("свёрнута", `document.querySelector('.yt-lane[data-lane="uncat"]').classList.contains("collapsed")`)
-		u.nav(func() { u.menu("yt-view", `.yt-seg a[data-lanes="assignee"]`) })
+		u.nav(func() { u.click(`a[data-group-mode="assignee"]`) })
 		u.wait("дорожки исполнителей", `document.querySelector(".board").dataset.lanes === "assignee"`)
 		if u.jsBool(`document.querySelector('.yt-lane[data-lane="uncat"]').classList.contains("collapsed")`) {
 			u.Errorf("«Unassigned» свёрнута вместе с «Uncategorized cards»")

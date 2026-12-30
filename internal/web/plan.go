@@ -81,7 +81,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		ShowAll       bool
 		Project       string
 		Cap           planCap
-	}{common: c, Tabs: open, Project: q.Get("project"), Group: listGroupMode(q.Get("group")), ShowAll: truthy(q.Get("all"))}
+	}{common: c, Tabs: open, Project: q.Get("project"), Group: groupChoice(r, "plan"), ShowAll: truthy(q.Get("all"))}
 	// без параметра — идущий, иначе ближайший запланированный
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
 	for _, sp := range open {

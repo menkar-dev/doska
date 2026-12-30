@@ -552,7 +552,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		Group                  string
 		Groups                 []*listGroup
 		Problem                *jqlProblem
-	}{common: c, Group: listGroupMode(q.Get("group")), JQL: q.Get("jql"), FieldNames: jql.JqlFieldNames, OrderNames: jql.JqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
+	}{common: c, Group: groupChoice(r, "search"), JQL: q.Get("jql"), FieldNames: jql.JqlFieldNames, OrderNames: jql.JqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
 	var err error
 	if data.Filters, err = a.svc.Filters().List(ctx); err != nil {
 		uiErr(w, r, err)
@@ -1052,7 +1052,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	if sprint != nil {
 		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
-	c.Scripts = []string{"/static/board.js"}
+	c.Scripts = []string{"/static/board.js", "/static/groups.js"}
 	if f.Project != "" && service.PrincipalOf(r.Context()).Require(service.PermAdminister, f.Project) == nil {
 		bar.Configure = "/settings/projects/" + url.PathEscape(f.Project) + "#quick"
 	} else if f.Project == "" && service.IsAdmin(r.Context()) {
@@ -1216,7 +1216,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	for k, v := range q {
 		filtered = filtered || (k != "group" && strings.Join(v, "") != "" && !(k == "sort" && v[0] == "rank"))
 	}
-	mode := listGroupMode(q.Get("group"))
+	mode := groupChoice(r, "backlog")
 	code := http.StatusOK
 	if problem != nil {
 		code = http.StatusBadRequest
@@ -1454,7 +1454,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		Next          nextGroup
 		Targets       []*service.SprintDTO
 		Group         string
-	}{common: c, Project: proj, Group: listGroupMode(r.URL.Query().Get("group")), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
+	}{common: c, Project: proj, Group: groupChoice(r, "sprints"), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
 	data.ClosedReset = closedResetURL(r.URL.Query())
 	data.ClosedOpen = r.URL.Query().Get("closed") != "" || data.ClosedQ != ""
 	{

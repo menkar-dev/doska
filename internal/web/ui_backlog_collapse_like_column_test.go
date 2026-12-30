@@ -93,7 +93,7 @@ func TestBrowserBacklogCollapseLikeColumn(t *testing.T) {
 			u.Errorf("разворот бэклога развернул колонку")
 		}
 
-		u.clickJS(fmt.Sprintf(`[data-lane-toggle="e%d"]`, epic.ID))
+		u.clickJS(fmt.Sprintf(`[data-group="e%d"] [data-group-toggle]`, epic.ID))
 		u.wait("дорожка свёрнута", `document.querySelector(".yt-lane.collapsed") !== null`)
 		if u.jsBool(isOff) {
 			u.Errorf("свёртка дорожки свернула бэклог")

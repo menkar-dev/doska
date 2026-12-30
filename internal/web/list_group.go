@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/http"
 	"context"
 	"log"
 	"net/url"
@@ -44,20 +45,28 @@ func listGroupMode(v string) string {
 	return "none"
 }
 
+// The choice of this visit, else the one this browser made on the same screen.
+func groupChoice(r *http.Request, screen string) string {
+	if v := r.URL.Query().Get("group"); v != "" {
+		return listGroupMode(v)
+	}
+	if c, err := r.Cookie("tb_group_" + screen); err == nil {
+		return listGroupMode(c.Value)
+	}
+	return "none"
+}
+
 // остальные параметры сохраняются
 func groupURL(path string, q url.Values, mode string) string {
 	n := url.Values{}
 	for k, v := range q {
 		n[k] = v
 	}
-	if mode == "none" {
-		n.Del("group")
-	} else {
-		n.Set("group", mode)
+	param := "group"
+	if path == "/" {
+		param = "lanes"
 	}
-	if len(n) == 0 {
-		return path
-	}
+	n.Set(param, mode)
 	return path + "?" + n.Encode()
 }
 

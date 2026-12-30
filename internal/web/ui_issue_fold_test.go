@@ -159,9 +159,3 @@ func TestBrowserIssueUnmetRequiredNeverFolded(t *testing.T) {
 		}
 	})
 }
-
-// grouping sits behind its button on the backlog
-func (u *U) openGroup() {
-	u.wait("кнопка группировки", `document.querySelector("[data-panel-toggle=bl-group]") || document.querySelector("[data-group-current]")`)
-	u.js(`(() => { const b = document.querySelector("[data-panel-toggle=bl-group]"); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); })()`, nil)
-}

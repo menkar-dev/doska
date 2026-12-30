@@ -37,8 +37,8 @@
   <a class="backlog-link" href="/sprints/plan" title="{{tr "spr.plan_hint"}}">{{tr "spr.plan"}}</a>
   {{if .ClosedN}}<a href="/sprints?closed=1#closed">{{tr "spr.closed" .ClosedN}}</a>{{end}}
   {{with .Active}}<a href="/?sprint=active">{{tr "spr.board"}}</a>{{end}}
+  {{template "group-switch" (dict "Path" "/sprints" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}
 </section>
-{{template "group-switch" (dict "Path" "/sprints" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}
 
 {{with .Active}}{{$ro := not (canSprint .Sprint.ID)}}
 <article class="sprint active" data-sprint="{{.Sprint.ID}}">
