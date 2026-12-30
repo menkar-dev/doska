@@ -43,7 +43,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		}
 		top := func() (with, without, side int) {
 			with = u.jsInt(`Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top)`)
-			without = u.jsInt(`(() => { const q = [...document.querySelectorAll(".yt-tools > .qf-item")]; q.forEach((e) => e.style.display = "none"); const y = Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top); q.forEach((e) => e.style.display = ""); return y; })()`)
+			without = u.jsInt(`(() => { const q = [...document.querySelectorAll(".fq-in > .qf-item")]; q.forEach((e) => e.style.display = "none"); const y = Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top); q.forEach((e) => e.style.display = ""); return y; })()`)
 			side = u.jsInt(`document.documentElement.scrollWidth - document.documentElement.clientWidth`)
 			return
 		}
@@ -61,6 +61,9 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
 		if with, without, side := top(); with != without || side > 0 {
 			t.Errorf("1280x720: колонки %d, без ряда %d, вбок %d", with, without, side)
+		}
+		if !u.jsBool(`(() => { const f = document.querySelector(".fq"), r = f.getBoundingClientRect(); return r.height < 40 && r.width > 1200 && [".yt-filters", '[data-qf-id="mine"]', '[data-qf-id="waiting"]', "input[name=jql]"].every((s) => f.querySelector(s).checkVisibility()); })()`) {
+			t.Error("1280x720: the filters and the query are not in one line of one field")
 		}
 		shot("board-1280", 1280, 720)
 		// русские подписи длиннее
@@ -103,7 +106,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		press("Bugs")
 		u.wait("баги", cards("3"))
 		chips := `[...document.querySelectorAll(".f-chip")].map((e) => e.textContent.trim()).join(",")`
-		u.wait("chip", `(`+chips+`) === "Bugs" && document.querySelector("[data-qf-toggle] .qf-n").textContent === "1"`)
+		u.wait("chip", `(`+chips+`) === "Bugs" && document.querySelector("[data-qf-toggle] .vh").textContent.startsWith("1")`)
 		u.key("Escape")
 		u.wait("closed, focus on Filters", `!document.querySelector(".yt-filters").open && document.activeElement === document.querySelector("[data-qf-toggle]")`)
 		u.wait("still named", `(`+chips+`) === "Bugs" && document.querySelector(".f-chip").checkVisibility()`)
@@ -115,15 +118,15 @@ func TestBrowserQuickFilters(t *testing.T) {
 			u.wait("in sight", item(name)+`.checkVisibility() && !`+item(name)+`.closest("details")`)
 		}
 		u.clickJS(`[data-qf-id="mine"]`)
-		u.wait("mine is on", cards("0")+` && document.querySelector('[data-qf-id="mine"]').classList.contains("on") && !document.querySelector(".f-chip") && !document.querySelector("[data-qf-toggle] .qf-n")`)
+		u.wait("mine is on", cards("0")+` && document.querySelector('[data-qf-id="mine"]').classList.contains("on") && !document.querySelector(".f-chip") && !document.querySelector("[data-qf-toggle] .vh")`)
 		u.clickJS(`[data-qf-id="mine"]`)
 		u.wait("mine is off", cards("5"))
 
 		// every other way of narrowing is named too, and each can be removed
 		u.open(board + "&type=bug&blocked=1&jql=" + url.QueryEscape("priority = P0"))
-		u.wait("all named", `(`+chips+`) === "Bug,Blocked" && document.querySelector("[data-qf-toggle] .qf-n").textContent === "2"`)
+		u.wait("all named", `(`+chips+`) === "Bug,Blocked" && document.querySelector("[data-qf-toggle] .vh").textContent.startsWith("2")`)
 		u.wait("the query is in its field, in sight", `(() => { const i = document.querySelector("input[name=jql]"); return i.value === "priority = P0" && i.checkVisibility() && !i.closest("details"); })()`)
-		u.nav(func() { u.click(`.yt-bform > .yt-query a.x`) })
+		u.nav(func() { u.click(`.fq a.x`) })
 		u.wait("jql removed", `(`+chips+`) === "Bug,Blocked" && !location.search.includes("jql=")`)
 
 		// phone
@@ -144,6 +147,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 				t.Errorf("%d %s: вбок %d", x.w, x.lang, side)
 			}
 			u.click(".yt-filters > summary")
+			u.wait("the labels of the popup fit", `[...document.querySelectorAll(".yt-filters-box label")].every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)`)
 			u.wait("the popup fits", `(() => { const r = document.querySelector(".yt-filters-box").getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; })()`)
 		}
 		shot("open-390", 390, 844)
@@ -190,7 +194,7 @@ func TestBrowserQuickFiltersRussian(t *testing.T) {
 			u.open("/?project=shop&qf=" + x.qf)
 			got := u.jsStr(`(() => {
 				const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-				const items = [...document.querySelectorAll(".yt-tools > .qf-item, .yt-tools > details > summary")];
+				const items = [...document.querySelectorAll(".fq-in > .qf-item, .fq-in > details > summary, .fq > input[name=jql]")];
 				const spread = Math.round(Math.max(...items.map(mid)) - Math.min(...items.map(mid)));
 				const cut = items.filter((e) => e.scrollWidth > e.clientWidth + 1).length;
 				const side = document.documentElement.scrollWidth - document.documentElement.clientWidth;

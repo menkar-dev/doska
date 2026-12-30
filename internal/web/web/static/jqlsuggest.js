@@ -279,6 +279,7 @@
       const open = items.length > 0;
       pop.hidden = !open;
       pop.classList.toggle("yt-pop", open);
+      pop.style.setProperty("--at", input.offsetLeft + "px");
       input.setAttribute("aria-expanded", open ? "true" : "false");
       mark();
     }
