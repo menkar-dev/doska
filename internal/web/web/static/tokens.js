@@ -60,6 +60,11 @@
   }
 
   const fail = (e) => say(e.message, true);
+  // auto-refresh replaces the box while a request is in flight: look it up again after every await
+  const reload = (user) => {
+    const box = document.querySelector('[data-tokens][data-user="' + user + '"]');
+    return box ? load(box) : Promise.resolve();
+  };
   document.addEventListener("click", async (e) => {
     const box = e.target.closest("[data-tokens]");
     if (!box) return;
@@ -72,13 +77,13 @@
       if (!made) return;
       out.textContent = made.token;
       openDialog(once, "[data-token-copy]");
-      load(box).catch(fail);
+      reload(user).catch(fail);
       return;
     }
     const rv = e.target.closest("[data-token-revoke]");
     if (rv && await yes(T("js.tokens.confirm_revoke", rv.dataset.name), { danger: true })) {
       api("DELETE", "/api/v1/users/" + user + "/tokens/" + rv.dataset.tokenRevoke)
-        .then(() => { say(T("js.tokens.revoked_ok")); return load(box); }).catch(fail);
+        .then(() => { say(T("js.tokens.revoked_ok")); return reload(user); }).catch(fail);
     }
   });
 
