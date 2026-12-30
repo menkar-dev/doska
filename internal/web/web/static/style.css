@@ -151,7 +151,6 @@ button.link.bad { color: var(--bad); }
 .top .find-b { display: none; }
 .top.f { flex-wrap: nowrap; }
 @media (max-width: 960px) {
-  .top.f .search input { width: 130px; }
   .top.f .create-text { display: none; }
 }
 .create-open { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
@@ -179,6 +178,13 @@ details.menu > summary::-webkit-details-marker { display: none; }
 .more > .menu-box { left: 0; right: auto; }
 @media (min-width: 1200px) { .top nav .more { display: none; } }
 @media (max-width: 1199px) { .top nav > a.second { display: none; } }
+/* one line with any font: the search field gives way, the sections do not */
+@media (min-width: 761px) {
+  .top.f nav { flex: 1 0 auto; flex-wrap: nowrap; }
+  .top.f .search { flex: 0 1 210px; min-width: 60px; }
+  .top.f .search input { width: 100%; min-width: 0; box-sizing: border-box; }
+}
+@media (min-width: 761px) and (max-width: 1360px) { .top.f nav > a, .top.f .more > summary { padding: 0 6px; } .top.f { gap: var(--s1) var(--s2); } }
 .me > summary { display: inline-flex; align-items: center; justify-content: center; min-width: var(--ctl-h); min-height: var(--ctl-h); border-radius: 50%; }
 .bell.on { background: var(--chip); }
 .badge {
@@ -358,7 +364,7 @@ form.filters.yt-bform { display: contents; }
 .fq > :is(button, a).ico:hover { color: var(--ink); }
 .fq > .jql-pop { left: clamp(0px, var(--at, 0px), calc(100% - 480px)); width: 480px; }
 @media (min-width: 641px) and (max-width: 1400px) {
-  .yt-bform .yt-sprint .bar-mini { display: none; }
+  .yt-bform .yt-sprint :is(.bar-mini, .dates) { display: none; }
 }
 .f-on { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .f-chip {
