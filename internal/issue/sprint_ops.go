@@ -131,7 +131,7 @@ func plantSprint(ctx context.Context, u SprintUnit, name string, sp Sprint, auth
 			continue
 		}
 		var warned []string
-		err = Apply(ctx, tasks, t.ID, Patch{Sprint: &ref, AckWarnings: true, Author: author, fromDraft: filled}, &warned)
+		err = apply(ctx, tasks, t.ID, Patch{Sprint: &ref, AckWarnings: true, Author: author}, &warned, filled)
 		list := &out.Tasks
 		switch {
 		case errors.Is(err, i18n.ErrInvalid) || errors.Is(err, i18n.ErrConflict):

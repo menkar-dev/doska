@@ -151,15 +151,15 @@ func TestOneDraft(t *testing.T) {
 	}
 }
 
-// The table behind the view holds the draft: only draft.go may read it. A query elsewhere takes sprints.
+// The table behind the view holds the draft: only draft_repo.go may read it. A query elsewhere takes sprints.
 func TestOnlyTheDraftFileNamesTheSprintTable(t *testing.T) {
 	Must(t, fs.WalkDir(os.DirFS(".."), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || p == "store/draft.go" {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || p == "store/draft_repo.go" {
 			return err
 		}
 		src, err := os.ReadFile(filepath.Join("..", p))
 		if strings.Contains(string(src), "sprint_rows") {
-			t.Errorf("%s names sprint_rows: read the view sprints, or put the query in store/draft.go", p)
+			t.Errorf("%s names sprint_rows: read the view sprints, or put the query in store/draft_repo.go", p)
 		}
 		return err
 	}))
