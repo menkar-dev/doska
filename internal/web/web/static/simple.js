@@ -223,13 +223,16 @@
 
   let popFor = "";
   const pop = () => document.querySelector("[data-col-pop]");
-  const popItems = () => [...pop().querySelectorAll(".o:not(:disabled)")];
+  const popItems = () => [...pop().querySelectorAll(".o:not(:disabled):not([hidden])")];
   const menuButton = (key) => section(key)?.querySelector("[data-col-menu]");
   function placePop(key) {
     const btn = menuButton(key), p = pop();
     const all = sections(), i = all.indexOf(section(key));
     p.querySelector('[data-act="left"]').disabled = i === 0;
     p.querySelector('[data-act="right"]').disabled = i === all.length - 1;
+    const finished = p.querySelector('[data-act="finished"]');
+    finished.hidden = all[i].dataset.cat === "cancelled";
+    finished.setAttribute("aria-checked", all[i].dataset.cat === "done" ? "true" : "false");
     p.hidden = false;
     const r = btn.getBoundingClientRect();
     p.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - p.offsetHeight - 8)) + "px";
@@ -317,6 +320,9 @@
       drawRename(true);
     } else if (name === "left" || name === "right") {
       moveColumn(key, i + (name === "left" ? -1 : 1)).then(() => menuButton(key)?.focus());
+    } else if (name === "finished") {
+      const category = section(key).dataset.cat === "done" ? "active" : "done";
+      later(() => TB.run(TB.api("PATCH", columnsURL(key), { category })).then(() => menuButton(key)?.focus()));
     } else if (name === "delete") {
       removeColumn(key);
     }

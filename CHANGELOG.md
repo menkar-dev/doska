@@ -28,6 +28,14 @@ comment and file counts on cards.
 `POST /api/v1/issues/{id}/move` orders the cards of one column of a simple project; in a full one it still orders the
 backlog only.
 
+**The card of a simple project**
+
+A card opens over the board, as a whole screen on a phone: title, column, description, one checklist, person, due date,
+labels, files and comments, all edited in place. Stop is shown for an agent the board has launched. A link to a card
+opens it this way; a card of a full project opens as before. The column menu has "Cards here are finished".
+A new or switched simple project has the "Done" checklist on. REST: `PATCH /api/v1/projects/{key}/columns/{status}`
+takes `category`.
+
 **Simple mode**
 
 A project is now either simple or full. A simple project has its own columns, a card goes to any of them, and its

@@ -287,7 +287,24 @@ func applyMode(ctx context.Context, atx AdminTx, key, mode string, s *modeSwitch
 		moved++
 	}
 	if mode == ModeSimple {
+		if err := simpleChecklist(ctx, tx, key); err != nil {
+			return 0, err
+		}
 		return moved, tx.DropParked(ctx, key)
 	}
 	return moved, nil
+}
+
+// The card of a simple project has a checklist: the "done" list is switched on unless a list already is.
+func simpleChecklist(ctx context.Context, tx ProjectTx, key string) error {
+	views, err := tx.ChecklistViews(ctx, key)
+	if err != nil {
+		return err
+	}
+	for _, v := range views {
+		if v.Enabled {
+			return nil
+		}
+	}
+	return tx.PutChecklist(ctx, "cf_dod", key, ChecklistCfg{Enabled: true, Mode: "none"})
 }

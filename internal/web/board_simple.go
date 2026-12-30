@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 
 	"github.com/menkar-dev/doska/internal/service"
@@ -15,6 +16,7 @@ type topBar struct {
 	People []string
 	Agents bool
 	Find   string
+	Keep   string // the query a card link carries, so that closing it returns to the same board
 }
 
 type simpleView struct {
@@ -24,6 +26,7 @@ type simpleView struct {
 	Labels   int
 	Archived int // cards the board hides as old
 	Showing  bool
+	Card     *cardWindow // the card open over the board
 }
 
 const barPeople = 5
@@ -43,6 +46,15 @@ func (a *app) simpleBoard(r *http.Request, c *common, f store.Filter, name strin
 				bar.People = append(bar.People, cd.Assignee)
 			}
 		}
+	}
+	kept := url.Values{}
+	for k, v := range map[string]string{"q": bar.Find, "archived": r.URL.Query().Get("archived")} {
+		if v != "" {
+			kept.Set(k, v)
+		}
+	}
+	if len(kept) > 0 {
+		bar.Keep = "?" + kept.Encode()
 	}
 	c.Bar = bar
 	c.Scripts = []string{"/static/simple.js"}

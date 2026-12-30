@@ -168,6 +168,9 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 			if w, err = LoadWorkflow(ctx, wf, pid); err != nil {
 				return err
 			}
+			if err := simpleChecklist(ctx, tx, key); err != nil {
+				return err
+			}
 		}
 		if err := SeedQuick(ctx, atx.QuickTx(), key); err != nil {
 			return err

@@ -145,7 +145,7 @@ func AddColumn(ctx context.Context, r AdminRepo, project string, in ColumnInput)
 	})
 }
 
-// UpdateColumn renames and/or moves a column; its key stays.
+// UpdateColumn renames, moves a column or changes its category; its key stays.
 func UpdateColumn(ctx context.Context, r AdminRepo, project, key string, in ColumnInput) (*workflow.Workflow, error) {
 	author := AuthorOr(in.Author)
 	return columnEdit(ctx, r, project, func(atx AdminTx, w *workflow.Workflow) error {
@@ -173,8 +173,40 @@ func UpdateColumn(ctx context.Context, r AdminRepo, project, key string, in Colu
 		if pos != i {
 			changes = append(changes, Ev("au.column_moved", project, col.Label, pos+1))
 		}
+		var moves []Move
+		if cat := strings.TrimSpace(in.Category); cat != "" && cat != col.Category {
+			if !workflow.ValidCategory(cat) {
+				return i18n.Invalid("err.column.category", cat)
+			}
+			if workflow.IsClosed(cat) && !slices.ContainsFunc(next, func(s workflow.WStatus) bool { return s.Key != key && !workflow.IsClosed(s.Category) }) {
+				return i18n.Invalid("err.column.last", col.Label)
+			}
+			counts, err := atx.WorkflowTx().ProjectStatusCounts(ctx, project)
+			if err != nil {
+				return err
+			}
+			if n := counts[key]; n > 0 {
+				moves = []Move{{From: key, FromLabel: col.Label, To: key, ToLabel: col.Label, Count: n,
+					FromCategory: col.Category, ToCategory: cat, FromWF: w.ID}}
+			}
+			changes = append(changes, Ev("au.column_category", project, col.Label, Cat(cat)))
+			if col.Color == workflow.CategoryColor(col.Category) {
+				col.Color = workflow.CategoryColor(cat)
+			}
+			col.Category = cat
+			col.WaitsOwner = col.WaitsOwner && cat == "waiting"
+			col.Queue = col.Queue && cat == "active"
+		}
 		if len(changes) == 0 {
 			return nil
+		}
+		if len(moves) > 0 {
+			to := *w
+			to.Statuses = slices.Clone(next)
+			to.Statuses[i] = col
+			if _, err := applyMoves(ctx, atx, atx.WorkflowTx(), moves, &to, MoveScope{Project: project}, author, Ev("ev.why_column", col.Label)); err != nil {
+				return err
+			}
 		}
 		next = slices.Insert(slices.Delete(next, i, i+1), pos, col)
 		if err := atx.WorkflowTx().WriteStatuses(ctx, w.ID, next, nil); err != nil {
