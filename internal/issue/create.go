@@ -181,6 +181,8 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		return 0, i18n.Invalid("err.task.create_backlog",
 			workflow.StatusNames(w.InitialStatuses()), st.Label, workflow.CategoryLabel(st.Category))
 	}
+	// The first column of a simple project needs only create; any other is a move there.
+	placed := w.Project != "" && st.Key != w.InitialStatus().Key
 	prio, err := ParsePriority(n.Priority)
 	if err != nil {
 		return 0, err
@@ -286,6 +288,16 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	})
 	if err != nil {
 		return 0, err
+	}
+	if placed {
+		// @author counts for the account the card got
+		by, err := tx.AuthorID(ctx, id)
+		if err != nil {
+			return 0, err
+		}
+		if !WriterOf(ctx).CanOn(PermTransition, n.Project, 0, by) {
+			return 0, ForbiddenPerm(PermTransition, n.Project)
+		}
 	}
 	tags := NormTags(n.Tags)
 	if err := tx.EnsureLabels(ctx, tags, n.CreateLabels, author); err != nil {

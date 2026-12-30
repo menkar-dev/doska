@@ -360,14 +360,25 @@ func (r workflowTx) RenameStatuses(ctx context.Context, wid int64, ren []issue.S
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
 		return err
 	}
+	// simple_parked names a status by key, so it follows the rename
+	const parked = `UPDATE simple_parked SET moved_to = ? WHERE task_id IN
+		(SELECT t.id FROM tasks t JOIN projects p ON p.key = t.project WHERE p.workflow_id = ?) AND moved_to = `
 	for _, x := range ren {
+		tmp := "_rename_" + strconv.FormatInt(x.ID, 10)
+		if _, err := r.tx.ExecContext(ctx, parked+`(SELECT key FROM workflow_statuses WHERE id = ? AND workflow_id = ?)`,
+			tmp, wid, x.ID, wid); err != nil {
+			return err
+		}
 		if _, err := r.tx.ExecContext(ctx, `UPDATE workflow_statuses SET key = ? WHERE id = ? AND workflow_id = ?`,
-			"_rename_"+strconv.FormatInt(x.ID, 10), x.ID, wid); err != nil {
+			tmp, x.ID, wid); err != nil {
 			return err
 		}
 	}
 	for _, x := range ren {
 		if _, err := r.tx.ExecContext(ctx, `UPDATE workflow_statuses SET key = ? WHERE id = ? AND workflow_id = ?`, x.To, x.ID, wid); err != nil {
+			return err
+		}
+		if _, err := r.tx.ExecContext(ctx, parked+`?`, x.To, wid, "_rename_"+strconv.FormatInt(x.ID, 10)); err != nil {
 			return err
 		}
 	}

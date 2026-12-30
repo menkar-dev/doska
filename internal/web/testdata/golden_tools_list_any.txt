@@ -644,7 +644,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Create an issue. First check list_tasks q=… to see whether it already exists. A new issue goes to the end of the backlog (the first status of category backlog in the project's workflow) unless another status is given. Always set an estimate: estimate (SP 1, 2, 3, 5, 8, 13), value (1–5) and priority (P0, P1, P2 or P3). parent makes it a child of an epic, blocked_by adds blockers right away. The answer is short: id, key, status, updated_at, changed, ignored; verbose=true — the whole card.",
+   "description": "Create an issue. First check list_tasks q=… to see whether it already exists. A new issue goes to the end of the backlog (the first status of category backlog in the project's workflow; the first open column of a simple project) unless another status is given. Always set an estimate: estimate (SP 1, 2, 3, 5, 8, 13), value (1–5) and priority (P0, P1, P2 or P3). parent makes it a child of an epic, blocked_by adds blockers right away. The answer is short: id, key, status, updated_at, changed, ignored; verbose=true — the whole card.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -725,7 +725,7 @@
       "type": "string"
      },
      "status": {
-      "description": "only a status of category backlog in the project's workflow (see get_workflow); the first backlog status by default; further changes — update_task",
+      "description": "in a full project only a status of category backlog of its workflow (see get_workflow), the first one by default; in a simple project any column, the first open one by default, and a column other than that one needs the transition right; further changes — update_task",
       "type": "string"
      },
      "tags": {
@@ -2098,7 +2098,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Move an issue in the backlog before (before) or after (after) another. The backlog order is the user's decision: call it only on the user's direct request, do not reorder on your own. Needs the plan right.",
+   "description": "Move an issue in the backlog before (before) or after (after) another; in a simple project this also orders the cards of a column. The order is the user's decision: call it only on the user's direct request, do not reorder on your own. Needs the plan right.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {

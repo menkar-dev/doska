@@ -507,7 +507,8 @@ func (u *upd) status(ctx context.Context) error {
 			return nextWF.UnknownStatusErr(target)
 		}
 		// Backlog-задача не живёт в спринте, и после переезда тоже.
-		if next.SprintID != nil && ts.Category == "backlog" && !workflow.IsClosed(cur.Category) {
+		// a simple project moves no card for its sprint, so any of its columns may hold one
+		if next.SprintID != nil && ts.Category == "backlog" && nextWF.Project == "" && !workflow.IsClosed(cur.Category) {
 			return i18n.Invalid("err.task.sprint_status_new", cur.Handle(), ts.Label, ts.Label)
 		}
 		if target != mapped && !nextWF.CanMove(mapped, target) {
