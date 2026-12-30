@@ -55,7 +55,7 @@
         {{range .DuplicatedBy}}{{template "link-row" (dict "R" . "Kind" (tr "iss.k_duplicated_by") "Type" "duplicated_by" "RO" $ro)}}{{end}}
       </ul>{{end}}
       {{if not $ro}}<details class="yt-add yt-add-link">
-        <summary>{{tr "iss.add_link"}}</summary>
+        <summary>{{tr "iss.add_link_short"}}</summary>
         <form data-form="link" class="inline-form"{{if can "create" $t.Project}} data-link-new="{{$t.Handle}}" data-link-title="{{$t.Title}}"{{end}}>
           <span>{{tr "iss.this_issue"}}</span>
           <select name="type" aria-label="{{tr "iss.link_type"}}">

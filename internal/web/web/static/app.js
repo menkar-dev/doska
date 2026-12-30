@@ -257,7 +257,7 @@
     b.hidden = !hidden.length;
     const names = hidden.slice(0, 3).map((n, i) => (i ? n.toLocaleLowerCase() : n)).join(", ");
     b.dataset.closed = hidden.length > 3 ? T("js.app.more_fields", names, hidden.length - 3) : names;
-    b.textContent = open ? T("js.issue.fields_less") : b.dataset.closed;
+    b.textContent = open ? T("js.app.fields_less") : b.dataset.closed;
   }
   issueDlg.addEventListener("click", (e) => {
     const b = e.target.closest("[data-create-more]");
@@ -266,7 +266,7 @@
     storage(MORE, open ? "1" : "0");
     issueForm().classList.toggle("all", open);
     b.setAttribute("aria-expanded", open ? "true" : "false");
-    b.textContent = open ? T("js.issue.fields_less") : b.dataset.closed;
+    b.textContent = open ? T("js.app.fields_less") : b.dataset.closed;
   });
 
   async function newIssue(btn, from) {

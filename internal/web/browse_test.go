@@ -80,8 +80,10 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 		t.Error("бэклог: нет ссылки /browse/INF-1")
 	}
 	want := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by <span class="blk-key">INF-2</span> Блокер задачи</a>`
-	if !strings.Contains(board, want) {
-		t.Errorf("карточка: нет %s", want)
+	// the one-line row names the blocker by key; its title is in the tooltip
+	row := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by <span class="blk-key">INF-2</span></a>`
+	if !strings.Contains(board, row) {
+		t.Errorf("бэклог: нет %s", row)
 	}
 	_, page := do(t, "GET", srv.URL+"/browse/INF-1", "", withCk(ck))
 	if !strings.Contains(page, want) || strings.Contains(page, ">#2<") {
