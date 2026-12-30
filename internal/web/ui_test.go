@@ -348,6 +348,8 @@ func TestBrowserComment(t *testing.T) {
 		if c := u.comments(tk.ID); len(c) != 0 {
 			u.Fatalf("пустой комментарий принят: %q", c)
 		}
+		// the button is off until the page is read again after the refusal
+		u.wait("кнопка свободна после отказа", `!document.querySelector(`+jsq(btn)+`).disabled`)
 
 		u.fill(ta, "Первый комментарий из интерфейса")
 		u.click(btn)
