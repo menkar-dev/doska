@@ -196,6 +196,23 @@ func (r workflowTx) InsertWorkflow(ctx context.Context, name string) (int64, err
 	return InsertID(ctx, r.tx, `INSERT INTO workflows(name, created_at, updated_at) VALUES (?,?,?)`, name, r.stamp(), r.stamp())
 }
 
+func (r workflowTx) InsertPrivateWorkflow(ctx context.Context, project string) (int64, error) {
+	base := project + " (simple)"
+	name := base
+	for i := 2; ; i++ {
+		taken, err := r.WorkflowNameTaken(ctx, name, 0)
+		if err != nil {
+			return 0, err
+		}
+		if !taken {
+			break
+		}
+		name = base + " " + strconv.Itoa(i)
+	}
+	return InsertID(ctx, r.tx, `INSERT INTO workflows(name, created_at, updated_at, project_key) VALUES (?,?,?,?)`,
+		name, r.stamp(), r.stamp(), project)
+}
+
 // Удалённые статусы к этому моменту уже без карточек.
 func (r workflowTx) WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
