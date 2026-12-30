@@ -643,9 +643,21 @@ func (u *U) point(sel string) (float64, float64) {
 
 func (u *U) click(sel string) {
 	// an empty field of the issue is folded: one more press, which ui_issue_fold_test.go is about
-	if strings.Contains(sel, "[data-field=") {
+	if strings.Contains(sel, "[data-field=") || strings.Contains(sel, "[data-sprint-past") {
 		u.js(`(() => { const r = document.querySelector(`+jsq(sel)+`), b = document.querySelector("[data-more-fields]");
   if (r && b && !r.getClientRects().length && b.getAttribute("aria-expanded") !== "true") b.click(); })()`, nil)
+	}
+	// the actions of a backlog row are there under the pointer, and on a phone behind its "…"
+	var over []float64
+	u.js(`(() => { const el = document.querySelector(`+jsq(sel)+`), row = el && el.closest("li.row");
+  if (!row || el === row || getComputedStyle(el).pointerEvents !== "none" && el.getClientRects().length) return null;
+  const more = row.querySelector(".row-more");
+  if (more && more.getClientRects().length && !row.classList.contains("acts-open")) more.click();
+  row.scrollIntoView({ block: "center" });
+  const r = row.getBoundingClientRect();
+  return [r.left + 40, r.top + r.height / 2]; })()`, &over)
+	if len(over) == 2 {
+		u.p.call(u.ctx, "Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": over[0], "y": over[1]}, nil)
 	}
 	x, y := u.point(sel)
 	u.actAt = time.Now().UnixMilli()
