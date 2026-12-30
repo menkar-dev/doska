@@ -1403,14 +1403,14 @@
     const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
       : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
       : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
-    sayUndo(msg, () => {
-      // матрица может не разрешать обратный переход: тогда возвращается только спринт, статус ставит правило «спринт ⇔ статус»
-      const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at };
-      run(api("PATCH", "/api/v1/issues/" + id, back).catch((e) => {
-        if (e.status !== 400) throw e;
-        return api("PATCH", "/api/v1/issues/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at });
-      }), T("js.app.undone"));
-    });
+    sayUndo(msg, () => undoMove([t]));
+  }
+
+  // откуда и в каком статусе — сервер берёт из истории; либо все, либо ни одной
+  function undoMove(tasks) {
+    const known = {};
+    for (const t of tasks) known[t.id] = t.updated_at;
+    return run(api("POST", "/api/v1/issues/undo-move", { ids: tasks.map((t) => t.id), if_updated_at: known }).catch(bulkFail), T("js.app.undone"));
   }
 
   function moveSprint(pick, sprint, el) {
@@ -1428,7 +1428,7 @@
 
   function bulkFail(e) {
     const f = e.data && e.data.failures;
-    const name = (id) => { const r = main.querySelector('li[data-handle][data-id="' + id + '"]'); return r ? r.dataset.handle : "#" + id; };
+    const name = (id) => { const r = main.querySelector('[data-handle][data-id="' + id + '"]'); return r ? r.dataset.handle : "#" + id; };
     if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => name(x.id) + ": " + x.error).join("; ");
     throw e;
   }
@@ -1453,10 +1453,10 @@
       const name = sprint === "next" ? T("js.app.next_sprint") : sprint;
       const what = sprint === "backlog" ? Tn("js.app.bs_remove_q", ids.length) : Tn("js.app.bs_add_q", ids.length, name);
       if (!await yes(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
-      await api("POST", "/api/v1/issues/bulk", { ...body, ...acked }).catch(bulkFail);
+      const res = await api("POST", "/api/v1/issues/bulk", { ...body, ...acked }).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
-      say(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", name, ids.length));
       await refresh();
+      sayUndo(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", name, ids.length), () => undoMove(res.tasks));
     } catch (e) {
       if (e.cancelled) return;
       say(e.message, true);
@@ -1887,7 +1887,7 @@
     }
   });
 
-  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
+  window.TB = { undoMove, yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

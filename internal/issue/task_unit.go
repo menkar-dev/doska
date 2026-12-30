@@ -10,6 +10,8 @@ import (
 
 // Пишет только tasks, task_tags и task_keys. Записи других доменов в задачах названы по тем доменам.
 type TaskTx interface {
+	// newest first
+	RecentEvents(ctx context.Context, task int64, limit int) ([]LoggedEvent, error)
 	RefReads
 	Current(ctx context.Context, id int64) (*State, error)
 	Snapshot(ctx context.Context, id int64) (*Task, error)

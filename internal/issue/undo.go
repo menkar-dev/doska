@@ -1,0 +1,181 @@
+package issue
+
+import (
+	"context"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/workflow"
+)
+
+// UndoWindow is how long a move between sprints and the backlog can be taken back.
+const UndoWindow = 10 * time.Minute
+
+// LoggedEvent is an entry of an issue's history as it was written.
+type LoggedEvent struct {
+	Author, At, Key string
+	Args            []any
+}
+
+type UndoInput struct {
+	IDs []int64 `json:"-"`
+	// by issue id: updated_at as the move left it
+	IfUpdatedAt map[string]string `json:"if_updated_at"`
+	Author      string            `json:"author"`
+}
+
+// UndoMove puts back the sprint and the status of every issue, or of none. Where to is read from the history,
+// never from the request: otherwise it would be a way round the workflow.
+func UndoMove(ctx context.Context, r Repo, in UndoInput) (*BatchOut, error) {
+	return RunBatch(ctx, r, Batch{IDs: in.IDs, Perms: []string{PermPlan}, Do: func(ctx context.Context, tx Tx, cur *State) error {
+		return undoOne(ctx, tx, cur, in.IfUpdatedAt[strconv.FormatInt(cur.ID, 10)], in.Author)
+	}})
+}
+
+// written after the move by the same change
+var moveNotes = []string{"ev.moved_unmet", "ev.ext_warned", "ev.ext_broke", "ev.ext_off"}
+
+type sprintMove struct {
+	from, to             any
+	statusFrom, statusTo *St
+}
+
+func readMove(e LoggedEvent) (m sprintMove, ok bool) {
+	parts := []i18n.M{{Key: e.Key, Args: e.Args}}
+	if e.Key == i18n.EvJoinKey {
+		parts = parts[:0]
+		for _, a := range e.Args {
+			p, isM := a.(i18n.M)
+			if !isM {
+				return m, false
+			}
+			parts = append(parts, p)
+		}
+	}
+	for i, p := range parts {
+		if p.Key != "ev.chg" || len(p.Args) < 4 {
+			return m, false
+		}
+		if i == 0 {
+			// an undo is not undone
+			note, _ := p.Args[3].(Paren)
+			undone := slices.ContainsFunc(note, func(a any) bool { x, ok := a.(i18n.M); return ok && x.Key == "ev.why_undo" })
+			if p.Args[0] != any(Fld("Sprint")) || undone {
+				return m, false
+			}
+			m.from, m.to = p.Args[1], p.Args[2]
+			continue
+		}
+		from, a := p.Args[1].(St)
+		to, b := p.Args[2].(St)
+		if p.Args[0] != any(Fld("State")) || !a || !b {
+			return m, false
+		}
+		if m.statusFrom == nil {
+			m.statusFrom = &from
+		}
+		m.statusTo = &to
+	}
+	return m, len(parts) > 0
+}
+
+// is cur where the event says the issue went
+func (m sprintMove) arrived(cur *State) bool {
+	switch x := m.to.(type) {
+	case i18n.K:
+		if x.Key == "ev.v.next_sprint" {
+			return cur.NextSprint
+		}
+		return x.Key == "ev.v.backlog" && cur.SprintID == nil && !cur.NextSprint
+	case string:
+		return cur.SprintID != nil && cur.SprintName == x
+	}
+	return false
+}
+
+func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error {
+	handle := cur.Handle()
+	if seen == "" || seen != cur.UpdatedAt {
+		return i18n.Conflict("err.undo.changed", handle)
+	}
+	events, err := tx.RecentEvents(ctx, cur.ID, 20)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(events, func(e LoggedEvent) bool { return !slices.Contains(moveNotes, e.Key) })
+	if i < 0 {
+		return i18n.Conflict("err.undo.not_move", handle)
+	}
+	m, ok := readMove(events[i])
+	if !ok || !m.arrived(cur) {
+		return i18n.Conflict("err.undo.not_move", handle)
+	}
+	who := tx.Author(author)
+	if events[i].Author != who {
+		return i18n.Conflict("err.undo.author", handle)
+	}
+	at, err := time.Parse(time.RFC3339Nano, events[i].At)
+	now, nowErr := time.Parse(time.RFC3339Nano, tx.Stamp())
+	if err != nil || nowErr != nil || now.Sub(at) > UndoWindow {
+		return i18n.Conflict("err.undo.old", handle)
+	}
+	if cur.ProjectArchived {
+		return i18n.Invalid("err.task.archived_project", cur.Project, cur.ID)
+	}
+	next := *cur
+	next.SprintID, next.NextSprint, next.SprintName = nil, false, ""
+	var back any = i18n.Key("ev.v.backlog")
+	switch x := m.from.(type) {
+	case i18n.K:
+		if x.Key == "ev.v.next_sprint" {
+			next.NextSprint, back = true, i18n.Key("ev.v.next_sprint")
+		}
+	case string:
+		id, _, err := tx.ResolveSprint(ctx, x)
+		if err != nil {
+			return err
+		}
+		if id == nil || tx.SprintName(ctx, *id) != x {
+			return i18n.Conflict("err.undo.gone", handle)
+		}
+		next.SprintID, next.SprintName, back = id, x, x
+	}
+	var left any = i18n.Key("ev.v.backlog")
+	if cur.NextSprint {
+		left = i18n.Key("ev.v.next_sprint")
+	}
+	if cur.SprintName != "" {
+		left = cur.SprintName
+	}
+	parts := []i18n.M{Ev("ev.chg", Fld("Sprint"), left, back, Paren{Ev("ev.why_undo")})}
+	d := &decision{author: who, cur: cur, next: &next, descEvent: -1}
+	if m.statusFrom != nil {
+		if m.statusTo.Key != cur.Status {
+			return i18n.Conflict("err.undo.changed", handle)
+		}
+		wf, err := LoadWorkflow(ctx, tx, cur.WorkflowID)
+		if err != nil {
+			return err
+		}
+		st := wf.Status(m.statusFrom.Key)
+		if m.statusFrom.WF != wf.ID || st == nil {
+			return i18n.Conflict("err.undo.gone", handle)
+		}
+		if err := (&upd{tx: tx, d: d}).mayTransition(ctx); err != nil {
+			return err
+		}
+		was := wf.Status(cur.Status)
+		if was == nil {
+			was = &workflow.WStatus{Key: cur.Status, Label: cur.StatusLabel, Category: cur.Category}
+		}
+		parts = append(parts, Ev("ev.chg", Fld("State"), StOf(wf, was), StOf(wf, st), Paren(nil)))
+		next.Status, next.Category = st.Key, st.Category
+		if !workflow.IsClosed(st.Category) {
+			next.DoneAt = ""
+		}
+	}
+	d.events = []i18n.M{Join(parts...)}
+	return d.write(ctx, tx, cur.ID)
+}

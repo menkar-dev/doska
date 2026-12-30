@@ -190,6 +190,14 @@ func (s *TaskService) BulkEdit(ctx context.Context, in TaskBulkDTO) (*store.Bulk
 	return s.bulk(ctx, in.model())
 }
 
+func (s *TaskService) UndoMove(ctx context.Context, in UndoMoveDTO) (*store.BulkResult, error) {
+	out, err := issue.UndoMove(ctx, s.writes, issue.UndoInput{IDs: in.IDs, IfUpdatedAt: in.IfUpdatedAt, Author: in.Author})
+	if err != nil {
+		return nil, err
+	}
+	return s.Batched(ctx, in.IDs, false, out)
+}
+
 // для разбора команд, у которого своя форма входа
 func (s *TaskService) bulk(ctx context.Context, in issue.BulkInput) (*store.BulkResult, error) {
 	out, err := issue.Bulk(ctx, s.writes, in)
