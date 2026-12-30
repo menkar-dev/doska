@@ -11,7 +11,7 @@
 {{if .Bar}}{{template "top-simple" .}}{{else}}<header class="top f">
   <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="2" width="4.5" height="14" rx="1.2" fill="#868e96"/><rect x="6.75" y="2" width="4.5" height="9.5" rx="1.2" fill="#3b5bdb"/><rect x="12.5" y="2" width="4.5" height="5.5" rx="1.2" fill="#2b8a3e"/></svg>Doska</a>
   <nav>
-    {{range .NavRow}}<a href="{{.Href}}"{{if eq $.Nav .Key}} class="on" aria-current="page"{{end}}{{with .Hint}} title="{{.}}"{{end}}>{{.Label}}</a>
+    {{range .NavRow}}<a href="{{.Href}}"{{if eq $.Nav .Key}} class="on" aria-current="page"{{else if .Second}} class="second"{{end}}{{with .Hint}} title="{{.}}"{{end}}>{{.Label}}</a>
     {{end}}<details class="menu more"><summary>{{.Tr "nav.more"}}{{template "sic" "down"}}</summary><div class="menu-box">
       {{range .NavMore}}<a class="o" href="{{.Href}}"{{with .Hint}} title="{{.}}"{{end}}>{{.Label}}</a>
       {{end}}</div></details>
@@ -136,16 +136,16 @@
 {{define "tid"}}{{template "type-icon" .Type}}<a class="tid" href="{{taskURL .}}" title="{{.Title}}">{{.Handle}}</a>{{end}}
 
 {{define "group-switch"}}<div class="grp-tools" data-group-current="{{.Mode}}"{{if .Collapsed}} data-group-default="collapsed"{{end}}>
+  {{if ne .Mode "none"}}
+  <span class="muted" data-fold-state role="status"></span>
+  <button type="button" class="grp-fold" data-group-fold title="{{tr "grp.collapse_title"}}" aria-keyshortcuts="z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3 4 4 4-4"/><path d="M4 12h16"/><path d="m8 21 4-4 4 4"/></svg><span data-fold-label>{{tr "grp.collapse_all"}}</span><kbd aria-hidden="true">Z</kbd></button>
+  {{end}}
   <span class="yt-lbl">{{tr "grp.label"}} <span class="yt-seg" role="group" aria-label="{{tr "grp.label"}}">
     <a href="{{groupURL .Path .Q "none"}}" data-group-mode="none" {{if eq .Mode "none"}}class="on" aria-current="true"{{end}}>{{tr "grp.none"}}</a>
     <a href="{{groupURL .Path .Q "epic"}}" data-group-mode="epic" {{if eq .Mode "epic"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_epic"}}</a>
     <a href="{{groupURL .Path .Q "assignee"}}" data-group-mode="assignee" {{if eq .Mode "assignee"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_assignee"}}</a>
     {{if ne .Path "/"}}<a href="{{groupURL .Path .Q "status"}}" data-group-mode="status" {{if eq .Mode "status"}}class="on" aria-current="true"{{end}}>{{tr "grp.status"}}</a>{{end}}
   </span></span>
-  {{if ne .Mode "none"}}
-  <button type="button" class="grp-fold" data-group-fold title="{{tr "grp.collapse_title"}}" aria-keyshortcuts="z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3 4 4 4-4"/><path d="M4 12h16"/><path d="m8 21 4-4 4 4"/></svg><span data-fold-label>{{tr "grp.collapse_all"}}</span><kbd aria-hidden="true">Z</kbd></button>
-  <span class="muted" data-fold-state role="status"></span>
-  {{end}}
 </div>{{end}}
 
 {{define "group-head"}}{{$g := .G}}<div class="grp-h grp-{{$g.Kind}}">

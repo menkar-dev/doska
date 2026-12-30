@@ -15,7 +15,6 @@ import (
 type quickButton struct {
 	ID, Name, Desc, JQL string // JQL — как показывать (ключи статусов)
 	On                  bool
-	Pinned              bool // stays beside "Filters"
 
 	query string // как выполнять
 }
@@ -46,11 +45,10 @@ func (a *app) quickBar(r *http.Request, project string) quickBar {
 		}
 	}
 	for _, b := range builtinQuick {
-		pinned := b.id == "mine" || b.id == "waiting"
 		if b.id == "waiting" {
 			b.jql, b.desc = a.waitingFilter(r, project)
 		}
-		bar.Items = append(bar.Items, quickButton{ID: b.id, Name: i18n.Tr(lang, b.name), Desc: i18n.Tr(lang, b.desc), JQL: b.jql, query: b.jql, Pinned: pinned})
+		bar.Items = append(bar.Items, quickButton{ID: b.id, Name: i18n.Tr(lang, b.name), Desc: i18n.Tr(lang, b.desc), JQL: b.jql, query: b.jql})
 	}
 	own, err := a.svc.QuickFilters().Board(r.Context(), project)
 	if err != nil {
@@ -123,19 +121,6 @@ func (a *app) waitsOwnerKeys(r *http.Request, project string) ([]string, error) 
 	}
 	return keys, nil
 }
-
-func (b quickBar) part(pinned bool) []quickButton {
-	var out []quickButton
-	for _, f := range b.Items {
-		if f.Pinned == pinned {
-			out = append(out, f)
-		}
-	}
-	return out
-}
-
-func (b quickBar) Pinned() []quickButton { return b.part(true) }
-func (b quickBar) Rest() []quickButton   { return b.part(false) }
 
 func (b quickBar) queries() []string {
 	var out []string

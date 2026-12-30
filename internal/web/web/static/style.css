@@ -151,7 +151,6 @@ button.link.bad { color: var(--bad); }
 .top .find-b { display: none; }
 .top.f { flex-wrap: nowrap; }
 @media (max-width: 960px) {
-  .top.f .search input { width: 130px; }
   .top.f .create-text { display: none; }
 }
 .create-open { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
@@ -177,6 +176,15 @@ details.menu > summary::-webkit-details-marker { display: none; }
 }
 .more > summary:hover, .more[open] > summary { color: var(--ink); }
 .more > .menu-box { left: 0; right: auto; }
+@media (min-width: 1200px) { .top nav .more { display: none; } }
+@media (max-width: 1199px) { .top nav > a.second { display: none; } }
+/* one line with any font: the search field gives way, the sections do not */
+@media (min-width: 761px) {
+  .top.f nav { flex: 1 0 auto; flex-wrap: nowrap; }
+  .top.f .search { flex: 0 1 210px; min-width: 60px; }
+  .top.f .search input { width: 100%; min-width: 0; box-sizing: border-box; }
+}
+@media (min-width: 761px) and (max-width: 1360px) { .top.f nav > a, .top.f .more > summary { padding: 0 6px; } .top.f { gap: var(--s1) var(--s2); } }
 .me > summary { display: inline-flex; align-items: center; justify-content: center; min-width: var(--ctl-h); min-height: var(--ctl-h); border-radius: 50%; }
 .bell.on { background: var(--chip); }
 .badge {
@@ -341,22 +349,22 @@ form.filters.yt-bform { display: contents; }
 .yt-bhead .yt-tools > .yt-btn, .yt-tools > .menu > summary { min-height: var(--ctl-h); box-sizing: border-box; white-space: nowrap; }
 .yt-tools > .menu > summary { justify-content: center; }
 /* one field: "Filters", the pinned ones, what is on, and the query itself */
-.yt-query.fq { color: var(--ink); flex: 1 1 100%; flex-wrap: wrap; gap: 4px 6px; min-width: 0; min-height: var(--ctl-h); padding: 2px 4px 2px 2px; box-sizing: border-box; }
+.yt-query.fq { color: var(--ink); flex: 1 1 260px; flex-wrap: wrap; gap: 4px 6px; min-width: 0; min-height: var(--ctl-h); padding: 2px 4px 2px 2px; box-sizing: border-box; }
 .fq:focus-within { border-color: var(--line); box-shadow: none; }
 .fq:has(> input:focus) { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 25%, transparent); }
-.fq > input { flex: 1 1 220px; padding-left: 4px; }
+.fq > input { flex: 1 1 120px; padding-left: 4px; }
 .fq-in, .fq > .f-on { display: contents; }
 .fq-in > *, .fq .f-chip { font-family: system-ui, "Segoe UI", sans-serif; flex: none; }
 .fq .menu > summary { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; box-sizing: border-box; border-radius: var(--r-ctl); font-weight: 600; font-size: var(--fs-m); }
 .fq .menu > summary:hover, .fq .menu[open] > summary { background: var(--chip); }
 .fq .menu > .menu-box { left: -3px; right: auto; }
 .fq .menu-box input { flex: none; width: auto; }
-.fq-in > .qf-item, .fq .f-chip { min-height: 24px; height: 24px; padding: 0 8px; font-size: var(--fs-s); }
+.fq .f-chip { min-height: 24px; height: 24px; padding: 0 8px; font-size: var(--fs-s); }
 .fq > :is(button, a).ico { display: inline-flex; align-items: center; justify-content: center; width: 28px; min-width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; background: transparent; }
 .fq > :is(button, a).ico:hover { color: var(--ink); }
 .fq > .jql-pop { left: clamp(0px, var(--at, 0px), calc(100% - 480px)); width: 480px; }
 @media (min-width: 641px) and (max-width: 1400px) {
-  .yt-bform .yt-sprint .bar-mini { display: none; }
+  .yt-bform .yt-sprint :is(.bar-mini, .dates) { display: none; }
 }
 .f-on { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .f-chip {
@@ -1084,11 +1092,11 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-backlog.collapsed > .colh .vt { position: static; transform: none; writing-mode: horizontal-tb; }
   .yt-lane { width: calc(100vw - 20px); box-sizing: border-box; }
   .yt-sprint .muted { display: none; }
-  .yt-bhead .yt-tools { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; }
+  .yt-bhead .yt-tools { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; align-self: center; }
   .yt-bform > .yt-tools { display: flex; }
   .yt-bform .grp-tools { flex-basis: auto; }
   .fq .menu > summary { height: 40px; }
-  .fq-in > .qf-item, .fq .f-chip { min-height: 36px; height: 36px; }
+  .fq .f-chip { min-height: 36px; height: 36px; }
   .fq > input { flex-basis: calc(100% - 100px); height: 40px; }
   .yt-query.fq > :is(button, a).ico { width: 40px; height: 40px; }
   .fq .menu { position: static; }
@@ -1587,15 +1595,34 @@ body.ro [data-new], body.ro .top .cmd-open { display: none; }
 .grp-tools { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .grp-tools .yt-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
 .bar-row > .grp-tools { margin-left: auto; }
+/* the row is held at its right end, so what comes and goes stands on the left and the modes stay under the cursor */
+.grp-tools .yt-seg > a.on { font-weight: inherit; }
+html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
+/* the board shares its row with the query: the button keeps its icon and its hint */
+.yt-bform .grp-fold { min-width: 0; padding: 0 8px; }
+.yt-bform .grp-fold kbd { display: none; }
+/* the count of folded groups is for screen readers: in sight it would push the row onto a second line */
+.yt-bform [data-fold-label], [data-fold-state] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* the row stays one line high: what is on shrinks and at last leaves only its number on "Filters" */
+@media (min-width: 1101px) {
+  .yt-query.fq, .fq > .f-on { flex-wrap: nowrap; }
+  .fq > .f-on { display: flex; flex: 0 1 auto; }
+  .fq .f-chip { flex: 0 1 auto; min-width: 44px; }
+  .yt-query.fq { container-type: inline-size; z-index: 10; }
+  .fq > input { min-width: 100px; }
+  @container (max-width: 440px) { .fq > .f-on { display: none; } }
+}
+.fq summary .badge { background: var(--ink); color: var(--on-ink); }
+@media (max-width: 1100px) { .yt-query.fq { flex-basis: 100%; order: 1; } }
 @media (max-width: 640px) {
   .grp-tools { flex-basis: 100%; grid-column: 1 / -1; margin-left: 0; }
-  .grp-tools .yt-lbl { font-size: 0; gap: 0; }
+  .grp-tools .yt-lbl { font-size: 0; gap: 0; order: -1; }
   .grp-tools .grp-fold { min-width: 0; padding: 0 8px; }
   .grp-tools kbd { display: none; }
   .grp-tools [data-fold-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .grp-fold { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; min-width: 156px; padding: 0 10px 0 8px; font-size: var(--fs-s); color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
-[data-fold-state]:empty { margin-left: calc(-1 * var(--s2)); }
+.grp-tools { position: relative; min-height: 30px; align-self: center; }
 .grp-fold svg { width: 16px; height: 16px; flex: none; }
 .grp-fold kbd { margin-left: auto; font-size: 11px; line-height: 16px; padding: 0 4px; color: var(--muted); }
 .grp-fold:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
