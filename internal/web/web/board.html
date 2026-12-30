@@ -1,4 +1,4 @@
-{{define "main"}}
+{{define "main"}}{{if .Simple}}{{template "board-simple" .}}{{else}}
 <div class="yt-bhead">
 <form class="filters yt-bform" id="board-filters" method="get" action="/" data-autosubmit>
   <div class="yt-pick" title="{{tr "brd.project"}}">
@@ -176,4 +176,4 @@
   <button type="button" class="yt-btn" data-command-open title="{{tr "cmd.open_hint"}}">{{tr "cmd.open"}} <span class="yt-kbd">Ctrl Alt J</span></button>
   <button type="button" class="yt-btn" data-board-clear>{{tr "brd.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>
-{{end}}
+{{end}}{{end}}

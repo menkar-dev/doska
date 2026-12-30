@@ -49,7 +49,7 @@
 
   function items() {
     // не по ключам панели бэклога и дорожек
-    const sel = document.querySelector("#main .board") ? "#main .board .card a.tid" : "#main a.tid";
+    const sel = document.querySelector("#main [data-simple]") ? "#main .scard .stitle" : document.querySelector("#main .board") ? "#main .board .card a.tid" : "#main a.tid";
     return [...document.querySelectorAll(sel)].filter((a) => a.offsetParent !== null);
   }
   function mark(i) {
@@ -142,8 +142,13 @@
       case "?": e.preventDefault(); help(); return;
       case "g": pendingG = Date.now(); return;
       case "/": {
-        const q = document.querySelector("header form.search input");
-        if (q) { e.preventDefault(); q.focus(); q.select(); }
+        const q = document.querySelector("header form.search input, header .sb-find input[type=search]");
+        if (q) {
+          e.preventDefault();
+          if (q.closest(".sb-find")) q.closest("header").classList.add("finding"); // on a phone it is hidden until then
+          q.focus();
+          q.select();
+        }
         return;
       }
       case "j": e.preventDefault(); mark(cur + 1); return;
@@ -158,6 +163,13 @@
         const b = document.querySelector("#main [data-new=issue]:not([data-parent]):not([data-in-sprint]):not([data-type])");
         if (RO) return;
         if (b) { e.preventDefault(); b.click(); return; }
+        // a simple board has a field in the column instead of a dialog
+        const open = document.querySelector("#main [data-comp] textarea"), here = document.querySelector("#main [data-add-here]");
+        if (open || here) {
+          e.preventDefault();
+          if (open) open.focus(); else here.click();
+          return;
+        }
         // у подзадачи — ещё одна в том же родителе
         const a = document.querySelector("#main article.yt-issue");
         const add = a && a.querySelector(".yt-add-btn[data-new=issue]"), top = document.querySelector("header.top [data-new=issue]");

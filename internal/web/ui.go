@@ -221,7 +221,7 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 		return c.ParseFS(webFS, files...)
 	}
 	var p pages
-	if p.board, err = one("board.html", "launch.html", "git.html"); err != nil {
+	if p.board, err = one("board.html", "board_simple.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.backlog, err = one("backlog.html"); err != nil {
@@ -599,6 +599,7 @@ type common struct {
 	Title        string // пусто — берётся TitleKey
 	TitleKey     string
 	Query        url.Values
+	Bar          *topBar               // nil — the usual header
 	Projects     []*service.ProjectDTO // без архивных, если их не показывают
 	Labels       []*service.LabelDTO
 	PointScale   []int
@@ -756,6 +757,8 @@ type card struct {
 	*store.Task
 	Targets []workflow.WStatus
 	Run     *service.RunDTO
+	// only the board of a simple project counts them
+	Comments, Files int
 }
 
 // через пробел, для перетаскивания
@@ -840,6 +843,17 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 
 func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	simple := a.simpleProject(r.Context(), q.Get("project"))
+	if simple {
+		// the full board's filter form comes along with the project, and this screen can neither show nor clear it
+		kept := url.Values{}
+		for _, k := range []string{"project", "q", "archived", "archived_projects"} {
+			if q.Has(k) {
+				kept[k] = q[k]
+			}
+		}
+		q = kept
+	}
 	f, err := filterFromQuery(q)
 	if err != nil {
 		uiErr(w, r, err)
@@ -851,7 +865,10 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	// без параметра — идущий спринт, sprint= пустой — вся доска
 	var sprint *service.SprintDTO
 	sprintNote := ""
-	simple := a.simpleProject(r.Context(), f.Project)
+	if simple {
+		// the order is the one made by hand, and sprints go on unseen
+		f.Sort, f.Sprint = "rank", ""
+	}
 	if !q.Has("sprint") && !simple {
 		if sp, _ := a.svc.Sprints().Active(r.Context()); sp != nil {
 			f.Sprint = "active"
@@ -896,7 +913,9 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		f.Category = nil // any status may be a column, and hidden ones are counted
 	}
 	bar := a.quickBar(r, f.Project)
-	f.Also = bar.queries()
+	if !simple {
+		f.Also = bar.queries()
+	}
 	tasks, problem, err := a.listTasks(r, &f)
 	if err != nil {
 		uiErr(w, r, err)
@@ -1025,8 +1044,12 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if problem != nil {
 		code = http.StatusBadRequest
 	}
+	var view *simpleView
+	if simple {
+		view = a.simpleBoard(r, &c, f, projName, cols)
+	}
 	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, shown, hidden, hiddenURL})
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, shown, hidden, hiddenURL, view})
 }
 
 func (a *app) simpleProject(ctx context.Context, key string) bool {

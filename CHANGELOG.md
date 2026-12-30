@@ -13,11 +13,20 @@ changes it. A board without it looks as before, and so does a board of several p
 The board says how many of its issues stand in hidden columns and links to them; when the list is too long for a query
 and project, sprint and statuses would not name the same issues, the count stands without a link. A status added later follows the default of its category. A chosen backlog column
 replaces the side panel, except on a sprint board; a chosen column is drawn even when empty. A renamed status
-key keeps its place. The "Archived" filter still shows cancelled issues. Simple projects
+key keeps its place. The filter "cancelled and archived issues" (before: "archived
+issues") still shows cancelled ones. Simple projects
 ignore the setting and refuse a write of columns.
 
 REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —
 `[{"status": "todo", "shown": true}]`; `null` or `[]` resets, a missing field changes nothing.
+
+**The board of a simple project**
+
+A short top bar, a card added right in any column, columns added, renamed, moved and removed on the board by a project
+administrator, cards ordered by hand (by drag or with Alt and the arrows) in any column, the line of a working agent,
+comment and file counts on cards.
+`POST /api/v1/issues/{id}/move` orders the cards of one column of a simple project; in a full one it still orders the
+backlog only.
 
 **Simple mode**
 

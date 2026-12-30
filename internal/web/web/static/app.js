@@ -467,6 +467,8 @@
     const fresh = doc.getElementById("main");
     if (!fresh) return;
     if (auto === true ? held() : inDrag() || (selectOpen() && !quiet(IDLE_MS))) { owed = true; return; }
+    // the project changed its mode: the other board has its own header and scripts
+    if (document.body.classList.contains("simple") !== doc.body.classList.contains("simple")) { location.reload(); return; }
     owed = false;
     stale(false);
     const open = [...main.querySelectorAll("details[open]")].map(detailsKey);
