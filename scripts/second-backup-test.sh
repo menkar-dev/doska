@@ -27,6 +27,7 @@ ok() { echo "ok: $*"; }
 die() { echo "FAIL: $*" >&2; exit 1; }
 
 cleanup() {
+	cd /
 	docker rm -f "$P-nas" >/dev/null 2>&1 || true
 	[ ! -f "$WORK/src/compose.yaml" ] || (cd "$WORK/src" && docker compose down -v --remove-orphans >/dev/null 2>&1) || true
 	docker volume rm "$P-fetched" >/dev/null 2>&1 || true
@@ -79,21 +80,25 @@ signin() {
 }
 api() { curl -sS --fail-with-body -b "$WORK/jar" "$@"; }
 json() { api -H 'Content-Type: application/json' "$@"; }
-attach() { api -H 'Content-Type: application/octet-stream' -H "X-Filename: $1" --data-binary "$2" "$URL/api/tasks/1/attachments"; }
+attach() { api -H 'Content-Type: application/octet-stream' -H "X-Filename: $1" --data-binary "$2" "$URL/api/tasks/$T/attachments"; }
 send() { docker compose exec -T pgoffsite bash /tools/pg-second.sh once </dev/null 2>&1; }
 dump() { sleep 1; docker compose exec -T pgbackup bash /tools/pg-backup.sh once </dev/null >/dev/null; }
 there() { ls "$WORK/second" | grep -c "${1:-\\.dump\\.gpg\$}" || true; }
 att_there() { ls "$WORK/second/attachments" | wc -l | tr -d ' '; }
 state() { docker compose exec -T pgoffsite cat /backup-state/last-second </dev/null | tr -d '\r'; }
 health() { docker exec "$P" /doska -health | tr -d '\r'; }
+files() { docker run --rm -v "$P-data":/data:ro "$PG_IMAGE" sh -c 'ls /data/attachments | sort'; }
 local_dumps() { docker compose exec -T pgbackup sh -c 'ls /backups | grep -c "^taskboard-.*\.dump$"' </dev/null | tr -d '\r'; }
 
 step "up with a folder as the second place; the folder is not prepared yet"
 docker compose up -d --build 2>&1 | tail -3
 healthy; signin
 json -d '{"key":"first"}' "$URL/api/projects" >/dev/null
-json -d '{"title":"MARKER-TITLE","project":"first"}' "$URL/api/tasks" >/dev/null
-json -X PATCH -d '{"comment":"a comment"}' "$URL/api/tasks/1" >/dev/null
+json -d '{"title":"MARKER-TITLE","project":"first"}' "$URL/api/tasks" >"$WORK/out"
+T=$(grep -o '"id": *[0-9]*' "$WORK/out" | head -1 | grep -o '[0-9]*$')
+json -X PATCH -d '{"comment":"a comment"}' "$URL/api/tasks/$T" >/dev/null
+# the demo project of a new board has attachments of its own
+base=$(files | grep -c . || true)
 attach one.bin "attachment one" >/dev/null
 for _ in $(seq 1 60); do [ "$(local_dumps 2>/dev/null)" -ge 1 ] 2>/dev/null && break; sleep 2; done
 dump
@@ -108,7 +113,7 @@ step "the folder is ready: what was missed is sent"
 touch "$WORK/second/.doska-backups"
 send >"$WORK/out" || die "$(cat "$WORK/out")"
 [ "$(there)" = "$(local_dumps)" ] && [ "$(there '\.counts\.gpg$')" = "$(there)" ] && [ "$(there '\.files\.gpg$')" = "$(there)" ] &&
-	[ "$(att_there)" = 1 ] && [ "$(there '\.part$')" = 0 ] || die "$(ls -R "$WORK/second")"
+	[ "$(att_there)" = $((base + 1)) ] && [ "$(there '\.part$')" = 0 ] || die "$(ls -R "$WORK/second")"
 ! grep -r -E 'MARKER-TITLE|attachment one|PGDMP' "$WORK/second" >/dev/null || die "readable text in the second place"
 [[ $(state) -gt 1000 ]] || die "state: $(state)"
 docker compose restart doska >/dev/null 2>&1; healthy
@@ -129,13 +134,13 @@ ok "banner and healthz"
 step "rotation: three copies; an attachment stays while a kept copy lists it"
 attach two.bin "attachment two" >/dev/null
 dump; dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
-[ "$(there)" = 3 ] && [ "$(there '\.counts\.gpg$')" = 3 ] && [ "$(att_there)" = 2 ] || die "$(ls -R "$WORK/second")"
-id=$(api "$URL/api/tasks/1/attachments" | grep -o '"id": *[0-9]*[^}]*one\.bin' | head -1 | grep -o '[0-9]*' | head -1)
+[ "$(there)" = 3 ] && [ "$(there '\.counts\.gpg$')" = 3 ] && [ "$(att_there)" = $((base + 2)) ] || die "$(ls -R "$WORK/second")"
+id=$(api "$URL/api/tasks/$T/attachments" | grep -o '"id": *[0-9]*[^}]*one\.bin' | head -1 | grep -o '[0-9]*' | head -1)
 json -X DELETE "$URL/api/attachments/$id" >/dev/null
 dump; dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
-[ "$(att_there)" = 2 ] || die "gone while a kept copy lists it: $(att_there)"
+[ "$(att_there)" = $((base + 2)) ] || die "gone while a kept copy lists it: $(att_there)"
 dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
-[ "$(there)" = 3 ] && [ "$(att_there)" = 1 ] || die "not removed: $(ls -R "$WORK/second")"
+[ "$(there)" = 3 ] && [ "$(att_there)" = $((base + 1)) ] || die "not removed: $(ls -R "$WORK/second")"
 ok "old copies and the attachment nobody lists are gone"
 attach three.bin "attachment three" >/dev/null
 dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
@@ -159,7 +164,7 @@ nas() { docker exec "$P-nas" sh -c "cd /home/keeper/copies && $1" | tr -d '\r'; 
 nas 'touch .doska-backups; chown keeper .doska-backups'
 send >"$WORK/out" || die "$(cat "$WORK/out")"
 [ "$(nas 'ls *.dump.gpg | wc -l')" = 3 ] && [ "$(nas 'ls *.dump.counts.gpg | wc -l')" = 3 ] &&
-	[ "$(nas 'ls attachments | wc -l')" = 2 ] || die "$(nas 'ls -R')"
+	[ "$(nas 'ls attachments | wc -l')" = $((base + 2)) ] || die "$(nas 'ls -R')"
 [[ $(state) -gt 1000 ]] || die "state: $(state)"
 ok "sent over SFTP"
 
@@ -183,12 +188,22 @@ dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
 	[ "$(nas 'ls *.dump.files.gpg | wc -l')" = 3 ] || die "$(nas 'ls -R')"
 ok "three copies stay"
 
+step "fetch from the folder, which still holds the copies sent there"
+BACKUP_SECOND_SSH= BACKUP_SECOND_DIR=$WORK/second docker compose run --rm --no-deps -T -v "$WORK/own/secret.asc":/restore-key.asc:ro \
+	-v "$P-fetched":/restore pgoffsite fetch >"$WORK/out" 2>&1 <<<secret-phrase || die "$(cat "$WORK/out")"
+docker run --rm -v "$P-fetched":/r:ro "$PG_IMAGE" bash -ec 'pg_restore -l /r/*.dump >/dev/null
+	while read -r h; do [ "$(sha256sum "/r/attachments/$h" | cut -c1-64)" = "$h" ]; done < <(cat /r/*.files)' || die "the fetched copy"
+ok "the newest copy of the folder, its dump and files are whole"
+
 count() {
 	docker compose exec -T postgres psql -X -qtA -U taskboard_owner -d "${1:-taskboard}" -c \
-		"select (select count(*) from tasks), (select count(*) from comments), (select count(*) from attachments)" </dev/null | tr -d '\r'
+		"select (select count(*) from tasks), (select count(*) from entries), (select count(*) from attachments)" </dev/null | tr -d '\r'
 }
-files() { docker run --rm -v "$P-data":/data:ro "$PG_IMAGE" sh -c 'ls /data/attachments | sort'; }
-want=$(count); want_files=$(files)
+want=$(count)
+# files of deleted attachments stay on the disk for a while, the database no longer names them
+want_files=$(docker compose exec -T postgres psql -X -qtA -U taskboard_owner -d taskboard -c \
+	"select distinct sha256 from attachments" </dev/null | tr -d '\r')
+[ -n "$want_files" ] || die "no attachments to compare"
 
 step "an empty computer: only .env, the second place, the key"
 dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
@@ -212,7 +227,7 @@ docker compose up -d >/dev/null 2>&1; healthy
 got=$(files)
 for f in $want_files; do grep -x "$f" <<<"$got" >/dev/null || die "a file is missing: $f"; done
 signin
-[ "$(api "$URL/api/tasks/1/attachments" | grep -o 'two\.bin\|three\.bin' | sort -u | wc -l | tr -d ' ')" = 2 ] || die "attachments in the API"
+[ "$(api "$URL/api/tasks/$T/attachments" | grep -o 'two\.bin\|three\.bin' | sort -u | wc -l | tr -d ' ')" = 2 ] || die "attachments in the API"
 ok "issues, comments, attachments: $want"
 
 echo; echo "second-backup-test: ok"
