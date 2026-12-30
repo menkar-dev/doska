@@ -8,8 +8,8 @@
       {{range .Projects}}<option value="{{.Key}}" {{if eq .Key ($.Query.Get "project")}}selected{{end}}>{{.Name}}{{if .Archived}} {{tr "brd.archived"}}{{end}}</option>{{end}}
     </select>
   </div>
-  {{if .Sprints}}<span class="yt-sprint yt-pick{{if .Sprint}} sprint-head{{end}}" title="{{tr "brd.sprint_sel"}}">
-    {{with .Sprint}}<b>{{.Name}}</b> <span aria-hidden="true">▾</span> <span class="muted">{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{end}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}}{{trn "brd.days_left" $d}}{{end}}{{end}}</span><span class="bar-mini" title="{{tr "brd.done_pct" (pct .DonePoints .Points)}}"><i style="width:{{pct .DonePoints .Points}}%"></i></span><span>{{.DonePoints}} / {{.Points}} SP</span>{{else}}<b>{{if eq ($.Query.Get "sprint") "none"}}{{tr "brd.outside"}}{{else}}{{tr "brd.all_sprints"}}{{end}}</b> <span aria-hidden="true">▾</span>{{end}}
+  {{if .Sprints}}<span class="yt-sprint yt-pick{{if .Sprint}} sprint-head{{end}}" title="{{tr "brd.sprint_sel"}}{{with .Sprint}}{{if .StartDate}}: {{shortDate .StartDate}} – {{shortDate .EndDate}}{{end}}{{end}}">
+    {{with .Sprint}}<b>{{.Name}}</b> <span aria-hidden="true">▾</span> <span class="muted">{{if .StartDate}}<span class="dates">{{shortDate .StartDate}} – {{shortDate .EndDate}}</span>{{end}}{{with .DaysLeft}}{{$d := num .}}{{if ge $d 0}}{{trn "brd.days_left" $d}}{{end}}{{end}}</span><span class="bar-mini" title="{{tr "brd.done_pct" (pct .DonePoints .Points)}}"><i style="width:{{pct .DonePoints .Points}}%"></i></span><span>{{.DonePoints}} / {{.Points}} SP</span>{{else}}<b>{{if eq ($.Query.Get "sprint") "none"}}{{tr "brd.outside"}}{{else}}{{tr "brd.all_sprints"}}{{end}}</b> <span aria-hidden="true">▾</span>{{end}}
     <select name="sprint" aria-label="{{tr "f.sprint"}}">
       <option value="">{{tr "brd.all_sprints"}}</option>
       <option value="active" {{if eq ($.Query.Get "sprint") "active"}}selected{{end}}>{{tr "brd.active_sprint"}}</option>
