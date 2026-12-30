@@ -7,9 +7,12 @@ type SecondStepDTO struct {
 	CodesLeft   int
 	// required of this person
 	Required bool
+	// the board offers it, or this person has it on
+	Shown bool
 }
 
 type SecondStepsDTO struct {
+	Shown bool
 	// who has it on
 	On       map[int64]bool
 	Required bool

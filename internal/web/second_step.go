@@ -177,6 +177,10 @@ func (a *app) routesSecondStep(mux Mux, c Config) {
 			}
 			d.State = st
 		}
+		if !d.State.Shown {
+			uiErr(w, r, i18n.NotFound("err.second.off"))
+			return
+		}
 		d.Forced = d.State.Required && !d.State.On && d.State.HasPassword
 		if d.Enroll != nil {
 			svg, err := qrSVG(d.Enroll.URI)
@@ -281,7 +285,11 @@ func (a *app) routesSecondStep(mux Mux, c Config) {
 		case err != nil:
 			refused(w, r, err, secondData{})
 		default:
-			http.Redirect(w, r, secondPath, http.StatusSeeOther)
+			to := secondPath
+			if !a.svc.SecondStep().Allowed() {
+				to = "/account"
+			}
+			http.Redirect(w, r, to, http.StatusSeeOther)
 		}
 	})
 	mux.HandleFunc("POST /settings/users/second-step", func(w http.ResponseWriter, r *http.Request) {

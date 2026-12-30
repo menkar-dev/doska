@@ -40,6 +40,7 @@ services:
       # Адреса прокси перед доской: от них берётся адрес клиента из X-Forwarded-For.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       TASKBOARD_SECRET_KEY: ${TASKBOARD_SECRET_KEY:-}
+      SECOND_STEP: ${SECOND_STEP:-false}
       PUBLIC_URL: ${PUBLIC_URL:-}
       # true — снаружи доска только по https: cookie Secure, HSTS.
       HTTPS_ONLY: ${HTTPS_ONLY:-false}

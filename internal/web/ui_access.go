@@ -155,10 +155,11 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		SharedAll   string
 		// внешнее имя без HTTPS_ONLY
 		PlainExternal  bool
+		SecondShown    bool
 		SecondRequired bool
 		KeyMissing     bool
 		KeyChanged     bool
-	}{c, people, agents, retired, lease, roles, string(a.sharedMode), usage, service.LegacyAll, a.plainExternal, second.Required, second.KeyMissing, second.KeyChanged})
+	}{c, people, agents, retired, lease, roles, string(a.sharedMode), usage, service.LegacyAll, a.plainExternal, second.Shown, second.Required, second.KeyMissing, second.KeyChanged})
 }
 
 type schemeRow struct {
@@ -241,7 +242,9 @@ func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
 				uiErr(w, r, err)
 				return
 			}
-			data.SecondStep = st
+			if st.Shown {
+				data.SecondStep = st
+			}
 		}
 	}
 	a.render(w, r, a.pg(r).account, data)
