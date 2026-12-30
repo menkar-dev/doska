@@ -508,29 +508,44 @@ func jqlStatus(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		if v.isStatusID() {
 			return c.statusByID(ctx, op, v)
 		}
-		keys := store.StatusKeysByName(ctx, c.q, v.s)
+		found, wide := store.StatusesByName(ctx, c.q, v.s)
 		// Статуса blocked больше нет: старые фильтры читаются как «есть открытые блокеры». Статус с таким именем, заведённый на доске, имеет приоритет.
-		if len(keys) == 0 && !v.fn && strings.EqualFold(v.s, store.LegacyBlockedKey) {
+		if len(found) == 0 && !v.fn && strings.EqualFold(v.s, store.LegacyBlockedKey) {
 			return store.OpenBlockerSQL, nil, nil
 		}
-		if len(keys) == 0 {
+		if len(found) == 0 {
 			return "", nil, jqlErr(v.pos, "err.jql.status_unknown", v.s,
 				store.StatusKeysHint(ctx, c.q))
 		}
 		if c.rw != nil && c.rw.toID {
-			var ids []int64
-			for _, st := range store.StatusesByName(ctx, c.q, v.s) {
-				ids = append(ids, st.ID)
+			ids := make([]int64, len(found))
+			for i, st := range found {
+				ids[i] = st.ID
 			}
-			c.noteStatus(op, v, ids, nil)
+			c.noteStatusIDs(v, ids, !wide)
 		}
-		ph := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
-		args := make([]any, len(keys))
-		for i, k := range keys {
-			args[i] = k
-		}
-		return "st.status_key IN (" + ph + ")", args, nil
+		cond, args := statusCond(found, wide)
+		return cond, args, nil
 	})
+}
+
+// By key a process added later is found too; by number when a key means different names in different processes.
+func statusCond(found []issue.Status, wide bool) (string, []any) {
+	col, args := "st.status_id", []any{}
+	if wide {
+		col = "st.status_key"
+	}
+	seen := map[string]bool{}
+	for _, st := range found {
+		switch {
+		case !wide:
+			args = append(args, st.ID)
+		case !seen[st.Key]:
+			seen[st.Key] = true
+			args = append(args, st.Key)
+		}
+	}
+	return col + " IN (" + strings.TrimSuffix(strings.Repeat("?,", len(args)), ",") + ")", args
 }
 
 // Исчезнувший статус не ломает запрос; отказ только при сохранении, когда нет ни одного из номеров.
@@ -538,7 +553,7 @@ func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (stri
 	if c.rw != nil && c.rw.sight != nil {
 		return "true", nil, nil // разобрал narrowStatuses, условие не выполняется
 	}
-	ids := statusLitIDs(v.s)
+	ids, exact := statusLitIDs(v.s)
 	var keys []string
 	var live []int64
 	seen := map[string]bool{}
@@ -559,11 +574,19 @@ func (c *jqlCompiler) statusByID(ctx context.Context, op string, v jqlVal) (stri
 		}
 		// Чужой номер рядом с видимым не сохраняется: при показе он назвал бы ключ.
 		if c.rw.toID && len(live) < len(ids) && !issue.SeesAll(ctx) {
-			c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, statusLit(live)})
+			c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, statusLit(live, exact)})
 		}
-		if !c.rw.toID {
-			c.noteStatus(op, v, nil, keys)
+	}
+	if exact && len(live) > 0 {
+		found, wide := store.SameNamedStatuses(ctx, c.q, live)
+		if c.rw != nil && !c.rw.toID {
+			c.noteStatusNames(op, v, statusNames(found, wide))
 		}
+		cond, args := statusCond(found, wide)
+		return cond, args, nil
+	}
+	if c.rw != nil && !c.rw.toID {
+		c.noteStatusNames(op, v, keys)
 	}
 	// Ищется по ключу во всех процессах: новый процесс с тем же ключом попадает в выдачу. Без живых номеров — по номерам, чтобы запрос не упал.
 	col, vals := "st.status_id", make([]any, len(ids))
