@@ -32,6 +32,10 @@ func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, 
 	}
 	out := wfs[:0]
 	for _, w := range wfs {
+		// private columns follow their project; those a project does not work by now are not listed
+		if w.Project != "" && (len(w.Projects) == 0 || !s.acl.CanSee(ctx, w.Project)) {
+			continue
+		}
 		v := s.visible(ctx, w)
 		// процесс только чужих проектов участнику не показывается: его статусы выдали бы проект
 		if len(w.Projects) > 0 && len(v.Projects) == 0 {
@@ -54,8 +58,34 @@ func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 	out := make([]WorkflowView, len(wfs))
 	for i, w := range wfs {
 		out[i] = workflowView(w)
+		if out[i].KeptFor, err = s.keptFor(ctx, w.ID); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
+}
+
+// Shared are the workflows one chooses from: a project's private columns are not among them.
+func (s *WorkflowService) Shared(ctx context.Context) ([]WorkflowView, error) {
+	all, err := s.Views(ctx)
+	out := []WorkflowView{}
+	for _, v := range all {
+		if v.Project == "" {
+			out = append(out, v)
+		}
+	}
+	return out, err
+}
+
+func (s *WorkflowService) keptFor(ctx context.Context, id int64) ([]string, error) {
+	all, err := s.repo.RememberedBy(ctx, id)
+	var out []string
+	for _, k := range all {
+		if s.acl.CanSee(ctx, k) {
+			out = append(out, k)
+		}
+	}
+	return out, err
 }
 
 // только администратору, остальным nil
@@ -63,7 +93,7 @@ func (s *WorkflowService) AdminViews(ctx context.Context) []WorkflowView {
 	if !s.acl.IsAdmin(ctx) {
 		return nil
 	}
-	v, _ := s.Views(ctx)
+	v, _ := s.Shared(ctx)
 	return v
 }
 
@@ -87,10 +117,13 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 		return nil, err
 	}
 	vw := s.visible(ctx, w)
-	if len(w.Projects) > 0 && len(vw.Projects) == 0 {
+	if len(w.Projects) > 0 && len(vw.Projects) == 0 || w.Project != "" && !s.acl.CanSee(ctx, w.Project) {
 		return nil, i18n.NotFound("err.nf.workflow", id)
 	}
 	v := workflowView(vw)
+	if v.KeptFor, err = s.keptFor(ctx, id); err != nil {
+		return nil, err
+	}
 	if !s.acl.IsAdmin(ctx) {
 		return &v, nil
 	}

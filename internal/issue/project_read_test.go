@@ -22,7 +22,8 @@ func (r projRepo) Project(_ context.Context, k string) (*Project, bool, error) {
 func (r projRepo) ProjectExists(_ context.Context, k string) (bool, error) {
 	return r.byKey[k] != nil, nil
 }
-func (r projRepo) BoardRecs(context.Context) (map[string]BoardRec, error) { return r.recs, nil }
+func (r projRepo) BoardRecs(context.Context) (map[string]BoardRec, error)      { return r.recs, nil }
+func (r projRepo) BoardColumns(context.Context, string) ([]BoardColumn, error) { return nil, nil }
 func (r projRepo) ChecklistViews(_ context.Context, p string) (map[string]ChecklistView, error) {
 	return map[string]ChecklistView{"cf_dod": {Name: p}}, nil
 }

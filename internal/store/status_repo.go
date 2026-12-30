@@ -115,8 +115,12 @@ func (r statusRepo) sight(ctx context.Context) (func(id int64) (int64, bool), er
 
 // Пусто, если ограничений нет.
 func visStatus(ctx context.Context, lead sqlq.Frag) sqlq.Frag {
+	// private columns are seen by those who see their project, used by it or not
+	own := visPart(ctx, sqlq.Const(` OR ws.workflow_id IN (SELECT id FROM workflows WHERE project_key IN (SELECT key FROM projects WHERE `),
+		sqlq.Const(`key`), sqlq.Const(`))`))
 	return visPart(ctx, sqlq.Cat(lead, sqlq.Const(`(ws.workflow_id IN (SELECT workflow_id FROM projects WHERE `)), sqlq.Const(`key`),
-		sqlq.Const(`) OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = ws.workflow_id))`))
+		sqlq.Cat(sqlq.Const(`)`), own, sqlq.Const(` OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.workflow_id = ws.workflow_id)
+			AND NOT EXISTS (SELECT 1 FROM workflows o WHERE o.id = ws.workflow_id AND o.project_key IS NOT NULL))`)))
 }
 
 func (r statusRepo) All(ctx context.Context) ([]issue.Status, error) {

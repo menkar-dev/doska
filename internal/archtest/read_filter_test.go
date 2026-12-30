@@ -120,6 +120,11 @@ var unfiltered = reasons(map[string][]string{
 		"store/workflow_repo.go:workflowRepo.StatusCounts",
 		"store/workflow_repo.go:workflowRepo.ProjectStatusCounts",
 	},
+	"one project, after its administer right was checked (mode switch)": {
+		"store/mode_repo.go:projectRepo.ModeCounts",
+		"store/mode_repo.go:projectRepo.ParkedCards",
+		"store/mode_repo.go:projectTx.DropParked",
+	},
 	"только дни среза, без чисел": {
 		"store/report_repo.go:reportRepo.FlowSeedDay",
 		"store/report_repo.go:reportRepo.FlowDays",

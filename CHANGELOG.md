@@ -4,6 +4,50 @@
 
 ## Unreleased
 
+**Board columns**
+
+Project settings, section Board: tick the statuses the board of the project shows and put them in order, by dragging or
+with the arrows; "Reset to default" removes the choice. It is one setting for everybody, and only a project administrator
+changes it. A board without it looks as before, and so does a board of several projects.
+
+The board says how many of its issues stand in hidden columns and links to them; when the list is too long for a query
+and project, sprint and statuses would not name the same issues, the count stands without a link. A status added later follows the default of its category. A chosen backlog column
+replaces the side panel, except on a sprint board; a chosen column is drawn even when empty. A renamed status
+key keeps its place. The filter "cancelled and archived issues" (before: "archived
+issues") still shows cancelled ones. Simple projects
+ignore the setting and refuse a write of columns.
+
+REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —
+`[{"status": "todo", "shown": true}]`; `null` or `[]` resets, a missing field changes nothing.
+
+**The board of a simple project**
+
+A short top bar, a card added right in any column, columns added, renamed, moved and removed on the board by a project
+administrator, cards ordered by hand (by drag or with Alt and the arrows) in any column, the line of a working agent,
+comment and file counts on cards.
+`POST /api/v1/issues/{id}/move` orders the cards of one column of a simple project; in a full one it still orders the
+backlog only.
+
+**Simple mode**
+
+A project is now either simple or full. A simple project has its own columns, a card goes to any of them, and its
+administrators add, rename, move and remove columns. A new one starts with To do, In progress, Waiting for a decision,
+Done and Won't do. The dialog of a new project offers both modes with Simple selected; existing projects, and projects made
+through REST or MCP without `mode`, are full.
+
+The mode is switched in the project's settings and nothing is deleted. Full to simple keeps the columns with their
+status keys and drops transitions and WIP limits; full brings the project's workflow back as it was. A card in a column
+that the full workflow does not have goes to the closest status of the same category, and returns to its column on the way
+back if it has not been moved since. A running sprint goes on, and in a simple project it never moves a card.
+
+Switching a project whose workflow restricts transitions to simple needs a global administrator; the other switches need
+the administrator of the project.
+
+REST: `mode` in `POST /api/v1/projects` and in project answers, `PUT /api/v1/projects/{key}/mode`
+(`{"mode": "simple", "dry_run": true}`), `POST /api/v1/projects/{key}/columns`,
+`PATCH` and `DELETE /api/v1/projects/{key}/columns/{status}` (`?to=` takes the cards). MCP: `mode` in `create_project`,
+`set_project_mode`.
+
 **Permissions: a new standard scheme**
 
 A new board starts with it: the table in [README](README.md#roles). The role Reporter is built in.

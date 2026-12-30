@@ -95,6 +95,11 @@ func (s *TaskService) List(ctx context.Context, f store.Filter) ([]*issue.Task, 
 	return s.repo.List(ctx, f)
 }
 
+// CardCounts reads the comments and files of a whole board at once.
+func (s *TaskService) CardCounts(ctx context.Context, project string) (map[int64]issue.CardCount, error) {
+	return s.repo.CardCounts(ctx, project)
+}
+
 // HasOwnIssue: is there an issue on which @assignee gives the caller anything.
 func (s *TaskService) HasOwnIssue(ctx context.Context) (bool, error) {
 	p := PrincipalOf(ctx)

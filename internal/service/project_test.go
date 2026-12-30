@@ -35,6 +35,9 @@ func (r *fakeProjRepo) ProjectExists(ctx context.Context, k string) (bool, error
 	_, ok, err := r.Project(ctx, k)
 	return ok, err
 }
+func (r *fakeProjRepo) BoardColumns(context.Context, string) ([]issue.BoardColumn, error) {
+	return nil, nil
+}
 func (r *fakeProjRepo) BoardRecs(context.Context) (map[string]issue.BoardRec, error) {
 	off := false
 	return map[string]issue.BoardRec{"a": {ShowBacklog: &off}}, nil
@@ -77,7 +80,7 @@ func TestProjectServiceWritesRequireAdmin(t *testing.T) {
 	err5 := s.Delete(ctx, "b", 0, "t")
 	_, err6 := s.SetChecklists(ctx, "b", map[string]ChecklistCfgDTO{}, "t")
 	on := true
-	_, err7 := s.SetBoardSettings(ctx, "b", &on, nil, "t")
+	_, err7 := s.SetBoardSettings(ctx, "b", &on, nil, nil, "t")
 	for i, err := range []error{err1, err2, err3, err4, err5, err6, err7} {
 		if !errors.Is(err, i18n.ErrForbidden) {
 			t.Errorf("запись %d не-админом: %v", i+1, err)

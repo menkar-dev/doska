@@ -557,6 +557,10 @@
       ],
       "type": "string"
      },
+     "mode": {
+      "description": "simple (own columns, free moves) or full (default)",
+      "type": "string"
+     },
      "name": {
       "type": "string"
      },
@@ -1220,7 +1224,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default).",
+   "description": "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default), columns (the chosen board columns, absent by default; set over REST).",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2774,6 +2778,54 @@
     "type": "object"
    },
    "name": "set_project_checklists"
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Switch a project between simple (its own columns, free moves) and full mode (project administrators). Nothing is deleted. Without dry_run=false it is only a plan. Applying is allowed here only when no issue changes its status.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "author": {
+      "deprecated": true,
+      "description": "your agent name (from claim_agent with the shared token) (deprecated, optional: a personal token already names you; pass it only with the shared token)",
+      "type": "string"
+     },
+     "dry_run": {
+      "description": "true (default) — only the plan; false — apply, allowed for agents only when no issue changes its status",
+      "type": [
+       "null",
+       "boolean"
+      ]
+     },
+     "lang": {
+      "description": "language of error messages and history texts: en (default) or ru",
+      "enum": [
+       "en",
+       "ru"
+      ],
+      "type": "string"
+     },
+     "mode": {
+      "description": "simple or full",
+      "type": "string"
+     },
+     "project": {
+      "description": "project key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "project",
+     "mode"
+    ],
+    "type": "object"
+   },
+   "name": "set_project_mode"
   },
   {
    "annotations": {

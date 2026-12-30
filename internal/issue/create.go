@@ -176,8 +176,8 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	if st == nil {
 		return 0, w.UnknownStatusErr(n.Status)
 	}
-	// Иначе создание было бы переходом в обход процесса.
-	if st.Category != "backlog" {
+	// Иначе создание было бы переходом в обход процесса. Свои колонки проекта свободны: карточку заводят в любой.
+	if st.Category != "backlog" && w.Project == "" {
 		return 0, i18n.Invalid("err.task.create_backlog",
 			workflow.StatusNames(w.InitialStatuses()), st.Label, workflow.CategoryLabel(st.Category))
 	}
@@ -269,7 +269,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	}
 	// DoR проверяется как на переходе: у новой задачи отметок нет.
 	var checkEvents []i18n.M
-	if st.Category != "backlog" {
+	if st.Category != "backlog" && !(w.Project != "" && st.Key == w.InitialStatus().Key) {
 		if checkEvents, err = CheckTransition(ctx, tx, n.AckWarnings, warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue")); err != nil {
 			return 0, err
 		}

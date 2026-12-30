@@ -46,6 +46,7 @@ func (r *fakeWfRepo) ProjectStatusCounts(context.Context, string) (map[string]in
 func (r *fakeWfRepo) WorkflowNameTaken(context.Context, string, int64) (bool, error) {
 	return false, nil
 }
+func (r *fakeWfRepo) RememberedBy(context.Context, int64) ([]string, error) { return nil, nil }
 func (r *fakeWfRepo) ArchivedIn(context.Context, int64, []string) ([]issue.Ref, error) {
 	return nil, nil
 }

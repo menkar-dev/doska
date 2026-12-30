@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -29,7 +30,7 @@ func (s *Store) ProjectRepo() issue.ProjectRepo { return projectRepo{q: s.DB} }
 
 const projectSelect = `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
 			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
-			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key) FROM projects p JOIN workflows w ON w.id = p.workflow_id`
+			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key), p.mode FROM projects p JOIN workflows w ON w.id = p.workflow_id`
 
 func (r projectRepo) Projects(ctx context.Context, includeArchived bool) ([]*issue.Project, error) {
 	q := sqlq.Cat(sqlq.Const(projectSelect))
@@ -46,7 +47,7 @@ func (r projectRepo) Projects(ctx context.Context, includeArchived bool) ([]*iss
 	for rows.Next() {
 		var p issue.Project
 		var arch sql.NullString
-		if err := rows.Scan(&p.Key, &p.Prefix, &p.Name, &p.Color, &p.WorkflowID, &p.Workflow, &arch, &p.Open, &p.Total); err != nil {
+		if err := rows.Scan(&p.Key, &p.Prefix, &p.Name, &p.Color, &p.WorkflowID, &p.Workflow, &arch, &p.Open, &p.Total, &p.Mode); err != nil {
 			return nil, err
 		}
 		p.Archived, p.ArchivedAt = arch.Valid, arch.String
@@ -187,6 +188,12 @@ func (r projectTx) SetProjectWorkflow(ctx context.Context, project string, wid i
 	return err
 }
 
+func (r projectTx) SetMode(ctx context.Context, key, mode string, wid, full int64) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET mode = ?, workflow_id = ?, full_workflow_id = ? WHERE key = ?`,
+		mode, wid, sql.NullInt64{Int64: full, Valid: full != 0}, key)
+	return err
+}
+
 func (r projectTx) SetArchived(ctx context.Context, key string) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET archived_at = ? WHERE key = ?`, r.stamp(), key)
 	return err
@@ -303,6 +310,71 @@ func (r projectTx) PutBoardSettings(ctx context.Context, project string, c issue
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE fields SET config = ? WHERE key = ?`, string(out), fieldBoardSettings)
 	return err
+}
+
+func (r projectRepo) BoardColumns(ctx context.Context, project string) ([]issue.BoardColumn, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT c.status, c.shown FROM board_columns c JOIN projects p ON p.key = c.project
+		JOIN workflow_statuses s ON s.workflow_id = p.workflow_id AND s.key = c.status
+		WHERE c.project = ? ORDER BY c.pos`, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.BoardColumn
+	for rows.Next() {
+		var c issue.BoardColumn
+		if err := rows.Scan(&c.Status, &c.Shown); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (r projectTx) PutBoardColumns(ctx context.Context, project string, cols []issue.BoardColumn) error {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM board_columns WHERE project = ?`, project); err != nil {
+		return err
+	}
+	for i, c := range cols {
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO board_columns(project, status, pos, shown) VALUES (?,?,?,?)`,
+			project, c.Status, i, c.Shown); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// board_columns of the projects whose full workflow is the argument
+const boardColumnsOfWorkflow = ` AND project IN (SELECT key FROM projects WHERE CASE WHEN mode = 'simple'
+	THEN COALESCE(full_workflow_id, (SELECT id FROM workflows WHERE is_default)) ELSE workflow_id END = ?)`
+
+func (r projectTx) RenameBoardColumns(ctx context.Context, wid int64, ren []issue.StatusRename) error {
+	from := map[string]bool{}
+	for _, x := range ren {
+		from[x.From] = true
+	}
+	// a row left by a status that is gone would collide with the key taken over
+	for _, x := range ren {
+		if !from[x.To] {
+			if _, err := r.tx.ExecContext(ctx, `DELETE FROM board_columns WHERE status = ?`+boardColumnsOfWorkflow, x.To, wid); err != nil {
+				return err
+			}
+		}
+	}
+	// two steps through temporary keys, so that keys can be swapped
+	for _, x := range ren {
+		if _, err := r.tx.ExecContext(ctx, `UPDATE board_columns SET status = ? WHERE status = ?`+boardColumnsOfWorkflow,
+			"_rename_"+strconv.FormatInt(x.ID, 10), x.From, wid); err != nil {
+			return err
+		}
+	}
+	for _, x := range ren {
+		if _, err := r.tx.ExecContext(ctx, `UPDATE board_columns SET status = ? WHERE status = ?`+boardColumnsOfWorkflow,
+			x.To, "_rename_"+strconv.FormatInt(x.ID, 10), wid); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r projectRepo) ChecklistFieldKeys(ctx context.Context) ([]string, error) {

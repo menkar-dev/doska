@@ -203,6 +203,28 @@
     });
   });
 
+  root.querySelectorAll("[data-mode-set]").forEach((b) => b.addEventListener("click", async () => {
+    const mode = b.dataset.modeSet;
+    if (mode === b.parentElement.dataset.mode) return;
+    const url = "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/mode";
+    const dlg = document.getElementById("dlg-mode");
+    try {
+      const plan = await api("PUT", url, { mode, dry_run: true });
+      dlg.querySelectorAll("[data-mode-to]").forEach((e) => { e.hidden = e.dataset.modeTo !== mode; });
+      dlg.querySelectorAll("[data-count]").forEach((e) => { e.textContent = plan.counts[e.dataset.count]; });
+      const moves = dlg.querySelector("[data-mode-moves]");
+      moves.hidden = !plan.moves.length;
+      moves.querySelector("ul").replaceChildren(...plan.moves.map((m) => {
+        const li = document.createElement("li");
+        li.textContent = m.from_label + " → " + m.to_label + ": " + m.count;
+        return li;
+      }));
+      dlg.querySelector("[data-mode-restricted]").hidden = !plan.needs_admin;
+      dlg.querySelector("button.primary").disabled = !!plan.needs_admin;
+      if (await window.TB.formDialog(dlg, { focus: "button.primary", submit: () => api("PUT", url, { mode }) })) location.reload();
+    } catch (err) { fail(err); }
+  }));
+
   const wfNew = root.querySelector("[data-wf-new]");
   if (wfNew) {
     const box = root.querySelector("[data-wf-change] [data-plan]");
@@ -655,10 +677,63 @@
   const boxBL = root.querySelector("input[data-board-backlog]");
   const selGroups = root.querySelector("select[data-board-groups]");
   const saveBoard = root.querySelector("[data-board-save]");
+  const cols = root.querySelector("[data-board-cols]");
+  const colsNow = () => !cols ? [] : [...cols.children].map((li) => ({ status: li.dataset.colStatus, shown: li.querySelector("[data-col-shown]").checked }));
+  let colsSaved = JSON.stringify(colsNow()), colsReset = false;
+  if (cols) {
+    const sec = cols.closest("[data-sec]");
+    const moved = () => { colsReset = false; touch(sec); };
+    cols.addEventListener("change", () => { colsReset = false; });
+    cols.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-col-up], [data-col-down]");
+      if (!b) return;
+      const li = b.closest("li"), up = b.hasAttribute("data-col-up");
+      const other = up ? li.previousElementSibling : li.nextElementSibling;
+      if (!other) return;
+      cols.insertBefore(up ? li : other, up ? other : li);
+      b.focus();
+      moved();
+    });
+    let dragged = null;
+    cols.addEventListener("dragstart", (e) => {
+      dragged = e.target.closest("li");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", dragged.dataset.colStatus);
+    });
+    cols.addEventListener("dragover", (e) => {
+      const li = e.target.closest("li");
+      if (!dragged || !li) return;
+      e.preventDefault();
+      if (li === dragged) return;
+      const r = li.getBoundingClientRect();
+      const ref = e.clientY > r.top + r.height / 2 ? li.nextElementSibling : li;
+      if (ref === dragged || dragged.nextElementSibling === ref) return;
+      cols.insertBefore(dragged, ref);
+      moved();
+    });
+    cols.addEventListener("drop", (e) => e.preventDefault());
+    cols.addEventListener("dragend", () => { dragged = null; });
+    const reset = sec.querySelector("[data-cols-reset]");
+    if (reset) {
+      reset.addEventListener("click", () => {
+        [...cols.children].sort((a, b) => a.dataset.pos - b.dataset.pos).forEach((li) => {
+          li.querySelector("[data-col-shown]").checked = li.dataset.default === "true";
+          cols.append(li);
+        });
+        colsReset = true;
+        touch(sec);
+      });
+    }
+  }
   if (saveBoard) {
     saveBoard.addEventListener("click", () => {
-      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/board", { show_backlog: boxBL.checked, collapse_groups: selGroups.value === "shut" })
-        .then(() => { say(T("js.settings.board_saved")); saved(boxBL.closest("[data-sec]")); }).catch(failIn(boxBL.closest("[data-sec]")));
+      const body = { show_backlog: boxBL.checked, collapse_groups: selGroups.value === "shut" };
+      const now = JSON.stringify(colsNow());
+      // untouched columns are not sent: saving a neighbour must not pin the default board
+      if (colsReset) body.columns = null;
+      else if (now !== colsSaved) body.columns = JSON.parse(now);
+      api("PUT", "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/board", body)
+        .then(() => { colsSaved = now; colsReset = false; say(T("js.settings.board_saved")); saved(boxBL.closest("[data-sec]")); }).catch(failIn(boxBL.closest("[data-sec]")));
     });
   }
 

@@ -89,6 +89,8 @@ type Workflow struct {
 	Transitions []Transition `json:"transitions"`
 	Projects    []string     `json:"projects"`
 	UpdatedAt   string       `json:"updated_at"`
+	// set for the private columns of a simple project
+	Project string `json:"project,omitempty"`
 }
 
 func (w *Workflow) Status(key string) *WStatus {
@@ -144,8 +146,17 @@ func (w *Workflow) FirstOf(cat string) *WStatus {
 	return nil
 }
 
-// первый статус категории backlog
-func (w *Workflow) InitialStatus() *WStatus { return w.FirstOf("backlog") }
+// первый статус категории backlog; у своих колонок проекта — первая незакрытая колонка
+func (w *Workflow) InitialStatus() *WStatus {
+	if w.Project != "" {
+		for i := range w.Statuses {
+			if !IsClosed(w.Statuses[i].Category) {
+				return &w.Statuses[i]
+			}
+		}
+	}
+	return w.FirstOf("backlog")
+}
 
 // для текста отказа
 func (w *Workflow) InitialStatuses() []WStatus {

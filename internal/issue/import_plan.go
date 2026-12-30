@@ -292,6 +292,11 @@ func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *inta
 			}
 		}
 		t.WorkflowID = wid
+		if w, err := LoadWorkflow(ctx, r, wid); err != nil {
+			return f, err
+		} else if err := refusePrivate(w); err != nil {
+			return f, err
+		}
 	} else {
 		if !found {
 			return f, i18n.NotFound("err.nf.project", t.Key)
