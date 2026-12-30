@@ -125,6 +125,9 @@ var unfiltered = reasons(map[string][]string{
 		"store/mode_repo.go:projectRepo.ParkedCards",
 		"store/mode_repo.go:projectTx.DropParked",
 	},
+	"a write that answers nothing: parked cards follow a renamed status key": {
+		"store/workflow_repo.go:workflowTx.RenameStatuses",
+	},
 	"только дни среза, без чисел": {
 		"store/report_repo.go:reportRepo.FlowSeedDay",
 		"store/report_repo.go:reportRepo.FlowDays",

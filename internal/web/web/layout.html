@@ -39,7 +39,7 @@
 {{with .Backup}}<p class="banner yt-banner" role="status">{{if .At}}{{$.Tr "banner.backup_late" (when .At)}}{{else}}{{$.Tr "banner.backup_none"}}{{end}} <a href="{{$.Tr "banner.backup_url"}}" target="_blank" rel="noopener noreferrer">{{$.Tr "banner.backup_how"}}</a></p>{{end}}
 {{template "main" .}}
 </main>
-<footer class="foot small muted">{{if .Me}}Doska {{version}}{{end}}</footer>
+<footer class="foot small muted">{{if .Me}}Doska {{version}} · <a href="https://github.com/menkar-dev/doska" target="_blank" rel="noopener noreferrer">{{.Tr "foot.source"}}</a>{{end}}</footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog class="modal" id="dlg-sprint" aria-labelledby="dlg-sprint-h">
   <form class="modal-form sprint-fields" method="dialog" data-sprint-create>
@@ -312,6 +312,9 @@
 {{define "sic"}}<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
 {{- if eq . "find"}}<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2l3.3 3.3"/>
 {{- else if eq . "bell"}}<path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3zM6.5 14h3"/>
+{{- else if eq . "down"}}<path d="M4.5 6.5L8 10l3.5-3.5"/>
+{{- else if eq . "doc"}}<path d="M4 5h8M4 8h8M4 11h6"/>
+{{- else if eq . "link"}}<path d="M7 9a2.6 2.6 0 0 0 3.7 0l2-2A2.6 2.6 0 0 0 9 3.3l-.8.8M9 7a2.6 2.6 0 0 0-3.7 0l-2 2A2.6 2.6 0 0 0 7 12.7l.8-.8"/>
 {{- else if eq . "dots"}}<path d="M3.5 8h.1M8 8h.1M12.500 8h.1" stroke-width="2.4"/>
 {{- else if eq . "plus"}}<path d="M8 3.500v9M3.500 8h9"/>
 {{- else if eq . "x"}}<path d="M4 4l8 8M12 4l-8 8"/>

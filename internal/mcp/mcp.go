@@ -119,7 +119,7 @@ type createIn struct {
 	Estimate      int      `json:"estimate,omitempty" jsonschema:"estimate in story points: {points} — always set it"`
 	EstimateHours float64  `json:"estimate_hours,omitempty" jsonschema:"optional estimate in hours"`
 	Value         int      `json:"value,omitempty" jsonschema:"value 1–5"`
-	Status        string   `json:"status,omitempty" jsonschema:"only a status of category backlog in the project's workflow (see get_workflow); the first backlog status by default; further changes — update_task"`
+	Status        string   `json:"status,omitempty" jsonschema:"in a full project only a status of category backlog of its workflow (see get_workflow), the first one by default; in a simple project any column, the first open one by default, and a column other than that one needs the transition right; further changes — update_task"`
 	Assignee      string   `json:"assignee,omitempty" jsonschema:"assignee: me, owner or an agent name"`
 	Tags          []string `json:"tags,omitempty" jsonschema:"labels from list_labels"`
 	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"create labels that do not exist (otherwise rejected with a list of existing ones)"`
@@ -668,7 +668,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "create_task",
 		Annotations: closedW,
-		Description: "Create an issue. First check list_tasks q=… to see whether it already exists. A new issue goes to the end of the backlog (the first status of category backlog in the project's workflow) " +
+		Description: "Create an issue. First check list_tasks q=… to see whether it already exists. A new issue goes to the end of the backlog (the first status of category backlog in the project's workflow; the first open column of a simple project) " +
 			"unless another status is given. Always set an estimate: estimate (SP {points}), value (1–5) and priority ({priorities}). " +
 			"parent makes it a child of an epic, blocked_by adds blockers right away. " +
 			"The answer is short: id, key, status, updated_at, changed, ignored; verbose=true — the whole card.",
@@ -1643,7 +1643,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "move_in_backlog",
 		Annotations: closedW,
-		Description: "Move an issue in the backlog before (before) or after (after) another. The backlog order is the user's decision: " +
+		Description: "Move an issue in the backlog before (before) or after (after) another; in a simple project this also orders the cards of a column. The order is the user's decision: " +
 			"call it only on the user's direct request, do not reorder on your own. Needs the plan right.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in moveIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {

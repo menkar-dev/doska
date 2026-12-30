@@ -2,7 +2,57 @@
 
 # Release notes
 
-## Unreleased
+## 0.10.0 - 30 December 2026
+
+**If you already run the board**
+
+- Make a backup before the update and keep the old image: 0.9.0 does not start on the updated database.
+- `assignee=agents` in REST and MCP, and `assignee = agents()` in search, now mean the accounts of agents and names
+  without an account. Before it was everybody but the owner, so a board with several people gets fewer issues.
+- A display name longer than 80 characters or with control characters is refused.
+
+**License: AGPL-3.0 instead of MIT**
+
+Using Doska stays free, also at work. Whoever changes it and gives it to others, or lets them use it over a network, gives
+them the source of their version under the same license. 0.9.0 stays under MIT. The footer links to the source.
+
+**Simple mode**
+
+A project is now either simple or full. A simple project has its own columns, a card goes to any of them, and its
+administrators add, rename, move and remove columns, at most eight in all (`SIMPLE_MAX_COLUMNS`). Creating a card in any
+column but the first open one needs the same right as moving it there; the first one needs only the right to create. A new one starts with To do, In progress, Waiting for a decision,
+Done and Won't do. The dialog of a new project offers both modes with Simple selected; existing projects, and projects made
+through REST or MCP without `mode`, are full.
+
+The mode is switched in the project's settings and nothing is deleted. Full to simple keeps the columns with their
+status keys and drops transitions and WIP limits; full brings the project's workflow back as it was. A card in a column
+that the full workflow does not have goes to the closest status of the same category, and returns to its column on the way
+back if it has not been moved since. A running sprint goes on, and in a simple project it never moves a card.
+
+Switching a project whose workflow restricts transitions to simple needs a global administrator; the other switches need
+the administrator of the project.
+
+REST: `mode` in `POST /api/v1/projects` and in project answers, `PUT /api/v1/projects/{key}/mode`
+(`{"mode": "simple", "dry_run": true}`), `POST /api/v1/projects/{key}/columns`,
+`PATCH` and `DELETE /api/v1/projects/{key}/columns/{status}` (`?to=` takes the cards). MCP: `mode` in `create_project`,
+`set_project_mode`. The columns of a simple project are not listed among the workflows; a workflow that a simple project
+will return to says so in `kept_for` and is in use. MCP `move_in_backlog` also orders the cards of a column there.
+
+**The board of a simple project**
+
+A short top bar, a card added right in any column, columns added, renamed, moved and removed on the board by a project
+administrator, cards ordered by hand (by drag or with Alt and the arrows) in any column, the line of a working agent,
+comment and file counts on cards.
+`POST /api/v1/issues/{id}/move` orders the cards of one column of a simple project; in a full one it still orders the
+backlog only.
+
+**The card of a simple project**
+
+A card opens over the board, as a whole screen on a phone: title, column, description, one checklist, person, due date,
+labels, files and comments, all edited in place. Stop is shown for an agent the board has launched. A link to a card
+opens it this way; a card of a full project opens as before. The column menu has "Cards here are finished".
+A new or switched simple project has the "Done" checklist on. REST: `PATCH /api/v1/projects/{key}/columns/{status}`
+takes `category`.
 
 **Board columns**
 
@@ -20,33 +70,21 @@ ignore the setting and refuse a write of columns.
 REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —
 `[{"status": "todo", "shown": true}]`; `null` or `[]` resets, a missing field changes nothing.
 
-**The board of a simple project**
+**Names, authors and search**
 
-A short top bar, a card added right in any column, columns added, renamed, moved and removed on the board by a project
-administrator, cards ordered by hand (by drag or with Alt and the arrows) in any column, the line of a working agent,
-comment and file counts on cards.
-`POST /api/v1/issues/{id}/move` orders the cards of one column of a simple project; in a full one it still orders the
-backlog only.
+People and agents have a display name: it is shown on pages and can be found in suggestions, and administrators set it in
+Settings, Users. Signatures do not change. REST: `name` of a person, `display_name` of an agent in `POST /api/v1/users`.
+Suggestions of assignees include the accounts of project members who have no issues yet.
 
-**Simple mode**
+Search has the field `creator` (or `reporter`): the one who created the issue. `agents` may be written without brackets.
+A quick filter "Created by me" is added.
 
-A project is now either simple or full. A simple project has its own columns, a card goes to any of them, and its
-administrators add, rename, move and remove columns. A new one starts with To do, In progress, Waiting for a decision,
-Done and Won't do. The dialog of a new project offers both modes with Simple selected; existing projects, and projects made
-through REST or MCP without `mode`, are full.
+**Permissions for the author of an issue**
 
-The mode is switched in the project's settings and nothing is deleted. Full to simple keeps the columns with their
-status keys and drops transitions and WIP limits; full brings the project's workflow back as it was. A card in a column
-that the full workflow does not have goes to the closest status of the same category, and returns to its column on the way
-back if it has not been moved since. A running sprint goes on, and in a simple project it never moves a card.
-
-Switching a project whose workflow restricts transitions to simple needs a global administrator; the other switches need
-the administrator of the project.
-
-REST: `mode` in `POST /api/v1/projects` and in project answers, `PUT /api/v1/projects/{key}/mode`
-(`{"mode": "simple", "dry_run": true}`), `POST /api/v1/projects/{key}/columns`,
-`PATCH` and `DELETE /api/v1/projects/{key}/columns/{status}` (`?to=` takes the cards). MCP: `mode` in `create_project`,
-`set_project_mode`.
+A permission scheme may now give rights to "Issue author" (`@author` in grants): edit, take, plan, transition and comment,
+only on the issues one created and only while one may create issues in the project. This works in every scheme, and the
+preview of a change shows them (`author_gained`, `author_lost`). An author who edits their issue by this right needs only
+`comment` on the other issue to give it a parent or a blocker when creating it.
 
 **Permissions: a new standard scheme**
 
@@ -114,7 +152,7 @@ Details: [updating](docs/setup.md#update).
 ### Known limits
 
 - The board is meant for one computer or a private network. Do not expose it to the internet yet.
-- Issue types, priorities and link types are fixed. Fields of your own are not available yet: they come in the next release.
+- Issue types, priorities and link types are fixed. Fields of your own are not available yet.
 - Pull requests and tests are read from GitHub only. The hook script was not tried on macOS.
 - Import from Jira does not carry attachments, work logs, change history and custom fields.
 - Changing a scheme, the default scheme or a group applies at once, without a preview.

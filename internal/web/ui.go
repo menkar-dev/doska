@@ -221,7 +221,7 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 		return c.ParseFS(webFS, files...)
 	}
 	var p pages
-	if p.board, err = one("board.html", "board_simple.html", "launch.html", "git.html"); err != nil {
+	if p.board, err = one("board.html", "board_simple.html", "board_card.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.backlog, err = one("backlog.html"); err != nil {
@@ -841,7 +841,10 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 	return out
 }
 
-func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
+func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) { a.board(w, r, nil) }
+
+// board draws the board; open is a card of a simple project shown over it.
+func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDetail) {
 	q := r.URL.Query()
 	simple := a.simpleProject(r.Context(), q.Get("project"))
 	if simple {
@@ -1048,6 +1051,11 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if simple {
 		view = a.simpleBoard(r, &c, f, projName, cols)
 	}
+	if view != nil && open != nil {
+		view.Card, view.Empty = a.cardWindow(r, &c, open), false
+		c.Title = open.Handle() + " " + open.Title
+		c.Scripts = append(c.Scripts, "/static/simplecard.js", "/static/launch.js")
+	}
 	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
 		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, shown, hidden, hiddenURL, view})
 }
@@ -1246,6 +1254,17 @@ func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDetail) {
+	if a.simpleProject(r.Context(), d.Project) {
+		r2 := r.Clone(r.Context())
+		q := r2.URL.Query()
+		q.Set("project", d.Project)
+		if d.ProjectArchived {
+			q.Set("archived_projects", "1")
+		}
+		r2.URL.RawQuery = q.Encode()
+		a.board(w, r2, d)
+		return
+	}
 	c := a.common(r, "task", "")
 	if wf, err := a.svc.Workflows().Model(r.Context(), d.WorkflowID); err == nil {
 		c.forWorkflow(wf)

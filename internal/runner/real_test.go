@@ -234,7 +234,7 @@ func TestRealBoardReplacedWhileOffline(t *testing.T) {
 	r.srv.CloseClientConnections()
 	r.late.Store(int64(5 * time.Minute))
 	r.wait(id, "lost")
-	if !ticking(tick) {
+	if !alive(tick) {
 		t.Error("обрыв связи закончил агента")
 	}
 	b.settings(func(s *Settings) { s.Roles["dev"] = fake("report") })

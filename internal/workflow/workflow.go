@@ -230,6 +230,11 @@ func (w *Workflow) MapTo(from WStatus) string {
 	if s := w.Status(from.Key); s != nil {
 		return s.Key
 	}
+	return w.MapByCategory(from)
+}
+
+// MapByCategory is MapTo that pays no attention to the key.
+func (w *Workflow) MapByCategory(from WStatus) string {
 	if s := w.FirstOf(from.Category); s != nil {
 		return s.Key
 	}

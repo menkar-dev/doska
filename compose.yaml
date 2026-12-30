@@ -21,6 +21,7 @@ services:
       # по нему выбирается каталог вложений и session.key; сам файл — след доски на SQLite
       DB_PATH: /data/taskboard.db
       ARCHIVE_DAYS: "7"
+      SIMPLE_MAX_COLUMNS: ${SIMPLE_MAX_COLUMNS:-8}
       TZ: ${TZ:-UTC}
       # The time of the last daily dump, for the "backups are late" banner; BACKUP_STATE_FILE= in .env turns it off.
       BACKUP_STATE_FILE: ${BACKUP_STATE_FILE-/backup-state/last-backup}
