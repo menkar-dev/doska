@@ -80,7 +80,7 @@ func (s *Store) Plan(ctx context.Context, sprintID int64, in PlanInput) (*PlanRe
 }
 
 func (s *Store) Move(ctx context.Context, id, before, after int64, author string) (*Task, error) {
-	if err := issue.MoveInBacklog(ctx, s.kitRepo(), id, before, after, author); err != nil {
+	if err := issue.MoveInBacklog(ctx, s.kitRepo(), id, before, after, nil, author); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, id)

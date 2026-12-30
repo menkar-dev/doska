@@ -25,6 +25,7 @@ func (a *app) routesAPI(mux *router) {
 	mux.api("GET /issues", a.apiList)
 	mux.api("POST /issues", a.apiCreate)
 	mux.api("POST /issues/bulk", a.apiBulk)
+	mux.api("POST /issues/undo-move", a.apiUndoMove)
 	mux.api("GET /issues/{id}", a.apiGet)
 	mux.api("PATCH /issues/{id}", a.apiUpdate)
 	mux.api("POST /issues/{id}/comments", a.apiComment)
@@ -522,15 +523,16 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Before int64  `json:"before"`
-		After  int64  `json:"after"`
-		Author string `json:"author"`
+		Before int64   `json:"before"`
+		After  int64   `json:"after"`
+		Then   []int64 `json:"then"`
+		Author string  `json:"author"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	t, err := a.svc.Tasks().Move(r.Context(), id, req.Before, req.After, req.Author)
+	t, err := a.svc.Tasks().Move(r.Context(), id, req.Before, req.After, req.Then, req.Author)
 	if err != nil {
 		writeErr(w, r, err)
 		return
@@ -590,4 +592,33 @@ func (a *app) apiSummary(w http.ResponseWriter, r *http.Request) {
 func (a *app) apiMeta(w http.ResponseWriter, r *http.Request) {
 	m, err := view.Meta(r.Context(), a.store, a.svc, truthy(r.URL.Query().Get("include_archived")), langOf(r))
 	reply(w, r, http.StatusOK, m, err)
+}
+
+func (a *app) apiUndoMove(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		service.UndoMoveDTO
+		IDs []any `json:"ids"`
+	}
+	if err := readJSONMax(r, &req, 64<<10); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	if len(req.IDs) > store.BulkMax {
+		writeErr(w, r, i18n.Invalid("err.bulk.too_many", len(req.IDs), store.BulkMax))
+		return
+	}
+	for _, v := range req.IDs {
+		id, err := a.svc.Ref(r.Context(), v)
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		req.UndoMoveDTO.IDs = append(req.UndoMoveDTO.IDs, id)
+	}
+	res, err := a.svc.Tasks().UndoMove(r.Context(), req.UndoMoveDTO)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }

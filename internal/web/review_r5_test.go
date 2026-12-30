@@ -133,7 +133,6 @@ func TestPlanUndoStartedTaskR5S7(t *testing.T) {
 	if tk, _ := s.Get(ctx, started); tk.Status != "in_progress" || tk.SprintID == nil {
 		t.Fatalf("начатая после добавления: %+v", tk)
 	}
-	call(t, srv, "POST", url, map[string]any{"remove": []any{started}, "author": "claude-test"}, 400)
 	call(t, srv, "POST", url, map[string]any{"remove": []any{started, plain}, "undo": true, "author": "claude-test"}, 400) // без if_updated_at
 	call(t, srv, "POST", url, map[string]any{"remove": []any{started, plain}, "undo": true, "author": "claude-test",
 		"if_updated_at": map[string]string{store.Itoa(started): "2020", store.Itoa(plain): stamps[store.Itoa(plain)]}}, 409)
@@ -148,7 +147,7 @@ func TestPlanUndoStartedTaskR5S7(t *testing.T) {
 		t.Fatalf("обычная после отмены: %+v", tk)
 	}
 	// undo не отменяет замок для того, что не remove
-	again := store.D46Task(t, s, "Ещё начатая", "in_progress", cur)
+	again := store.D46Task(t, s, "Ещё начатая", "review", cur)
 	call(t, srv, "POST", url, map[string]any{"remove": []any{again}, "author": "claude-test"}, 400)
 }
 

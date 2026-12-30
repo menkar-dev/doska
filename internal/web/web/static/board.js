@@ -176,12 +176,6 @@
   main.addEventListener("click", (e) => {
     if (e.target.closest("[data-board-assign]")) { assignToMe(); return; }
     if (e.target.closest("[data-board-clear]")) { clearSel(); return; }
-    const sp = e.target.closest("[data-board-sprint]");
-    if (sp) {
-      const ids = picked().map((c) => Number(c.value));
-      if (!ids.length) return;
-      TB.run(TB.ack((x) => TB.api("POST", "/api/v1/issues/bulk", { ids, sprint: sp.dataset.name, ...x })).catch(bulkFail), T("js.board.moved", sp.dataset.name, ids.length));
-    }
   });
   function clearSel() { picked().forEach((c) => { c.checked = false; }); syncBar(); }
 
@@ -233,6 +227,7 @@
     const row = main.querySelector('.yt-bl-row[data-id="' + id + '"]');
     const handle = row ? row.dataset.handle : "#" + id;
     if (!sid) { TB.say(T("js.board.pick_sprint"), true); return; }
+    if (row && row.dataset.type === "epic" && window.TBMove) { TBMove.move([TBMove.item(row)], sid); return; }
     const name = wrap().dataset.sprintName;
     try {
       await TB.api("POST", "/api/v1/sprints/" + sid + "/plan", { add: [Number(id)] }).catch((e) => {

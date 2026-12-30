@@ -105,7 +105,7 @@ func TestMoveInBacklog(t *testing.T) {
 		{"нет задачи", 99, 1, 0, "", [2]string{}},
 	} {
 		r := newRankRepo()
-		err := MoveInBacklog(ctx, r, c.id, c.bef, c.aft, "a")
+		err := MoveInBacklog(ctx, r, c.id, c.bef, c.aft, nil, "a")
 		if c.name == "нет задачи" {
 			if err == nil {
 				t.Errorf("%s: ждали отказ", c.name)
@@ -140,14 +140,14 @@ func TestMoveInBacklogRebalancesOnOverflow(t *testing.T) {
 	r := newRankRepo()
 	r.tx.ranks[1] = "m" + strings.Repeat("z", 15)
 	r.tx.ranks[2] = "n"
-	if err := MoveInBacklog(context.Background(), r, 3, 0, 1, "a"); err != nil {
+	if err := MoveInBacklog(context.Background(), r, 3, 0, 1, nil, "a"); err != nil {
 		t.Fatal(err)
 	}
 	if n := len(r.tx.calls); n != 2 || r.tx.calls[1] != "rebalance" || len(r.tx.ranks[3]) <= RankMaxLen {
 		t.Errorf("ждали ключ длиннее %d и пересчёт: %v, ключ %q", RankMaxLen, r.tx.calls, r.tx.ranks[3])
 	}
 	r = newRankRepo()
-	if err := MoveInBacklog(context.Background(), r, 3, 2, 0, "a"); err != nil || len(r.tx.calls) != 1 {
+	if err := MoveInBacklog(context.Background(), r, 3, 2, 0, nil, "a"); err != nil || len(r.tx.calls) != 1 {
 		t.Errorf("короткий ключ не пересчитывает: %v %v", r.tx.calls, err)
 	}
 }

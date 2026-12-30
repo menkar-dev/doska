@@ -1,9 +1,10 @@
 package web
 
 import (
-	"net/http"
 	"context"
+	"encoding/json"
 	"log"
+	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -20,6 +21,7 @@ type listGroup struct {
 	Name   string
 	Color  string
 	Tasks  []*store.Task
+	More   []*store.Task // те же под тем же фильтром, но за обрезом страницы
 	Points int
 	// все подзадачи, а не только попавшие в список
 	EpicDone, EpicTotal int
@@ -197,4 +199,22 @@ func (a *app) epicsOf(ctx context.Context, tasks []*store.Task) map[int64]*store
 		}
 	}
 	return out
+}
+
+// MoreJSON — то, что move.js берёт из строки, для задач без строки.
+func (g *listGroup) MoreJSON() string {
+	out := make([]map[string]any, len(g.More))
+	for i, t := range g.More {
+		sp := 0
+		if t.Points != nil {
+			sp = *t.Points
+		}
+		out[i] = map[string]any{"id": t.ID, "at": "", "type": t.Type, "handle": t.Handle(), "status": t.Status,
+			"label": t.StatusLabel, "updated": t.UpdatedAt, "sp": sp, "title": t.Title}
+	}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
 }

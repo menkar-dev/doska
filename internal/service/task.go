@@ -18,15 +18,15 @@ type TaskExtras interface {
 type TaskService struct {
 	// the addresses of a pull request, built by the connector of its server
 	pullURL func(server, path string, number int) (string, string)
-	repo   issue.TaskRepo
-	wf     issue.WorkflowReader
-	works  issue.WorklogRepo
-	extras TaskExtras
-	past   issue.SprintPast
-	git    issue.GitReads
-	now    func() time.Time
-	acl    Access
-	writes issue.Repo
+	repo    issue.TaskRepo
+	wf      issue.WorkflowReader
+	works   issue.WorklogRepo
+	extras  TaskExtras
+	past    issue.SprintPast
+	git     issue.GitReads
+	now     func() time.Time
+	acl     Access
+	writes  issue.Repo
 }
 
 func NewTaskService(repo issue.TaskRepo, units issue.TaskUnits, wf issue.WorkflowReader, works issue.WorklogRepo, extras TaskExtras, past issue.SprintPast, git issue.GitReads, acl Access) *TaskService {
@@ -190,6 +190,14 @@ func (s *TaskService) BulkEdit(ctx context.Context, in TaskBulkDTO) (*store.Bulk
 	return s.bulk(ctx, in.model())
 }
 
+func (s *TaskService) UndoMove(ctx context.Context, in UndoMoveDTO) (*store.BulkResult, error) {
+	out, err := issue.UndoMove(ctx, s.writes, issue.UndoInput{IDs: in.IDs, IfUpdatedAt: in.IfUpdatedAt, Author: in.Author})
+	if err != nil {
+		return nil, err
+	}
+	return s.Batched(ctx, in.IDs, false, out)
+}
+
 // для разбора команд, у которого своя форма входа
 func (s *TaskService) bulk(ctx context.Context, in issue.BulkInput) (*store.BulkResult, error) {
 	out, err := issue.Bulk(ctx, s.writes, in)
@@ -208,8 +216,8 @@ func (s *TaskService) Batched(ctx context.Context, ids []int64, dry bool, out *i
 	return &store.BulkResult{DryRun: dry, Sprints: out.Sprints, Warnings: out.Warnings, Tasks: tasks, Count: len(tasks)}, nil
 }
 
-func (s *TaskService) Move(ctx context.Context, id, before, after int64, author string) (*issue.Task, error) {
-	if err := issue.MoveInBacklog(ctx, s.writes, id, before, after, author); err != nil {
+func (s *TaskService) Move(ctx context.Context, id, before, after int64, then []int64, author string) (*issue.Task, error) {
+	if err := issue.MoveInBacklog(ctx, s.writes, id, before, after, then, author); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, id)

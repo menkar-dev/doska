@@ -127,13 +127,20 @@ type TaskBulkDTO struct {
 	Comment      string     `json:"comment"`
 	Author       string     `json:"author"`
 	// в откатываемой транзакции, без записи и уведомлений
-	DryRun      bool `json:"dry_run"`
-	AckWarnings bool `json:"ack_warnings"`
+	DryRun      bool              `json:"dry_run"`
+	AckWarnings bool              `json:"ack_warnings"`
+	IfUpdatedAt map[string]string `json:"if_updated_at"`
 }
 
 func (b TaskBulkDTO) model() issue.BulkInput {
 	return issue.BulkInput{IDs: b.IDs, Status: b.Status, Category: b.Category, Assignee: b.Assignee, Priority: b.Priority,
 		Sprint: b.Sprint, FixVersion: b.FixVersion, AddLabels: b.AddLabels, RemoveLabels: b.RemoveLabels, CreateLabels: b.CreateLabels,
 		Type: b.Type, Estimate: b.Estimate, Parent: issue.FlexRef(b.Parent), Comment: b.Comment, Author: b.Author,
-		DryRun: b.DryRun, AckWarnings: b.AckWarnings}
+		DryRun: b.DryRun, AckWarnings: b.AckWarnings, IfUpdatedAt: b.IfUpdatedAt}
+}
+
+type UndoMoveDTO struct {
+	IDs         []int64           `json:"-"`
+	IfUpdatedAt map[string]string `json:"if_updated_at"`
+	Author      string            `json:"author"`
 }

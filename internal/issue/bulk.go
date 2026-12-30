@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -110,6 +111,8 @@ type BulkInput struct {
 	// Те же проверки в откатываемой транзакции: без записи, истории и уведомлений.
 	DryRun      bool `json:"dry_run"`
 	AckWarnings bool `json:"ack_warnings"`
+	// by issue id; an issue changed since then refuses the batch
+	IfUpdatedAt map[string]string `json:"if_updated_at"`
 }
 
 type FlexRef string
@@ -172,6 +175,8 @@ type Batch struct {
 	Assignee *string
 	// Moves: the patches change a status, so the rules will want the git facts.
 	Moves bool
+	// Do takes the place of Patch where the change is not an edit.
+	Do func(context.Context, Tx, *State) error
 }
 
 type BatchOut struct {
@@ -232,6 +237,11 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 		}
 		p.Parent = &v
 	}
+	for k := range in.IfUpdatedAt {
+		if !slices.ContainsFunc(in.IDs, func(id int64) bool { return strconv.FormatInt(id, 10) == k }) {
+			return nil, i18n.Invalid("err.bulk.if_updated_at", k)
+		}
+	}
 	if err := r.CheckTargets(ctx, p, in.IDs...); err != nil {
 		return nil, err
 	}
@@ -256,6 +266,7 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	}
 	b.Patch = func(cur *State) Patch {
 		one := p
+		one.IfUpdatedAt = in.IfUpdatedAt[strconv.FormatInt(cur.ID, 10)]
 		if len(add) > 0 || len(remove) > 0 {
 			drop := map[string]bool{}
 			for _, t := range remove {
@@ -339,7 +350,10 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 			if cur.Tags, err = tx.Tags(ctx, id); err != nil {
 				return err
 			}
-			one := b.Patch(cur)
+			var one Patch
+			if b.Do == nil {
+				one = b.Patch(cur)
+			}
 			if b.Category != "" {
 				st, err := statusForCategory(ctx, tx, cur, b.Category)
 				if err != nil {
@@ -351,7 +365,11 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 			one.AckWarnings = one.AckWarnings || b.Ack
 			// the labels are read already: the rules need not read them again
 			known := context.WithValue(ctx, knownTagsKey{}, append([]string{}, cur.Tags...))
-			if err := Apply(known, tx, id, one, &warned); err != nil {
+			apply := func() error { return Apply(known, tx, id, one, &warned) }
+			if b.Do != nil {
+				apply = func() error { return b.Do(known, tx, cur) }
+			}
+			if err := apply(); err != nil {
 				if !errors.Is(err, i18n.ErrInvalid) && !errors.Is(err, i18n.ErrNotFound) && !errors.Is(err, i18n.ErrConflict) {
 					return err
 				}

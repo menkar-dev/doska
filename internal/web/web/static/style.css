@@ -612,14 +612,10 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 .row .pick { flex: none; }
 .row:has(.pick:checked) { background: var(--hl); }
 .row-body { flex: 1; min-width: 0; }
-.handle { color: var(--muted); cursor: grab; user-select: none; letter-spacing: -3px; opacity: 0; width: 6px; }
-.row:hover .handle, .row.kb-cur .handle { opacity: 1; }
 .arrows { display: flex; flex-direction: column; gap: 2px; }
 .arrows button { padding: 0 8px; min-height: 22px; font-size: var(--fs-xs); color: var(--muted); background: transparent; border-color: transparent; }
 .row:hover .arrows button { border-color: var(--line); }
 .arrows button:hover { color: var(--ink); }
-.row.drop-before { box-shadow: inset 0 3px 0 var(--ink); }
-.row.drop-after { box-shadow: inset 0 -3px 0 var(--ink); }
 
 /* the backlog: one line per issue, two on a phone */
 .bl-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px var(--s2); margin-bottom: var(--s3); }
@@ -681,7 +677,6 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
   .bl-tags, .bl-proj, .bl-due:empty, .bl-prio:empty, .bl-sp:empty, .bl-who:empty { display: none; }
   .bl-due, .bl-sp { min-width: 0; }
   .row .row-body > .sprint-pick { flex-basis: 100%; order: 5; margin-top: 2px; }
-  .handle { display: none; }
 }
 
 .yt-issue {
@@ -1200,7 +1195,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   #main > .yt-selbar[data-board-bar] { bottom: 12px; }
   .grid-form { grid-template-columns: 1fr; padding: var(--s3); }
   .backlog-link { margin-left: 0; }
-  .handle { display: none; }
   .filters { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .filters select, .filters input:not([type=checkbox]), .filters button { width: 100%; min-width: 0; }
   .filters .check, .filters label.chk { grid-column: span 1; }
@@ -1306,8 +1300,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .sp-list > .sp-row:first-child { border-top: 0; }
 .sp-row.in { grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto auto auto; }
 .sp-row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
-.sp-row .grip { color: var(--muted); cursor: grab; letter-spacing: -2px; font-size: 11px; }
-.sp-row input { margin: 0; }
 .sp-row.sel { background: color-mix(in srgb, var(--focus) 11%, var(--panel)); }
 .sp-row.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
 .sp-row .acts { display: flex; gap: 2px; }
@@ -1354,7 +1346,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 }
 @media (max-width: 760px) {
   .sp-row { grid-template-columns: auto auto auto minmax(0, 1fr) auto; }
-  .sp-row .grip, .sp-row .proj, .sp-row .prio { display: none; }
+  .sp-row .proj, .sp-row .prio { display: none; }
   .sp-row.in { grid-template-columns: auto auto auto minmax(0, 1fr) auto; }
   .sp-row.in .yt-ava, .sp-row.in .sp { display: none; }
   .sp-row.in .t { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
@@ -1369,9 +1361,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .sp-drop[hidden], .yt-selbar[hidden], .cap-bar i[hidden], .cap-warn[hidden], .cap-sel[hidden] { display: none; }
 .yt-seg > a { text-decoration: none; }
 .yt-seg > a.on { background: var(--ink); color: var(--on-ink); font-weight: 600; }
-.sp-row.dragging { opacity: .45; }
-.sp-row.drop-before { box-shadow: inset 0 2px 0 var(--focus); }
-.sp-row.drop-after { box-shadow: inset 0 -2px 0 var(--focus); }
 .sp-panel.over-drop { outline: 2px dashed var(--c-active); outline-offset: -2px; }
 .sp-drop.over { background: color-mix(in srgb, var(--c-active) 18%, var(--panel)); }
 .sp-row.bad { box-shadow: inset 3px 0 0 var(--bad); }
@@ -2298,3 +2287,93 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
   .usage-cell { flex-direction: column; align-items: stretch; gap: 3px; }
   .usage-cell span.bar { flex: none; order: 1; }
 }
+
+/* перетаскивание и отмеченные строки: размеры целей и высоты строк только здесь */
+.pick-hit { flex: none; align-self: stretch; display: grid; place-items: center start; width: 30px; box-sizing: border-box; padding-left: 7px; cursor: pointer; }
+.pick-hit > .pick { margin: 0; width: 16px; height: 16px; }
+.grip { flex: none; align-self: stretch; width: 24px; display: grid; place-items: center; cursor: grab; }
+.grip::before { content: ""; width: 8px; height: 14px; background: radial-gradient(circle 1.3px, color-mix(in srgb, var(--muted) 70%, transparent) 96%, transparent) 0 0 / 4px 4.67px; }
+:is(.row, .srow, .sp-row, .grp-h):hover > .grip::before, .kb-cur > .grip::before { background-image: radial-gradient(circle 1.5px, var(--ink) 96%, transparent); }
+.grip.off { cursor: default; } .grip.off::before { content: none; }
+.grip:active { cursor: grabbing; }
+
+@media (min-width: 761px) {
+  .backlog > .row { min-height: 32px; padding: 0 10px 0 0; gap: 0; }
+  .backlog > .row > :not(.pick-hit, .grip, .row-body) { margin-left: 10px; }
+  :is(.sprint, .sprint-backlog, .next-sprint) .srow { min-height: 32px; padding-block: 0; box-sizing: border-box; }
+  .srow > .pick-hit + .grip, .sp-row > .pick-hit + .grip { margin-left: -6px; }          /* gap строки 6px: ячейки стоят вплотную */
+  .sp-row { padding-block: 0; padding-left: 0; min-height: 42px; box-sizing: border-box; }  /* планирование держит свою высоту: в строке постоянные кнопки */
+  .sp-row.in { grid-template-columns: auto auto auto auto minmax(0, 1fr) auto auto auto auto auto; }
+  .grp-h { padding-block: 0; padding-left: 0; min-height: 34px; gap: 0; }
+  .grp-h > :not(.pick-hit, .grip) { margin-left: 8px; } .grp-h > .grp-toggle { margin-left: 0; } .grp-h > .grp-meta { margin-left: auto; }
+  .grp-h > .grp-dot { margin-block: 6px; }
+}
+:is(.row, .srow, .sp-row):has(.pick:checked) { background: color-mix(in srgb, var(--focus) 11%, var(--panel)); }
+
+/* палец: ручки нет, флажок 40×вся строка, путь тот же, что с клавиатуры: отметить и нажать в полосе действий */
+@media (pointer: coarse), (max-width: 760px) {
+  .grip { display: none; }
+  .pick-hit { width: 40px; min-height: 40px; padding-left: 10px; }
+  .pick-hit > .pick { width: 20px; height: 20px; }
+}
+@media (max-width: 760px) {
+  .backlog > .row { padding-left: 0; gap: 0; } .backlog > .row > .row-more { min-width: 40px; min-height: 40px; }
+  .srow { position: relative; padding-left: 40px; min-height: 40px; } .srow > .pick-hit { position: absolute; left: 0; top: 0; bottom: 0; }
+  .sprint .srow, .sprint-backlog .srow { margin-left: calc(-1 * var(--s2)); }
+  .sp-row { padding-left: 0; } .sp-row > .pick-hit { grid-row: 1 / span 2; }
+  .grp-h { padding-left: 0; gap: var(--s2); } .grp-h > .pick-hit { align-self: center; margin-right: calc(-1 * var(--s2)); }
+}
+
+#main .bulk { position: fixed; top: auto; bottom: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; z-index: 25; box-sizing: border-box; }
+#main:has(.bulk) { padding-bottom: 80px; }
+.dnd .bulk, .dnd .yt-selbar { visibility: hidden; }
+.yt-selbar .yt-btn[aria-disabled="true"], .bulk button[aria-disabled="true"] { opacity: .6; cursor: not-allowed; border-style: dashed; }
+.bar-why { position: absolute; left: 0; bottom: calc(100% + 6px); padding: 6px 12px; border: 1px dashed var(--bad); border-radius: var(--r-ctl); background: var(--bad-bg); color: var(--bad); font-size: var(--fs-s); font-weight: 600; white-space: nowrap; }  /* причина словами над полосой; полоса не меняет размер */
+#main > .yt-selbar[data-board-bar] { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; } .yt-selbar > b { white-space: nowrap; }
+.bulk .bulk-fields:not([open]) { flex-basis: auto; }
+@media (pointer: coarse), (max-width: 760px) { .bulk button, .bulk select, .yt-selbar .yt-btn { min-height: 40px; } #main .bulk { bottom: 12px; } }
+
+:is(.row, .srow, .sp-row, .grp-h).dragging { opacity: .4; }
+.row.drop-before, .row.drop-after { box-shadow: none; }
+:is(.row, .srow, .sp-row):is(.drop-before, .drop-after)::before { content: ""; position: absolute; left: 34px; right: 0; height: 2px; background: var(--focus); z-index: 3; pointer-events: none; }
+:is(.row, .srow, .sp-row):is(.drop-before, .drop-after)::after { content: ""; position: absolute; left: 28px; width: 6px; height: 6px; border: 2px solid var(--focus); border-radius: 50%; background: var(--panel); z-index: 3; pointer-events: none; }
+.drop-before::before { top: -1.5px; } .drop-before::after { top: -5.5px; }
+.drop-after::before { bottom: -1.5px; } .drop-after::after { bottom: -5.5px; }
+
+/* то, что едет за курсором: setDragImage(el, 0, 0); отступ 30px сверху: плашка не закрывает слова в цели под курсором */
+.drag-chip { position: fixed; left: -9999px; top: 0; padding: 30px 8px 8px 10px; pointer-events: none; }
+.drag-chip > div { display: flex; align-items: center; gap: 8px; max-width: 320px; height: 32px; box-sizing: border-box; padding: 0 10px; background: var(--panel); color: var(--ink); border: 1px solid var(--focus); border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); font-size: var(--fs-s); white-space: nowrap; }
+.drag-chip b { font-weight: 600; } .drag-chip .t { overflow: hidden; text-overflow: ellipsis; } .drag-chip small { font-size: var(--fs-xs); color: var(--muted); }
+.drag-chip.many > div { box-shadow: 3px 3px 0 -1px var(--panel), 3px 3px 0 0 var(--focus), var(--shadow-pop); }
+.drag-chip .n { min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 6px; border-radius: 10px; background: var(--focus); color: var(--on-ink); font-weight: 700; font-size: var(--fs-xs); line-height: 20px; text-align: center; }
+
+:is(.sprint, .sprint-backlog, .next-sprint, .sp-panel).over-drop { outline: 2px solid var(--focus); outline-offset: -1px; background: color-mix(in srgb, var(--focus) 6%, var(--panel)); }
+.over-no { outline: 2px dashed var(--bad); outline-offset: -1px; }
+.sp-panel { position: relative; }
+.sp-drop { position: absolute; top: 6px; right: 8px; z-index: 2; margin: 0; padding: 4px 10px; border: 1px dashed var(--focus); }  /* раньше вставала в поток и сдвигала список */
+/* слово о цели или отказе внизу своей панели; панель не двигается */
+.drop-say { position: absolute; left: 8px; right: 8px; top: 40px; z-index: 4; margin: 0; padding: 8px 10px; border-radius: var(--r-ctl); font-size: var(--fs-s); font-weight: 600; background: color-mix(in srgb, var(--focus) 14%, var(--panel)); color: var(--ink); border: 1px solid var(--focus); box-shadow: var(--shadow-pop); }
+.drop-say.no { background: var(--bad-bg); color: var(--bad); border: 1px dashed var(--bad); }
+
+@media (prefers-reduced-motion: reduce) { .just-created { animation: none; box-shadow: inset 0 0 0 2px var(--focus); } }
+:is(.sprint, .sprint-backlog, .next-sprint, [data-drop-to]) { position: relative; }
+/* полоса спринтов планирования: ложится на строку заголовка, под ней ничего не двигается */
+.drop-strip { position: fixed; z-index: 24; top: var(--top-offset); left: 0; right: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 6px; padding: 4px 16px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 6px 12px -8px rgba(15, 20, 30, .35); }
+.drop-strip[hidden] { display: none; }
+.drop-cell { min-width: 0; height: 40px; box-sizing: border-box; padding: 2px 10px; display: grid; align-content: center; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--bg); font-size: var(--fs-xs); line-height: 17px; color: var(--ink-2); }
+.drop-cell > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop-cell b { font-size: var(--fs-s); color: var(--ink); } .drop-cell b small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
+.drop-cell.active { box-shadow: inset 3px 0 0 var(--c-active); }
+.drop-cell.next { border-style: dashed; border-color: color-mix(in srgb, var(--link) 45%, var(--line)); }
+.drop-cell.over, .drop-cell.over-drop { outline: 2px solid var(--focus); outline-offset: -1px; background: color-mix(in srgb, var(--focus) 14%, var(--panel)); }
+.drop-cell.over span { font-weight: 600; color: var(--ink); } .drop-cell .bad { color: var(--bad) !important; }
+.drop-cell.no { border-style: dashed; border-color: var(--line); background: transparent; color: var(--muted); } .drop-cell.no b { color: var(--muted); font-weight: 500; }
+.drop-cell.no.over, .drop-cell.no.over-no { outline-color: var(--bad); background: var(--bad-bg); } .drop-cell.no.over-no span { color: var(--bad); }
+
+.drop-cell { position: static; }
+.yt-toggle[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+@media (pointer: coarse), (max-width: 760px) { [data-strip-toggle] { display: none; } }
+.yt-backlog { position: relative; }
+.yt-backlog.over-drop { outline: 2px solid var(--focus); outline-offset: -1px; }
+/* иначе переключатель полосы переносит инструменты на вторую строку */
+@media (max-width: 1365px) { .sp-head > .muted { display: none; } }

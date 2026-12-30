@@ -35,8 +35,8 @@ func TestDeleteSprintAppliesRuleR4S2(t *testing.T) {
 func TestExplicitStatusKeepsSprintLocksR4S3(t *testing.T) {
 	s, cur, next, _ := D46Store(t)
 	ctx := context.Background()
-	wip := D46Task(t, s, "в работе", "in_progress", cur)
-	if _, err := s.Update(ctx, wip, Patch{Sprint: Ptr(""), Status: Ptr("in_progress"), Author: "test"}); err == nil || !strings.Contains(err.Error(), "move it to To Do first") {
+	wip := D46Task(t, s, "в работе", "review", cur)
+	if _, err := s.Update(ctx, wip, Patch{Sprint: Ptr(""), Status: Ptr("review"), Author: "test"}); err == nil || !strings.Contains(err.Error(), "move it to To Do first") {
 		t.Fatalf("тот же статус + снятие спринта: %v", err)
 	}
 	if _, err := s.Update(ctx, wip, Patch{Sprint: Ptr(""), Status: Ptr("done"), Author: "test"}); err == nil || !strings.Contains(err.Error(), "finished work stays") {
@@ -46,7 +46,7 @@ func TestExplicitStatusKeepsSprintLocksR4S3(t *testing.T) {
 	if _, err := s.Update(ctx, b, Patch{Sprint: Ptr("current"), Status: Ptr("backlog"), Author: "test"}); err == nil || !strings.Contains(err.Error(), "Backlog inside a sprint") {
 		t.Fatalf("Backlog внутри спринта: %v", err)
 	}
-	if tk, _ := s.Get(ctx, wip); tk.SprintID == nil || tk.Status != "in_progress" {
+	if tk, _ := s.Get(ctx, wip); tk.SprintID == nil || tk.Status != "review" {
 		t.Fatalf("отказы изменили задачу: %+v", tk)
 	}
 }

@@ -6,6 +6,7 @@
   const main = document.getElementById("main");
   const toast = document.getElementById("toast");
   let dragging = null;
+  let group = [];
 
   function say(msg, bad) {
     toast.textContent = msg;
@@ -1365,7 +1366,9 @@
     if (!b) return;
     e.preventDefault();
     if (b.dataset.sprintTask) {
-      run(api("PATCH", "/api/v1/issues/" + b.dataset.sprintTask, { sprint: "" }), T("js.app.in_backlog"));
+      const row = b.closest("li[data-at]");
+      if (row && window.TBMove) TBMove.move([TBMove.item(row)], "backlog");
+      else run(api("PATCH", "/api/v1/issues/" + b.dataset.sprintTask, { sprint: "" }), T("js.app.in_backlog"));
       return;
     }
     const n = Number(b.dataset.count || 0);
@@ -1398,23 +1401,27 @@
 
   // d: the data of the pick before the move
   function sprintMoved(d, sprint, t) {
-    const id = d.pickOf;
     const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
     const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
       : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
       : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
-    sayUndo(msg, () => {
-      // матрица может не разрешать обратный переход: тогда возвращается только спринт, статус ставит правило «спринт ⇔ статус»
-      const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at };
-      run(api("PATCH", "/api/v1/issues/" + id, back).catch((e) => {
-        if (e.status !== 400) throw e;
-        return api("PATCH", "/api/v1/issues/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at });
-      }), T("js.app.undone"));
-    });
+    // уже была там — отменять нечего, а Undo взял бы прошлый перенос
+    const now = t.next_sprint ? "next" : String(t.sprint_id || "");
+    if (now === (d.pickSprint || "")) say(msg);
+    else sayUndo(msg, () => undoMove([t]));
+  }
+
+  // откуда и в каком статусе — сервер берёт из истории; либо все, либо ни одной
+  function undoMove(tasks) {
+    const known = {};
+    for (const t of tasks) known[t.id] = t.updated_at;
+    return run(api("POST", "/api/v1/issues/undo-move", { ids: tasks.map((t) => t.id), if_updated_at: known }).catch(bulkFail), T("js.app.undone"));
   }
 
   function moveSprint(pick, sprint, el) {
     const d = pick.dataset, id = d.pickOf;
+    const row = pick.closest("li[data-at]");
+    if (window.TBMove && row && row.dataset.type === "epic" && row.dataset.at === "" && sprint) { trigger = null; return TBMove.move([TBMove.item(row)], sprint); }
     const done = busy(el || trigger);
     trigger = null;
     return ack((x) => api("PATCH", "/api/v1/issues/" + id, { sprint: sprint, ...x })).then((t) => {
@@ -1428,16 +1435,27 @@
 
   function bulkFail(e) {
     const f = e.data && e.data.failures;
-    if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
+    const name = (id) => { const r = main.querySelector('[data-handle][data-id="' + id + '"]'); return r ? r.dataset.handle : "#" + id; };
+    if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => name(x.id) + ": " + x.error).join("; ");
     throw e;
   }
   function pickedIDs() { return [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value)); }
 
   async function bulkSprint(sprint, el) {
-    const ids = pickedIDs();
+    let ids = pickedIDs();
     if (!ids.length) return;
     const done = busy(el);
     try {
+      const before = new Map();
+      if (window.TBMove) {
+        let items = ids.map((id) => { const r = TBMove.rowOf(id); return r ? TBMove.item(r) : { id }; });
+        if (sprint !== "backlog") {
+          items = await TBMove.expandItems(items, sprint === "next" ? "next" : "0");
+          ids = items.map((it) => it.id);
+          if (!ids.length) { say(T("js.app.nothing_to_move")); return; }
+        }
+        items.forEach((it) => before.set(it.id, it.updated));
+      }
       const body = { ids, sprint };
       let acked = {};
       // пробный прогон тоже проверяет DoR: подтверждение берём здесь и переносим на настоящий
@@ -1448,10 +1466,13 @@
       const name = sprint === "next" ? T("js.app.next_sprint") : sprint;
       const what = sprint === "backlog" ? Tn("js.app.bs_remove_q", ids.length) : Tn("js.app.bs_add_q", ids.length, name);
       if (!await yes(what + (lines.length ? "\n\n" + lines.join("\n") : ""))) return;
-      await api("POST", "/api/v1/issues/bulk", { ...body, ...acked }).catch(bulkFail);
+      const res = await api("POST", "/api/v1/issues/bulk", { ...body, ...acked }).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
-      say(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", name, ids.length));
       await refresh();
+      const said = sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", name, ids.length);
+      const changed = res.tasks.filter((t) => t.updated_at !== before.get(t.id));
+      if (changed.length) sayUndo(said, () => undoMove(changed));
+      else say(said);
     } catch (e) {
       if (e.cancelled) return;
       say(e.message, true);
@@ -1460,14 +1481,7 @@
   }
 
   async function markNext(ids) {
-    try {
-      await ack((x) => api("POST", "/api/v1/issues/bulk", { ids, sprint: "next", ...x })).catch(bulkFail);
-      say(T("js.app.bs_added", T("js.app.next_sprint"), ids.length));
-    } catch (e) {
-      if (e.cancelled) return;
-      say(e.message, true);
-    }
-    await refresh();
+    await TBMove.move(ids.map((id) => { const r = TBMove.rowOf(id); return r ? TBMove.item(r) : { id }; }), "next");
   }
 
   let combo = null;
@@ -1597,11 +1611,11 @@
     combo = { box, btn, outside, sels: selectorsOf(btn) };
     btn.setAttribute("aria-expanded", "true");
     (btn.closest("dialog") || document.body).append(box); // under a modal dialog the list would be invisible
+    draw();
     const r = btn.getBoundingClientRect();
     box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + "px";
     const below = r.bottom + 4;
     box.style.top = (below + box.offsetHeight > innerHeight && r.top > box.offsetHeight + 8 ? r.top - box.offsetHeight - 4 : below) + "px";
-    draw();
     input.focus({ preventScroll: true });
   }
 
@@ -1716,11 +1730,16 @@
     const um = e.target.closest("button[data-next-remove]");
     if (um) {
       e.preventDefault();
-      run(api("PATCH", "/api/v1/issues/" + um.dataset.nextRemove, { sprint: "" }), T("js.app.unmarked", um.dataset.handle));
+      const row = um.closest("li[data-at]");
+      if (row && window.TBMove) TBMove.move([TBMove.item(row)], "backlog");
+      else run(api("PATCH", "/api/v1/issues/" + um.dataset.nextRemove, { sprint: "" }), T("js.app.unmarked", um.dataset.handle));
       return;
     }
     const brm = e.target.closest("button[data-bulk-sprint-remove]");
-    if (brm) { e.preventDefault(); bulkSprint("backlog", brm); }
+    if (brm) { e.preventDefault(); if (brm.getAttribute("aria-disabled") === "true") say(brm.title, true); else if (window.TBMove) {
+      const items = [...main.querySelectorAll("input.pick:checked")].map((c) => c.closest("[data-at]")).filter(Boolean).map(TBMove.item);
+      TBMove.move(items, "backlog").then((done) => { if (done) main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }); });
+    } else bulkSprint("backlog", brm); }
   });
   document.addEventListener("tb:sprint", (e) => {
     const row = e.detail.row;
@@ -1877,7 +1896,7 @@
     }
   });
 
-  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
+  window.TB = { undoMove, yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }
@@ -1891,26 +1910,36 @@
     for (const c of main.querySelectorAll("input.pick:checked")) pts += Number((c.closest("[data-points]") || { dataset: {} }).dataset.points) || 0;
     bar.querySelector("[data-bulk-count]").textContent = T("js.app.selected", n) + (pts ? " · " + pts + " SP" : "");
     const sp = bar.querySelector("[data-sprint-pick=bulk]");
-    if (sp) sp.textContent = T("js.app.add_n_sprint", n);
+    if (sp) sp.textContent = main.querySelector("[data-groups=sprints]") ? T("js.app.other_sprint") : T("js.app.add_n_sprint", n);
   }
 
   main.addEventListener("dragstart", (e) => {
-    const el = e.target.closest("[draggable=true][data-id]");
+    const el = e.target.closest(".card[draggable=true][data-id]");
     if (!el) return;
     dragging = el;
-    el.classList.add("dragging");
-    if (el.matches(".card")) main.querySelectorAll("[data-drop-status], [data-drop-cat]").forEach((c) => {
-      if (dropTarget(el, c)) c.classList.add("can-drop");
+    const box = el.querySelector("input.pick");
+    group = box && box.checked ? [...main.querySelectorAll(".board .card")].filter((c) => c.querySelector("input.pick:checked")) : [el];
+    group.forEach((c) => c.classList.add("dragging"));
+    main.querySelectorAll("[data-drop-status], [data-drop-cat]").forEach((c) => {
+      if (takes(c)) c.classList.add("can-drop");
     });
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", el.dataset.id);
   });
   main.addEventListener("dragend", () => {
-    if (dragging) dragging.classList.remove("dragging");
+    group.forEach((c) => c.classList.remove("dragging"));
+    group = [];
     dragging = null;
-    main.querySelectorAll(".drop-before, .drop-after, .drop-col, .can-drop").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-col", "can-drop"));
+    main.querySelectorAll(".drop-col, .can-drop").forEach((x) => x.classList.remove("drop-col", "can-drop"));
   });
 
+  // из разных дорожек в чужую не переносят; одна карточка живёт по прежнему правилу
+  function takes(col) {
+    if (group.length < 2) return !!dropTarget(dragging, col);
+    const lanes = new Set(group.map((c) => (c.closest(".col[data-lane]") || { dataset: {} }).dataset.lane));
+    if (col.closest("[data-lanes=assignee]") && lanes.size > 1 && [...lanes].some((l) => l !== col.dataset.lane)) return false;
+    return group.some((c) => dropTarget(c, col));
+  }
   // сервер всё равно проверит
   function dropTarget(card, col) {
     if (foreignLane(card, col)) return null;
@@ -1931,21 +1960,13 @@
     if (card.hasAttribute("data-assign")) return false;
     return !(card.hasAttribute("data-take") && col.dataset.lane === "a:" + document.body.dataset.me);
   }
-  // чужой эпик перетаскиванием не назначается
-  const sameGroup = (a, b) => a.closest("[data-group]") === b.closest("[data-group]");
   main.addEventListener("dragover", (e) => {
     if (!dragging) return;
     const col = e.target.closest("[data-drop-status], [data-drop-cat]");
-    const row = e.target.closest("ol.ranked li.row");
-    if (col && dragging.matches(".card") && dropTarget(dragging, col)) {
+    if (col && takes(col)) {
       e.preventDefault();
       main.querySelectorAll(".drop-col").forEach((x) => x !== col && x.classList.remove("drop-col"));
       col.classList.add("drop-col");
-    } else if (row && dragging.matches("li.row") && row !== dragging && !row.hasAttribute("data-noplan") && sameGroup(row, dragging)) {
-      e.preventDefault();
-      const after = e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
-      main.querySelectorAll(".drop-before, .drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
-      row.classList.add(after ? "drop-after" : "drop-before");
     }
   });
   main.addEventListener("drop", (e) => {
@@ -1953,15 +1974,15 @@
     e.preventDefault();
     const id = dragging.dataset.id;
     const col = e.target.closest("[data-drop-status], [data-drop-cat]");
-    const row = e.target.closest("ol.ranked li.row");
-    if (col && dragging.matches(".card")) {
-      const st = dropTarget(dragging, col);
-      if (st) run(ack((x) => api("PATCH", "/api/v1/issues/" + id, { status: st, ...x })), T("js.app.status_changed"));
-    } else if (row && row !== dragging && !row.hasAttribute("data-noplan") && sameGroup(row, dragging)) {
-      const after = row.classList.contains("drop-after");
-      const body = {};
-      body[after ? "after" : "before"] = Number(row.dataset.id);
-      run(api("POST", "/api/v1/issues/" + id + "/move", body));
+    if (group.length > 1) {
+      if (!col || !takes(col)) return;
+      const ids = group.map((c) => Number(c.dataset.id)), known = {};
+      group.forEach((c) => { known[c.dataset.id] = c.dataset.updated; });
+      const to = col.dataset.dropStatus ? { status: col.dataset.dropStatus } : { category: col.dataset.dropCat };
+      run(ack((x) => api("POST", "/api/v1/issues/bulk", { ids, ...to, if_updated_at: known, ...x })).catch(bulkFail), T("js.app.status_changed"));
+      return;
     }
+    const st = col && dropTarget(dragging, col);
+    if (st) run(ack((x) => api("PATCH", "/api/v1/issues/" + id, { status: st, ...x })), T("js.app.status_changed"));
   });
 })();

@@ -136,7 +136,7 @@ type updateIn struct {
 	ID            any                           `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
 	Type          string                        `json:"type,omitempty" jsonschema:"change the type: {types} (an epic has no parent, a subtask has no children)"`
 	FixVersion    *string                       `json:"fix_version,omitempty" jsonschema:"release: name or number of a version of the issue's project; empty string or none clears it"`
-	Sprint        *string                       `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once someone who may plan it creates one); empty or backlog removes it and clears the mark. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, allowed only where the workflow allows (started work: move it to To Do first); closed sprints are refused"`
+	Sprint        *string                       `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once someone who may plan it creates one); empty or backlog removes it and clears the mark. A Backlog task entering a sprint becomes To Do; leaving a sprint returns it to Backlog, where the workflow allows: started work goes back through To Do in the same change, which needs the right to change status; closed sprints are refused"`
 	Status        string                        `json:"status,omitempty" jsonschema:"status key from the project's workflow — see get_workflow; an invalid transition is rejected with a list of allowed ones"`
 	Comment       string                        `json:"comment,omitempty" jsonschema:"comment on the change: reason for blocking, what was done, commit"`
 	Title         string                        `json:"title,omitempty"`
@@ -1222,7 +1222,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "plan_sprint",
 		Annotations: closedW,
-		Description: "Sprint composition in one all-or-nothing batch: add and/or remove tasks (ids or keys). Same rule as everywhere: a Backlog task entering a sprint becomes To Do; leaving returns it to Backlog, refused for started work (move it to To Do first). dry_run=true checks and rolls back: nothing is written. " +
+		Description: "Sprint composition in one all-or-nothing batch: add and/or remove tasks (ids or keys). Same rule as everywhere: a Backlog task entering a sprint becomes To Do; leaving returns it to Backlog; started work goes back through To Do in the same step (needs the right to change status), refused when the workflow has no such way. dry_run=true checks and rolls back: nothing is written. " +
 			"Answer = POST /api/sprints/{id}/plan: sprint (before), after {points, tasks}, velocity (avg of the last 3 closed sprints), tasks; on refusal the error lists every failing task.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in planIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
@@ -1661,7 +1661,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		if err != nil {
 			return nil, nil, err
 		}
-		t, err := svc.Tasks().Move(ctx, id, before, after, in.Author)
+		t, err := svc.Tasks().Move(ctx, id, before, after, nil, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}

@@ -225,6 +225,18 @@ func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {
 	return "", nil
 }
 
+// Очередь, через которую начатая уходит в бэклог, когда прямого пути нет; "" — такой нет.
+func (w *Workflow) SprintLeaveVia(from string) (via, to string) {
+	for _, st := range w.Statuses {
+		if st.Category == "active" && st.Queue && st.Key != from && w.CanMove(from, st.Key) {
+			if back, _ := w.SprintLeaveStatus(st.Key); back != "" {
+				return st.Key, back
+			}
+		}
+	}
+	return "", ""
+}
+
 // тот же ключ, иначе первый статус той же категории, иначе первый бэклог
 func (w *Workflow) MapTo(from WStatus) string {
 	if s := w.Status(from.Key); s != nil {

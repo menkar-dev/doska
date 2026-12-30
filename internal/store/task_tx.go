@@ -92,6 +92,30 @@ func (t taskTx) LastAuthor(ctx context.Context, id int64) string {
 	return who
 }
 
+func (t taskTx) RecentEvents(ctx context.Context, task int64, limit int) ([]issue.LoggedEvent, error) {
+	rows, err := t.q.QueryContext(ctx, `SELECT author, at, COALESCE(key, ''), COALESCE(args, '') FROM entries
+		WHERE task_id = ? AND kind = 'event' ORDER BY id DESC LIMIT ?`, task, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.LoggedEvent
+	for rows.Next() {
+		var e issue.LoggedEvent
+		var args string
+		if err := rows.Scan(&e.Author, &e.At, &e.Key, &args); err != nil {
+			return nil, err
+		}
+		if args != "" {
+			if e.Args, err = unmarshalArgs(args); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 func (t taskRepo) TaskLabel(ctx context.Context, id int64) string { return taskLabel(ctx, t.q, id) }
 
 func (t taskTx) LinkTarget(ctx context.Context, id int64) (issue.LinkTarget, error) {
