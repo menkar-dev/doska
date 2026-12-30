@@ -28,7 +28,10 @@ through REST or MCP without `mode`, are full.
 The mode is switched in the project's settings and nothing is deleted. Full to simple keeps the columns with their
 status keys and drops transitions and WIP limits; full brings the project's workflow back as it was. A card in a column
 that the full workflow does not have goes to the closest status of the same category, and returns to its column on the way
-back if it has not been moved since. A running sprint goes on.
+back if it has not been moved since. A running sprint goes on, and in a simple project it never moves a card.
+
+Switching a project whose workflow restricts transitions to simple needs a global administrator; the other switches need
+the administrator of the project.
 
 REST: `mode` in `POST /api/v1/projects` and in project answers, `PUT /api/v1/projects/{key}/mode`
 (`{"mode": "simple", "dry_run": true}`), `POST /api/v1/projects/{key}/columns`,

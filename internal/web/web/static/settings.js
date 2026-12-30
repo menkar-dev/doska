@@ -219,6 +219,8 @@
         li.textContent = m.from_label + " → " + m.to_label + ": " + m.count;
         return li;
       }));
+      dlg.querySelector("[data-mode-restricted]").hidden = !plan.needs_admin;
+      dlg.querySelector("button.primary").disabled = !!plan.needs_admin;
       if (await window.TB.formDialog(dlg, { focus: "button.primary", submit: () => api("PUT", url, { mode }) })) location.reload();
     } catch (err) { fail(err); }
   }));

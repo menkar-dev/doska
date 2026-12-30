@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strconv"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
@@ -15,23 +14,6 @@ func (r workflowRepo) RememberedBy(ctx context.Context, wid int64) ([]string, er
 }
 
 func (r workflowTx) SimpleTemplate() []workflow.WStatus { return simpleColumns() }
-
-func (r workflowTx) InsertPrivateWorkflow(ctx context.Context, project string) (int64, error) {
-	base := project + " (simple)"
-	name := base
-	for i := 2; ; i++ {
-		taken, err := r.WorkflowNameTaken(ctx, name, 0)
-		if err != nil {
-			return 0, err
-		}
-		if !taken {
-			break
-		}
-		name = base + " " + strconv.Itoa(i)
-	}
-	return InsertID(ctx, r.tx, `INSERT INTO workflows(name, created_at, updated_at, project_key) VALUES (?,?,?,?)`,
-		name, r.stamp(), r.stamp(), project)
-}
 
 func (r projectRepo) ModeState(ctx context.Context, key string) (issue.ModeState, bool, error) {
 	var s issue.ModeState
@@ -85,12 +67,6 @@ func (r projectRepo) ParkedCards(ctx context.Context, project string) ([]issue.P
 		out = append(out, c)
 	}
 	return out, rows.Err()
-}
-
-func (r projectTx) SetMode(ctx context.Context, key, mode string, wid, full int64) error {
-	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET mode = ?, workflow_id = ?, full_workflow_id = ? WHERE key = ?`,
-		mode, wid, sql.NullInt64{Int64: full, Valid: full != 0}, key)
-	return err
 }
 
 func (r projectTx) ParkCard(ctx context.Context, task int64, column, at string) error {

@@ -30,6 +30,8 @@ type ModeInput struct {
 	Author string
 	// refuse if any card would change its status
 	NoMoves bool
+	// the caller is not a global administrator, so may not lift the transition rules of a workflow
+	KeepRules bool
 }
 
 type ModePlan struct {
@@ -38,13 +40,17 @@ type ModePlan struct {
 	Moved   int
 	Applied bool
 	Counts  ModeCounts
+	// only a global administrator may make this switch
+	NeedsAdmin bool
 }
 
 type modeSwitch struct {
 	state     ModeState
 	cur, next *workflow.Workflow
-	moves     []Move
-	parked    []ParkedCard
+	moves []Move
+	// of them, those applied to a whole status at once
+	bulk   []Move
+	parked []ParkedCard
 	// statuses to add to the private columns before the cards move
 	columns []workflow.WStatus
 }
@@ -87,17 +93,23 @@ func planMode(ctx context.Context, wf WorkflowRepo, tx ProjectRepo, key, mode st
 				return nil, err
 			}
 		}
-		s.columns = simpleColumns(s.next.Statuses, s.cur.Statuses, counts, st.Private == 0)
-		s.next.Statuses = s.columns
 		if s.parked, err = tx.ParkedCards(ctx, key); err != nil {
 			return nil, err
 		}
+		kept := s.next
+		s.parked = slices.DeleteFunc(s.parked, func(p ParkedCard) bool { return kept.Status(p.Column) == nil })
+		// cards on their way back do not make their present status a column
+		for _, p := range s.parked {
+			counts[p.At]--
+		}
+		s.columns = simpleColumns(s.next.Statuses, s.cur.Statuses, counts, st.Private == 0)
+		s.next.Statuses = s.columns
 	}
 	if s.moves, err = planMoves(s.cur.ID, s.cur.Statuses, counts, nil, s.next, nil, func(workflow.WStatus) bool { return false }); err != nil {
 		return nil, err
 	}
 	s.moves = slices.DeleteFunc(s.moves, func(m Move) bool { return !m.Moves() })
-	s.parked = slices.DeleteFunc(s.parked, func(p ParkedCard) bool { return s.next.Status(p.Column) == nil })
+	s.bulk = slices.Clone(s.moves)
 	for _, p := range s.parked {
 		s.moves = addMove(s.moves, returnMove(s, p))
 	}
@@ -138,7 +150,11 @@ func simpleColumns(kept, full []workflow.WStatus, counts map[string]int, fresh b
 			out[i].Category, out[i].WaitsOwner, out[i].Queue = f.Category, f.WaitsOwner, f.Queue
 		case fresh || counts[f.Key] > 0:
 			f.ID, f.WIP = 0, nil
-			out = append(out, f)
+			at := len(out)
+			if closed := slices.IndexFunc(out, func(c workflow.WStatus) bool { return workflow.IsClosed(c.Category) }); !fresh && closed >= 0 {
+				at = closed
+			}
+			out = slices.Insert(out, at, f)
 		}
 	}
 	return out
@@ -181,8 +197,13 @@ func SetProjectMode(ctx context.Context, r AdminRepo, key string, in ModeInput) 
 			plan.Moves = s.moves
 			plan.Counts.Columns = len(s.next.Statuses)
 		}
+		// free columns, and back again, would walk around the rules of the full workflow
+		plan.NeedsAdmin = mode == ModeSimple && s.next != nil && in.KeepRules && !s.cur.Free()
 		if in.DryRun || s.next == nil {
 			return nil
+		}
+		if plan.NeedsAdmin {
+			return i18n.Forbidden("err.project.mode_restricted", key)
 		}
 		if in.NoMoves {
 			if err := NoMovesCheck(s.moves); err != nil {
@@ -247,13 +268,7 @@ func applyMode(ctx context.Context, atx AdminTx, key, mode string, s *modeSwitch
 		return 0, err
 	}
 	// returns are applied card by card below
-	var bulk []Move
-	for _, m := range s.moves {
-		if mode == ModeFull || s.next.Status(m.From) == nil {
-			bulk = append(bulk, m)
-		}
-	}
-	moved, err := applyMoves(ctx, atx, wf, bulk, s.next, MoveScope{Project: key}, author, why)
+	moved, err := applyMoves(ctx, atx, wf, s.bulk, s.next, MoveScope{Project: key}, author, why)
 	if err != nil {
 		return 0, err
 	}

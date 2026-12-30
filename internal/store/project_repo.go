@@ -187,6 +187,12 @@ func (r projectTx) SetProjectWorkflow(ctx context.Context, project string, wid i
 	return err
 }
 
+func (r projectTx) SetMode(ctx context.Context, key, mode string, wid, full int64) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET mode = ?, workflow_id = ?, full_workflow_id = ? WHERE key = ?`,
+		mode, wid, sql.NullInt64{Int64: full, Valid: full != 0}, key)
+	return err
+}
+
 func (r projectTx) SetArchived(ctx context.Context, key string) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET archived_at = ? WHERE key = ?`, r.stamp(), key)
 	return err
