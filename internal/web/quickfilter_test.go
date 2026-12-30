@@ -168,6 +168,7 @@ func TestQuickFilterBoard(t *testing.T) {
 		"&qf=" + bugs + "," + urgent:           {"one-bug"},
 		"&qf=" + bugs + "&jql=priority+%3D+P2": {"two-bug"},
 		"&qf=mine,recent":                      all,
+		"&qf=created":                          nil,
 		"&qf=999,nope":                         all,
 	} {
 		if got := qfCards(qfGet(t, srv, base+query)); !slices.Equal(got, want) {

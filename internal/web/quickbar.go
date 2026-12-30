@@ -28,6 +28,7 @@ type quickBar struct {
 
 var builtinQuick = []struct{ id, name, desc, jql string }{
 	{"mine", "qf.mine", "qf.mine_desc", "assignee = currentUser()"},
+	{"created", "qf.created", "qf.created_desc", "creator = currentUser()"},
 	{"recent", "qf.recent", "qf.recent_desc", "updated >= -1d"},
 }
 
