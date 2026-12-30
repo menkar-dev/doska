@@ -195,13 +195,16 @@ details.menu > summary::-webkit-details-marker { display: none; }
 @media (min-width: 761px) and (max-width: 1500px) { .top.f nav > a, .top.f .more > summary { padding: 0 6px; } .top.f { gap: var(--s1) var(--s2); } }
 /* the widths are those of Russian in DejaVu Sans: the search field narrows, then "Command" turns into an icon, then "Create" */
 @media (min-width: 761px) and (max-width: 1340px) { .top.f nav > a, .top.f .more > summary { padding: 0 5px; } .top.f { gap: var(--s1); } }
-@media (min-width: 761px) and (max-width: 999px), (min-width: 1200px) and (max-width: 1399px) {
+@media (min-width: 761px) and (max-width: 1099px), (min-width: 1200px) and (max-width: 1399px) {
   .top .cmd-top { min-width: var(--ctl-h); padding: 0; }
   .top .cmd-top .ic { display: inline; }
   .top .cmd-top .cmd-text { display: none; }
 }
-@media (min-width: 1200px) and (max-width: 1279px) { .top.f nav > a, .top.f .more > summary { padding: 0 4px; } }
-@media (min-width: 1200px) and (max-width: 1259px) { .top.f .create-text { display: none; } }
+/* narrower than any computer: the active section can be one too many for a line */
+@media (min-width: 761px) and (max-width: 999px) { .top.f { flex-wrap: wrap; } .top.f .search { flex: 1 1 120px; max-width: 210px; } }
+@media (min-width: 1200px) and (max-width: 1299px) { .top.f nav > a, .top.f .more > summary { padding: 0 4px; } }
+@media (min-width: 1200px) and (max-width: 1279px) { .top.f .create-text { display: none; } }
+@media (min-width: 1200px) and (max-width: 1239px) { .top.f .brand-name { display: none; } }
 @media (min-width: 761px) and (max-width: 860px) { .top.f .brand-name { display: none; } .top.f { gap: 2px; } .top.f nav > a, .top.f .more > summary { padding: 0 4px; } }
 .me > summary { display: inline-flex; align-items: center; justify-content: center; min-width: var(--ctl-h); min-height: var(--ctl-h); border-radius: 50%; }
 .bell.on { background: var(--chip); }

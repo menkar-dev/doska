@@ -70,6 +70,14 @@ func TestBrowserTopBar(t *testing.T) {
 					u.Errorf("%s %d %s: in the header and in the avatar menu %q, expected %q", x.lang, x.w, sel, at, want)
 				}
 			}
+			if x.w >= 1200 {
+				// the longest active section and a scrollbar take their room too
+				u.open("/activity")
+				if h := u.jsInt(`(() => { const t = document.querySelector("header.top"); t.style.marginRight = "17px"; return Math.round(Math.max(...[...t.children].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().right)) - t.getBoundingClientRect().right); })()`); h > 0 {
+					u.Errorf("%s %d: with a scrollbar the header does not fit by %d px", x.lang, x.w, h)
+				}
+				u.open("/")
+			}
 			if side := u.jsInt(`Math.round(Math.max(...[...document.querySelector("header.top").children].map((e) => e.getBoundingClientRect().right)) - innerWidth)`); x.w > 760 && side > 0 {
 				u.Errorf("%s %d: the header does not fit by %d px", x.lang, x.w, side)
 			}
