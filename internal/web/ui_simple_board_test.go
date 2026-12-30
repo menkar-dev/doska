@@ -221,53 +221,80 @@ func TestBrowserSimpleBoardPhone(t *testing.T) {
 	})
 }
 
-func TestBrowserSimpleBoardAfterARefresh(t *testing.T) {
-	uiTest(t, func(u *U) {
-		u.simpleProject("fair", "Winter fair")
-		u.task("fair", "Stage lights", nil)
-		u.login()
-		u.open("/?project=fair")
-		u.wait("the card", `!!document.querySelector(".scard")`)
-		refresh := func() {
-			var done bool
-			u.js(`(window.__old = document.querySelector(".sc"), TB.refresh().then(() => !window.__old.isConnected))`, &done)
-			if !done {
-				u.Fatalf("the board was not read again")
-			}
-		}
+// opens the board of a simple project with one card
+func (u *U) fairBoard() {
+	u.simpleProject("fair", "Winter fair")
+	u.task("fair", "Stage lights", nil)
+	u.login()
+	u.open("/?project=fair")
+	u.wait("the card", `!!document.querySelector(".scard")`)
+}
 
+// what the 15 s timer does, waited for
+func (u *U) rereadBoard() {
+	var done bool
+	u.js(`(window.__old = document.querySelector(".sc"), TB.refresh().then(() => !window.__old.isConnected))`, &done)
+	if !done {
+		u.Fatalf("the board was not read again")
+	}
+}
+
+func TestBrowserSimpleBoardColumnMenuAfterARefresh(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.fairBoard()
 		was := strings.Split(u.columns(), ",")
 		u.clickUntil(`.sc[data-col="todo"] [data-col-menu]`, "menu", `!document.querySelector("[data-col-pop]").hidden`)
-		refresh()
+		u.rereadBoard()
 		u.wait("the button says the menu is open", `document.querySelector('.sc[data-col="todo"] [data-col-menu]').getAttribute("aria-expanded") === "true"`)
 		u.click(`[data-col-pop] [data-act="right"]`)
 		was[0], was[1] = was[1], was[0]
 		u.waitColumns(strings.Join(was, ","))
+	})
+}
 
+func TestBrowserSimpleBoardProjectMenuKeepsFocus(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.fairBoard()
 		u.click(`[data-menu-open]`)
 		u.js(`document.querySelector("#smenu a.o").focus()`, nil)
 		href := u.jsStr(`document.activeElement.getAttribute("href")`)
-		refresh()
+		u.rereadBoard()
 		u.wait("focus in the project menu", `document.activeElement.matches("#smenu a.o") && document.activeElement.getAttribute("href") === `+jsq(href))
-		u.key("Escape")
+	})
+}
 
+func TestBrowserSimpleBoardNewCardTextMoves(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.fairBoard()
 		u.click(`.sc[data-col="todo"] [data-add-here]`)
 		u.fill(`.sc[data-col="todo"] .comp textarea`, "half typed")
 		u.click(`.sc[data-col="done"] [data-add-here]`)
 		u.wait("the text moved along", `document.querySelector('.sc[data-col="done"] .comp textarea')?.value === "half typed"`)
-		u.key("Escape")
+	})
+}
 
-		u.js(`document.activeElement.blur()`, nil)
+func TestBrowserSimpleBoardKeyNewCard(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.fairBoard()
 		u.key("n")
 		u.wait("n opens a new card", `document.activeElement.matches(".comp textarea")`)
-		u.key("Escape")
-		u.js(`document.activeElement.blur()`, nil)
+	})
+}
+
+func TestBrowserSimpleBoardKeySearch(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.fairBoard()
 		u.key("/")
 		u.wait("/ goes to the search", `document.activeElement.matches(".sb-find input[type=search]")`)
+	})
+}
 
+func TestBrowserSimpleBoardPhoneSearchAfterARefresh(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.fairBoard()
 		u.viewport(390, 844)
 		u.open("/?project=fair")
-		refresh()
+		u.rereadBoard()
 		u.click(`[data-find-toggle]`)
 		u.wait("find", `document.activeElement.matches(".sb-find input[type=search]")`)
 		u.js(`document.activeElement.blur()`, nil)
