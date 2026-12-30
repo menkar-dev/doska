@@ -267,6 +267,8 @@ func Main() {
 	legacyDone := make(chan struct{})
 	go func() { svc.Tokens().LoopLegacy(ctx, time.Minute); close(legacyDone) }()
 	gitDone := svc.Git().Start(ctx)
+	usageDone := make(chan struct{})
+	go func() { svc.Usage().Loop(ctx, time.Minute); close(usageDone) }()
 	runsDone := make(chan struct{})
 	go func() { svc.Runs().Loop(ctx, 5*time.Second); close(runsDone) }()
 	srv.RegisterOnShutdown(svc.Runs().Close)
@@ -322,6 +324,11 @@ func Main() {
 	<-legacyDone // до закрытия базы
 	<-runsDone
 	<-gitDone
+	<-usageDone
+	// after Shutdown, so the last requests are in it
+	if err := svc.Usage().Flush(context.Background()); err != nil {
+		log.Printf("usage statistics: %v", err)
+	}
 	log.Print("остановлен")
 }
 

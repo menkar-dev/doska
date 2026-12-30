@@ -7,6 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/jql"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
@@ -36,6 +37,9 @@ func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 			ArchivedProjects: truthy(q.Get("archived_projects")), All: true})
 		if err != nil {
 			return nil, err
+		}
+		if len(res.Tasks) == 0 && authOf(r) == viaBearer {
+			a.count(issue.UsageAPIEmpty, issue.UsageAgents)
 		}
 		return res.Tasks, nil
 	}, func(env pageOf, _ []*store.Task) any {

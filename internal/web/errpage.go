@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // Внутри раскладки с меню, а где данных для неё брать нельзя — простая страница без обращения к базе.
@@ -117,6 +118,9 @@ func (w *browserWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (w *browserWriter) fail(r *http.Request, code int, message string) {
 	w.wrote, w.eaten = true, true
+	if fullLoad(r) {
+		w.a.count(issue.UsageErrorPage, issue.UsagePeople)
+	}
 	w.a.errorPage(w.ResponseWriter, r, code, message)
 }
 
