@@ -24,6 +24,14 @@ func normMode(v, def string) (string, error) {
 	return "", i18n.Invalid("err.project.mode", v)
 }
 
+// the catalog keys stay literals, for the guard tests
+func modeKey(mode string) i18n.K {
+	if mode == ModeSimple {
+		return i18n.Key("au.mode.simple")
+	}
+	return i18n.Key("au.mode.full")
+}
+
 type ModeInput struct {
 	Mode   string
 	DryRun bool
@@ -215,7 +223,7 @@ func SetProjectMode(ctx context.Context, r AdminRepo, key string, in ModeInput) 
 			return err
 		}
 		plan.Applied = true
-		return atx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_mode", i18n.Key("au.mode."+mode), plan.Moved))
+		return atx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_mode", modeKey(mode), plan.Moved))
 	})
 	if err != nil {
 		return nil, err
@@ -225,7 +233,7 @@ func SetProjectMode(ctx context.Context, r AdminRepo, key string, in ModeInput) 
 
 func applyMode(ctx context.Context, atx AdminTx, key, mode string, s *modeSwitch, author string) (int, error) {
 	wf, tx := atx.WorkflowTx(), atx.ProjectTx()
-	why := Ev("ev.why_mode", i18n.Key("au.mode."+mode))
+	why := Ev("ev.why_mode", modeKey(mode))
 	full := s.cur.ID
 	if mode == ModeSimple {
 		var err error

@@ -48,10 +48,7 @@ func TestBoardColumnsSetting(t *testing.T) {
 		t.Fatalf("columns lost: %s", v)
 	}
 
-	var task service.TaskDTO
-	if err := json.Unmarshal(call(t, srv, "POST", "/api/tasks", map[string]any{"title": "Out of sight", "project": "alpha", "status": active}, 201), &task); err != nil {
-		t.Fatal(err)
-	}
+	task := newIssue(t, srv, map[string]any{"title": "Out of sight", "project": "alpha", "status": active})
 	get := func(path string) string { return html.UnescapeString(string(call(t, srv, "GET", path, nil, 200))) }
 	page := get("/?project=alpha&sprint=")
 	if strings.Contains(page, `data-col="`+active+`"`) || !strings.Contains(page, "Hidden: 1") || !strings.Contains(page, "key+in+%28"+task.Key) {
@@ -100,9 +97,14 @@ func TestBoardColumnsSetting(t *testing.T) {
 
 func newIssue(t *testing.T, srv *httptest.Server, body map[string]any) service.TaskDTO {
 	t.Helper()
+	status := body["status"]
+	delete(body, "status")
 	var task service.TaskDTO
 	if err := json.Unmarshal(call(t, srv, "POST", "/api/tasks", body, 201), &task); err != nil {
 		t.Fatal(err)
+	}
+	if status != nil && status != task.Status {
+		call(t, srv, "PATCH", "/api/tasks/"+strconv.FormatInt(task.ID, 10), map[string]any{"status": status}, 200)
 	}
 	return task
 }
