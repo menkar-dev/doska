@@ -108,7 +108,11 @@ type RefusedItem struct {
 func (e *RefusedError) Items(lang string) []RefusedItem {
 	out := make([]RefusedItem, len(e.List))
 	for i, r := range e.List {
-		out[i] = RefusedItem{Name: r.Name, Text: i18n.MsgText(lang, "%s", []any{r.Text})}
+		text, _ := r.Text.(string)
+		if t, ok := r.Text.(i18n.Texter); ok {
+			text = t.Text(lang)
+		}
+		out[i] = RefusedItem{Name: r.Name, Text: text}
 	}
 	return out
 }

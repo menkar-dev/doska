@@ -399,7 +399,7 @@ var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/road
 	"/search?jql=label+%3D+common+ORDER+BY+key"}
 
 var zqPagesAccess = []string{"/settings", "/settings/projects/infra", "/settings/workspace", "/settings/users",
-	"/settings/import", "/settings/permissions", "/settings/usage", "/account", "/account/second-step", "/sprints/1", "/sprints/999", "/t/INF-2"}
+	"/settings/import", "/settings/permissions", "/settings/usage", "/settings/extensions/sample", "/account", "/account/second-step", "/sprints/1", "/sprints/999", "/t/INF-2"}
 
 var zqPagesNoData = map[string]bool{"/login": true, "/login/code": true, "/healthz": true, "/static/": true, "/login/fake/callback": true, "/api/v1/ping": true}
 
@@ -454,7 +454,8 @@ var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/agents": true, "/agents/settings": true, "/projects/{key}/members": true,
 	"/admin/legacy-usage": true, "/agent-tokens/self": true, "/users/{id}/tokens": true, "/users/{id}/identities": true,
-	"/roles": true, "/groups": true, "/git/servers": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true, "/projects/{key}/launch": true}
+	"/roles": true, "/groups": true, "/git/servers": true, "/demo": true, "/permission-schemes": true, "/projects/{key}/access": true, "/projects/{key}/launch": true,
+	"/extensions": true, "/extensions/{id}": true, "/projects/{key}/extensions": true}
 
 func TestRESTMemberSeesNothingOfForeignProject(t *testing.T) {
 	hid, clean := zqSeed(t, true), zqSeed(t, false)

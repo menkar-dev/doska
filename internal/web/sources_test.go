@@ -8,7 +8,7 @@ import (
 // охранные тесты читают код всех пакетов; без тестов и _kit.go
 func goSources() []string {
 	var out []string
-	for _, dir := range []string{".", "../store", "../workflow", "../i18n", "../jql", "../view", "../service", "../mcp", "../app", "../issue", "../intake"} {
+	for _, dir := range []string{".", "../store", "../workflow", "../i18n", "../jql", "../view", "../service", "../mcp", "../app", "../issue", "../intake", "../extension"} {
 		files, err := filepath.Glob(dir + "/*.go")
 		if err != nil || len(files) == 0 {
 			panic("goSources: нет исходников в " + dir)
