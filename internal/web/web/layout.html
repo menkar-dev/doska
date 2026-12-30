@@ -9,27 +9,33 @@
 </head>
 <body data-me="{{.Owner}}" data-i18n="{{.JSON}}"{{if .UsageOn}} data-usage{{end}}{{if or .ReadOnly .Bar}} class="{{if .ReadOnly}}ro{{end}}{{if .Bar}} simple{{end}}"{{end}}>
 {{if .Bar}}{{template "top-simple" .}}{{else}}<header class="top f">
-  <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="2" width="4.5" height="14" rx="1.2" fill="#868e96"/><rect x="6.75" y="2" width="4.5" height="9.5" rx="1.2" fill="#3b5bdb"/><rect x="12.5" y="2" width="4.5" height="5.5" rx="1.2" fill="#2b8a3e"/></svg>Doska</a>
+  <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="2" width="4.5" height="14" rx="1.2" fill="#868e96"/><rect x="6.75" y="2" width="4.5" height="9.5" rx="1.2" fill="#3b5bdb"/><rect x="12.5" y="2" width="4.5" height="5.5" rx="1.2" fill="#2b8a3e"/></svg><span class="brand-name">Doska</span></a>
   <nav>
     {{range .NavRow}}<a href="{{.Href}}"{{if eq $.Nav .Key}} class="on" aria-current="page"{{else if .Second}} class="second"{{end}}{{with .Hint}} title="{{.}}"{{end}}>{{.Label}}</a>
+    {{end}}{{if canAny "administer"}}<a class="pc {{if eq .Nav "settings"}}on{{else}}second{{end}}" href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}} title="{{.Tr "nav.settings.hint"}}">{{.Tr "nav.settings"}}</a>
     {{end}}<details class="menu more"><summary>{{.Tr "nav.more"}}{{template "sic" "down"}}</summary><div class="menu-box">
       {{range .NavMore}}<a class="o" href="{{.Href}}"{{with .Hint}} title="{{.}}"{{end}}>{{.Label}}</a>
-      {{end}}</div></details>
+      {{end}}{{if canAny "administer"}}<a class="o pc{{if eq .Nav "settings"}} on{{end}}" href="/settings" title="{{.Tr "nav.settings.hint"}}">{{.Tr "nav.settings"}}</a>{{end}}</div></details>
   </nav>
   <form class="search" action="{{if eq .Nav "backlog"}}/backlog{{else}}/{{end}}" method="get">
     <input type="search" name="q" value="{{.Query.Get "q"}}" placeholder="{{.Tr "top.search.placeholder"}}" aria-label="{{.Tr "top.search"}}">
   </form>
   <button type="button" class="icb find-b" data-find-toggle aria-label="{{.Tr "top.search"}}">{{template "sic" "find"}}</button>
+  <button class="yt-btn cmd-open cmd-top pc" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}" aria-label="{{.Tr "cmd.open"}}">{{template "sic" "cmd"}}<span class="cmd-text">{{.Tr "cmd.open"}}</span></button>
+  <button class="yt-btn hbtn pc" type="button" data-keys-help title="{{.Tr "top.keys"}}: {{.Tr "top.keys.hint"}}" aria-label="{{.Tr "top.keys"}}">?</button>
+  <form class="hlang pc" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button class="yt-btn hbtn" name="lang" value="{{.OtherLang}}" title="{{.Tr "top.lang.hint" (.Tr (printf "lang.%s" .OtherLang))}}" aria-label="{{.Tr "top.lang"}}: {{.OtherLangUpper}}">{{.OtherLangUpper}}</button></form>
   {{if canAny "create"}}<button class="yt-btn primary create-open" type="button" data-new="issue" title="{{.Tr "ic.hint"}}" aria-label="{{.Tr "ic.title"}}"><span aria-hidden="true">+</span><span class="create-text">{{.Tr "ic.create"}}</span></button>{{end}}
   <a class="icb bell{{if eq .Nav "inbox"}} on{{end}}" href="/inbox"{{if eq .Nav "inbox"}} aria-current="page"{{end}} aria-label="{{.Tr "nav.inbox"}}{{if .Unread}}: {{.Tr "nav.unread" .Unread}}{{end}}" title="{{.Tr "nav.inbox.hint"}}">{{template "sic" "bell"}}{{if .Unread}}<span class="badge" aria-hidden="true">{{.Unread}}</span>{{end}}</a>
   <details class="menu me"><summary aria-label="{{.Tr "top.menu"}}" title="{{.Tr "top.menu"}}">{{if .Me}}{{ava .Me true}}{{else}}{{template "sic" "dots"}}{{end}}</summary><div class="menu-box">
     {{if .Me}}<a class="o who" href="/account" title="{{if ne (who .Me) .Me}}{{whoTitle .Me}} · {{end}}{{.Tr "nav.account.hint"}}">{{who .Me}}</a>{{end}}
-    {{if canAny "administer"}}<a class="o{{if eq .Nav "settings"}} on{{end}}" href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}} title="{{.Tr "nav.settings.hint"}}">{{.Tr "nav.settings"}}</a>{{end}}
-    <button class="o cmd-open" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}">{{.Tr "cmd.open"}}<span class="yt-kbd">Ctrl Alt J</span></button>
-    <button class="o" type="button" data-keys-help title="{{.Tr "top.keys.hint"}}">{{.Tr "top.keys"}}<span class="yt-kbd">?</span></button>
-    <form class="lang" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button class="o" name="lang" value="{{.OtherLang}}" lang="{{.OtherLang}}" title="{{.Tr "top.lang.hint" (.Tr (printf "lang.%s" .OtherLang))}}">{{.Tr "top.lang"}}<span class="yt-kbd">{{.OtherLangUpper}}</span></button></form>
+    {{if canAny "administer"}}<a class="o ph{{if eq .Nav "settings"}} on{{end}}" href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}} title="{{.Tr "nav.settings.hint"}}">{{.Tr "nav.settings"}}</a>{{end}}
+    <button class="o cmd-open ph" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}">{{.Tr "cmd.open"}}<span class="yt-kbd">Ctrl Alt J</span></button>
+    <button class="o ph" type="button" data-keys-help title="{{.Tr "top.keys.hint"}}">{{.Tr "top.keys"}}<span class="yt-kbd">?</span></button>
+    <form class="lang ph" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button class="o" name="lang" value="{{.OtherLang}}" lang="{{.OtherLang}}" title="{{.Tr "top.lang.hint" (.Tr (printf "lang.%s" .OtherLang))}}">{{.Tr "top.lang"}}<span class="yt-kbd">{{.OtherLangUpper}}</span></button></form>
     <hr>
     <form class="logout" method="post" action="/logout"><button class="o" title="{{.Tr "top.logout.hint"}}">{{.Tr "top.logout"}}</button></form>
+    <hr>
+    {{template "about" .}}
   </div></details>
 </header>{{end}}
 <main id="main">
@@ -38,7 +44,6 @@
 {{with .SecondBackup}}<p class="banner yt-banner" role="status">{{if .OtherKey}}{{$.Tr "banner.backup2_key"}}{{else if .At}}{{$.Tr "banner.backup2_late" (when .At)}}{{else}}{{$.Tr "banner.backup2_none"}}{{end}} <a href="{{$.Tr "banner.backup2_url"}}" target="_blank" rel="noopener noreferrer">{{$.Tr "banner.backup_how"}}</a></p>{{end}}
 {{template "main" .}}
 </main>
-<footer class="foot small muted">{{if .Me}}Doska {{version}} · <a href="https://github.com/menkar-dev/doska" target="_blank" rel="noopener noreferrer">{{.Tr "foot.source"}}</a>{{end}}</footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog class="modal" id="dlg-sprint" aria-labelledby="dlg-sprint-h">
   <form class="modal-form sprint-fields" method="dialog" data-sprint-create>
@@ -98,7 +103,7 @@
 </html>{{end}}
 
 {{/* остальные блокеры — «+N» */}}
-{{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}">{{tr "blk.by"}} <span class="blk-key">{{$f.Handle}}</span> <span class="blk-t">{{shortTitle $f.Title}}</span></a>{{if gt (len .) 1}}<span class="blk-more" title="{{trn "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
+{{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}"><span class="blk-w">{{tr "blk.by"}} </span><span class="blk-key">{{$f.Handle}}</span> <span class="blk-t">{{shortTitle $f.Title}}</span></a>{{if gt (len .) 1}}<span class="blk-more" title="{{trn "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
 {{define "blocker-mark"}}{{if .BlockerRefs}}<div class="blockers">{{template "blk" .}}</div>{{end}}{{end}}
 
 {{define "badges"}}
@@ -308,8 +313,12 @@
   {{if .Me}}<a class="sb-me" href="/account" title="{{who .Me}}" aria-label="{{.Tr "sb.account"}}">{{ava .Me true}}</a>{{end}}
 </header>{{end}}
 
+{{/* AGPL: the source stays one menu away */}}
+{{define "about"}}<a class="o about" href="https://github.com/menkar-dev/doska" target="_blank" rel="noopener noreferrer">{{if .Me}}Doska {{version}} · {{end}}{{.Tr "foot.source"}}</a>{{end}}
+
 {{define "sic"}}<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
 {{- if eq . "find"}}<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2l3.3 3.3"/>
+{{- else if eq . "cmd"}}<path d="M3 4.500L6.500 8 3 11.500M8.500 11.500h4.500"/>
 {{- else if eq . "bell"}}<path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3zM6.5 14h3"/>
 {{- else if eq . "move"}}<path d="M3 5.5h9M9.5 3l2.5 2.5L9.5 8M13 10.5H4M6.5 8L4 10.5 6.5 13"/>
 {{- else if eq . "stop"}}<circle cx="8" cy="8" r="5.5"/><path d="M4.1 4.1l7.8 7.8"/>

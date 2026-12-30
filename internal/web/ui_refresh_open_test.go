@@ -100,7 +100,7 @@ func TestBrowserRefreshKeepsOpenPicker(t *testing.T) {
 			u.js(`(() => { const f = window.fetch; window.fetch = async (url, o) => { const r = await f(url, o);
   return o && o.cache === "no-store" ? new Response((await r.text()).replace('data-field="due"', 'data-field="gone"')) : r; }; void TB.refresh(); })()`, nil)
 			u.wait("страница перечитана", "!"+has(row("due")))
-			u.click("footer.foot")
+			u.js(`document.activeElement.blur(); document.body.click()`, nil)
 			u.never("сохранено то, чего нет на экране", `window.__toasts.length > 0`, 700*time.Millisecond)
 			if d := u.get(tk).Due; d != "" {
 				u.Errorf("срок сохранён: %v", d)

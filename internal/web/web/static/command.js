@@ -65,7 +65,7 @@
   }
 
   function setInert(on) {
-    for (const n of document.querySelectorAll("header.top, #main, footer.foot")) {
+    for (const n of document.querySelectorAll("header.top, #main")) {
       if (on) n.setAttribute("inert", ""); else n.removeAttribute("inert");
     }
   }
