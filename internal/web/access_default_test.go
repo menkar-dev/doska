@@ -15,7 +15,7 @@ import (
 
 // расширение списка — осознанная правка этого теста
 func TestOpenRoutesList(t *testing.T) {
-	want := []string{"GET /login", "POST /login", "GET /static/style.css"}
+	want := []string{"GET /login", "POST /login", "GET /login/code", "POST /login/code", "GET /static/style.css"}
 	if !slices.Equal(openRoutes, want) {
 		t.Fatalf("открытые без входа адреса: %q", openRoutes)
 	}

@@ -79,7 +79,7 @@ func (c Config) routesCode(mux Mux) {
 	page := func(w http.ResponseWriter, r *http.Request, code int, next, bad string) {
 		renderSecond(w, code, codePage, loginData(r, next, bad))
 	}
-	mux.HandleFunc("GET "+codePath, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /login/code", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := c.pendingID(r)
 		if ok {
 			_, ok = c.second.PendingUser(r.Context(), id)
@@ -90,7 +90,7 @@ func (c Config) routesCode(mux Mux) {
 		}
 		page(w, r, http.StatusOK, safeNext(r.URL.Query().Get("next")), "")
 	})
-	mux.HandleFunc("POST "+codePath, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /login/code", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 		next := safeNext(r.PostFormValue("next"))
 		id, ok := c.pendingID(r)
@@ -212,7 +212,7 @@ func (a *app) routesSecondStep(mux Mux, c Config) {
 			h(w, r, keep)
 		})
 	}
-	mux.HandleFunc("GET "+secondPath, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /account/second-step", func(w http.ResponseWriter, r *http.Request) {
 		render(w, r, http.StatusOK, secondData{})
 	})
 	post("/start", func(w http.ResponseWriter, r *http.Request, _ string) {
