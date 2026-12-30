@@ -227,7 +227,9 @@ func newU(t *testing.T, b *browser) *U {
 	rand.Read(tok)
 	token := hex.EncodeToString(tok)
 	host := ln.Addr().String()
-	h, err := newEnrollingHandler(st, Config{Token: token, AllowedHosts: []string{host}})
+	svc := service.New(st)
+	svc.SecondStep().UseSecretKey(testSecretKey)
+	h, err := newEnrollingHandlerWith(st, svc, Config{Token: token, AllowedHosts: []string{host}})
 	if err != nil {
 		ln.Close()
 		st.Close()

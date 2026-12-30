@@ -214,6 +214,9 @@
           submit(f) { return api("POST", "/api/v1/users/" + row.dataset.user + "/password", { password: f.elements.password.value, revoke_tokens: f.elements.revoke_tokens.checked }); },
         });
         if (ok) { say(T("js.users.password_reset", name)); refresh(); }
+      } else if (b.dataset.act === "reset-second") {
+        if (await yes(T("js.users.confirm_reset_second", name), { danger: true }))
+          api("DELETE", "/api/v1/users/" + row.dataset.user + "/second-step").then(() => { say(T("js.users.second_reset", name)); refresh(); }).catch(fail);
       } else if (b.dataset.act === "demote") {
         if (await yes(T("js.users.confirm_demote", name), { danger: true })) patch(row, { role: "member" }, T("js.users.saved"));
       } else if (b.dataset.act === "release") {

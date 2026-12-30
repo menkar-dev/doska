@@ -724,6 +724,15 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .login label input { color: var(--ink); }
 .login .bad { color: var(--ink); background: var(--bad-bg); border-left: 3px solid var(--bad); padding: 8px 10px; border-radius: var(--r-ctl); margin: 0; }
 .login button { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
+/* as specific as the rule that paints the buttons of forms */
+main.login form button.quiet:not([type=button]):not(.x) { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 400; }
+.login.second { max-width: 420px; margin-block: 6vh; }
+.login.second h2 { font-size: var(--fs-m); margin: var(--s5) 0 var(--s3); }
+.login .qr { display: block; width: 100%; max-width: 240px; height: auto; margin: 0 auto; border-radius: var(--r-ctl); }
+.login .secret { display: block; overflow-wrap: anywhere; user-select: all; }
+.login .codes { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(19ch, 1fr)); gap: var(--s2); }
+.second-acts { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); margin-top: var(--s5); }
+@media (max-width: 480px) { .login, .login.second { margin: var(--s3); } }
 
 .settings .set-block { margin: var(--s4) 0 var(--s6); }
 .settings h2 { font-size: var(--fs-xl); margin: 0 0 var(--s2); }

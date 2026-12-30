@@ -68,3 +68,19 @@ func (r sessionTx) DeleteUserSessions(ctx context.Context, userID int64) error {
 	_, err := r.tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
 	return err
 }
+
+func (r sessionTx) DeleteOtherUserSessions(ctx context.Context, userID int64, keep string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND id <> ?`, userID, keep)
+	return err
+}
+
+func (r sessionTx) CountWrongOnPending(ctx context.Context, id string) (int, error) {
+	var n int
+	err := r.tx.QueryRowContext(ctx, `UPDATE sessions SET wrong_codes = wrong_codes + 1 WHERE id = ? RETURNING wrong_codes`, id).Scan(&n)
+	return n, err
+}
+
+func (r sessionTx) TakeSession(ctx context.Context, id string) (bool, error) {
+	res, err := r.tx.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
+	return oneRow(res, err)
+}

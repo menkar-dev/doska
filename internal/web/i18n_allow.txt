@@ -56,6 +56,8 @@ go | store/pgstore.go | для русского текста бесполезе�
 go | issue/sprint_rules.go | Sprint %d | имя нового спринта пишется в базу — данные, пользователь переименовывает
 go | issue/sprint_rules.go | (continued) | имя нового спринта пишется в базу — данные, пользователь переименовывает
 go | issue/user_read.go | bad username or password | внутренний признак; страница входа показывает login.bad
+go | issue/second_step.go | second step required | внутренний признак; страница входа по нему спрашивает код
+go | issue/second_step.go | no pending sign-in | внутренний признак; страница кода возвращает на /login
 tpl | settings_import.html | UTF-8 | название кодировки
 tpl | settings_import.html | Windows-1251 | название кодировки
 js | import.js | options | имя части multipart, не текст

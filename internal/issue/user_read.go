@@ -89,7 +89,7 @@ func ProjectMembers(ctx context.Context, r UserRepo, checkProject func(context.C
 
 // Сессия отключённого мертва; ошибки чтения — «нет входа».
 func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, units UserUnits, id string, now time.Time) (*User, bool) {
-	if strings.HasPrefix(id, knownMarkPrefix) {
+	if strings.HasPrefix(id, knownMarkPrefix) || strings.HasPrefix(id, pendingPrefix) {
 		return nil, false
 	}
 	u, s, ok := liveUser(ctx, sessions, users, id, now)

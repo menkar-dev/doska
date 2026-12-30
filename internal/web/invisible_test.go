@@ -399,9 +399,9 @@ var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/road
 	"/search?jql=label+%3D+common+ORDER+BY+key"}
 
 var zqPagesAccess = []string{"/settings", "/settings/projects/infra", "/settings/workspace", "/settings/users",
-	"/settings/import", "/settings/permissions", "/account", "/sprints/1", "/sprints/999", "/t/INF-2"}
+	"/settings/import", "/settings/permissions", "/account", "/account/second-step", "/sprints/1", "/sprints/999", "/t/INF-2"}
 
-var zqPagesNoData = map[string]bool{"/login": true, "/healthz": true, "/static/": true, "/login/fake/callback": true, "/api/v1/ping": true}
+var zqPagesNoData = map[string]bool{"/login": true, "/login/code": true, "/healthz": true, "/static/": true, "/login/fake/callback": true, "/api/v1/ping": true}
 
 var zqPageRe = regexp.MustCompile(`mux\.Handle(?:Func)?\("GET ([^"]*)"`)
 
