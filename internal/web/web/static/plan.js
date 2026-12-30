@@ -108,12 +108,6 @@
     sync();
   });
 
-  function planBody(extra) { return Object.assign({}, extra); }
-  function planFail(e) {
-    const f = e.data && e.data.failures;
-    if (f && f.length) e.message = T("js.app.nothing_changed") + failText(e);
-    throw e;
-  }
   // после перерисовки фокус возвращается на соседнюю
   function neighbour(ids) {
     for (const id of ids) {
@@ -133,63 +127,32 @@
     if (first) first.focus();
   }
 
-  async function perform(kind, ids, target) {
+  async function perform(ids, to, side) {
     if (!ids.length) return;
-    const sid = target || sprintID();
-    const side = kind === "add" ? "backlog" : "sprint";
-    const prev = ids.map((id) => { const r = rowOf(id); return r ? { id, handle: r.dataset.handle, label: r.dataset.statusLabel, status: r.dataset.status, updated: r.dataset.updated } : { id, handle: "#" + id, label: "", status: "", updated: "" }; });
+    const items = ids.map((id) => window.TBMove.item(rowOf(id)));
     const near = neighbour(ids);
-    // тронутую с тех пор задачу сервер отклонит (409)
-    const seen = {};
-    prev.forEach((it) => { if (it.updated) seen[it.id] = it.updated; });
-    const body = planBody(Object.assign(kind === "add" ? { add: ids } : { remove: ids }, Object.keys(seen).length ? { if_updated_at: seen } : {}));
-    const res = await TB.run(TB.ack((x) => TB.api("POST", "/api/v1/sprints/" + sid + "/plan", { ...body, ...x })).catch(planFail));
-    if (!res) return;
+    const rec = await window.TBMove.move(items, to);
+    if (!rec) return;
     lastBox = null;
-    const name = res.sprint.name;
-    const one = res.tasks.length === 1 ? res.tasks[0] : null;
-    let msg;
-    if (one) {
-      const st = prev[0].label && prev[0].label !== one.status_label ? " (" + prev[0].label + " → " + one.status_label + ")" : "";
-      msg = kind === "add" ? T("js.app.joined_sprint", prev[0].handle, name) + st : T("js.plan.left", prev[0].handle, name) + st;
-    } else msg = kind === "add" ? Tn("js.plan.n_added", res.tasks.length, name) : Tn("js.plan.n_back", res.tasks.length);
-    const rec = { res, prev, kind, sid };
-    TB.sayUndo(msg, () => undo(rec));
     refocus(near, side);
-    return rec;
   }
-  // «undo» разрешает только что добавленной начатой выйти без смены статуса. Не тот статус по правилу «спринт ⇔ статус» ставится вторым шагом; отказ процесса здесь не ошибка.
-  function undo(rec) {
-    const stamps = {};
-    rec.res.tasks.forEach((t) => { stamps[t.id] = t.updated_at; });
-    const ids = rec.prev.map((it) => it.id);
-    const body = planBody(Object.assign({ if_updated_at: stamps, undo: true }, rec.kind === "add" ? { remove: ids } : { add: ids }));
-    const restore = async (res) => {
-      for (const it of rec.prev) {
-        const t = res.tasks.find((x) => x.id === it.id);
-        if (!it.status || !t || t.status === it.status) continue;
-        try { await TB.api("PATCH", "/api/v1/issues/" + it.id, { status: it.status, if_updated_at: t.updated_at }); } catch (e) { /* процесс не пускает обратно — остаётся статус правила */ }
-      }
-      return res;
-    };
-    TB.run(TB.api("POST", "/api/v1/sprints/" + rec.sid + "/plan", body).catch(planFail).then(restore)
-      .catch((e) => TB.refresh().then(() => { throw e; })), T("js.app.undone"));
-  }
-  const addIDs = (ids, target) => perform("add", ids, target);
-  const removeIDs = (ids) => perform("remove", ids);
+  const addIDs = (ids, target) => perform(ids, String(target || sprintID()), "backlog");
+  const removeIDs = (ids) => perform(ids, "from:" + sprintID(), "sprint");
+  // отмеченный эпик — это его задачи; кнопка в самой строке добавляет то, что в строке
+  const ticked = () => checked().map((c) => Number(c.value));
 
   main.addEventListener("click", (e) => {
     const add = e.target.closest("button[data-plan-add]");
     if (add) { e.preventDefault(); addIDs([Number(add.dataset.planAdd)]); return; }
     const rm = e.target.closest("button[data-plan-remove]");
     if (rm) { e.preventDefault(); if (!rm.disabled) removeIDs([Number(rm.dataset.planRemove)]); return; }
-    if (e.target.closest("button[data-plan-bulk-add]")) { e.preventDefault(); addIDs(checked().map((c) => Number(c.value))); return; }
-    if (e.target.closest("button[data-plan-bulk-remove]")) { e.preventDefault(); removeIDs(checked().map((c) => Number(c.value))); return; }
+    if (e.target.closest("button[data-plan-bulk-add]")) { e.preventDefault(); addIDs(ticked()); return; }
+    if (e.target.closest("button[data-plan-bulk-remove]")) { e.preventDefault(); removeIDs(ticked()); return; }
     if (e.target.closest("button[data-plan-clear]")) { e.preventDefault(); clearSel(); return; }
   });
 
   TB.onPlanPick = (btn, target) => {
-    const ids = btn.dataset.planOf ? [Number(btn.dataset.planOf)] : checked().map((c) => Number(c.value));
+    const ids = btn.dataset.planOf ? [Number(btn.dataset.planOf)] : ticked();
     addIDs(ids, target);
   };
 
@@ -222,71 +185,5 @@
     }
   });
 
-  let drag = null;
-  const panel = (side) => main.querySelector('[data-plan-side="' + side + '"]');
-  function dragEnd() {
-    drag = null;
-    main.querySelectorAll(".dragging, .over-drop, .drop-before, .drop-after").forEach((x) => x.classList.remove("dragging", "over-drop", "drop-before", "drop-after"));
-    const z = main.querySelector("[data-plan-drop]");
-    if (z) { z.hidden = true; z.classList.remove("over"); }
-  }
-  main.addEventListener("dragstart", (e) => {
-    const row = e.target.closest && e.target.closest("li.sp-row[draggable=true]");
-    if (!row || !main.querySelector("[data-plan]")) return;
-    const sel = checked().filter((c) => sideOf(c.closest("li")) === sideOf(row));
-    const group = boxOf(row) && boxOf(row).checked ? sel.map((c) => c.closest("li")) : [row];
-    drag = { side: sideOf(row), rows: group, ids: group.map((r) => Number(r.dataset.id)) };
-    group.forEach((r) => r.classList.add("dragging"));
-    const z = main.querySelector("[data-plan-drop]");
-    if (z && drag.side === "backlog") z.hidden = false;
-  });
-  main.addEventListener("dragend", dragEnd);
-  const target = (e) => {
-    if (!drag) return null;
-    const row = e.target.closest("[data-plan-list=backlog] li.sp-row");
-    if (drag.side === "backlog") {
-      if (e.target.closest("[data-plan-side=sprint]") && sprintID()) return { kind: "add" };
-      if (row && !drag.ids.includes(Number(row.dataset.id))) return { kind: "rank", row };
-      return null;
-    }
-    return e.target.closest("[data-plan-side=backlog]") ? { kind: "remove" } : null;
-  };
-  main.addEventListener("dragover", (e) => {
-    const t = target(e);
-    main.querySelectorAll(".over-drop, .drop-before, .drop-after").forEach((x) => x.classList.remove("over-drop", "drop-before", "drop-after"));
-    const z = main.querySelector("[data-plan-drop]");
-    if (z) z.classList.toggle("over", !!t && t.kind === "add");
-    if (!t) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    if (t.kind === "rank") {
-      const after = e.clientY > t.row.getBoundingClientRect().top + t.row.offsetHeight / 2;
-      t.row.classList.add(after ? "drop-after" : "drop-before");
-    } else panel(t.kind === "add" ? "sprint" : "backlog").classList.add("over-drop");
-  });
-  main.addEventListener("drop", (e) => {
-    const t = target(e);
-    if (!t) return;
-    e.preventDefault();
-    const d = drag;
-    const after = t.row && e.clientY > t.row.getBoundingClientRect().top + t.row.offsetHeight / 2;
-    dragEnd();
-    if (t.kind === "add") addIDs(d.ids);
-    else if (t.kind === "remove") removeIDs(d.ids);
-    else rankMove(d.ids, Number(t.row.dataset.id), after);
-  });
-  // группа встаёт подряд, в прежнем порядке
-  function rankMove(ids, anchor, after) {
-    let chain = Promise.resolve();
-    let prev = anchor, first = true;
-    for (const id of ids) {
-      const body = {};
-      body[first ? (after ? "after" : "before") : "after"] = prev;
-      chain = chain.then(() => TB.api("POST", "/api/v1/issues/" + id + "/move", body));
-      prev = id; first = false;
-    }
-    TB.run(chain, ids.length === 1 ? T("js.plan.reranked") : Tn("js.plan.n_reranked", ids.length));
-  }
-
-  window.TBPlan = { addIDs, removeIDs, perform, layout, sync, rowOf, rows, checked };
+  window.TBPlan = { addIDs, removeIDs, layout, sync, rowOf, rows, checked };
 })();

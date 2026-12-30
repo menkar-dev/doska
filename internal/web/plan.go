@@ -3,6 +3,7 @@ package web
 // Правила «спринт ⇔ статус» живут в sprintMoveStatus: страница только показывает.
 
 import (
+	"context"
 	"math"
 	"net/http"
 	"slices"
@@ -59,7 +60,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
 	c := a.common(r, "sprints", "title.plan")
-	c.Scripts = []string{"/static/groups.js", "/static/plan.js"}
+	c.Scripts = []string{"/static/groups.js", "/static/plan.js", "/static/move.js"}
 	open, err := a.svc.Sprints().List(ctx, false)
 	if err != nil {
 		uiErr(w, r, err)
@@ -101,31 +102,9 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		}
-		wfs := map[int64]*workflow.Workflow{}
-		lang := langOf(r)
-		for _, t := range tasks {
-			row := planRow{T: t}
-			wf := wfs[t.WorkflowID]
-			if wf == nil {
-				if wf, err = a.svc.Workflows().Model(ctx, t.WorkflowID); err != nil {
-					uiErr(w, r, err)
-					return
-				}
-				wfs[t.WorkflowID] = wf
-			}
-			// словами процесса самой задачи: в спринте их несколько
-			why := func(key string, args ...any) string {
-				return i18n.TrWith(lang, key, workflow.NamesOfWorkflow(wf, lang), args...)
-			}
-			if workflow.IsClosed(t.Category) {
-				row.NoLeave, row.Why = true, why("plan.why.done")
-				if t.Category == "cancelled" {
-					row.Why = why("plan.why.cancelled")
-				}
-			} else if _, lerr := issue.SprintMoveStatus(wf, t.Placed(), nil); lerr != nil {
-				row.NoLeave, row.Why = true, why("plan.why.via_todo", t.StatusLabel)
-			}
-			data.Rows = append(data.Rows, row)
+		if data.Rows, err = a.planRows(ctx, langOf(r), tasks); err != nil {
+			uiErr(w, r, err)
+			return
 		}
 		if data.Group != "none" {
 			byID := map[int64]planRow{}
@@ -182,6 +161,36 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	data.Backlog = all
 	data.BacklogGroups = a.groupTasks(ctx, all, data.Group)
 	a.render(w, r, a.pg(r).plan, data)
+}
+
+func (a *app) planRows(ctx context.Context, lang string, tasks []*store.Task) ([]planRow, error) {
+	wfs := map[int64]*workflow.Workflow{}
+	var rows []planRow
+	for _, t := range tasks {
+		row := planRow{T: t}
+		wf := wfs[t.WorkflowID]
+		if wf == nil {
+			var err error
+			if wf, err = a.svc.Workflows().Model(ctx, t.WorkflowID); err != nil {
+				return nil, err
+			}
+			wfs[t.WorkflowID] = wf
+		}
+		// словами процесса самой задачи: в спринте их несколько
+		why := func(key string, args ...any) string {
+			return i18n.TrWith(lang, key, workflow.NamesOfWorkflow(wf, lang), args...)
+		}
+		if workflow.IsClosed(t.Category) {
+			row.NoLeave, row.Why = true, why("plan.why.done")
+			if t.Category == "cancelled" {
+				row.Why = why("plan.why.cancelled")
+			}
+		} else if _, lerr := issue.SprintMoveStatus(wf, t.Placed(), nil); lerr != nil {
+			row.NoLeave, row.Why = true, why("plan.why.via_todo", t.StatusLabel)
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
 }
 
 func shortDate(d string) string {

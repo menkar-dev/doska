@@ -612,8 +612,12 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 .row .pick { flex: none; }
 .row:has(.pick:checked) { background: var(--hl); }
 .row-body { flex: 1; min-width: 0; }
-.handle { color: var(--muted); cursor: grab; user-select: none; letter-spacing: -3px; opacity: 0; width: 6px; }
-.row:hover .handle, .row.kb-cur .handle { opacity: 1; }
+.handle { color: var(--muted); cursor: grab; user-select: none; letter-spacing: -3px; opacity: .4; width: 6px; flex: none; }
+.row:hover .handle, .row.kb-cur .handle, .srow:hover .handle, .grp-h:hover .handle { opacity: 1; }
+.handle.none { visibility: hidden; }
+.srow .pick { margin: 0; flex: none; }
+.srow:has(.pick:checked) { background: var(--hl); }
+.srow.dragging, .grp-h.dragging { opacity: .45; }
 .arrows { display: flex; flex-direction: column; gap: 2px; }
 .arrows button { padding: 0 8px; min-height: 22px; font-size: var(--fs-xs); color: var(--muted); background: transparent; border-color: transparent; }
 .row:hover .arrows button { border-color: var(--line); }
@@ -2298,3 +2302,12 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
   .usage-cell { flex-direction: column; align-items: stretch; gap: 3px; }
   .usage-cell span.bar { flex: none; order: 1; }
 }
+
+.drop-bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; background: var(--ink); color: var(--on-ink); padding: 8px; border-radius: var(--r-panel); box-shadow: var(--shadow-pop); font-size: var(--fs-s); }
+.drop-bar[hidden] { display: none; }
+.drop-bar > span { padding: 10px 18px; border: 2px dashed color-mix(in srgb, var(--on-ink) 45%, transparent); border-radius: var(--r-ctl); }
+.drop-bar > span.over-drop { background: var(--on-ink); color: var(--ink); }
+.sprint.over-drop, .sprint-backlog.over-drop { outline: 2px dashed var(--c-active); outline-offset: -2px; }
+.drag-count { position: fixed; z-index: 40; pointer-events: none; background: var(--ink); color: var(--on-ink); padding: 3px 9px; border-radius: var(--r-ctl); box-shadow: var(--shadow-pop); font-size: var(--fs-s); white-space: nowrap; }
+.sp-panel { position: relative; }
+.sp-drop { position: absolute; top: 6px; right: 8px; z-index: 2; margin: 0; padding: 4px 10px; }

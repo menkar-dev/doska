@@ -1219,8 +1219,13 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	bulk := a.bulkOptions(r.Context(), f.Project, langOf(r))
+	open, err := a.svc.Sprints().List(r.Context(), false)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	c := a.common(r, "backlog", "title.backlog")
-	c.Scripts = []string{"/static/groups.js"}
+	c.Scripts = []string{"/static/groups.js", "/static/move.js"}
 	for i := range byProject {
 		for _, p := range c.Projects {
 			if p.Key == byProject[i].Key {
@@ -1255,8 +1260,9 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Next      nextGroup
 		Filtered  bool // a filter in the address opens the panel
 		ByValue   bool // value and score are what the list is ordered by
+		Targets   []*service.SprintDTO
 	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode), problem, next,
-		filtered, f.Sort == "score"})
+		filtered, f.Sort == "score", open})
 }
 
 // старые /t/{id|KEY}: 301 на /browse/KEY
@@ -1453,7 +1459,7 @@ func closedResetURL(q url.Values) string {
 func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c := a.common(r, "sprints", "title.sprints")
-	c.Scripts = []string{"/static/groups.js"}
+	c.Scripts = []string{"/static/groups.js", "/static/move.js"}
 	var proj *service.ProjectDTO
 	if want := r.URL.Query().Get("project"); want != "" {
 		proj, _ = a.svc.Projects().Get(ctx, want)
@@ -1473,7 +1479,9 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		Next          nextGroup
 		Targets       []*service.SprintDTO
 		Group         string
-	}{common: c, Project: proj, Group: groupChoice(r, "sprints"), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
+		NoLeave       map[int64]bool
+		Bulk          []bulkOption
+	}{NoLeave: map[int64]bool{}, common: c, Project: proj, Group: groupChoice(r, "sprints"), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
 	data.ClosedReset = closedResetURL(r.URL.Query())
 	data.ClosedOpen = r.URL.Query().Get("closed") != "" || data.ClosedQ != ""
 	{
@@ -1491,6 +1499,14 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			if b.Tasks, err = a.svc.Sprints().Tasks(ctx, sp.ID); err != nil {
 				uiErr(w, r, err)
 				return
+			}
+			rows, err := a.planRows(ctx, langOf(r), b.Tasks)
+			if err != nil {
+				uiErr(w, r, err)
+				return
+			}
+			for _, row := range rows {
+				data.NoLeave[row.T.ID] = row.NoLeave
 			}
 			// по всему спринту: завершение и удаление действуют на весь
 			b.All = len(b.Tasks)
@@ -1545,6 +1561,11 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	bulkProject := ""
+	if proj != nil {
+		bulkProject = proj.Key
+	}
+	data.Bulk = a.bulkOptions(ctx, bulkProject, langOf(r))
 	a.render(w, r, a.pg(r).sprints, data)
 }
 

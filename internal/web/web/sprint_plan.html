@@ -1,7 +1,7 @@
 {{define "plan-qs"}}{{with .Project}}&project={{.}}{{end}}{{if ne .Group "none"}}&group={{.Group}}{{end}}{{end}}
 
 {{define "plan-brow"}}{{$t := .T}}{{$ed := canOn "plan" $t.Project $t.AssigneeID $t.AuthorID}}
-    <li class="sp-row" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}"{{if $ed}} draggable="true"{{end}}>
+    <li class="sp-row" {{template "move-attrs" $t}} data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}"{{if $ed}} draggable="true"{{end}}>
       {{if $ed}}<input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}">
       <span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}">⋮⋮</span>{{else}}<span></span><span></span>{{end}}
       {{template "tid" $t}}
@@ -14,7 +14,7 @@
 {{end}}
 
 {{define "plan-srow"}}{{$t := .R.T}}{{$ed := canOn "plan" $t.Project $t.AssigneeID $t.AuthorID}}
-    <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" data-id="{{$t.ID}}" data-handle="{{$t.Handle}}" data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}" data-status="{{$t.Status}}" data-status-label="{{$t.StatusLabel}}" data-updated="{{$t.UpdatedAt}}"{{if and $ed (not .R.NoLeave)}} draggable="true"{{end}}>
+    <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" {{template "move-attrs" $t}} data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}"{{if and $ed (not .R.NoLeave)}} draggable="true"{{end}}>
       {{if $ed}}<input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"{{if .R.NoLeave}} disabled{{end}}>{{else}}<span></span>{{end}}
       {{template "tid" $t}}
       <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
@@ -41,7 +41,7 @@
 </section>
 
 <div class="sp-grid" data-groups="plan" data-plan data-sprint-id="{{with .Sel}}{{.ID}}{{end}}" data-sprint-name="{{with .Sel}}{{.Name}}{{end}}">
-<section class="sp-panel" aria-label="{{tr "pl.backlog"}}" data-plan-side="backlog">
+<section class="sp-panel" aria-label="{{tr "pl.backlog"}}" data-plan-side="backlog" data-rank="say"{{with .Sel}} data-drop-to="from:{{.ID}}"{{end}}>
   <header>
     <h2>{{tr "pl.backlog"}} <span>{{trn "pl.bl_stats" .BacklogTotal .BacklogSP}}{{if .BacklogNoEst}}{{tr "pl.no_est_n" .BacklogNoEst}}{{end}}{{tr "pl.ranked"}}</span></h2>
     <form class="filters" method="get" action="/sprints/plan" data-autosubmit>
@@ -70,7 +70,7 @@
 </section>
 
 {{with .Sel}}
-<section class="sp-panel sp-cur" aria-label="{{.Name}}" data-plan-side="sprint" data-plan-points="{{.Points}}">
+<section class="sp-panel sp-cur" aria-label="{{.Name}}" data-plan-side="sprint" data-plan-points="{{.Points}}" data-drop-to="{{.ID}}">
   <header>
     <h2>{{.Name}} <span>{{if .StartDate}}{{shortDate .StartDate}} – {{shortDate .EndDate}}{{else}}{{tr "pl.no_dates"}}{{end}}{{with .DaysLeft}}{{$d := num .}} · {{if lt $d 0}}{{trn "pl.overdue" (neg $d)}}{{else}}{{trn "pl.left" $d}}{{end}}{{end}} · {{trk "pl.state." .State}}</span>{{if .Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}</h2>
     <p class="goal">{{if .Goal}}{{tr "pl.goal" .Goal}}{{else}}<span class="muted">{{tr "pl.no_goal"}}</span>{{end}}</p>
