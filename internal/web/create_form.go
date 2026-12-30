@@ -125,7 +125,13 @@ func (a *app) markAddable(ctx context.Context, cols []*column, project string, s
 			wfs = append(wfs, w)
 		}
 	} else {
-		wfs, _ = a.svc.Workflows().Models(ctx)
+		all, _ := a.svc.Workflows().Models(ctx)
+		// a simple project's columns take cards on its own board, not on everyone's
+		for _, w := range all {
+			if w.Project == "" {
+				wfs = append(wfs, w)
+			}
+		}
 	}
 	open := map[string]bool{}
 	for _, w := range wfs {
