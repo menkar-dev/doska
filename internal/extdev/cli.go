@@ -46,16 +46,20 @@ func Main(args []string, out, errw io.Writer) int {
 	if err := flags.Parse(args[1:]); err != nil {
 		return exitUsage
 	}
-	dir := "."
-	if flags.NArg() > 0 {
+	dir, given := ".", flags.NArg() > 0
+	if given {
 		dir = flags.Arg(0)
+		// flags may stand after the folder too
+		if err := flags.Parse(flags.Args()[1:]); err != nil {
+			return exitUsage
+		}
 	}
 	var err error
 	switch {
-	case flags.NArg() > 1:
+	case flags.NArg() > 0:
 		fmt.Fprint(errw, usage)
 		return exitUsage
-	case cmd == "new" && flags.NArg() == 1:
+	case cmd == "new" && given:
 		err = create(dir, out)
 	case cmd == "test":
 		err = test(dir, out)

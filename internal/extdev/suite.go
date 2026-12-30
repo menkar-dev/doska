@@ -146,8 +146,11 @@ func casesOf(f luarule.File) ([]*Case, error) {
 				}
 			}
 		}
-		if one.To == "" || board.status(one.To) == nil || (one.From != "" && board.status(one.From) == nil) {
-			return nil, at(fmt.Errorf("the board has no status %q or %q", one.From, one.To))
+		if one.From != "" && board.status(one.From) == nil {
+			return nil, at(fmt.Errorf("the board has no status %q", one.From))
+		}
+		if board.status(one.To) == nil {
+			return nil, at(fmt.Errorf("the board has no status %q", one.To))
 		}
 		out = append(out, one)
 	}

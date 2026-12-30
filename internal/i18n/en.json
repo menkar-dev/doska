@@ -3317,6 +3317,7 @@
   "sb.watch": "Watch",
   "sb.working": "%s is working on it",
   "set.wf_kept": "Kept for simple projects: %s",
+  "err.ext.warn": "to be confirmed: %s — repeat with ack_warnings=true to move anyway",
   "err.ext.refused": "%s cannot move to %s. %s",
   "err.ext.too_big": "the package is larger than %d MB",
   "err.ext.not_zip": "the file is not a zip package",

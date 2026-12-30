@@ -3,6 +3,7 @@ package issue
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -72,6 +73,9 @@ type WarnError struct {
 func (e *WarnError) Error() string { return e.Text(i18n.LangEN) }
 
 func (e *WarnError) Text(lang string) string {
+	if slices.ContainsFunc(e.Unmet, func(l UnmetList) bool { return strings.HasPrefix(l.Field, "ext:") }) {
+		return i18n.Tr(lang, "err.ext.warn", strings.Join(e.Warnings, " | "))
+	}
 	return i18n.Tr(lang, "err.rules.warn", strings.Join(e.Warnings, " | "))
 }
 

@@ -152,7 +152,7 @@ func TestFailureNamesFileAndLine(t *testing.T) {
 		"unknown type":     {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={type="feature"}})`, "feature"},
 		"no statuses":      {"tests/x.lua", `board { statuses = {} }`, "tests/x.lua:1: statuses is empty"},
 		"wrong want":       {"tests/x.lua", `test("n", {from="todo", to="done", want="refused"})`, "case.want must be"},
-		"no status":        {"tests/x.lua", `test("n", {from="todo", to="shipped", want="pass"})`, `no status "todo" or "shipped"`},
+		"no status":        {"tests/x.lua", `test("n", {from="todo", to="shipped", want="pass"})`, `no status "shipped"`},
 		"through a helper": {"tests/x.lua", "local function t(want)\n  test(\"n\", {from=\"todo\", to=\"done\", want=want})\nend\n\nt(\"pass\")", "tests/x.lua:5: FAIL"},
 		"lua fault":        {"tests/x.lua", "local x\nx.y = 1", "tests/x.lua:2:"},
 		"endless":          {"tests/x.lua", "while true do end", "tests/x.lua: it did not finish"},
@@ -199,6 +199,16 @@ func TestNextHintQuotesAPathWithSpaces(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "My Rule")
 	if _, out := run("new", dir); !strings.Contains(out, `doska ext test "`+dir+`"`) {
 		t.Error(out)
+	}
+}
+
+func TestPackTakesTheNameAfterTheFolderToo(t *testing.T) {
+	dir, f := newExt(t), filepath.Join(t.TempDir(), "p.zip")
+	if code, out := run("pack", dir, "-o", f); code != exitOK {
+		t.Fatalf("%d %s", code, out)
+	}
+	if _, err := os.Stat(f); err != nil {
+		t.Error(err)
 	}
 }
 

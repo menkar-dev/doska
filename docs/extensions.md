@@ -45,14 +45,14 @@ PowerShell and cmd). The commands below are written for that.
    ```
 
 4. **Pack it.** The package is checked as the board checks it, and written to `my-rule-0.1.0.zip` in the current folder
-   (`-o FILE.zip` for another name, before the folder). The same files give the same bytes with the same build of `doska`.
+   (`-o FILE.zip` for another name). The same files give the same bytes with the same build of `doska`.
 
    ```bash
    ./doska ext pack my-rule
    ./doska ext pack -o rule.zip my-rule
    ```
 
-5. **Install it.** A board administrator opens Settings → Extensions → **Install from a file**, sees the name, version
+5. **Install it.** A board administrator opens Settings → Workspace → Extensions → **Install from a file**, sees the name, version
    and author, and confirms. Then a project administrator turns it on in the settings of the project, section
    Extensions.
 
@@ -131,8 +131,8 @@ workflow is changed, or during an import. Projects in the simple mode have no ex
 | Return | What happens |
 |---|---|
 | nothing (`nil`) | The move passes |
-| `doska.warn(text)` | The person confirms the move; an agent repeats it with `ack_warnings` |
-| `doska.refuse(text)` | The move is not made |
+| `doska.warn(text)` | The person confirms the move; over REST the answer is 409 `err.rules.warn`, and the agent repeats it with `ack_warnings` |
+| `doska.refuse(text)` | The move is not made; over REST the answer is 400 `err.ext.refused` |
 
 Anything else is an error of the rule. The text is shown as plain text, up to 500 characters.
 
@@ -259,7 +259,7 @@ Without `board` the project is `DEMO` and the statuses are those of the standard
 is empty. Without a word, an issue is a `task` of priority `P2` with the key `DEMO-1`, and a pull request is `open`.
 
 The board gives a new issue (`from = ""`) no `key`, `fields`, `checklists`, `branches` or `pulls`, so a case with
-`from = ""` may not set them.
+`from = ""` may not set them. The board starts a new issue only in Backlog or To Do.
 
 #### `doska.Case`
 
