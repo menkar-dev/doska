@@ -6,7 +6,7 @@
 
 **If you already run the board**
 
-- Make a backup before the update and keep the old image: 0.10.0 does not start on the updated database.
+- Make a backup before the update and keep the old image: 0.10.1 does not start on the updated database.
 - The second step needs `TASKBOARD_SECRET_KEY`. Without it everything else works as before.
 
 **A second step at sign-in**
@@ -16,6 +16,13 @@ authenticator app. Ten recovery codes cover a lost phone; another administrator 
 `doska -reset-second-step <name>` on the server resets it. A global administrator can require it from global
 administrators. After several wrong codes in a row the board stops taking app codes for a while; recovery codes still
 work. Tokens of agents, REST, MCP and `doska-runner` are not affected.
+
+## 0.10.1 - 30 December 2026
+
+**Fixes**
+
+- On the full board the "+" stands only in columns of waiting work: the backlog and To Do. The form still lets you pick
+  another status. Simple boards take cards in every column, as before.
 
 ## 0.10.0 - 30 December 2026
 
