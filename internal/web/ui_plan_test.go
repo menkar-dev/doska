@@ -78,10 +78,10 @@ func TestBrowserPlanRendersBothPanels(t *testing.T) {
 		if h := u.jsStr(`document.querySelector(` + jsq(first+" a.tid") + `).getAttribute("href")`); h != "/browse/"+u.get(w.b1.ID).Key {
 			u.Errorf("ссылка: %q", h)
 		}
-		if got := u.text(`.yt-seg`); !strings.Contains(got, "Sprint 4 · active") || !strings.Contains(got, "Sprint 5 · planned") {
+		if got := u.text(`nav.yt-seg`); !strings.Contains(got, "Sprint 4 · active") || !strings.Contains(got, "Sprint 5 · planned") {
 			u.Errorf("вкладки: %q", got)
 		}
-		u.nav(func() { u.click(`.yt-seg a[href*="sprint=` + id(w.next.ID) + `"]`) })
+		u.nav(func() { u.click(`nav.yt-seg a[href*="sprint=` + id(w.next.ID) + `"]`) })
 		u.wait("Sprint 5", `document.querySelector(".sp-panel[data-plan-side=sprint] h2").textContent.includes("Sprint 5")`)
 		u.open("/sprints/plan?project=beta")
 		if n := u.count(planRowSel); n != 1 {
