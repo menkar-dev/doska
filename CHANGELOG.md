@@ -9,6 +9,25 @@
 - Make a backup before the update and keep the old image: 0.10.1 does not start on the updated database.
 - The second step needs `TASKBOARD_SECRET_KEY`. Without it everything else works as before.
 
+**The full mode is calmer**
+
+- The top bar keeps Dashboard, Board, Backlog, Sprints and Reports; Status, Releases, Search, Roadmap and Activity are
+  under "More". Settings, language, the command window, keyboard shortcuts and log out are under your avatar.
+- Above the board there is one row: project, sprint, "Only my issues", the new "Waiting for me", "Filters" and "View".
+  The search by JQL, the other quick filters and the selects are inside "Filters"; swimlanes and card size inside "View".
+  Every filter that is on is named beside the sprint and can be removed there.
+- Cards are quieter: colour marks only P0, P1, an overdue date and a blocker, the title takes up to three lines. Size L
+  shows the whole title and the name of the blocker.
+- A column is grey with a dot of its status colour. An empty column is a narrow strip; it opens while a card is dragged
+  over it, or by a press on its name.
+- The issue window folds what is empty: fields under one line, empty sections into one row of buttons. On a phone four
+  fields come first, then the description. An unmet required checklist item keeps its list open.
+- The form of a new issue shows six fields; the rest open by one press and stay open if you left them so. What came from
+  a column or a link is in sight. Without a project on the page it picks the last one you used.
+- The backlog is one line per issue (two on a phone). Filters, sums and grouping are behind two buttons; the New issue
+  button is the one in the header; the sums by project show names instead of keys.
+- Dashboard: headings of renamed people are headings again, and there is no empty "waits for".
+
 **A second step at sign-in**
 
 On the account page everyone can turn on a second step: after the password the board asks for a code from an

@@ -11,6 +11,9 @@ func TestBrowserJqlErrorPopup(t *testing.T) {
 		u.jqlSeed()
 		for _, sel := range []string{`input[name=jql]`, `input[name=bq]`} {
 			u.open("/?project=ys")
+			if sel == `input[name=jql]` {
+				u.openFilters()
+			}
 			u.js(`window.__same = true`, nil)
 			u.fill(sel, "statsu = done")
 			u.js(`document.querySelector("`+sel+`").focus()`, nil)
@@ -39,6 +42,7 @@ func TestBrowserJqlErrorClickAwayKeepsText(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
 		u.open("/?project=ys")
+		u.openFilters()
 		u.js(`document.querySelector("input[name=jql]").focus()`, nil)
 		u.fill("input[name=jql]", "statsu = done")
 		u.key("Enter")

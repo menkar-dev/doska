@@ -160,6 +160,9 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 				u.Errorf("%s без подсказки", sel)
 				continue
 			}
+			if sel == `input[name=jql]` {
+				u.openFilters()
+			}
 			u.fill(sel, "pri")
 			u.wait("подсказка на доске "+sel, `!!document.querySelector(".jql-pop:not([hidden]) [role=option]")`)
 			if bad := u.jsStr(`(() => { const p = document.querySelector(".jql-pop:not([hidden])"), r = p.getBoundingClientRect();

@@ -61,7 +61,7 @@ func TestBrowserBacklogCollapseLikeColumn(t *testing.T) {
 			if mode == "none" {
 				shot("collapsed")
 			}
-			if n := u.count(".colh.collapsed:not([data-col='panel:backlog'])"); n != 0 {
+			if n := u.count(".colh.collapsed:not([data-col='panel:backlog']):not([data-empty])"); n != 0 {
 				u.Errorf("%s: свёртка бэклога задела колонки: %d", mode, n)
 			}
 

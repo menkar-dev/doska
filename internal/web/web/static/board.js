@@ -47,10 +47,16 @@
       history.replaceState(null, "", location.pathname + "?" + p.toString());
     }
   }
+  // an empty column is a strip until it is opened by hand or a card is dragged over it
+  const opened = new Set();
+  let peek = "";
   function applyCols() {
     const b = board();
     if (!b) return;
     const off = new Set(list("cols"));
+    const panelKey = "panel:backlog";
+    for (const h of b.querySelectorAll(".colh[data-empty]")) if (!opened.has(h.dataset.col)) off.add(h.dataset.col);
+    if (peek && peek !== panelKey && b.querySelector('.colh[data-empty][data-col="' + CSS.escape(peek) + '"]')) off.delete(peek);
     const heads = [...b.querySelectorAll(".colh")];
     const panel = main.querySelector("[data-backlog-panel]");
     const ph = panel && panel.querySelector(".colh");
@@ -64,7 +70,9 @@
       if (v) v.setAttribute("aria-expanded", c ? "false" : "true");
     }
     for (const c of b.querySelectorAll(".col")) c.classList.toggle("collapsed", off.has(c.dataset.col));
-    b.style.setProperty("--tpl", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "minmax(112px, 1fr)")).join(" "));
+    // one or two open columns do not take the whole width
+    const wide = heads.filter((h) => !off.has(h.dataset.col)).length > 2 ? "1fr" : "480px";
+    b.style.setProperty("--tpl", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "minmax(112px, " + wide + ")")).join(" "));
     b.style.setProperty("--tpl-s", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "86vw")).join(" "));
   }
   // «Uncategorized» эпиков и «Unassigned» — разные; cols общий для всех проектов и не чистится намеренно
@@ -84,7 +92,6 @@
     setSize(p.get("size") || LS.get("size", "m"), false);
     applyCols();
     applyLanes();
-    applyQuick();
     syncBar();
   }
   TB.hooks.push({
@@ -102,13 +109,39 @@
     if (s.has(v)) s.delete(v); else s.add(v);
     LS.set(key, JSON.stringify([...s]));
   }
+  function toggleCol(btn) {
+    const key = btn.dataset.collapse, h = btn.closest(".colh"), open = btn.classList.contains("vt");
+    if (h.hasAttribute("data-empty")) {
+      // collapsing an emptied column is the strip again, not a choice to remember
+      if (open) opened.add(key); else opened.delete(key);
+      if (list("cols").includes(key)) toggleIn("cols", key);
+    } else {
+      toggleIn("cols", key);
+    }
+    applyCols();
+  }
+  const emptyCol = (key) => !!board().querySelector('.colh[data-empty][data-col="' + CSS.escape(key) + '"]');
+  main.addEventListener("dragover", (e) => {
+    const t = board() && e.target.closest(".board [data-col]");
+    if (!t || !(drag || main.querySelector(".card.dragging"))) return;
+    const key = emptyCol(t.dataset.col) ? t.dataset.col : "";
+    if (key === peek) return;
+    peek = key;
+    applyCols();
+  });
+  main.addEventListener("dragend", (e) => {
+    if (!peek) return;
+    peek = "";
+    // after a drop the refresh redraws the column; a strip closing before it would only flicker
+    if (e.dataTransfer.dropEffect === "none") applyCols();
+  });
+
   main.addEventListener("click", (e) => {
     const sz = e.target.closest("button[data-size]");
     if (sz) { setSize(sz.dataset.size, true); return; }
     const col = e.target.closest("button[data-collapse]");
     if (col) {
-      toggleIn("cols", col.dataset.collapse);
-      applyCols();
+      toggleCol(col);
       // кнопка скрылась — фокус на парную, иначе упадёт на body
       const h = col.closest(".colh");
       const next = h && h.querySelector(col.classList.contains("cc") ? ".vt" : ".cc");
@@ -165,7 +198,7 @@
     if (!wrap()) return;
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyM" && picked().length) { e.preventDefault(); assignToMe(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "Escape" && picked().length && !document.querySelector("#keys-help")) { clearSel(); return; }
+    if (e.key === "Escape" && !e.defaultPrevented && picked().length && !document.querySelector("#keys-help")) { clearSel(); return; }
     if (typing(e.target) || e.defaultPrevented) return;
     if (e.code === "KeyX") {
       const cur = main.querySelector(".card.kb-cur input.pick");
@@ -180,7 +213,7 @@
     const row = e.target.closest(".yt-bl-row");
     if (!row) return;
     drag = row;
-    for (const c of main.querySelectorAll(".col[data-drop-status]:not(.collapsed)")) c.classList.add("can-drop");
+    for (const c of main.querySelectorAll(".col[data-drop-status]:not(.collapsed:not([data-empty]))")) c.classList.add("can-drop");
   });
   main.addEventListener("dragend", () => {
     drag = null;
@@ -235,11 +268,9 @@
     TB.say(T("js.board.added", handle, name));
   }
 
-  // Быстрые фильтры: включённые — в адресе, свёрнутость ряда — в куке.
+  // Быстрые фильтры: включённые — в адресе.
   const qfBox = () => main.querySelector("[data-qf]");
   const qfOn = () => [...main.querySelectorAll("[data-qf-id][aria-pressed=true]")].map((b) => b.dataset.qfId);
-  const phone = window.matchMedia("(max-width: 760px)");
-  const qfShut = (box) => box.classList.contains("shut") || (box.classList.contains("auto") && phone.matches);
   function qfURL(ids) {
     const p = params();
     if (ids.length) p.set("qf", ids.join(",")); else p.delete("qf");
@@ -257,15 +288,9 @@
     const box = qfBox();
     if (!box) return;
     const b = box.querySelector(sel);
-    // выключенный в свёрнутом ряду скрыт — фокус на «Фильтры»
-    (b && b.offsetParent ? b : box.querySelector("[data-qf-toggle]")).focus({ preventScroll: true });
+    // hidden in the closed popup — the focus goes to "Filters"
+    (b && b.checkVisibility() ? b : box.querySelector("[data-qf-toggle]")).focus({ preventScroll: true });
   }
-  function applyQuick() {
-    const box = qfBox();
-    if (!box) return;
-    box.querySelector("[data-qf-toggle]").setAttribute("aria-expanded", qfShut(box) ? "false" : "true");
-  }
-  phone.addEventListener("change", applyQuick);
   const live = document.createElement("div");
   live.className = "vh";
   live.setAttribute("role", "status");
@@ -297,15 +322,7 @@
       qfGo(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id], id);
       return;
     }
-    if (e.target.closest("[data-qf-reset]")) { qfGo([], ""); return; }
-    const t = e.target.closest("[data-qf-toggle]");
-    if (!t) return;
-    const box = qfBox();
-    const open = qfShut(box);
-    box.classList.remove("open", "shut", "auto");
-    box.classList.add(open ? "open" : "shut");
-    setCookie("qf", open ? "open" : "shut");
-    applyQuick();
+    if (e.target.closest("[data-qf-reset]")) qfGo([], "");
   });
 
   apply();

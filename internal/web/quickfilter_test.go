@@ -200,12 +200,19 @@ func TestQuickFilterBoard(t *testing.T) {
 			t.Errorf("%s: нет встроенных и общих", path)
 		}
 	}
-	// свёрнутость помнит кука
-	for cookie, class := range map[string]string{"": "qf auto", "shut": "qf shut", "open": "qf open"} {
-		_, body := do(t, "GET", srv.URL+"/?project=alpha", "", header("Cookie", "tb_qf="+cookie))
-		if !strings.Contains(body, `class="`+class+`"`) {
-			t.Errorf("кука %q: нет %q", cookie, class)
+	// the two pinned filters stand beside "Filters", the others are inside it
+	_, body := do(t, "GET", srv.URL+"/?project=alpha", "")
+	popup := strings.Index(body, `class="menu yt-filters"`)
+	for name, outside := range map[string]bool{">Only my issues</button>": true, ">Waiting for me</button>": true, ">Created by me</button>": false, ">Wide</button>": false} {
+		if at := strings.Index(body, name); at < 0 || (at < popup) != outside {
+			t.Errorf("%s: at %d, the popup at %d", name, at, popup)
 		}
+	}
+	// "Waiting for me" is what the dashboard calls so: the statuses that wait for the owner
+	add("alpha", "asks-the-owner", "task", "P2")
+	call(t, srv, "PATCH", "/api/v1/issues/"+keys[len(keys)-1], map[string]any{"status": "waiting_owner", "author": "t"}, 200)
+	if got := qfCards(qfGet(t, srv, base+"&qf=waiting")); !slices.Equal(got, []string{"asks-the-owner"}) {
+		t.Errorf("waiting for me: %v", got)
 	}
 }
 

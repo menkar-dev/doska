@@ -571,7 +571,7 @@ func TestBrowserAllProjectsColumnsByStatus(t *testing.T) {
 		}
 		u.wait("карточки обоих проектов в одной колонке", u.inCol(a.ID, "in_progress")+" && "+u.inCol(b.ID, "in_progress")+" && "+u.inCol(q.ID, "qa"))
 		var colors map[string]string
-		u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c).borderTopColor]))`, &colors)
+		u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c, "::before").backgroundColor]))`, &colors)
 		for k, want := range map[string]string{"ready": "#868e96", "in_progress": "#3b5bdb", "review": "#f08c00", "qa": "#7048e8"} {
 			if colors[k] != rgb(want) {
 				u.Errorf("колонка %s: цвет %q, ждали %s", k, colors[k], rgb(want))
@@ -1075,7 +1075,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
 		wf := u.workflow("Широкий", wideStatuses, nil)
 		u.projectWithWorkflow("wide", "Широкий проект", wf)
-		for _, st := range []string{"ready", "review", "verify", "done"} {
+		for _, st := range []string{"ready", "review", "test", "stage", "deploy", "verify", "done"} { // an empty column is a strip
 			u.task("wide", "Карточка "+st, map[string]any{"status": st})
 		}
 		for i := 1; i <= 20; i++ { // чтобы доске было куда листаться вниз
@@ -1135,7 +1135,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 
 		colColors := func() map[string]string {
 			var got map[string]string
-			u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c).borderTopColor]))`, &got)
+			u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c, "::before").backgroundColor]))`, &got)
 			return got
 		}
 		got := colColors()
@@ -1158,11 +1158,6 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 				u.Errorf("общая доска, колонка %s: цвет %q, ждали %s", s.Key, got[s.Key], rgb(s.Color))
 			}
 		}
-		var heads []string
-		u.js(`[...document.querySelectorAll(".board .colh")].map((h) => getComputedStyle(h).backgroundImage + getComputedStyle(h).backgroundColor)`, &heads)
-		if len(heads) > 2 && heads[0] == heads[1] && heads[1] == heads[2] {
-			u.Errorf("заголовки колонок общей доски одного цвета: %q", heads)
-		}
 	})
 }
 
@@ -1170,7 +1165,9 @@ func TestBrowserBoardMobile390(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Широкий", wideStatuses, nil)
 		u.projectWithWorkflow("wide", "Широкий проект", wf)
-		u.task("wide", "Карточка", map[string]any{"status": "ready"})
+		for _, st := range []string{"ready", "doing", "review", "done"} {
+			u.task("wide", "Карточка", map[string]any{"status": st})
+		}
 		u.login()
 		u.viewport(390, 844)
 		if err := u.p.call(u.ctx, "Emulation.setTouchEmulationEnabled", map[string]any{"enabled": true, "maxTouchPoints": 1}, nil); err != nil {

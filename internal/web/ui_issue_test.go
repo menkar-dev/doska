@@ -259,11 +259,11 @@ func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 		u.wait("выбор спринта", `document.querySelector(".fr[data-field=sprint] .yt-pop .q")`)
 		var names []string
 		u.js(`[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt")].map((o) => o.dataset.label)`, &names)
-		if strings.Join(names, ",") != "Sprint 4,Sprint 5,Sprint 6,Sprint 3,Next sprint" {
+		if strings.Join(names, ",") != "Sprint 4,Sprint 5,Sprint 6,Sprint 3,Next sprint,+ New sprint…" {
 			u.Fatalf("порядок спринтов: %v", names)
 		}
 		u.fill(`.fr[data-field=sprint] .yt-pop .q`, "Sprint 5")
-		u.wait("фильтр", `[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt")].filter((o) => !o.hidden).length === 1`)
+		u.wait("фильтр", `[...document.querySelectorAll(".fr[data-field=sprint] .yt-pop .opt:not(.new)")].filter((o) => !o.hidden).length === 1`)
 		u.key("Enter")
 		u.waitToast("Moved to Sprint 5", false)
 		if sp := u.get(f.Blocks1.ID).SprintName; sp != "Sprint 5" {
@@ -556,7 +556,7 @@ func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 		u.open("/t/" + id(tk.ID))
 		// кнопки в разметке нет, обработчик остался
 		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
-  document.querySelector(".sprint-pick").append(b); b.click(); })()`, nil)
+  document.querySelector(".fr[data-field=sprint]").append(b); b.click(); })()`, nil)
 		u.waitToast("back in Backlog", false)
 		if got := u.get(tk.ID); got.SprintID != nil || got.Status != "backlog" {
 			u.Fatalf("после снятия: %v %s", got.SprintID, got.Status)

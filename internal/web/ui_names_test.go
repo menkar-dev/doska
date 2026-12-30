@@ -50,7 +50,7 @@ func TestBrowserDisplayNames(t *testing.T) {
 		u.patch(mine.ID, map[string]any{"assignee": "mia"})
 
 		u.open("/backlog?project=alpha")
-		u.newForm("#main [data-new=issue]:not([data-parent])")
+		u.newForm("header.top [data-new=issue]")
 		u.fill("#dlg-issue input[name=assignee]", "Leo Park")
 		if got := u.submitNew("By display name").Assignee; got != "leo" {
 			u.Errorf("исполнитель по имени: %q", got)

@@ -19,7 +19,7 @@ func TestBrowserSettingsCategories(t *testing.T) {
 			}
 		}
 		check("en", []string{"backlog=Backlog", "active=In progress", "waiting=Waiting", "done=Done", "cancelled=Cancelled"})
-		u.nav(func() { u.click("form.lang button") })
+		u.nav(func() { u.menu("me", "form.lang button") })
 		check("ru", []string{"backlog=Бэклог", "active=В работе", "waiting=Ждёт", "done=Готово", "cancelled=Отменено"})
 	})
 }

@@ -94,7 +94,7 @@ func TestBrowserStatusNamesFromWorkflow(t *testing.T) {
 			if lang == "ru" {
 				ban = defaultNamesRU
 				u.open("/")
-				u.nav(func() { u.click("form.lang button") })
+				u.nav(func() { u.menu("me", "form.lang button") })
 			}
 			for _, p := range pages {
 				u.open(p.path)
@@ -130,7 +130,7 @@ func TestBrowserStatusNamesFromWorkflow(t *testing.T) {
 			u.key("Escape")
 		}
 
-		u.nav(func() { u.click("form.lang button") }) // обратно на en
+		u.nav(func() { u.menu("me", "form.lang button") }) // обратно на en
 		u.open("/sprints/plan?project=ren")
 		u.click(u.planRow(inSprint.ID) + " button[data-plan-remove]")
 		u.waitToast("is back in Stockpile", false)
@@ -139,7 +139,7 @@ func TestBrowserStatusNamesFromWorkflow(t *testing.T) {
 		}
 		u.open("/t/" + id(viaTask.ID))
 		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
-  document.querySelector(".sprint-pick").append(b); b.click(); })()`, nil)
+  document.querySelector(".fr[data-field=sprint]").append(b); b.click(); })()`, nil)
 		u.waitToast("back in Stockpile", false)
 		if tt := u.toast(); defaultNamesEN.MatchString(tt) {
 			u.Errorf("тост задачи: %q", tt)

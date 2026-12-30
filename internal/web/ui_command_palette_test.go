@@ -260,7 +260,7 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 		u.login()
 		u.viewport(1440, 900)
 		u.open("/browse/" + ready.Handle())
-		u.click(`header.top [data-command-open]`)
+		u.menu("me", `header.top [data-command-open]`)
 		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)
 		inside := `document.querySelector("` + cmdBox + `").contains(document.activeElement)`
 		for i := 0; i < 7; i++ {
@@ -288,7 +288,7 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 		}
 		u.key("Escape")
 		u.wait("закрыто", `!document.querySelector("`+cmdBox+`")`)
-		if !u.jsBool(`document.activeElement === document.querySelector("header.top [data-command-open]")`) {
+		if !u.jsBool(`document.activeElement === document.querySelector("header.top .me > summary")`) {
 			u.Errorf("фокус не вернулся на вызвавшую кнопку: %s", u.jsStr(`document.activeElement.outerHTML.slice(0, 80)`))
 		}
 		if u.jsBool(`document.getElementById("main").hasAttribute("inert")`) {

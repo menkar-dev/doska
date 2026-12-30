@@ -13,7 +13,7 @@ func TestBrowserKeysHelpListsAll(t *testing.T) {
 		u.task("alpha", "Первая", nil)
 		u.login()
 		u.open("/?project=alpha")
-		u.click("[data-keys-help]")
+		u.menu("me", "[data-keys-help]")
 		u.wait("справка", `!!document.querySelector("#keys-help")`)
 		h := u.text("#keys-help")
 		for _, want := range []string{

@@ -63,8 +63,8 @@ created the issue (for an import, the one that ran it). To let a role edit only 
 and give it to the issue author. Such a person can still create a subtask or a blocked issue under someone else's one,
 if they may comment on it.
 
-**Quick filters** are buttons above the board columns, as in Jira: `Only my issues`, `Created by me` and `Recently updated`
-are built in, and your own (a name, a JQL query, a tooltip) are added under Settings → Project (for that board) or Workspace (for
+**Quick filters** work as in Jira: `Only my issues`, `Waiting for me`, `Created by me` and `Recently updated`
+are built in (the first two stay above the columns, the rest are under "Filters"), and your own (a name, a JQL query, a tooltip) are added under Settings → Project (for that board) or Workspace (for
 every board). Enabled filters combine with AND and live in the page address, so a link shows the same cards. WIP limits
 still count every card of the column. Over REST: `/api/v1/quick-filters`; over MCP: `quick_filters`.
 

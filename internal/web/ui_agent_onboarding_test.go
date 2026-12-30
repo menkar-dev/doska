@@ -49,7 +49,24 @@ func (u *U) role(project string, user int64, role string) {
 	}
 }
 
-func (u *U) logout() { u.nav(func() { u.click(`form.logout button`) }) }
+// menu presses an item of a <details> menu: "me", "more", "yt-filters", "yt-view"
+func (u *U) menu(name, sel string) {
+	u.wait("the menu "+name, `!!document.querySelector("details.`+name+`")`)
+	if !u.jsBool(`document.querySelector("details.` + name + `").open`) {
+		u.click("details." + name + " > summary")
+	}
+	u.click(sel)
+}
+
+// the JQL field and the saved-filter button of the board are inside "Filters"
+func (u *U) openFilters() {
+	u.wait("the board's filters", `!!document.querySelector("details.yt-filters")`)
+	if !u.jsBool(`document.querySelector("details.yt-filters").open`) {
+		u.click("details.yt-filters > summary")
+	}
+}
+
+func (u *U) logout() { u.nav(func() { u.menu("me", `form.logout button`) }) }
 
 func TestBrowserAgentOnboarding(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -180,7 +197,7 @@ func TestBrowserProjectAdmin(t *testing.T) {
 		u.logout()
 
 		u.loginUser("lena", "lena-password-1")
-		u.nav(func() { u.click(`header nav a[href="/settings"]`) })
+		u.nav(func() { u.menu("me", `header a[href="/settings"]`) })
 		if got := u.url(); !strings.HasPrefix(got, "/settings/projects/alpha") {
 			t.Fatalf("настройки открылись на %s", got)
 		}
@@ -207,7 +224,7 @@ func TestBrowserProjectAdmin(t *testing.T) {
 		u.click(`#people tr[data-label="lena"] [data-member-remove]`)
 		u.wait("показ последствий", `document.querySelector("#dlg-rights").open`)
 		u.nav(func() { u.click(`#dlg-rights button.primary`) })
-		if u.count(`header nav a[href="/settings"]`) != 0 {
+		if u.count(`header a[href="/settings"]`) != 0 {
 			t.Error("после снятия роли остались настройки")
 		}
 	})

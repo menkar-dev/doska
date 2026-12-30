@@ -68,10 +68,12 @@
       }
       throw e;
     });
-    return TB.run(p, ok).then(() => {
+    return TB.run(p, ok).then((res) => {
       const again = field && fieldRow(field); // строка уже новая: #main перечитан
-      if (again && wantFocus && !pop) again.focus({ preventScroll: true });
+      // a field cleared while the empty ones are folded has folded away: the focus goes to what brings it back
+      if (again && wantFocus && !pop) (again.offsetParent ? again : main.querySelector("[data-more-fields]") || again).focus({ preventScroll: true });
       wantFocus = false;
+      return res;
     });
   }
   let wantFocus = false;
@@ -81,7 +83,9 @@
   // сервер вводит «в спринт — из бэклога в To Do»
   const sprintControl = {
     move(value, label, seen) {
-      return patch({ sprint: value }, value ? T("js.issue.moved_to", label) : T("js.issue.removed_sprint"), "sprint", seen);
+      const was = { ...fieldRow("sprint").dataset };
+      return patch({ sprint: value }, value ? T("js.issue.moved_to", label) : T("js.issue.removed_sprint"), "sprint", seen)
+        .then((t) => { if (t) TB.sprintMoved(was, value, t); });
     },
   };
 
@@ -258,6 +262,13 @@
       if (!await yes(T("js.issue.why_move", p.name))) { back(); return; }
       wantFocus = true;
       patch({ project: p.key }, T("js.issue.moved_to", p.name), field, st.seen);
+      return;
+    }
+    if (what === "sprint") {
+      const sp = await TB.newSprint();
+      if (!sp) { back(); return; }
+      wantFocus = true;
+      sprintControl.move(String(sp.id), sp.name, st.seen);
       return;
     }
     const v = await TB.newRelease(issue().dataset.project);
@@ -798,6 +809,7 @@
     e.preventDefault();
     const text = f.elements.text.value.trim();
     if (!text) return;
+    unfolded.add("add:" + f.closest("[data-checklist]").dataset.checklist); // the form stays for the next item
     clSend(f.closest("[data-checklist]").dataset.checklist, { add: [{ text, required: f.elements.required.checked }] }, "[data-cl-add] input[name=text]");
   });
   const clText = (root, id) => {
@@ -809,7 +821,7 @@
     const was = li.querySelector(".cl-edit-in"), id = li.dataset.clId;
     if (was) { was.focus(); return; }
     const ed = kept || {
-      key, text: clText(main, id), required: !!li.querySelector(".cl-req"), conflict: "", busy: false,
+      key, text: clText(main, id), required: !!li.querySelector('[data-cl-act="req"][aria-pressed="true"]'), conflict: "", busy: false,
       aria: li.querySelector('[data-cl-act="edit"]').getAttribute("aria-label"),
       seen: { base: updatedAt(), value: clText(main, id), at: Date.now() },
     };
@@ -914,5 +926,110 @@
     },
   });
 
-  window.TBIssue = { closePop, patch, upload };
+  // Empty fields and sections are folded; what was unfolded stays so across refreshes of the page.
+  const unfolded = new Set();
+  const PRIMARY = ["status", "priority", "assignee", "sprint"]; // the four in sight on a phone
+  function applyFold() {
+    for (const el of main.querySelectorAll("[data-fold]")) el.classList.toggle("shown", unfolded.has(el.dataset.fold));
+    for (const b of main.querySelectorAll("[data-unfold]")) b.setAttribute("aria-expanded", unfolded.has(b.dataset.unfold) ? "true" : "false");
+    const aside = main.querySelector(".yt-issue > .yt-fields");
+    if (!aside) return;
+    let empty = 0, extra = 0;
+    for (const row of aside.querySelectorAll(".fr")) {
+      const f = row.dataset.field, watchers = f === "watchers";
+      const isEmpty = watchers || !!row.querySelector(":scope > .v.empty"), isExtra = !PRIMARY.includes(f);
+      row.classList.toggle("f-empty", isEmpty);
+      row.classList.toggle("f-extra", isExtra);
+      if (!watchers && isEmpty) empty++;
+      if (!watchers && isExtra) extra++;
+    }
+    const all = unfolded.has("fields");
+    aside.classList.toggle("all", all);
+    aside.classList.toggle("none-empty", !empty);
+    let b = aside.querySelector("[data-more-fields]");
+    if (!b) {
+      b = document.createElement("button");
+      b.type = "button";
+      b.className = "yt-more";
+      b.dataset.moreFields = "";
+      b.append(document.createElement("span"), document.createElement("span"));
+      aside.append(b);
+    }
+    b.setAttribute("aria-expanded", all ? "true" : "false");
+    b.firstChild.className = "wide";
+    b.lastChild.className = "narrow";
+    b.firstChild.textContent = all ? T("js.issue.fields_less") : window.tn("js.issue.fields_empty", empty);
+    b.lastChild.textContent = all ? T("js.issue.fields_less") : window.tn("js.issue.fields_more", extra);
+  }
+  function unfold(what) {
+    unfolded.add(what);
+    applyFold();
+  }
+  applyFold();
+  TB.hooks.unshift({ save() { return null; }, restore() { applyFold(); } });
+
+  // a section somebody worked in stays open, or a refresh could hide what they are typing
+  main.addEventListener("focusin", (e) => {
+    const list = e.target.closest("[data-checklist]");
+    if (list) unfolded.add(list.dataset.checklist);
+    if (list && e.target.closest("[data-cl-add]")) unfolded.add("add:" + list.dataset.checklist);
+    if (e.target.closest(".yt-add-link")) unfolded.add("link");
+  });
+
+  main.addEventListener("click", (e) => {
+    if (e.target.closest("[data-more-fields]")) {
+      if (!unfolded.delete("fields")) unfolded.add("fields");
+      closePop(false);
+      applyFold();
+      return;
+    }
+    const b = e.target.closest("[data-unfold]");
+    if (!b) return;
+    const what = b.dataset.unfold;
+    const link = what === "link" && main.querySelector(".yt-add-link");
+    if (link && link.open) { // the form has no summary of its own to close it
+      link.open = false;
+      unfolded.delete(what);
+      applyFold();
+      return;
+    }
+    unfold(what);
+    if (link) link.open = true;
+    const box = link || main.querySelector('[data-fold="' + what + '"]');
+    if (!box) return;
+    const first = box.querySelector("input[name=text], select, a, button:not([data-cl-more])");
+    if (first) first.focus({ preventScroll: true });
+    box.scrollIntoView({ block: "nearest" });
+  });
+
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cl-more]");
+    if (!b) return;
+    const li = b.closest("li");
+    const on = !li.classList.contains("acts-open");
+    li.classList.toggle("acts-open", on);
+    b.setAttribute("aria-expanded", on ? "true" : "false");
+  });
+  TB.hooks.push({
+    save() { return [...main.querySelectorAll(".cl-item.acts-open")].map((li) => li.dataset.clId); },
+    restore(ids) {
+      for (const id of ids) {
+        const b = main.querySelector('li[data-cl-id="' + CSS.escape(id) + '"] [data-cl-more]');
+        if (b) b.click();
+      }
+    },
+  });
+
+  // S and Shift+S on the issue: the sprint field is unfolded for them. False when there is nothing to do.
+  function sprintKey(choose) {
+    const row = fieldRow("sprint");
+    if (!row || !row.hasAttribute("tabindex")) return false;
+    if (!choose && !row.dataset.quick) return false;
+    unfold("fields");
+    if (choose) openPop(row);
+    else TB.moveSprint(row, row.dataset.quick);
+    return true;
+  }
+
+  window.TBIssue = { closePop, patch, upload, sprintKey };
 })();

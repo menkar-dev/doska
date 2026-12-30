@@ -230,6 +230,46 @@
     return t;
   }
 
+  // Six fields in sight, the rest by one press; what came filled is in sight. Whether the rest was open is the person's choice.
+  const MORE = "tb.create.more", LAST_PROJECT = "tb.create.project";
+  const REST = ["sprint", "estimate", "tags", "status", "parent", "value", "due"];
+  const storage = (key, value) => {
+    try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (_) { /* private mode */ }
+    return null;
+  };
+  function foldIssue(f, open) {
+    const hidden = [];
+    for (const name of REST) {
+      const el = f.elements[name].closest("label, .f-ctl");
+      const rest = !(name === "status" ? wantState : f.elements[name].value);
+      el.classList.toggle("f-more", rest);
+      if (rest && !el.hidden) hidden.push(el.querySelector(".f-l").textContent.trim());
+    }
+    let b = f.querySelector("[data-create-more]");
+    if (!b) {
+      b = document.createElement("button");
+      b.type = "button";
+      b.className = "yt-more f-wide";
+      b.dataset.createMore = "";
+      f.querySelector("[data-dialog-err]").before(b);
+    }
+    f.classList.toggle("all", open);
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+    b.hidden = !hidden.length;
+    const names = hidden.slice(0, 3).map((n, i) => (i ? n.toLocaleLowerCase() : n)).join(", ");
+    const closed = hidden.length > 3 ? T("js.app.more_fields", names, hidden.length - 3) : names;
+    b.textContent = open ? T("js.app.fields_less") : closed;
+  }
+  issueDlg.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-create-more]");
+    if (!b) return;
+    const open = !issueForm().classList.contains("all");
+    storage(MORE, open ? "1" : "0");
+    foldIssue(issueForm(), open); // what is typed by now stays in sight
+  });
+  // a half-typed date in a folded field: the browser cannot point at what is not shown
+  issueDlg.addEventListener("invalid", (e) => { if (e.target.closest(".f-more")) foldIssue(issueForm(), true); }, true);
+
   async function newIssue(btn, from) {
     const o = (btn && btn.dataset) || {}, d = issueDlg;
     if (d.open) return;
@@ -240,7 +280,10 @@
     const t = await formDialog(d, {
       focus: "input[name=title]",
       prepare(f) {
-        choose(f.elements.project, o.project !== undefined ? o.project : page ? page.dataset.project : undefined);
+        const here = o.project !== undefined ? o.project : page ? page.dataset.project : undefined;
+        // nothing on the page names a project: the last one a card went to
+        if (here !== undefined) choose(f.elements.project, here);
+        else if (!new URLSearchParams(location.search).get("project")) choose(f.elements.project, storage(LAST_PROJECT) || undefined);
         f.elements.title.value = o.summary || "";
         f.elements.type.value = o.type || "task";
         f.elements.assignee.value = o.assignee || "";
@@ -254,14 +297,24 @@
         d.querySelector("[data-create-link-to]").textContent = o.linkLabel || o.linkTo || "";
         const h = d.querySelector("[data-dlg-title]");
         h.textContent = o.title || h.dataset.default;
+        foldIssue(f, storage(MORE) === "1");
       },
-      submit: (f) => createIssue(f, o.linkTo),
+      async submit(f) {
+        try {
+          const made = await createIssue(f, o.linkTo);
+          if (made.project) storage(LAST_PROJECT, made.project);
+          return made;
+        } catch (e) {
+          if (!e.cancelled) foldIssue(f, true); // the refusal may be about a folded field
+          throw e;
+        }
+      },
     });
     if (t) {
       const add = o.linkTo && from.closest("details.yt-add");
       if (add) { // an open link form would reopen the issue picker after the reload
         add.open = false;
-        back.unshift("details.yt-add:has(form[data-form=link]) > summary");
+        back.unshift("[data-unfold=link]");
       }
       // settings pages hold unsaved input
       if (!main.querySelector("[data-settings]")) await refresh();
@@ -396,6 +449,32 @@
 
   // страницы со своим состоянием поверх серверной разметки (issue.js): refresh зовёт их вокруг подмены #main
   const hooks = [];
+  // the filters and the grouping of a list, and the actions of a row on a phone: one press, kept across refreshes
+  const panel = (id, open) => {
+    const el = document.getElementById(id), b = main.querySelector('[data-panel-toggle="' + id + '"]');
+    if (!el || !b) return;
+    el.hidden = !open;
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-panel-toggle]");
+    if (b) { panel(b.dataset.panelToggle, b.getAttribute("aria-expanded") !== "true"); return; }
+    const m = e.target.closest("[data-row-more]");
+    if (m) m.setAttribute("aria-expanded", m.closest("li.row").classList.toggle("acts-open") ? "true" : "false");
+  });
+  hooks.push({
+    save() {
+      return { panels: [...main.querySelectorAll("[data-panel-toggle]")].map((b) => [b.dataset.panelToggle, b.getAttribute("aria-expanded") === "true"]),
+        rows: [...main.querySelectorAll("li.row.acts-open")].map((li) => li.dataset.id) };
+    },
+    restore(st) {
+      for (const [id, open] of st.panels) panel(id, open);
+      for (const id of st.rows) {
+        const b = main.querySelector('li.row[data-id="' + id + '"] [data-row-more]');
+        if (b) b.click();
+      }
+    },
+  });
 
   function closeSprintEdit(det, quiet) {
     if (!det) return;
@@ -424,7 +503,8 @@
   const inDrag = () => dragging || main.querySelector(".dragging");
   const selectOpen = () => { try { return !!main.querySelector("select:open"); } catch (_) { return false; } }; // :open знают не все браузеры
   // подмена стёрла бы отмеченные строки и редактор процесса
-  const pinned = () => main.querySelector("[data-settings], input.pick:checked, .jql-err.pinned:not([hidden])");
+  const pinnedErr = () => [...main.querySelectorAll(".jql-err.pinned:not([hidden])")].some((e) => !e.closest("details:not([open])"));
+  const pinned = () => main.querySelector("[data-settings], input.pick:checked") || pinnedErr();
   const held = () => inDrag() || (typing() && (pinned() || !quiet(IDLE_MS)));
 
   function openPlace() {
@@ -498,8 +578,11 @@
     document.title = doc.title;
     const made = doc.getElementById("dlg-issue");
     if (made && !issueDlg.open) issueDlg.innerHTML = made.innerHTML;
-    const nav = document.querySelector("header.top nav"), freshNav = doc.querySelector("header.top nav");
-    if (nav && freshNav) nav.innerHTML = freshNav.innerHTML;
+    for (const sel of ["header.top nav", "header.top .bell"]) {
+      const cur = document.querySelector(sel), next = doc.querySelector(sel);
+      if (cur && next && !cur.querySelector("details[open]")) cur.innerHTML = next.innerHTML;
+      if (cur && next && next.hasAttribute("aria-label")) cur.setAttribute("aria-label", next.getAttribute("aria-label"));
+    }
   }
 
   // одинаковых «Изменить» на странице много
@@ -816,6 +899,42 @@
     };
   }
 
+  // menus of the header and of the board are <details>: closed by Escape, a press or focus outside, or a choice
+  const openMenus = () => document.querySelectorAll("details.menu[open]");
+  const outside = (d, el) => el && !d.contains(el) && !el.closest("dialog");
+  document.addEventListener("click", (e) => {
+    for (const d of openMenus()) if (outside(d, e.target)) d.open = false;
+    const pick = e.target.closest("header.top .me :is([data-command-open], [data-keys-help])");
+    if (!pick) return;
+    // whatever opens next returns the focus to the menu's button, not to a hidden item
+    pick.closest("details").open = false;
+    pick.closest("details").querySelector("summary").focus();
+  }, true);
+  document.addEventListener("focusout", (e) => {
+    for (const d of openMenus()) if (d.contains(e.target) && outside(d, e.relatedTarget)) d.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    for (const d of openMenus()) {
+      d.open = false;
+      d.querySelector("summary").focus();
+      e.preventDefault();
+    }
+  });
+
+  // the phone header of the full mode hides the search field behind a button
+  const full = document.querySelector("header.top.f");
+  if (full) {
+    full.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-find-toggle]")) return;
+      full.classList.add("finding");
+      full.querySelector(".search input").focus();
+    });
+    full.addEventListener("focusout", (e) => {
+      if (e.target.closest(".search") && !e.target.value) full.classList.remove("finding");
+    });
+  }
+
   // шапка на средней ширине переносит меню на второй ряд: высоту меряем
   const head = document.querySelector("header.top");
   if (head && window.ResizeObserver) {
@@ -884,7 +1003,7 @@
   // пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется»
   function typing() {
     if (selectOpen()) return true;
-    if (main.querySelector(".jql-err.pinned:not([hidden])")) return true;
+    if (pinnedErr()) return true;
     if (document.querySelector(".combo, .yt-cmd")) return true; // открыт выбор спринта или окно команды
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
     if (main.querySelector("details.rel-edit[open]")) return true;
@@ -893,7 +1012,7 @@
     if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|hidden)$/.test(a.type)))) return true;
     if (a && a.tagName === "SELECT" && isDirty(a)) return true;
     if (main.querySelector(".yt-pop, [data-editing], .cl-edit-in[data-conflict]")) return true;
-    if (main.querySelector("details.edit[open]")) return true;
+    if (main.querySelector("details.edit[open], details.menu[open]")) return true;
     if (main.querySelector("input.pick:checked")) return true;
     return dirtyFields().length > 0; // набрано и не сохранено
   }
@@ -1207,23 +1326,29 @@
     say.t = setTimeout(() => { off(); toast.className = ""; }, 10000);
   }
 
+  // d: the data of the pick before the move
+  function sprintMoved(d, sprint, t) {
+    const id = d.pickOf;
+    const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
+    const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
+      : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
+      : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
+    sayUndo(msg, () => {
+      // матрица может не разрешать обратный переход: тогда возвращается только спринт, статус ставит правило «спринт ⇔ статус»
+      const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at };
+      run(api("PATCH", "/api/v1/issues/" + id, back).catch((e) => {
+        if (e.status !== 400) throw e;
+        return api("PATCH", "/api/v1/issues/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at });
+      }), T("js.app.undone"));
+    });
+  }
+
   function moveSprint(pick, sprint, el) {
     const d = pick.dataset, id = d.pickOf;
     const done = busy(el || trigger);
     trigger = null;
     return ack((x) => api("PATCH", "/api/v1/issues/" + id, { sprint: sprint, ...x })).then((t) => {
-      const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
-      const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
-        : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
-        : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
-      return refresh().then(() => sayUndo(msg, () => {
-        // матрица может не разрешать обратный переход: тогда возвращается только спринт, статус ставит правило «спринт ⇔ статус»
-        const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at };
-        run(api("PATCH", "/api/v1/issues/" + id, back).catch((e) => {
-          if (e.status !== 400) throw e;
-          return api("PATCH", "/api/v1/issues/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at });
-        }), T("js.app.undone"));
-      }));
+      return refresh().then(() => sprintMoved(d, sprint, t));
     }).catch((e) => {
       if (e.cancelled) return refresh();
       say(e.message, true);
@@ -1416,7 +1541,7 @@
     const bulk = mode === "bulk";
     // значение — номер спринта, выбор отдаётся plan.js
     const plan = mode === "plan" || mode === "plan-bulk";
-    const pick = bulk || plan ? null : btn.closest(".sprint-pick");
+    const pick = bulk || plan ? null : btn.closest("[data-pick-of]");
     let list0;
     try {
       list0 = await apiAll("/api/v1/sprints");
@@ -1515,9 +1640,9 @@
       return;
     }
     const q = e.target.closest("button[data-sprint-quick]");
-    if (q) { e.preventDefault(); moveSprint(q.closest(".sprint-pick"), q.dataset.sprintId, q); return; }
+    if (q) { e.preventDefault(); moveSprint(q.closest("[data-pick-of]"), q.dataset.sprintId, q); return; }
     const rm = e.target.closest("button[data-sprint-remove]");
-    if (rm) { e.preventDefault(); moveSprint(rm.closest(".sprint-pick"), "", rm); return; }
+    if (rm) { e.preventDefault(); moveSprint(rm.closest("[data-pick-of]"), "", rm); return; }
     const um = e.target.closest("button[data-next-remove]");
     if (um) {
       e.preventDefault();
@@ -1529,6 +1654,10 @@
   });
   document.addEventListener("tb:sprint", (e) => {
     const row = e.detail.row;
+    if (row && row.matches(".yt-ihead") && window.TBIssue) {
+      if (!TBIssue.sprintKey(e.detail.choose)) say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
+      return;
+    }
     const b = row && row.querySelector(e.detail.choose ? "button[data-sprint-pick]" : "button[data-sprint-quick]");
     if (b) { remember(b); b.click(); }
     else say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
@@ -1678,7 +1807,7 @@
     }
   });
 
-  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

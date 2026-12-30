@@ -25,7 +25,7 @@ func TestBrowserBoardSwimlanesEpic(t *testing.T) {
 			u.Errorf("без дорожек заголовков быть не должно: %d", n)
 		}
 
-		u.nav(func() { u.click(`.yt-seg a[data-lanes="epic"]`) })
+		u.nav(func() { u.menu("yt-view", `.yt-seg a[data-lanes="epic"]`) })
 		if !strings.Contains(u.url(), "lanes=epic") {
 			u.Errorf("режим не в адресе: %s", u.url())
 		}
@@ -76,7 +76,7 @@ func TestBrowserBoardSwimlanesEpic(t *testing.T) {
 		}
 
 		// выбор помнится кукой, её читает сервер
-		u.nav(func() { u.click(`.yt-seg a[data-lanes="assignee"]`) })
+		u.nav(func() { u.menu("yt-view", `.yt-seg a[data-lanes="assignee"]`) })
 		if !strings.Contains(u.text(".yt-lane"), "claude") || !strings.Contains(u.text(`.yt-lane[data-lane="uncat"]`), "Unassigned") {
 			u.Errorf("дорожки исполнителей: %q … %q", u.text(".yt-lane"), u.text(`.yt-lane[data-lane="uncat"]`))
 		}

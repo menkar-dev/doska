@@ -320,6 +320,7 @@ func TestBrowserSaveFilterFromBoard(t *testing.T) {
 		u.project("alpha", "Альфа")
 		u.login()
 		u.open("/?project=alpha&type=bug&jql=priority+%3D+P1")
+		u.openFilters()
 		u.clickUntil("[data-new=filter]", "диалог", `document.querySelector("#dlg-filter").open`)
 		u.fill("#dlg-filter input[name=name]", "Баги P1")
 		u.key("Enter")

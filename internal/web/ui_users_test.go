@@ -47,7 +47,7 @@ func TestBrowserUsers(t *testing.T) {
 		if !strings.Contains(body, "visible-d") || strings.Contains(body, "hidden-t") {
 			t.Fatalf("бэклог alice: %q", body)
 		}
-		if u.count(`nav a[href="/settings"]`) != 0 {
+		if u.count(`header a[href="/settings"]`) != 0 {
 			t.Error("alice видит «Settings»")
 		}
 		if got := u.jsStr(`fetch("/api/tasks/` + id(tt.ID) + `").then(r => String(r.status))`); got != "404" {
@@ -57,7 +57,7 @@ func TestBrowserUsers(t *testing.T) {
 		if u.count(`form[data-form=comment]`) != 1 {
 			t.Error("у editor нет формы комментария")
 		}
-		u.nav(func() { u.click(`form.logout button`) })
+		u.nav(func() { u.menu("me", `form.logout button`) })
 
 		u.loginUser("bob", "bob-password-123")
 		u.open("/browse/" + tt.Handle())
