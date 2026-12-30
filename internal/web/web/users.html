@@ -11,12 +11,13 @@
           <option value="member" {{if eq .Role "member"}}selected{{end}}>{{tr "users.role.member"}}</option>
         </select>{{else if eq .Kind "owner"}}{{tr "users.role.admin"}}{{else}}{{trk "users.role." .Role}}{{if eq .Role "admin"}} <button type="button" data-act="demote">{{tr "users.demote"}}</button>{{end}}{{end}}</td>
         <td>{{if .Seen}}<time datetime="{{.Seen}}" title="{{whenEn .Seen}}">{{agoEn .Seen}}</time>{{else}}<span class="muted">{{tr "users.never"}}</span>{{end}}</td>
-        <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if and (not .HasPassword) (ne .Kind "agent")}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
+        <td>{{if .Disabled}}<span class="pill">{{tr "users.disabled"}}</span>{{else}}{{tr "users.active"}}{{end}}{{if .Second}} <span class="pill">{{tr "second.pill"}}</span>{{end}}{{if and (not .HasPassword) (ne .Kind "agent")}} <span class="pill">{{tr "users.no_password"}}</span>{{end}}</td>
         <td class="acts">
           {{if or (ne .Kind "owner") isOwner}}<button type="button" data-act="rename">{{tr "users.rename"}}</button>{{end}}
           {{if .Tokens}}<button type="button" data-act="tokens">{{tr "tok.title"}}</button>{{end}}
           {{if eq .Kind "human"}}<button type="button" data-act="identities">{{tr "users.identities"}}</button>{{end}}
           {{if or (eq .Kind "human") (and (eq .Kind "owner") isOwner .HasPassword)}}<button type="button" data-act="reset">{{tr "users.reset"}}</button>{{end}}
+          {{if .Resettable}}<button type="button" data-act="reset-second">{{tr "second.reset"}}</button>{{end}}
           {{if ne .Kind "owner"}}<button type="button" data-act="toggle" data-disabled="{{.Disabled}}">{{if .Disabled}}{{tr "users.enable"}}{{else}}{{tr "users.disable"}}{{end}}</button>{{end}}
         </td>
       </tr>
@@ -58,6 +59,12 @@
   <div class="body">{{template "users-table" .People}}
     {{if .OwnerNoPw}}{{template "owner-pw"}}{{end}}
     <p class="ps-flat"><button type="button" class="primary" data-new="user">{{tr "users.new"}}</button></p></div>
+</section>
+<section class="ps-sec" id="second-step" aria-labelledby="h-second">
+  <header><h2 id="h-second">{{tr "second.title"}}</h2><p>{{tr "second.require_hint"}}</p></header>
+  <div class="body">{{if .KeyMissing}}<p class="bad" role="status">{{tr "second.key_missing"}}</p>{{end}}{{if .KeyChanged}}<p class="bad" role="status">{{tr "second.key_changed"}}</p>{{end}}<form class="ps-flat" method="post" action="/settings/users/second-step">
+    <b>{{if .SecondRequired}}{{tr "second.required_on"}}{{else}}{{tr "second.required_off"}}{{end}}</b>
+    <button name="required" value="{{not .SecondRequired}}">{{if .SecondRequired}}{{tr "second.require_stop"}}{{else}}{{tr "second.require"}}{{end}}</button></form></div>
 </section>
 <section class="ps-sec" id="agents" aria-labelledby="h-agents">
   <header><h2 id="h-agents">{{tr "users.agents"}}</h2><p>{{tr "users.agents_hint"}}</p></header>

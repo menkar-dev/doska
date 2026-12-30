@@ -42,6 +42,7 @@ func Main() {
 	health := flag.Bool("health", false, "проверить /healthz локального сервиса, напечатать ответ и выйти (для HEALTHCHECK: в distroless нет curl)")
 	migrate := flag.Bool("migrate", false, "накатить миграции Postgres под владельцем схемы (MIGRATE_DATABASE_URL) и выйти")
 	prepareFirst := flag.Bool("prepare", false, "compose: make the database passwords and copy the backup script into the shared volumes, then exit")
+	resetSecond := flag.String("reset-second-step", "", "turn off the second step of a person who lost the phone and the recovery codes, end their sessions, and exit")
 	setPassword := flag.String("set-password", "", "задать пароль пользователя (пароль — со стандартного ввода) и выйти")
 	keepTokens := flag.Bool("keep-tokens", false, "с -set-password: не отзывать личные токены пользователя")
 	tokenFor := flag.String("token-for", "", "выдать личный API-токен пользователю или агенту (нового агента завести без ролей), напечатать токен в stdout и выйти")
@@ -81,6 +82,9 @@ func Main() {
 		TrustForwardedProto: os.Getenv("TRUST_FORWARDED_PROTO") == "true",
 		OwnerBearer:         os.Getenv("TASKBOARD_OWNER_BEARER") == "true",
 		BackupStateFile:     os.Getenv("BACKUP_STATE_FILE"),
+	}
+	if os.Getenv("BACKUP_SECOND") != "" {
+		cfg.SecondStateFile = os.Getenv("BACKUP_SECOND_STATE_FILE")
 	}
 	if cfg.PublicURL, err = web.PublicURL(os.Getenv("PUBLIC_URL")); err != nil {
 		log.Fatal(err)
@@ -142,6 +146,13 @@ func Main() {
 			log.Fatalf("-restored: %v", err)
 		}
 		log.Print("база отмечена восстановленной: при старте доска остановит незаконченные запуски агентов и отзовёт токены программ запуска")
+		return
+	}
+	if *resetSecond != "" {
+		if err := svc.SecondStep().ResetOnServer(context.Background(), *resetSecond); err != nil {
+			log.Fatalf("-reset-second-step: %v", err)
+		}
+		log.Printf("the second step of %s is off, their sessions are ended", *resetSecond)
 		return
 	}
 	if *setPassword != "" {
@@ -243,6 +254,7 @@ func Main() {
 		log.Fatal("TASKBOARD_SECRET_KEY: не короче 32 символов")
 	}
 	svc.Git().UseServers(secretKey, github.New(github.API))
+	svc.SecondStep().UseSecretKey(secretKey)
 	h, err := web.NewHandler(st, svc, cfg)
 	if err != nil {
 		log.Fatal(err)

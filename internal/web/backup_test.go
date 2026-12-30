@@ -99,9 +99,11 @@ func TestBackupBannerAndHealth(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "last-backup")
 	writeBackupTime(t, path, unixLine(time.Now()))
+	second := filepath.Join(t.TempDir(), "last-second")
+	writeBackupTime(t, second, unixLine(time.Now()))
 	now := time.Now()
 	h, err := newEnrollingHandler(st, Config{AllowedHosts: []string{"*"}, HealthSecret: testHealthSecret,
-		BackupStateFile: path, now: func() time.Time { return now }})
+		SecondStateFile: second, BackupStateFile: path, now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +162,33 @@ func TestBackupBannerAndHealth(t *testing.T) {
 	}
 	if got := health(); got != "ok\nbackup: late\n" {
 		t.Errorf("healthz: %q", got)
+	}
+	const banner2 = `docs/setup.md#a-second-place-for-the-copies`
+	if strings.Contains(page(owner, "/", "en"), banner2) {
+		t.Fatal("a banner for a fresh second place")
+	}
+	// never sent: the sender writes 0
+	writeBackupTime(t, second, "0\n")
+	writeBackupTime(t, path, unixLine(time.Now()))
+	now = now.Add(2 * time.Hour)
+	if body := page(owner, "/", "en"); !strings.Contains(body, banner2) || !strings.Contains(body, "has no copy yet") || strings.Contains(body, banner) {
+		t.Error("no banner of an empty second place, or the local one with it")
+	}
+	if strings.Contains(page(bob, "/", "en"), banner2) {
+		t.Error("a banner of the second place for a plain user")
+	}
+	if got := health(); got != "ok\nsecond backup: late\n" {
+		t.Errorf("healthz: %q", got)
+	}
+	writeBackupTime(t, second, "key\n")
+	now = now.Add(time.Minute)
+	if body := page(owner, "/", "en"); !strings.Contains(body, "made for another key") {
+		t.Error("no banner of another key")
+	}
+	writeBackupTime(t, second, unixLine(time.Now().Add(-30*time.Hour)))
+	now = now.Add(time.Minute)
+	if body := page(owner, "/", "ru"); !strings.Contains(body, "Копии во втором месте запаздывают") {
+		t.Error("no Russian banner of the second place")
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)

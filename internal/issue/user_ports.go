@@ -66,6 +66,12 @@ type SessionTx interface {
 	DeleteSession(ctx context.Context, id string) error
 	SetSessionExpiry(ctx context.Context, id string, expires time.Time) error
 	DeleteUserSessions(ctx context.Context, userID int64) error
+	// keep empty: all of them
+	DeleteOtherUserSessions(ctx context.Context, userID int64, keep string) error
+	// one more wrong code for a pending sign-in; returns how many it had
+	CountWrongOnPending(ctx context.Context, id string) (int, error)
+	// false: there was no such row
+	TakeSession(ctx context.Context, id string) (bool, error)
 }
 
 type UserUnit interface {
@@ -74,6 +80,7 @@ type UserUnit interface {
 	TokenTx() TokenTx
 	AgentTx() AgentTx
 	RunTx() RunTx
+	SecondStepTx() SecondStepTx
 	TaskScope() Tx
 	Rights() PermissionRepo
 	Audit(ctx context.Context, author, subject string, e i18n.M) error

@@ -33,7 +33,8 @@ func TestBrowserNewProjectFromPicker(t *testing.T) {
 		u.fill("#dlg-project input[name=name]", "Gamma")
 		u.clickUntil("#dlg-project button.primary", "подтверждение переноса", `document.querySelector("[data-ask]").open`)
 		u.click("[data-ask-ok]")
-		u.wait("задача в новом проекте", `document.querySelector(".yt-fields .fr[data-field=project] .v").textContent.includes("Gamma")`)
+		// a new project is simple by default, so the page becomes its card window
+		u.wait("задача в новом проекте", `!!document.querySelector("[data-cardwin]")`)
 		if p := u.get(a.ID).Project; p != "gamma" {
 			t.Fatalf("проект задачи %q", p)
 		}

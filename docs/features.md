@@ -1,6 +1,6 @@
 **English** · [Русский](features.ru.md)
 
-# What Doska 0.10.0 can do
+# What Doska 0.10.1 can do
 
 A task board for a small team and its AI agents. It runs on your own computer, in English and Russian.
 
@@ -49,6 +49,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 - One Docker Compose command starts it together with Postgres; then you set the owner's password.
 - One Go binary, no front-end build. The board's container runs without root and with a read-only file system.
 - A daily copy with the attachments, and a script that proves it can be restored.
+- The copies can also go to a folder or over SSH, encrypted to your public key.
 - A demo project to look around. AGPL-3.0 licence.
 
 ## Not there yet

@@ -16,6 +16,32 @@
 - A column is grey with a dot of its status colour. An empty column is a narrow strip; it opens while a card is dragged
   over it, or by a press on its name.
 
+**If you already run the board**
+
+- Make a backup before the update and keep the old image: 0.10.1 does not start on the updated database.
+- The second step needs `TASKBOARD_SECRET_KEY`. Without it everything else works as before.
+
+**A second step at sign-in**
+
+On the account page everyone can turn on a second step: after the password the board asks for a code from an
+authenticator app. Ten recovery codes cover a lost phone; another administrator or
+`doska -reset-second-step <name>` on the server resets it. A global administrator can require it from global
+administrators. After several wrong codes in a row the board stops taking app codes for a while; recovery codes still
+work. Tokens of agents, REST, MCP and `doska-runner` are not affected.
+
+**A second place for the copies**
+
+The daily dumps, their lists and the attachment files can go by themselves to a folder or to another computer over SSH,
+encrypted to your public key. Off by default: set it up as in [the guide](docs/setup.md#a-second-place-for-the-copies).
+Global administrators and `/healthz` are told when the copy there is older than 26 hours.
+
+## 0.10.1 - 30 December 2026
+
+**Fixes**
+
+- On the full board the "+" stands only in columns of waiting work: the backlog and To Do. The form still lets you pick
+  another status. Simple boards take cards in every column, as before.
+
 ## 0.10.0 - 30 December 2026
 
 **If you already run the board**

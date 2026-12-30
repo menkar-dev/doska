@@ -161,7 +161,7 @@ func (r userRepo) AuthorTaken(ctx context.Context, name string) (bool, error) {
 func (r userRepo) LastSeen(ctx context.Context) (map[int64]string, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT user_id, MAX(seen) FROM (
 			SELECT user_id, last_used_at AS seen FROM api_tokens WHERE last_used_at IS NOT NULL
-			UNION ALL SELECT user_id, created_at FROM sessions WHERE user_id IS NOT NULL
+			UNION ALL SELECT user_id, created_at FROM sessions WHERE user_id IS NOT NULL AND id NOT LIKE 'p%'
 			UNION ALL SELECT u.id, MAX(e.at) FROM users u JOIN entries e ON e.author = u.author GROUP BY u.id
 		) x GROUP BY user_id`)
 	if err != nil {
@@ -327,6 +327,10 @@ type userUnit struct {
 func (u userUnit) UserTx() issue.UserTx { return userTx{userRepo{u.tx}, u.tx, u.s.Stamp} }
 
 func (u userUnit) SessionTx() issue.SessionTx { return sessionTx{sessionRepo{u.tx}, u.tx} }
+
+func (u userUnit) SecondStepTx() issue.SecondStepTx {
+	return secondStepTx{secondStepRepo{u.tx}, u.tx}
+}
 
 func (u userUnit) TokenTx() issue.TokenTx { return tokenTx{tokenRepo{u.tx}, u.tx} }
 

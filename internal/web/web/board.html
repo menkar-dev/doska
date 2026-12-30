@@ -126,7 +126,7 @@
   <h2 class="colh{{if $c.Over}} over{{end}}{{if $c.Filtered}} filtered{{end}}{{if $.Empty $c}} collapsed{{end}}" data-col="{{$c.Key}}"{{if $.Empty $c}} data-empty{{end}} {{with $c.Color}}style="--st:{{.}}"{{end}}>
     <span class="colh-t">{{$c.Label}}</span>
     <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}">{{template "col-count" $c}}</span>
-    {{if $c.Add}}<button type="button" class="plus" data-new="issue" data-status="{{$c.Key}}" data-in-sprint="{{with $.Sprint}}{{.ID}}{{end}}" title="{{tr "brd.add_here" $c.Label}}" aria-label="{{tr "brd.add_here" $c.Label}}">+</button>{{end}}
+    {{if $c.Add}}<button type="button" class="plus" data-new="issue" data-status="{{$c.Key}}" data-in-sprint="{{if ne $c.Category "backlog"}}{{with $.Sprint}}{{.ID}}{{end}}{{end}}" title="{{tr "brd.add_here" $c.Label}}" aria-label="{{tr "brd.add_here" $c.Label}}">+</button>{{end}}
     <button type="button" class="cc" data-collapse="{{$c.Key}}" title="{{tr "brd.collapse"}}" aria-label="{{tr "brd.collapse_aria" $c.Label}}" aria-expanded="true">‹</button>
     <button type="button" class="vt" data-collapse="{{$c.Key}}" title="{{tr "brd.expand"}} · {{template "col-count" $c}}" aria-label="{{tr "brd.expand_aria" $c.Label}} · {{template "col-count" $c}}" aria-expanded="false">{{$c.Label}}<span class="vt-n"> · {{len $c.Cards}}</span></button>
   </h2>

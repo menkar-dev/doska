@@ -21,7 +21,7 @@ COPY --from=build --chown=65532:65532 /data /data
 # The volumes of the compose service `secrets` (-prepare) take owner and mode from here; group 0 reads the passwords.
 COPY --from=build --chown=65532:0 /volumes/secrets /secrets
 COPY --from=build --chown=65532:0 /volumes/tools /tools
-COPY scripts/pg-backup.sh /pg-backup.sh
+COPY scripts/pg-backup.sh scripts/pg-second.sh /
 # Зона времени в журнале; compose может переопределить.
 ENV TZ=UTC
 USER nonroot:nonroot

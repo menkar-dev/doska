@@ -61,6 +61,8 @@ func (a *app) settingsProjects(ctx context.Context) ([]*service.ProjectDTO, erro
 type userRow struct {
 	*service.UserDTO
 	Seen string
+	// the second step is on; Resettable: this viewer may reset it
+	Second, Resettable bool
 }
 
 // у owner токенов не бывает
@@ -88,6 +90,11 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	second, err := a.svc.SecondStep().Overview(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	facts := map[int64]*service.AgentDTO{}
 	for _, x := range pool {
 		facts[x.ID] = x
@@ -101,7 +108,9 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 	// отключённые и псевдонимы свёрнуты отдельно
 	var agents, retired []agentRow
 	for _, u := range all {
-		row := userRow{UserDTO: u, Seen: seen[u.ID]}
+		p := service.PrincipalOf(ctx)
+		row := userRow{UserDTO: u, Seen: seen[u.ID], Second: second.On[u.ID],
+			Resettable: second.On[u.ID] && u.Kind == service.KindHuman && p != nil && p.UserID != u.ID}
 		if u.Kind != service.KindAgent {
 			people = append(people, row)
 			continue
@@ -145,8 +154,11 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		SharedUsage []*service.LegacyUseDTO
 		SharedAll   string
 		// внешнее имя без HTTPS_ONLY
-		PlainExternal bool
-	}{c, people, agents, retired, lease, roles, string(a.sharedMode), usage, service.LegacyAll, a.plainExternal})
+		PlainExternal  bool
+		SecondRequired bool
+		KeyMissing     bool
+		KeyChanged     bool
+	}{c, people, agents, retired, lease, roles, string(a.sharedMode), usage, service.LegacyAll, a.plainExternal, second.Required, second.KeyMissing, second.KeyChanged})
 }
 
 type schemeRow struct {
@@ -216,11 +228,20 @@ func (a *app) pageAccount(w http.ResponseWriter, r *http.Request) {
 		UserID      int64
 		Tokens      bool
 		MinPassword int
+		SecondStep  *service.SecondStepDTO
 	}{common: c, MinPassword: service.MinPassword}
 	if p := service.PrincipalOf(r.Context()); p != nil {
 		data.UserID, data.Tokens = p.UserID, !p.Owner && p.UserID != 0
 		if p.Admin || p.Owner {
 			data.MinPassword = service.MinAdminPassword
+		}
+		if p.UserID != 0 {
+			st, err := a.svc.SecondStep().Status(r.Context())
+			if err != nil {
+				uiErr(w, r, err)
+				return
+			}
+			data.SecondStep = st
 		}
 	}
 	a.render(w, r, a.pg(r).account, data)

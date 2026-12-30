@@ -17,6 +17,9 @@ func TestPrepare(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "pg-backup.sh"), []byte("echo\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(root, "pg-second.sh"), []byte("send\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	env := map[string]string{}
 	read := func(name string) string {
 		t.Helper()
@@ -51,7 +54,7 @@ func TestPrepare(t *testing.T) {
 	if o, _ := run(); o != `own:er\1` {
 		t.Fatal("removing the variable lost the password in use")
 	}
-	if read("tools/pg-backup.sh") != "echo\n" {
+	if read("tools/pg-backup.sh") != "echo\n" || read("tools/pg-second.sh") != "send\n" {
 		t.Fatal("the backup script is not copied")
 	}
 }

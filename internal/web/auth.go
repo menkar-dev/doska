@@ -49,6 +49,7 @@ type Config struct {
 	users        *service.UserService
 	tokens       *service.TokenService
 	agents       *service.AgentService
+	second       *service.SecondStepService
 	// Limiter — неудачные попытки входа и неверные Bearer; nil — без лимита.
 	Limiter *Limiter
 	// от них принимается X-Forwarded-For
@@ -71,6 +72,8 @@ type Config struct {
 	HealthSecret string
 	// the time of the last dump, written by pgbackup; empty: not checked
 	BackupStateFile string
+	// the same for the second place of the copies; empty: there is none
+	SecondStateFile string
 	// «МЕТОД путь»
 	open map[string]bool
 	// the board's address as the hook script reaches it; empty — the address the script was downloaded from
@@ -280,7 +283,7 @@ func (c Config) sessionID(r *http.Request) (string, bool) {
 }
 
 // только точные пары «МЕТОД путь», остальное закрыто по умолчанию
-var openRoutes = []string{"GET /login", "POST /login", "GET /static/style.css"}
+var openRoutes = []string{"GET /login", "POST /login", "GET " + codePath, "POST " + codePath, "GET /static/style.css"}
 
 const healthHeader = "X-Health-Secret"
 
@@ -319,6 +322,9 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 		}
 		if ses != nil && ses.Launch && r.URL.Path != "/mcp" {
 			writeKey(w, r, http.StatusForbidden, "err.auth.launch_token")
+			return
+		}
+		if via == viaCookie && u != nil && !mayWhileEnrolling(r) && c.holdForSecondStep(w, r, u) {
 			return
 		}
 		if via != viaNone || c.isOpen(r) {
@@ -377,6 +383,26 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 		}
 		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 	})
+}
+
+// an administrator who still has to turn the second step on is kept on its page
+func (c Config) holdForSecondStep(w http.ResponseWriter, r *http.Request, u *service.UserDTO) bool {
+	if c.second == nil {
+		return false
+	}
+	must, err := c.second.MustEnroll(r.Context(), u)
+	switch {
+	case err != nil:
+		logAccessFailure(r, u.Username, err)
+		writeKey(w, r, http.StatusInternalServerError, "err.auth.internal")
+	case !must:
+		return false
+	case browserPath(r.URL.Path):
+		http.Redirect(w, r, secondPath, http.StatusSeeOther)
+	default:
+		writeKey(w, r, http.StatusForbidden, "err.second.required")
+	}
+	return true
 }
 
 func tooMany(w http.ResponseWriter, r *http.Request) {
@@ -661,20 +687,29 @@ func oneAuthor(next http.Handler) http.Handler {
 // пока есть жетоны, проверка сразу; после — очередь, и limited получает только неверная попытка или переполнивший очередь.
 // mark — метка знакомого браузера: пока в её ведре есть жетоны, чужие ведра и очереди попытку не задерживают.
 func (c Config) checkLogin(r *http.Request, login, mark string) (u *service.UserDTO, limited bool) {
+	_, limited = c.checkAttempt(r, login, mark, func() bool {
+		u = c.identify(r)
+		return u != nil
+	})
+	return u, limited
+}
+
+// one budget for a wrong password and a wrong code
+func (c Config) checkAttempt(r *http.Request, login, mark string, try func() bool) (ok, limited bool) {
 	if c.Limiter == nil {
-		return c.identify(r), false
+		return try(), false
 	}
 	ip := limitKey(c.clientIP(r))
 	if mark != "" && c.knownLimiter != nil && c.knownLimiter.Acquire(mark) {
 		// попытка числится и за адресом, но отказать по нему ей нельзя
 		counted := c.Limiter.Acquire(ip)
-		if u = c.identify(r); u != nil {
+		if ok = try(); ok {
 			c.knownLimiter.Refund(mark)
 			if counted {
 				c.Limiter.Refund(ip)
 			}
 		}
-		return u, false
+		return ok, false
 	}
 	if len(login) > 64 { // ключ выбирает клиент: длинный не должен занимать память
 		login = login[:64]
@@ -691,25 +726,25 @@ func (c Config) checkLogin(r *http.Request, login, mark string) (u *service.User
 	}
 	if !free {
 		// один адрес держит в очереди логина не больше одной попытки и не вытесняет остальных
-		done, ok := c.Limiter.Slow(r.Context(), "ip:"+ip, c.Limiter.slow)
-		if !ok {
-			return nil, true
+		done, queued := c.Limiter.Slow(r.Context(), "ip:"+ip, c.Limiter.slow)
+		if !queued {
+			return false, true
 		}
 		defer done()
 		if login != "" {
-			done, ok := c.Limiter.Slow(r.Context(), "login:"+login, c.Limiter.slowLogin)
-			if !ok {
-				return nil, true
+			done, queued := c.Limiter.Slow(r.Context(), "login:"+login, c.Limiter.slowLogin)
+			if !queued {
+				return false, true
 			}
 			defer done()
 		}
 	}
-	if u = c.identify(r); u != nil {
+	if ok = try(); ok {
 		for _, refund := range taken {
 			refund()
 		}
 	}
-	return u, !free
+	return ok, !free
 }
 
 var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
@@ -754,21 +789,17 @@ func safeNext(v string) string {
 
 // номер входа всегда новый (от фиксации сессии)
 func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.UserDTO, next string, signedIn func()) {
-	name, allowed := c.sessionCookieName(r)
-	if !allowed {
+	if _, allowed := c.sessionCookieName(r); !allowed {
 		barePage(w, r, http.StatusForbidden, i18n.Tr(langOf(r), "errpage.https_only"))
 		return
 	}
-	if ck, err := r.Cookie(name); err == nil {
-		if old, ok := parseSession(c.SessionKey, ck.Value, time.Now()); ok {
-			if err := c.auth.CloseSession(r.Context(), old); err != nil {
-				log.Printf("вход: прежняя сессия не закрыта: %v", err)
-			}
-		}
-	}
+	c.dropSession(r)
 	now := time.Now()
-	exp := now.Add(service.SessionTTL)
 	id, err := c.auth.OpenSession(r.Context(), u.ID, false, now, now.Add(service.SessionIdle))
+	if errors.Is(err, service.ErrSecondStep) {
+		c.askCode(w, r, u, next)
+		return
+	}
 	if errors.Is(err, service.ErrBadLogin) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -777,15 +808,32 @@ func (c Config) startSession(w http.ResponseWriter, r *http.Request, u *service.
 		uiErr(w, r, fmt.Errorf("session: %w", err))
 		return
 	}
+	c.setSessionCookie(w, r, id, now)
+	if signedIn != nil {
+		signedIn()
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
+}
+
+func (c Config) dropSession(r *http.Request) {
+	name, _ := c.sessionCookieName(r)
+	if ck, err := r.Cookie(name); err == nil {
+		if old, ok := parseSession(c.SessionKey, ck.Value, time.Now()); ok {
+			if err := c.auth.CloseSession(r.Context(), old); err != nil {
+				log.Printf("вход: прежняя сессия не закрыта: %v", err)
+			}
+		}
+	}
+}
+
+func (c Config) setSessionCookie(w http.ResponseWriter, r *http.Request, id string, now time.Time) {
+	name, _ := c.sessionCookieName(r)
+	exp := now.Add(service.SessionTTL)
 	http.SetCookie(w, &http.Cookie{
 		Name: name, Value: sessionCookie(c.SessionKey, id, now, exp), Path: "/",
 		Expires: exp, MaxAge: int(service.SessionTTL / time.Second), HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: c.secure(r),
 	})
-	if signedIn != nil {
-		signedIn()
-	}
-	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 func (c Config) routesLogin(mux Mux) {

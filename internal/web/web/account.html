@@ -17,6 +17,10 @@
     {{else}}<p class="muted">{{tr "account.none"}}</p>{{end}}
   </div>
 </section>
+{{with .SecondStep}}<section class="ps-sec" id="second-step" aria-labelledby="h-second">
+  <header><h2 id="h-second">{{tr "second.title"}}</h2><p>{{tr "second.about"}}</p></header>
+  <div class="body"><p class="ps-flat"><b>{{if .On}}{{tr "second.is_enabled"}}{{else}}{{tr "second.is_disabled"}}{{end}}</b> <a href="/account/second-step">{{if .On}}{{tr "second.manage"}}{{else}}{{tr "second.setup"}}{{end}}</a></p></div>
+</section>{{end}}
 {{if .Tokens}}<section class="ps-sec" id="tokens" aria-labelledby="h-tokens">
   <header><h2 id="h-tokens">{{tr "tok.title"}}</h2><p>{{tr "tok.hint"}}</p></header>
   <div class="body">{{template "tokens-box" .UserID}}</div>
