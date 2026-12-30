@@ -35,7 +35,7 @@ func TestBrowserLogoHover(t *testing.T) {
 			mouse(600, 500)
 			if !u.jsBool(`(() => { let n = 0;
   for (const s of document.styleSheets) for (const r of s.cssRules)
-    if (r.media && r.cssText.includes(".brand-mark")) { r.media.mediaText = r.media.mediaText.replace("(hover: hover) and ", ""); n++; }
+    if (r.media && r.cssText.includes(".brand-mark")) { r.media.mediaText = r.media.mediaText.replace("(hover: hover)", "all"); n++; }
   return n === 1; })()`) {
 				u.Fatalf("the rule of the logo is not found")
 			}
@@ -63,11 +63,14 @@ func TestBrowserLogoHover(t *testing.T) {
 		u.key("Tab")
 		u.js(`document.querySelector(".brand").focus()`, nil)
 		u.wait("bars moved on focus", is(moved))
+		u.js(`document.activeElement.blur()`, nil)
+		u.wait("bars back without focus", is(rest))
 		media("light", "reduce")
 		x, y := u.point(".brand")
 		mouse(x, y)
-		if got := u.jsStr(bars); got != rest {
-			u.Errorf("reduced motion: %s", got)
+		u.wait("bars changed with reduced motion", is(moved))
+		if got := u.jsStr(`getComputedStyle(document.querySelector(".brand-mark rect")).transitionProperty`); got != "none" {
+			u.Errorf("reduced motion: transition of %s", got)
 		}
 	})
 }
