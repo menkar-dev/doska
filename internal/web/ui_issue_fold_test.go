@@ -128,6 +128,16 @@ func TestBrowserIssueSprintKeysUnfold(t *testing.T) {
 		if got := u.get(tk.ID); got.SprintID == nil || *got.SprintID != cur.ID {
 			u.Errorf("спринт не тот: %v", got.SprintID)
 		}
+
+		// out of the sprint through the field: named, and undone from the toast
+		u.click(".fr[data-field=sprint]")
+		u.click(`.fr[data-field=sprint] .yt-pop .opt[data-value=""]`)
+		u.waitToast("left Sprint 1", false)
+		u.click("#toast .toast-undo")
+		u.waitToast("Undone", false)
+		if got := u.get(tk.ID); got.SprintID == nil || *got.SprintID != cur.ID {
+			u.Errorf("the sprint is not back: %v", got.SprintID)
+		}
 	})
 }
 

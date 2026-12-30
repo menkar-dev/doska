@@ -551,8 +551,7 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 .row .row-body { display: flex; align-items: center; column-gap: 8px; }
 .row .row-body > .card-head { flex: none; flex-wrap: nowrap; }
 .row .row-body > .title { flex: 0 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-.row .blockers { flex: none; font-size: var(--fs-s); white-space: nowrap; }
-.row .blockers { margin: 0; font-weight: 500; }
+.row .blockers { flex: none; margin: 0; font-size: var(--fs-s); font-weight: 500; white-space: nowrap; }
 .row .blockers .blk { background: none; box-shadow: none; padding: 0; text-decoration: none; }
 .row .meta { flex: none; flex-wrap: nowrap; margin: 0 0 0 auto; gap: 8px; }
 .bl-tags, .bl-proj, .bl-due, .bl-prio, .bl-sp, .bl-who { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
@@ -574,7 +573,7 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
   .row > .arrows { flex-direction: row; }
 }
 @media (min-width: 761px) {
-  .row { min-height: 40px; padding-block: 4px; box-sizing: border-box; }
+  .backlog > .row { min-height: 40px; padding-block: 4px; box-sizing: border-box; }
 }
 @media (hover: none), (max-width: 760px) {
   .row-more { display: block; }
@@ -692,7 +691,6 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-more .narrow { display: none; }
 @media (min-width: 761px) {
   .yt-fields:not(.all):not(.none-empty) > .f-empty:not(.open) { display: none; }
-  .yt-fields:not(.all):not(.none-empty) > .sep:last-of-type { display: none; }
   .yt-fields.none-empty > .yt-more { display: none; }
 }
 @media (max-width: 760px) {
@@ -703,7 +701,7 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-fold:not(.shown) { display: none; }
 .yt-add-link > summary { display: none; }
 .yt-addrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
-.yt-addrow:empty { display: none; }
+.yt-addrow:not(:has(*)) { display: none; }
 .yt-addrow label.yt-btn { position: relative; }
 .yt-addrow label.yt-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .yt-addrow label.yt-btn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }

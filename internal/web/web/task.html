@@ -169,11 +169,11 @@
 {{end}}
 
 {{define "checklist"}}{{with index .T.Fields .Key}}{{$n := len .Items}}
-{{$left := .Progress.RequiredLeft}}{{$mixed := false}}{{range .Items}}{{if .Required}}{{$mixed = true}}{{end}}{{end}}
+{{$left := .Progress.RequiredLeft}}
 <details class="yt-cl{{if not $n}} yt-fold" data-fold="{{$.Key}}{{end}}" data-checklist="{{$.Key}}"{{if or $.Open $left (not $n)}} open{{end}}>
   <summary><span class="cl-title">{{$.Title}}</span>{{if $n}} <span class="cl-prog" data-cl-prog title="{{tr "cl.prog_hint"}}">{{.Progress.Done}} / {{.Progress.Total}}</span>{{end}}</summary>
   {{if $n}}<ul class="cl-items">{{range $i, $it := .Items}}
-    <li class="cl-item{{if $it.Done}} done{{end}}" data-cl-id="{{$it.ID}}" data-cl-pos="{{$i}}"><label{{if $it.Done}} title="{{tr "cl.ticked_by" (whoTitle $it.By)}}"{{end}}><input type="checkbox" data-cl-item="{{$it.ID}}"{{if $it.Done}} checked{{end}}{{if $.RO}} disabled{{end}}> <span class="cl-text">{{$it.Text}}</span></label>{{if and $mixed (not $it.Required)}} <span class="cl-opt">{{tr "cl.opt_mark"}}</span>{{end}}
+    <li class="cl-item{{if $it.Done}} done{{end}}" data-cl-id="{{$it.ID}}" data-cl-pos="{{$i}}"><label{{if $it.Done}} title="{{tr "cl.ticked_by" (whoTitle $it.By)}}"{{end}}><input type="checkbox" data-cl-item="{{$it.ID}}"{{if $it.Done}} checked{{end}}{{if $.RO}} disabled{{end}}> <span class="cl-text">{{$it.Text}}</span></label>{{if not $it.Required}} <span class="cl-opt">{{tr "cl.opt_mark"}}</span>{{end}}
       {{- if not $.RO}}<button type="button" class="cl-more" data-cl-more aria-expanded="false" aria-label="{{tr "cl.more"}}" title="{{tr "cl.more"}}">…</button><span class="cl-acts">
         <button type="button" data-cl-act="req" aria-pressed="{{$it.Required}}" title="{{if $it.Required}}{{tr "cl.make_opt"}}{{else}}{{tr "cl.make_req"}}{{end}}" aria-label="{{if $it.Required}}{{tr "cl.make_opt"}}{{else}}{{tr "cl.make_req"}}{{end}}">!</button>
         <button type="button" data-cl-act="up" title="{{tr "cl.up"}}" aria-label="{{tr "cl.up"}}">↑</button>

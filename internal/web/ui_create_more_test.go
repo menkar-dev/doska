@@ -42,6 +42,28 @@ func TestBrowserNewIssueShortForm(t *testing.T) {
 		u.wait("свёрнуто", `!document.querySelector("#dlg-issue select[name=estimate]").getClientRects().length`)
 		u.key("Escape")
 
+		// what was typed stays in sight when the rest is folded; a half-typed date is shown, not a silent refusal
+		open("/activity", "header.top [data-new=issue]")
+		u.click("#dlg-issue [data-create-more]")
+		u.fill("#dlg-issue input[name=due]", "2030-01-05")
+		u.click("#dlg-issue [data-create-more]")
+		if got := u.jsStr(createSeen); got != "title,description,project,type,assignee,priority,due" && got != "title,description,project,type,assignee,due,priority" {
+			u.Errorf("a typed date is folded: %s", got)
+		}
+		u.js(`document.querySelector("#dlg-issue input[name=due]").value = ""`, nil)
+		u.click("#dlg-issue [data-create-more]")
+		u.js(`document.querySelector("#dlg-issue input[name=due]").focus()`, nil)
+		u.key("1")
+		u.js(`document.querySelector("#dlg-issue [data-create-more]").click()`, nil)
+		u.fill("#dlg-issue input[name=title]", "Half a date")
+		u.key("Enter")
+		u.wait("the bad date is in sight", `document.querySelector("#dlg-issue").open && document.querySelector("#dlg-issue input[name=due]").getClientRects().length > 0`)
+		if got := u.text("#dlg-issue [data-create-more]"); got != "Show fewer fields" {
+			u.Errorf("caption: %q", got)
+		}
+		u.key("Escape")
+		u.js(`localStorage.setItem("tb.create.more", "0")`, nil)
+
 		// filled from the column: in sight
 		open("/?project=sf", `[data-new=issue][data-status=ready]`)
 		if got := u.jsStr(createSeen); got != "title,description,project,type,assignee,status,sprint,priority" {

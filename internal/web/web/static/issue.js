@@ -68,11 +68,12 @@
       }
       throw e;
     });
-    return TB.run(p, ok).then(() => {
+    return TB.run(p, ok).then((res) => {
       const again = field && fieldRow(field); // строка уже новая: #main перечитан
       // a field cleared while the empty ones are folded has folded away: the focus goes to what brings it back
       if (again && wantFocus && !pop) (again.offsetParent ? again : main.querySelector("[data-more-fields]") || again).focus({ preventScroll: true });
       wantFocus = false;
+      return res;
     });
   }
   let wantFocus = false;
@@ -82,7 +83,9 @@
   // сервер вводит «в спринт — из бэклога в To Do»
   const sprintControl = {
     move(value, label, seen) {
-      return patch({ sprint: value }, value ? T("js.issue.moved_to", label) : T("js.issue.removed_sprint"), "sprint", seen);
+      const was = { ...fieldRow("sprint").dataset };
+      return patch({ sprint: value }, value ? T("js.issue.moved_to", label) : T("js.issue.removed_sprint"), "sprint", seen)
+        .then((t) => { if (t) TB.sprintMoved(was, value, t); });
     },
   };
 

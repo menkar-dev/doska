@@ -21,7 +21,7 @@
       <button data-move="up" aria-label="{{tr "bl.up"}}">↑</button>
       <button data-move="down" aria-label="{{tr "bl.down"}}">↓</button>
     </div>{{end}}
-    <button type="button" class="row-more" data-row-more aria-expanded="false" aria-label="{{tr "bl.actions" .T.Handle}}">…</button>
+    {{if and (not .T.ProjectArchived) (canOn "plan" .T.Project .T.AssigneeID .T.AuthorID)}}<button type="button" class="row-more" data-row-more aria-expanded="false" aria-label="{{tr "bl.actions" .T.Handle}}">…</button>{{end}}
   </li>
 {{end}}
 

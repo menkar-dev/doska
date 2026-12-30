@@ -237,10 +237,11 @@
     try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch (_) { /* private mode */ }
     return null;
   };
-  function foldIssue(f, filled, open) {
+  function foldIssue(f, open) {
     const hidden = [];
     for (const name of REST) {
-      const el = f.elements[name].closest("label, .f-ctl"), rest = !filled[name];
+      const el = f.elements[name].closest("label, .f-ctl");
+      const rest = !(name === "status" ? wantState : f.elements[name].value);
       el.classList.toggle("f-more", rest);
       if (rest && !el.hidden) hidden.push(el.querySelector(".f-l").textContent.trim());
     }
@@ -256,18 +257,18 @@
     b.setAttribute("aria-expanded", open ? "true" : "false");
     b.hidden = !hidden.length;
     const names = hidden.slice(0, 3).map((n, i) => (i ? n.toLocaleLowerCase() : n)).join(", ");
-    b.dataset.closed = hidden.length > 3 ? T("js.app.more_fields", names, hidden.length - 3) : names;
-    b.textContent = open ? T("js.app.fields_less") : b.dataset.closed;
+    const closed = hidden.length > 3 ? T("js.app.more_fields", names, hidden.length - 3) : names;
+    b.textContent = open ? T("js.app.fields_less") : closed;
   }
   issueDlg.addEventListener("click", (e) => {
     const b = e.target.closest("[data-create-more]");
     if (!b) return;
     const open = !issueForm().classList.contains("all");
     storage(MORE, open ? "1" : "0");
-    issueForm().classList.toggle("all", open);
-    b.setAttribute("aria-expanded", open ? "true" : "false");
-    b.textContent = open ? T("js.app.fields_less") : b.dataset.closed;
+    foldIssue(issueForm(), open); // what is typed by now stays in sight
   });
+  // a half-typed date in a folded field: the browser cannot point at what is not shown
+  issueDlg.addEventListener("invalid", (e) => { if (e.target.closest(".f-more")) foldIssue(issueForm(), true); }, true);
 
   async function newIssue(btn, from) {
     const o = (btn && btn.dataset) || {}, d = issueDlg;
@@ -296,9 +297,7 @@
         d.querySelector("[data-create-link-to]").textContent = o.linkLabel || o.linkTo || "";
         const h = d.querySelector("[data-dlg-title]");
         h.textContent = o.title || h.dataset.default;
-        const e = f.elements;
-        foldIssue(f, { status: !!o.status, sprint: !!e.sprint.value, parent: !!e.parent.value, estimate: !!e.estimate.value,
-          value: !!e.value.value, due: !!e.due.value, tags: !!e.tags.value }, storage(MORE) === "1");
+        foldIssue(f, storage(MORE) === "1");
       },
       async submit(f) {
         try {
@@ -306,7 +305,7 @@
           if (made.project) storage(LAST_PROJECT, made.project);
           return made;
         } catch (e) {
-          if (!e.cancelled) f.classList.add("all"); // the refusal may be about a folded field
+          if (!e.cancelled) foldIssue(f, true); // the refusal may be about a folded field
           throw e;
         }
       },
@@ -1327,23 +1326,29 @@
     say.t = setTimeout(() => { off(); toast.className = ""; }, 10000);
   }
 
+  // d: the data of the pick before the move
+  function sprintMoved(d, sprint, t) {
+    const id = d.pickOf;
+    const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
+    const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
+      : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
+      : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
+    sayUndo(msg, () => {
+      // матрица может не разрешать обратный переход: тогда возвращается только спринт, статус ставит правило «спринт ⇔ статус»
+      const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at };
+      run(api("PATCH", "/api/v1/issues/" + id, back).catch((e) => {
+        if (e.status !== 400) throw e;
+        return api("PATCH", "/api/v1/issues/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at });
+      }), T("js.app.undone"));
+    });
+  }
+
   function moveSprint(pick, sprint, el) {
     const d = pick.dataset, id = d.pickOf;
     const done = busy(el || trigger);
     trigger = null;
     return ack((x) => api("PATCH", "/api/v1/issues/" + id, { sprint: sprint, ...x })).then((t) => {
-      const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
-      const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
-        : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
-        : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
-      return refresh().then(() => sayUndo(msg, () => {
-        // матрица может не разрешать обратный переход: тогда возвращается только спринт, статус ставит правило «спринт ⇔ статус»
-        const back = { sprint: d.pickSprint || "", status: d.pickStatus, if_updated_at: t.updated_at };
-        run(api("PATCH", "/api/v1/issues/" + id, back).catch((e) => {
-          if (e.status !== 400) throw e;
-          return api("PATCH", "/api/v1/issues/" + id, { sprint: d.pickSprint || "", if_updated_at: t.updated_at });
-        }), T("js.app.undone"));
-      }));
+      return refresh().then(() => sprintMoved(d, sprint, t));
     }).catch((e) => {
       if (e.cancelled) return refresh();
       say(e.message, true);
@@ -1802,7 +1807,7 @@
     }
   });
 
-  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }
