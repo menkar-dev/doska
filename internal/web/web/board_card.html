@@ -1,0 +1,84 @@
+{{define "card-window"}}{{$k := .Simple.Card}}{{$t := $k.T}}
+{{$live := not $t.ProjectArchived}}{{$ed := and $live (not $t.ReadOnly)}}{{$com := and $live (canOn "comment" $t.Project $t.AssigneeID $t.AuthorID)}}{{$tr := and $live (canOn "transition" $t.Project $t.AssigneeID $t.AuthorID) (gt (len $k.Columns) 1)}}{{$due := and $live (canOn "plan" $t.Project $t.AssigneeID $t.AuthorID)}}{{$as := and $live (can "assign" $t.Project)}}{{$tk := and $live (canOn "take" $t.Project $t.AssigneeID $t.AuthorID) (or (not $t.Assignee) (eq $t.Assignee $.Owner))}}{{$del := can "delete" $t.Project}}
+<div class="cshade">
+<div class="cwin" role="dialog" aria-modal="true" aria-labelledby="cw-title" tabindex="-1" data-cardwin data-id="{{$t.ID}}" data-updated="{{$t.UpdatedAt}}" data-back="{{$k.Back}}">
+  <header>
+    <div class="cp">{{if $tr}}<button type="button" class="colb" data-pop="col" data-f="col" aria-haspopup="menu" aria-expanded="false" aria-label="{{tr "sb.card_column" $t.StatusLabel}}">{{$t.StatusLabel}}{{template "sic" "down"}}</button>
+      <div class="spop cpop" role="menu" data-cpop="col" hidden>{{range $k.Columns}}<button type="button" class="o" role="menuitemradio" aria-checked="{{eq .Key $t.Status}}" data-set-column="{{.Key}}">{{.Label}}{{if eq .Key $t.Status}}<span class="e">{{template "sic" "check"}}</span>{{end}}</button>{{end}}</div>{{else}}<span class="colb">{{$t.StatusLabel}}</span>{{end}}</div>
+    <span class="grow"></span>
+    <div class="cp end"><button type="button" class="icb" data-pop="more" data-f="more" aria-haspopup="menu" aria-expanded="false" aria-label="{{tr "sb.card_menu"}}">{{template "sic" "dots"}}</button>
+      <div class="spop cpop" role="menu" data-cpop="more" hidden>
+        <button type="button" class="o" role="menuitem" data-copy-link="{{taskURL $t}}">{{template "sic" "link"}}{{tr "sb.copy_link"}}</button>
+        <button type="button" class="o" role="menuitem" data-watch="{{$t.ID}}" data-on="{{if $k.Watching}}0{{else}}1{{end}}">{{template "sic" "bell"}}{{if $k.Watching}}{{tr "sb.unwatch"}}{{else}}{{tr "sb.watch"}}{{end}}</button>
+      </div></div>
+    <a class="icb" href="{{$k.Back}}" data-close data-f="close" aria-label="{{tr "sb.close"}}">{{template "sic" "x"}}</a>
+  </header>
+  <div class="cg">
+    <div class="chead" data-edit="title">
+      <h1 id="cw-title">{{if $ed}}<button type="button" data-open-edit="title" data-f="title">{{$t.Title}}</button>{{else}}{{$t.Title}}{{end}}</h1>
+      {{if $ed}}<template data-raw="title">{{$t.Title}}</template>{{end}}
+    </div>
+    <aside class="yt-fields cside" aria-label="{{tr "iss.fields"}}">
+      <div class="fr cp">{{if or $as $tk}}<button type="button" class="frb" data-pop="who" data-f="who" aria-haspopup="menu" aria-expanded="false">{{else}}<div class="frb">{{end}}<span class="k">{{tr "sb.person"}}</span><span class="v" data-who>{{if $t.Assignee}}{{if isAgent $t.Assignee}}<span class="yt-ava agent robot">{{template "sic" "robot"}}</span>{{else}}{{ava $t.Assignee false}}{{end}}{{who $t.Assignee}}{{if isAgent $t.Assignee}} <span class="muted">{{tr "sb.agent"}}</span>{{end}}{{else}}—{{end}}</span>{{if or $as $tk}}</button>
+        <div class="spop cpop" role="menu" data-cpop="who" hidden>
+          {{if and $t.Assignee (or $as $tk)}}<button type="button" class="o" role="menuitem" data-set-who="">{{tr "sb.nobody"}}</button>{{end}}
+          {{if $as}}{{with $k.People}}<div class="grp-t">{{tr "sb.people"}}</div>{{range .}}<button type="button" class="o" role="menuitemradio" aria-checked="{{eq . $t.Assignee}}" data-set-who="{{.}}">{{ava . true}}{{who .}}</button>{{end}}{{end}}
+          {{with $k.Agents}}<hr><div class="grp-t">{{tr "sb.agents"}}</div>{{range .}}<button type="button" class="o" role="menuitemradio" aria-checked="{{eq . $t.Assignee}}" data-set-who="{{.}}"><span class="yt-ava lg agent robot">{{template "sic" "robot"}}</span>{{who .}}</button>{{end}}{{end}}
+          {{else if ne $t.Assignee $.Owner}}<button type="button" class="o" role="menuitem" data-set-who="{{$.Owner}}">{{ava $.Owner true}}{{who $.Owner}}</button>{{end}}
+        </div>{{else}}</div>{{end}}</div>
+      <div class="fr cp">{{if $due}}<button type="button" class="frb" data-pop="due" data-f="due" aria-haspopup="dialog" aria-expanded="false">{{else}}<div class="frb">{{end}}<span class="k">{{tr "sb.due"}}</span><span class="v" data-due>{{if $t.Due}}<span{{if $t.Overdue}} class="due overdue"{{end}}>{{shortDate $t.Due}}</span>{{else}}—{{end}}</span>{{if $due}}</button>
+        <div class="spop cpop form" role="dialog" aria-label="{{tr "sb.due"}}" data-cpop="due" hidden>
+          <input type="date" value="{{$t.Due}}" aria-label="{{tr "sb.due"}}" data-due-input>
+          <div class="r"><button type="button" class="primary" data-due-save>{{tr "iss.save"}}</button>{{if $t.Due}}<button type="button" data-due-clear>{{tr "sb.clear"}}</button>{{end}}</div>
+        </div>{{else}}</div>{{end}}</div>
+      <div class="fr cp">{{if $ed}}<button type="button" class="frb" data-pop="labels" data-f="labels" aria-haspopup="menu" aria-expanded="false">{{else}}<div class="frb">{{end}}<span class="k">{{tr "sb.labels"}}</span><span class="v" data-labels>{{range $t.LabelInfo}}<span class="lb" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span>{{else}}—{{end}}</span>{{if $ed}}</button>
+        <div class="spop cpop" role="menu" data-cpop="labels" hidden>
+          {{range $k.Labels}}<button type="button" class="o" role="menuitemcheckbox" aria-checked="{{.On}}" data-label-key="{{.Key}}" data-f="lb-{{.Key}}"><span class="lb" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span>{{if .On}}<span class="e">{{template "sic" "check"}}</span>{{end}}</button>{{end}}
+          <form data-form="card-label" class="r"><input name="label" maxlength="40" autocomplete="off" placeholder="{{tr "sb.new_label"}}" aria-label="{{tr "sb.new_label"}}" data-f="new-label"></form>
+        </div>{{else}}</div>{{end}}</div>
+    </aside>
+    <div class="cmain">
+      {{template "card-run" .}}
+      {{if or $t.Description $ed}}<div class="cdesc" data-edit="description">
+        {{if $t.Description}}<div class="md"{{if $ed}} data-open-edit="description"{{end}}>{{md $t.Description}}</div>{{end}}
+        {{if $ed}}<button type="button" class="cedit muted" data-open-edit="description" data-f="description">{{if $t.Description}}{{tr "sb.edit_desc"}}{{else}}{{tr "sb.add_desc"}}{{end}}</button>{{end}}
+        {{if $ed}}<template data-raw="description">{{$t.Description}}</template>{{end}}
+      </div>{{end}}
+      {{if or $k.Items (and $ed $k.AddTo)}}<section class="cblock">
+        <h3>{{tr "sb.checklist"}} {{if $k.Total}}<span>{{$k.Done}} / {{$k.Total}}</span>{{end}}</h3>
+        {{if $k.Total}}<div class="cbar" aria-hidden="true"><i style="width:{{pct $k.Done $k.Total}}%"></i></div>{{end}}
+        <ul class="ck">{{range $k.Items}}<li{{if .Done}} class="d"{{end}} data-item="{{.ID}}" data-list="{{.List}}">
+          <input type="checkbox" data-check data-f="ck-{{.ID}}" aria-label="{{.Text}}"{{if .Done}} checked{{end}}{{if not $ed}} disabled{{end}}>
+          {{if $ed}}<span class="it" data-edit="item-{{.ID}}"><button type="button" data-open-edit="item-{{.ID}}" data-f="it-{{.ID}}">{{.Text}}</button><template data-raw="item-{{.ID}}">{{.Text}}</template></span>{{else}}<span class="it">{{.Text}}</span>{{end}}</li>{{end}}</ul>
+        {{if and $ed $k.AddTo}}<form data-form="card-item" data-list="{{$k.AddTo}}" class="ck-add">{{template "sic" "plus"}}<input name="text" maxlength="200" autocomplete="off" placeholder="{{tr "cl.add_ph"}}" aria-label="{{tr "cl.add_ph"}}" data-f="new-item"></form>{{end}}
+      </section>{{end}}
+      {{if or $t.Attachments (and $ed $k.AttachMax)}}<section class="cblock">
+        <h3>{{tr "sb.files"}}</h3>
+        <div class="cfiles">{{range $t.Attachments}}<span class="fl">
+          <a href="{{.URL}}" {{if .Image}}target="_blank" rel="noopener"{{else}}download="{{.Name}}"{{end}}><span class="th">{{if .Image}}<img src="{{.URL}}" alt="" loading="lazy">{{else}}{{template "sic" "doc"}}{{end}}</span><span class="nm">{{.Name}}</span></a>
+          {{if and $live (or $del (and $com (eq .Author $.Owner)))}}<button type="button" class="x" data-file-delete="{{.ID}}" data-name="{{.Name}}" data-f="fd-{{.ID}}" aria-label="{{tr "iss.att_delete_aria" .Name}}">{{template "sic" "x"}}</button>{{end}}</span>{{end}}
+          {{if and $ed $k.AttachMax}}<button type="button" class="fl add" data-attach-open data-f="attach">{{template "sic" "clip"}}{{tr "sb.attach"}}</button><input type="file" multiple data-attach-input hidden>{{end}}
+        </div>
+      </section>{{end}}
+      {{if or $k.Comments $com}}<section class="cblock">
+        <h3>{{tr "sb.comments"}}</h3>
+        {{range $k.Comments}}<div class="cm" id="e{{.ID}}">{{if isAgent .Author}}<span class="yt-ava lg agent robot" title="{{who .Author}}">{{template "sic" "robot"}}</span>{{else}}{{ava .Author true}}{{end}}<div><b{{whoAttr .Author}}>{{who .Author}}</b> <time datetime="{{.At}}" title="{{.At}}">{{agoEn .At}}</time><div class="md">{{md .Text}}</div></div></div>{{end}}
+        {{if $com}}<form data-form="card-comment" class="cm">{{ava $.Owner true}}<div class="in"><textarea name="text" rows="1" required placeholder="{{tr "sb.comment_ph"}}" aria-label="{{tr "sb.comment_ph"}}" data-f="comment"></textarea><button class="primary">{{tr "iss.comment_btn"}}</button></div></form>{{end}}
+      </section>{{end}}
+    </div>
+  </div>
+</div>
+</div>
+{{end}}
+
+{{/* launch.js polls and drives this block */}}
+{{define "card-run"}}{{$k := .Simple.Card}}{{$t := $k.T}}{{with $k.Runs}}{{$r := .Last}}{{if $r}}{{$open := not (or (eq $t.Category "done") (eq $t.Category "cancelled") $t.ProjectArchived)}}
+<div class="crun" data-runs="{{$t.ID}}" data-seen="{{.Seen}}"{{if .Active}} data-active{{end}}{{if eq $r.State "lost"}} data-lost="{{who $r.Who}}"{{end}}>
+  {{if or $r.Active (and $open (or (eq $r.State "failed") (eq $r.State "lost") (eq $r.State "stopped")))}}<div class="agent-line{{if not $r.Active}} still{{end}}">
+    <span class="yt-ava lg agent robot">{{template "sic" "robot"}}</span>
+    <div><b>{{if eq $r.State "running"}}{{tr "sb.working" (who $r.Who)}}{{else if eq $r.State "stopping"}}{{tr "sb.stopping" (who $r.Who)}}{{else if $r.Active}}{{tr "sb.starting" (who $r.Who)}}{{else if eq $r.State "stopped"}}{{tr "sb.stopped" (who $r.Who)}}{{else if eq $r.State "lost"}}{{tr "sb.lost" (who $r.Who)}}{{else}}{{tr "sb.failed" (who $r.Who)}}{{end}}</b>
+      <small>{{if eq $r.State "running"}}{{tr "sb.started" (agoEn $r.RunningAt)}}{{else if .Waiting}}{{trk "run.wait." .Waiting}}{{else if $r.NoteCode}}{{trk "run.note." $r.NoteCode}}{{else if $r.Note}}{{$r.Note}}{{end}}</small></div>
+    {{if and .CanLaunch $r.CanStop}}<button type="button" data-run-stop="{{$r.ID}}" data-who="{{who $r.Who}}" data-f="stop">{{tr "run.stop"}}</button>{{end}}
+    {{if and .Enabled .CanLaunch $open $r.CanRetry}}<button type="button" data-run-retry="{{$r.ID}}" data-f="retry">{{tr "run.retry"}}</button>{{end}}
+  </div>{{end}}
+</div>{{end}}{{end}}{{end}}

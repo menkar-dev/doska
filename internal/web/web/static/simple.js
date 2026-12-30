@@ -223,13 +223,16 @@
 
   let popFor = "";
   const pop = () => document.querySelector("[data-col-pop]");
-  const popItems = () => [...pop().querySelectorAll(".o:not(:disabled)")];
+  const popItems = () => [...pop().querySelectorAll(".o:not(:disabled):not([hidden])")];
   const menuButton = (key) => section(key)?.querySelector("[data-col-menu]");
   function placePop(key) {
     const btn = menuButton(key), p = pop();
     const all = sections(), i = all.indexOf(section(key));
     p.querySelector('[data-act="left"]').disabled = i === 0;
     p.querySelector('[data-act="right"]').disabled = i === all.length - 1;
+    const finished = p.querySelector('[data-act="finished"]');
+    finished.hidden = all[i].dataset.cat === "cancelled";
+    finished.setAttribute("aria-checked", all[i].dataset.cat === "done" ? "true" : "false");
     p.hidden = false;
     const r = btn.getBoundingClientRect();
     p.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - p.offsetHeight - 8)) + "px";
@@ -309,6 +312,20 @@
     await TB.refresh();
   }
 
+  // marking or unmarking moves every closing date in the column, so a column with cards is asked about first
+  async function markFinished(key) {
+    const sec = section(key), done = sec.dataset.cat === "done", n = Number(sec.dataset.cards);
+    const was = "doska.cat." + columnsURL(key);
+    let category = "done";
+    if (done) {
+      category = localStorage.getItem(was);
+      if (!["backlog", "active", "waiting"].includes(category)) category = "active";
+    }
+    if (n && !await TB.yes(T(done ? "js.simple.reopen_ask" : "js.simple.finish_ask", sec.dataset.label, n))) return;
+    if (!done) localStorage.setItem(was, sec.dataset.cat);
+    later(() => TB.run(TB.api("PATCH", columnsURL(key), { category })).then(() => menuButton(key)?.focus()));
+  }
+
   function act(name) {
     const key = popFor, i = sections().indexOf(section(key));
     closePop(name === "delete");
@@ -317,6 +334,8 @@
       drawRename(true);
     } else if (name === "left" || name === "right") {
       moveColumn(key, i + (name === "left" ? -1 : 1)).then(() => menuButton(key)?.focus());
+    } else if (name === "finished") {
+      markFinished(key);
     } else if (name === "delete") {
       removeColumn(key);
     }
