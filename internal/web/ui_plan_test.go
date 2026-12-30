@@ -139,7 +139,11 @@ func TestBrowserCreateDefaultsToBacklog(t *testing.T) {
 		u.login()
 		for _, page := range []string{"/", "/backlog"} {
 			u.open(page)
-			u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог открыт", `document.querySelector("#dlg-issue").open`)
+			newBtn := "#main [data-new=issue]:not([data-parent])"
+			if page == "/backlog" {
+				newBtn = "header.top [data-new=issue]"
+			}
+			u.clickUntil(newBtn, "диалог открыт", `document.querySelector("#dlg-issue").open`)
 			f := `#dlg-issue `
 			if v := u.jsStr(`document.querySelector(` + jsq(f+"select[name=sprint]") + `).value`); v != "" {
 				u.Errorf("%s: спринт по умолчанию %q, ждали Backlog", page, v)
@@ -171,7 +175,7 @@ func TestBrowserCreateDefaultsToBacklog(t *testing.T) {
 				u.wait("новая строка подсвечена", `!!document.querySelector('li.row.just-created[data-id="`+id(tk.ID)+`"]')`)
 			}
 		}
-		u.clickUntil("#main [data-new=issue]:not([data-parent])", "диалог открыт", `document.querySelector("#dlg-issue").open`)
+		u.clickUntil("header.top [data-new=issue]", "диалог открыт", `document.querySelector("#dlg-issue").open`)
 		f := `#dlg-issue `
 		u.fill(f+"input[name=title]", "Straight into the sprint")
 		u.setValue(f+"select[name=project]", "alpha")

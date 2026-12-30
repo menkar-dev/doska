@@ -89,6 +89,7 @@ func TestBrowserIssueEmptySectionsFold(t *testing.T) {
 		u.wait("поле пункта в фокусе", `document.activeElement.matches(`+jsq(dod+"input[name=text]")+`)`)
 		u.typeText("half typed")
 		u.patch(tk.ID, map[string]any{"title": "Renamed meanwhile"})
+		u.js(`void TB.refresh()`, nil) // typing holds the automatic one back
 		u.wait("страница перечитана", `document.querySelector(".yt-summary").textContent === "Renamed meanwhile"`)
 		if !u.seen(dod+"input[name=text]") || u.jsStr(`document.querySelector(`+jsq(dod+"input[name=text]")+`).value`) != "half typed" {
 			u.Errorf("развёрнутый раздел или набранный текст потерян при обновлении")

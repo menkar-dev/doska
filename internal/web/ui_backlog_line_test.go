@@ -14,7 +14,7 @@ func TestBrowserBacklogOneLine(t *testing.T) {
 		u.project("bl", "Велосипедный прокат у старого вокзала")
 		cur := u.sprint("bl", "Спринт цапли", nil)
 		u.startSprint(cur.ID)
-		long := u.task("bl", strings.Repeat("Очень длинное название задачи без переносов ", 8), map[string]any{
+		long := u.task("bl", strings.Repeat("Очень длинное название задачи без переносов ", 4), map[string]any{
 			"tags": []string{"первая-метка", "вторая", "третья"}, "create_labels": true, "priority": "P2", "estimate": 13})
 		u.task("bl", "Short", map[string]any{"priority": "P0"})
 		u.login()

@@ -642,6 +642,11 @@ func (u *U) point(sel string) (float64, float64) {
 }
 
 func (u *U) click(sel string) {
+	// an empty field of the issue is folded: one more press, which ui_issue_fold_test.go is about
+	if strings.Contains(sel, "[data-field=") {
+		u.js(`(() => { const r = document.querySelector(`+jsq(sel)+`), b = document.querySelector("[data-more-fields]");
+  if (r && b && !r.getClientRects().length && b.getAttribute("aria-expanded") !== "true") b.click(); })()`, nil)
+	}
 	x, y := u.point(sel)
 	u.actAt = time.Now().UnixMilli()
 	for _, typ := range []string{"mouseMoved", "mousePressed", "mouseReleased"} {

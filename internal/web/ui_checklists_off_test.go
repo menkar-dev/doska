@@ -183,8 +183,8 @@ func TestBrowserChecklistTick(t *testing.T) {
 		if !u.jsBool(`document.querySelector(".yt-cl[data-checklist=cf_dod]").open`) {
 			u.Errorf("Done в In Progress должен быть раскрыт")
 		}
-		if u.jsBool(`document.querySelector(".yt-cl[data-checklist=cf_dor]").open`) {
-			u.Errorf("Ready после старта должен быть свёрнут")
+		if !u.jsBool(`document.querySelector(".yt-cl[data-checklist=cf_dor]").open`) {
+			u.Errorf("Ready с невыполненным обязательным пунктом не сворачивается")
 		}
 		if got := u.text(`.yt-cl[data-checklist=cf_dod] [data-cl-prog]`); got != "0 / 3" {
 			u.Errorf("прогресс: %q", got)

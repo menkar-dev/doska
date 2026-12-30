@@ -64,7 +64,7 @@ func TestBrowserCreateFromBacklogPeople(t *testing.T) {
 		u.task("alpha", "Known assignee", map[string]any{"assignee": "bot-docs"})
 		check := func(who string) {
 			u.open("/backlog?project=alpha")
-			f := u.newForm("#main [data-new=issue]:not([data-parent])")
+			f := u.newForm("header.top [data-new=issue]")
 			if !strings.HasSuffix(strings.ToLower(f["reporter"]), who) || f["assignee"] != "" {
 				u.Fatalf("%s: в форме автор %q, исполнитель %q", who, f["reporter"], f["assignee"])
 			}
@@ -76,7 +76,7 @@ func TestBrowserCreateFromBacklogPeople(t *testing.T) {
 			if !strings.HasPrefix(strings.TrimPrefix(u.url(), u.base), "/backlog") || plain.Assignee != "" {
 				u.Errorf("%s: адрес %s, исполнитель %q", who, u.url(), plain.Assignee)
 			}
-			u.newForm("#main [data-new=issue]:not([data-parent])")
+			u.newForm("header.top [data-new=issue]")
 			u.click("#dlg-issue [data-create-me]")
 			mine := u.submitNew("Mine by " + who)
 			u.open("/browse/" + mine.Handle())
@@ -166,7 +166,7 @@ func TestBrowserCreateNextSprintMark(t *testing.T) {
 		u.project("alpha", "Alpha")
 		u.login()
 		u.open("/backlog?project=alpha")
-		u.newForm("#main [data-new=issue]")
+		u.newForm("header.top [data-new=issue]")
 		u.setValue("#dlg-issue select[name=sprint]", "next")
 		tk := u.submitNew("Later")
 		u.waitToast("Next sprint", false)
@@ -367,7 +367,7 @@ func TestBrowserCreatePhone(t *testing.T) {
 			u.viewport(390, 844)
 			u.open("/backlog?project=alpha")
 			snap("phone-page-"+lang, 390, 844)
-			u.newForm("#main [data-new=issue]")
+			u.newForm("header.top [data-new=issue]")
 			if over := u.jsInt(`(() => { const d = ` + issueDlg + `; return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); })()`); over > 0 {
 				u.Errorf("%s: лишняя ширина %d", lang, over)
 			}
@@ -382,7 +382,7 @@ func TestBrowserCreatePhone(t *testing.T) {
 				u.dark(dark)
 				theme := map[bool]string{false: "light", true: "dark"}[dark]
 				u.open("/backlog?project=alpha")
-				u.newForm("#main [data-new=issue]")
+				u.newForm("header.top [data-new=issue]")
 				snap("backlog-"+lang+"-"+theme, 1280, 900)
 				u.open("/?project=alpha")
 				snap("board-"+lang+"-"+theme, 1280, 900)

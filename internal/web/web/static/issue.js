@@ -806,6 +806,7 @@
     e.preventDefault();
     const text = f.elements.text.value.trim();
     if (!text) return;
+    unfolded.add("add:" + f.closest("[data-checklist]").dataset.checklist); // the form stays for the next item
     clSend(f.closest("[data-checklist]").dataset.checklist, { add: [{ text, required: f.elements.required.checked }] }, "[data-cl-add] input[name=text]");
   });
   const clText = (root, id) => {
