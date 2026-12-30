@@ -29,7 +29,7 @@ func (s *Store) ProjectRepo() issue.ProjectRepo { return projectRepo{q: s.DB} }
 
 const projectSelect = `SELECT p.key, COALESCE(p.prefix, ''), p.name, p.color, p.workflow_id, w.name, p.archived_at,
 			(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.project = p.key AND st.category NOT IN ('done', 'cancelled')),
-			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key) FROM projects p JOIN workflows w ON w.id = p.workflow_id`
+			(SELECT COUNT(*) FROM tasks t WHERE t.project = p.key), p.mode FROM projects p JOIN workflows w ON w.id = p.workflow_id`
 
 func (r projectRepo) Projects(ctx context.Context, includeArchived bool) ([]*issue.Project, error) {
 	q := sqlq.Cat(sqlq.Const(projectSelect))
@@ -46,7 +46,7 @@ func (r projectRepo) Projects(ctx context.Context, includeArchived bool) ([]*iss
 	for rows.Next() {
 		var p issue.Project
 		var arch sql.NullString
-		if err := rows.Scan(&p.Key, &p.Prefix, &p.Name, &p.Color, &p.WorkflowID, &p.Workflow, &arch, &p.Open, &p.Total); err != nil {
+		if err := rows.Scan(&p.Key, &p.Prefix, &p.Name, &p.Color, &p.WorkflowID, &p.Workflow, &arch, &p.Open, &p.Total, &p.Mode); err != nil {
 			return nil, err
 		}
 		p.Archived, p.ArchivedAt = arch.Valid, arch.String

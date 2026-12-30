@@ -32,6 +32,8 @@ type WorkflowDTO struct {
 	Transitions []TransitionDTO `json:"transitions"`
 	Projects    []string        `json:"projects"`
 	UpdatedAt   string          `json:"updated_at"`
+	// the simple project these columns belong to
+	Project string `json:"project,omitempty"`
 }
 
 type WorkflowView struct {
@@ -54,7 +56,7 @@ type StatusInfo struct {
 }
 
 func workflowDTO(w *workflow.Workflow) WorkflowDTO {
-	d := WorkflowDTO{ID: w.ID, Name: w.Name, Default: w.Default, UpdatedAt: w.UpdatedAt,
+	d := WorkflowDTO{ID: w.ID, Name: w.Name, Default: w.Default, UpdatedAt: w.UpdatedAt, Project: w.Project,
 		Statuses: make([]StatusDTO, len(w.Statuses)), Transitions: make([]TransitionDTO, len(w.Transitions)),
 		Projects: append([]string{}, w.Projects...)}
 	for i, s := range w.Statuses {

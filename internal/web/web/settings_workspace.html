@@ -25,7 +25,7 @@
   <header><h2 id="h-workflows">{{tr "set.workflows"}}</h2><p>{{tr "set.hint"}}</p></header>
   <div class="body">
   <nav class="tabs">
-    {{range .Workflows}}<a href="/settings/workspace?wf={{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}class="on"{{end}}>{{.Name}}{{if .Default}}{{tr "set.default"}}{{end}}</a>{{end}}
+    {{range .Workflows}}<a href="/settings/workspace?wf={{.ID}}" {{if and $.Current (eq .ID $.Current.ID)}}class="on"{{end}}>{{.Name}}{{if .Default}}{{tr "set.default"}}{{end}}{{if not .Projects}}<small class="muted wf-unused">{{tr "set.wf_unused"}}</small>{{end}}</a>{{end}}
     <button type="button" class="link" data-new="workflow">{{tr "set.new_workflow"}}</button>
   </nav>
   {{with .Current}}

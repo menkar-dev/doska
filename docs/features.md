@@ -19,6 +19,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | **Search** | JQL-style queries with suggestions, saved filters; `assignee` and `creator` (`reporter`) for who does it and who created it |
 | | Bulk edit, and commands from the keyboard |
 | **Workflow** | Statuses and transitions of each project's own, enforced by the server |
+| | Simple mode for a project: its own columns, edited by its administrators, free movement; switched back and forth without losing anything |
 | | Checklists: what must be ready before work starts and before an issue is closed |
 | **Notifications** | Inbox, watching issues, activity feed |
 | **Code** | Branches, pull requests and test results from GitHub on the issue page |

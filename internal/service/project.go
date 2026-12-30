@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -103,10 +104,47 @@ func (s *ProjectService) Update(ctx context.Context, key string, in ProjectInput
 	if err := s.requireAdminister(ctx, key); err != nil {
 		return nil, err
 	}
+	// switching moves cards and shows a plan first, so it is not an edit of a field
+	if in.Mode != "" {
+		return nil, i18n.Invalid("err.project.mode_patch")
+	}
 	if err := issue.UpdateProject(ctx, s.units, key, in.model()); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, key)
+}
+
+// SetMode switches the project between the simple and the full mode; with DryRun only the plan.
+func (s *ProjectService) SetMode(ctx context.Context, key string, in ModeInputDTO) (*ModePlanDTO, error) {
+	if err := s.requireAdminister(ctx, key); err != nil {
+		return nil, err
+	}
+	p, err := issue.SetProjectMode(ctx, s.units, key, in.model())
+	return modePlanDTO(p), err
+}
+
+func (s *ProjectService) AddColumn(ctx context.Context, project string, in ColumnInputDTO) (*ColumnsDTO, error) {
+	if err := s.requireAdminister(ctx, project); err != nil {
+		return nil, err
+	}
+	w, err := issue.AddColumn(ctx, s.units, project, in.model())
+	return columnsDTO(project, w), err
+}
+
+func (s *ProjectService) UpdateColumn(ctx context.Context, project, key string, in ColumnInputDTO) (*ColumnsDTO, error) {
+	if err := s.requireAdminister(ctx, project); err != nil {
+		return nil, err
+	}
+	w, err := issue.UpdateColumn(ctx, s.units, project, key, in.model())
+	return columnsDTO(project, w), err
+}
+
+func (s *ProjectService) RemoveColumn(ctx context.Context, project, key, to, author string) (*ColumnsDTO, error) {
+	if err := s.requireAdminister(ctx, project); err != nil {
+		return nil, err
+	}
+	w, err := issue.RemoveColumn(ctx, s.units, project, key, to, author)
+	return columnsDTO(project, w), err
 }
 
 func (s *ProjectService) Archive(ctx context.Context, key string, confirm bool, author string) (*ProjectDTO, error) {

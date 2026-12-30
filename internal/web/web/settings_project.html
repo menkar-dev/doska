@@ -37,6 +37,11 @@
   <header><h2 id="h-general">{{tr "set.general"}}</h2><p>{{tr "set.general_hint"}}</p></header>
   <div class="body">
     <div class="ps-form">
+      <label>{{tr "mode.title"}}</label>
+      <div class="row"><span class="yt-seg" data-mode="{{.Project.Mode}}">
+        <button type="button" data-mode-set="simple" {{if eq .Project.Mode "simple"}}class="on" aria-pressed="true"{{end}} {{if .Project.Archived}}disabled{{end}}>{{tr "mode.simple"}}</button>
+        <button type="button" data-mode-set="full" {{if eq .Project.Mode "full"}}class="on" aria-pressed="true"{{end}} {{if .Project.Archived}}disabled{{end}}>{{tr "mode.full"}}</button>
+      </span></div>
       <label for="g-name">{{tr "set.name"}}</label>
       <input id="g-name" name="name" data-track value="{{.Project.Name}}" maxlength="80" {{if .Project.Archived}}disabled{{end}}>
       <label>{{tr "set.key"}}</label>
@@ -60,21 +65,21 @@
 <section class="ps-sec" id="people" data-people="{{.Project.Key}}" aria-labelledby="h-people">{{template "people" .}}</section>
 
 <section class="ps-sec" id="workflow" data-sec="workflow" aria-labelledby="h-workflow">
-  <header><h2 id="h-workflow">{{tr "set.workflow"}}</h2><p>{{tr "set.workflow_hint"}}</p></header>
+  <header><h2 id="h-workflow">{{tr "set.workflow"}}</h2><p>{{if eq .Project.Mode "simple"}}{{tr "set.columns_hint"}}{{else}}{{tr "set.workflow_hint"}}{{end}}</p></header>
   <div class="body">
   {{with .Current}}
     <div class="ps-wfline">
       <label for="w-cur"><b>{{tr "set.workflow"}}</b></label>
       <select id="w-cur" disabled><option>{{.Name}}</option></select>
       <span class="muted small">{{if $.IsAdmin}}{{tr "set.used_by" (len .Projects)}} · {{end}}{{tr "set.n_statuses" (len .Statuses)}}</span>
-      {{if $.IsAdmin}}<a class="small" href="/settings/workspace?wf={{.ID}}#workflows">{{tr "set.edit_workflows"}}</a>{{end}}
+      {{if and $.IsAdmin (not .Project)}}<a class="small" href="/settings/workspace?wf={{.ID}}#workflows">{{tr "set.edit_workflows"}}</a>{{end}}
     </div>
     <div class="ps-flow" role="list" aria-label="{{tr "set.statuses_in_order"}}">
       {{range $i, $s := .Statuses}}{{if $i}}<span class="ps-arrow" aria-hidden="true">→</span>{{end}}<span role="listitem" class="ps-st{{if $s.Queue}} q{{end}}" style="--c:{{$s.Color}}">{{$s.Label}}</span>{{end}}
     </div>
     <p class="muted small ps-flat">{{tr "set.flow_hint"}}</p>
   {{end}}
-  {{if and .IsAdmin (not .Project.Archived)}}
+  {{if and .IsAdmin (not .Project.Archived) (ne .Project.Mode "simple")}}
     <details class="ps-change" data-wf-change>
       <summary>{{tr "set.change_wf"}}</summary>
       <div class="ps-wfline"><label for="w-new">{{tr "set.move_to"}}</label>
@@ -101,7 +106,7 @@
       </select>
       <div class="t"><span>{{tr "set.board_groups_hint"}}</span></div>
     </div>
-    {{with .Current}}
+    {{with .Current}}{{if not .Project}}
     <div class="ps-opt ps-block">
       <div class="ps-wfline spread"><b>{{tr "set.wip_title"}}</b>{{if $.IsAdmin}}<a class="small" href="/settings/workspace?wf={{.ID}}#workflows">{{tr "set.wip_change"}}</a>{{end}}</div>
       <span class="muted small">{{tr "set.wip_hint" .Name}}</span>
@@ -109,7 +114,7 @@
         {{range .Statuses}}<tr data-wip-status="{{.Key}}"><td><span class="ps-st{{if .Queue}} q{{end}}" style="--c:{{.Color}}">{{.Label}}</span></td><td class="r">{{if .WIP}}<b>{{.WIP}}</b>{{else}}<span class="muted">{{tr "set.no_limit"}}</span>{{end}}</td></tr>{{end}}
       </tbody></table>
     </div>
-    {{end}}
+    {{end}}{{end}}
   </div>
   {{if not .Project.Archived}}{{template "set-save" "board"}}{{end}}
 </section>
@@ -151,4 +156,4 @@
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "prm.save"}}</button></div>
   </form>
-</dialog>{{if .IsAdmin}}{{template "dlg-project" .}}{{template "dlg-runner" .}}{{end}}{{end}}
+</dialog>{{template "dlg-mode" .}}{{if .IsAdmin}}{{template "dlg-project" .}}{{template "dlg-runner" .}}{{end}}{{end}}

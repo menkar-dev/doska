@@ -203,6 +203,26 @@
     });
   });
 
+  root.querySelectorAll("[data-mode-set]").forEach((b) => b.addEventListener("click", async () => {
+    const mode = b.dataset.modeSet;
+    if (mode === b.parentElement.dataset.mode) return;
+    const url = "/api/v1/projects/" + encodeURIComponent(PROJECT) + "/mode";
+    const dlg = document.getElementById("dlg-mode");
+    try {
+      const plan = await api("PUT", url, { mode, dry_run: true });
+      dlg.querySelectorAll("[data-mode-to]").forEach((e) => { e.hidden = e.dataset.modeTo !== mode; });
+      dlg.querySelectorAll("[data-count]").forEach((e) => { e.textContent = plan.counts[e.dataset.count]; });
+      const moves = dlg.querySelector("[data-mode-moves]");
+      moves.hidden = !plan.moves.length;
+      moves.querySelector("ul").replaceChildren(...plan.moves.map((m) => {
+        const li = document.createElement("li");
+        li.textContent = m.from_label + " → " + m.to_label + ": " + m.count;
+        return li;
+      }));
+      if (await window.TB.formDialog(dlg, { focus: "button.primary", submit: () => api("PUT", url, { mode }) })) location.reload();
+    } catch (err) { fail(err); }
+  }));
+
   const wfNew = root.querySelector("[data-wf-new]");
   if (wfNew) {
     const box = root.querySelector("[data-wf-change] [data-plan]");

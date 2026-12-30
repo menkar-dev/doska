@@ -621,7 +621,7 @@ func (t demoTx) RemoveDemoRest(ctx context.Context) error {
 	}
 	// Процесс, ставший общим по умолчанию или взятый другим проектом, остаётся.
 	if err := exec(`DELETE FROM workflows WHERE id = ? AND NOT COALESCE(is_default, FALSE)
-		AND NOT EXISTS (SELECT 1 FROM projects WHERE workflow_id = ?)`, m.Workflow, m.Workflow); err != nil {
+		AND NOT EXISTS (SELECT 1 FROM projects WHERE workflow_id = ? OR full_workflow_id = ?)`, m.Workflow, m.Workflow, m.Workflow); err != nil {
 		return err
 	}
 	for _, id := range m.Users {

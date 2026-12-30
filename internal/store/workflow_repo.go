@@ -30,7 +30,7 @@ func (s *Store) WorkflowRepo() issue.WorkflowRepo { return workflowRepo{q: s.DB}
 
 func (r workflowRepo) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
 	w := &workflow.Workflow{ID: id, Statuses: []workflow.WStatus{}, Transitions: []workflow.Transition{}, Projects: []string{}}
-	err := r.q.QueryRowContext(ctx, `SELECT name, is_default, updated_at FROM workflows WHERE id = ?`, id).Scan(&w.Name, &w.Default, &w.UpdatedAt)
+	err := r.q.QueryRowContext(ctx, `SELECT name, is_default, updated_at, COALESCE(project_key, '') FROM workflows WHERE id = ?`, id).Scan(&w.Name, &w.Default, &w.UpdatedAt, &w.Project)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}

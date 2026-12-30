@@ -328,7 +328,12 @@
   }
   const newProject = () => keyedDialog("dlg-project", {
     prepare: (f) => { listOwners(f).catch((e) => say(e.message, true)); },
-    submit: (d) => { d.workflow_id = Number(d.workflow_id); return api("POST", "/api/v1/projects", d); },
+    submit: (d) => {
+      // a simple project has columns of its own; the full mode then uses the default workflow
+      if (d.mode === "simple") delete d.workflow_id;
+      else d.workflow_id = Number(d.workflow_id);
+      return api("POST", "/api/v1/projects", d);
+    },
   });
   creators.filter = async (btn) => {
     const q = main.querySelector("input[name=jql]");

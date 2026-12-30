@@ -13,6 +13,7 @@ type ProjectDTO struct {
 	ArchivedAt string `json:"archived_at,omitempty"`
 	Open       int    `json:"open_tasks"`
 	Total      int    `json:"tasks"`
+	Mode       string `json:"mode"` // simple | full
 }
 
 func projectDTO(p *issue.Project) *ProjectDTO {
@@ -20,7 +21,7 @@ func projectDTO(p *issue.Project) *ProjectDTO {
 		return nil
 	}
 	return &ProjectDTO{Key: p.Key, Prefix: p.Prefix, Name: p.Name, Color: p.Color, WorkflowID: p.WorkflowID,
-		Workflow: p.Workflow, Archived: p.Archived, ArchivedAt: p.ArchivedAt, Open: p.Open, Total: p.Total}
+		Workflow: p.Workflow, Archived: p.Archived, ArchivedAt: p.ArchivedAt, Open: p.Open, Total: p.Total, Mode: p.Mode}
 }
 
 func projectDTOs(ps []*issue.Project) []*ProjectDTO {
@@ -40,10 +41,12 @@ type ProjectInputDTO struct {
 	Author     string  `json:"author"`
 	// creation only: who gets the administrator role of the project
 	Owner string `json:"owner"`
+	// creation only: simple or full, full by default
+	Mode string `json:"mode"`
 }
 
 func (in ProjectInputDTO) model() issue.ProjectInput {
-	return issue.ProjectInput{Key: in.Key, Prefix: in.Prefix, Name: in.Name, Color: in.Color, WorkflowID: in.WorkflowID, Author: in.Author, Owner: in.Owner}
+	return issue.ProjectInput{Key: in.Key, Prefix: in.Prefix, Name: in.Name, Color: in.Color, WorkflowID: in.WorkflowID, Author: in.Author, Owner: in.Owner, Mode: in.Mode}
 }
 
 type BoardCfgDTO struct {

@@ -4,6 +4,23 @@
 
 ## Unreleased
 
+**Simple mode**
+
+A project is now either simple or full. A simple project has its own columns, a card goes to any of them, and its
+administrators add, rename, move and remove columns. A new one starts with To do, In progress, Waiting for a decision,
+Done and Won't do. The dialog of a new project offers both modes with Simple selected; existing projects, and projects made
+through REST or MCP without `mode`, are full.
+
+The mode is switched in the project's settings and nothing is deleted. Full to simple keeps the columns with their
+status keys and drops transitions and WIP limits; full brings the project's workflow back as it was. A card in a column
+that the full workflow does not have goes to the closest status of the same category, and returns to its column on the way
+back if it has not been moved since. A running sprint goes on.
+
+REST: `mode` in `POST /api/v1/projects` and in project answers, `PUT /api/v1/projects/{key}/mode`
+(`{"mode": "simple", "dry_run": true}`), `POST /api/v1/projects/{key}/columns`,
+`PATCH` and `DELETE /api/v1/projects/{key}/columns/{status}` (`?to=` takes the cards). MCP: `mode` in `create_project`,
+`set_project_mode`.
+
 **Permissions: a new standard scheme**
 
 A new board starts with it: the table in [README](README.md#roles). The role Reporter is built in.

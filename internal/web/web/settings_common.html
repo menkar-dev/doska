@@ -38,6 +38,32 @@
 
 {{define "set-save"}}<footer><button type="button" class="primary" data-save{{if eq . "general"}} data-act="save-project"{{else if eq . "board"}} data-board-save{{else if eq . "checklists"}} data-cl-save{{else if eq . "launch"}} data-launch-save{{end}} disabled>{{tr "set.save_changes"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
 
+{{define "mode-tile"}}<label class="mode-tile">
+  <span class="mode-pic mode-pic-{{.}}" aria-hidden="true"><i></i><i></i><i></i>{{if eq . "full"}}<i></i><i class="chart"></i>{{end}}</span>
+  <span class="mode-name"><input type="radio" name="mode" value="{{.}}" {{if eq . "simple"}}checked{{end}}> <b>{{if eq . "simple"}}{{tr "mode.simple"}}{{else}}{{tr "mode.full"}}{{end}}</b></span>
+  <span class="muted small">{{if eq . "simple"}}{{tr "mode.simple_desc"}}{{else}}{{tr "mode.full_desc"}}{{end}}</span>
+</label>{{end}}
+
+{{define "dlg-mode"}}
+<dialog class="modal" id="dlg-mode" aria-labelledby="dlg-mode-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-mode-h"><span data-mode-to="simple">{{tr "mode.to_simple"}}</span><span data-mode-to="full">{{tr "mode.to_full"}}</span></h2>
+    <div class="mode-box"><b>{{tr "mode.stays"}}</b><dl>
+      {{template "mode-row" (dict "K" "columns" "L" (tr "mode.columns"))}}{{template "mode-row" (dict "K" "cards" "L" (tr "mode.cards"))}}{{template "mode-row" (dict "K" "labels" "L" (tr "mode.labels"))}}{{template "mode-row" (dict "K" "comments" "L" (tr "mode.comments"))}}{{template "mode-row" (dict "K" "files" "L" (tr "mode.files"))}}
+    </dl></div>
+    <div class="mode-box hidden-box"><b><span data-mode-to="simple">{{tr "mode.hidden"}}</span><span data-mode-to="full">{{tr "mode.shown"}}</span></b><dl>
+      {{template "mode-row" (dict "K" "sprints" "L" (tr "mode.sprints"))}}{{template "mode-row" (dict "K" "estimates" "L" (tr "mode.estimates"))}}{{template "mode-row" (dict "K" "epics" "L" (tr "mode.epics"))}}{{template "mode-row" (dict "K" "links" "L" (tr "mode.links"))}}{{template "mode-row" (dict "K" "releases" "L" (tr "mode.releases"))}}
+    </dl></div>
+    <div class="f-wide" data-mode-moves hidden><b>{{tr "mode.moves"}}</b><ul></ul></div>
+    <p class="f-wide muted small" data-mode-to="simple">{{tr "mode.back"}}</p>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "mode.switch"}}</button></div>
+  </form>
+</dialog>
+{{end}}
+
+{{define "mode-row"}}<dt>{{.L}}</dt><dd data-count="{{.K}}"></dd>{{end}}
+
 {{define "dlg-project"}}
 <dialog class="modal" id="dlg-project" aria-labelledby="dlg-project-h">
   <form class="modal-form" method="dialog" data-set-create="project">
@@ -46,7 +72,11 @@
     <label><span class="f-l">{{tr "set.dlg_key"}}</span><input name="key" required pattern="[a-z0-9][a-z0-9._\-]{0,59}" data-key-from="name" autocomplete="off"></label>
     <label title="{{tr "set.new_prefix_hint"}}"><span class="f-l">{{tr "set.prefix"}}</span><input name="prefix" size="8" maxlength="10" pattern="[A-Za-z][A-Za-z0-9]{1,9}" autocomplete="off"></label>
     <label><span class="f-l">{{tr "set.color"}}</span><input type="color" name="color" value="#5c7cfa"></label>
-    <label><span class="f-l">{{tr "set.workflow"}}</span><select name="workflow_id">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <fieldset class="f-wide mode-pick"><legend class="f-l">{{tr "mode.title"}}</legend>
+      {{template "mode-tile" "simple"}}{{template "mode-tile" "full"}}
+      <p class="muted small">{{tr "mode.anytime"}}</p>
+    </fieldset>
+    <label class="f-full"><span class="f-l">{{tr "set.workflow"}}</span><select name="workflow_id">{{range .Workflows}}<option value="{{.ID}}" {{if .Default}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
     <label class="f-wide"><span class="f-l">{{tr "set.new_owner"}}</span><select name="owner"><option value="">{{tr "set.new_owner_default"}}</option></select></label>
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{.Tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.create_project"}}</button></div>

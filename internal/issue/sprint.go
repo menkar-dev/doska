@@ -25,7 +25,8 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 		// Только очередь: работу правило не начинает.
 		return wf.SprintEnterStatus(t.Status), nil
 	}
-	if t.Category == "backlog" {
+	// a simple project may have no backlog column left: the card stays where it is
+	if t.Category == "backlog" || wf.Project != "" && wf.FirstOf("backlog") == nil {
 		return "", nil
 	}
 	key, hint := wf.SprintLeaveStatus(t.Status)

@@ -120,6 +120,10 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 	if err != nil {
 		return "", err
 	}
+	mode, err := normMode(in.Mode, ModeFull)
+	if err != nil {
+		return "", err
+	}
 	color := ""
 	if in.Color != nil {
 		if color, err = NormColor(*in.Color); err != nil {
@@ -138,6 +142,9 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		if err != nil {
 			return err
 		}
+		if err := refusePrivate(w); err != nil {
+			return err
+		}
 		if _, found, _ := tx.ProjectDetail(ctx, key); found {
 			return i18n.Conflict("err.conflict.project_exists", key)
 		}
@@ -147,6 +154,19 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 		}
 		if err := insertProject(ctx, tx, key, name, color, wid, prefix); err != nil {
 			return err
+		}
+		if mode == ModeSimple {
+			pid, err := newColumns(ctx, wf, key, wf.SimpleTemplate())
+			if err != nil {
+				return err
+			}
+			// a workflow named at creation is the one the full mode will use
+			if err := tx.SetMode(ctx, key, mode, pid, in.WorkflowID); err != nil {
+				return err
+			}
+			if w, err = LoadWorkflow(ctx, wf, pid); err != nil {
+				return err
+			}
 		}
 		if err := SeedQuick(ctx, atx.QuickTx(), key); err != nil {
 			return err

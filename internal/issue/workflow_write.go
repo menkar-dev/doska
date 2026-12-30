@@ -208,7 +208,6 @@ func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to
 		if !m.Moves() {
 			continue
 		}
-		ts := to.Status(m.To)
 		// Карточки архивных проектов уезжают только из удаляемого статуса; при смене категории они в Skipped.
 		scope.Archived = m.Archived > 0
 		rows, err := wf.MovableTasks(ctx, m.From, scope)
@@ -216,38 +215,45 @@ func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to
 			return 0, err
 		}
 		for _, r := range rows {
-			var doneAt *string
-			if workflow.IsClosed(ts.Category) {
-				now := tx.Stamp()
-				doneAt = &now
-				if r.DoneAt != nil {
-					doneAt = r.DoneAt
-				}
-			}
-			if err := tx.SetStatus(ctx, r.ID, m.To, doneAt); err != nil {
+			if err := moveCard(ctx, tx, r, m, to, author, why); err != nil {
 				return 0, err
-			}
-			text := Ev("ev.status_remap", St{WF: m.FromWF, Key: m.From, Lab: m.FromLabel}, StOf(to, ts), why)
-			if m.From == m.To {
-				text = Ev("ev.status_cat", StOf(to, ts), Cat(m.FromCategory), Cat(m.ToCategory), why)
-			}
-			if err := tx.Emit(ctx, &EntryAppended{Task: r.ID, Author: author, Event: text}); err != nil {
-				return 0, err
-			}
-			if workflow.IsClosed(m.FromCategory) != workflow.IsClosed(ts.Category) {
-				if err := tx.Emit(ctx, &BlockerStateChanged{Blocker: r.ID, Closed: workflow.IsClosed(ts.Category), Author: author}); err != nil {
-					return 0, err
-				}
-			}
-			if workflow.IsClosed(m.FromCategory) && !workflow.IsClosed(ts.Category) {
-				if err := detachFromClosedSprint(ctx, tx, r.ID, author, why); err != nil {
-					return 0, err
-				}
 			}
 			moved++
 		}
 	}
 	return moved, nil
+}
+
+// the card's status must already belong to to's project
+func moveCard(ctx context.Context, tx AdminTx, r MovableTask, m Move, to *workflow.Workflow, author string, why i18n.M) error {
+	ts := to.Status(m.To)
+	var doneAt *string
+	if workflow.IsClosed(ts.Category) {
+		now := tx.Stamp()
+		doneAt = &now
+		if r.DoneAt != nil {
+			doneAt = r.DoneAt
+		}
+	}
+	if err := tx.SetStatus(ctx, r.ID, m.To, doneAt); err != nil {
+		return err
+	}
+	text := Ev("ev.status_remap", St{WF: m.FromWF, Key: m.From, Lab: m.FromLabel}, StOf(to, ts), why)
+	if m.From == m.To {
+		text = Ev("ev.status_cat", StOf(to, ts), Cat(m.FromCategory), Cat(m.ToCategory), why)
+	}
+	if err := tx.Emit(ctx, &EntryAppended{Task: r.ID, Author: author, Event: text}); err != nil {
+		return err
+	}
+	if workflow.IsClosed(m.FromCategory) != workflow.IsClosed(ts.Category) {
+		if err := tx.Emit(ctx, &BlockerStateChanged{Blocker: r.ID, Closed: workflow.IsClosed(ts.Category), Author: author}); err != nil {
+			return err
+		}
+	}
+	if workflow.IsClosed(m.FromCategory) && !workflow.IsClosed(ts.Category) {
+		return detachFromClosedSprint(ctx, tx, r.ID, author, why)
+	}
+	return nil
 }
 
 // Состав закрытого спринта заморожен, а задача снова планируется.
@@ -439,6 +445,13 @@ func planProject(ctx context.Context, wf WorkflowRepo, key string, in *ProjectWo
 	if err != nil {
 		return nil, ws, err
 	}
+	// a simple project keeps its own columns, and nobody else may take them
+	if err := refusePrivate(cur); err != nil {
+		return nil, ws, err
+	}
+	if err := refusePrivate(next); err != nil {
+		return nil, ws, err
+	}
 	ws = [2]*workflow.Workflow{cur, next}
 	counts, err := wf.ProjectStatusCounts(ctx, key)
 	if err != nil {
@@ -456,6 +469,13 @@ func planProject(ctx context.Context, wf WorkflowRepo, key string, in *ProjectWo
 		plan.Ev = []i18n.M{Ev("au.plan_project", key, cur.Name, next.Name)}
 	}
 	return plan, ws, nil
+}
+
+func refusePrivate(w *workflow.Workflow) error {
+	if w.Project != "" {
+		return i18n.Invalid("err.wf.private", w.Project)
+	}
+	return nil
 }
 
 // Права проверяет вызывающий сервис.
@@ -515,6 +535,9 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 	in.Author = AuthorOr(in.Author)
 	cur, err := LoadWorkflow(ctx, repo, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := refusePrivate(cur); err != nil {
 		return nil, err
 	}
 	if err := checkWorkflowSeen(in.IfSeen, cur); err != nil {
@@ -629,6 +652,16 @@ func DeleteWorkflow(ctx context.Context, r AdminRepo, id int64, author string) e
 		}
 		if w.Default {
 			return i18n.Invalid("err.wf.delete_default", w.Name)
+		}
+		if err := refusePrivate(w); err != nil {
+			return err
+		}
+		kept, err := wf.RememberedBy(ctx, id)
+		if err != nil {
+			return err
+		}
+		if len(kept) > 0 {
+			return i18n.Invalid("err.wf.in_use", w.Name, strings.Join(kept, ", "))
 		}
 		if len(w.Projects) > 0 {
 			return i18n.Invalid("err.wf.in_use", w.Name, strings.Join(w.Projects, ", "))

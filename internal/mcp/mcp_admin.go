@@ -104,6 +104,14 @@ type createProjectIn struct {
 	Color      string `json:"color,omitempty" jsonschema:"#rrggbb"`
 	WorkflowID int64  `json:"workflow_id,omitempty" jsonschema:"workflow number (list_workflows); the default one if omitted"`
 	Owner      string `json:"owner,omitempty" jsonschema:"user or agent name that gets the administrator role of the project"`
+	Mode       string `json:"mode,omitempty" jsonschema:"simple (own columns, free moves) or full (default)"`
+}
+
+type setProjectModeIn struct {
+	Author  string `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
+	Project string `json:"project" jsonschema:"project key"`
+	Mode    string `json:"mode" jsonschema:"simple or full"`
+	DryRun  *bool  `json:"dry_run,omitempty" jsonschema:"true (default) — only the plan; false — apply, allowed for agents only when no issue changes its status"`
 }
 
 type updateProjectIn struct {
@@ -349,7 +357,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		pi := service.ProjectInputDTO{Key: in.Key, Name: &in.Name, WorkflowID: in.WorkflowID, Author: in.Author, Owner: in.Owner}
+		pi := service.ProjectInputDTO{Key: in.Key, Name: &in.Name, WorkflowID: in.WorkflowID, Author: in.Author, Owner: in.Owner, Mode: in.Mode}
 		if in.Prefix != "" {
 			pi.Prefix = &in.Prefix
 		}
@@ -546,7 +554,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 			}
 			return textResult(v)
 		}
-		out, err := svc.Workflows().Views(ctx)
+		out, err := svc.Workflows().Shared(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -599,6 +607,22 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 			pi.DryRun, pi.NoMoves = dry, noMoves
 			return svc.Workflows().SetProject(ctx, in.Project, pi)
 		})
+	})
+
+	addTool(s, &mcp.Tool{
+		Name:        "set_project_mode",
+		Annotations: closedW,
+		Description: "Switch a project between simple (its own columns, free moves) and full mode (project administrators). Nothing is deleted. Without dry_run=false it is only a plan. " +
+			"Applying is allowed here only when no issue changes its status.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in setProjectModeIn) (*mcp.CallToolResult, any, error) {
+		if err := needAuthor(in.Author); err != nil {
+			return nil, nil, err
+		}
+		p, err := svc.Projects().SetMode(ctx, in.Project, service.ModeInputDTO{Mode: in.Mode, DryRun: wantDry(in.DryRun), Author: in.Author, NoMoves: true})
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(p)
 	})
 
 	addTool(s, &mcp.Tool{
