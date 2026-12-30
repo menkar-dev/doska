@@ -425,8 +425,8 @@ the board**, and keep a second copy of it: without it the copies are useless. Of
 
    ```bash
    gpg --quick-gen-key "doska backup" default default never
-   gpg --armor --export "doska backup" > backup.pub.asc
-   gpg --armor --export-secret-keys "doska backup" > doska-backup-secret.asc
+   gpg --armor --output backup.pub.asc --export "doska backup"
+   gpg --armor --output doska-backup-secret.asc --export-secret-keys "doska backup"
    ```
 
    Keep `doska-backup-secret.asc` and its passphrase away from the board. Put `backup.pub.asc` into the folder
@@ -436,7 +436,8 @@ the board**, and keep a second copy of it: without it the copies are useless. Of
    network disk that is not mounted is not taken for an empty folder.
 
    - A folder: `touch /mnt/nas/doska/.doska-backups`. The service writes there as `root`; on a network disk that does
-     not allow this, give write access to the user it maps `root` to.
+     not allow this, give write access to the user it maps `root` to. A disk mounted after the service started is not
+     seen by it: after mounting, run `docker compose restart pgoffsite`.
    - Another computer: make the directory and the file there, then a key for the board's computer to sign in with:
 
      ```bash
@@ -463,7 +464,15 @@ gets its name there only after it was read back and compared. Only the daily dum
 `PG_BACKUP_KEEP` of them by the same rule as here, and an attachment stays while a kept copy lists it. When the newest
 copy there is older than 26 hours, or there is none after an hour of running, global administrators see a line on every
 page, `/healthz` answers a line `second backup: late`, and the service turns `unhealthy`. The board itself gets neither
-the copies, nor the keys, nor the address. To stop, remove the three lines from `.env`, run
+the copies, nor the keys, nor the address.
+
+Right after the setup try a restore: the `fetch` command below into an empty volume (`-v doska_fetch_test:/restore`)
+proves that the key you kept opens what was sent.
+
+A place belongs to one key: it keeps the key's fingerprint in `.doska-backups-key`. With another key nothing is sent or
+removed there, and the board says so. For a new key give a new, empty folder (with its `.doska-backups`), and keep the
+old key as long as you keep the old folder. A lower `PG_BACKUP_KEEP` removes the extra copies before the next send, which
+also frees a full place. To stop, remove the three lines from `.env`, run
 `docker compose --profile offsite rm -sf pgoffsite`, then `docker compose up -d`.
 
 ### Restore from the second place

@@ -28,9 +28,9 @@ die() { echo "FAIL: $*" >&2; exit 1; }
 
 cleanup() {
 	cd /
-	docker rm -f "$P-nas" >/dev/null 2>&1 || true
+	docker rm -f "$P-nas" "$P-holder" >/dev/null 2>&1 || true
 	[ ! -f "$WORK/src/compose.yaml" ] || (cd "$WORK/src" && docker compose down -v --remove-orphans >/dev/null 2>&1) || true
-	docker volume rm "$P-fetched" >/dev/null 2>&1 || true
+	docker volume rm "$P-fetched" "$P-full" >/dev/null 2>&1 || true
 	docker image rm "$P:local" "$P-pgoffsite" "$P-nas" >/dev/null 2>&1 || true
 	# files made by containers belong to root
 	docker run --rm -v "$WORK":/w "$PG_IMAGE" find /w -mindepth 1 -delete >/dev/null 2>&1 || true
@@ -81,6 +81,9 @@ signin() {
 api() { curl -sS --fail-with-body -b "$WORK/jar" "$@"; }
 json() { api -H 'Content-Type: application/json' "$@"; }
 attach() { api -H 'Content-Type: application/octet-stream' -H "X-Filename: $1" --data-binary "$2" "$URL/api/tasks/$T/attachments"; }
+# one run of the sender with its own settings: arguments of `compose run`
+once() { docker compose run --rm --no-deps -T "$@" pgoffsite once </dev/null 2>&1; }
+listing() { (cd "$1" && find . -type f -exec sha256sum {} + | sort -k2); }
 send() { docker compose exec -T pgoffsite bash /tools/pg-second.sh once </dev/null 2>&1; }
 dump() { sleep 1; docker compose exec -T pgbackup bash /tools/pg-backup.sh once </dev/null >/dev/null; }
 there() { ls "$WORK/second" | grep -c "${1:-\\.dump\\.gpg\$}" || true; }
@@ -144,6 +147,71 @@ dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
 ok "old copies and the attachment nobody lists are gone"
 attach three.bin "attachment three" >/dev/null
 dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
+
+step "what the script did not write is left alone"
+echo plain >"$WORK/second/taskboard-20200101-000000.dump"
+echo plain >"$WORK/second/taskboard-20200101-000000.dump.files"
+echo other >"$WORK/second/attachments/my photo.jpg"
+echo other >"$WORK/second/attachments/$(printf '%064d' 7)"
+dump; send >"$WORK/out" || die "$(cat "$WORK/out")"
+for f in taskboard-20200101-000000.dump taskboard-20200101-000000.dump.files "attachments/my photo.jpg" \
+	"attachments/$(printf '%064d' 7)"; do
+	[ -f "$WORK/second/$f" ] || die "removed: $f"
+done
+rm "$WORK/second"/taskboard-20200101-* "$WORK/second/attachments/my photo.jpg" "$WORK/second/attachments/$(printf '%064d' 7)"
+ok "a plain dump and foreign files stay"
+
+step "another key: refused, nothing changes; a new folder takes it"
+mkdir -p "$WORK/conf2" "$WORK/second2"
+docker run --rm --network none -v "$WORK/own":/k -v "$WORK/conf2":/pub "$PG_IMAGE" bash -ec '
+	export GNUPGHOME=$(mktemp -d)
+	gpg --batch --pinentry-mode loopback --passphrase secret-phrase --quick-gen-key "another" default default never
+	gpg --armor --output /pub/backup.pub.asc --export
+	gpg --batch --pinentry-mode loopback --passphrase secret-phrase --armor --output /k/secret2.asc --export-secret-keys
+' >/dev/null 2>&1
+listing "$WORK/second" >"$WORK/before"
+dump
+! BACKUP_SECOND_CONF=$WORK/conf2 once >"$WORK/out" || die "sent with another key"
+grep 'другим ключом' "$WORK/out" >/dev/null || die "$(cat "$WORK/out")"
+listing "$WORK/second" >"$WORK/after"
+cmp -s "$WORK/before" "$WORK/after" || die "the place changed: $(diff "$WORK/before" "$WORK/after")"
+docker compose restart doska >/dev/null 2>&1; healthy
+[ "$(health)" = $'ok\nsecond backup: late' ] || die "healthz: $(health)"
+signin; api "$URL/" >"$WORK/out"
+grep -E 'another key|другим ключом' "$WORK/out" >/dev/null || die "no banner of another key"
+# a place from before the fingerprint: the newest dump tells whose it is
+mv "$WORK/second/.doska-backups-key" "$WORK/key.saved"
+! BACKUP_SECOND_CONF=$WORK/conf2 once >"$WORK/out" || die "took a place of another key"
+[ ! -f "$WORK/second/.doska-backups-key" ] || die "the fingerprint of another key was written"
+send >"$WORK/out" || die "$(cat "$WORK/out")"
+cmp -s "$WORK/key.saved" "$WORK/second/.doska-backups-key" || die "the fingerprint was not taken back"
+touch "$WORK/second2/.doska-backups"
+BACKUP_SECOND_CONF=$WORK/conf2 BACKUP_SECOND_DIR=$WORK/second2 once >"$WORK/out" || die "$(cat "$WORK/out")"
+# both sides restore: the old folder with the old key, the new one with the new
+restorable() { # <folder> <private key>
+	docker volume rm "$P-fetched" >/dev/null 2>&1 || true
+	BACKUP_SECOND_DIR=$1 docker compose run --rm --no-deps -T -v "$WORK/own/$2":/restore-key.asc:ro \
+		-v "$P-fetched":/restore pgoffsite fetch >"$WORK/out" 2>&1 <<<secret-phrase || die "$(cat "$WORK/out")"
+}
+restorable "$WORK/second" secret.asc
+restorable "$WORK/second2" secret2.asc
+ok "refused and untouched; old and new folders both restore"
+
+step "a full place recovers with a lower KEEP"
+docker volume create --driver local --opt type=tmpfs --opt device=tmpfs --opt o=size=8m "$P-full" >/dev/null
+# holds the tmpfs mounted between the runs
+docker run -d --name "$P-holder" -v "$P-full":/f "$PG_IMAGE" sleep 900 >/dev/null
+docker exec "$P-holder" touch /f/.doska-backups
+once -v "$P-full":/second >"$WORK/out" || die "$(cat "$WORK/out")"
+docker exec "$P-holder" sh -c 'cat /dev/zero >/f/filler 2>/dev/null; true'
+dump
+! once -v "$P-full":/second >"$WORK/out" || die "sent to a full place"
+[ "$(docker exec "$P-holder" sh -c 'ls /f/*.dump.gpg | wc -l' | tr -d '\r')" = 3 ] || die "a copy was lost on a full place"
+once -v "$P-full":/second -e BACKUP_KEEP=1 >"$WORK/out" || die "$(cat "$WORK/out")"
+[ "$(docker exec "$P-holder" sh -c 'ls /f/*.dump.gpg | wc -l; ls /f/filler | wc -l' | tr -d '\r' | tr '\n' ' ')" = "1 1 " ] ||
+	die "$(docker exec "$P-holder" ls -la /f)"
+docker rm -f "$P-holder" >/dev/null
+ok "the extra copies go first, then the new one fits"
 
 step "SFTP: a throwaway server"
 docker build -q -t "$P-nas" - >/dev/null <<'EOF'

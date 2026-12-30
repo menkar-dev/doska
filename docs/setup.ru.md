@@ -426,8 +426,8 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
 
    ```bash
    gpg --quick-gen-key "doska backup" default default never
-   gpg --armor --export "doska backup" > backup.pub.asc
-   gpg --armor --export-secret-keys "doska backup" > doska-backup-secret.asc
+   gpg --armor --output backup.pub.asc --export "doska backup"
+   gpg --armor --output doska-backup-secret.asc --export-secret-keys "doska backup"
    ```
 
    `doska-backup-secret.asc` и пароль к нему держите вне доски. `backup.pub.asc` положите в папку `offsite/` рядом с
@@ -437,7 +437,8 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
    отправляется, чтобы не подключённый сетевой диск не выглядел пустой папкой.
 
    - Папка: `touch /mnt/nas/doska/.doska-backups`. Сервис пишет туда от имени `root`; если сетевой диск этого не даёт,
-     разрешите запись пользователю, в которого он превращает `root`.
+     разрешите запись пользователю, в которого он превращает `root`. Диск, подключённый после запуска сервиса, ему не
+     виден: после подключения выполните `docker compose restart pgoffsite`.
    - Другой компьютер: создайте там каталог и файл, затем ключ, которым компьютер доски будет входить:
 
      ```bash
@@ -465,7 +466,15 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
 остаётся `PG_BACKUP_KEEP` по тому же правилу, что и здесь, а вложение лежит, пока его называет хранимая копия. Если самой
 новой копии там больше 26 часов или её нет после часа работы, администраторы всей доски видят строку на каждой странице,
 `/healthz` отвечает строкой `second backup: late`, а сервис становится `unhealthy`. Сама доска не получает ни копий, ни
-ключей, ни адреса. Чтобы выключить, уберите эти строки из `.env`, выполните
+ключей, ни адреса.
+
+Сразу после настройки проверьте восстановление: команда `fetch` ниже в пустой том (`-v doska_fetch_test:/restore`)
+покажет, что сохранённый вами ключ открывает отправленное.
+
+Место принадлежит одному ключу: его отпечаток лежит там в `.doska-backups-key`. С другим ключом туда ничего не
+отправляется и ничего там не удаляется, а доска об этом говорит. Для нового ключа дайте новую пустую папку (со своим
+`.doska-backups`), а старый ключ храните, пока храните старую папку. Меньший `PG_BACKUP_KEEP` убирает лишние копии ещё
+до следующей отправки - это освобождает и переполненное место. Чтобы выключить, уберите эти строки из `.env`, выполните
 `docker compose --profile offsite rm -sf pgoffsite`, затем `docker compose up -d`.
 
 ### Восстановление из второго места

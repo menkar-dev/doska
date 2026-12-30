@@ -180,6 +180,11 @@ func TestBackupBannerAndHealth(t *testing.T) {
 	if got := health(); got != "ok\nsecond backup: late\n" {
 		t.Errorf("healthz: %q", got)
 	}
+	writeBackupTime(t, second, "key\n")
+	now = now.Add(time.Minute)
+	if body := page(owner, "/", "en"); !strings.Contains(body, "made for another key") {
+		t.Error("no banner of another key")
+	}
 	writeBackupTime(t, second, unixLine(time.Now().Add(-30*time.Hour)))
 	now = now.Add(time.Minute)
 	if body := page(owner, "/", "ru"); !strings.Contains(body, "Копии во втором месте запаздывают") {

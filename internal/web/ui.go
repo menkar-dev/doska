@@ -648,7 +648,10 @@ func (c common) names() i18n.Names {
 
 func (c *common) forWorkflow(w *workflow.Workflow) { c.SN = workflow.NamesOfWorkflow(w, c.Lang) }
 
-type lateBackup struct{ At string } // At is empty when there is no copy at all
+type lateBackup struct {
+	At       string // empty when there is no copy at all
+	OtherKey bool
+}
 
 // nil: nothing to say
 func (b *backupWatch) banner() *lateBackup {
@@ -656,7 +659,9 @@ func (b *backupWatch) banner() *lateBackup {
 	if !late {
 		return nil
 	}
-	l := &lateBackup{}
+	b.mu.Lock()
+	l := &lateBackup{OtherKey: b.otherKey}
+	b.mu.Unlock()
 	if !last.IsZero() {
 		l.At = last.UTC().Format(store.TimeLayout)
 	}

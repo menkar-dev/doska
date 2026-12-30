@@ -19,7 +19,10 @@ TO_SSH=${BACKUP_SECOND_SSH:-}
 EVERY=${BACKUP_SECOND_EVERY:-600}
 LIMIT=${BACKUP_SECOND_TIMEOUT:-3600}
 MARKER=.doska-backups
-NAME_RE='^taskboard-[0-9]+-[0-9]+\.dump'
+KEYFILE=.doska-backups-key
+# только эти имена скрипт пишет сам, и только их удаляет
+NAME_RE='^taskboard-[0-9]{8}-[0-9]{6}\.dump'
+ATT_RE='^[0-9a-f]{64}\.gpg'
 
 log() { echo "$(date '+%F %T') pg-second: $*"; }
 fail() { log "$*" >&2; return 1; }
@@ -109,7 +112,13 @@ r_rm() {
 	local f cmds=()
 	if [ -n "$TO_SSH" ]; then
 		for f; do cmds+=("-rm \"$RPATH/$f\""); done
-		sftp_run "${cmds[@]}" >/dev/null 2>&1
+		sftp_run "${cmds[@]}" >/dev/null 2>&1 || return 1
+		# «-rm» глотает отказ, поэтому проверяется список
+		local left
+		left=$(r_list . && r_list attachments | sed 's#^#attachments/#') || return 1
+		for f; do
+			! grep -qxF "$f" <<<"$left" || { fail "во втором месте не удаляется $f"; return 1; }
+		done
 	else
 		for f; do rm -f "$MOUNT/$f" || return 1; done
 	fi
@@ -127,7 +136,36 @@ encrypt_put() {
 	return $rc
 }
 
-# имя вложения во втором месте не выдаёт его содержимое, а новый ключ сам отправит всё заново
+refuse() {
+	write_state key
+	fail "копии в этом месте зашифрованы другим ключом: ничего не отправлено и не удалено. Для нового ключа дайте новую пустую папку"
+}
+
+# место помнит свой ключ: под другим копии в нём смешались бы и перестали восстанавливаться
+check_key() {
+	local remote=$1 info fpr d keyid
+	info=$(gpg --batch --no-options --homedir /tmp/gnupg --with-colons --with-key-data --show-keys "$CONF/backup.pub.asc" 2>/dev/null) &&
+		fpr=$(awk -F: '$1 == "pub" { p = 1 } p && $1 == "fpr" { print $10; p = 0 }' <<<"$info") && [ -n "$fpr" ] ||
+		{ fail "открытый ключ не читается: $CONF/backup.pub.asc"; return 1; }
+	# соль из самого ключа: в месте её нет, и повторный экспорт того же ключа её не меняет
+	SALT=$(awk -F: '$1 == "sub" { exit } $1 == "pkd"' <<<"$info" | sha256sum | cut -c1-64)
+	if grep -qxF "$KEYFILE" <<<"$remote"; then
+		r_get "$KEYFILE" "$WORK/tmp/key" || return 1
+		[ "$(tr -d ' \r' <"$WORK/tmp/key")" = "$fpr" ] || { refuse; return 1; }
+		return 0
+	fi
+	d=$(dumps_of "$remote" | sort -r | sed -n 1p)
+	if [ -n "$d" ]; then
+		r_get "$d.gpg" "$WORK/tmp/enc" || return 1
+		keyid=$(gpg --batch --no-options --homedir /tmp/gnupg --list-only --list-packets "$WORK/tmp/enc" 2>/dev/null |
+			sed -n 's/^:pubkey enc packet:.* keyid \([0-9A-F]*\).*/\1/p' | sed -n 1p)
+		rm -f "$WORK/tmp/enc"
+		awk -F: '$1 == "pub" || $1 == "sub" { print $5 }' <<<"$info" | grep -xF "$keyid" >/dev/null || { refuse; return 1; }
+	fi
+	echo "$fpr" >"$WORK/tmp/key" && r_put "$WORK/tmp/key" "$KEYFILE"
+}
+
+# имя вложения во втором месте не выдаёт его содержимое
 att_name() { printf '%s:%s' "$SALT" "$1" | sha256sum | cut -c1-64; }
 
 local_dumps() { find "$DIR" -maxdepth 1 -name 'taskboard-*.dump' -printf '%f\n' | grep -E "$NAME_RE\$" || true; }
@@ -135,32 +173,45 @@ dumps_of() { grep -E "$NAME_RE\\.gpg\$" <<<"$1" | sed 's/\.gpg$//' || true; }
 # имена с меткой времени сортируются как по времени
 newest() { grep . | sort -ru | head -n "$((10#$KEEP))"; }
 
+# списки вложений копий: по ним решается, что во втором месте ещё нужно
+cache_lists() {
+	local d
+	for d in $(local_dumps); do
+		[ -f "$DIR/$d.files" ] || continue
+		# обрезанный на полном диске список стоил бы вложений
+		cp "$DIR/$d.files" "$WORK/lists/$d.files.part" && mv "$WORK/lists/$d.files.part" "$WORK/lists/$d.files" || return 1
+	done
+}
+
 send() {
-	local remote have have_att keep d h n f
+	local remote have have_att keep d h n f missing=0
 	[ -s "$CONF/backup.pub.asc" ] || { fail "нет открытого ключа $CONF/backup.pub.asc"; return 1; }
 	! grep -q 'PRIVATE KEY' "$CONF/backup.pub.asc" || { fail "в $CONF/backup.pub.asc закрытый ключ: положите только открытый"; return 1; }
-	SALT=$(sha256sum "$CONF/backup.pub.asc" | cut -c1-64)
 	mkdir -p -m 700 /tmp/gnupg
 	r_ready || { fail "второе место недоступно или в нём нет файла $MARKER"; return 1; }
+	remote=$(r_list .) || { fail "не читается список файлов второго места"; return 1; }
+	check_key "$remote" || return 1
+	[ "$(cat "$STATE")" != key ] || write_state 0 || return 1
 	r_mkdir || true
+	cache_lists || return 1
+	# до отправки: на полном месте место под новую копию освобождает только это
+	rotate || log "ПРЕДУПРЕЖДЕНИЕ: старые копии во втором месте не убраны"
 	remote=$(r_list .) && have_att=$(r_list attachments) || { fail "не читается список файлов второго места"; return 1; }
 	have=$(dumps_of "$remote")
 	keep=$( (local_dumps; echo "$have") | newest) || return 0
 
 	# сначала вложения: дамп появляется, когда всё, на что он ссылается, уже там
 	for d in $keep; do
-		[ ! -f "$DIR/$d.files" ] || cp "$DIR/$d.files" "$WORK/lists/$d.files" || return 1
-	done
-	for d in $keep; do
 		[ -f "$WORK/lists/$d.files" ] || continue
 		while read -r h; do
-			[ -f "$DIR/attachments/$h" ] || continue
 			n=$(att_name "$h").gpg
 			grep -qxF "$n" <<<"$have_att" && continue
+			[ -f "$DIR/attachments/$h" ] || { missing=$((missing + 1)); continue; }
 			encrypt_put "$DIR/attachments/$h" "attachments/$n" || return 1
 			have_att+=$'\n'$n
 		done <"$WORK/lists/$d.files"
 	done
+	[ "$missing" = 0 ] || log "ПРЕДУПРЕЖДЕНИЕ: в $DIR/attachments нет файлов вложений, на которые ссылаются копии: $missing"
 
 	for d in $(sort <<<"$keep"); do
 		grep -qxF "$d" <<<"$have" && continue
@@ -175,19 +226,32 @@ send() {
 	note
 }
 
+# самая новая копия, все вложения которой на месте: она остаётся, что бы ни было
+newest_whole() {
+	local d h ok
+	for d in $(sort -r <<<"$1"); do
+		[ -f "$WORK/lists/$d.files" ] || continue
+		ok=1
+		while read -r h; do
+			grep -qxF "$(att_name "$h").gpg" <<<"$2" || ok=
+		done <"$WORK/lists/$d.files"
+		[ -z "$ok" ] || { echo "$d"; return 0; }
+	done
+}
+
 # то же правило, что здесь: KEEP последних, вложение живёт, пока его называет оставшаяся копия
 rotate() {
-	local remote have keep f d h att needed=" " drop=()
-	remote=$(r_list .) || return 1
+	local remote have keep att f d h needed=" " drop=()
+	remote=$(r_list .) && att=$(r_list attachments) || return 1
 	have=$(dumps_of "$remote")
-	keep=$(newest <<<"$have") || return 0
+	keep=$(newest <<<"$have" || true)$'\n'$(newest_whole "$have" "$att")
 	for d in $have; do
 		grep -qxF "$d" <<<"$keep" && continue
 		# дамп первым: без него копии уже нет
 		r_rm "$d.gpg" "$d.counts.gpg" "$d.files.gpg" || return 1
 		log "во втором месте удалена по ротации: $d"
 	done
-	for f in $(grep -E "$NAME_RE(\\.counts|\\.files)?(\\.gpg)?(\\.part)?\$" <<<"$remote" || true); do
+	for f in $(grep -E "$NAME_RE(\\.counts|\\.files)?\\.gpg(\\.part)?\$" <<<"$remote" || true); do
 		d=${f%.part}
 		d=${d%.gpg}
 		d=${d%.counts}
@@ -199,16 +263,16 @@ rotate() {
 	for f in "$WORK"/lists/*.files; do
 		[ -e "$f" ] || continue
 		d=$(basename "$f" .files)
-		grep -qxF "$d" <<<"$keep" || rm -f "$f"
+		grep -qxF "$d" <<<"$keep" || [ -f "$DIR/$d" ] || rm -f "$f"
 	done
+	[ -n "$have" ] || return 0
 	# список копии, отправленной не этим компьютером, не прочесть — тогда вложения не трогаем
 	for d in $keep; do
 		[ -f "$WORK/lists/$d.files" ] || return 0
 		while read -r h; do needed+="$(att_name "$h").gpg "; done <"$WORK/lists/$d.files"
 	done
-	att=$(r_list attachments) || return 1
 	drop=()
-	for f in $att; do
+	for f in $(grep -E "$ATT_RE(\\.part)?\$" <<<"$att" || true); do
 		[[ $needed == *" $f "* ]] || drop+=("attachments/$f")
 	done
 	r_rm "${drop[@]}"
@@ -270,7 +334,7 @@ fetch() {
 	f=${d#taskboard-}
 	touch -t "${f:0:8}${f:9:4}.${f:13:2}" "$out/$d" || true
 	# вложение называется по содержимому, поэтому имя восстанавливается из расшифрованного
-	for n in $(r_list attachments | grep -E '^[0-9a-f]{64}\.gpg$' || true); do
+	for n in $(r_list attachments | grep -E "$ATT_RE\$" || true); do
 		r_get "attachments/$n" "$WORK/tmp/enc" || return 1
 		if ! decrypt "$WORK/tmp/enc" "$out/attachments/.part"; then
 			log "ПРЕДУПРЕЖДЕНИЕ: вложение $n не расшифровано (другой ключ?)"

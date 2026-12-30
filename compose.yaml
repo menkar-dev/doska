@@ -289,6 +289,8 @@ services:
       BACKUP_SECOND_DIR: ${BACKUP_SECOND_DIR:-}
       BACKUP_SECOND_SSH: ${BACKUP_SECOND_SSH:-}
       BACKUP_SECOND_SSH_PORT: ${BACKUP_SECOND_SSH_PORT:-22}
+      # seconds one transfer may take; raise it for a big database on a slow line
+      BACKUP_SECOND_TIMEOUT: ${BACKUP_SECOND_TIMEOUT:-3600}
       BACKUP_KEEP: ${PG_BACKUP_KEEP:-14}
       TZ: ${TZ:-UTC}
     volumes:

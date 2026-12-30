@@ -37,7 +37,7 @@
 <main id="main">
 {{if .OwnerNoPw}}<p class="banner yt-banner" role="alert">{{.Tr "banner.owner_pw"}} <a href="/settings/users#owner-password">{{.Tr "banner.owner_pw_how"}}</a></p>{{end}}
 {{with .Backup}}<p class="banner yt-banner" role="status">{{if .At}}{{$.Tr "banner.backup_late" (when .At)}}{{else}}{{$.Tr "banner.backup_none"}}{{end}} <a href="{{$.Tr "banner.backup_url"}}" target="_blank" rel="noopener noreferrer">{{$.Tr "banner.backup_how"}}</a></p>{{end}}
-{{with .SecondBackup}}<p class="banner yt-banner" role="status">{{if .At}}{{$.Tr "banner.backup2_late" (when .At)}}{{else}}{{$.Tr "banner.backup2_none"}}{{end}} <a href="{{$.Tr "banner.backup2_url"}}" target="_blank" rel="noopener noreferrer">{{$.Tr "banner.backup_how"}}</a></p>{{end}}
+{{with .SecondBackup}}<p class="banner yt-banner" role="status">{{if .OtherKey}}{{$.Tr "banner.backup2_key"}}{{else if .At}}{{$.Tr "banner.backup2_late" (when .At)}}{{else}}{{$.Tr "banner.backup2_none"}}{{end}} <a href="{{$.Tr "banner.backup2_url"}}" target="_blank" rel="noopener noreferrer">{{$.Tr "banner.backup_how"}}</a></p>{{end}}
 {{template "main" .}}
 </main>
 <footer class="foot small muted">{{if .Me}}Doska {{version}} · <a href="https://github.com/menkar-dev/doska" target="_blank" rel="noopener noreferrer">{{.Tr "foot.source"}}</a>{{end}}</footer>
