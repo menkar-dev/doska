@@ -2,7 +2,7 @@
 <h1 class="vh">{{.ProjectName}} — {{tr "sb.board"}}</h1>
 <div class="sb" data-simple data-project="{{$key}}"{{if .Simple.Empty}} data-empty{{end}}{{if .Simple.Card}} inert{{end}}>
 {{range .Columns}}{{$c := .}}
-  <section class="sc" data-col="{{.Key}}" data-cat="{{.Category}}" data-label="{{.Label}}" aria-label="{{.Label}}">
+  <section class="sc" data-col="{{.Key}}" data-cat="{{.Category}}" data-cards="{{index $.Simple.All .Key}}" data-label="{{.Label}}" aria-label="{{.Label}}">
     <h2{{if $edit}} draggable="true" data-col-head{{end}}>
       <span class="t">{{.Label}}</span>{{if eq .Category "done"}}<span class="ok" title="{{tr "sb.col_done"}}">{{template "sic" "check"}}</span>{{end}}<span class="n">{{with len .Cards}}{{.}}{{end}}</span>
       {{if $edit}}<button type="button" class="icb" data-col-menu aria-haspopup="menu" aria-expanded="false" aria-label="{{tr "sb.col_menu" .Label}}">{{template "sic" "dots"}}</button>{{end}}

@@ -40,7 +40,8 @@
     <div class="cmain">
       {{template "card-run" .}}
       {{if or $t.Description $ed}}<div class="cdesc" data-edit="description">
-        <div class="md"{{if $ed}} data-open-edit="description" data-f="description" tabindex="0" role="button" aria-label="{{tr "sb.edit_desc"}}"{{end}}>{{if $t.Description}}{{md $t.Description}}{{else}}<p class="muted">{{tr "sb.add_desc"}}</p>{{end}}</div>
+        {{if $t.Description}}<div class="md"{{if $ed}} data-open-edit="description"{{end}}>{{md $t.Description}}</div>{{end}}
+        {{if $ed}}<button type="button" class="cedit muted" data-open-edit="description" data-f="description">{{if $t.Description}}{{tr "sb.edit_desc"}}{{else}}{{tr "sb.add_desc"}}{{end}}</button>{{end}}
         {{if $ed}}<template data-raw="description">{{$t.Description}}</template>{{end}}
       </div>{{end}}
       {{if or $k.Items (and $ed $k.AddTo)}}<section class="cblock">
@@ -77,6 +78,7 @@
     <span class="yt-ava lg agent robot">{{template "sic" "robot"}}</span>
     <div><b>{{if eq $r.State "running"}}{{tr "sb.working" (who $r.Who)}}{{else if eq $r.State "stopping"}}{{tr "sb.stopping" (who $r.Who)}}{{else if $r.Active}}{{tr "sb.starting" (who $r.Who)}}{{else if eq $r.State "stopped"}}{{tr "sb.stopped" (who $r.Who)}}{{else if eq $r.State "lost"}}{{tr "sb.lost" (who $r.Who)}}{{else}}{{tr "sb.failed" (who $r.Who)}}{{end}}</b>
       <small>{{if eq $r.State "running"}}{{tr "sb.started" (agoEn $r.RunningAt)}}{{else if .Waiting}}{{trk "run.wait." .Waiting}}{{else if $r.NoteCode}}{{trk "run.note." $r.NoteCode}}{{else if $r.Note}}{{$r.Note}}{{end}}</small></div>
-    {{if and .CanLaunch $r.CanStop}}<button type="button" data-run-stop="{{$r.ID}}" data-who="{{who $r.Who}}" data-f="stop">{{tr "run.stop"}}</button>{{else if and .Enabled .CanLaunch $open $r.CanRetry}}<button type="button" data-run-retry="{{$r.ID}}" data-f="retry">{{tr "run.retry"}}</button>{{end}}
+    {{if and .CanLaunch $r.CanStop}}<button type="button" data-run-stop="{{$r.ID}}" data-who="{{who $r.Who}}" data-f="stop">{{tr "run.stop"}}</button>{{end}}
+    {{if and .Enabled .CanLaunch $open $r.CanRetry}}<button type="button" data-run-retry="{{$r.ID}}" data-f="retry">{{tr "run.retry"}}</button>{{end}}
   </div>{{end}}
 </div>{{end}}{{end}}{{end}}

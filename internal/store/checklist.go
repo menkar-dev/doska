@@ -43,7 +43,8 @@ func SortedKeys[V any](m map[string]V) []string {
 func checklistViews(fs map[string]*checklistField, project string) map[string]ChecklistView {
 	out := map[string]ChecklistView{}
 	for k, f := range fs {
-		out[k] = ChecklistView{Name: f.name, ChecklistCfg: f.cfg(project)}
+		_, explicit := f.Projects[project]
+		out[k] = ChecklistView{Name: f.name, ChecklistCfg: f.cfg(project), Explicit: explicit}
 	}
 	return out
 }

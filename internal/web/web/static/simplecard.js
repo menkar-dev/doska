@@ -10,7 +10,12 @@
   const id = () => win().dataset.id;
   const url = () => "/api/v1/issues/" + id();
   const byKey = (key) => (key ? win()?.querySelector('[data-f="' + CSS.escape(key) + '"]') : null);
-  const focus = (key) => byKey(key)?.focus({ preventScroll: true });
+  // focus is never taken from someone who has gone on typing elsewhere
+  const focus = (key) => {
+    const a = document.activeElement, to = byKey(key);
+    if (a !== to && win()?.contains(a) && a.matches("textarea, input:not([type=checkbox], [type=file])")) return;
+    to?.focus({ preventScroll: true });
+  };
   let queue = Promise.resolve();
   const later = (fn) => { queue = queue.then(fn).catch(() => {}); return queue; };
   const header = document.querySelector("header.top");
@@ -42,7 +47,7 @@
   let edit = null; // {name, text, was, base}; name: title, description or item-<id>
   const holder = (name) => win().querySelector('[data-edit="' + name + '"]');
   const raw = (root, name) => root.querySelector('template[data-raw="' + name + '"]')?.content.textContent ?? null;
-  const shown = (h) => h.querySelector("h1, .md, button[data-open-edit]");
+  const shown = (h) => h.querySelectorAll("h1, .md, button[data-open-edit]");
 
   function button(text, attr, cls) {
     const b = document.createElement("button");
@@ -64,7 +69,7 @@
     field.setAttribute("aria-label", T(item ? "js.simplecard.item_text" : edit.name === "title" ? "js.simplecard.card_title" : "js.simplecard.card_desc"));
     if (edit.name === "title") field.rows = 1;
     if (edit.name === "description") field.rows = 5;
-    shown(h).hidden = true;
+    for (const x of shown(h)) x.hidden = true;
     h.append(field);
     if (edit.name === "description") {
       const row = document.createElement("div");
@@ -92,11 +97,15 @@
     const h = holder(edit.name);
     if (!h) return;
     for (const x of h.querySelectorAll("[data-editor], .r, [data-item-remove]")) x.remove();
-    shown(h).hidden = false;
+    for (const x of shown(h)) x.hidden = false;
   }
   const backOf = (name) => name.startsWith("item-") ? "it-" + name.slice(5) : name;
 
   // the card may have changed since the field was opened; only a change of this very text is a conflict
+  const fresh = async () => {
+    const r = await fetch(location.href, { cache: "no-store" });
+    return new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-cardwin]");
+  };
   async function saveText(e) {
     const body = { [e.name]: e.text };
     for (let base = e.base; ;) {
@@ -104,9 +113,7 @@
         return await TB.api("PATCH", url(), { ...body, if_updated_at: base });
       } catch (err) {
         if (err.status !== 409) throw err;
-        const r = await fetch(location.href, { cache: "no-store" });
-        const doc = new DOMParser().parseFromString(await r.text(), "text/html");
-        const now = doc.querySelector("[data-cardwin]"), value = now && raw(now, e.name);
+        const now = await fresh(), value = now && raw(now, e.name);
         if (!now || now.dataset.updated === base) throw err;
         base = now.dataset.updated;
         if (value !== e.was) {
@@ -133,11 +140,13 @@
         TB.say(T("js.simplecard.title_empty"), true);
       } else {
         later(async () => {
+          const sent = { ...e, text };
           try {
-            await saveText({ ...e, text });
+            await saveText(sent);
           } catch (err) {
-            // the typed text stays in the field
-            edit = e;
+            // the typed text stays in the field, with what the next save must be checked against
+            if (edit) endEdit(true, false);
+            edit = { ...sent, text: e.text };
             drawEdit(true);
             TB.say(err.message, true);
             return;
@@ -171,15 +180,46 @@
   }
 
   // ---- events ----
-  const labelsOn = () => [...win().querySelectorAll('[data-label-key][aria-checked="true"]')].map((b) => b.dataset.labelKey);
-  const close = () => { location.href = win().dataset.back; };
+  // the set is read when the request goes, and again after a conflict, so a label another person added stays
+  async function sendLabel(key, on, extra) {
+    for (let card = win(); ;) {
+      const set = new Set([...card.querySelectorAll('[data-label-key][aria-checked="true"]')].map((b) => b.dataset.labelKey));
+      if (on) set.add(key); else set.delete(key);
+      try {
+        return await TB.api("PATCH", url(), { tags: [...set], if_updated_at: card.dataset.updated, ...extra });
+      } catch (err) {
+        if (err.status !== 409) throw err;
+        const now = await fresh();
+        if (!now || now.dataset.updated === card.dataset.updated) throw err;
+        card = now;
+      }
+    }
+  }
+  const typed = () => (edit && edit.text !== edit.was)
+    || [...win().querySelectorAll('[data-form^="card-"] input, [data-form^="card-"] textarea')].some((x) => x.value.trim());
+  let closing = false;
+  async function close() {
+    if (closing) return;
+    closing = true;
+    if (edit && edit.name !== "description") endEdit(true, false);
+    await queue;
+    // replaced, so that Back does not open the card again
+    if (!typed() || await TB.yes(T("js.simplecard.discard"), { danger: true })) location.replace(win().dataset.back);
+    else closing = false;
+  }
 
   main.addEventListener("click", (e) => {
     if (!win() || !e.target.closest(".cshade")) return;
     if (e.target.classList.contains("cshade")) {
       // a selection dragged out of the window ends on the shade too
       if (open) closePop(false);
-      else if (!edit && pressed === e.target) close();
+      else if (pressed === e.target) close();
+      return;
+    }
+    if (e.target.closest("[data-close]")) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      close();
       return;
     }
     const t = e.target.closest("button, [data-open-edit]");
@@ -194,9 +234,9 @@
     if ("setColumn" in d) { closePop(true); if (t.getAttribute("aria-checked") !== "true") patch({ status: d.setColumn }, "col"); }
     else if ("setWho" in d) { closePop(true); if (t.getAttribute("aria-checked") !== "true") patch({ assignee: d.setWho }, "who"); }
     else if ("labelKey" in d) {
-      const on = new Set(labelsOn());
-      if (on.has(d.labelKey)) on.delete(d.labelKey); else on.add(d.labelKey);
-      patch({ tags: [...on] }, "lb-" + d.labelKey);
+      const on = t.getAttribute("aria-checked") !== "true";
+      t.setAttribute("aria-checked", String(on));
+      later(() => TB.run(sendLabel(d.labelKey, on)).then(() => focus("lb-" + d.labelKey)));
     } else if ("dueSave" in d || "dueClear" in d) {
       const due = "dueClear" in d ? "" : win().querySelector("[data-due-input]").value;
       closePop(true);
@@ -224,10 +264,10 @@
     if (!inPop && !("pop" in d)) closePop(false);
   });
   let pressed = null;
-  // the × must be pressed before leaving the field saves it
+  // neither the item's × nor a way to close may move the focus: leaving the field saves it
   main.addEventListener("mousedown", (e) => {
     pressed = e.target;
-    if (e.target.closest("[data-item-remove]")) e.preventDefault();
+    if (e.target.closest("[data-item-remove], [data-close]") || e.target.classList.contains("cshade")) e.preventDefault();
   });
   main.addEventListener("change", (e) => {
     if (e.target.matches("[data-check]")) {
@@ -257,8 +297,10 @@
     let send;
     if (kind === "card-comment") send = TB.api("POST", url() + "/comments", { text });
     else if (kind === "card-item") send = TB.api("PATCH", url(), { fields: { [f.dataset.list]: { add: [{ text }] } } });
-    else send = TB.api("PATCH", url(), { tags: [...labelsOn(), text], create_labels: true });
-    TB.run(send).then(() => focus(back)).finally(() => sending.delete(kind));
+    else send = sendLabel(text, true, { create_labels: true });
+    // run() takes the form at once; the queue only lets close() wait for it
+    const done = TB.run(send).then(() => focus(back)).finally(() => sending.delete(kind));
+    later(() => done);
   });
 
   document.addEventListener("keydown", (e) => {
@@ -282,7 +324,6 @@
       else close();
       return;
     }
-    if (t.matches("[data-open-edit].md") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); startEdit(t.dataset.openEdit); return; }
     if (e.key === "Tab" && !open) {
       // the window is modal: Tab goes round inside it
       const all = [...win().querySelectorAll("a[href], button, input, textarea, [tabindex='0']")].filter((x) => !x.disabled && x.offsetParent !== null);
@@ -293,7 +334,7 @@
     }
     if (open && pop().contains(t)) {
       const all = items(), i = all.indexOf(t);
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !t.matches("input[type=date]")) {
         e.preventDefault();
         all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length].focus();
       } else if (e.key === "Tab") closePop(false);

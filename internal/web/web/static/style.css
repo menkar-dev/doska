@@ -1967,3 +1967,4 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
   .ck li, .ck-add { min-height: 40px; }
 }
 .cwin .yt-ava.robot { --a: #1971c2; }
+.cwin .cedit { border: 0; background: none; padding: 4px 0; font-size: 12px; cursor: pointer; }

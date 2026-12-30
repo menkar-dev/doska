@@ -35,10 +35,8 @@ func TestSimpleCardWindowFollowsTheRights(t *testing.T) {
 			t.Fatalf("%s: no card window over the board", c.name)
 		}
 		for _, mark := range controls {
-			// a member may not put a date on a card nobody gave them
-			want := c.want && !(c.name == "member" && mark == `data-pop="due"`)
-			if got := strings.Contains(c.page, mark); got != want && !(c.name == "member" && mark == `data-pop="due"`) {
-				t.Errorf("%s: %s present %v, want %v", c.name, mark, got, want)
+			if got := strings.Contains(c.page, mark); got != c.want {
+				t.Errorf("%s: %s present %v, want %v", c.name, mark, got, c.want)
 			}
 		}
 		if reads := strings.Contains(c.page, `type="checkbox" data-check`); !reads {
@@ -129,4 +127,92 @@ func TestSimpleColumnMarkedFinished(t *testing.T) {
 	col(admin, "in_progress", "done", 200)
 	col(admin, "waiting_owner", "done", 200)
 	col(admin, "todo", "done", 400)
+}
+
+func TestSimpleCardWindowOfAContributor(t *testing.T) {
+	srv, _, admin := simpleBoard(t)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	helper := signedIn(t, srv, admin, "helper", "contributor")
+	own, _ := made(t, helper, map[string]any{"project": "fair"})
+	other, _ := made(t, admin, map[string]any{"project": "fair"})
+	window := func(id int64) string {
+		var v struct{ Key string }
+		json.Unmarshal(helper.want(t, "GET", fmt.Sprintf("/api/v1/issues/%d", id), nil, 200), &v)
+		return string(helper.want(t, "GET", "/browse/"+v.Key, nil, 200))
+	}
+	mine, theirs := window(own), window(other)
+	for _, mark := range []string{`data-open-edit="title"`, `data-open-edit="description"`, `data-pop="col"`, `data-pop="labels"`} {
+		if !strings.Contains(mine, mark) || strings.Contains(theirs, mark) {
+			t.Errorf("%s: own card %v, another's %v", mark, strings.Contains(mine, mark), strings.Contains(theirs, mark))
+		}
+	}
+	if !strings.Contains(theirs, `data-form="card-comment"`) {
+		t.Error("no comment on another's card")
+	}
+}
+
+func TestSimpleModeKeepsAChecklistSetting(t *testing.T) {
+	_, admin, _, _, _ := cardBoard(t)
+	plan := func(project string, dry bool) string {
+		var v struct{ Checklist string }
+		out := admin.want(t, "PUT", "/api/v1/projects/"+project+"/mode", map[string]any{"mode": "simple", "dry_run": dry}, 200)
+		if err := json.Unmarshal(out, &v); err != nil {
+			t.Fatal(err)
+		}
+		return v.Checklist
+	}
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "plain"}, 201)
+	admin.want(t, "PUT", "/api/v1/projects/infra/checklists", map[string]any{"cf_dod": map[string]any{"enabled": false, "mode": "warn"}}, 200)
+	if got := plan("plain", true); got != "cf_dod" {
+		t.Errorf("the plan of a project with no setting: %q", got)
+	}
+	if got := plan("infra", true); got != "" {
+		t.Errorf("the plan of a project that switched the list off: %q", got)
+	}
+	plan("infra", false)
+	var v map[string]struct {
+		Enabled bool
+		Mode    string
+	}
+	if err := json.Unmarshal(admin.want(t, "GET", "/api/v1/projects/infra/checklists", nil, 200), &v); err != nil {
+		t.Fatal(err)
+	}
+	if v["cf_dod"].Enabled || v["cf_dod"].Mode != "warn" {
+		t.Errorf("the setting changed: %+v", v["cf_dod"])
+	}
+}
+
+// A column marked finished, and its cards, come back as they were from the full mode.
+func TestSimpleColumnFinishedSurvivesTheFullMode(t *testing.T) {
+	_, admin, _, _, id := cardBoard(t)
+	open, _ := made(t, admin, map[string]any{"project": "fair"})
+	type state struct {
+		Status   string `json:"status"`
+		Category string `json:"category"`
+		DoneAt   string `json:"done_at"`
+	}
+	card := func(id int64) (out state) {
+		if err := json.Unmarshal(admin.want(t, "GET", fmt.Sprintf("/api/v1/issues/%d", id), nil, 200), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	mode := func(to string) {
+		admin.want(t, "PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": to}, 200)
+	}
+	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"status": "in_progress"}, 200)
+	admin.want(t, "PATCH", "/api/v1/projects/fair/columns/in_progress", map[string]any{"category": "done"}, 200)
+	was := card(id)
+	mode("full")
+	if c := card(id); c.Category != "done" || c.DoneAt != was.DoneAt {
+		t.Errorf("in the full mode: %+v, was %+v", c, was)
+	}
+	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", open), map[string]any{"status": "in_progress"}, 200)
+	mode("simple")
+	if c := card(id); c != was {
+		t.Errorf("back: %+v, was %+v", c, was)
+	}
+	if c := card(open); c.Category == "done" || c.DoneAt != "" {
+		t.Errorf("an open card was finished by the switch: %+v", c)
+	}
 }

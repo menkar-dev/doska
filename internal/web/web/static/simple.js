@@ -312,6 +312,20 @@
     await TB.refresh();
   }
 
+  // marking or unmarking moves every closing date in the column, so a column with cards is asked about first
+  async function markFinished(key) {
+    const sec = section(key), done = sec.dataset.cat === "done", n = Number(sec.dataset.cards);
+    const was = "doska.cat." + columnsURL(key);
+    let category = "done";
+    if (done) {
+      category = localStorage.getItem(was);
+      if (!["backlog", "active", "waiting"].includes(category)) category = "active";
+    }
+    if (n && !await TB.yes(T(done ? "js.simple.reopen_ask" : "js.simple.finish_ask", sec.dataset.label, n))) return;
+    if (!done) localStorage.setItem(was, sec.dataset.cat);
+    later(() => TB.run(TB.api("PATCH", columnsURL(key), { category })).then(() => menuButton(key)?.focus()));
+  }
+
   function act(name) {
     const key = popFor, i = sections().indexOf(section(key));
     closePop(name === "delete");
@@ -321,8 +335,7 @@
     } else if (name === "left" || name === "right") {
       moveColumn(key, i + (name === "left" ? -1 : 1)).then(() => menuButton(key)?.focus());
     } else if (name === "finished") {
-      const category = section(key).dataset.cat === "done" ? "active" : "done";
-      later(() => TB.run(TB.api("PATCH", columnsURL(key), { category })).then(() => menuButton(key)?.focus()));
+      markFinished(key);
     } else if (name === "delete") {
       removeColumn(key);
     }

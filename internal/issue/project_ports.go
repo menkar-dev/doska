@@ -76,6 +76,8 @@ type BoardRec struct {
 type ChecklistView struct {
 	Name string
 	ChecklistCfg
+	// the project has a setting of its own, on or off
+	Explicit bool
 }
 
 type ProjectReader interface {

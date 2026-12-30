@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/store"
@@ -143,19 +144,24 @@ func TestBrowserSimpleCardPhone(t *testing.T) {
 func TestBrowserSimpleColumnFinished(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.simpleProject("fair", "Winter fair")
-		u.task("fair", "Stage lights", nil)
+		u.task("fair", "Stage lights", map[string]any{"status": "waiting_owner"})
 		u.login()
 		u.open("/?project=fair")
-		menu := func() {
-			u.clickUntil(`.sc[data-col="in_progress"] [data-col-menu]`, "menu", `!document.querySelector("[data-col-pop]").hidden`)
-		}
-		for _, want := range []string{"done", "active"} {
-			menu()
+		const col = `.sc[data-col="waiting_owner"]`
+		press := func() {
+			u.clickUntil(col+` [data-col-menu]`, "menu", `!document.querySelector("[data-col-pop]").hidden`)
 			u.click(`[data-col-pop] [data-act="finished"]`)
-			u.wait(want, `document.querySelector('.sc[data-col="in_progress"]').dataset.cat === "`+want+`"`)
-			u.wait("focus on the menu button", `document.activeElement.matches('.sc[data-col="in_progress"] [data-col-menu]')`)
 		}
-		menu()
+		// unmarked, the column is what it was
+		for _, want := range []string{"done", "waiting"} {
+			press()
+			u.wait(want, `document.querySelector('`+col+`').dataset.cat === "`+want+`"`)
+			u.wait("focus on the menu button", `document.activeElement.matches('`+col+` [data-col-menu]')`)
+		}
+		if asked := u.dialogs(); len(asked) != 2 || !strings.Contains(asked[0], "1") || !strings.Contains(asked[1], "1") {
+			u.Errorf("asked with the number of cards: %q", asked)
+		}
+		u.clickUntil(col+` [data-col-menu]`, "menu", `!document.querySelector("[data-col-pop]").hidden`)
 		u.wait("unchecked", `document.querySelector('[data-act="finished"]').getAttribute("aria-checked") === "false"`)
 	})
 }
@@ -273,4 +279,42 @@ func (u *U) snap(file string) {
 	if err := os.WriteFile(file, b, 0o644); err != nil {
 		u.Fatalf("screenshot: %v", err)
 	}
+}
+
+func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.simpleProject("fair", "Winter fair")
+		u.login()
+		task := u.task("fair", "Compare prices", map[string]any{"status": "todo", "description": "Two tents"})
+		u.open("/?project=fair")
+		u.openCard(task.ID)
+		u.wait("the card is ready", `document.querySelector("header.top").inert`)
+		issue := fmt.Sprintf("/api/v1/issues/%d", task.ID)
+
+		u.click(`.cdesc [data-open-edit].md`)
+		u.fill(`[data-editor]`, "Three tents")
+		u.send("PATCH", issue, `{"description":"Four tents","title":"Compare"}`)
+		u.click(`[data-edit-save]`)
+		u.wait("the conflict is told", `document.querySelector("#toast").className.includes("show")`)
+		u.wait("the text stays", `document.querySelector("[data-editor]").value === "Three tents"`)
+		u.click(`[data-edit-save]`)
+		u.waitField("the second save replaces", `.cdesc .md`, "Three tents")
+
+		// a label another person added is not wiped by one added here
+		u.send("PATCH", issue, `{"tags":["food"],"create_labels":true}`)
+		u.clickUntil(`[data-pop="labels"]`, "labels", `!document.querySelector('[data-cpop="labels"]').hidden`)
+		u.fill(`[data-form="card-label"] input`, "money")
+		u.key("Enter")
+		u.wait("both labels", `["food", "money"].every((x) => document.querySelector("[data-labels]").textContent.includes(x))`)
+		u.key("Escape")
+
+		// unsaved text is asked about
+		u.fill(`[data-form="card-comment"] textarea`, "Not sent yet")
+		u.dismissNextDialog()
+		u.click(`[data-close]`)
+		u.wait("asked, still here", `sessionStorage.getItem("__dlg")?.includes("not saved") && !document.querySelector("dialog[open]")`)
+		u.wait("the text is kept", `document.querySelector('[data-form="card-comment"] textarea').value === "Not sent yet"`)
+		u.click(`[data-close]`)
+		u.wait("closed", `!document.querySelector("[data-cardwin]") && !!document.querySelector(".sc")`)
+	})
 }

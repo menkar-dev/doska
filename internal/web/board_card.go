@@ -47,7 +47,7 @@ func (a *app) cardWindow(r *http.Request, c *common, d *store.TaskDetail) *cardW
 	ctx := r.Context()
 	w := &cardWindow{T: d, AttachMax: a.attachMax()}
 	back := url.Values{"project": {d.Project}}
-	for _, k := range []string{"q", "archived"} {
+	for _, k := range []string{"q", "archived", "archived_projects"} {
 		if v := r.URL.Query().Get(k); v != "" {
 			back.Set(k, v)
 		}
@@ -92,6 +92,10 @@ func (a *app) cardWindow(r *http.Request, c *common, d *store.TaskDetail) *cardW
 	for _, x := range d.Watchers {
 		w.Watching = w.Watching || x.Who == c.Owner
 	}
-	w.Runs, _ = a.svc.Runs().ForSeen(ctx, d.ID, d.Project)
+	runs, err := a.svc.Runs().ForSeen(ctx, d.ID, d.Project)
+	if err != nil {
+		logFailure(r, http.StatusInternalServerError, err)
+	}
+	w.Runs = runs
 	return w
 }
