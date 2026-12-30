@@ -338,8 +338,8 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 	switch op {
 	case "empty", "not empty":
 	case "in", "not in":
-		// "assignee in agents" is the one function written without brackets
-		if n := p.peek(); strings.EqualFold(ft.S, "assignee") && n.kind == jWord && strings.EqualFold(n.S, "agents") && p.toks[p.i+1].kind != jLP {
+		// "assignee in agents" (and creator) is the one function written without brackets
+		if n := p.peek(); valuesOf(strings.ToLower(ft.S)) == "assignee" && n.kind == jWord && strings.EqualFold(n.S, "agents") && p.toks[p.i+1].kind != jLP {
 			p.next()
 			vals = append(vals, jqlVal{s: "agents", fn: true, pos: n.pos, end: n.end})
 			break
@@ -643,7 +643,7 @@ func jqlAssignee(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 			return store.AgentsSQL, []any{store.Owner()}, nil
 		}
 		if v.fn && v.s != "currentuser" {
-			return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s)
+			return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s, "assignee")
 		}
 		// "!= owner" is a keyword, not a name someone typed
 		if !v.fn && !(op == "!=" && strings.EqualFold(v.s, "owner")) {
@@ -654,6 +654,31 @@ func jqlAssignee(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 			return cond, []any{arg}, nil
 		}
 		return "t.assignee = ?", []any{store.NormAssignee(v.s)}, nil
+	})
+}
+
+func jqlCreator(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
+	if err := eqOnly(name, op, pos); err != nil {
+		return "", nil, err
+	}
+	if op == "empty" || op == "not empty" {
+		return emptyCond(op, "t.author_id IS NULL"), nil, nil
+	}
+	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
+		if v.fn && v.s == "agents" {
+			return store.AgentCreatedSQL, nil, nil
+		}
+		if v.fn && v.s != "currentuser" {
+			return "", nil, jqlErr(v.pos, "err.jql.assignee_func", v.s, name)
+		}
+		if !v.fn && !(op == "!=" && strings.EqualFold(v.s, "owner")) {
+			c.note(func(f *store.JQLFacts) { f.Free = true })
+		}
+		if v.fn || strings.EqualFold(strings.TrimSpace(v.s), "me") {
+			cond, arg := store.MyCreatedSQL(ctx)
+			return cond, []any{arg}, nil
+		}
+		return store.CreatedBySQL, []any{store.NormAssignee(v.s)}, nil
 	})
 }
 

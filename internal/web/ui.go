@@ -30,6 +30,7 @@ import (
 var webFS embed.FS
 
 var funcs = template.FuncMap{
+	"version":    func() string { return view.Version },
 	"catLabel":   workflow.CategoryLabel,
 	"typeLabel":  store.TypeLabel,
 	"typeIcon":   store.TypeIcon,

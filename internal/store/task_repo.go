@@ -680,6 +680,21 @@ func MineSQL(ctx context.Context) (string, any) {
 	return "t.assignee = ?", self.Author
 }
 
+// Conditions on tasks t about the author. The account of a signature makes the index on author_id usable.
+const (
+	CreatedBySQL    = "t.author_id = (" + accountSQL + ")"
+	AgentCreatedSQL = "t.author_id IN (SELECT id FROM users WHERE kind = 'agent')"
+)
+
+// MyCreatedSQL is the condition on tasks t for "the caller created it".
+func MyCreatedSQL(ctx context.Context) (string, any) {
+	self := issue.Me(ctx)
+	if self.UserID != 0 {
+		return "t.author_id = ?", self.UserID
+	}
+	return CreatedBySQL, self.Author
+}
+
 func scanCounts(rows *sql.Rows, into map[string]int) error {
 	defer rows.Close()
 	for rows.Next() {

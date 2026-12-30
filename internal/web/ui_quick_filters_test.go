@@ -109,7 +109,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 			t.Error("свёрнутость не помнится")
 		}
 		u.clickJS("[data-qf-toggle]")
-		if got := u.jsStr(visible); !strings.HasPrefix(got, "Only my issues,Recently updated") {
+		if got := u.jsStr(visible); !strings.HasPrefix(got, "Only my issues,Created by me,Recently updated") {
 			t.Errorf("развёрнуто: %q", got)
 		}
 
