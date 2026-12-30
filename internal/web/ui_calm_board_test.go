@@ -43,7 +43,7 @@ func TestBrowserCalmCards(t *testing.T) {
 			return u.jsInt(fmt.Sprintf(`Math.round(document.querySelector(%s).getBoundingClientRect().height)`, jsq(sel)))
 		}
 		m := height(cardSel(urgent.ID))
-		u.menu("yt-view", `button[data-size="s"]`)
+		u.click(`.yt-size button[data-size="s"]`)
 		if height(cardSel(urgent.ID)) >= m || height(cardSel(blocked.ID)+" .blockers") != 0 {
 			u.Errorf("S is not smaller")
 		}

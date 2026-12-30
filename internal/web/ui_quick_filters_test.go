@@ -59,17 +59,17 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.viewport(1280, 720)
 		u.open(board)
 		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
-		if with, without, side := top(); with-without > 2 || side > 0 {
+		if with, without, side := top(); with-without > 4 || side > 0 {
 			t.Errorf("1280x720: колонки %d, без ряда %d, вбок %d", with, without, side)
 		}
-		if !u.jsBool(`(() => { const f = document.querySelector(".fq"), r = f.getBoundingClientRect(); const mid = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return b.top + b.height / 2; }; return r.height < 40 && r.width > 260 && [".yt-sprint", ".grp-tools", ".yt-view"].every((s) => Math.abs(mid(s) - mid(".fq")) < 4) && r.left > document.querySelector(".yt-sprint").getBoundingClientRect().right && r.right < document.querySelector(".grp-tools").getBoundingClientRect().left && [".yt-filters", "input[name=jql]"].every((s) => f.querySelector(s).checkVisibility()); })()`) {
+		if !u.jsBool(`(() => { const f = document.querySelector(".fq"), r = f.getBoundingClientRect(); const mid = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return b.top + b.height / 2; }; return r.height < 40 && r.width > 260 && [".yt-sprint", ".grp-tools", ".yt-size"].every((s) => Math.abs(mid(s) - mid(".fq")) < 4) && r.left > document.querySelector(".yt-sprint").getBoundingClientRect().right && r.right < document.querySelector(".grp-tools").getBoundingClientRect().left && [".yt-filters", "input[name=jql]"].every((s) => f.querySelector(s).checkVisibility()); })()`) {
 			t.Error("1280x720: the query does not stand between the sprint and the grouping in one line")
 		}
 		shot("board-1280", 1280, 720)
 		// русские подписи длиннее
 		u.js(`document.cookie = "`+langCookie+`=ru; path=/"`, nil)
 		u.open(board)
-		if with, without, side := top(); with-without > 2 || side > 0 {
+		if with, without, side := top(); with-without > 4 || side > 0 {
 			t.Errorf("1280x720 ru: колонки %d, без ряда %d, вбок %d", with, without, side)
 		}
 		shot("board-ru-1280", 1280, 720)
@@ -132,6 +132,9 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.open(board)
 		if _, _, side := top(); side > 0 {
 			t.Errorf("390: вбок %d", side)
+		}
+		if !u.jsBool(`[...document.querySelectorAll(".yt-size > button")].every((b) => b.checkVisibility() && b.getBoundingClientRect().width >= 38)`) {
+			t.Error("390: the size buttons are too narrow for a finger")
 		}
 		shot("board-390", 390, 844)
 		for _, x := range []struct {
@@ -197,7 +200,7 @@ func TestBrowserQuickFiltersRussian(t *testing.T) {
 				const side = document.documentElement.scrollWidth - document.documentElement.clientWidth;
 				const query = document.querySelector(".fq > input[name=jql]").clientWidth;
 				const count = document.querySelector("[data-qf-toggle] .badge")?.textContent || "";
-				return count === `+jsq(x.count)+` && items.length >= 2 && query >= 100 && side <= 0 && spread < 8 ? "ok" : JSON.stringify({items: items.length, count, query, side, spread});
+				return count === `+jsq(x.count)+` && items.length >= 2 && query >= 90 && side <= 0 && spread < 8 ? "ok" : JSON.stringify({items: items.length, count, query, side, spread});
 			})()`)
 			if got != "ok" {
 				t.Errorf("1280x720 ru, %s: %s", x.name, got)

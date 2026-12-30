@@ -18,10 +18,6 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 		u.open("/?project=r6&sprint=")
 		u.wait("доска", u.inCol(a.ID, "ready"))
 
-		u.js(`document.querySelector(".yt-view .yt-lbl:last-child").click()`, nil)
-		if u.jsBool(`document.querySelector('button[data-size="s"]').classList.contains("on")`) || u.jsStr(`localStorage.getItem("tb.board.size") || ""`) != "" {
-			u.Errorf("щелчок по слову «Cards» выбрал размер S")
-		}
 		if u.count("label .yt-seg") != 0 {
 			u.Errorf("группа кнопок внутри <label>")
 		}

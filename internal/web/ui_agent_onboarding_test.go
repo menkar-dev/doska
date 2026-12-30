@@ -49,7 +49,7 @@ func (u *U) role(project string, user int64, role string) {
 	}
 }
 
-// menu presses an item of a <details> menu: "me", "more", "yt-filters", "yt-view"
+// menu presses an item of a <details> menu: "me", "more", "yt-filters"
 func (u *U) menu(name, sel string) {
 	u.wait("the menu "+name, `!!document.querySelector("details.`+name+`")`)
 	if !u.jsBool(`document.querySelector("details.` + name + `").open`) {
