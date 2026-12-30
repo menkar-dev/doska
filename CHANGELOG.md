@@ -2,6 +2,13 @@
 
 # Release notes
 
+## 0.10.1 - 30 December 2026
+
+**Fixes**
+
+- On the full board the "+" stands only in columns of waiting work: the backlog and To Do. The form still lets you pick
+  another status. Simple boards take cards in every column, as before.
+
 ## 0.10.0 - 30 December 2026
 
 **If you already run the board**
