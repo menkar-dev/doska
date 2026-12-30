@@ -167,8 +167,17 @@ func (a *app) markAddable(ctx context.Context, cols []*column, project string, s
 			entry = append(entry[:1:1], slices.DeleteFunc(slices.Clone(w.Statuses), func(s workflow.WStatus) bool { return s.Key == entry[0].Key })...)
 		}
 		for i, s := range entry {
+			// a full board takes new cards where work waits; the form still offers the other statuses
+			if i > 0 && !own && s.Category != "backlog" && !s.Queue {
+				continue
+			}
 			free := !own && (s.Category == "backlog" || may(service.PermTransition))
 			open[s.Key] = open[s.Key] || i == 0 || free || own && mayPlace(p, project)
+		}
+		if !own && sprint != nil {
+			for _, s := range w.EntryStatuses(false) {
+				open[s.Key] = open[s.Key] || s.Category == "backlog"
+			}
 		}
 	}
 	for _, c := range cols {

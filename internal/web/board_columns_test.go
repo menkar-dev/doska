@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"html"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -260,4 +261,36 @@ func TestBoardColumnsNeedAdministrator(t *testing.T) {
 		t.Fatalf("not an administrator: %d %s", code, out)
 	}
 	admin.want(t, "PUT", "/api/v1/projects/infra/board", body, 200)
+}
+
+// A full board takes new cards where work waits, though the workflow would let them further.
+func TestFullBoardAddsOnlyToWaitingWork(t *testing.T) {
+	_, srv := checklistBoard(t)
+	var sprint service.SprintDTO
+	if err := json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Sprint P", "author": "t"}, 201), &sprint); err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.FormatInt(sprint.ID, 10)
+	plus := regexp.MustCompile(`class="plus" data-new="issue" data-status="([^"]+)" data-in-sprint="([^"]*)"`)
+	added := func(path string) string {
+		var out []string
+		for _, m := range plus.FindAllStringSubmatch(boardPageOf(t, srv, path), -1) {
+			out = append(out, m[1]+"@"+m[2])
+		}
+		return strings.Join(out, " ")
+	}
+	for path, want := range map[string]string{
+		"/?project=alpha&sprint=" + id: "ready@" + id,
+		"/?project=alpha&sprint=":      "ready@",
+		"/?sprint=" + id:               "ready@" + id,
+	} {
+		if got := added(path); got != want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
+	}
+	back := statusByCategory(t, srv, "alpha")["backlog"]
+	putColumns(t, srv, "alpha", 200, back, true, "ready", true)
+	if got, want := added("/?project=alpha&sprint="+id), back+"@ ready@"+id; got != want {
+		t.Errorf("backlog as a column: %q, want %q", got, want)
+	}
 }
