@@ -339,6 +339,32 @@ func TestSimpleRoundTripKeepsTheColumns(t *testing.T) {
 	}
 }
 
+func TestSimpleProjectHoldsEightColumns(t *testing.T) {
+	_, _, admin := simpleBoard(t)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	const columns = "/api/v1/projects/fair/columns"
+	offered := func() bool {
+		return strings.Contains(string(admin.want(t, "GET", "/?project=fair", nil, 200)), "data-add-column")
+	}
+	for _, l := range []string{"One", "Two", "Three"} {
+		if !offered() {
+			t.Fatalf("no new column offered before %s", l)
+		}
+		admin.want(t, "POST", columns, map[string]any{"label": l}, 201)
+	}
+	if offered() {
+		t.Error("a ninth column is offered")
+	}
+	if out := string(admin.want(t, "POST", columns, map[string]any{"label": "Four"}, 400)); !strings.Contains(out, "at most 8 columns") {
+		t.Errorf("refusal: %s", out)
+	}
+	admin.want(t, "PATCH", columns+"/three", map[string]any{"label": "Third"}, 200)
+	admin.want(t, "DELETE", columns+"/three", nil, 200)
+	if !offered() {
+		t.Error("no new column offered after one is removed")
+	}
+}
+
 func TestSimpleProjectRemembersTheNamedWorkflow(t *testing.T) {
 	_, _, admin := simpleBoard(t)
 	var wf struct{ ID int64 }
