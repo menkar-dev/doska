@@ -806,7 +806,6 @@
     e.preventDefault();
     const text = f.elements.text.value.trim();
     if (!text) return;
-    unfolded.add("add:" + f.closest("[data-checklist]").dataset.checklist); // the form stays for the next item
     clSend(f.closest("[data-checklist]").dataset.checklist, { add: [{ text, required: f.elements.required.checked }] }, "[data-cl-add] input[name=text]");
   });
   const clText = (root, id) => {
@@ -964,6 +963,14 @@
   }
   applyFold();
   TB.hooks.unshift({ save() { return null; }, restore() { applyFold(); } });
+
+  // a section somebody worked in stays open, or a refresh could hide what they are typing
+  main.addEventListener("focusin", (e) => {
+    const list = e.target.closest("[data-checklist]");
+    if (list) unfolded.add(list.dataset.checklist);
+    if (list && e.target.closest("[data-cl-add]")) unfolded.add("add:" + list.dataset.checklist);
+    if (e.target.closest(".yt-add-link")) unfolded.add("link");
+  });
 
   main.addEventListener("click", (e) => {
     if (e.target.closest("[data-more-fields]")) {

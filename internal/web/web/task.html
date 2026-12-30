@@ -183,7 +183,7 @@
       </span>{{end}}</li>{{end}}
   </ul>{{else}}<p class="cl-empty muted small">{{tr "cl.empty"}}</p>{{end}}
   {{if not $.RO}}{{if $n}}<button type="button" class="link small cl-add-btn" data-unfold="add:{{$.Key}}">+ {{tr "cl.add_item"}}</button>{{end}}
-  <form class="cl-add{{if $n}} yt-fold{{end}}"{{if $n}} data-fold="add:{{$.Key}}"{{end}} data-cl-add>
+  <form class="cl-add{{if $n}} yt-fold{{end}}"{{if $n}} data-fold="add:{{$.Key}}"{{end}} data-cl-add="{{$.Key}}">
     <input name="text" maxlength="200" required placeholder="{{tr "cl.add_ph"}}" aria-label="{{tr "cl.add_ph"}}">
     <label class="cl-rq"><input type="checkbox" name="required"> {{tr "cl.required"}}</label>
     <button type="submit">{{tr "cl.add"}}</button>
