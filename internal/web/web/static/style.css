@@ -132,6 +132,13 @@ button.link.bad { color: var(--bad); }
 .brand { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; order: 0; }
 .brand:hover { text-decoration: none; }
 .brand-mark { width: 18px; height: 18px; display: block; }
+/* work moves from "to do" to "done" */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .brand-mark rect { transition: height .35s cubic-bezier(.3, 1.4, .5, 1); }
+  .brand-mark rect:nth-child(3) { transition-delay: .12s; }
+  :is(.brand:hover, .brand:focus-visible) .brand-mark rect:nth-child(1) { height: 5.5px; }
+  :is(.brand:hover, .brand:focus-visible) .brand-mark rect:nth-child(3) { height: 14px; }
+}
 .top nav { order: 1; display: flex; gap: 0; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; align-self: stretch; }
 .top nav a {
   display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; color: var(--muted); white-space: nowrap;
