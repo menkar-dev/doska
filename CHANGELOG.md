@@ -23,7 +23,8 @@ REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —
 **The board of a simple project**
 
 A short top bar, a card added right in any column, columns added, renamed, moved and removed on the board by a project
-administrator, cards ordered by hand (by drag or with Alt and the arrows) in any column, the line of a working agent.
+administrator, cards ordered by hand (by drag or with Alt and the arrows) in any column, the line of a working agent,
+comment and file counts on cards.
 `POST /api/v1/issues/{id}/move` orders the cards of one column of a simple project; in a full one it still orders the
 backlog only.
 
