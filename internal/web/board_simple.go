@@ -19,6 +19,7 @@ type topBar struct {
 
 type simpleView struct {
 	Admin    bool
+	Edit     bool // columns may be changed: an archived project is read only
 	Empty    bool // no card at all: the first column opens its new card field
 	Labels   int
 	Archived int // cards the board hides as old
@@ -51,13 +52,25 @@ func (a *app) simpleBoard(r *http.Request, c *common, f store.Filter, name strin
 		Labels:  len(c.Labels),
 		Showing: f.IncludeArchived,
 	}
-	all := store.Filter{Project: f.Project, ArchivedProject: f.ArchivedProject}
-	cur, err := a.svc.Tasks().List(ctx, all)
-	if err == nil {
-		all.IncludeArchived = true
-		var every []*store.Task
-		if every, err = a.svc.Tasks().List(ctx, all); err == nil {
-			v.Archived = len(every) - len(cur)
+	if p, err := a.svc.Projects().Get(ctx, f.Project); err == nil {
+		v.Edit = v.Admin && !p.Archived
+	}
+	counts, err := a.svc.Tasks().CardCounts(ctx, f.Project)
+	if err != nil {
+		logFailure(r, http.StatusInternalServerError, err)
+	}
+	for _, col := range cols {
+		for i := range col.Cards {
+			n := counts[col.Cards[i].ID]
+			col.Cards[i].Comments, col.Cards[i].Files = n.Comments, n.Files
+		}
+	}
+	var current, every int
+	all := store.Filter{Project: f.Project, ArchivedProject: f.ArchivedProject, CountInto: &current}
+	if _, err = a.svc.Tasks().List(ctx, all); err == nil {
+		all.IncludeArchived, all.CountInto = true, &every
+		if _, err = a.svc.Tasks().List(ctx, all); err == nil {
+			v.Archived = every - current
 		}
 	}
 	if err != nil {

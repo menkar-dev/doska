@@ -37,6 +37,8 @@ type TaskFilter struct {
 	CountByStatus map[string]int
 }
 
+type CardCount struct{ Comments, Files int }
+
 // Видимость списка — предикат SQL из принципала; карточку и связи проверяет сервис.
 type TaskRepo interface {
 	Task(ctx context.Context, id int64) (t *Task, found bool, err error)
@@ -49,4 +51,5 @@ type TaskRepo interface {
 	TaskLabel(ctx context.Context, id int64) string
 	ResolveRef(ctx context.Context, ref string) (int64, error)
 	Assignees(ctx context.Context) ([]string, error)
+	CardCounts(ctx context.Context, project string) (map[int64]CardCount, error)
 }

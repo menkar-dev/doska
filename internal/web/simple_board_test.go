@@ -3,7 +3,9 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -106,5 +108,85 @@ func TestSimpleBoardControlsFollowTheRights(t *testing.T) {
 	full := string(admin.want(t, "GET", "/?project=infra", nil, 200))
 	if strings.Contains(full, "data-simple") || strings.Contains(full, `class="top s"`) || !strings.Contains(full, `id="board-filters"`) {
 		t.Error("the board of a full project changed")
+	}
+}
+
+// the full board's filter form sends its fields along with the chosen project
+func TestSimpleBoardIgnoresTheFiltersOfTheFullBoard(t *testing.T) {
+	_, _, admin := simpleBoard(t)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	a, _ := made(t, admin, map[string]any{"project": "fair"})
+	b, _ := made(t, admin, map[string]any{"project": "fair", "status": "done"})
+	for _, extra := range []string{"jql=" + url.QueryEscape("priority = P0"), "jql=%28", "assignee=nobody", "tag=nothing", "type=bug", "blocked=1", "fix_version=9", "qf=1"} {
+		if got := boardOrder(t, admin, "fair&"+extra); got != ids(a, b) {
+			t.Errorf("%s: cards %q, want %q", extra, got, ids(a, b))
+		}
+	}
+}
+
+func TestSimpleBoardOfAnArchivedProjectOffersNoColumnActions(t *testing.T) {
+	_, _, admin := simpleBoard(t)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	admin.want(t, "POST", "/api/v1/projects/fair/archive", map[string]any{"confirm": true}, 200)
+	page := string(admin.want(t, "GET", "/?project=fair&archived_projects=1", nil, 200))
+	if !strings.Contains(page, "data-simple") {
+		t.Fatal("not the simple board")
+	}
+	for _, what := range []string{"data-col-menu", "data-add-column", "data-col-head", "data-col-pop", "dlg-column"} {
+		if strings.Contains(page, what) {
+			t.Errorf("%s is offered", what)
+		}
+	}
+}
+
+func TestSimpleBoardCardFace(t *testing.T) {
+	_, _, admin := simpleBoard(t)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	id, _ := made(t, admin, map[string]any{"project": "fair", "status": "in_progress", "assignee": "scout"})
+	other, _ := made(t, admin, map[string]any{"project": "fair"})
+	issue := fmt.Sprintf("/api/v1/issues/%d", id)
+	var gone struct{ ID int64 }
+	for range 2 {
+		admin.want(t, "POST", issue+"/comments", map[string]any{"text": "fine"}, 201)
+	}
+	if err := json.Unmarshal(admin.want(t, "POST", issue+"/comments", map[string]any{"text": "oops"}, 201), &gone); err != nil {
+		t.Fatal(err)
+	}
+	admin.want(t, "DELETE", fmt.Sprintf("/api/v1/comments/%d", gone.ID), nil, 200)
+	req, _ := http.NewRequest("POST", admin.srv.URL+issue+"/attachments", strings.NewReader("data"))
+	req.Header.Set("X-Filename", "a.txt")
+	req.AddCookie(admin.cookie)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil || resp.StatusCode != 201 {
+		t.Fatalf("attach: %v %v", err, resp)
+	}
+	resp.Body.Close()
+
+	page := string(admin.want(t, "GET", "/?project=fair&q=", nil, 200))
+	card := func(id int64) string {
+		_, rest, _ := strings.Cut(page, fmt.Sprintf(`<li class="scard" data-id="%d"`, id))
+		out, _, _ := strings.Cut(rest, "</li>")
+		return out
+	}
+	for what, want := range map[string]string{"data-comments": "2", "data-files": "1"} {
+		if m := regexp.MustCompile(`<span ` + what + `[^>]*><svg.*?</svg>(\d+)</span>`).FindStringSubmatch(strings.ReplaceAll(card(id), "\n", "")); m == nil || m[1] != want {
+			t.Errorf("%s: %v, want %s", what, m, want)
+		}
+		if strings.Contains(card(other), what) {
+			t.Errorf("%s on a card without any", what)
+		}
+	}
+	// an agent's card says it is being worked on only while a run is on
+	if strings.Contains(card(id), `class="work"`) {
+		t.Error("working without a run")
+	}
+	if !strings.Contains(page, `class="avas" role="group"`) && strings.Contains(page, `class="avas"`) {
+		t.Error("a label on a plain span")
+	}
+	if strings.Contains(page, `class="top s finding"`) {
+		t.Error("the search is open without a query")
+	}
+	if found := string(admin.want(t, "GET", "/?project=fair&q=zzz", nil, 200)); !strings.Contains(found, `class="top s finding"`) {
+		t.Error("the search that filters the board is not shown")
 	}
 }

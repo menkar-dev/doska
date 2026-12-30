@@ -47,7 +47,7 @@
     if (focus) text.focus();
   }
   function openCard(col) {
-    comp = { col, text: "" };
+    comp = { col, text: comp ? comp.text : "" };
     drawCard(true);
   }
   function closeCard() {
@@ -67,7 +67,7 @@
       try {
         await TB.ack((x) => TB.api("POST", "/api/v1/issues", { title, project: project(), status: col, ...x }));
         // only what was sent is cleared: the person may be typing the next one already
-        if (comp && comp.col === col && comp.text === sent) comp.text = "";
+        if (comp && comp.text === sent) comp.text = "";
         await TB.refresh();
         drawCard(true);
       } catch (e) {
@@ -225,11 +225,8 @@
   const pop = () => document.querySelector("[data-col-pop]");
   const popItems = () => [...pop().querySelectorAll(".o:not(:disabled)")];
   const menuButton = (key) => section(key)?.querySelector("[data-col-menu]");
-  function openPop(key) {
+  function placePop(key) {
     const btn = menuButton(key), p = pop();
-    if (!btn || !p) return;
-    closePop(false);
-    popFor = key;
     const all = sections(), i = all.indexOf(section(key));
     p.querySelector('[data-act="left"]').disabled = i === 0;
     p.querySelector('[data-act="right"]').disabled = i === all.length - 1;
@@ -238,6 +235,12 @@
     p.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - p.offsetHeight - 8)) + "px";
     p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, window.innerWidth - p.offsetWidth - 8)) + "px";
     btn.setAttribute("aria-expanded", "true");
+  }
+  function openPop(key) {
+    if (!menuButton(key) || !pop()) return;
+    closePop(false);
+    popFor = key;
+    placePop(key);
     popItems()[0]?.focus();
   }
   function closePop(focusBack) {
@@ -321,6 +324,7 @@
 
   // ---- project menu, find, project picker: they sit in the header too ----
   const menu = () => main.querySelector("#smenu");
+  const menuItems = () => [...menu().querySelectorAll("a, button")];
   function setMenu(open) {
     const m = menu();
     if (!m) return;
@@ -360,8 +364,10 @@
   document.addEventListener("change", (e) => {
     if (e.target.matches("[data-pick-project]")) e.target.form.submit();
   });
-  document.querySelector("header.top .sb-find")?.addEventListener("focusout", (e) => {
-    if (!e.currentTarget.querySelector("input[type=search]").value) e.currentTarget.closest("header").classList.remove("finding");
+  // the form sits in nav, which a refresh replaces
+  document.querySelector("header.top")?.addEventListener("focusout", (e) => {
+    const find = e.target.closest(".sb-find");
+    if (find && !find.querySelector("input[type=search]").value) find.closest("header").classList.remove("finding");
   });
 
   main.addEventListener("click", (e) => {
@@ -433,17 +439,21 @@
       return {
         left: board()?.scrollLeft || 0,
         menu: menu() ? !menu().hidden : false,
+        item: menu() && menu().contains(a) ? menuItems().indexOf(a) : -1,
         focus: a && a.matches("[data-comp] textarea") ? "card" : a && a.matches("[data-col-new]") ? "column" : a && a.matches("[data-col-rename]") ? "rename" : "",
       };
     },
     restore(k) {
       if (!board()) return;
-      popFor = "";
       drawCard(k.focus === "card");
       drawColumn(k.focus === "column");
       drawRename(k.focus === "rename");
       setMenu(k.menu);
+      if (k.item >= 0) menuItems()[k.item]?.focus();
       board().scrollLeft = k.left;
+      // the column menu stays open over the new board
+      if (popFor && menuButton(popFor)) placePop(popFor);
+      else closePop(false);
     },
   });
 

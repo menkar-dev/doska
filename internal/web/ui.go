@@ -757,6 +757,8 @@ type card struct {
 	*store.Task
 	Targets []workflow.WStatus
 	Run     *service.RunDTO
+	// only the board of a simple project counts them
+	Comments, Files int
 }
 
 // через пробел, для перетаскивания
@@ -841,6 +843,17 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 
 func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	simple := a.simpleProject(r.Context(), q.Get("project"))
+	if simple {
+		// the full board's filter form comes along with the project, and this screen can neither show nor clear it
+		kept := url.Values{}
+		for _, k := range []string{"project", "q", "archived", "archived_projects"} {
+			if q.Has(k) {
+				kept[k] = q[k]
+			}
+		}
+		q = kept
+	}
 	f, err := filterFromQuery(q)
 	if err != nil {
 		uiErr(w, r, err)
@@ -852,7 +865,6 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	// без параметра — идущий спринт, sprint= пустой — вся доска
 	var sprint *service.SprintDTO
 	sprintNote := ""
-	simple := a.simpleProject(r.Context(), f.Project)
 	if simple {
 		// the order is the one made by hand, and sprints go on unseen
 		f.Sort, f.Sprint = "rank", ""
@@ -901,7 +913,9 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		f.Category = nil // any status may be a column, and hidden ones are counted
 	}
 	bar := a.quickBar(r, f.Project)
-	f.Also = bar.queries()
+	if !simple {
+		f.Also = bar.queries()
+	}
 	tasks, problem, err := a.listTasks(r, &f)
 	if err != nil {
 		uiErr(w, r, err)

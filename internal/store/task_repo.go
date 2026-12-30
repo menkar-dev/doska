@@ -284,6 +284,27 @@ func (r taskRepo) ResolveRef(ctx context.Context, ref string) (int64, error) {
 }
 
 // Signatures to offer, in byte order.
+func (r taskRepo) CardCounts(ctx context.Context, project string) (map[int64]issue.CardCount, error) {
+	of := ` IN (SELECT id FROM tasks t WHERE t.project = ?` + AndVis(ctx, "t.project") + `)`
+	rows, err := r.q.QueryContext(ctx, `SELECT x.task_id, SUM(x.comments), SUM(x.files) FROM (
+		SELECT task_id, 1 AS comments, 0 AS files FROM entries WHERE kind = 'comment' AND deleted_at IS NULL AND task_id`+of+`
+		UNION ALL SELECT task_id, 0, 1 FROM attachments WHERE task_id`+of+`) x GROUP BY x.task_id`, project, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]issue.CardCount{}
+	for rows.Next() {
+		var id int64
+		var n issue.CardCount
+		if err := rows.Scan(&id, &n.Comments, &n.Files); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
 func (r taskRepo) Assignees(ctx context.Context) ([]string, error) {
 	all, err := suggestRepo{q: r.q}.Assignees(ctx, false)
 	if err != nil {

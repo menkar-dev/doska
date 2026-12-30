@@ -220,3 +220,73 @@ func TestBrowserSimpleBoardPhone(t *testing.T) {
 		u.wait("menu closed", `document.querySelector("#smenu").hidden`)
 	})
 }
+
+func TestBrowserSimpleBoardAfterARefresh(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.simpleProject("fair", "Winter fair")
+		u.task("fair", "Stage lights", nil)
+		u.login()
+		u.open("/?project=fair")
+		u.wait("the card", `!!document.querySelector(".scard")`)
+		refresh := func() {
+			var done bool
+			u.js(`(window.__old = document.querySelector(".sc"), TB.refresh().then(() => !window.__old.isConnected))`, &done)
+			if !done {
+				u.Fatalf("the board was not read again")
+			}
+		}
+
+		was := strings.Split(u.columns(), ",")
+		u.clickUntil(`.sc[data-col="todo"] [data-col-menu]`, "menu", `!document.querySelector("[data-col-pop]").hidden`)
+		refresh()
+		u.wait("the button says the menu is open", `document.querySelector('.sc[data-col="todo"] [data-col-menu]').getAttribute("aria-expanded") === "true"`)
+		u.click(`[data-col-pop] [data-act="right"]`)
+		was[0], was[1] = was[1], was[0]
+		u.waitColumns(strings.Join(was, ","))
+
+		u.click(`[data-menu-open]`)
+		u.js(`document.querySelector("#smenu a.o").focus()`, nil)
+		href := u.jsStr(`document.activeElement.getAttribute("href")`)
+		refresh()
+		u.wait("focus in the project menu", `document.activeElement.matches("#smenu a.o") && document.activeElement.getAttribute("href") === `+jsq(href))
+		u.key("Escape")
+
+		u.click(`.sc[data-col="todo"] [data-add-here]`)
+		u.fill(`.sc[data-col="todo"] .comp textarea`, "half typed")
+		u.click(`.sc[data-col="done"] [data-add-here]`)
+		u.wait("the text moved along", `document.querySelector('.sc[data-col="done"] .comp textarea')?.value === "half typed"`)
+		u.key("Escape")
+
+		u.js(`document.activeElement.blur()`, nil)
+		u.key("n")
+		u.wait("n opens a new card", `document.activeElement.matches(".comp textarea")`)
+		u.key("Escape")
+		u.js(`document.activeElement.blur()`, nil)
+		u.key("/")
+		u.wait("/ goes to the search", `document.activeElement.matches(".sb-find input[type=search]")`)
+
+		u.viewport(390, 844)
+		u.open("/?project=fair")
+		refresh()
+		u.click(`[data-find-toggle]`)
+		u.wait("find", `document.activeElement.matches(".sb-find input[type=search]")`)
+		u.js(`document.activeElement.blur()`, nil)
+		u.wait("the empty search closes", `!document.querySelector("header.top").classList.contains("finding")`)
+	})
+}
+
+func TestBrowserSimpleBoardModeSwitch(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.simpleProject("fair", "Winter fair")
+		u.task("fair", "Stage lights", nil)
+		u.login()
+		u.open("/?project=fair")
+		u.wait("the simple board", `!!document.querySelector(".scard")`)
+		for _, mode := range []string{"full", "simple"} {
+			u.api("PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": mode}, nil)
+			u.js(`(TB.refresh(), true)`, nil)
+			simple := mode == "simple"
+			u.wait("the page of a "+mode+" project", fmt.Sprintf(`document.readyState === "complete" && document.body.classList.contains("simple") === %v && !!document.querySelector("header.top.s") === %v && !!document.querySelector("#main [data-simple]") === %v`, simple, simple, simple))
+		}
+	})
+}

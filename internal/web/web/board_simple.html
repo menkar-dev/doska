@@ -1,12 +1,11 @@
-{{define "board-simple"}}{{$admin := .Simple.Admin}}{{$key := .Bar.Key}}
-{{with .Problem}}{{template "jql-problem" .}}{{end}}
+{{define "board-simple"}}{{$admin := .Simple.Admin}}{{$edit := .Simple.Edit}}{{$key := .Bar.Key}}
 <h1 class="vh">{{.ProjectName}} — {{tr "sb.board"}}</h1>
 <div class="sb" data-simple data-project="{{$key}}"{{if .Simple.Empty}} data-empty{{end}}>
 {{range .Columns}}{{$c := .}}
   <section class="sc" data-col="{{.Key}}" data-label="{{.Label}}" aria-label="{{.Label}}">
-    <h2{{if $admin}} draggable="true" data-col-head{{end}}>
+    <h2{{if $edit}} draggable="true" data-col-head{{end}}>
       <span class="t">{{.Label}}</span>{{if eq .Category "done"}}<span class="ok" title="{{tr "sb.col_done"}}">{{template "sic" "check"}}</span>{{end}}<span class="n">{{with len .Cards}}{{.}}{{end}}</span>
-      {{if $admin}}<button type="button" class="icb" data-col-menu aria-haspopup="menu" aria-expanded="false" aria-label="{{tr "sb.col_menu" .Label}}">{{template "sic" "dots"}}</button>{{end}}
+      {{if $edit}}<button type="button" class="icb" data-col-menu aria-haspopup="menu" aria-expanded="false" aria-label="{{tr "sb.col_menu" .Label}}">{{template "sic" "dots"}}</button>{{end}}
     </h2>
     <ul class="cards">
     {{range .Cards}}{{$tr := and (not .ProjectArchived) (canOn "transition" .Project .AssigneeID .AuthorID)}}{{$plan := and (not .ProjectArchived) (canOn "plan" .Project .AssigneeID .AuthorID)}}
@@ -14,15 +13,17 @@
         {{with .LabelInfo}}<div class="lbs">{{range .}}<span class="lb" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span>{{end}}</div>{{end}}
         <a class="stitle" href="{{taskURL .}}"{{if or $tr $plan}} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="{{tr "sb.order_hint"}}"{{end}}>{{.Title}}</a>
         {{$agent := and .Assignee (isAgent .Assignee)}}{{$runs := and .Run .Run.Active}}
-        {{$did := and $agent (eq .Category "done")}}{{$working := or $runs (and $agent (eq .Category "active"))}}
-        {{$ava := and .Assignee (not (or $did (and $agent $working)))}}
-        {{$ck := .Checks}}{{if or .Due $ck $ava}}<div class="ft">
+        {{$did := and $agent (eq .Category "done")}}
+        {{$ava := and .Assignee (not (or $did (and $agent $runs)))}}
+        {{$ck := .Checks}}{{if or .Due $ck .Comments .Files $ava}}<div class="ft">
           {{if .Due}}<span class="due-b{{if .Overdue}} late{{end}}" title="{{tr "sb.due"}}">{{template "sic" "cal"}}{{shortDate .Due}}</span>{{end}}
           {{with $ck}}<span{{if eq .Done .Total}} class="full"{{end}} title="{{tr "sb.checklist"}}">{{template "sic" "list"}}{{.Done}}/{{.Total}}</span>{{end}}
+          {{if .Comments}}<span data-comments title="{{tr "sb.comments"}}">{{template "sic" "chat"}}{{.Comments}}</span>{{end}}
+          {{if .Files}}<span data-files title="{{tr "sb.files"}}">{{template "sic" "clip"}}{{.Files}}</span>{{end}}
           {{if $ava}}{{ava .Assignee true}}{{end}}
         </div>{{end}}
         {{template "blocker-mark" .Task}}
-        {{if $working}}<div class="work"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{if $runs}}{{tr "sb.working" (who .Run.Who)}}{{else}}{{tr "sb.working" (who .Assignee)}}{{end}}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        {{if $runs}}<div class="work"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{tr "sb.working" (who .Run.Who)}}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
         {{else if $did}}<div class="work done">{{template "sic" "check"}}<span>{{tr "sb.did" (who .Assignee)}}</span></div>{{end}}
       </li>
     {{end}}
@@ -30,7 +31,7 @@
     {{if .Add}}<button type="button" class="addc" data-add-here>{{template "sic" "plus"}}{{tr "sb.add_card"}}</button>{{end}}
   </section>
 {{end}}
-{{if $admin}}<div class="addcol-box" data-addcol><button type="button" class="addcol" data-add-column>{{template "sic" "plus"}}{{tr "sb.add_column"}}</button></div>{{end}}
+{{if $edit}}<div class="addcol-box" data-addcol><button type="button" class="addcol" data-add-column>{{template "sic" "plus"}}{{tr "sb.add_column"}}</button></div>{{end}}
 </div>
 
 <aside class="smenu" id="smenu" aria-label="{{tr "sb.menu"}}" hidden>
@@ -54,7 +55,7 @@
 {{end}}
 
 {{/* outside #main: a refresh of the board must not take an open menu or dialog away */}}
-{{define "dialogs"}}{{if .Simple}}{{if .Simple.Admin}}
+{{define "dialogs"}}{{if .Simple}}{{if .Simple.Edit}}
 <div class="spop" role="menu" data-col-pop hidden>
   <button type="button" class="o" role="menuitem" data-act="rename">{{template "sic" "pen"}}{{tr "sb.rename"}}</button>
   <button type="button" class="o" role="menuitem" data-act="left">{{template "sic" "left"}}{{tr "sb.left"}}</button>

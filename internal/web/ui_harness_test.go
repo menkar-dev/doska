@@ -139,7 +139,9 @@ func refreshScript() string {
   window.setInterval = (f, d, ...a) => si(f, d >= 10000 ? own : d, ...a); })();`, ms)
 }
 
-func (u *U) refreshEvery(ms int) { u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil) }
+func (u *U) refreshEvery(ms int) {
+	u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil)
+}
 
 // реальные 15 с: гонку тика с сохранениями проверяет TestBrowserEditTaskAllFieldsFastRefresh
 func (u *U) slowRefresh() { u.refreshEvery(15000) }
@@ -699,24 +701,24 @@ var keyDefs = map[string]struct {
 	key, code, text string
 	vk, mod         int
 }{
-	"Enter":      {"Enter", "Enter", "\r", 13, 0},
-	"Escape":     {"Escape", "Escape", "", 27, 0},
-	"Backspace":  {"Backspace", "Backspace", "", 8, 0},
-	"Tab":        {"Tab", "Tab", "", 9, 0},
-	"ArrowDown":  {"ArrowDown", "ArrowDown", "", 40, 0},
-	"ArrowUp":    {"ArrowUp", "ArrowUp", "", 38, 0},
-	"ArrowLeft":  {"ArrowLeft", "ArrowLeft", "", 37, 0},
-	"Alt+ArrowUp": {"ArrowUp", "ArrowUp", "", 38, 1},
-	"Alt+ArrowDown": {"ArrowDown", "ArrowDown", "", 40, 1},
-	"Alt+ArrowLeft": {"ArrowLeft", "ArrowLeft", "", 37, 1},
+	"Enter":          {"Enter", "Enter", "\r", 13, 0},
+	"Escape":         {"Escape", "Escape", "", 27, 0},
+	"Backspace":      {"Backspace", "Backspace", "", 8, 0},
+	"Tab":            {"Tab", "Tab", "", 9, 0},
+	"ArrowDown":      {"ArrowDown", "ArrowDown", "", 40, 0},
+	"ArrowUp":        {"ArrowUp", "ArrowUp", "", 38, 0},
+	"ArrowLeft":      {"ArrowLeft", "ArrowLeft", "", 37, 0},
+	"Alt+ArrowUp":    {"ArrowUp", "ArrowUp", "", 38, 1},
+	"Alt+ArrowDown":  {"ArrowDown", "ArrowDown", "", 40, 1},
+	"Alt+ArrowLeft":  {"ArrowLeft", "ArrowLeft", "", 37, 1},
 	"Alt+ArrowRight": {"ArrowRight", "ArrowRight", "", 39, 1},
-	"?":          {"?", "Slash", "?", 191, 8},
-	"/":          {"/", "Slash", "/", 191, 0},
-	"Delete":     {"Delete", "Delete", "", 46, 0},
-	"Shift+A":    {"A", "KeyA", "A", 65, 8},
-	"Ctrl+Z":     {"z", "KeyZ", "", 90, 2},
-	"Ctrl+S":     {"s", "KeyS", "", 83, 2},
-	"Ctrl+Space": {" ", "Space", "", 32, 2},
+	"?":              {"?", "Slash", "?", 191, 8},
+	"/":              {"/", "Slash", "/", 191, 0},
+	"Delete":         {"Delete", "Delete", "", 46, 0},
+	"Shift+A":        {"A", "KeyA", "A", 65, 8},
+	"Ctrl+Z":         {"z", "KeyZ", "", 90, 2},
+	"Ctrl+S":         {"s", "KeyS", "", 83, 2},
+	"Ctrl+Space":     {" ", "Space", "", 32, 2},
 }
 
 // с физическим кодом (e.code)
