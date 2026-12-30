@@ -560,6 +560,7 @@ func TestRequirementReachesAnotherProcess(t *testing.T) {
 	boris := &service.UserDTO{ID: e.account(t, "boris", "admin"), Kind: "human", Role: "admin", HasPassword: true}
 	owner := e.signIn(t, store.OwnerUser, "owner-password-1")
 	other := service.New(e.st).SecondStep()
+	other.Allow(true)
 	held := func() bool {
 		must, err := other.MustEnroll(context.Background(), boris)
 		if err != nil {
