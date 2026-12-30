@@ -21,8 +21,8 @@ func TestBrowserBoardDensityCollapse(t *testing.T) {
 		clamp := func() string {
 			return u.jsStr(fmt.Sprintf(`getComputedStyle(document.querySelector(%s + " .title")).webkitLineClamp`, jsq(cardSel(tk.ID))))
 		}
-		if clamp() != "2" {
-			u.Errorf("M: заголовок в %s строки, ждали 2", clamp())
+		if clamp() != "3" {
+			u.Errorf("M: заголовок в %s строки, ждали 3", clamp())
 		}
 		u.menu("yt-view", `button[data-size="s"]`)
 		u.wait("S", `document.querySelector(".board").classList.contains("s")`)
@@ -31,8 +31,8 @@ func TestBrowserBoardDensityCollapse(t *testing.T) {
 		}
 		u.click(`button[data-size="l"]`)
 		u.wait("L", `document.querySelector(".board").classList.contains("l")`)
-		if clamp() != "3" {
-			u.Errorf("L: заголовок в %s строки, ждали 3", clamp())
+		if clamp() != "none" {
+			u.Errorf("L: заголовок обрезан до %s строк", clamp())
 		}
 		if v := u.jsStr(`localStorage.getItem("tb.board.size")`); v != "l" || !strings.Contains(u.url(), "size=l") {
 			u.Errorf("размер не запомнен: ls %q, адрес %s", v, u.url())

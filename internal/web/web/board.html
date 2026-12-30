@@ -121,14 +121,14 @@
   </div>
   <p class="yt-bl-hint">{{tr "brd.bl_ranked"}} {{if .Sprint}}{{tr "brd.bl_drag" .Sprint.Name}}{{else}}{{tr "brd.bl_pick"}}{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">{{tr "brd.bl_open"}}</a>.</p>
 </aside>{{end}}
-<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}minmax(112px, 1fr) {{end}};--tpl-s:{{range .Columns}}86vw {{end}}" aria-label="{{tr "brd.aria"}}{{if ne $mode "none"}}{{tr "brd.aria_lanes" $mode}}{{end}}">
+<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}{{if $.Empty .}}34px{{else}}minmax(112px, 1fr){{end}} {{end}};--tpl-s:{{range .Columns}}{{if $.Empty .}}34px{{else}}86vw{{end}} {{end}}" aria-label="{{tr "brd.aria"}}{{if ne $mode "none"}}{{tr "brd.aria_lanes" $mode}}{{end}}">
 {{range $i, $c := .Columns}}
-  <h2 class="colh{{if $c.Over}} over{{end}}{{if $c.Filtered}} filtered{{end}}" data-col="{{$c.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}}>
+  <h2 class="colh{{if $c.Over}} over{{end}}{{if $c.Filtered}} filtered{{end}}{{if $.Empty $c}} collapsed{{end}}" data-col="{{$c.Key}}"{{if $.Empty $c}} data-empty{{end}} {{with $c.Color}}style="--st:{{.}}"{{end}}>
     <span class="colh-t">{{$c.Label}}</span>
     <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}">{{if $c.Filtered}}{{tr "brd.wip_of" (len $c.Cards) $c.Total $c.Limit}}{{else}}{{$c.WIPText}}{{end}}</span>
     {{if $c.Add}}<button type="button" class="plus" data-new="issue" data-status="{{$c.Key}}" data-in-sprint="{{with $.Sprint}}{{.ID}}{{end}}" title="{{tr "brd.add_here" $c.Label}}" aria-label="{{tr "brd.add_here" $c.Label}}">+</button>{{end}}
     <button type="button" class="cc" data-collapse="{{$c.Key}}" title="{{tr "brd.collapse"}}" aria-label="{{tr "brd.collapse_aria" $c.Label}}" aria-expanded="true">‹</button>
-    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="{{tr "brd.expand"}}" aria-label="{{tr "brd.expand_aria" $c.Label}}" aria-expanded="false">{{$c.Label}} · {{len $c.Cards}}</button>
+    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="{{tr "brd.expand"}}" aria-label="{{tr "brd.expand_aria" $c.Label}}" aria-expanded="false">{{$c.Label}}<span class="vt-n"> · {{len $c.Cards}}</span></button>
   </h2>
 {{end}}
 {{range $l := .Lanes}}
@@ -144,29 +144,31 @@
   </div>
   {{end}}
   {{range $i, $c := $.Columns}}
-  <div class="col yt-cell" data-col="{{$c.Key}}" data-lane="{{$l.Key}}" {{with $c.Color}}style="--st:{{.}}"{{end}} {{if $c.ByStatus}}data-drop-status="{{$c.Key}}"{{else}}data-drop-cat="{{$c.Key}}"{{end}}>
+  <div class="col yt-cell{{if $.Empty $c}} collapsed{{end}}" data-col="{{$c.Key}}" data-lane="{{$l.Key}}"{{if $.Empty $c}} data-empty{{end}} {{with $c.Color}}style="--st:{{.}}"{{end}} {{if $c.ByStatus}}data-drop-status="{{$c.Key}}"{{else}}data-drop-cat="{{$c.Key}}"{{end}}>
     {{range index $l.Cells $i}}{{$tr := and (not .ProjectArchived) (canOn "transition" .Project .AssigneeID .AuthorID)}}
     <article class="card p{{.Priority}}{{if .OpenBlockers}} is-blocked{{end}}{{if .ProjectArchived}} readonly{{end}}" {{if $tr}}draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-allowed="{{.Allowed}}" data-cat-targets="{{.CatTargets}}"{{if can "assign" .Project}} data-assign{{else if and (can "take" .Project) (not .Assignee)}} data-take{{end}}>
       <div class="card-head">
         {{template "tid" .Task}}
-        <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
-        {{if or $tr (canOn "edit" .Project .AssigneeID .AuthorID) (canOn "plan" .Project .AssigneeID .AuthorID) (canOn "take" .Project .AssigneeID .AuthorID)}}<input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="{{tr "brd.select" .Handle .Title}}">{{end}}
+        <span class="grow"></span>
+        {{if le .Priority 1}}<span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>{{end}}
+        <span class="card-tools">
+          {{if and .Targets $tr}}<span class="mv">{{template "sic" "move"}}<select class="move" data-status-of="{{.ID}}" aria-label="{{tr "brd.status_of" .Handle}}" title="{{tr "brd.status_of" .Handle}}">
+            <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
+            {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}
+          </select></span>{{end}}
+          {{if or $tr (canOn "edit" .Project .AssigneeID .AuthorID) (canOn "plan" .Project .AssigneeID .AuthorID) (canOn "take" .Project .AssigneeID .AuthorID)}}<input type="checkbox" class="pick csel" value="{{.ID}}" aria-label="{{tr "brd.select" .Handle .Title}}">{{end}}
+        </span>
       </div>
       <a class="title" href="{{taskURL .}}">{{.Title}}</a>
+      {{if or .Due .LabelInfo}}<div class="c-lbs">{{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="{{tr "brd.due"}}: {{date .Due}}">{{shortDate .Due}}</span>{{end}}{{range .LabelInfo}}<span class="tag" title="{{tr "meta.label" .Key}}">{{.Name}}</span>{{end}}</div>{{end}}
       <div class="bot">
-        {{range .LabelInfo}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="{{tr "meta.label" .Key}}">#{{.Name}}</span>{{end}}
-        {{if and .Project (not ($.Query.Get "project"))}}<a class="proj{{if .ProjectArchived}} archived{{end}}" href="/?project={{.Project}}" {{with .ProjectColor}}style="--c:{{.}}"{{end}} title="{{tr "brd.proj"}}">{{.ProjectName}}</a>{{end}}
-        {{template "cl-badges" .Task}}
-        {{if .Due}}<span class="due{{if .Overdue}} overdue{{end}}" title="{{tr "brd.due"}}">{{date .Due}}</span>{{end}}
+        {{with index .Fields "cf_dor"}}{{if .Progress.Total}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dor" title="{{tr "cl.badge_dor"}}">DoR {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}
+        {{with index .Fields "cf_dod"}}{{if .Progress.Total}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dod" title="{{tr "cl.badge_dod"}}">{{template "sic" "list"}}<span class="vh">DoD </span>{{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}
         {{if .PullState}}<span class="git-m git-{{.PullState}}" role="img" title="{{tr (printf "git.badge_%s" .PullState)}}" aria-label="{{tr (printf "git.badge_%s" .PullState)}}">{{if or (eq .PullState "merged") (eq .PullState "closed")}}{{template "gi" .PullState}}{{else}}{{template "gi" "pr"}}{{if ne .PullState "open"}}{{template "gi" .PullState}}{{end}}{{end}}</span>{{else if .HasBranch}}<span class="git-m" role="img" title="{{tr "git.badge"}}" aria-label="{{tr "git.badge"}}"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="4.5" r="1.7"/><path d="M4 5.2v5.6M12 6.2c0 3-8 1.8-8 4.6"/></svg></span>{{end}}
         {{if .Points}}<span class="sp" title="{{tr "brd.sp_hint"}}">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "badge.no_estimate_hint"}}">{{tr "brd.no_est"}}</span>{{end}}
         {{if .Assignee}}{{ava .Assignee false}}{{end}}
       </div>
-      {{template "blocker-mark" .Task}}{{with .Run}}<div class="run-mark" title="{{tr "run.mark" (whoTitle .Who)}}">{{template "run-state" .}} {{who .Who}}</div>{{end}}
-      {{if and .Targets $tr}}<select class="move" data-status-of="{{.ID}}" aria-label="{{tr "brd.status_of" .Handle}}">
-        <option value="{{.Status}}" selected>{{.StatusLabel}}</option>
-        {{range .Targets}}<option value="{{.Key}}">→ {{.Label}}</option>{{end}}
-      </select>{{end}}
+      {{if .BlockerRefs}}<div class="blockers">{{template "sic" "stop"}}{{template "blk" .}}</div>{{end}}{{with .Run}}<div class="run-mark" title="{{tr "run.mark" (whoTitle .Who)}}">{{template "run-state" .}} {{who .Who}}</div>{{end}}
     </article>
     {{end}}
   </div>

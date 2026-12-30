@@ -81,12 +81,14 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.wait("объявлено", `[...document.querySelectorAll('.vh[role="status"]')].some((e) => e.textContent === "2 cards")`)
 		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
 		u.task("shop", "Fresh card from another tab", map[string]any{"type": "bug", "status": "todo", "sprint": "Sprint 12"})
-		u.wait("фокус переживает обновление доски", cards("3")+` && document.activeElement === `+item("Bugs"))
+		// an open popup holds the refresh back; once closed the board is redrawn and the focus stays
+		u.key("Escape")
+		u.wait("фокус переживает обновление доски", cards("3")+` && document.activeElement === document.querySelector(".yt-filters > summary")`)
 		press("P0-P1")
 		u.wait("И", cards("1"))
 		u.open(u.jsStr(`location.pathname + location.search`))
 		u.wait("переживает обновление", cards("1"))
-		if !u.jsBool(`[...document.querySelectorAll(".board .colh .colh-t")].every((e) => e.getBoundingClientRect().width > 30)`) {
+		if !u.jsBool(`[...document.querySelectorAll(".board .colh:not(.collapsed) .colh-t")].every((e) => e.getBoundingClientRect().width > 30)`) {
 			t.Error("название колонки выдавлено счётчиком")
 		}
 		shot("on-1280", 1280, 720)

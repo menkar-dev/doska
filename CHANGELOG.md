@@ -11,6 +11,10 @@
 - Above the board there is one row: project, sprint, "Only my issues", the new "Waiting for me", "Filters" and "View".
   The search by JQL, the other quick filters and the selects are inside "Filters"; swimlanes and card size inside "View".
   Every filter that is on is named beside the sprint and can be removed there.
+- Cards are quieter: colour marks only P0, P1, an overdue date and a blocker, the title takes up to three lines. Size L
+  shows the whole title and the name of the blocker.
+- A column is grey with a dot of its status colour. An empty column is a narrow strip; it opens while a card is dragged
+  over it, or by a press on its name.
 
 ## 0.10.0 - 30 December 2026
 

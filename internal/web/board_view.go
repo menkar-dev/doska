@@ -264,6 +264,19 @@ func (p boardPage) ClearJQL() string {
 	return "/?" + q.Encode()
 }
 
+// Empty — the column is drawn as a strip; a board with no cards at all keeps its columns
+func (p boardPage) Empty(c *column) bool {
+	if len(c.Cards) > 0 {
+		return false
+	}
+	for _, x := range p.Columns {
+		if len(x.Cards) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 type activeFilter struct {
 	Label, Remove string
 	JQL           bool

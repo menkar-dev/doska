@@ -49,7 +49,7 @@ func TestBrowserBoardCollapsedColsOverLanes(t *testing.T) {
 				u.wait("дорожки", `document.querySelectorAll(".yt-lane").length >= 2`)
 				u.js(`localStorage.setItem("tb.board.cols", JSON.stringify(["ready","doing","review"]))`, nil)
 				u.open("/?project=l250&sprint=&lanes=epic&size=" + size)
-				u.wait("колонки свёрнуты", `document.querySelectorAll(".colh.collapsed").length === 3`)
+				u.wait("колонки свёрнуты", `document.querySelectorAll(".colh.collapsed[data-col=ready], .colh.collapsed[data-col=doing], .colh.collapsed[data-col=review]").length === 3`)
 				shot(fmt.Sprintf("250-%s-%s", theme, size))
 				if hits := u.jsStr(probe); hits != "[]" {
 					u.Errorf("%s/%s: свёрнутые колонки перекрывают текст заголовков дорожек: %s", theme, size, hits)

@@ -58,6 +58,14 @@ func (u *U) menu(name, sel string) {
 	u.click(sel)
 }
 
+// the JQL field and the saved-filter button of the board are inside "Filters"
+func (u *U) openFilters() {
+	u.wait("the board's filters", `!!document.querySelector("details.yt-filters")`)
+	if !u.jsBool(`document.querySelector("details.yt-filters").open`) {
+		u.click("details.yt-filters > summary")
+	}
+}
+
 func (u *U) logout() { u.nav(func() { u.menu("me", `form.logout button`) }) }
 
 func TestBrowserAgentOnboarding(t *testing.T) {

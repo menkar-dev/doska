@@ -96,7 +96,7 @@
 </html>{{end}}
 
 {{/* остальные блокеры — «+N» */}}
-{{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}">{{tr "blk.by"}} <span class="blk-key">{{$f.Handle}}</span> {{shortTitle $f.Title}}</a>{{if gt (len .) 1}}<span class="blk-more" title="{{trn "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
+{{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}">{{tr "blk.by"}} <span class="blk-key">{{$f.Handle}}</span> <span class="blk-t">{{shortTitle $f.Title}}</span></a>{{if gt (len .) 1}}<span class="blk-more" title="{{trn "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
 {{define "blocker-mark"}}{{if .BlockerRefs}}<div class="blockers">{{template "blk" .}}</div>{{end}}{{end}}
 
 {{define "badges"}}
@@ -310,6 +310,8 @@
 {{define "sic"}}<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
 {{- if eq . "find"}}<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2l3.3 3.3"/>
 {{- else if eq . "bell"}}<path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3zM6.5 14h3"/>
+{{- else if eq . "move"}}<path d="M3 5.5h9M9.5 3l2.5 2.5L9.5 8M13 10.5H4M6.5 8L4 10.5 6.5 13"/>
+{{- else if eq . "stop"}}<circle cx="8" cy="8" r="5.5"/><path d="M4.1 4.1l7.8 7.8"/>
 {{- else if eq . "down"}}<path d="M4.5 6.5L8 10l3.5-3.5"/>
 {{- else if eq . "filter"}}<path d="M2.5 4h11M4.5 8h7M6.5 12h3"/>
 {{- else if eq . "view"}}<path d="M2.5 5h5M11.5 5h2M2.5 11h2M8.5 11h5"/><circle cx="9.5" cy="5" r="2"/><circle cx="6.5" cy="11" r="2"/>

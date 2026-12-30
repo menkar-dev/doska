@@ -195,6 +195,7 @@ func TestBrowserSaveFilterAgents(t *testing.T) {
 		u.task("alpha", "Ничья", nil)
 		u.login()
 		u.open("/?project=alpha&assignee=agents")
+		u.openFilters()
 		u.clickUntil("[data-new=filter]", "диалог", `document.querySelector("#dlg-filter").open`)
 		u.fill("#dlg-filter input[name=name]", "Агенты")
 		u.key("Enter")

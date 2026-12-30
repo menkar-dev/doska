@@ -47,10 +47,16 @@
       history.replaceState(null, "", location.pathname + "?" + p.toString());
     }
   }
+  // an empty column is a strip until it is opened by hand or a card is dragged over it
+  const opened = new Set();
+  let peek = "";
   function applyCols() {
     const b = board();
     if (!b) return;
     const off = new Set(list("cols"));
+    const panelKey = "panel:backlog";
+    for (const h of b.querySelectorAll(".colh[data-empty]")) if (!opened.has(h.dataset.col)) off.add(h.dataset.col);
+    if (peek && peek !== panelKey && b.querySelector('.colh[data-empty][data-col="' + CSS.escape(peek) + '"]')) off.delete(peek);
     const heads = [...b.querySelectorAll(".colh")];
     const panel = main.querySelector("[data-backlog-panel]");
     const ph = panel && panel.querySelector(".colh");
@@ -101,13 +107,39 @@
     if (s.has(v)) s.delete(v); else s.add(v);
     LS.set(key, JSON.stringify([...s]));
   }
+  function toggleCol(btn) {
+    const key = btn.dataset.collapse, h = btn.closest(".colh"), open = btn.classList.contains("vt");
+    if (h.hasAttribute("data-empty")) {
+      // collapsing an emptied column is the strip again, not a choice to remember
+      if (open) opened.add(key); else opened.delete(key);
+      if (list("cols").includes(key)) toggleIn("cols", key);
+    } else {
+      toggleIn("cols", key);
+    }
+    applyCols();
+  }
+  const emptyCol = (key) => !!board().querySelector('.colh[data-empty][data-col="' + CSS.escape(key) + '"]');
+  main.addEventListener("dragover", (e) => {
+    const t = board() && e.target.closest(".board [data-col]");
+    if (!t || !(drag || main.querySelector(".card.dragging"))) return;
+    const key = emptyCol(t.dataset.col) ? t.dataset.col : "";
+    if (key === peek) return;
+    peek = key;
+    applyCols();
+  });
+  main.addEventListener("dragend", (e) => {
+    if (!peek) return;
+    peek = "";
+    // after a drop the refresh redraws the column; a strip closing before it would only flicker
+    if (e.dataTransfer.dropEffect === "none") applyCols();
+  });
+
   main.addEventListener("click", (e) => {
     const sz = e.target.closest("button[data-size]");
     if (sz) { setSize(sz.dataset.size, true); return; }
     const col = e.target.closest("button[data-collapse]");
     if (col) {
-      toggleIn("cols", col.dataset.collapse);
-      applyCols();
+      toggleCol(col);
       // кнопка скрылась — фокус на парную, иначе упадёт на body
       const h = col.closest(".colh");
       const next = h && h.querySelector(col.classList.contains("cc") ? ".vt" : ".cc");
@@ -179,7 +211,7 @@
     const row = e.target.closest(".yt-bl-row");
     if (!row) return;
     drag = row;
-    for (const c of main.querySelectorAll(".col[data-drop-status]:not(.collapsed)")) c.classList.add("can-drop");
+    for (const c of main.querySelectorAll(".col[data-drop-status]:not(.collapsed:not([data-empty]))")) c.classList.add("can-drop");
   });
   main.addEventListener("dragend", () => {
     drag = null;

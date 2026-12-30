@@ -38,12 +38,13 @@ func TestBrowserBlockedMarker(t *testing.T) {
 			u.Errorf("лишний «+N» у одиночной или маркер у свободной карточки")
 		}
 		var m struct {
-			Color, Bg string
-			Fits      bool
+			Color, Plain string
+			Fits         bool
 		}
 		u.js(`(() => { const a = document.querySelector(`+jsq(sel+" a.blk")+`), c = a.closest(".card").getBoundingClientRect(), r = a.getBoundingClientRect();
-  const s = getComputedStyle(a); return {Color: s.color, Bg: s.backgroundColor, Fits: r.right <= c.right + 1}; })()`, &m)
-		if m.Color == "" || m.Bg == "rgba(0, 0, 0, 0)" || !m.Fits {
+  const s = getComputedStyle(a), t = getComputedStyle(a.closest(".card").querySelector(".title"));
+  return {Color: s.color, Plain: t.color, Fits: r.right <= c.right + 1}; })()`, &m)
+		if m.Color == "" || m.Color == m.Plain || !m.Fits {
 			u.Errorf("вид маркера: %+v", m)
 		}
 		u.open("/?project=mk&blocked=1")

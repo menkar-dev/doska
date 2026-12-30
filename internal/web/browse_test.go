@@ -79,7 +79,7 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 	if !strings.Contains(board, `href="/browse/INF-1"`) {
 		t.Error("бэклог: нет ссылки /browse/INF-1")
 	}
-	want := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by <span class="blk-key">INF-2</span> Блокер задачи</a>`
+	want := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by <span class="blk-key">INF-2</span> <span class="blk-t">Блокер задачи</span></a>`
 	if !strings.Contains(board, want) {
 		t.Errorf("карточка: нет %s", want)
 	}
