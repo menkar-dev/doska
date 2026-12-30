@@ -37,6 +37,7 @@ the `environment` of the `doska` service.
 | `BACKUP_KEEP` | `14` | files of deleted attachments are removed after this many days plus one; keep it no smaller than `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB` | `10` | size limit of one attachment, 1–1024 |
 | `ATTACH_TOTAL_MB` | `2048` | size limit of all attachments, `0`: no limit |
+| `SIMPLE_MAX_COLUMNS` | `8` | columns a project in the simple mode may have, 5–30 |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy (without `HTTPS_ONLY`) |
 
 ## Database passwords

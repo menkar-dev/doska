@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/web"
 )
@@ -20,6 +21,7 @@ import (
 const (
 	issueSecretEnv  = "TASKBOARD_ISSUE_SECRET"
 	agentMinutesEnv = "TASKBOARD_AGENT_TOKEN_MINUTES"
+	maxColumnsEnv   = "SIMPLE_MAX_COLUMNS"
 	minIssueSecret  = 32
 )
 
@@ -35,6 +37,17 @@ func issueSecret(v, shared, health string) (string, error) {
 		return "", fmt.Errorf("%s repeats TASKBOARD_TOKEN or TASKBOARD_HEALTH_SECRET: it needs a value of its own", issueSecretEnv)
 	}
 	return v, nil
+}
+
+func maxColumns(v string) (int, error) {
+	if v == "" {
+		return issue.DefaultMaxColumns, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 5 || n > 30 {
+		return 0, fmt.Errorf("%s=%q: columns, 5–30", maxColumnsEnv, v)
+	}
+	return n, nil
 }
 
 func agentTokenTTL(v string) (time.Duration, error) {

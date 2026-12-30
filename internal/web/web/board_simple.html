@@ -31,7 +31,7 @@
     {{if .Add}}<button type="button" class="addc" data-add-here>{{template "sic" "plus"}}{{tr "sb.add_card"}}</button>{{end}}
   </section>
 {{end}}
-{{if $edit}}<div class="addcol-box" data-addcol><button type="button" class="addcol" data-add-column>{{template "sic" "plus"}}{{tr "sb.add_column"}}</button></div>{{end}}
+{{if and $edit .Simple.Room}}<div class="addcol-box" data-addcol><button type="button" class="addcol" data-add-column>{{template "sic" "plus"}}{{tr "sb.add_column"}}</button></div>{{end}}
 </div>
 
 <aside class="smenu" id="smenu" aria-label="{{tr "sb.menu"}}" hidden>

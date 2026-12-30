@@ -429,3 +429,17 @@ func TestReadsHasNoWrites(t *testing.T) {
 		t.Error("сторож не видит записей даже в Tx: список приставок устарел")
 	}
 }
+
+// A simple project moves no card for its sprint, so a sprint card may arrive in any of its columns.
+func TestDecideMoveInSprintToSimpleProject(t *testing.T) {
+	tx := newUpdTx()
+	own := kanbanWF()
+	own.Project, own.Transitions = "kan", nil
+	tx.wfs[2], tx.projects["kan"] = own, own
+	cur := taskIn("ready", "active")
+	cur.SprintID, cur.SprintName, cur.SprintState = i64(10), "A", "active"
+	d, err := decide(context.Background(), tx, &cur, Patch{Project: str("kan"), Status: str("new")}, nil)
+	if err != nil || d.next.Status != "new" {
+		t.Fatalf("%+v %v", d, err)
+	}
+}

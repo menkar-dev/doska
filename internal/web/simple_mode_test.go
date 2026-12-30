@@ -201,6 +201,8 @@ func TestSwitchToSimpleAndBack(t *testing.T) {
 		t.Fatalf("columns %v, card %s", got, issueStatus(t, admin, waiting))
 	}
 
+	// the columns of the full mode already are as many as allowed
+	admin.want(t, "DELETE", "/api/v1/projects/shop/columns/review", nil, 200)
 	admin.want(t, "POST", "/api/v1/projects/shop/columns", map[string]any{"label": "Ask"}, 201)
 	admin.want(t, "PATCH", wpath, map[string]any{"status": "ask"}, 200)
 	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", other), map[string]any{"status": "done"}, 200)
@@ -339,6 +341,32 @@ func TestSimpleRoundTripKeepsTheColumns(t *testing.T) {
 	}
 }
 
+func TestSimpleProjectHoldsEightColumns(t *testing.T) {
+	_, _, admin := simpleBoard(t)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
+	const columns = "/api/v1/projects/fair/columns"
+	offered := func() bool {
+		return strings.Contains(string(admin.want(t, "GET", "/?project=fair", nil, 200)), "data-add-column")
+	}
+	for _, l := range []string{"One", "Two", "Three"} {
+		if !offered() {
+			t.Fatalf("no new column offered before %s", l)
+		}
+		admin.want(t, "POST", columns, map[string]any{"label": l}, 201)
+	}
+	if offered() {
+		t.Error("a ninth column is offered")
+	}
+	if out := string(admin.want(t, "POST", columns, map[string]any{"label": "Four"}, 400)); !strings.Contains(out, "at most 8 columns") {
+		t.Errorf("refusal: %s", out)
+	}
+	admin.want(t, "PATCH", columns+"/three", map[string]any{"label": "Third"}, 200)
+	admin.want(t, "DELETE", columns+"/three", nil, 200)
+	if !offered() {
+		t.Error("no new column offered after one is removed")
+	}
+}
+
 func TestSimpleProjectRemembersTheNamedWorkflow(t *testing.T) {
 	_, _, admin := simpleBoard(t)
 	var wf struct{ ID int64 }
@@ -396,7 +424,7 @@ func TestMCPSetProjectMode(t *testing.T) {
 	m.ok("set_project_mode", args("full", false))
 	m.ok("set_project_mode", args("simple", false))
 	label := "Ask"
-	_, err := issue.AddColumn(context.Background(), m.st.AdminRepo(), "fair", issue.ColumnInput{Label: &label})
+	_, err := issue.AddColumn(context.Background(), m.st.AdminRepo(), "fair", issue.ColumnInput{Label: &label}, issue.DefaultMaxColumns)
 	store.Must(t, err)
 	m.ok("create_task", map[string]any{"author": "claude-a", "project": "fair", "title": "a", "status": "ask"})
 	if plan := m.ok("set_project_mode", args("full", true)); !strings.Contains(plan, `"from": "ask"`) {

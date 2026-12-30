@@ -22,6 +22,7 @@ type topBar struct {
 type simpleView struct {
 	Admin    bool
 	Edit     bool // columns may be changed: an archived project is read only
+	Room     bool // one more column fits
 	Empty    bool // no card at all: the first column opens its new card field
 	Labels   int
 	Archived int // cards the board hides as old
@@ -60,6 +61,7 @@ func (a *app) simpleBoard(r *http.Request, c *common, f store.Filter, name strin
 	c.Scripts = []string{"/static/simple.js"}
 	v := &simpleView{
 		Admin:   service.PrincipalOf(ctx).Require(service.PermAdminister, f.Project) == nil,
+		Room:    len(cols) < a.svc.Projects().MaxColumns,
 		Empty:   cards == 0 && bar.Find == "",
 		Labels:  len(c.Labels),
 		Showing: f.IncludeArchived,

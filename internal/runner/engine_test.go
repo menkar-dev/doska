@@ -355,6 +355,21 @@ func ticking(name string) bool {
 	return !bytes.Equal(one, two)
 }
 
+// alive waits for the next tick: a loaded machine can starve the child longer than the window of ticking
+func alive(name string) bool {
+	var seen []byte
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		// an empty read is the child between truncating and writing
+		if now, _ := os.ReadFile(name); len(now) > 0 {
+			if seen != nil && !bytes.Equal(seen, now) {
+				return true
+			}
+			seen = now
+		}
+	}
+	return false
+}
+
 func (b *bench) noRecords() {
 	b.t.Helper()
 	for i := 0; ; i++ {
@@ -1066,7 +1081,7 @@ func TestErrorsThatDecideNothing(t *testing.T) {
 			tick := b.ticks("TSK-1")
 			b.s.set(func() { b.s.odd = status })
 			time.Sleep(1500 * time.Millisecond)
-			if !ticking(tick) {
+			if !alive(tick) {
 				t.Fatal("агент закончен")
 			}
 			b.s.set(func() { b.s.odd = 0 })

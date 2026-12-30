@@ -49,7 +49,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 - One Docker Compose command starts it together with Postgres; then you set the owner's password.
 - One Go binary, no front-end build. The board's container runs without root and with a read-only file system.
 - A daily copy with the attachments, and a script that proves it can be restored.
-- A demo project to look around. MIT licence.
+- A demo project to look around. AGPL-3.0 licence.
 
 ## Not there yet
 

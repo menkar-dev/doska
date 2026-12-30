@@ -78,6 +78,9 @@ func (a *app) createStates(ctx context.Context, projects []*service.ProjectDTO) 
 			byID[w.ID] = map[string][]createState{"backlog": entryStates(w, false), "sprint": entryStates(w, true)}
 		}
 		all[project] = byID[w.ID]
+		if w.Project != "" {
+			all[project] = ownStates(byID[w.ID], mayPlace(service.PrincipalOf(ctx), project))
+		}
 	}
 	if w, err := a.svc.Workflows().ProjectModel(ctx, ""); err == nil {
 		add("", w)
@@ -104,6 +107,27 @@ func entryStates(w *workflow.Workflow, inSprint bool) []createState {
 		out = append(out, createState{s.Key, s.Label, s.Category == "backlog" && i > 0})
 	}
 	return out
+}
+
+// a simple project's columns are taken by the create call itself, past the first one only with the right to move
+func ownStates(by map[string][]createState, may bool) map[string][]createState {
+	out := map[string][]createState{}
+	for k, list := range by {
+		if !may && len(list) > 1 {
+			list = list[:1]
+		}
+		list = slices.Clone(list)
+		for i := 1; i < len(list); i++ {
+			list[i].Initial = true
+		}
+		out[k] = list
+	}
+	return out
+}
+
+// by role, or as the author of the card to be
+func mayPlace(p *service.Principal, project string) bool {
+	return p.Can(service.PermTransition, project) || p.CanAuthor(service.PermTransition, project)
 }
 
 func (a *app) markAddable(ctx context.Context, cols []*column, project string, sprint *service.SprintDTO) {
@@ -138,11 +162,13 @@ func (a *app) markAddable(ctx context.Context, cols []*column, project string, s
 	for _, w := range wfs {
 		entry := w.EntryStatuses(sprint != nil)
 		// a simple project's own columns all take cards, the closed ones too
-		if w.Project != "" && len(entry) > 0 {
+		own := w.Project != ""
+		if own && len(entry) > 0 {
 			entry = append(entry[:1:1], slices.DeleteFunc(slices.Clone(w.Statuses), func(s workflow.WStatus) bool { return s.Key == entry[0].Key })...)
 		}
 		for i, s := range entry {
-			open[s.Key] = open[s.Key] || i == 0 || s.Category == "backlog" || may(service.PermTransition)
+			free := !own && (s.Category == "backlog" || may(service.PermTransition))
+			open[s.Key] = open[s.Key] || i == 0 || free || own && mayPlace(p, project)
 		}
 	}
 	for _, c := range cols {

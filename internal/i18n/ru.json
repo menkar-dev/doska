@@ -35,6 +35,7 @@
   "top.keys": "Горячие клавиши",
   "top.keys.hint": "Горячие клавиши (?)",
   "top.logout": "Выйти",
+  "foot.source": "исходный код, AGPL-3.0",
   "top.logout.hint": "Выйти: забыть токен в этом браузере",
   "top.search.placeholder": "Поиск, #номер или ключ",
   "top.search": "Поиск",
