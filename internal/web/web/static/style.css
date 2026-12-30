@@ -342,7 +342,8 @@ form.filters.yt-bform { display: contents; }
 .yt-bhead .yt-tools > .yt-btn, .yt-tools > .menu > summary { min-height: var(--ctl-h); box-sizing: border-box; white-space: nowrap; }
 .yt-tools > .menu > summary { justify-content: center; }
 .yt-bform > .yt-query { flex: 1 1 300px; min-width: 0; min-height: var(--ctl-h); padding: 0 4px 0 8px; box-sizing: border-box; }
-.yt-bform > .yt-query > :is(button, a).ico { display: inline-flex; align-items: center; justify-content: center; width: 28px; min-width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; background: transparent; }
+.yt-bform > .yt-query > :is(button, a).ico { width: 28px; min-width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; background: transparent; }
+.yt-bform > .yt-query > a.ico { display: inline-flex; align-items: center; justify-content: center; }
 .yt-bform > .yt-query > :is(button, a).ico:hover { color: var(--ink); }
 @media (min-width: 641px) and (max-width: 1400px) {
   .yt-bform > .yt-query { flex-basis: 200px; }
