@@ -37,7 +37,7 @@
   <header><h2 id="h-general">{{tr "set.general"}}</h2><p>{{tr "set.general_hint"}}</p></header>
   <div class="body">
     <div class="ps-form">
-      <label>{{tr "mode.title"}}</label>
+      <label id="mode">{{tr "mode.title"}}</label>
       <div class="row"><span class="yt-seg" data-mode="{{.Project.Mode}}">
         <button type="button" data-mode-set="simple" {{if eq .Project.Mode "simple"}}class="on" aria-pressed="true"{{end}} {{if .Project.Archived}}disabled{{end}}>{{tr "mode.simple"}}</button>
         <button type="button" data-mode-set="full" {{if eq .Project.Mode "full"}}class="on" aria-pressed="true"{{end}} {{if .Project.Archived}}disabled{{end}}>{{tr "mode.full"}}</button>

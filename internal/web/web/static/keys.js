@@ -49,7 +49,7 @@
 
   function items() {
     // не по ключам панели бэклога и дорожек
-    const sel = document.querySelector("#main .board") ? "#main .board .card a.tid" : "#main a.tid";
+    const sel = document.querySelector("#main [data-simple]") ? "#main .scard .stitle" : document.querySelector("#main .board") ? "#main .board .card a.tid" : "#main a.tid";
     return [...document.querySelectorAll(sel)].filter((a) => a.offsetParent !== null);
   }
   function mark(i) {

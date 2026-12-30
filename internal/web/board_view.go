@@ -238,6 +238,7 @@ type boardPage struct {
 	Shown       int // карточек на доске
 	Hidden      int // issues of hidden columns
 	HiddenURL   string
+	Simple      *simpleView // the board of a simple project
 }
 
 func (p boardPage) LaneURL(mode string) string {

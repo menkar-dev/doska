@@ -1,0 +1,71 @@
+{{define "board-simple"}}{{$admin := .Simple.Admin}}{{$key := .Bar.Key}}
+{{with .Problem}}{{template "jql-problem" .}}{{end}}
+<h1 class="vh">{{.ProjectName}} — {{tr "sb.board"}}</h1>
+<div class="sb" data-simple data-project="{{$key}}"{{if .Simple.Empty}} data-empty{{end}}>
+{{range .Columns}}{{$c := .}}
+  <section class="sc" data-col="{{.Key}}" data-label="{{.Label}}" aria-label="{{.Label}}">
+    <h2{{if $admin}} draggable="true" data-col-head{{end}}>
+      <span class="t">{{.Label}}</span>{{if eq .Category "done"}}<span class="ok" title="{{tr "sb.col_done"}}">{{template "sic" "check"}}</span>{{end}}<span class="n">{{with len .Cards}}{{.}}{{end}}</span>
+      {{if $admin}}<button type="button" class="icb" data-col-menu aria-haspopup="menu" aria-expanded="false" aria-label="{{tr "sb.col_menu" .Label}}">{{template "sic" "dots"}}</button>{{end}}
+    </h2>
+    <ul class="cards">
+    {{range .Cards}}{{$tr := and (not .ProjectArchived) (canOn "transition" .Project .AssigneeID .AuthorID)}}{{$plan := and (not .ProjectArchived) (canOn "plan" .Project .AssigneeID .AuthorID)}}
+      <li class="scard" data-id="{{.ID}}" data-handle="{{.Handle}}"{{if $plan}} data-plan{{end}}{{if $tr}} data-allowed="{{.Allowed}}"{{end}}{{if or $tr $plan}} draggable="true"{{end}}>
+        {{with .LabelInfo}}<div class="lbs">{{range .}}<span class="lb" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span>{{end}}</div>{{end}}
+        <a class="stitle" href="{{taskURL .}}"{{if or $tr $plan}} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="{{tr "sb.order_hint"}}"{{end}}>{{.Title}}</a>
+        {{$ck := .Checks}}{{if or .Due $ck .Assignee}}<div class="ft">
+          {{if .Due}}<span class="due-b{{if .Overdue}} late{{end}}" title="{{tr "sb.due"}}">{{template "sic" "cal"}}{{shortDate .Due}}</span>{{end}}
+          {{with $ck}}<span{{if eq .Done .Total}} class="full"{{end}} title="{{tr "sb.checklist"}}">{{template "sic" "list"}}{{.Done}}/{{.Total}}</span>{{end}}
+          {{if and .Assignee (not (isAgent .Assignee))}}{{ava .Assignee true}}{{end}}
+        </div>{{end}}
+        {{template "blocker-mark" .Task}}
+        {{if and .Run .Run.Active}}<div class="work"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{tr "sb.working" (who .Run.Who)}}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        {{else if and .Assignee (isAgent .Assignee)}}{{if eq .Category "done"}}<div class="work done">{{template "sic" "check"}}<span>{{tr "sb.did" (who .Assignee)}}</span></div>{{else if eq .Category "active"}}<div class="work"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{tr "sb.working" (who .Assignee)}}</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>{{else}}<div class="work idle"><span class="yt-ava agent robot">{{template "sic" "robot"}}</span><span>{{who .Assignee}}</span></div>{{end}}{{end}}
+      </li>
+    {{end}}
+    </ul>
+    {{if .Add}}<button type="button" class="addc" data-add-here>{{template "sic" "plus"}}{{tr "sb.add_card"}}</button>{{end}}
+  </section>
+{{end}}
+{{if $admin}}<div class="addcol-box" data-addcol><button type="button" class="addcol" data-add-column>{{template "sic" "plus"}}{{tr "sb.add_column"}}</button></div>{{end}}
+</div>
+
+<aside class="smenu" id="smenu" aria-label="{{tr "sb.menu"}}" hidden>
+  <h2><span>{{.ProjectName}}</span><button type="button" class="icb" data-menu-close aria-label="{{tr "sb.close"}}">{{template "sic" "x"}}</button></h2>
+  {{if $admin}}<a class="o" href="/settings/projects/{{$key}}">{{template "sic" "user"}}{{tr "sb.people"}}</a>{{end}}
+  {{if .IsAdmin}}<a class="o" href="/settings/workspace">{{template "sic" "tag"}}{{tr "sb.labels"}}<span class="e">{{.Simple.Labels}}</span></a>{{end}}
+  {{if .Simple.Showing}}<a class="o" href="/?project={{$key}}">{{template "sic" "box"}}{{tr "sb.archived_hide"}}</a>{{else}}<a class="o" href="/?project={{$key}}&amp;archived=1">{{template "sic" "box"}}{{tr "sb.archived"}}<span class="e">{{.Simple.Archived}}</span></a>{{end}}
+  {{if $admin}}<a class="o" href="/settings/projects/{{$key}}">{{template "sic" "pen"}}{{tr "sb.name"}}</a>
+  <hr>
+  <p class="lbl">{{tr "mode.title"}}</p>
+  <div class="tiles">
+    <div class="tile on" aria-current="true">{{template "pic-simple"}}<b><i class="rd"></i>{{tr "mode.simple"}}</b></div>
+    <a class="tile" href="/settings/projects/{{$key}}#mode">{{template "pic-full"}}<b><i class="rd"></i>{{tr "mode.full"}}</b></a>
+  </div>{{end}}
+  <hr>
+  {{if canAny "administer"}}<a class="o" href="/settings">{{tr "sb.settings"}}</a>{{end}}
+  <form method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button class="o" name="lang" value="{{.OtherLang}}">{{tr (printf "lang.%s" .OtherLang)}}</button></form>
+  {{if .Me}}<form method="post" action="/logout"><button class="o">{{tr "top.logout"}}</button></form>{{end}}
+</aside>
+
+{{if $admin}}
+<div class="spop" role="menu" data-col-pop hidden>
+  <button type="button" class="o" role="menuitem" data-act="rename">{{template "sic" "pen"}}{{tr "sb.rename"}}</button>
+  <button type="button" class="o" role="menuitem" data-act="left">{{template "sic" "left"}}{{tr "sb.left"}}</button>
+  <button type="button" class="o" role="menuitem" data-act="right">{{template "sic" "right"}}{{tr "sb.right"}}</button>
+  <hr>
+  <button type="button" class="o bad" role="menuitem" data-act="delete">{{template "sic" "bin"}}{{tr "sb.delete"}}</button>
+</div>
+<dialog class="modal" id="dlg-column" aria-labelledby="dlg-column-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-column-h">{{tr "sb.del_title"}} <span data-col-name></span></h2>
+    <label class="f-wide"><span class="f-l">{{tr "sb.move_cards"}}</span><select name="to">{{range .Columns}}<option value="{{.Key}}">{{.Label}}</option>{{end}}</select></label>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "sb.delete"}}</button></div>
+  </form>
+</dialog>
+{{end}}
+{{end}}
+
+{{define "pic-simple"}}<svg class="pic" viewBox="0 0 240 124" aria-hidden="true"><rect class="s" x="12" y="12" width="66" height="104" rx="4"/><rect x="18" y="18" width="30" height="4" rx="2" fill="#868e96"/><rect class="p" x="17" y="28" width="56" height="22" rx="3"/><rect class="t" x="21" y="34" width="34" height="4" rx="2"/><rect class="p" x="17" y="55" width="56" height="22" rx="3"/><rect class="t" x="21" y="61" width="34" height="4" rx="2"/><rect class="p" x="17" y="82" width="56" height="22" rx="3"/><rect class="t" x="21" y="88" width="34" height="4" rx="2"/><rect class="s" x="87" y="12" width="66" height="104" rx="4"/><rect x="93" y="18" width="30" height="4" rx="2" fill="#3b5bdb"/><rect class="p" x="92" y="28" width="56" height="22" rx="3"/><rect class="t" x="96" y="34" width="34" height="4" rx="2"/><rect class="p" x="92" y="55" width="56" height="22" rx="3"/><rect class="t" x="96" y="61" width="34" height="4" rx="2"/><rect class="s" x="162" y="12" width="66" height="104" rx="4"/><rect x="168" y="18" width="30" height="4" rx="2" fill="#2b8a3e"/><rect class="p" x="167" y="28" width="56" height="22" rx="3"/><rect class="t" x="171" y="34" width="34" height="4" rx="2"/></svg>{{end}}
+{{define "pic-full"}}<svg class="pic" viewBox="0 0 240 124" aria-hidden="true"><rect class="k" x="12" y="9" width="30" height="5" rx="2"/><rect class="t" x="50" y="9" width="60" height="4" rx="2"/><rect class="p" x="12" y="24" width="50" height="92" rx="4"/><path class="ln" d="M18 34h38M18 47h38M18 60h38M18 73h38M18 86h38M18 99h38"/><rect class="s" x="68" y="24" width="23" height="92" rx="4"/><rect class="s" x="94" y="24" width="23" height="92" rx="4"/><rect class="s" x="120" y="24" width="23" height="92" rx="4"/><rect class="s" x="146" y="24" width="23" height="92" rx="4"/><rect class="p" x="73" y="40" width="13" height="18" rx="3"/><rect class="p" x="99" y="40" width="13" height="18" rx="3"/><rect class="p" x="125" y="40" width="13" height="18" rx="3"/><rect class="p" x="151" y="40" width="13" height="18" rx="3"/><rect class="p" x="176" y="24" width="52" height="92" rx="4"/><path d="M182 40L194 52L206 62L220 92" fill="none" stroke="#3b5bdb" stroke-width="2"/></svg>{{end}}

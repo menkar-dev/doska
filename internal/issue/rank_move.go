@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Ровно одно из before и after.
+// Ровно одно из before и after. Кроме бэклога порядок есть у карточек одной колонки простого проекта.
 func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, author string) error {
 	ctx = Guarded(ctx)
 	if err := r.CheckIDs(ctx, []string{PermPlan}, id, before, after); err != nil {
@@ -20,20 +20,40 @@ func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, author 
 		return i18n.Invalid("err.rank.self")
 	}
 	return r.Write(ctx, func(tx Tx) error {
-		var tr string
-		for _, x := range []int64{id, target} {
-			t, err := tx.Current(ctx, x)
-			if err != nil {
-				return err
-			}
-			if t.Category != "backlog" {
-				return i18n.Invalid("err.rank.not_backlog", tx.TaskLabel(ctx, x), t.StatusLabel)
-			}
-			if x == id && t.ProjectArchived {
-				return i18n.Invalid("err.rank.archived", t.Project, tx.TaskLabel(ctx, x))
-			}
-			tr = t.Rank
+		cur, err := tx.Current(ctx, id)
+		if err != nil {
+			return err
 		}
+		other, err := tx.Current(ctx, target)
+		if err != nil {
+			return err
+		}
+		if cur.ProjectArchived {
+			return i18n.Invalid("err.rank.archived", cur.Project, tx.TaskLabel(ctx, id))
+		}
+		column := false
+		if cur.Category != "backlog" || other.Category != "backlog" {
+			simple := false
+			if cur.Project != "" && other.Project == cur.Project {
+				w, err := WorkflowOf(ctx, tx, cur.Project)
+				if err != nil {
+					return err
+				}
+				simple = w.Project != ""
+			}
+			if !simple {
+				x, at := cur, id
+				if cur.Category == "backlog" {
+					x, at = other, target
+				}
+				return i18n.Invalid("err.rank.not_backlog", tx.TaskLabel(ctx, at), x.StatusLabel)
+			}
+			if other.Status != cur.Status {
+				return i18n.Invalid("err.rank.other_column", tx.TaskLabel(ctx, target), tx.TaskLabel(ctx, id))
+			}
+			column = true
+		}
+		tr := other.Rank
 		var rank string
 		var msg i18n.M
 		if before != 0 {
@@ -42,14 +62,14 @@ func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, author 
 				return err
 			}
 			rank = RankBetween(nb, tr)
-			msg = Ev("ev.backlog_before", tx.TaskLabel(ctx, target))
+			msg = Ev(orderEvent(column, "ev.column_before", "ev.backlog_before"), tx.TaskLabel(ctx, target))
 		} else {
 			nb, err := tx.NeighborRank(ctx, tr, id, false)
 			if err != nil {
 				return err
 			}
 			rank = RankBetween(tr, nb)
-			msg = Ev("ev.backlog_after", tx.TaskLabel(ctx, target))
+			msg = Ev(orderEvent(column, "ev.column_after", "ev.backlog_after"), tx.TaskLabel(ctx, target))
 		}
 		if err := tx.SetRank(ctx, id, rank); err != nil {
 			return err
@@ -62,4 +82,11 @@ func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, author 
 		}
 		return nil
 	})
+}
+
+func orderEvent(column bool, inColumn, inBacklog string) string {
+	if column {
+		return inColumn
+	}
+	return inBacklog
 }

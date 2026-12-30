@@ -221,7 +221,7 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 		return c.ParseFS(webFS, files...)
 	}
 	var p pages
-	if p.board, err = one("board.html", "launch.html", "git.html"); err != nil {
+	if p.board, err = one("board.html", "board_simple.html", "launch.html", "git.html"); err != nil {
 		return nil, err
 	}
 	if p.backlog, err = one("backlog.html"); err != nil {
@@ -599,6 +599,7 @@ type common struct {
 	Title        string // пусто — берётся TitleKey
 	TitleKey     string
 	Query        url.Values
+	Bar          *topBar               // nil — the usual header
 	Projects     []*service.ProjectDTO // без архивных, если их не показывают
 	Labels       []*service.LabelDTO
 	PointScale   []int
@@ -852,6 +853,10 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	var sprint *service.SprintDTO
 	sprintNote := ""
 	simple := a.simpleProject(r.Context(), f.Project)
+	if simple {
+		// the order is the one made by hand, and sprints go on unseen
+		f.Sort, f.Sprint = "rank", ""
+	}
 	if !q.Has("sprint") && !simple {
 		if sp, _ := a.svc.Sprints().Active(r.Context()); sp != nil {
 			f.Sprint = "active"
@@ -1025,8 +1030,12 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	if problem != nil {
 		code = http.StatusBadRequest
 	}
+	var view *simpleView
+	if simple {
+		view = a.simpleBoard(r, &c, f, projName, cols)
+	}
 	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
-		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, shown, hidden, hiddenURL})
+		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, shown, hidden, hiddenURL, view})
 }
 
 func (a *app) simpleProject(ctx context.Context, key string) bool {
