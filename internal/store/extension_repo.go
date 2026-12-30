@@ -187,16 +187,22 @@ func (t extensionTx) touch(ctx context.Context) error {
 }
 
 func (t extensionTx) AddExtensionVersion(ctx context.Context, v issue.ExtensionVersion) (int64, error) {
+	seq, err := t.saveVersion(ctx, v)
+	if err != nil {
+		return 0, err
+	}
+	return seq, t.SetExtensionCurrent(ctx, v.Extension, seq)
+}
+
+// saveVersion leaves the version in use as it is; an extension with none in use has current 0.
+func (t extensionTx) saveVersion(ctx context.Context, v issue.ExtensionVersion) (int64, error) {
 	if _, err := t.tx.ExecContext(ctx, `INSERT INTO extensions(id, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING`, v.Extension, v.InstalledAt); err != nil {
 		return 0, err
 	}
 	var seq int64
 	err := t.tx.QueryRowContext(ctx, `INSERT INTO extension_versions(extension, version, name, author, description, package, installed_at, installed_by)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING seq`, v.Extension, v.Version, v.Name, v.Author, v.Description, v.Package, v.InstalledAt, v.InstalledBy).Scan(&seq)
-	if err != nil {
-		return 0, err
-	}
-	return seq, t.SetExtensionCurrent(ctx, v.Extension, seq)
+	return seq, err
 }
 
 // SetExtensionCurrent also starts the count of errors anew: they were of the former code.

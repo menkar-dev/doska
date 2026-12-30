@@ -32,7 +32,7 @@ type Board struct {
 }
 
 // standard_workflow.json of the board; a test holds them together
-var standardStatuses = []workflow.WStatus{
+var StandardStatuses = []workflow.WStatus{
 	{Key: "todo", Label: "Backlog", Category: "backlog"},
 	{Key: "ready", Label: "To Do", Category: "active"},
 	{Key: "in_progress", Label: "In Progress", Category: "active"},
@@ -102,7 +102,7 @@ func casesOf(f luarule.File) ([]*Case, error) {
 	case err != nil:
 		return nil, err
 	}
-	board := &Board{Project: "DEMO", Statuses: standardStatuses}
+	board := &Board{Project: "DEMO", Statuses: StandardStatuses}
 	var out []*Case
 	for _, c := range calls {
 		at := func(err error) error { return fmt.Errorf("%s:%d: %w", f.Name, c.Line, err) }
@@ -206,18 +206,28 @@ func (c *Case) values(settings []extension.Setting) (map[string]any, string, err
 
 // Run puts a case to the package the way a write of the board does: its event, its limits, its reading of the answer.
 func Run(b *Built, c *Case) (Answer, error) {
+	a, broken, err := askRule(b, c)
+	if broken.Key != "" {
+		a.Text = broken.Text(i18n.LangEN)
+	}
+	return a, err
+}
+
+// askRule leaves the reason of a broken rule untranslated.
+func askRule(b *Built, c *Case) (Answer, i18n.M, error) {
+	var none i18n.M
 	from, to := c.Board.status(c.From), c.Board.status(c.To)
 	values, missing, err := c.values(b.Package.Settings)
 	if err != nil {
-		return Answer{}, err
+		return Answer{}, none, err
 	}
 	// the board asks nothing when the status stays, or when an issue is created in the backlog
 	if c.From == c.To || (from == nil && to.Category == "backlog") {
-		return Answer{Kind: "pass"}, nil
+		return Answer{Kind: "pass"}, none, nil
 	}
 	facts, change, err := c.facts()
 	if err != nil {
-		return Answer{}, err
+		return Answer{}, none, err
 	}
 	change.From, change.To = from, to
 	g := &extension.Registry{}
@@ -229,12 +239,12 @@ func Run(b *Built, c *Case) (Answer, error) {
 	session.Preview()
 	got, err := issue.Ask(context.Background(), facts, session, change)
 	if err != nil || len(got) == 0 {
-		return Answer{Kind: "pass"}, err
+		return Answer{Kind: "pass"}, none, err
 	}
 	if got[0].Kind == issue.RuleBroken {
-		return Answer{issue.RuleBroken, got[0].Reason.Text(i18n.LangEN)}, nil
+		return Answer{Kind: issue.RuleBroken}, got[0].Reason, nil
 	}
-	return Answer{got[0].Kind, got[0].Text}, nil
+	return Answer{got[0].Kind, got[0].Text}, none, nil
 }
 
 // decode moves a value of a test into its Go form through JSON, over what is already there.

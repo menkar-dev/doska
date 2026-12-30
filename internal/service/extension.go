@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"maps"
 	"slices"
@@ -28,6 +29,8 @@ type projectExtension struct{ id, project string }
 type ExtensionService struct {
 	repo     issue.ExtensionReads
 	units    issue.ExtensionUnits
+	drafts   extensionDrafts
+	bench    bench
 	stamp    func() string
 	registry *extension.Registry
 
@@ -39,8 +42,8 @@ type ExtensionService struct {
 	compiled map[int64]compiledRule // by version
 }
 
-func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, stamp func() string) *ExtensionService {
-	s := &ExtensionService{repo: repo, units: units, stamp: stamp, registry: &extension.Registry{}, compiled: map[int64]compiledRule{}}
+func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, drafts extensionDrafts, stamp func() string) *ExtensionService {
+	s := &ExtensionService{repo: repo, units: units, drafts: drafts, stamp: stamp, registry: &extension.Registry{}, compiled: map[int64]compiledRule{}}
 	s.registry.Persist = s.persist
 	return s
 }
@@ -241,6 +244,22 @@ func (s *ExtensionService) find(ctx context.Context, id string) (*issue.Extensio
 	return nil, i18n.NotFound("err.ext.not_found", id)
 }
 
+// findAny also knows what was saved and never installed.
+func (s *ExtensionService) findAny(ctx context.Context, id string) (*issue.ExtensionRow, error) {
+	e, err := s.find(ctx, id)
+	if err == nil || !errors.Is(err, i18n.ErrNotFound) {
+		return e, err
+	}
+	rows, err2 := s.drafts.Drafts(ctx)
+	if err2 != nil {
+		return nil, err2
+	}
+	if i := slices.IndexFunc(rows, func(e *issue.ExtensionRow) bool { return e.ID == id }); i >= 0 {
+		return rows[i], nil
+	}
+	return nil, err
+}
+
 func extensionState(disabled string) string {
 	switch disabled {
 	case issue.ExtOff:
@@ -254,6 +273,9 @@ func extensionState(disabled string) string {
 func extensionDTO(ctx context.Context, e *issue.ExtensionRow) ExtensionDTO {
 	d := ExtensionDTO{ID: e.ID, Name: e.Name, Version: e.Version, Author: e.Author, Description: e.Description,
 		State: extensionState(e.Disabled), Projects: []ExtensionUseDTO{}}
+	if e.Current == 0 {
+		d.State = "draft"
+	}
 	for _, u := range e.Uses {
 		d.Projects = append(d.Projects, ExtensionUseDTO{Project: u.Project, Name: u.Name, Color: u.Color, Strict: u.Strict})
 	}
@@ -323,14 +345,20 @@ func (s *ExtensionService) List(ctx context.Context) ([]ExtensionDTO, error) {
 		}
 		out = append(out, d)
 	}
+	drafts, err := s.drafts.Drafts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range drafts {
+		out = append(out, extensionDTO(ctx, e))
+	}
 	return out, nil
 }
 
+// Get gives an administrator of a project the code and the versions of what is installed, without where it is on and
+// what failed there.
 func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetailDTO, error) {
-	if err := RequireAdmin(ctx); err != nil {
-		return nil, err
-	}
-	e, err := s.find(ctx, id)
+	e, err := s.readable(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -340,10 +368,22 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 		return nil, err
 	}
 	for _, v := range versions {
-		d.Versions = append(d.Versions, ExtensionVersionDTO{Seq: v.Seq, Version: v.Version, InstalledAt: v.InstalledAt, InstalledBy: v.InstalledBy, Current: v.Seq == e.Current})
+		d.Versions = append(d.Versions, ExtensionVersionDTO{Seq: v.Seq, Version: v.Version, InstalledAt: v.InstalledAt, InstalledBy: v.InstalledBy, Current: v.Seq == e.Current, Newer: v.Seq > e.Current})
 	}
-	if d.Errors, err = s.failures(ctx, id, extensionErrorsShown); err != nil {
-		return nil, err
+	d.All = IsAdmin(ctx)
+	if !d.All {
+		d.Projects = []ExtensionUseDTO{}
+	}
+	if e.Current == 0 {
+		if len(versions) > 0 {
+			d.Files, d.Unreadable, err = s.files(ctx, versions[0].Seq)
+		}
+		return d, err
+	}
+	if d.All {
+		if d.Errors, err = s.failures(ctx, id, extensionErrorsShown); err != nil {
+			return nil, err
+		}
 	}
 	cur, err := s.repo.ExtensionVersion(ctx, e.Current)
 	if err != nil {
@@ -355,8 +395,10 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 		d.Unreadable = i18n.ErrText(i18n.LangOfCtx(ctx), err)
 		return d, nil
 	}
-	if d.NeedsSettingsDTO, err = s.needs(ctx, e, p.Settings); err != nil {
-		return nil, err
+	if d.All {
+		if d.NeedsSettingsDTO, err = s.needs(ctx, e, p.Settings); err != nil {
+			return nil, err
+		}
 	}
 	for _, f := range p.Files {
 		d.Files = append(d.Files, ExtensionFileDTO{f.Name, f.Text})
@@ -438,8 +480,16 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	return out, nil
 }
 
-// sameFiles compares the code, not the archive: the same files packed again are the same package.
+// sameFiles compares the code, not the archive: the same files packed again are the same package, with its tests or
+// without them.
 func sameFiles(a, b []extension.File) bool {
+	code := func(f []extension.File) []extension.File {
+		return slices.DeleteFunc(slices.Clone(f), func(f extension.File) bool { return extension.IsTest(f.Name) })
+	}
+	return sameAll(code(a), code(b))
+}
+
+func sameAll(a, b []extension.File) bool {
 	sorted := func(f []extension.File) []extension.File {
 		return slices.SortedFunc(slices.Values(f), func(x, y extension.File) int { return strings.Compare(x.Name, y.Name) })
 	}
@@ -451,7 +501,7 @@ func (s *ExtensionService) change(ctx context.Context, id string, fn func(issue.
 	if err := requireInstaller(ctx); err != nil {
 		return err
 	}
-	e, err := s.find(ctx, id)
+	e, err := s.findAny(ctx, id)
 	if err != nil {
 		return err
 	}

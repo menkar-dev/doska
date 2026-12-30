@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Rules are written on the board: the page of an extension has an editor of Lua with completion, mistakes underlined
+  while you type, tests at a click, and versions to compare and put back. "New rule" starts from a template. Saving
+  installs nothing. For a board administrator; a project administrator reads the code.
 - On the board, ticked cards have "To backlog" and "To another sprint…" instead of "Move to …", and a card (or all ticked ones) can be dragged onto the backlog panel.
 - Sprint planning has an optional strip of sprints (off by default): while you drag, every open sprint and "Next sprint" are targets over the header, each saying what it would come to.
 - Behaviour change, REST and MCP too: a started issue sent to the backlog now goes there through To Do in one step instead of being refused; it needs the right to change status.

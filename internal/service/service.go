@@ -67,7 +67,7 @@ func New(st *store.Store, opts ...Option) *Service {
 	reports.demo, comments.demo = demos, demos
 	git := NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), st.UserRepo(), acl, func() time.Time { return st.Now() })
 	tasks.pullURL = git.pullURL
-	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), st.Stamp)
+	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), st.ExtensionDrafts(), st.Stamp)
 	extensions.disabled = o.extensionsOff
 	st.SetRules(extensions.Rules())
 	if err := extensions.Load(context.Background()); err != nil {

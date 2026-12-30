@@ -61,6 +61,12 @@ var (
 	nameRe = regexp.MustCompile(`^([A-Za-z0-9_-]+/)?[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$`)
 )
 
+// IsTest: the file is kept with the package for its author, and is no part of the rule.
+func IsTest(name string) bool {
+	dir, _, ok := strings.Cut(name, "/")
+	return ok && strings.EqualFold(dir, "tests")
+}
+
 func allowedFile(name string) bool {
 	return name == manifestFile || name == "README.md" || name == "LICENSE" || path.Ext(name) == ".lua"
 }
@@ -110,6 +116,28 @@ func Read(data []byte) (*Package, error) {
 	}
 	slices.SortFunc(p.Files, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
 	return p, p.manifest()
+}
+
+// Zip packs the files, the same ones into the same bytes. What it makes is still to be read by Read.
+func Zip(files []File) ([]byte, error) {
+	files = slices.SortedFunc(slices.Values(files), func(a, b File) int { return strings.Compare(a.Name, b.Name) })
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for _, f := range files {
+		h := &zip.FileHeader{Name: f.Name, Method: zip.Deflate}
+		h.SetMode(0o644)
+		out, err := w.CreateHeader(h)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := out.Write([]byte(f.Text)); err != nil {
+			return nil, err
+		}
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 func printable(s string, max int) string {
@@ -207,7 +235,7 @@ func (p *Package) Compile() (*luarule.Program, error) {
 	var files []luarule.File
 	var main []luarule.File
 	for _, f := range p.Files {
-		if path.Ext(f.Name) != ".lua" {
+		if path.Ext(f.Name) != ".lua" || IsTest(f.Name) {
 			continue
 		}
 		file := luarule.File{Name: f.Name, Source: []byte(f.Text)}

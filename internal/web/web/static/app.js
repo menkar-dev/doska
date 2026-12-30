@@ -1049,7 +1049,7 @@
   // без пометки доска молча застывала
   let skipped = 0;
   // подмена стёрла бы файл и выбор
-  const selfKept = () => !!main.querySelector("[data-import]");
+  const selfKept = () => !!main.querySelector("[data-import], [data-code]");
   function stale(on) {
     let b = document.getElementById("stale");
     if (!on) {

@@ -15,6 +15,23 @@ type Field struct {
 	Name, Type string
 	Optional   bool
 	Doc        string
+	// Values names the set the editor offers for the text, "" when any text goes.
+	Values string
+}
+
+// sets of values; statuses and labels are the board's own, the others are in ValueSets
+const (
+	ValuesStatus   = "status"
+	ValuesLabel    = "label"
+	ValuesCategory = "category"
+	ValuesType     = "type"
+	ValuesPriority = "priority"
+)
+
+var ValueSets = map[string][]string{
+	ValuesCategory: {"backlog", "active", "waiting", "done", "cancelled"},
+	ValuesType:     {"task", "bug", "story", "epic", "subtask"},
+	ValuesPriority: {"P0", "P1", "P2", "P3"},
 }
 
 type Class struct {
@@ -69,11 +86,11 @@ var Classes = []Class{
 	}},
 	{Name: "doska.Issue", Doc: "The issue. A text that is not set is empty; a number that is not set is nil.", Fields: []Field{
 		{Name: "key", Type: "string", Doc: "Like DEMO-12; empty for a new issue."},
-		{Name: "type", Type: "string", Doc: "task, bug, story, epic or subtask."},
+		{Name: "type", Type: "string", Doc: "task, bug, story, epic or subtask.", Values: ValuesType},
 		{Name: "title", Type: "string"},
 		{Name: "description", Type: "string"},
 		{Name: "project", Type: "string", Doc: "Key of the project."},
-		{Name: "priority", Type: "string", Doc: "P0 (highest) to P3."},
+		{Name: "priority", Type: "string", Doc: "P0 (highest) to P3.", Values: ValuesPriority},
 		{Name: "assignee", Type: "string"},
 		{Name: "due", Type: "string", Doc: "Date, YYYY-MM-DD."},
 		{Name: "start_date", Type: "string", Doc: "Date, YYYY-MM-DD."},
@@ -84,15 +101,15 @@ var Classes = []Class{
 		{Name: "value", Type: "integer", Optional: true, Doc: "Value of the issue."},
 		{Name: "fields", Type: "table<string, any>", Doc: "Custom fields by key."},
 		{Name: "checklists", Type: "doska.Checklists", Doc: "Definition of Ready and of Done."},
-		{Name: "labels", Type: "string[]"},
+		{Name: "labels", Type: "string[]", Values: ValuesLabel},
 		{Name: "blockers_open", Type: "integer", Doc: "How many issues that block this one are not closed."},
 		{Name: "branches", Type: "string[]", Doc: "Git branches linked to the issue."},
 		{Name: "pulls", Type: "doska.Pull[]", Doc: "Pull requests linked to the issue."},
 	}},
 	{Name: "doska.Status", Doc: "A status of the workflow.", Fields: []Field{
-		{Name: "key", Type: "string"},
+		{Name: "key", Type: "string", Values: ValuesStatus},
 		{Name: "label", Type: "string", Doc: "The name people see."},
-		{Name: "category", Type: "string", Doc: "backlog, active, waiting, done or cancelled."},
+		{Name: "category", Type: "string", Doc: "backlog, active, waiting, done or cancelled.", Values: ValuesCategory},
 	}},
 	{Name: "doska.Checklists", Doc: "The checklists of an issue.", Fields: []Field{
 		{Name: "dor", Type: "doska.Check[]", Doc: "Definition of Ready."},
@@ -116,8 +133,8 @@ var Classes = []Class{
 var TestClasses = []Class{
 	{Name: "doska.Case", Doc: "One change of status to try and the answer expected.", Fields: []Field{
 		{Name: "issue", Type: "doska.CaseIssue", Optional: true, Doc: "What differs from an empty task."},
-		{Name: "from", Type: "string", Doc: `Key of the status it leaves; "" for a new issue.`},
-		{Name: "to", Type: "string", Doc: "Key of the status it moves to."},
+		{Name: "from", Type: "string", Doc: `Key of the status it leaves; "" for a new issue.`, Values: ValuesStatus},
+		{Name: "to", Type: "string", Doc: "Key of the status it moves to.", Values: ValuesStatus},
 		{Name: "who", Type: "string", Optional: true, Doc: `"tester" when not given.`},
 		{Name: "settings", Type: Settings.Type, Optional: true, Doc: "Values of settings; the others have their defaults."},
 		{Name: "want", Type: `"pass"|"warn"|"refuse"`, Doc: "The answer expected."},
