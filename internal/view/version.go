@@ -6,7 +6,7 @@ import (
 )
 
 // scripts/publish.sh reads it; bump it to what scripts/version.sh prints before tagging
-const release = "0.10.0"
+const release = "0.10.1"
 
 // set by -ldflags -X in the image build
 var stamped string

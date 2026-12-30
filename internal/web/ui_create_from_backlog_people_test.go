@@ -112,7 +112,6 @@ func TestBrowserCreatePlaces(t *testing.T) {
 			{"шапка", "/activity", "header.top [data-new=issue]", map[string]string{"project": "", "sprint": ""}, "backlog", 0, 0},
 			{"доска", "/?project=alpha", ".yt-tools [data-new=issue]", map[string]string{"project": "alpha", "sprint": ""}, "backlog", 0, 0},
 			{"колонка To Do", "/?project=alpha", `[data-new=issue][data-status=ready]`, map[string]string{"sprint": "current", "status": "ready"}, "ready", w.cur.ID, 0},
-			{"колонка In Progress", "/?project=alpha", `[data-new=issue][data-status=in_progress]`, map[string]string{"sprint": "current", "status": "in_progress"}, "in_progress", w.cur.ID, 0},
 			{"бэклог доски", "/?project=alpha", `[data-backlog-panel] [data-new=issue]`, map[string]string{"sprint": ""}, "backlog", 0, 0},
 			{"дорожка эпика", "/?project=alpha&lanes=epic", fmt.Sprintf(`.yt-lane[data-lane=e%d] [data-add-card]`, epic.ID),
 				map[string]string{"parent": id(epic.ID), "sprint": "current", "type": "task"}, "ready", w.cur.ID, epic.ID},
@@ -265,7 +264,8 @@ func TestBrowserCreateFailures(t *testing.T) {
 		w := planSetup(u, false, 10)
 		u.login()
 		u.open("/?project=alpha")
-		u.newForm(`[data-new=issue][data-status=in_progress]`)
+		u.newForm(`[data-new=issue][data-status=ready]`)
+		u.setValue("#dlg-issue select[name=status]", "in_progress")
 		u.fill("#dlg-issue textarea[name=description]", "Long story")
 		u.fill("#dlg-issue input[name=assignee]", "bot-docs")
 		u.fill("#dlg-issue input[name=title]", "Stubborn")
@@ -385,7 +385,7 @@ func TestBrowserCreatePhone(t *testing.T) {
 				snap("backlog-"+lang+"-"+theme, 1280, 900)
 				u.open("/?project=alpha")
 				snap("board-"+lang+"-"+theme, 1280, 900)
-				u.newForm(`[data-new=issue][data-status=in_progress]`)
+				u.newForm(`[data-new=issue][data-status=ready]`)
 				snap("column-"+lang+"-"+theme, 1280, 900)
 				u.open("/sprints?project=alpha")
 				snap("sprints-"+lang+"-"+theme, 1280, 900)

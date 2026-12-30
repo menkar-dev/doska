@@ -10,6 +10,13 @@ The daily dumps, their lists and the attachment files can go by themselves to a 
 encrypted to your public key. Off by default: set it up as in [the guide](docs/setup.md#a-second-place-for-the-copies).
 Global administrators and `/healthz` are told when the copy there is older than 26 hours.
 
+## 0.10.1 - 30 December 2026
+
+**Fixes**
+
+- On the full board the "+" stands only in columns of waiting work: the backlog and To Do. The form still lets you pick
+  another status. Simple boards take cards in every column, as before.
+
 ## 0.10.0 - 30 December 2026
 
 **If you already run the board**
