@@ -94,7 +94,7 @@ func TestBrowserStatusNamesFromWorkflow(t *testing.T) {
 			if lang == "ru" {
 				ban = defaultNamesRU
 				u.open("/")
-				u.nav(func() { u.menu("me", "form.lang button") })
+				u.nav(func() { u.click("header.top .hlang button") })
 			}
 			for _, p := range pages {
 				u.open(p.path)
@@ -130,7 +130,7 @@ func TestBrowserStatusNamesFromWorkflow(t *testing.T) {
 			u.key("Escape")
 		}
 
-		u.nav(func() { u.menu("me", "form.lang button") }) // обратно на en
+		u.nav(func() { u.click("header.top .hlang button") }) // обратно на en
 		u.open("/sprints/plan?project=ren")
 		u.click(u.planRow(inSprint.ID) + " button[data-plan-remove]")
 		u.waitToast("is back in Stockpile", false)

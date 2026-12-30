@@ -39,7 +39,7 @@ func TestBrowserSharedBacklogExcludesSprint(t *testing.T) {
 			title := "Backlog"
 			if lang == "ru" {
 				u.open("/")
-				u.nav(func() { u.menu("me", "form.lang button") })
+				u.nav(func() { u.click("header.top .hlang button") })
 				title = "Бэклог"
 			}
 			u.open("/?project=bk&sprint=")

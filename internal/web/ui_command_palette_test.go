@@ -260,7 +260,7 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 		u.login()
 		u.viewport(1440, 900)
 		u.open("/browse/" + ready.Handle())
-		u.menu("me", `header.top [data-command-open]`)
+		u.click(`header.top .cmd-top`)
 		u.wait("окно", `!!document.querySelector("`+cmdBox+`")`)
 		inside := `document.querySelector("` + cmdBox + `").contains(document.activeElement)`
 		for i := 0; i < 7; i++ {

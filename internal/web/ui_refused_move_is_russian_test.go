@@ -18,7 +18,7 @@ func TestBrowserRefusedMoveIsRussian(t *testing.T) {
 		task := u.task("lg", "Refused", nil)
 		u.login()
 		u.open("/t/" + id(task.ID))
-		u.nav(func() { u.menu("me", "form.lang button") })
+		u.nav(func() { u.click("header.top .hlang button") })
 		if lang := u.jsStr(`document.documentElement.lang`); lang != "ru" {
 			u.Fatalf("lang=%q, ждали ru", lang)
 		}

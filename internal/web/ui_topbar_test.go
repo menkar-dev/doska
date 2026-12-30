@@ -5,8 +5,11 @@ package web
 import (
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
+
+const sourceURL = "https://github.com/menkar-dev/doska"
 
 func TestBrowserTopBar(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -14,23 +17,23 @@ func TestBrowserTopBar(t *testing.T) {
 		u.login()
 		row := `[...document.querySelectorAll("header.top nav > a")].filter((a) => a.checkVisibility()).map((a) => a.getAttribute("href")).join(" ")`
 		box := func(menu string) string {
-			return `[...document.querySelectorAll("header.top details.` + menu + ` .menu-box a.o")].map((a) => a.getAttribute("href")).join(" ")`
+			return `[...document.querySelectorAll("header.top details.` + menu + ` .menu-box a.o")].filter((a) => getComputedStyle(a).display !== "none").map((a) => a.getAttribute("href")).join(" ")`
 		}
 		// reachable: inside the window and the topmost thing where it is
 		seen := func(menu string) string {
-			return `[...document.querySelectorAll("header.top details.` + menu + ` .menu-box .o")].filter((e) => { const r = e.getBoundingClientRect(); return !(r.width && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))); }).map((e) => e.textContent.trim()).join(",")`
+			return `[...document.querySelectorAll("header.top details.` + menu + ` .menu-box .o")].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return !(r.width && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))); }).map((e) => e.textContent.trim()).join(",")`
 		}
 		const short, all = "/dashboard / /backlog /sprints /reports", "/dashboard / /status /backlog /sprints /releases /search /reports /roadmap /activity"
 		rowAt := func(w int) string {
 			if w >= 1200 {
-				return all
+				return all + " /settings"
 			}
 			return short
 		}
 		for _, x := range []struct {
 			lang string
 			w, h int
-		}{{"en", 1440, 900}, {"ru", 1440, 900}, {"en", 390, 844}, {"ru", 390, 844}, {"ru", 800, 600}, {"ru", 1200, 800}, {"en", 1199, 800}} {
+		}{{"en", 1440, 900}, {"ru", 1440, 900}, {"en", 390, 844}, {"ru", 390, 844}, {"ru", 800, 600}, {"ru", 1200, 800}, {"ru", 1280, 720}, {"en", 1199, 800}, {"ru", 1100, 720}, {"ru", 761, 700}, {"en", 761, 700}} {
 			u.js(`document.cookie = "`+langCookie+`=`+x.lang+`; path=/"`, nil)
 			u.viewport(x.w, x.h)
 			u.open("/")
@@ -40,11 +43,35 @@ func TestBrowserTopBar(t *testing.T) {
 			if h := u.jsInt(`Math.round(document.querySelector("header.top").getBoundingClientRect().height)`); x.w > 760 && h > 60 {
 				u.Errorf("%s %d: the bar takes two lines: %d", x.lang, x.w, h)
 			}
-			if got := u.jsStr(box("more")); got != "/status /releases /search /roadmap /activity" {
-				u.Errorf("More: %q", got)
+			more, me := "/status /releases /search /roadmap /activity", "/account "+sourceURL
+			switch {
+			case x.w <= 760:
+				me = "/account /settings " + sourceURL
+			default:
+				more += " /settings"
 			}
-			if got := u.jsStr(box("me")); got != "/account /settings" {
-				u.Errorf("the avatar menu: %q", got)
+			if got := u.jsStr(box("more")); got != more {
+				u.Errorf("%d More: %q", x.w, got)
+			}
+			if got := u.jsStr(box("me")); got != me {
+				u.Errorf("%d the avatar menu: %q", x.w, got)
+			}
+			// each of these is at one place: the header of a computer or the avatar menu of a phone
+			for _, sel := range []string{"[data-command-open]", "[data-keys-help]", "[name=lang]", `a[href="/settings"]`} {
+				at := u.jsStr(`(() => { const on = [...document.querySelectorAll('header.top ' + ` + jsq(sel) + `)].filter((e) => { for (let n = e; n && !n.matches("header, .menu-box"); n = n.parentElement) if (getComputedStyle(n).display === "none") return false; return true; });
+  return [on.filter((e) => !e.closest(".menu-box")).length, on.filter((e) => e.closest("details.me")).length].join(" "); })()`)
+				want := "1 0"
+				if x.w <= 760 {
+					want = "0 1"
+				} else if strings.HasPrefix(sel, "a[") && x.w < 1200 {
+					want = "0 0" // inside "More"
+				}
+				if at != want {
+					u.Errorf("%s %d %s: in the header and in the avatar menu %q, expected %q", x.lang, x.w, sel, at, want)
+				}
+			}
+			if side := u.jsInt(`Math.round(Math.max(...[...document.querySelector("header.top").children].map((e) => e.getBoundingClientRect().right)) - innerWidth)`); x.w > 760 && side > 0 {
+				u.Errorf("%s %d: the header does not fit by %d px", x.lang, x.w, side)
 			}
 			if side := u.jsInt(`document.documentElement.scrollWidth - document.documentElement.clientWidth`); side > 0 {
 				u.Errorf("%s %d: sideways %d", x.lang, x.w, side)

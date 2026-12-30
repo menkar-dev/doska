@@ -761,6 +761,7 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
 </form>
 <form class="lang" method="get" action="/login"><input type="hidden" name="next" value="{{.Next}}"><button name="lang" value="{{.Other}}" title="{{call .T "top.lang.hint" (call .T (printf "lang.%s" .Other))}}">{{.OtherUpper}}</button></form>
 <p class="muted small">{{call .T "login.note"}}</p>
+<p class="small"><a href="https://github.com/menkar-dev/doska" target="_blank" rel="noopener noreferrer">{{call .T "foot.source"}}</a></p>
 </main></body></html>`))
 
 func loginData(r *http.Request, next, bad string) map[string]any {

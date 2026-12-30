@@ -189,7 +189,7 @@ func TestBrowserProjectAdmin(t *testing.T) {
 		u.logout()
 
 		u.loginUser("lena", "lena-password-1")
-		u.nav(func() { u.menu("me", `header a[href="/settings"]`) })
+		u.nav(func() { u.click(`header.top nav > a[href="/settings"]`) })
 		if got := u.url(); !strings.HasPrefix(got, "/settings/projects/alpha") {
 			t.Fatalf("настройки открылись на %s", got)
 		}
