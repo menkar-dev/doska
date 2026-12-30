@@ -1405,7 +1405,10 @@
     const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
       : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
       : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
-    sayUndo(msg, () => undoMove([t]));
+    // уже была там — отменять нечего, а Undo взял бы прошлый перенос
+    const now = t.next_sprint ? "next" : String(t.sprint_id || "");
+    if (now === (d.pickSprint || "")) say(msg);
+    else sayUndo(msg, () => undoMove([t]));
   }
 
   // откуда и в каком статусе — сервер берёт из истории; либо все, либо ни одной
@@ -1443,9 +1446,15 @@
     if (!ids.length) return;
     const done = busy(el);
     try {
-      if (window.TBMove && sprint !== "backlog") {
-        ids = await TBMove.expandIDs(ids, sprint === "next" ? "next" : "0");
-        if (!ids.length) { say(T("js.app.nothing_to_move")); return; }
+      const before = new Map();
+      if (window.TBMove) {
+        let items = ids.map((id) => { const r = TBMove.rowOf(id); return r ? TBMove.item(r) : { id }; });
+        if (sprint !== "backlog") {
+          items = await TBMove.expandItems(items, sprint === "next" ? "next" : "0");
+          ids = items.map((it) => it.id);
+          if (!ids.length) { say(T("js.app.nothing_to_move")); return; }
+        }
+        items.forEach((it) => before.set(it.id, it.updated));
       }
       const body = { ids, sprint };
       let acked = {};
@@ -1460,7 +1469,10 @@
       const res = await api("POST", "/api/v1/issues/bulk", { ...body, ...acked }).catch(bulkFail);
       main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; });
       await refresh();
-      sayUndo(sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", name, ids.length), () => undoMove(res.tasks));
+      const said = sprint === "backlog" ? T("js.app.bs_back", ids.length) : T("js.app.bs_added", name, ids.length);
+      const changed = res.tasks.filter((t) => t.updated_at !== before.get(t.id));
+      if (changed.length) sayUndo(said, () => undoMove(changed));
+      else say(said);
     } catch (e) {
       if (e.cancelled) return;
       say(e.message, true);
@@ -1469,16 +1481,7 @@
   }
 
   async function markNext(ids) {
-    try {
-      if (window.TBMove) ids = await TBMove.expandIDs(ids, "next");
-      if (!ids.length) { say(T("js.app.nothing_to_move")); return; }
-      await ack((x) => api("POST", "/api/v1/issues/bulk", { ids, sprint: "next", ...x })).catch(bulkFail);
-      say(T("js.app.bs_added", T("js.app.next_sprint"), ids.length));
-    } catch (e) {
-      if (e.cancelled) return;
-      say(e.message, true);
-    }
-    await refresh();
+    await TBMove.move(ids.map((id) => { const r = TBMove.rowOf(id); return r ? TBMove.item(r) : { id }; }), "next");
   }
 
   let combo = null;
@@ -1727,7 +1730,9 @@
     const um = e.target.closest("button[data-next-remove]");
     if (um) {
       e.preventDefault();
-      run(api("PATCH", "/api/v1/issues/" + um.dataset.nextRemove, { sprint: "" }), T("js.app.unmarked", um.dataset.handle));
+      const row = um.closest("li[data-at]");
+      if (row && window.TBMove) TBMove.move([TBMove.item(row)], "backlog");
+      else run(api("PATCH", "/api/v1/issues/" + um.dataset.nextRemove, { sprint: "" }), T("js.app.unmarked", um.dataset.handle));
       return;
     }
     const brm = e.target.closest("button[data-bulk-sprint-remove]");

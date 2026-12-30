@@ -40,6 +40,7 @@ var moveNotes = []string{"ev.moved_unmet", "ev.ext_warned", "ev.ext_broke", "ev.
 type sprintMove struct {
 	from, to             any
 	statusFrom, statusTo *St
+	steps                int
 }
 
 func readMove(e LoggedEvent) (m sprintMove, ok bool) {
@@ -77,6 +78,7 @@ func readMove(e LoggedEvent) (m sprintMove, ok bool) {
 			m.statusFrom = &from
 		}
 		m.statusTo = &to
+		m.steps++
 	}
 	return m, len(parts) > 0
 }
@@ -124,6 +126,14 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 	if cur.ProjectArchived {
 		return i18n.Invalid("err.task.archived_project", cur.Project, cur.ID)
 	}
+	// completing a sprint writes nothing on its finished issues, so the history does not show it
+	if cur.SprintState == "closed" {
+		return i18n.Conflict("err.undo.completed", handle)
+	}
+	// reopening tells the blocked issues and lets go of sprints: not something an undo does
+	if m.statusFrom != nil && workflow.IsClosed(cur.Category) {
+		return i18n.Conflict("err.undo.done", handle)
+	}
 	next := *cur
 	next.SprintID, next.NextSprint, next.SprintName = nil, false, ""
 	var back any = i18n.Key("ev.v.backlog")
@@ -152,23 +162,22 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 	parts := []i18n.M{Ev("ev.chg", Fld("Sprint"), left, back, Paren{Ev("ev.why_undo")})}
 	d := &decision{author: who, cur: cur, next: &next, descEvent: -1}
 	if m.statusFrom != nil {
-		if m.statusTo.Key != cur.Status {
-			return i18n.Conflict("err.undo.changed", handle)
-		}
 		wf, err := LoadWorkflow(ctx, tx, cur.WorkflowID)
 		if err != nil {
 			return err
 		}
-		st := wf.Status(m.statusFrom.Key)
+		was, st := statusOf(wf, *m.statusTo), statusOf(wf, *m.statusFrom)
+		if was == nil || was.Key != cur.Status {
+			return i18n.Conflict("err.undo.changed", handle)
+		}
 		if m.statusFrom.WF != wf.ID || st == nil {
 			return i18n.Conflict("err.undo.gone", handle)
 		}
-		if err := (&upd{tx: tx, d: d}).mayTransition(ctx); err != nil {
-			return err
-		}
-		was := wf.Status(cur.Status)
-		if was == nil {
-			was = &workflow.WStatus{Key: cur.Status, Label: cur.StatusLabel, Category: cur.Category}
+		// one step is what the sprint itself does to a status, under the right to plan alone
+		if m.steps > 1 {
+			if err := (&upd{tx: tx, d: d}).mayTransition(ctx); err != nil {
+				return err
+			}
 		}
 		parts = append(parts, Ev("ev.chg", Fld("State"), StOf(wf, was), StOf(wf, st), Paren(nil)))
 		next.Status, next.Category = st.Key, st.Category
@@ -178,4 +187,14 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 	}
 	d.events = []i18n.M{Join(parts...)}
 	return d.write(ctx, tx, cur.ID)
+}
+
+// by id, which outlives a rename of the key
+func statusOf(wf *workflow.Workflow, s St) *workflow.WStatus {
+	for i, x := range wf.Statuses {
+		if s.ID != 0 && x.ID == s.ID || s.ID == 0 && x.Key == s.Key {
+			return &wf.Statuses[i]
+		}
+	}
+	return nil
 }

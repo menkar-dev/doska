@@ -7,7 +7,7 @@
 - On the board, ticked cards have "To backlog" and "To another sprint…" instead of "Move to …", and a card (or all ticked ones) can be dragged onto the backlog panel.
 - Sprint planning has an optional strip of sprints (off by default): while you drag, every open sprint and "Next sprint" are targets over the header, each saying what it would come to.
 - Behaviour change, REST and MCP too: a started issue sent to the backlog now goes there through To Do in one step instead of being refused; it needs the right to change status.
-- Issues are dragged into a sprint, one or all ticked ones, on Sprints, planning and in the backlog; an epic, or its group head, takes its issues. One Undo, all or nothing, puts back sprint and status.
+- Issues are dragged into a sprint, one or all ticked ones, on Sprints, planning and in the backlog; an epic, or its group head, takes its issues. One Undo, all or nothing, puts back sprint and status (`POST /issues/undo-move`; bulk takes `if_updated_at`, `/issues/{id}/move` takes `then`).
 - More fits on the screen: a board card of size M has one bottom line, backlog rows are lower, margins are narrower and
   column names take two lines. On a computer the header holds "Settings", "Command", the shortcuts and the language; the
   version and source link are in the avatar menu.
