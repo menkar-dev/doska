@@ -132,8 +132,8 @@ button.link.bad { color: var(--bad); }
 .brand { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; order: 0; }
 .brand:hover { text-decoration: none; }
 .brand-mark { width: 18px; height: 18px; display: block; }
-/* work moves from "to do" to "done" */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+/* work moves from "to do" to "done"; with reduced motion at once, see the common rule below */
+@media (hover: hover) {
   .brand-mark rect { transition: height .35s cubic-bezier(.3, 1.4, .5, 1); }
   .brand-mark rect:nth-child(3) { transition-delay: .12s; }
   :is(.brand:hover, .brand:focus-visible) .brand-mark rect:nth-child(1) { height: 5.5px; }
