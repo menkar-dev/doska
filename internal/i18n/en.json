@@ -1245,6 +1245,7 @@
   "js.app.read_all": "All read",
   "js.app.read": "Read",
   "js.app.attached": "Attached: %s",
+  "js.app.more_fields": "%s and %s more",
   "js.app.attached_err": "Attached %s, then an error: ",
   "js.app.att_delete": "Delete attachment \"%s\"?",
   "js.app.att_deleted": "Attachment deleted",

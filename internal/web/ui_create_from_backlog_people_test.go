@@ -123,7 +123,8 @@ func TestBrowserCreatePlaces(t *testing.T) {
 			{"эпик", "/browse/" + epic.Handle(), ".yt-add-btn[data-new=issue]", map[string]string{"parent": id(epic.ID), "type": "task", "project": "alpha"}, "backlog", 0, epic.ID},
 			{"подзадача", "/browse/" + w.b1.Handle(), ".yt-add-btn[data-new=issue]", map[string]string{"parent": id(w.b1.ID), "type": "subtask"}, "backlog", 0, w.b1.ID},
 			{"дорожная карта", "/roadmap?project=beta", "#main [data-new=issue]", map[string]string{"type": "epic", "project": "beta"}, "backlog", 0, 0},
-			{"импорт из CSV", "/settings/import", "header.top [data-new=issue]", map[string]string{"project": "", "sprint": ""}, "backlog", 0, 0},
+			// no project on the page: the one the last card went to
+			{"импорт из CSV", "/settings/import", "header.top [data-new=issue]", map[string]string{"project": "beta", "sprint": ""}, "backlog", 0, 0},
 		} {
 			u.open(c.path)
 			got := u.newForm(c.sel)

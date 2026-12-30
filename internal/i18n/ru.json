@@ -1263,6 +1263,7 @@
   "js.app.read_all": "Все прочитаны",
   "js.app.read": "Прочитано",
   "js.app.attached": "Приложено: %s",
+  "js.app.more_fields": "%s и ещё %s",
   "js.app.attached_err": "Приложено %s, дальше ошибка: ",
   "js.app.att_delete": "Удалить вложение «%s»?",
   "js.app.att_deleted": "Вложение удалено",

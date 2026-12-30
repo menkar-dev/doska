@@ -1396,6 +1396,8 @@ dialog.modal.dlg-issue { width: min(760px, calc(100vw - 32px)); }
 .dlg-issue textarea[name="description"] { field-sizing: content; min-height: clamp(96px, 20vh, 320px); max-height: 55vh; }
 .dlg-issue .modal-acts { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--s5)) calc(-1 * var(--s5)); padding: var(--s3) var(--s5); background: var(--panel); border-top: 1px solid var(--line); }
 .modal-form .f-cap input { width: 8em; }
+.issue-fields .f-reporter, .issue-fields:not(.all) .f-more { display: none; }
+.issue-fields > .yt-more { justify-self: start; margin: 0; }
 .rights-list { max-height: 50vh; overflow-y: auto; overflow-wrap: anywhere; }
 .rights-who { padding: var(--s2) 0; border-top: 1px solid var(--line); }
 .rights-who p { margin: 2px 0 0; }

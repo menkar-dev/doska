@@ -46,11 +46,11 @@ func TestBrowserIssueEmptyFieldsFold(t *testing.T) {
 		u.key("Enter")
 		u.wait("дата в панели", `document.querySelector(".fr[data-field=due] .v").textContent.includes("2030")`)
 		if !u.seen(".fr[data-field=value]") {
-			u.Error("после перечитывания поля свернулись")
+			u.Errorf("после перечитывания поля свернулись")
 		}
 		u.open("/t/" + id(tk.ID))
 		if u.seen(".fr[data-field=value]") || !u.seen(".fr[data-field=due]") {
-			u.Error("новая страница: пустое свёрнуто, заполненное в виду")
+			u.Errorf("новая страница: пустое свёрнуто, заполненное в виду")
 		}
 
 		u.viewport(390, 844)
@@ -61,7 +61,7 @@ func TestBrowserIssueEmptyFieldsFold(t *testing.T) {
 		u.click("[data-more-fields]")
 		u.wait("все поля", `document.querySelector(".fr[data-field=value]").getClientRects().length > 0`)
 		if u.jsBool(`document.documentElement.scrollWidth > innerWidth`) {
-			u.Error("телефон: горизонтальная прокрутка")
+			u.Errorf("телефон: горизонтальная прокрутка")
 		}
 	})
 }
@@ -91,7 +91,7 @@ func TestBrowserIssueEmptySectionsFold(t *testing.T) {
 		u.patch(tk.ID, map[string]any{"title": "Renamed meanwhile"})
 		u.wait("страница перечитана", `document.querySelector(".yt-summary").textContent === "Renamed meanwhile"`)
 		if !u.seen(dod+"input[name=text]") || u.jsStr(`document.querySelector(`+jsq(dod+"input[name=text]")+`).value`) != "half typed" {
-			u.Error("развёрнутый раздел или набранный текст потерян при обновлении")
+			u.Errorf("развёрнутый раздел или набранный текст потерян при обновлении")
 		}
 		u.key("Enter")
 		u.wait("пункт добавлен", `document.querySelector(`+jsq(dod+".cl-item")+`)`)
@@ -115,7 +115,7 @@ func TestBrowserIssueSprintKeysUnfold(t *testing.T) {
 		u.viewport(1440, 900)
 		u.open("/t/" + id(tk.ID))
 		if u.seen(".fr[data-field=sprint]") {
-			u.Fatal("пустой спринт в виду")
+			u.Fatalf("пустой спринт в виду")
 		}
 		u.js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "S", code: "KeyS", shiftKey: true, bubbles: true }))`, nil)
 		u.wait("выбор спринта открыт", `document.querySelector(".fr[data-field=sprint] .yt-pop .opt")`)
@@ -141,7 +141,7 @@ func TestBrowserIssueUnmetRequiredNeverFolded(t *testing.T) {
 		u.open("/t/" + id(tk.ID))
 		// in the backlog DoD is collapsed by the stage, unless something required is unmet
 		if !u.seen(".yt-cl[data-checklist=cf_dod] .cl-item") {
-			u.Error("невыполненный обязательный пункт свёрнут")
+			u.Errorf("невыполненный обязательный пункт свёрнут")
 		}
 		if got := u.count(".cl-opt"); got != 1 {
 			u.Errorf("отметок «optional»: %d", got)
