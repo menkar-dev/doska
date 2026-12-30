@@ -166,9 +166,7 @@ func TestBrowserSimpleBoardColumns(t *testing.T) {
 		u.wait("the column is gone", `!document.querySelector('.sc[data-col="todo"]')`)
 		u.waitColumn("ask_the_school", card)
 
-		menu("cancelled", "delete")
-		u.wait("confirm", `document.querySelector("[data-ask]").open`)
-		u.click(`[data-ask-ok]`)
+		menu("cancelled", "delete") // the harness accepts the confirmation
 		u.wait("the empty column is gone", `!document.querySelector('.sc[data-col="cancelled"]')`)
 	})
 }

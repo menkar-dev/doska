@@ -24,7 +24,7 @@
     return n;
   }
   function crossButton() {
-    const b = el("button", { type: "button", class: "icb", "data-cancel": "", "aria-label": T("js.sb.cancel") });
+    const b = el("button", { type: "button", class: "icb", "data-cancel": "", "aria-label": T("js.simple.cancel") });
     b.innerHTML = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
     return b;
   }
@@ -38,10 +38,10 @@
     for (const b of main.querySelectorAll(".addc")) b.hidden = false;
     const sec = comp && section(comp.col);
     if (!sec || !sec.querySelector(".addc")) return;
-    const text = el("textarea", { rows: "2", maxlength: "200", placeholder: T("js.sb.card_ph"), "aria-label": T("js.sb.card_label") });
+    const text = el("textarea", { rows: "2", maxlength: "200", placeholder: T("js.simple.card_ph"), "aria-label": T("js.simple.card_label") });
     text.value = comp.text;
     const box = el("div", { class: "comp", "data-comp": "" }, text,
-      el("div", { class: "r" }, el("button", { type: "button", class: "primary", "data-save-card": "" }, T("js.sb.add")), crossButton()));
+      el("div", { class: "r" }, el("button", { type: "button", class: "primary", "data-save-card": "" }, T("js.simple.add")), crossButton()));
     sec.querySelector(".addc").hidden = true;
     sec.querySelector(".addc").before(box);
     if (focus) text.focus();
@@ -85,10 +85,10 @@
     const button = holder.querySelector("[data-add-column]");
     button.hidden = adding !== null;
     if (adding === null) return;
-    const name = el("input", { maxlength: "60", autocomplete: "off", "aria-label": T("js.sb.col_label"), placeholder: T("js.sb.col_label"), "data-col-new": "" });
+    const name = el("input", { maxlength: "60", autocomplete: "off", "aria-label": T("js.simple.col_label"), placeholder: T("js.simple.col_label"), "data-col-new": "" });
     name.value = adding;
     holder.append(el("div", { class: "comp" }, name,
-      el("div", { class: "r" }, el("button", { type: "button", class: "primary", "data-save-column": "" }, T("js.sb.add")), crossButton())));
+      el("div", { class: "r" }, el("button", { type: "button", class: "primary", "data-save-column": "" }, T("js.simple.add")), crossButton())));
     if (focus) {
       name.focus();
       name.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -129,7 +129,7 @@
       if (from !== sec) await TB.ack((x) => TB.api("PATCH", "/api/v1/issues/" + id, { status: col, ...x }));
       if (rank && c.hasAttribute("data-plan")) await TB.api("POST", "/api/v1/issues/" + id + "/move", rank);
     };
-    await TB.run(send(), T("js.sb.moved"));
+    await TB.run(send(), T("js.simple.moved"));
   }
 
   function step(id, key) {
@@ -255,7 +255,7 @@
     const sec = renaming && section(renaming.col);
     if (!sec) return;
     const head = sec.querySelector("h2");
-    const input = el("input", { maxlength: "60", autocomplete: "off", "aria-label": T("js.sb.col_label"), "data-col-rename": "" });
+    const input = el("input", { maxlength: "60", autocomplete: "off", "aria-label": T("js.simple.col_label"), "data-col-rename": "" });
     input.value = renaming.text;
     head.draggable = false;
     head.querySelector(".t").hidden = true;
@@ -295,7 +295,7 @@
   async function removeColumn(key) {
     const sec = section(key), label = sec.dataset.label;
     if (cardsOf(sec).length) return moveDialog(key, label);
-    if (!await TB.yes(T("js.sb.del_empty", label), { danger: true })) return;
+    if (!await TB.yes(T("js.simple.del_empty", label), { danger: true })) return;
     try {
       await TB.api("DELETE", columnsURL(key));
     } catch (e) {
