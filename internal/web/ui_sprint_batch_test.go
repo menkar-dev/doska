@@ -77,7 +77,7 @@ func TestBrowserEpicRowButtonTakesIssues(t *testing.T) {
 		child := u.task("alpha", "Child", map[string]any{"parent": epic.ID})
 		u.login()
 		for path, sel := range map[string]string{
-			"/backlog": mvRow(epic) + " [data-sprint-quick]",
+			"/backlog":                             mvRow(epic) + " [data-sprint-quick]",
 			"/sprints/plan?sprint=" + id(w.cur.ID): mvRow(epic) + " [data-plan-add]",
 		} {
 			u.open(path)
