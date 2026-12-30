@@ -61,7 +61,7 @@ func TestBrowserTopBar(t *testing.T) {
 		u.wait("one at a time", `document.querySelectorAll("details.menu[open]").length === 1 && document.querySelector("header.top .me").open`)
 		u.refreshEvery(200)
 		u.never("a refresh closed the menu", `!document.querySelector("header.top .me").open`, 700e6)
-		u.click("h1")
+		u.click(".board .colh .colh-t")
 		u.wait("closed by a press outside", `!document.querySelector("details.menu[open]")`)
 
 		// an open page of "More" is shown in the row

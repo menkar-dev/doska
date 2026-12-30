@@ -149,6 +149,11 @@ button.link.bad { color: var(--bad); }
 .search { margin-left: auto; }
 .search input { width: 210px; min-height: 30px; background: var(--bg); }
 .top .find-b { display: none; }
+.top.f { flex-wrap: nowrap; }
+@media (max-width: 960px) {
+  .top.f .search input { width: 130px; }
+  .top.f .create-text { display: none; }
+}
 .create-open { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
 /* menus of the header and of the board: <details> with a box under its button */
 details.menu { position: relative; }
@@ -986,7 +991,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .top nav { order: 5; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px; padding: 0 6px; scrollbar-width: none; border-top: 1px solid var(--line-2); }
   .top nav::-webkit-scrollbar { display: none; }
   .top nav a { min-height: 40px; }
-  .top.f { position: relative; padding: 4px var(--s2) 0 var(--s3); gap: 0 2px; }
+  .top.f { flex-wrap: wrap; position: relative; padding: 4px var(--s2) 0 var(--s3); gap: 0 2px; }
   .top.f .brand { margin-right: auto; }
   .top.f .search { display: none; margin: 0; }
   .top.f.finding .search { display: flex; position: absolute; left: var(--s2); right: var(--s2); top: 4px; z-index: 2; }

@@ -70,7 +70,7 @@ func TestBrowserSecondStep(t *testing.T) {
 			u.nav(func() { u.click(`main.login form button`) })
 			u.wait("signed in", `!location.pathname.startsWith("/login")`)
 			u.open("/account")
-			u.nav(func() { u.click(`form.logout button`) })
+			u.logout()
 
 			// the owner resets it from the list of people
 			u.login()
@@ -79,7 +79,7 @@ func TestBrowserSecondStep(t *testing.T) {
 			look("users", lang)
 			u.click(`button[data-act="reset-second"]`)
 			u.wait("the button is gone", `!document.querySelector('button[data-act="reset-second"]')`)
-			u.nav(func() { u.click(`form.logout button`) })
+			u.logout()
 		}
 		// required of administrators: the page stands alone
 		u.login()
