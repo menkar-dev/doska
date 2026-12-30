@@ -17,18 +17,17 @@
       {{range .Sprints}}<option value="{{.ID}}" {{if eq (printf "%d" .ID) ($.Query.Get "sprint")}}selected{{end}}>{{.Name}}{{if eq .State "active"}} {{tr "brd.active"}}{{end}}</option>{{end}}
     </select>
   </span>{{else}}{{with $.Query.Get "sprint"}}<input type="hidden" name="sprint" value="{{.}}">{{end}}{{end}}
-  {{with .Active}}<div class="f-on" role="group" aria-label="{{tr "brd.active_filters"}}">{{range .}}<a class="f-chip{{if .JQL}} jql{{end}}" href="{{.Remove}}" title="{{tr "brd.remove_filter" .Label}}" aria-label="{{tr "brd.remove_filter" .Label}}"><span>{{.Label}}</span>{{template "sic" "x"}}</a>{{end}}</div>{{end}}
+  <div class="yt-query" title="{{tr "brd.jql_hint"}}">
+    <span class="ico" aria-hidden="true">⌕</span>
+    <input type="text" name="jql" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}"{{if .Problem}} aria-invalid="true" aria-describedby="jql-problem-jql"{{end}} aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
+    <button type="button" class="ico" data-new="filter" data-jql="{{.Quick.SaveJQL $.Query}}" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
+    {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
+  </div>
   <div class="yt-tools" data-qf data-qf-say="{{trn "qf.count" $.Shown}}">
     {{range .Quick.Pinned}}<button type="button" class="yt-btn qf-item{{if .On}} on{{end}}" data-qf-id="{{.ID}}" aria-pressed="{{.On}}"{{with .Desc}} title="{{.}}"{{end}}>{{.Name}}</button>
     {{end}}<details class="menu yt-filters">
       <summary class="yt-btn" data-qf-toggle>{{template "sic" "filter"}}{{tr "qf.toggle"}}{{with len .Active}} <span class="qf-n" aria-hidden="true">{{.}}</span><span class="vh">{{trn "qf.on_count" .}}</span>{{end}}</summary>
       <div class="menu-box yt-filters-box">
-        <div class="yt-query" title="{{tr "brd.jql_hint"}}">
-          <span class="ico" aria-hidden="true">⌕</span>
-          <input type="text" name="jql" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}"{{if .Problem}} aria-invalid="true" aria-describedby="jql-problem-jql"{{end}} aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
-          <button type="button" class="ico" data-new="filter" data-jql="{{.Quick.SaveJQL $.Query}}" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
-          {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
-        </div>
         <div class="qf" role="group" aria-label="{{tr "qf.group"}}">{{range .Quick.Rest}}
           <button type="button" class="yt-btn qf-item{{if .On}} on{{end}}" data-qf-id="{{.ID}}" aria-pressed="{{.On}}"{{with .Desc}} title="{{.}}"{{end}}>{{.Name}}</button>{{end}}
         </div>
@@ -81,6 +80,7 @@
       </div>
     </details>
   </div>
+  {{with .Active}}<div class="f-on" role="group" aria-label="{{tr "brd.active_filters"}}">{{range .}}<a class="f-chip" href="{{.Remove}}" title="{{tr "brd.remove_filter" .Label}}" aria-label="{{tr "brd.remove_filter" .Label}}"><span>{{.Label}}</span>{{template "sic" "x"}}</a>{{end}}</div>{{end}}
   {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
   <input type="hidden" name="lanes" value="{{.LanesMode}}">
   {{with .Quick.Value}}<input type="hidden" name="qf" value="{{.}}">{{end}}

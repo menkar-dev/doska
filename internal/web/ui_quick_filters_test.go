@@ -121,8 +121,9 @@ func TestBrowserQuickFilters(t *testing.T) {
 
 		// every other way of narrowing is named too, and each can be removed
 		u.open(board + "&type=bug&blocked=1&jql=" + url.QueryEscape("priority = P0"))
-		u.wait("all named", `(`+chips+`) === "priority = P0,Bug,Blocked" && document.querySelector("[data-qf-toggle] .qf-n").textContent === "3"`)
-		u.nav(func() { u.click(`.f-chip[href*="type=bug"][href*="blocked=1"]`) })
+		u.wait("all named", `(`+chips+`) === "Bug,Blocked" && document.querySelector("[data-qf-toggle] .qf-n").textContent === "2"`)
+		u.wait("the query is in its field, in sight", `(() => { const i = document.querySelector("input[name=jql]"); return i.value === "priority = P0" && i.checkVisibility() && !i.closest("details"); })()`)
+		u.nav(func() { u.click(`.yt-bform > .yt-query a.x`) })
 		u.wait("jql removed", `(`+chips+`) === "Bug,Blocked" && !location.search.includes("jql=")`)
 
 		// phone
