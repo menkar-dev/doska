@@ -1,0 +1,24 @@
+name: branch name
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  prefix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: check the branch prefix
+        # untrusted: passed through the environment, never pasted into the script
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          case "$BRANCH" in
+          breaking/?* | feature/?* | fix/?* | chore/?* | revert-?*) ;; # revert-: made by the Revert button of GitHub
+          *)
+            echo "The branch must start with breaking/, feature/, fix/ or chore/ (docs/setup.md, Versions and releases)."
+            exit 1
+            ;;
+          esac

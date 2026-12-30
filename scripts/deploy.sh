@@ -30,6 +30,10 @@ live=$(docker compose ps -q doska 2>/dev/null | head -n 1 || true)
 if [ -n "$live" ]; then
 	docker tag "$(docker inspect -f '{{.Image}}' "$live")" doska:previous
 fi
+# no git or no tags: the binary shows the release it was made after
+DOSKA_VERSION=$(scripts/version.sh snapshot 2>/dev/null || true)
+DOSKA_REVISION=$(git rev-parse HEAD 2>/dev/null || true)
+export DOSKA_VERSION DOSKA_REVISION
 docker compose build -q
 
 # После миграции doska:previous на новой схеме не стартует (ErrNewerSchema): откат — это копия + прежний образ.
