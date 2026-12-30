@@ -1,0 +1,160 @@
+// Package luaapi describes the script interface of extensions. The engine's binding, doska.lua, the test runner and the
+// tables of the docs follow this description or are tested against it.
+package luaapi
+
+import (
+	"slices"
+	"strings"
+)
+
+// Version is what "api" in a manifest names. Inside a version things are only added.
+const Version = 1
+
+// Field of a class; Type is written as LuaLS writes it.
+type Field struct {
+	Name, Type string
+	Optional   bool
+	Doc        string
+}
+
+type Class struct {
+	Name, Doc string
+	Fields    []Field
+}
+
+// Point is a place where the board asks an extension.
+type Point struct {
+	Name     string // as a manifest names it
+	Register string // the function under doska that takes the rule
+	Event    string // the class the rule gets
+	Doc      string
+}
+
+// Answer is a function under doska that makes the verdict a rule returns.
+type Answer struct{ Name, Doc string }
+
+const RuleStatus = "rule.status"
+
+var Points = []Point{
+	{Name: RuleStatus, Register: "rule.status", Event: "doska.Event",
+		Doc: "Asked before the status of an issue changes. Return nothing to let it pass."},
+}
+
+var Answers = []Answer{
+	{Name: "warn", Doc: "The move needs a confirmation; the text is shown to the person."},
+	{Name: "refuse", Doc: "The move is not made; the text is shown to the person."},
+}
+
+// Classes are what a rule sees.
+var Classes = []Class{
+	{Name: "doska.Event", Doc: "One change of status.", Fields: []Field{
+		{Name: "issue", Type: "doska.Issue", Doc: "The issue as it will be after the change."},
+		{Name: "from", Type: "doska.Status", Doc: "The status it leaves; key and label are empty for a new issue."},
+		{Name: "to", Type: "doska.Status", Doc: "The status it moves to."},
+		{Name: "who", Type: "string", Doc: "Name of the person or agent who makes the change."},
+	}},
+	{Name: "doska.Issue", Doc: "The issue. A text that is not set is empty; a number that is not set is nil.", Fields: []Field{
+		{Name: "key", Type: "string", Doc: "Like DEMO-12; empty for a new issue."},
+		{Name: "type", Type: "string", Doc: "task, bug, story, epic."},
+		{Name: "title", Type: "string"},
+		{Name: "description", Type: "string"},
+		{Name: "project", Type: "string", Doc: "Key of the project."},
+		{Name: "priority", Type: "string", Doc: "P0 (highest) to P3."},
+		{Name: "assignee", Type: "string"},
+		{Name: "due", Type: "string", Doc: "Date, YYYY-MM-DD."},
+		{Name: "start_date", Type: "string", Doc: "Date, YYYY-MM-DD."},
+		{Name: "sprint", Type: "string", Doc: "Name of the sprint."},
+		{Name: "fix_version", Type: "string", Doc: "Name of the release."},
+		{Name: "estimate", Type: "integer", Optional: true, Doc: "Story points."},
+		{Name: "estimate_hours", Type: "number", Optional: true, Doc: "Estimate in hours."},
+		{Name: "value", Type: "integer", Optional: true, Doc: "Value of the issue."},
+		{Name: "fields", Type: "table<string, any>", Doc: "Custom fields by key."},
+		{Name: "checklists", Type: "doska.Checklists", Doc: "Definition of Ready and of Done."},
+		{Name: "labels", Type: "string[]"},
+		{Name: "blockers_open", Type: "integer", Doc: "How many issues that block this one are not closed."},
+		{Name: "branches", Type: "string[]", Doc: "Git branches linked to the issue."},
+		{Name: "pulls", Type: "doska.Pull[]", Doc: "Pull requests linked to the issue."},
+	}},
+	{Name: "doska.Status", Doc: "A status of the workflow.", Fields: []Field{
+		{Name: "key", Type: "string"},
+		{Name: "label", Type: "string", Doc: "The name people see."},
+		{Name: "category", Type: "string", Doc: "backlog, active, waiting, done or cancelled."},
+	}},
+	{Name: "doska.Checklists", Doc: "The checklists of an issue.", Fields: []Field{
+		{Name: "dor", Type: "doska.Check[]", Doc: "Definition of Ready."},
+		{Name: "dod", Type: "doska.Check[]", Doc: "Definition of Done."},
+	}},
+	{Name: "doska.Check", Doc: "One item of a checklist.", Fields: []Field{
+		{Name: "text", Type: "string"},
+		{Name: "required", Type: "boolean"},
+		{Name: "done", Type: "boolean"},
+	}},
+	{Name: "doska.Pull", Doc: "A pull request.", Fields: []Field{
+		{Name: "number", Type: "integer"},
+		{Name: "title", Type: "string"},
+		{Name: "state", Type: `"open"|"merged"|"closed"`},
+		{Name: "tests", Type: `""|"running"|"passed"|"failed"`, Doc: "Result of the checks; empty when there are none."},
+		{Name: "branch", Type: "string", Doc: "Empty for a branch of a fork."},
+	}},
+}
+
+// TestClasses are what the files under tests/ give to test and board.
+var TestClasses = []Class{
+	{Name: "doska.Case", Doc: "One change of status to try and the answer expected.", Fields: []Field{
+		{Name: "issue", Type: "doska.CaseIssue", Optional: true, Doc: "What differs from an empty task."},
+		{Name: "from", Type: "string", Doc: `Key of the status it leaves; "" for a new issue.`},
+		{Name: "to", Type: "string", Doc: "Key of the status it moves to."},
+		{Name: "who", Type: "string", Optional: true, Doc: `"tester" when not given.`},
+		{Name: "want", Type: `"pass"|"warn"|"refuse"`, Doc: "The answer expected."},
+		{Name: "text", Type: "string", Optional: true, Doc: "A part of the text of the warning or refusal."},
+	}},
+	{Name: "doska.Board", Doc: "The made-up board of a test file.", Fields: []Field{
+		{Name: "project", Type: "string", Optional: true, Doc: `"DEMO" when not given.`},
+		{Name: "statuses", Type: "doska.CaseStatus[]", Optional: true, Doc: "The statuses of the standard workflow when not given."},
+	}},
+}
+
+// caseClasses are what a test may give of what a rule sees: the same fields, every one left out at will.
+var caseClasses = map[string]string{
+	"doska.Issue": "doska.CaseIssue", "doska.Checklists": "doska.CaseChecklists", "doska.Check": "doska.CaseCheck",
+	"doska.Pull": "doska.CasePull", "doska.Status": "doska.CaseStatus",
+}
+
+// CaseClasses follow Classes, in their order.
+func CaseClasses() []Class {
+	var out []Class
+	for _, c := range Classes {
+		name, ok := caseClasses[c.Name]
+		if !ok {
+			continue
+		}
+		part := Class{Name: name, Doc: c.Doc + " In a test every field is optional."}
+		for _, f := range c.Fields {
+			f.Optional = true
+			elem, list := strings.CutSuffix(f.Type, "[]")
+			if to, ok := caseClasses[elem]; ok {
+				f.Type = to
+				if list {
+					f.Type += "[]"
+				}
+			}
+			part.Fields = append(part.Fields, f)
+		}
+		out = append(out, part)
+	}
+	return out
+}
+
+// All is every class of doska.lua.
+func All() []Class {
+	return slices.Concat(Classes, CaseClasses(), TestClasses)
+}
+
+func Find(name string) (Class, bool) {
+	for _, c := range All() {
+		if c.Name == name {
+			return c, true
+		}
+	}
+	return Class{}, false
+}

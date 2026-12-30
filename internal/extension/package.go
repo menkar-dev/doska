@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/luarule"
 )
 
@@ -21,9 +23,9 @@ const (
 	// MaxPackage bounds both the zip and what it unpacks to.
 	MaxPackage = 1 << 20
 	MaxSource  = 64 << 10
-	maxFiles   = 32
+	MaxFiles   = 32
 	// API is the version of the script interface this board speaks.
-	API = 1
+	API = luaapi.Version
 
 	manifestFile = "manifest.json"
 	mainFile     = "main.lua"
@@ -37,6 +39,8 @@ type Manifest struct {
 	Author      string `json:"author"`
 	Description string `json:"description"`
 	API         int    `json:"api"`
+	// Points the package takes part in; left out, it is the status rule.
+	Points []string `json:"points"`
 }
 
 type File struct {
@@ -68,8 +72,8 @@ func Read(data []byte) (*Package, error) {
 	if err != nil {
 		return nil, i18n.Invalid("err.ext.not_zip")
 	}
-	if len(z.File) > maxFiles {
-		return nil, i18n.Invalid("err.ext.files", maxFiles)
+	if len(z.File) > MaxFiles {
+		return nil, i18n.Invalid("err.ext.files", MaxFiles)
 	}
 	p := &Package{}
 	seen := map[string]bool{}
@@ -135,8 +139,8 @@ func (p *Package) manifest() error {
 	if _, ok := p.file(mainFile); !ok {
 		return i18n.Invalid("err.ext.no_file", mainFile)
 	}
-	if err := json.Unmarshal([]byte(m.Text), &p.Manifest); err != nil {
-		return i18n.Invalid("err.ext.manifest", "JSON")
+	if err := p.decode([]byte(m.Text)); err != nil {
+		return err
 	}
 	p.Name, p.Author, p.Description = printable(p.Name, 80), printable(p.Author, 80), printable(p.Description, 300)
 	switch {
@@ -146,8 +150,43 @@ func (p *Package) manifest() error {
 		return i18n.Invalid("err.ext.manifest", "name")
 	case !versionRe.MatchString(p.Version):
 		return i18n.Invalid("err.ext.manifest", "version")
-	case p.API != API:
-		return i18n.Invalid("err.ext.api", p.API, API)
+	}
+	return nil
+}
+
+var manifestKeys = []string{"id", "name", "version", "author", "description", "api", "points"}
+
+// decode refuses what this version of the API does not know. The version goes first: a newer one may have new keys.
+func (p *Package) decode(text []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(text, &raw); err != nil {
+		return i18n.Invalid("err.ext.manifest", "JSON")
+	}
+	var api int
+	if err := json.Unmarshal(raw["api"], &api); err != nil {
+		return i18n.Invalid("err.ext.manifest", "api")
+	}
+	if api != API {
+		return i18n.Invalid("err.ext.api", api, API)
+	}
+	for _, k := range slices.Sorted(maps.Keys(raw)) {
+		if !slices.Contains(manifestKeys, k) {
+			return i18n.Invalid("err.ext.key", printable(k, 40), strings.Join(manifestKeys, ", "))
+		}
+	}
+	if err := json.Unmarshal(text, &p.Manifest); err != nil {
+		return i18n.Invalid("err.ext.manifest", "JSON")
+	}
+	if p.Points == nil {
+		p.Points = []string{luaapi.RuleStatus}
+	}
+	if len(p.Points) == 0 {
+		return i18n.Invalid("err.ext.manifest", "points")
+	}
+	for _, name := range p.Points {
+		if !slices.ContainsFunc(luaapi.Points, func(x luaapi.Point) bool { return x.Name == name }) {
+			return i18n.Invalid("err.ext.point", printable(name, 40), API)
+		}
 	}
 	return nil
 }

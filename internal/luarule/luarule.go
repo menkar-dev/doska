@@ -19,6 +19,8 @@ import (
 	"github.com/arnodel/golua/lib/tablelib"
 	"github.com/arnodel/golua/lib/utf8lib"
 	rt "github.com/arnodel/golua/runtime"
+
+	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
 // MaxText is how many characters of a rule's text reach the board.
@@ -263,7 +265,8 @@ func registerAPI(r *rt.Runtime, env *rt.Table, handler *rt.Value, verdicts map[*
 	doska, rule := rt.NewTable(), rt.NewTable()
 	r.SetEnv(env, "doska", rt.TableValue(doska))
 	r.SetEnv(doska, "rule", rt.TableValue(rule))
-	fns := []*rt.GoFunction{r.SetEnvGoFunc(rule, "status", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+	status := strings.TrimPrefix(luaapi.RuleStatus, "rule.")
+	fns := []*rt.GoFunction{r.SetEnvGoFunc(rule, status, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if err := c.Check1Arg(); err != nil {
 			return nil, err
 		}
@@ -276,7 +279,8 @@ func registerAPI(r *rt.Runtime, env *rt.Table, handler *rt.Value, verdicts map[*
 		*handler = c.Arg(0)
 		return c.Next(), nil
 	}, 1, false)}
-	for _, kind := range []string{"warn", "refuse"} {
+	for _, a := range luaapi.Answers {
+		kind := a.Name
 		fns = append(fns, r.SetEnvGoFunc(doska, kind, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			if err := c.Check1Arg(); err != nil {
 				return nil, err

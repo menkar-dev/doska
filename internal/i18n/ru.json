@@ -3378,6 +3378,8 @@
   "err.ext.no_file": "в корне пакета нет %s",
   "err.ext.manifest": "manifest.json: поле %s пустое или неверное",
   "err.ext.api": "пакету нужен API %d, эта доска понимает %d",
+  "err.ext.key": "manifest.json: неизвестный ключ %s; есть ключи %s",
+  "err.ext.point": "manifest.json: точки %s нет в API %d",
   "err.ext.script": "скрипт не загружается: %s",
   "err.ext.version_taken": "версия %s уже установлена с другим содержимым: дайте пакету новый номер",
   "err.ext.all_off": "расширения выключены переменной DOSKA_EXTENSIONS=off: пока доска запущена так, ничего не устанавливается",

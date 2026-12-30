@@ -144,6 +144,22 @@ func (a *moveAsk) answers(ctx context.Context, tx RuleFacts, s RuleSession) ([]R
 	return s.Ask(a.state.Project, a.task, func() (map[string]any, error) { return a.event(ctx, tx) })
 }
 
+// Change is one change of status put to the rules outside a write of the board: by the test runner of extensions.
+type Change struct {
+	Task     int64 // 0 for a new issue
+	Who      string
+	State    *State
+	From, To *workflow.WStatus
+	Tags     []string
+	Blockers []int64
+}
+
+// Ask builds the event and asks as a write of the board does.
+func Ask(ctx context.Context, tx RuleFacts, s RuleSession, c Change) ([]RuleAnswer, error) {
+	m := moveAsk{task: c.Task, who: c.Who, state: c.State, from: c.From, to: c.To, tags: c.Tags, blockers: c.Blockers}
+	return m.answers(ctx, tx, s)
+}
+
 func stringList(v []string) []any {
 	out := make([]any, len(v))
 	for i, s := range v {
@@ -233,7 +249,7 @@ func (a *moveAsk) event(ctx context.Context, tx RuleFacts) (map[string]any, erro
 	pulls := make([]any, len(git.Pulls))
 	for i, p := range git.Pulls {
 		pulls[i] = map[string]any{"number": p.Number, "title": p.Title, "state": p.State, "tests": p.Tests,
-			"branch": p.Branch, "trusted": p.Trusted}
+			"branch": p.Branch}
 	}
 	iss["labels"], iss["blockers_open"] = stringList(tags), open
 	iss["branches"], iss["pulls"] = stringList(git.Branches), pulls
