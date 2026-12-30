@@ -2,11 +2,12 @@
 
 # Release notes
 
-## Unreleased
+## 0.11.0 - 30 December 2026
 
 **If you already run the board**
 
 - Make a backup before the update and keep the old image: 0.10.1 does not start on the updated database.
+- The second step and the second place for copies are off until you turn them on: there is nothing to set up.
 - The second step needs `TASKBOARD_SECRET_KEY`. Without it everything else works as before.
 
 **The full mode is calmer**
