@@ -341,6 +341,14 @@ form.filters.yt-bform { display: contents; }
 /* the row above the board: what is on, the two pinned filters, "Filters" and "View" */
 .yt-bhead .yt-tools > .yt-btn, .yt-tools > .menu > summary { min-height: var(--ctl-h); box-sizing: border-box; white-space: nowrap; }
 .yt-tools > .menu > summary { justify-content: center; }
+.yt-bform > .yt-query { flex: 1 1 300px; min-width: 0; min-height: var(--ctl-h); padding: 0 4px 0 8px; box-sizing: border-box; }
+.yt-bform > .yt-query > :is(button, a).ico { width: 28px; min-width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; background: transparent; }
+.yt-bform > .yt-query > a.ico { display: inline-flex; align-items: center; justify-content: center; }
+.yt-bform > .yt-query > :is(button, a).ico:hover { color: var(--ink); }
+@media (min-width: 641px) and (max-width: 1400px) {
+  .yt-bform > .yt-query { flex-basis: 200px; }
+  .yt-bform .yt-sprint .bar-mini { display: none; }
+}
 .f-on { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .f-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 28px; max-width: min(320px, 100%); padding: 0 var(--s2); box-sizing: border-box;
@@ -348,10 +356,9 @@ form.filters.yt-bform { display: contents; }
 }
 .f-chip:hover { color: var(--on-ink); text-decoration: none; opacity: .85; }
 .f-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.f-chip.jql span { font-family: ui-monospace, Consolas, monospace; }
 .f-chip .ic { width: 12px; height: 12px; }
 .yt-filters-box { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; width: 380px; max-width: 92vw; padding: var(--s3); font-size: var(--fs-s); }
-.yt-filters-box > :is(.yt-query, .qf, .f-foot), .yt-filters-box > label.check { grid-column: 1 / -1; }
+.yt-filters-box > :is(.qf, .f-foot), .yt-filters-box > label.check { grid-column: 1 / -1; }
 .yt-filters-box select { width: 100%; min-width: 0; }
 .f-foot { display: flex; justify-content: space-between; gap: var(--s2); margin-top: var(--s1); padding-top: var(--s2); border-top: 1px solid var(--line-2); }
 .f-foot .qf-cfg { margin-left: auto; }
@@ -1068,7 +1075,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-backlog.collapsed > .colh .vt { position: static; transform: none; writing-mode: horizontal-tb; }
   .yt-lane { width: calc(100vw - 20px); box-sizing: border-box; }
   .yt-sprint .muted { display: none; }
-  .f-on { flex-basis: 100%; }
+  .f-on, .yt-bform > .yt-query { flex-basis: 100%; }
   .yt-bhead .yt-tools { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-left: 0; }
   .yt-tools > .menu { position: static; }
   .yt-tools > .menu > summary { display: flex; width: 100%; }

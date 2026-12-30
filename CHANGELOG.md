@@ -2,6 +2,10 @@
 
 # Release notes
 
+## Unreleased
+
+- The JQL field is back in sight, in the middle of the row above the board. The other filters stay behind "Filters".
+
 ## 0.11.0 - 30 December 2026
 
 **If you already run the board**

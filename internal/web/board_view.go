@@ -288,10 +288,7 @@ func (p boardPage) FewOpen() bool {
 	return open <= 2
 }
 
-type activeFilter struct {
-	Label, Remove string
-	JQL           bool
-}
+type activeFilter struct{ Label, Remove string }
 
 func (p boardPage) without(key, value string) string {
 	q := url.Values{}
@@ -306,16 +303,13 @@ func (p boardPage) without(key, value string) string {
 	return "/?" + q.Encode()
 }
 
-// Active — what narrows the board and has no lit button of its own beside "Filters"
+// Active — what narrows the board and is not in sight otherwise: the query is in its field, a pinned filter is lit
 func (p boardPage) Active() []activeFilter {
 	var out []activeFilter
 	add := func(key, label string) {
-		out = append(out, activeFilter{Label: label, Remove: p.without(key, ""), JQL: key == "jql"})
+		out = append(out, activeFilter{Label: label, Remove: p.without(key, "")})
 	}
 	get := p.Query.Get
-	if v := get("jql"); v != "" {
-		add("jql", v)
-	}
 	if v := get("q"); v != "" {
 		add("q", "⌕ "+v)
 	}
