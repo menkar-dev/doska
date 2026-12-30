@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"maps"
 	"path"
@@ -175,7 +176,12 @@ func (p *Package) decode(text []byte) error {
 		}
 	}
 	if err := json.Unmarshal(text, &p.Manifest); err != nil {
-		return i18n.Invalid("err.ext.manifest", "JSON")
+		key := "JSON"
+		var wrong *json.UnmarshalTypeError
+		if errors.As(err, &wrong) {
+			key, _, _ = strings.Cut(wrong.Field, ".")
+		}
+		return i18n.Invalid("err.ext.manifest", key)
 	}
 	if p.Points == nil {
 		p.Points = []string{luaapi.RuleStatus}

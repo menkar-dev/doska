@@ -17,12 +17,15 @@ You need the `doska` program on your computer. With Go 1.25 or newer, from a che
 go build ./cmd/doska        # doska, or doska.exe on Windows
 ```
 
+The program appears in the current folder and is not on your `PATH`: run it as `./doska` (`.\doska` in Windows
+PowerShell and cmd). The commands below are written for that.
+
 `doska ext` needs no board, no database and no network.
 
 1. **Make a folder.** The name of the folder becomes the id of the extension.
 
    ```bash
-   doska ext new my-rule
+   ./doska ext new my-rule
    ```
 
 2. **Write the rule** in `my-rule/main.lua` and its cases in `my-rule/tests/`. The new folder already has a working
@@ -31,7 +34,7 @@ go build ./cmd/doska        # doska, or doska.exe on Windows
 3. **Test it.**
 
    ```bash
-   doska ext test my-rule
+   ./doska ext test my-rule
    ```
 
    A failed case is named by its file and line, and the exit code is not zero:
@@ -42,10 +45,11 @@ go build ./cmd/doska        # doska, or doska.exe on Windows
    ```
 
 4. **Pack it.** The package is checked as the board checks it, and written to `my-rule-0.1.0.zip` in the current folder
-   (`-o FILE.zip` for another name). The same files give the same bytes.
+   (`-o FILE.zip` for another name, before the folder). The same files give the same bytes with the same build of `doska`.
 
    ```bash
-   doska ext pack my-rule
+   ./doska ext pack my-rule
+   ./doska ext pack -o rule.zip my-rule
    ```
 
 5. **Install it.** A board administrator opens Settings → Extensions → **Install from a file**, sees the name, version
@@ -150,7 +154,7 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 | Field | Type | Meaning |
 |---|---|---|
 | `key` | `string` | Like `DEMO-12`; empty for a new issue |
-| `type` | `string` | `task`, `bug`, `story`, `epic` |
+| `type` | `string` | `task`, `bug`, `story`, `epic`, `subtask` |
 | `title` | `string` | |
 | `description` | `string` | |
 | `project` | `string` | Key of the project |
@@ -168,7 +172,15 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 | `labels` | `string[]` | In alphabetical order |
 | `blockers_open` | `integer` | How many issues that block this one are not closed |
 | `branches` | `string[]` | Git branches linked to the issue |
-| `pulls` | `doska.Pull[]` | Pull requests linked to the issue, the newest number first |
+| `pulls` | `doska.Pull[]` | Pull requests linked to the issue |
+
+- `pulls` go by the name of the repository, then the highest number first. `branches` go by the name of the
+  repository, then the last updated first. With more than one repository `pulls[1]` is not the newest: look for what you
+  need by `number`.
+- `labels` are in lower case: compare with `"bug"`, not `"Bug"`.
+- `fields` holds custom fields. The board cannot add any yet, so it is empty (the checklists are in `checklists`). A
+  number there is a float: `4` prints as `4.0`.
+- A rule does not know today's date: there is no `os`, so it cannot tell whether `due` has passed.
 
 #### `doska.Status`
 
@@ -178,7 +190,8 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 | `label` | `string` | The name people see |
 | `category` | `string` | `backlog`, `active`, `waiting`, `done` or `cancelled` |
 
-Keys of statuses differ between workflows; a rule that should work anywhere looks at `category`.
+Keys of statuses differ between workflows; a rule that should work anywhere looks at `category`. The keys of your own
+workflow are in Settings → Workflows, column Key, and in `GET /api/v1/projects/{key}/workflow` of your board.
 
 #### `doska.Checklists`
 
@@ -210,6 +223,13 @@ Keys of statuses differ between workflows; a rule that should work anywhere look
 Lua 5.5. There are the basic functions, `string`, `table`, `math` and `utf8`. There is no `io`, `os`, `debug`,
 `coroutine`, `load`, `require`, `print`, and no `string.dump`.
 
+### Debugging
+
+Without `print`, return the value as a refusal and read it in the failure of a test. Put a line such as
+`do return doska.refuse(tostring(e.issue.estimate)) end` at the start of the rule, run `./doska ext test my-rule`, and
+a case that wants `pass` answers `got refuse "..."`. Remove the line afterwards. A table prints as its address, so
+return one field or join a list: `"labels: " .. table.concat(e.issue.labels, ",")` (an empty text is an error).
+
 ## Tests
 
 Every `.lua` file in `tests/` describes a made-up board and calls `test` once for a case. Each file stands alone.
@@ -238,6 +258,9 @@ Without `board` the project is `DEMO` and the statuses are those of the standard
 `issue` holds only what matters to the case, with the field names above; a misspelled name is an error. What is left out
 is empty. Without a word, an issue is a `task` of priority `P2` with the key `DEMO-1`, and a pull request is `open`.
 
+The board gives a new issue (`from = ""`) no `key`, `fields`, `checklists`, `branches` or `pulls`, so a case with
+`from = ""` may not set them.
+
 #### `doska.Case`
 
 | Field | Type | Meaning |
@@ -261,7 +284,9 @@ transitions, rights, DoR or DoD: only your rule.
 
 ## Editor
 
-`doska ext new` writes `types/doska.lua` and `.luarc.json`. With
+`doska ext new` writes `types/doska.lua` and `.luarc.json`. Open the folder of the extension itself in the editor, not
+the folder above it, or `.luarc.json` is not read. It names Lua 5.4 for the editor because not every version of the
+server knows 5.5; the board runs 5.5. With
 [Lua Language Server](https://luals.github.io/) (in VS Code, the extension "Lua" by sumneko) names of the API are
 completed and a misspelled field is marked. After an update of `doska`, take the new `types/doska.lua` from a folder
 made by `doska ext new`.

@@ -12,7 +12,7 @@
 ---The issue. A text that is not set is empty; a number that is not set is nil.
 ---@class (exact) doska.Issue
 ---@field key string Like DEMO-12; empty for a new issue.
----@field type string task, bug, story, epic.
+---@field type string task, bug, story, epic or subtask.
 ---@field title string
 ---@field description string
 ---@field project string Key of the project.
@@ -60,7 +60,7 @@
 ---The issue. A text that is not set is empty; a number that is not set is nil. In a test every field is optional.
 ---@class (exact) doska.CaseIssue
 ---@field key? string Like DEMO-12; empty for a new issue.
----@field type? string task, bug, story, epic.
+---@field type? string task, bug, story, epic or subtask.
 ---@field title? string
 ---@field description? string
 ---@field project? string Key of the project.

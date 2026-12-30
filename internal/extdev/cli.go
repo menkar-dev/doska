@@ -171,7 +171,11 @@ func create(dir string, out io.Writer) error {
 			return err
 		}
 	}
-	fmt.Fprintf(out, "%s is ready. Next: doska ext test %s\n", dir, dir)
+	arg := dir
+	if strings.ContainsRune(arg, ' ') {
+		arg = `"` + arg + `"`
+	}
+	fmt.Fprintf(out, "%s is ready. Next: doska ext test %s\n", dir, arg)
 	return nil
 }
 

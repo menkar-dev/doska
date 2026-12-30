@@ -55,7 +55,7 @@ var Classes = []Class{
 	}},
 	{Name: "doska.Issue", Doc: "The issue. A text that is not set is empty; a number that is not set is nil.", Fields: []Field{
 		{Name: "key", Type: "string", Doc: "Like DEMO-12; empty for a new issue."},
-		{Name: "type", Type: "string", Doc: "task, bug, story, epic."},
+		{Name: "type", Type: "string", Doc: "task, bug, story, epic or subtask."},
 		{Name: "title", Type: "string"},
 		{Name: "description", Type: "string"},
 		{Name: "project", Type: "string", Doc: "Key of the project."},

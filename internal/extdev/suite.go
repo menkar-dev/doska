@@ -1,6 +1,7 @@
 package extdev
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -138,6 +139,13 @@ func casesOf(f luarule.File) ([]*Case, error) {
 		}
 		one.Text, _ = m["text"].(string)
 		one.Issue, _ = m["issue"].(map[string]any)
+		if one.From == "" {
+			for _, k := range []string{"key", "fields", "checklists", "branches", "pulls"} {
+				if _, ok := one.Issue[k]; ok {
+					return nil, at(fmt.Errorf("case.issue.%s: a new issue has none, the board gives it empty", k))
+				}
+			}
+		}
 		if one.To == "" || board.status(one.To) == nil || (one.From != "" && board.status(one.From) == nil) {
 			return nil, at(fmt.Errorf("the board has no status %q or %q", one.From, one.To))
 		}
@@ -150,9 +158,13 @@ func (b *Board) set(m map[string]any) error {
 	if p, ok := m["project"].(string); ok {
 		b.Project = p
 	}
-	list, ok := m["statuses"].([]any)
-	if !ok {
+	v, given := m["statuses"]
+	if !given {
 		return nil
+	}
+	list, _ := v.([]any)
+	if len(list) == 0 {
+		return errors.New("statuses is empty: give at least one, or leave it out for the standard workflow")
 	}
 	b.Statuses = nil
 	for _, v := range list {
@@ -225,12 +237,17 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 	}
 	in.Type, in.Project = "task", c.Board.Project
 	change := issue.Change{Who: c.Who}
-	if c.From != "" {
-		change.Task, in.Key = 1, in.Project+"-1"
-	}
 	if err := decode(c.Issue, &in); err != nil {
 		return nil, change, err
 	}
+	if c.From != "" {
+		change.Task, in.Key = 1, cmp.Or(in.Key, in.Project+"-1")
+	}
+	typ, err := issue.NormType(in.Type)
+	if err != nil {
+		return nil, change, errors.New(i18n.ErrText(i18n.LangEN, err))
+	}
+	in.Type = cmp.Or(typ, "task")
 	prio, err := issue.ParsePriority(in.Priority)
 	if err != nil {
 		return nil, change, errors.New(i18n.ErrText(i18n.LangEN, err))
@@ -274,7 +291,7 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 		row.Title, row.Tests, row.Branch = p.Title, p.Tests, p.Branch
 		f.git.Pulls = append(f.git.Pulls, row)
 	}
-	// the board lists them by number, the newest first
+	// as the board does inside one repository: the highest number first
 	slices.SortStableFunc(f.git.Pulls, func(a, b *issue.GitPullRow) int { return b.Number - a.Number })
 	for i := range in.Blockers {
 		f.blockers = append(f.blockers, int64(i+2))

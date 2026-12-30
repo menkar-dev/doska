@@ -144,6 +144,13 @@ func TestFailureNamesFileAndLine(t *testing.T) {
 		"typo":             {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={titel="x"}})`, `tests/x.lua:1: case.issue has no field "titel"`},
 		"deep typo":        {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={pulls={{test="x"}}}})`, `case.issue.pulls[1] has no field "test"`},
 		"wrong type":       {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={estimate="3"}})`, "case.issue.estimate must be integer"},
+		"new: key":         {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={key="DEMO-9"}})`, "case.issue.key: a new issue has none"},
+		"new: fields":      {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={fields={cf_x=1}}})`, "case.issue.fields: a new issue has none"},
+		"new: checklists":  {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={checklists={}}})`, "case.issue.checklists: a new issue has none"},
+		"new: branches":    {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={branches={"b"}}})`, "case.issue.branches: a new issue has none"},
+		"new: pulls":       {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={pulls={{}}}})`, "tests/x.lua:1: case.issue.pulls: a new issue has none"},
+		"unknown type":     {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={type="feature"}})`, "feature"},
+		"no statuses":      {"tests/x.lua", `board { statuses = {} }`, "tests/x.lua:1: statuses is empty"},
 		"wrong want":       {"tests/x.lua", `test("n", {from="todo", to="done", want="refused"})`, "case.want must be"},
 		"no status":        {"tests/x.lua", `test("n", {from="todo", to="shipped", want="pass"})`, `no status "todo" or "shipped"`},
 		"through a helper": {"tests/x.lua", "local function t(want)\n  test(\"n\", {from=\"todo\", to=\"done\", want=want})\nend\n\nt(\"pass\")", "tests/x.lua:5: FAIL"},
@@ -157,6 +164,53 @@ func TestFailureNamesFileAndLine(t *testing.T) {
 		if code, got := run("test", dir); code != exitError || !strings.Contains(got, c.want) {
 			t.Errorf("%s: %d %s", name, code, got)
 		}
+	}
+}
+
+// The type of a case is read as the board reads one, and the key follows the project of the issue.
+func TestTypeAndKeyOfACase(t *testing.T) {
+	dir := newExt(t)
+	put(t, dir, "main.lua", "doska.rule.status(function(e) return doska.refuse(e.issue.type .. \" \" .. e.issue.key) end)")
+	put(t, dir, "tests/rule.lua", `test("n", { from = "todo", to = "done", want = "refuse", text = "bug ZOO-1", issue = { type = "Bug", project = "ZOO" } })
+test("n", { from = "todo", to = "done", want = "refuse", text = "task DEMO-1", issue = { type = "" } })
+test("n", { from = "todo", to = "done", want = "refuse", text = "subtask ZOO-7", issue = { type = "sub-task", key = "ZOO-7" } })`)
+	if code, out := run("test", dir); code != exitOK {
+		t.Error(out)
+	}
+	class, _ := luaapi.Find("doska.Issue")
+	for _, f := range class.Fields {
+		for _, typ := range issue.TaskTypes {
+			if f.Name == "type" && !regexp.MustCompile(`\b`+typ.Key+`\b`).MatchString(f.Doc) {
+				t.Errorf("the description of type has no %s", typ.Key)
+			}
+		}
+	}
+	for _, file := range []string{"../../docs/extensions.md", "../../docs/extensions.ru.md"} {
+		raw, _ := os.ReadFile(file)
+		for _, typ := range issue.TaskTypes {
+			if !regexp.MustCompile("(?m)^\\| `type` \\|.*`" + typ.Key + "`").Match(raw) {
+				t.Errorf("%s: no type %s", file, typ.Key)
+			}
+		}
+	}
+}
+
+func TestNextHintQuotesAPathWithSpaces(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "My Rule")
+	if _, out := run("new", dir); !strings.Contains(out, `doska ext test "`+dir+`"`) {
+		t.Error(out)
+	}
+}
+
+func TestPackLeavesOutTestsOfAnyCase(t *testing.T) {
+	dir := newExt(t)
+	for _, d := range []string{"tests", "types"} {
+		if err := os.Rename(filepath.Join(dir, d), filepath.Join(dir, strings.ToUpper(d[:1])+d[1:])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, out := run("pack", "-o", filepath.Join(t.TempDir(), "p.zip"), dir); code != exitOK || !strings.Contains(out, "2 files") {
+		t.Error(out)
 	}
 }
 

@@ -3,6 +3,7 @@ package extension
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"strings"
@@ -124,5 +125,18 @@ func TestBusyIsNotAnError(t *testing.T) {
 	}
 	if len(s.report.Failures) != 0 || len(s.report.States) != 0 {
 		t.Fatalf("counted: %+v", s.report)
+	}
+}
+
+// A value of a wrong type is named by its key, not as broken JSON.
+func TestManifestNamesTheKeyOfAWrongType(t *testing.T) {
+	for key, value := range map[string]string{"id": "1", "name": "[]", "version": "1", "author": "{}", "description": "true", "points": `"rule.status"`} {
+		m := map[string]json.RawMessage{"id": []byte(`"ab"`), "name": []byte(`"n"`), "version": []byte(`"1"`), "api": []byte("1")}
+		m[key] = []byte(value)
+		raw, _ := json.Marshal(m)
+		err := (&Package{}).decode(raw)
+		if err == nil || !strings.Contains(err.Error(), "manifest.json: "+key+" ") {
+			t.Errorf("%s: %v", key, err)
+		}
 	}
 }

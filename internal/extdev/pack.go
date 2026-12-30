@@ -79,7 +79,7 @@ func collect(dir string) ([]extension.File, error) {
 		if name == "." {
 			return nil
 		}
-		if strings.HasPrefix(d.Name(), ".") || (d.IsDir() && (name == testsDir || name == typesDir)) {
+		if strings.HasPrefix(d.Name(), ".") || (d.IsDir() && (strings.EqualFold(name, testsDir) || strings.EqualFold(name, typesDir))) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
