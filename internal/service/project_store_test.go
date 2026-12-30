@@ -38,10 +38,10 @@ func TestProjectServiceLifecycle(t *testing.T) {
 		t.Errorf("умолчание: %+v, %v", c, err)
 	}
 	off := false
-	if c, err := ps.SetBoardSettings(ctx, "web", &off, nil, "claude-a"); err != nil || c.ShowBacklog {
+	if c, err := ps.SetBoardSettings(ctx, "web", &off, nil, nil, "claude-a"); err != nil || c.ShowBacklog {
 		t.Errorf("show_backlog=false: %+v, %v", c, err)
 	}
-	if _, err := ps.SetBoardSettings(ctx, "web", nil, nil, "claude-a"); !errors.Is(err, i18n.ErrInvalid) {
+	if _, err := ps.SetBoardSettings(ctx, "web", nil, nil, nil, "claude-a"); !errors.Is(err, i18n.ErrInvalid) {
 		t.Errorf("без полей — отказ: %v", err)
 	}
 	if _, err := ps.BoardSettings(ctx, "nope"); !errors.Is(err, i18n.ErrNotFound) {
@@ -62,7 +62,7 @@ func TestProjectServiceLifecycle(t *testing.T) {
 	if a, err := ps.Archive(ctx, "web", false, "claude-a"); err != nil || !a.Archived || a.ArchivedAt == "" {
 		t.Errorf("архив: %+v, %v", a, err)
 	}
-	if _, err := ps.SetBoardSettings(ctx, "web", &off, nil, "claude-a"); !errors.Is(err, i18n.ErrInvalid) {
+	if _, err := ps.SetBoardSettings(ctx, "web", &off, nil, nil, "claude-a"); !errors.Is(err, i18n.ErrInvalid) {
 		t.Errorf("настройки архивного: %v", err)
 	}
 	if l, _ := ps.List(ctx, false); len(l) != 0 {

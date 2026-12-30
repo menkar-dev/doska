@@ -57,6 +57,14 @@ type ParkedCard struct {
 type BoardCfg struct {
 	ShowBacklog    bool
 	CollapseGroups bool
+	Columns        []BoardColumn // empty — the default board
+}
+
+// BoardPatch changes what it names; an empty non-nil Columns removes the column setting.
+type BoardPatch struct {
+	ShowBacklog    *bool
+	CollapseGroups *bool
+	Columns        *[]BoardColumn
 }
 
 // nil — не задано, действует умолчание
@@ -96,6 +104,8 @@ type ProjectRepo interface {
 	ParkedCards(ctx context.Context, project string) ([]ParkedCard, error)
 	// проекта нет в карте — запись не задана
 	BoardRecs(ctx context.Context) (map[string]BoardRec, error)
+	// saved order, only statuses the workflow of the project has
+	BoardColumns(ctx context.Context, project string) ([]BoardColumn, error)
 	ChecklistFieldKeys(ctx context.Context) ([]string, error)
 	ChecklistViews(ctx context.Context, project string) (map[string]ChecklistView, error)
 }
@@ -127,6 +137,7 @@ type ProjectTx interface {
 	DropChecklistProject(ctx context.Context, key string) error
 	DropBoardSettings(ctx context.Context, key string) error
 	PutBoardSettings(ctx context.Context, project string, c BoardCfg) error
+	PutBoardColumns(ctx context.Context, project string, cols []BoardColumn) error
 	// Остальные поля проекта остаются.
 	PutChecklist(ctx context.Context, field, project string, c ChecklistCfg) error
 }

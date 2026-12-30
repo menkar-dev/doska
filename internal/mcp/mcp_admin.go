@@ -442,7 +442,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "get_board_settings",
 		Annotations: readOnly,
-		Description: "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default).",
+		Description: "A project's board settings: show_backlog (the backlog column on the board; on by default), collapse_groups (grouped lists start collapsed; off by default), columns (the chosen board columns, absent by default; set over REST).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in projectKeyIn) (*mcp.CallToolResult, any, error) {
 		v, err := svc.Projects().BoardSettings(ctx, in.Project)
 		if err != nil {
@@ -459,7 +459,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		v, err := svc.Projects().SetBoardSettings(ctx, in.Project, in.ShowBacklog, in.CollapseGroups, in.Author)
+		v, err := svc.Projects().SetBoardSettings(ctx, in.Project, in.ShowBacklog, in.CollapseGroups, nil, in.Author)
 		if err != nil {
 			return nil, nil, err
 		}

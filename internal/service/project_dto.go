@@ -1,6 +1,9 @@
 package service
 
-import "github.com/menkar-dev/doska/internal/issue"
+import (
+	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/workflow"
+)
 
 type ProjectDTO struct {
 	Key        string `json:"key"`
@@ -52,10 +55,44 @@ func (in ProjectInputDTO) model() issue.ProjectInput {
 type BoardCfgDTO struct {
 	ShowBacklog    bool `json:"show_backlog"`
 	CollapseGroups bool `json:"collapse_groups"`
+	// absent without a saved setting
+	Columns []BoardColumnDTO `json:"columns,omitempty"`
+}
+
+type BoardColumnDTO struct {
+	Status string `json:"status"`
+	Shown  bool   `json:"shown"`
+}
+
+type ColumnSlot = issue.ColumnSlot
+
+// BoardLayout and BacklogInColumns are the board rules of issue, for the pages.
+func BoardLayout(statuses []workflow.WStatus, saved []issue.BoardColumn) []ColumnSlot {
+	return issue.BoardLayout(statuses, saved)
+}
+
+func BacklogInColumns(layout []ColumnSlot, sprint bool) bool {
+	return issue.BacklogInColumns(layout, sprint)
+}
+
+func boardPatch(show, collapse *bool, columns *[]BoardColumnDTO) issue.BoardPatch {
+	p := issue.BoardPatch{ShowBacklog: show, CollapseGroups: collapse}
+	if columns != nil {
+		cols := make([]issue.BoardColumn, len(*columns))
+		for i, c := range *columns {
+			cols[i] = issue.BoardColumn{Status: c.Status, Shown: c.Shown}
+		}
+		p.Columns = &cols
+	}
+	return p
 }
 
 func boardCfgDTO(c issue.BoardCfg) BoardCfgDTO {
-	return BoardCfgDTO{ShowBacklog: c.ShowBacklog, CollapseGroups: c.CollapseGroups}
+	d := BoardCfgDTO{ShowBacklog: c.ShowBacklog, CollapseGroups: c.CollapseGroups}
+	for _, col := range c.Columns {
+		d.Columns = append(d.Columns, BoardColumnDTO{Status: col.Status, Shown: col.Shown})
+	}
+	return d
 }
 
 type ChecklistCfgDTO struct {

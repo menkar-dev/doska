@@ -419,15 +419,25 @@ func (a *app) apiBoardSettings(w http.ResponseWriter, r *http.Request) {
 // заданные поля меняются, остальные как были
 func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ShowBacklog    *bool  `json:"show_backlog"`
-		CollapseGroups *bool  `json:"collapse_groups"`
-		Author         string `json:"author"`
+		ShowBacklog    *bool `json:"show_backlog"`
+		CollapseGroups *bool `json:"collapse_groups"`
+		// absent — unchanged, null or [] — the default board
+		Columns json.RawMessage `json:"columns"`
+		Author  string          `json:"author"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	v, err := a.svc.Projects().SetBoardSettings(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups, in.Author)
+	var columns *[]service.BoardColumnDTO
+	if len(in.Columns) > 0 {
+		columns = &[]service.BoardColumnDTO{}
+		if err := json.Unmarshal(in.Columns, columns); err != nil {
+			writeErr(w, r, i18n.Invalid("err.settings.columns_json"))
+			return
+		}
+	}
+	v, err := a.svc.Projects().SetBoardSettings(r.Context(), r.PathValue("key"), in.ShowBacklog, in.CollapseGroups, columns, in.Author)
 	reply(w, r, http.StatusOK, v, err)
 }
 

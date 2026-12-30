@@ -4,6 +4,20 @@
 
 ## Unreleased
 
+**Board columns**
+
+Project settings, section Board: tick the statuses the board of the project shows and put them in order, by dragging or
+with the arrows; "Reset to default" removes the choice. It is one setting for everybody, and only a project administrator
+changes it. A board without it looks as before, and so does a board of several projects.
+
+The board says how many of its issues stand in hidden columns and links to them; a list too long for a query is replaced
+by the project, sprint and statuses. A status added later follows the default of its category. A chosen backlog column
+replaces the side panel, except on a sprint board. The "Archived" filter still shows cancelled issues. Simple projects
+ignore the setting.
+
+REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —
+`[{"status": "todo", "shown": true}]`; `null` or `[]` resets, a missing field changes nothing.
+
 **Simple mode**
 
 A project is now either simple or full. A simple project has its own columns, a card goes to any of them, and its

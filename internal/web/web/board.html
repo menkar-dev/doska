@@ -85,6 +85,7 @@
 {{with .Problem}}{{template "jql-problem" .}}{{end}}
 {{range .Quick.Broken}}<p class="hint small" role="alert">✗ {{.}}</p>{{end}}
 {{if and .Quick.On (not .Shown)}}<p class="hint qf-empty">{{tr "qf.none_match"}} <button type="button" class="link" data-qf-reset>{{tr "qf.reset_long"}}</button></p>{{end}}
+{{if .Hidden}}<p class="hint small"><a href="{{.HiddenURL}}" data-hidden-issues>{{tr "brd.hidden" .Hidden}}</a></p>{{end}}
 {{with .SprintNote}}<p class="hint small">{{.}}{{if canSprint 0}} <button type="button" class="link" data-new="sprint">{{tr "pl.new"}}</button>{{end}}</p>{{end}}
 
 {{$mode := .LanesMode}}

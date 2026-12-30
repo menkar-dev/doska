@@ -3,6 +3,7 @@ package issue
 import (
 	"context"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -387,8 +388,9 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 }
 
 // Чтение и запись — в одной транзакции: параллельные частичные PUT не затирают друг друга.
-func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, collapse *bool, author string) (BoardCfg, error) {
-	if show == nil && collapse == nil {
+func SetBoardSettings(ctx context.Context, r AdminRepo, project string, in BoardPatch, author string) (BoardCfg, error) {
+	show, collapse := in.ShowBacklog, in.CollapseGroups
+	if show == nil && collapse == nil && in.Columns == nil {
 		return BoardCfg{}, i18n.Invalid("err.settings.show_backlog")
 	}
 	var out BoardCfg
@@ -405,6 +407,9 @@ func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, co
 			return err
 		}
 		cur := recs[project].CfgOf()
+		if cur.Columns, err = tx.BoardColumns(ctx, project); err != nil {
+			return err
+		}
 		out = cur
 		if show != nil {
 			out.ShowBacklog = *show
@@ -412,8 +417,15 @@ func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, co
 		if collapse != nil {
 			out.CollapseGroups = *collapse
 		}
-		if err := tx.PutBoardSettings(ctx, project, out); err != nil {
-			return err
+		if show != nil || collapse != nil {
+			if err := tx.PutBoardSettings(ctx, project, out); err != nil {
+				return err
+			}
+		}
+		if in.Columns != nil {
+			if out.Columns, err = setBoardColumns(ctx, atx, project, *in.Columns, cur.Columns, author); err != nil {
+				return err
+			}
 		}
 		if out.ShowBacklog != cur.ShowBacklog || (show != nil && collapse == nil) {
 			if err := atx.Audit(ctx, author, "board settings", Ev("au.board_settings", project, out.ShowBacklog)); err != nil {
@@ -426,6 +438,44 @@ func SetBoardSettings(ctx context.Context, r AdminRepo, project string, show, co
 		return nil
 	})
 	return out, err
+}
+
+func setBoardColumns(ctx context.Context, atx AdminTx, project string, cols, cur []BoardColumn, author string) ([]BoardColumn, error) {
+	tx := atx.ProjectTx()
+	st, found, err := tx.ModeState(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, i18n.NotFound("err.nf.project", project)
+	}
+	wf, err := LoadWorkflow(ctx, atx.WorkflowTx(), st.Workflow)
+	if err != nil {
+		return nil, err
+	}
+	if err := CheckBoardColumns(cols, wf.Statuses); err != nil {
+		return nil, err
+	}
+	if len(cols) == 0 {
+		cols = nil
+	}
+	if slices.Equal(cols, cur) {
+		return cur, nil
+	}
+	if err := tx.PutBoardColumns(ctx, project, cols); err != nil {
+		return nil, err
+	}
+	ev := Ev("au.board_columns_default", project)
+	if cols != nil {
+		var shown []string
+		for _, c := range cols {
+			if c.Shown {
+				shown = append(shown, c.Status)
+			}
+		}
+		ev = Ev("au.board_columns", project, strings.Join(shown, ", "))
+	}
+	return cols, atx.Audit(ctx, author, "board settings", ev)
 }
 
 // Неупомянутые поля остаются.

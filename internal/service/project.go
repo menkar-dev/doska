@@ -182,10 +182,19 @@ func (s *ProjectService) SetChecklists(ctx context.Context, project string, in m
 	return checklistViewDTOs(v), err
 }
 
-func (s *ProjectService) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, author string) (BoardCfgDTO, error) {
+// BoardColumns is the saved choice; none for a hidden or unknown project.
+func (s *ProjectService) BoardColumns(ctx context.Context, project string) ([]issue.BoardColumn, error) {
+	if !s.acl.CanSee(ctx, project) {
+		return nil, nil
+	}
+	return s.repo.BoardColumns(ctx, project)
+}
+
+// columns: nil — unchanged, empty — back to the default board
+func (s *ProjectService) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, columns *[]BoardColumnDTO, author string) (BoardCfgDTO, error) {
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return BoardCfgDTO{}, err
 	}
-	c, err := issue.SetBoardSettings(ctx, s.units, project, show, collapse, author)
+	c, err := issue.SetBoardSettings(ctx, s.units, project, boardPatch(show, collapse, columns), author)
 	return boardCfgDTO(c), err
 }

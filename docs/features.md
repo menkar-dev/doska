@@ -14,6 +14,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | **Board** | Columns from the project's workflow, drag and drop, WIP limits, swimlanes |
 | | Quick filters above the board: only my issues, created by me, recently updated, and your own for each project; the active ones are kept in the link |
 | | A board per project, or one for all the projects you can see |
+| | Columns chosen per project: which statuses are shown and in what order; hidden issues are counted with a link to them |
 | **Planning** | Backlog in your own order, sprints with a goal and capacity, releases, roadmap |
 | **Reports** | Sprint burndown, velocity, flow, release progress, a dashboard and a status page |
 | **Search** | JQL-style queries with suggestions, saved filters; `assignee` and `creator` (`reporter`) for who does it and who created it |

@@ -106,6 +106,20 @@
       </select>
       <div class="t"><span>{{tr "set.board_groups_hint"}}</span></div>
     </div>
+    {{if .Columns}}
+    <div class="ps-opt ps-block">
+      <b>{{tr "set.board_cols"}}</b>
+      <span class="muted small">{{tr "set.board_cols_hint"}}</span>
+      <ul class="ps-cols" data-board-cols>
+        {{range .Columns}}<li data-col-status="{{.Status.Key}}" data-pos="{{.Pos}}" data-default="{{.ByDefault}}"{{if not $.Project.Archived}} draggable="true"{{end}}>
+          <label class="sw"><input type="checkbox" data-track data-col-shown {{if .Shown}}checked{{end}} {{if $.Project.Archived}}disabled{{end}}> <span class="ps-st{{if .Status.Queue}} q{{end}}" style="--c:{{.Status.Color}}">{{.Status.Label}}</span></label>
+          {{if not $.Project.Archived}}<button type="button" class="sm" data-col-up aria-label="{{tr "set.board_col_up" .Status.Label}}" title="{{tr "set.board_col_up" .Status.Label}}">↑</button>
+          <button type="button" class="sm" data-col-down aria-label="{{tr "set.board_col_down" .Status.Label}}" title="{{tr "set.board_col_down" .Status.Label}}">↓</button>{{end}}
+        </li>{{end}}
+      </ul>
+      {{if not .Project.Archived}}<button type="button" data-cols-reset>{{tr "set.board_cols_reset"}}</button>{{end}}
+    </div>
+    {{end}}
     {{with .Current}}{{if not .Project}}
     <div class="ps-opt ps-block">
       <div class="ps-wfline spread"><b>{{tr "set.wip_title"}}</b>{{if $.IsAdmin}}<a class="small" href="/settings/workspace?wf={{.ID}}#workflows">{{tr "set.wip_change"}}</a>{{end}}</div>

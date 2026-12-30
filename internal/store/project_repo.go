@@ -305,6 +305,38 @@ func (r projectTx) PutBoardSettings(ctx context.Context, project string, c issue
 	return err
 }
 
+func (r projectRepo) BoardColumns(ctx context.Context, project string) ([]issue.BoardColumn, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT c.status, c.shown FROM board_columns c JOIN projects p ON p.key = c.project
+		JOIN workflow_statuses s ON s.workflow_id = p.workflow_id AND s.key = c.status
+		WHERE c.project = ? ORDER BY c.pos`, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.BoardColumn
+	for rows.Next() {
+		var c issue.BoardColumn
+		if err := rows.Scan(&c.Status, &c.Shown); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (r projectTx) PutBoardColumns(ctx context.Context, project string, cols []issue.BoardColumn) error {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM board_columns WHERE project = ?`, project); err != nil {
+		return err
+	}
+	for i, c := range cols {
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO board_columns(project, status, pos, shown) VALUES (?,?,?,?)`,
+			project, c.Status, i, c.Shown); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r projectRepo) ChecklistFieldKeys(ctx context.Context) ([]string, error) {
 	fs, err := LoadChecklistFields(ctx, r.q)
 	if err != nil {
