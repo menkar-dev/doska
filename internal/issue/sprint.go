@@ -18,6 +18,10 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 		}
 		return "", nil
 	}
+	// the sprint of a simple project goes on unseen: it never moves a card
+	if wf.Project != "" {
+		return "", nil
+	}
 	if to != nil {
 		if t.Category != "backlog" {
 			return "", nil
@@ -25,8 +29,7 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 		// Только очередь: работу правило не начинает.
 		return wf.SprintEnterStatus(t.Status), nil
 	}
-	// a simple project may have no backlog column left: the card stays where it is
-	if t.Category == "backlog" || wf.Project != "" && wf.FirstOf("backlog") == nil {
+	if t.Category == "backlog" {
 		return "", nil
 	}
 	key, hint := wf.SprintLeaveStatus(t.Status)
