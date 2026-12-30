@@ -5,7 +5,7 @@
 ## Unreleased
 
 - The next sprint that is not planned yet is now one hidden row of the sprints: "New sprint" gives it a name and dates, and
-  only the issues whose status the sprint moves are written. REST and MCP answer as before. **The database is changed for
+  only the issues whose status the sprint moves are written. REST and MCP answer as before; an issue whose status stays keeps its `updated_at` when its next sprint is planned. **The database is changed for
   good (migration 032 drops `tasks.next_sprint`): the previous version does not start on an updated database, so make a
   copy first.**
 - On the board, ticked cards have "To backlog" and "To another sprint…" instead of "Move to …", and a card (or all ticked ones) can be dragged onto the backlog panel.

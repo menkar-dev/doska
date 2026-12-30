@@ -81,6 +81,16 @@ func TestPgUpgradeToTheDraftSprint(t *testing.T) {
 			if column != 0 || touched != 0 || seen != 0 {
 				t.Fatalf("column %d, touched %d, draft members %d", column, touched, seen)
 			}
+			var lost, granted bool
+			Must(t, s.DB.QueryRow(`SELECT EXISTS (SELECT attname FROM pg_attribute WHERE attrelid = 'sprint_rows'::regclass AND attnum > 0 AND NOT attisdropped
+					EXCEPT SELECT attname FROM pg_attribute WHERE attrelid = 'sprints'::regclass AND attnum > 0),
+				has_table_privilege('taskboard_app', 'sprints', 'SELECT, INSERT, UPDATE, DELETE')`).Scan(&lost, &granted))
+			if lost || !granted {
+				t.Fatalf("the view sprints: lacks a column of sprint_rows %v, open to the app %v", lost, granted)
+			}
+			if _, err := s.DB.Exec(`UPDATE sprints SET name = '', state = 'draft' WHERE id = 7`); err == nil {
+				t.Fatal("a sprint became a draft through the view")
+			}
 			// the run again from an earlier step, as branch-catch-up does, brings the column back and takes it away
 			MustExec(t, s.DB, `DELETE FROM schema_version WHERE version >= ?`, slices.Index(all, "schema_pg_016_next_sprint.sql")+1)
 			Must(t, MigratePG(ctx, url))
