@@ -103,7 +103,7 @@ func (s *UsageService) SetEnabled(ctx context.Context, on bool) error {
 	}
 	s.turn.Lock()
 	defer s.turn.Unlock()
-	if err := s.repo.SetUsageEnabled(ctx, on, issue.AuditWho(ctx)); err != nil {
+	if err := issue.SwitchUsage(ctx, s.repo, on); err != nil {
 		return err
 	}
 	s.enabled.Store(on)
@@ -247,7 +247,7 @@ func (s *UsageService) DeleteAll(ctx context.Context) error {
 	defer s.mu.Unlock()
 	s.drain()
 	clear(s.pending)
-	return s.repo.DeleteUsage(ctx, issue.AuditWho(ctx))
+	return issue.ForgetUsage(ctx, s.repo)
 }
 
 func (s *UsageService) requireAdmin(ctx context.Context) error {

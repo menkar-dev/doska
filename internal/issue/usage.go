@@ -1,6 +1,10 @@
 package issue
 
-import "context"
+import (
+	"context"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+)
 
 // Usage statistics. Counter names are a closed list, so no text of a user can reach the table.
 
@@ -57,10 +61,22 @@ type UsageTotal struct {
 type UsageRepo interface {
 	UsageEnabled(ctx context.Context) (bool, error)
 	// both write the audit entry in the same transaction
-	SetUsageEnabled(ctx context.Context, on bool, author string) error
+	SetUsageEnabled(ctx context.Context, on bool, author string, ev i18n.M) error
 	// adds to the rows that are there, so several processes may write one row
 	AddUsage(ctx context.Context, rows []UsageRow) error
 	UsageTotals(ctx context.Context, weekFrom, monthFrom string) ([]UsageTotal, error)
 	DeleteUsageBefore(ctx context.Context, day string) error
-	DeleteUsage(ctx context.Context, author string) error
+	DeleteUsage(ctx context.Context, author string, ev i18n.M) error
+}
+
+func SwitchUsage(ctx context.Context, r UsageRepo, on bool) error {
+	ev := Ev("au.usage_off")
+	if on {
+		ev = Ev("au.usage_on")
+	}
+	return r.SetUsageEnabled(ctx, on, AuditWho(ctx), ev)
+}
+
+func ForgetUsage(ctx context.Context, r UsageRepo) error {
+	return r.DeleteUsage(ctx, AuditWho(ctx), Ev("au.usage_deleted"))
 }
