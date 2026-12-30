@@ -301,7 +301,7 @@ func (p boardPage) Active() []activeFilter {
 		add("q", "⌕ "+v)
 	}
 	for _, f := range p.Quick.Items {
-		if !f.On || f.Pinned {
+		if !f.On {
 			continue
 		}
 		var rest []string

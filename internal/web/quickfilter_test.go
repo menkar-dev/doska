@@ -200,11 +200,11 @@ func TestQuickFilterBoard(t *testing.T) {
 			t.Errorf("%s: нет встроенных и общих", path)
 		}
 	}
-	// the two pinned filters stand after "Filters", the others are inside it
+	// every quick filter is inside "Filters"
 	_, body := do(t, "GET", srv.URL+"/?project=alpha", "")
 	popup := strings.Index(body, `class="menu yt-filters"`)
-	for name, outside := range map[string]bool{">Only my issues</button>": true, ">Waiting for me</button>": true, ">Created by me</button>": false, ">Wide</button>": false} {
-		if at := strings.Index(body, name); at < 0 || (at > strings.Index(body[popup:], "</details>")+popup) != outside {
+	for _, name := range []string{">Only my issues</button>", ">Waiting for me</button>", ">Created by me</button>", ">Wide</button>"} {
+		if at := strings.Index(body, name); at < popup || at > strings.Index(body[popup:], "</details>")+popup {
 			t.Errorf("%s: at %d, the popup at %d", name, at, popup)
 		}
 	}

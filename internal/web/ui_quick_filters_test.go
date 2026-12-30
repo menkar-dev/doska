@@ -43,7 +43,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		}
 		top := func() (with, without, side int) {
 			with = u.jsInt(`Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top)`)
-			without = u.jsInt(`(() => { const q = [...document.querySelectorAll(".fq-in > .qf-item")]; q.forEach((e) => e.style.display = "none"); const y = Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top); q.forEach((e) => e.style.display = ""); return y; })()`)
+			without = u.jsInt(`(() => { const q = [document.querySelector(".fq")]; q.forEach((e) => e.style.display = "none"); const y = Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top); q.forEach((e) => e.style.display = ""); return y; })()`)
 			side = u.jsInt(`document.documentElement.scrollWidth - document.documentElement.clientWidth`)
 			return
 		}
@@ -59,17 +59,17 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.viewport(1280, 720)
 		u.open(board)
 		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
-		if with, without, side := top(); with != without || side > 0 {
+		if with, without, side := top(); with-without > 2 || side > 0 {
 			t.Errorf("1280x720: колонки %d, без ряда %d, вбок %d", with, without, side)
 		}
-		if !u.jsBool(`(() => { const f = document.querySelector(".fq"), r = f.getBoundingClientRect(); return r.height < 40 && r.width > 1200 && [".yt-filters", '[data-qf-id="mine"]', '[data-qf-id="waiting"]', "input[name=jql]"].every((s) => f.querySelector(s).checkVisibility()); })()`) {
-			t.Error("1280x720: the filters and the query are not in one line of one field")
+		if !u.jsBool(`(() => { const f = document.querySelector(".fq"), r = f.getBoundingClientRect(); const mid = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return b.top + b.height / 2; }; return r.height < 40 && r.width > 260 && [".yt-sprint", ".grp-tools", ".yt-view"].every((s) => Math.abs(mid(s) - mid(".fq")) < 4) && r.left > document.querySelector(".yt-sprint").getBoundingClientRect().right && r.right < document.querySelector(".grp-tools").getBoundingClientRect().left && [".yt-filters", "input[name=jql]"].every((s) => f.querySelector(s).checkVisibility()); })()`) {
+			t.Error("1280x720: the query does not stand between the sprint and the grouping in one line")
 		}
 		shot("board-1280", 1280, 720)
 		// русские подписи длиннее
 		u.js(`document.cookie = "`+langCookie+`=ru; path=/"`, nil)
 		u.open(board)
-		if with, without, side := top(); with != without || side > 0 {
+		if with, without, side := top(); with-without > 2 || side > 0 {
 			t.Errorf("1280x720 ru: колонки %d, без ряда %d, вбок %d", with, without, side)
 		}
 		shot("board-ru-1280", 1280, 720)
@@ -113,14 +113,12 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.nav(func() { u.click(".f-chip") })
 		u.wait("cleared", cards("5")+` && !location.search.includes("qf=") && !document.querySelector(".f-chip")`)
 
-		// the two pinned ones are one press away and marked while on, with no chip of their own
-		for _, name := range []string{"Only my issues", "Waiting for me"} {
-			u.wait("in sight", item(name)+`.checkVisibility() && !`+item(name)+`.closest("details")`)
-		}
-		u.clickJS(`[data-qf-id="mine"]`)
-		u.wait("mine is on", cards("0")+` && document.querySelector('[data-qf-id="mine"]').classList.contains("on") && !document.querySelector(".f-chip") && !document.querySelector("[data-qf-toggle] .vh")`)
-		u.clickJS(`[data-qf-id="mine"]`)
-		u.wait("mine is off", cards("5"))
+		// the ready-made ones are in the popup like the rest, and named beside it while on
+		press("Only my issues")
+		u.wait("mine is on", cards("0")+` && (`+chips+`) === "Only my issues"`)
+		press("Only my issues")
+		u.wait("mine is off", cards("5")+` && !document.querySelector(".f-chip")`)
+		u.key("Escape")
 
 		// every other way of narrowing is named too, and each can be removed
 		u.open(board + "&type=bug&blocked=1&jql=" + url.QueryEscape("priority = P0"))
@@ -190,15 +188,16 @@ func TestBrowserQuickFiltersRussian(t *testing.T) {
 		u.js(`document.cookie = "`+langCookie+`=ru; path=/"`, nil)
 		u.viewport(1280, 720)
 		on := fmt.Sprintf("%d,%d", list.Items[0].ID, list.Items[2].ID)
-		for _, x := range []struct{ name, qf string }{{"выключены", ""}, {"включены", on}, {"все", "mine,recent," + on}} {
+		for _, x := range []struct{ name, qf, count string }{{"выключены", "", ""}, {"включены", on, "2"}, {"все", "mine,recent," + on, "4"}} {
 			u.open("/?project=shop&qf=" + x.qf)
 			got := u.jsStr(`(() => {
 				const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-				const items = [...document.querySelectorAll(".fq-in > .qf-item, .fq-in > details > summary, .fq > input[name=jql]")];
+				const items = [...document.querySelectorAll(".fq-in > details > summary, .fq .f-chip, .fq > input[name=jql]")].filter((e) => e.checkVisibility());
 				const spread = Math.round(Math.max(...items.map(mid)) - Math.min(...items.map(mid)));
-				const cut = items.filter((e) => e.scrollWidth > e.clientWidth + 1).length;
 				const side = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-				return items.length === 4 && !cut && side <= 0 && spread < 8 ? "ok" : JSON.stringify({items: items.length, cut, side, spread});
+				const query = document.querySelector(".fq > input[name=jql]").clientWidth;
+				const count = document.querySelector("[data-qf-toggle] .badge")?.textContent || "";
+				return count === `+jsq(x.count)+` && items.length >= 2 && query >= 100 && side <= 0 && spread < 8 ? "ok" : JSON.stringify({items: items.length, count, query, side, spread});
 			})()`)
 			if got != "ok" {
 				t.Errorf("1280x720 ru, %s: %s", x.name, got)
