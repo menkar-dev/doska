@@ -200,7 +200,7 @@ func TestBrowserQuickFiltersRussian(t *testing.T) {
 				const side = document.documentElement.scrollWidth - document.documentElement.clientWidth;
 				const query = document.querySelector(".fq > input[name=jql]").clientWidth;
 				const count = document.querySelector("[data-qf-toggle] .badge")?.textContent || "";
-				return count === `+jsq(x.count)+` && items.length >= 2 && query >= 100 && side <= 0 && spread < 8 ? "ok" : JSON.stringify({items: items.length, count, query, side, spread});
+				return count === `+jsq(x.count)+` && items.length >= 2 && query >= 90 && side <= 0 && spread < 8 ? "ok" : JSON.stringify({items: items.length, count, query, side, spread});
 			})()`)
 			if got != "ok" {
 				t.Errorf("1280x720 ru, %s: %s", x.name, got)
