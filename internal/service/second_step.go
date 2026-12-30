@@ -1,0 +1,170 @@
+package service
+
+import (
+	"context"
+	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
+)
+
+var (
+	ErrSecondStep = issue.ErrSecondStep
+	ErrNoPending  = issue.ErrNoPending
+	ErrBadCode    = issue.ErrBadCode
+)
+
+const PendingTTL = issue.PendingTTL
+
+// TOTPCode is here for the adapters' tests.
+func TOTPCode(secret []byte, t time.Time) string { return issue.TOTPCode(secret, t) }
+
+// SecondStepService is the second step at sign-in. Its own methods act for the signed-in person.
+type SecondStepService struct {
+	repo     issue.SecondStepRepo
+	users    issue.UserRepo
+	sessions issue.SessionRepo
+	units    issue.UserUnits
+	hasher   issue.PasswordHasher
+	acl      Access
+	now      func() time.Time
+	key      string
+}
+
+func NewSecondStepService(repo issue.SecondStepRepo, users issue.UserRepo, sessions issue.SessionRepo, units issue.UserUnits,
+	hasher issue.PasswordHasher, acl Access, now func() time.Time) *SecondStepService {
+	return &SecondStepService{repo: repo, users: users, sessions: sessions, units: units, hasher: hasher, acl: acl, now: now}
+}
+
+func (s *Service) SecondStep() *SecondStepService { return s.second }
+
+// UseSecretKey: without a key the second step cannot be turned on.
+func (s *SecondStepService) UseSecretKey(key string) { s.key = key }
+
+func (s *SecondStepService) me(ctx context.Context) (*issue.User, error) {
+	p := PrincipalOf(ctx)
+	if p == nil || p.UserID == 0 {
+		return nil, i18n.Forbidden("err.second.signed_in")
+	}
+	return issue.LoadUser(ctx, s.users, p.UserID)
+}
+
+// the password, so that an unattended browser cannot change how its owner signs in
+func (s *SecondStepService) checkPassword(ctx context.Context, password string) (*issue.User, error) {
+	u, err := s.me(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := issue.Authenticate(ctx, s.users, s.hasher, u.Username, password); err != nil {
+		return nil, i18n.Invalid("err.users.password_wrong")
+	}
+	return u, nil
+}
+
+func (s *SecondStepService) Status(ctx context.Context) (*SecondStepDTO, error) {
+	u, err := s.me(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &SecondStepDTO{HasKey: s.key != "", HasPassword: u.HasPassword}
+	if out.On, err = issue.SecondStepOn(ctx, s.repo, u.ID); err != nil {
+		return nil, err
+	}
+	if out.CodesLeft, err = s.repo.RecoveryCodesLeft(ctx, u.ID); err != nil {
+		return nil, err
+	}
+	required, err := s.repo.AdminsNeedSecondStep(ctx)
+	out.Required = required && issue.GlobalAdmin(u.Role, u.Kind)
+	return out, err
+}
+
+func (s *SecondStepService) Start(ctx context.Context, password string) (*EnrollmentDTO, error) {
+	u, err := s.checkPassword(ctx, password)
+	if err != nil {
+		return nil, err
+	}
+	e, err := issue.StartSecondStep(ctx, s.units, s.key, u)
+	if err != nil {
+		return nil, err
+	}
+	return &EnrollmentDTO{Secret: e.Secret, URI: e.URI}, nil
+}
+
+func (s *SecondStepService) Confirm(ctx context.Context, keepSession, code string) ([]string, error) {
+	u, err := s.me(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return issue.ConfirmSecondStep(ctx, s.units, s.key, u, keepSession, code, s.now())
+}
+
+func (s *SecondStepService) TurnOff(ctx context.Context, keepSession, password, code string) error {
+	u, err := s.checkPassword(ctx, password)
+	if err != nil {
+		return err
+	}
+	return issue.TurnOffSecondStep(ctx, s.units, s.key, u, keepSession, code, s.now())
+}
+
+func (s *SecondStepService) RenewCodes(ctx context.Context, keepSession, password, code string) ([]string, error) {
+	u, err := s.checkPassword(ctx, password)
+	if err != nil {
+		return nil, err
+	}
+	return issue.RenewRecoveryCodes(ctx, s.units, s.key, u, keepSession, code, s.now())
+}
+
+// Reset is for another person's lost phone.
+func (s *SecondStepService) Reset(ctx context.Context, userID int64) error {
+	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
+		return err
+	}
+	u, err := issue.LoadUser(ctx, s.users, userID)
+	if err != nil {
+		return err
+	}
+	return issue.ResetSecondStep(ctx, s.units, u.Username, false)
+}
+
+func (s *SecondStepService) ResetOnServer(ctx context.Context, username string) error {
+	return issue.ResetSecondStep(ctx, s.units, username, true)
+}
+
+// Overview is what the list of users shows.
+func (s *SecondStepService) Overview(ctx context.Context) (on map[int64]bool, required bool, err error) {
+	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
+		return nil, false, err
+	}
+	if on, err = s.repo.SecondStepUsers(ctx); err != nil {
+		return nil, false, err
+	}
+	required, err = s.repo.AdminsNeedSecondStep(ctx)
+	return on, required, err
+}
+
+func (s *SecondStepService) Require(ctx context.Context, on bool) error {
+	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
+		return err
+	}
+	return issue.RequireSecondStep(ctx, s.units, s.key, on)
+}
+
+// MustEnroll: this browser session may open nothing but the page where the second step is turned on.
+func (s *SecondStepService) MustEnroll(ctx context.Context, u *UserDTO) (bool, error) {
+	return issue.MustEnroll(ctx, s.repo, &issue.User{ID: u.ID, Kind: u.Kind, Role: u.Role, HasPassword: u.HasPassword})
+}
+
+// OpenPending follows a right password when a code is still to come.
+func (s *SecondStepService) OpenPending(ctx context.Context, userID int64) (string, error) {
+	return issue.OpenPending(ctx, s.units, userID, s.now())
+}
+
+func (s *SecondStepService) PendingUser(ctx context.Context, pending string) (*UserDTO, bool) {
+	u, ok := issue.PendingUser(ctx, s.sessions, s.users, pending, s.now())
+	return userDTO(u), ok
+}
+
+// Pass takes the code of a pending sign-in and opens the session.
+func (s *SecondStepService) Pass(ctx context.Context, pending, code string, expires time.Time) (string, error) {
+	return issue.PassSecondStep(ctx, s.units, s.key, pending, code, s.now(), expires)
+}

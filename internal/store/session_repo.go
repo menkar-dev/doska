@@ -68,3 +68,13 @@ func (r sessionTx) DeleteUserSessions(ctx context.Context, userID int64) error {
 	_, err := r.tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
 	return err
 }
+
+func (r sessionTx) DeleteOtherUserSessions(ctx context.Context, userID int64, keep string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND id <> ?`, userID, keep)
+	return err
+}
+
+func (r sessionTx) TakeSession(ctx context.Context, id string) (bool, error) {
+	res, err := r.tx.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
+	return oneRow(res, err)
+}

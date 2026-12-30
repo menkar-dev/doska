@@ -344,6 +344,13 @@ func OpenSession(ctx context.Context, units UserUnits, userID int64, byToken boo
 				return ErrBadLogin
 			}
 		}
+		on, err := SecondStepOn(ctx, u.SecondStepTx(), userID)
+		if err != nil {
+			return err
+		}
+		if on {
+			return ErrSecondStep
+		}
 		s := u.SessionTx()
 		if err := s.DeleteExpired(ctx, issued); err != nil {
 			return err

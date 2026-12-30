@@ -143,8 +143,11 @@ type GitPullRow struct {
 // ServerTokenScope is what a board token is sealed for; no project key holds a zero byte.
 func ServerTokenScope(server string) string { return "\x00server\x00" + server }
 
-func gitCipher(key string) (cipher.AEAD, error) {
-	sum := sha256.Sum256([]byte("doska-github-token-v1:" + key))
+const gitDomain = "doska-github-token-v1:"
+
+// each use of the server key derives its own
+func cipherFor(domain, key string) (cipher.AEAD, error) {
+	sum := sha256.Sum256([]byte(domain + key))
 	block, err := aes.NewCipher(sum[:])
 	if err != nil {
 		return nil, err
@@ -154,7 +157,11 @@ func gitCipher(key string) (cipher.AEAD, error) {
 
 // SealGitToken encrypts for one scope, a project or a server: a row copied to another does not open.
 func SealGitToken(key, scope, token string) (string, error) {
-	aead, err := gitCipher(key)
+	return sealWith(gitDomain, key, scope, []byte(token))
+}
+
+func sealWith(domain, key, scope string, plain []byte) (string, error) {
+	aead, err := cipherFor(domain, key)
 	if err != nil {
 		return "", err
 	}
@@ -162,23 +169,28 @@ func SealGitToken(key, scope, token string) (string, error) {
 	if _, err := rand.Read(nonce); err != nil {
 		return "", err
 	}
-	return base64.StdEncoding.EncodeToString(aead.Seal(nonce, nonce, []byte(token), []byte(scope))), nil
+	return base64.StdEncoding.EncodeToString(aead.Seal(nonce, nonce, plain, []byte(scope))), nil
 }
 
 func OpenGitToken(key, scope, sealed string) (string, error) {
-	aead, err := gitCipher(key)
+	b, err := openWith(gitDomain, key, scope, sealed)
+	return string(b), err
+}
+
+func openWith(domain, key, scope, sealed string) ([]byte, error) {
+	aead, err := cipherFor(domain, key)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	raw, err := base64.StdEncoding.DecodeString(sealed)
 	if err != nil || len(raw) < aead.NonceSize() {
-		return "", errors.New("key")
+		return nil, errors.New("key")
 	}
 	out, err := aead.Open(nil, raw[:aead.NonceSize()], raw[aead.NonceSize():], []byte(scope))
 	if err != nil {
-		return "", errors.New("key")
+		return nil, errors.New("key")
 	}
-	return string(out), nil
+	return out, nil
 }
 
 func serverSubject(server string) string { return "server:" + server }

@@ -24,6 +24,7 @@ func (a *app) routesUsers(mux *router) {
 	mux.api("GET /projects/{key}/members", a.apiMembers)
 	mux.api("PUT /projects/{key}/members", a.apiMemberSet)
 	mux.api("POST /account/password", a.apiOwnPassword)
+	mux.api("DELETE /users/{id}/second-step", a.apiSecondStepReset)
 	mux.api("GET /users/{id}/identities", a.apiIdentities)
 	mux.api("POST /users/{id}/identities", a.apiIdentityBind)
 	mux.api("DELETE /users/{id}/identities", a.apiIdentityUnbind)
@@ -66,6 +67,15 @@ func identityTarget(r *http.Request) (int64, error) {
 		return 0, i18n.Invalid("err.users.bad_number", r.PathValue("id"))
 	}
 	return id, nil
+}
+
+func (a *app) apiSecondStepReset(w http.ResponseWriter, r *http.Request) {
+	id, err := identityTarget(r)
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	reply(w, r, http.StatusOK, okReply, a.svc.SecondStep().Reset(r.Context(), id))
 }
 
 func (a *app) apiIdentities(w http.ResponseWriter, r *http.Request) {

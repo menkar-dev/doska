@@ -42,6 +42,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 		a.sharedMode = cfg.sharedMode()
 	}
 	cfg.auth, cfg.users, cfg.tokens, cfg.agents = svc.Auth(), svc.Users(), svc.Tokens(), svc.Agents()
+	cfg.second = svc.SecondStep()
 	cfg.forwardedNoted = new(atomic.Int64)
 	if len(cfg.SessionKey) == 0 {
 		cfg.SessionKey = make([]byte, 32)
@@ -77,6 +78,8 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 	a.routesGit(rt, cfg)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
+	cfg.routesCode(mux)
+	a.routesSecondStep(mux, cfg)
 	routesLang(mux, cfg.secure)
 	// attach_file несёт файл в base64 (×4/3) плюс конверт
 	mcpMax := int64(10<<20)*4/3 + 1<<20

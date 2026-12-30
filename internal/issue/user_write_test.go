@@ -47,9 +47,10 @@ func (f *fakeUsers) SessionTx() SessionTx                                   { re
 func (f *fakeUsers) TokenTx() TokenTx                                       { return f.tokens }
 func (f *fakeUsers) AgentTx() AgentTx                                       { return noAliases{} }
 
-func (f *fakeUsers) RunTx() RunTx  { return noLaunchers{} }
-func (f *fakeUsers) TaskScope() Tx { return nil }
-func (f *fakeUsers) Rights() PermissionRepo { return nil }
+func (f *fakeUsers) SecondStepTx() SecondStepTx { return noSecondStep{} }
+func (f *fakeUsers) RunTx() RunTx               { return noLaunchers{} }
+func (f *fakeUsers) TaskScope() Tx              { return nil }
+func (f *fakeUsers) Rights() PermissionRepo     { return nil }
 
 type noLaunchers struct{ RunTx }
 
@@ -197,7 +198,16 @@ func (s fakeSessions) DeleteExpired(context.Context, time.Time) error {
 	s.f.call("expired")
 	return nil
 }
-func (s fakeSessions) DeleteSession(context.Context, string) error { s.f.call("close"); return nil }
+func (s fakeSessions) DeleteSession(context.Context, string) error                  { s.f.call("close"); return nil }
+func (s fakeSessions) DeleteOtherUserSessions(context.Context, int64, string) error { return nil }
+func (s fakeSessions) TakeSession(context.Context, string) (bool, error)            { return false, nil }
+
+type noSecondStep struct{ SecondStepTx }
+
+func (noSecondStep) SecondStepOf(context.Context, int64) (SecondStep, bool, error) {
+	return SecondStep{}, false, nil
+}
+
 func (s fakeSessions) DeleteUserSessions(context.Context, int64) error {
 	s.f.call("revoke")
 	return nil
