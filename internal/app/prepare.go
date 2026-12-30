@@ -13,7 +13,7 @@ import (
 )
 
 // prepare fills the volumes compose.yaml shares between its services, under root: the two database passwords and the
-// backup script. A password given in the environment wins, else the one already there stays, else a random one is made.
+// backup scripts. A password given in the environment wins, else the one already there stays, else a random one is made.
 func prepare(root string, getenv func(string) string) error {
 	for _, p := range []struct{ dir, key string }{
 		{"secrets/owner", "POSTGRES_PASSWORD"},
@@ -42,11 +42,16 @@ func prepare(root string, getenv func(string) string) error {
 			}
 		}
 	}
-	script, err := os.ReadFile(filepath.Join(root, "pg-backup.sh"))
-	if err != nil {
-		return err
+	for _, name := range []string{"pg-backup.sh", "pg-second.sh"} {
+		script, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			return err
+		}
+		if err := replaceFile(filepath.Join(root, "tools", name), script, 0o444); err != nil {
+			return err
+		}
 	}
-	return replaceFile(filepath.Join(root, "tools", "pg-backup.sh"), script, 0o444)
+	return nil
 }
 
 // replaceFile leaves an identical file alone and never shows a half-written one.

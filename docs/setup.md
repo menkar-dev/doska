@@ -24,6 +24,9 @@ Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example
 | `DATABASE_URL`, `MIGRATE_DATABASE_URL` | the `postgres` service | the URL of the board's role and of the schema owner; set them only to add connection parameters. The database is always the `postgres` service of this `compose.yaml` |
 | `PG_BACKUP_KEEP` | `14` | how many daily dumps to keep |
 | `BACKUP_STATE_FILE` | set by compose | where the board reads the time of the last dump; empty in `.env`: no check |
+| `COMPOSE_PROFILES` | empty | `offsite`: send the copies to [a second place](#a-second-place-for-the-copies) |
+| `BACKUP_SECOND_DIR`, `BACKUP_SECOND_SSH` | empty | that place: a folder, or `[user@]host:path`; one of the two |
+| `BACKUP_SECOND_SSH_PORT`, `BACKUP_SECOND_CONF` | `22`, `./offsite` | the SSH port; the folder with the keys |
 | `TZ` | `UTC` | time zone of the board, an IANA name such as `Europe/Berlin`: dates and times in the journal, days of sprints and reports |
 
 Apply changes with `docker compose up -d`.
@@ -344,7 +347,8 @@ access to the copies. Dumps with another prefix (`pgbackup once predeploy`) do n
 service, put an empty `BACKUP_STATE_FILE=` into `.env`. An installation from an earlier `compose.yaml` has the check
 off until it takes the new file.
 
-The copies are on the same disk as the board, so move them elsewhere regularly:
+The copies are on the same disk as the board. Set up [a second place](#a-second-place-for-the-copies), or move them
+elsewhere regularly:
 
 ```bash
 docker compose cp pgbackup:/backups ./doska-pg-backups
@@ -409,6 +413,87 @@ revoke, change and disable again what you did after it was made.
 
 To undo a failed `scripts/deploy.sh`, restore its `predeploy-*.dump` the same way, but first run
 `docker tag doska:previous doska:local`.
+
+## A second place for the copies
+
+The daily dumps, their lists and the attachment files can go to a second place by themselves: a folder (a network disk)
+or another computer over SSH (SFTP). They are encrypted to your public key before they leave: the board's computer
+cannot read what it has sent. They hold all issues, password hashes and sessions, so **keep the private key apart from
+the board**, and keep a second copy of it: without it the copies are useless. Off by default.
+
+1. On your own computer, not on the board's, make the key:
+
+   ```bash
+   gpg --quick-gen-key "doska backup" default default never
+   gpg --armor --output backup.pub.asc --export "doska backup"
+   gpg --armor --output doska-backup-secret.asc --export-secret-keys "doska backup"
+   ```
+
+   Keep `doska-backup-secret.asc` and its passphrase away from the board. Put `backup.pub.asc` into the folder
+   `offsite/` next to `compose.yaml`.
+
+2. Prepare the place. One board per folder. It must hold a file `.doska-backups`: without it nothing is sent, so a
+   network disk that is not mounted is not taken for an empty folder.
+
+   - A folder: `touch /mnt/nas/doska/.doska-backups`. The service writes there as `root`; on a network disk that does
+     not allow this, give write access to the user it maps `root` to. A disk mounted after the service started is not
+     seen by it: after mounting, run `docker compose restart pgoffsite`.
+   - Another computer: make the directory and the file there, then a key for the board's computer to sign in with:
+
+     ```bash
+     ssh-keygen -t ed25519 -N "" -f offsite/id
+     ssh-keyscan -t ed25519 nas.example > offsite/known_hosts   # compare the fingerprint with the server's
+     ```
+
+     Add `offsite/id.pub` to `~/.ssh/authorized_keys` there, preferably as `restrict,command="internal-sftp" ssh-ed25519 …`,
+     which allows file transfer only. With another port use `ssh-keyscan -p PORT` and `BACKUP_SECOND_SSH_PORT`.
+
+3. In `.env`, then `docker compose up -d`. One of the two addresses:
+
+   ```bash
+   COMPOSE_PROFILES=offsite
+   BACKUP_SECOND_DIR=/mnt/nas/doska
+   # or: BACKUP_SECOND_SSH=keeper@nas.example:doska-copies
+   ```
+
+The first start builds a small image (the `postgres` one with an SSH client). Check without waiting:
+`docker compose exec pgoffsite bash /tools/pg-second.sh once`, and `docker compose logs pgoffsite` afterwards.
+
+The `pgoffsite` service looks every 10 minutes and sends what is missing, so a place that was away catches up. A copy
+gets its name there only after it was read back and compared. Only the daily dumps are sent. The place keeps
+`PG_BACKUP_KEEP` of them by the same rule as here, and an attachment stays while a kept copy lists it. When the newest
+copy there is older than 26 hours, or there is none after an hour of running, global administrators see a line on every
+page, `/healthz` answers a line `second backup: late`, and the service turns `unhealthy`. The board itself gets neither
+the copies, nor the keys, nor the address.
+
+Right after the setup try a restore: the `fetch` command below into an empty volume (`-v doska_fetch_test:/restore`)
+proves that the key you kept opens what was sent. Then remove that volume (`docker volume rm doska_fetch_test`, the
+copy in it is not encrypted) and take the private key off this computer.
+
+A place belongs to one key: it keeps the key's fingerprint in `.doska-backups-key`. With another key nothing is sent or
+removed there, and the board says so. For a new key give a new, empty folder (with its `.doska-backups`), and keep the
+old key as long as you keep the old folder. A lower `PG_BACKUP_KEEP` removes the extra copies before the next send, which
+also frees a full place. To stop, remove the three lines from `.env`, run
+`docker compose --profile offsite rm -sf pgoffsite`, then `docker compose up -d`.
+
+### Restore from the second place
+
+On an empty computer you need the board's files, your `.env`, the private key and access to the place: the same folder,
+or `offsite/id` and `offsite/known_hosts` (a new SSH key added on the other computer does as well). `fetch` takes the
+newest copy and the attachment files into the `pgbackups` volume and asks for the key's passphrase; to take an older
+copy, add its name (`fetch taskboard-YYYYMMDD-HHMMSS.dump`).
+
+```bash
+docker compose up -d --wait postgres      # not pgbackup: it would dump the empty board
+docker compose run --rm --no-deps migrate
+docker compose run --rm --no-deps approle
+docker compose run --rm --no-deps -v /path/to/doska-backup-secret.asc:/restore-key.asc:ro \
+  -v doska_pgbackups:/restore pgoffsite fetch
+```
+
+Then load the dump as under [Backups](#backups) (without `prerestore`: there is nothing to keep), and put the attachment
+files back with the `docker run … alpine` command there. With `deploy/compose.yaml` the data volume in that command is
+`doska-data`.
 
 ## Coming from SQLite
 

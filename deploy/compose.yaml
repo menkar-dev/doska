@@ -27,6 +27,9 @@ services:
       TZ: ${TZ:-UTC}
       # The time of the last daily dump, for the "backups are late" banner; BACKUP_STATE_FILE= in .env turns it off.
       BACKUP_STATE_FILE: ${BACKUP_STATE_FILE-/backup-state/last-backup}
+      # Not empty with a second place for the copies: the board is told that there is one, not where.
+      BACKUP_SECOND: ${BACKUP_SECOND_DIR:+folder}${BACKUP_SECOND_SSH:+ssh}
+      BACKUP_SECOND_STATE_FILE: /backup-state/last-second
       ARCHIVE_DAYS: ${ARCHIVE_DAYS:-7}
       SIMPLE_MAX_COLUMNS: ${SIMPLE_MAX_COLUMNS:-8}
       TASKBOARD_TOKEN: ${TASKBOARD_TOKEN:-}
@@ -243,6 +246,54 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # The daily dumps once more, encrypted, in a second place (docs/setup.md, "A second place for the copies").
+  # Off unless COMPOSE_PROFILES=offsite. Alone holds the SSH key and the address; the copies are read only.
+  pgoffsite:
+    profiles: ["offsite"]
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
+        RUN apt-get update && apt-get install -y --no-install-recommends openssh-client
+    restart: unless-stopped
+    entrypoint: ["bash", "/tools/pg-second.sh"]
+    command: ["loop"]
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    environment:
+      BACKUP_SECOND_DIR: ${BACKUP_SECOND_DIR:-}
+      BACKUP_SECOND_SSH: ${BACKUP_SECOND_SSH:-}
+      BACKUP_SECOND_SSH_PORT: ${BACKUP_SECOND_SSH_PORT:-22}
+      # seconds one transfer may take; raise it for a big database on a slow line
+      BACKUP_SECOND_TIMEOUT: ${BACKUP_SECOND_TIMEOUT:-3600}
+      BACKUP_KEEP: ${PG_BACKUP_KEEP:-14}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pgbackups:/backups:ro
+      - backup-state:/backup-state
+      - pgtools:/tools:ro
+      - ${BACKUP_SECOND_CONF:-./offsite}:/offsite:ro
+      - ${BACKUP_SECOND_DIR:-second-unused}:/second
+      - second-work:/work
+    # unhealthy: the second place has no daily copy younger than 26 hours.
+    healthcheck:
+      test: ["CMD-SHELL", "[ $$(( $$(date +%s) - $$(cat /backup-state/last-second) )) -lt 93600 ]"]
+      interval: 5m
+      timeout: 30s
+      retries: 3
+      start_period: 10m
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    # reads a key and writes a folder that belong to a user of the host
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   pgdata:
   pgbackups:
@@ -251,5 +302,8 @@ volumes:
   secret-owner:
   secret-app:
   pgtools:
+  # the sender's scratch space and lists; the other stands in for the folder when there is none
+  second-work:
+  second-unused:
   doska-data:
     name: doska-data

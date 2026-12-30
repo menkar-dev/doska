@@ -24,6 +24,9 @@
 | `DATABASE_URL`, `MIGRATE_DATABASE_URL` | сервис `postgres` | адрес роли доски и владельца схемы; задавайте, только чтобы добавить параметры соединения. База всегда из сервиса `postgres` этого `compose.yaml` |
 | `PG_BACKUP_KEEP` | `14` | сколько суточных дампов хранить |
 | `BACKUP_STATE_FILE` | задаёт compose | откуда доска читает время последней копии; пустое в `.env` — не проверять |
+| `COMPOSE_PROFILES` | пусто | `offsite` - отправлять копии во [второе место](#второе-место-для-копий) |
+| `BACKUP_SECOND_DIR`, `BACKUP_SECOND_SSH` | пусто | это место: папка или `[user@]host:путь`; что-то одно |
+| `BACKUP_SECOND_SSH_PORT`, `BACKUP_SECOND_CONF` | `22`, `./offsite` | порт SSH; папка с ключами |
 | `TZ` | `UTC` | часовой пояс доски, имя IANA, например `Europe/Berlin`: даты и время в журнале, дни спринтов и отчётов |
 
 Применить изменения: `docker compose up -d`.
@@ -343,7 +346,7 @@ post-checkout, post-merge, post-rewrite, pre-push); чужие хуки оста
 Копии с другим префиксом (`pgbackup once predeploy`) не считаются. Если сервиса `pgbackup` нет, задайте в `.env`
 пустой `BACKUP_STATE_FILE=`. Установка со старым `compose.yaml` не проверяет копии, пока не возьмёт новый файл.
 
-Копии лежат на том же диске, что и доска, поэтому регулярно уносите их:
+Копии лежат на том же диске, что и доска. Настройте [второе место](#второе-место-для-копий) или регулярно уносите их:
 
 ```bash
 docker compose cp pgbackup:/backups ./doska-pg-backups
@@ -411,6 +414,87 @@ docker run --rm -v doska_pgbackups:/backups:ro -v taskboard-data:/data alpine sh
 
 Откатить неудачный `scripts/deploy.sh`: так же восстановить его `predeploy-*.dump`, но сначала выполнить
 `docker tag doska:previous doska:local`.
+
+## Второе место для копий
+
+Суточные дампы, их списки и файлы вложений могут сами уходить во второе место: в папку (сетевой диск) или на другой
+компьютер по SSH (SFTP). Перед отправкой они шифруются вашим открытым ключом: компьютер доски прочитать отправленное не
+может. В копиях все задачи, хеши паролей и сессии, поэтому **храните закрытый ключ отдельно от доски** и держите вторую
+его копию: без него копии бесполезны. По умолчанию выключено.
+
+1. На своём компьютере, не на компьютере доски, сделайте ключ:
+
+   ```bash
+   gpg --quick-gen-key "doska backup" default default never
+   gpg --armor --output backup.pub.asc --export "doska backup"
+   gpg --armor --output doska-backup-secret.asc --export-secret-keys "doska backup"
+   ```
+
+   `doska-backup-secret.asc` и пароль к нему держите вне доски. `backup.pub.asc` положите в папку `offsite/` рядом с
+   `compose.yaml`.
+
+2. Подготовьте место. Одна папка - одна доска. В нём должен лежать файл `.doska-backups`: без него ничего не
+   отправляется, чтобы не подключённый сетевой диск не выглядел пустой папкой.
+
+   - Папка: `touch /mnt/nas/doska/.doska-backups`. Сервис пишет туда от имени `root`; если сетевой диск этого не даёт,
+     разрешите запись пользователю, в которого он превращает `root`. Диск, подключённый после запуска сервиса, ему не
+     виден: после подключения выполните `docker compose restart pgoffsite`.
+   - Другой компьютер: создайте там каталог и файл, затем ключ, которым компьютер доски будет входить:
+
+     ```bash
+     ssh-keygen -t ed25519 -N "" -f offsite/id
+     ssh-keyscan -t ed25519 nas.example > offsite/known_hosts   # сверьте отпечаток с сервером
+     ```
+
+     Добавьте `offsite/id.pub` в `~/.ssh/authorized_keys` на том компьютере, лучше как
+     `restrict,command="internal-sftp" ssh-ed25519 …`: так разрешена только передача файлов. Для другого порта -
+     `ssh-keyscan -p ПОРТ` и `BACKUP_SECOND_SSH_PORT`.
+
+3. В `.env`, затем `docker compose up -d`. Адрес - один из двух:
+
+   ```bash
+   COMPOSE_PROFILES=offsite
+   BACKUP_SECOND_DIR=/mnt/nas/doska
+   # или: BACKUP_SECOND_SSH=keeper@nas.example:doska-copies
+   ```
+
+При первом запуске собирается небольшой образ (`postgres` с клиентом SSH). Проверить, не дожидаясь:
+`docker compose exec pgoffsite bash /tools/pg-second.sh once`, потом `docker compose logs pgoffsite`.
+
+Сервис `pgoffsite` раз в 10 минут досылает то, чего не хватает, поэтому после перерыва место догоняет. Своё имя копия
+получает там только после того, как её прочитали назад и сверили. Отправляются только суточные дампы. Во втором месте их
+остаётся `PG_BACKUP_KEEP` по тому же правилу, что и здесь, а вложение лежит, пока его называет хранимая копия. Если самой
+новой копии там больше 26 часов или её нет после часа работы, администраторы всей доски видят строку на каждой странице,
+`/healthz` отвечает строкой `second backup: late`, а сервис становится `unhealthy`. Сама доска не получает ни копий, ни
+ключей, ни адреса.
+
+Сразу после настройки проверьте восстановление: команда `fetch` ниже в пустой том (`-v doska_fetch_test:/restore`)
+покажет, что сохранённый вами ключ открывает отправленное. Затем удалите этот том (`docker volume rm doska_fetch_test`,
+копия в нём не зашифрована) и уберите закрытый ключ с этого компьютера.
+
+Место принадлежит одному ключу: его отпечаток лежит там в `.doska-backups-key`. С другим ключом туда ничего не
+отправляется и ничего там не удаляется, а доска об этом говорит. Для нового ключа дайте новую пустую папку (со своим
+`.doska-backups`), а старый ключ храните, пока храните старую папку. Меньший `PG_BACKUP_KEEP` убирает лишние копии ещё
+до следующей отправки - это освобождает и переполненное место. Чтобы выключить, уберите эти строки из `.env`, выполните
+`docker compose --profile offsite rm -sf pgoffsite`, затем `docker compose up -d`.
+
+### Восстановление из второго места
+
+На пустом компьютере нужны файлы доски, ваш `.env`, закрытый ключ и доступ к месту: та же папка или `offsite/id` и
+`offsite/known_hosts` (подойдёт и новый ключ SSH, добавленный на том компьютере). `fetch` забирает последнюю копию и
+файлы вложений в том `pgbackups` и спрашивает пароль ключа; чтобы взять копию постарше, добавьте её имя
+(`fetch taskboard-YYYYMMDD-HHMMSS.dump`).
+
+```bash
+docker compose up -d --wait postgres      # без pgbackup: он снял бы копию пустой доски
+docker compose run --rm --no-deps migrate
+docker compose run --rm --no-deps approle
+docker compose run --rm --no-deps -v /путь/к/doska-backup-secret.asc:/restore-key.asc:ro \
+  -v doska_pgbackups:/restore pgoffsite fetch
+```
+
+Дальше загрузите дамп, как в разделе [Резервные копии](#резервные-копии) (без `prerestore`: хранить там нечего), и
+верните файлы вложений командой `docker run … alpine` оттуда же. С `deploy/compose.yaml` том данных в ней - `doska-data`.
 
 ## Переход с SQLite
 
