@@ -30,6 +30,7 @@ type Service struct {
 	permissions   *PermissionService
 	audit         *AuditService
 	tasks         *TaskService
+	usage         *UsageService
 	comments      *CommentService
 	worklogs      *WorklogService
 	links         *LinkService
@@ -71,6 +72,7 @@ func New(st *store.Store) *Service {
 		permissions:   NewPermissionService(st.PermissionRepo(), st.PermissionUnits(), st.UserRepo(), acl),
 		audit:         NewAuditService(st.AuditRepo(), acl),
 		tasks:         tasks,
+		usage:         NewUsageService(st.UsageRepo(), acl, func() time.Time { return st.Now() }),
 		comments:      comments,
 		worklogs:      NewWorklogService(st.WorklogRepo(), st.WorklogUnits(), st.TaskRepo(), acl, st.Today),
 		links:         NewLinkService(st.LinkUnits(), st.TaskRepo(), acl),
@@ -97,3 +99,5 @@ func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (i
 	}
 	return id, err
 }
+
+func (s *Service) Usage() *UsageService { return s.usage }

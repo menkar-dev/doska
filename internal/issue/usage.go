@@ -1,0 +1,63 @@
+package issue
+
+import "context"
+
+// Usage statistics. Counter names are a closed list, so no text of a user can reach the table.
+
+type UsageAudience string
+
+const (
+	UsagePeople UsageAudience = "people"
+	UsageAgents UsageAudience = "agents"
+)
+
+const (
+	UsageRetentionDays = 180
+	// limits of one batch from a browser
+	UsageBatchNames  = 20
+	UsageBatchAmount = 100
+)
+
+const (
+	UsageJQL         = "use.jql"
+	UsageSearchEmpty = "search.empty"
+	UsageErrorPage   = "error.page"
+	UsageAPIRead     = "api.read"
+	UsageAPIWrite    = "api.write"
+	UsageMCPCall     = "mcp.call"
+)
+
+var (
+	UsageScreens = []string{"screen.board", "screen.backlog", "screen.issue", "screen.search", "screen.sprints",
+		"screen.plan", "screen.sprint", "screen.releases", "screen.reports", "screen.dashboard", "screen.status",
+		"screen.inbox", "screen.activity", "screen.roadmap", "screen.settings", "screen.account"}
+	// what only the browser sees; the only names it may send
+	UsageBrowser = []string{"use.quick_filter", "use.filters_popup", "use.group.none", "use.group.epic",
+		"use.group.assignee", "use.group.status", "use.fold_all", "form.issue.dropped", "error.shown"}
+	UsageServer     = []string{UsageJQL, UsageSearchEmpty, UsageErrorPage}
+	UsageAgentNames = []string{UsageAPIRead, UsageAPIWrite, UsageMCPCall, UsageJQL, UsageSearchEmpty}
+)
+
+type UsageRow struct {
+	Day      string
+	Name     string
+	Audience UsageAudience
+	N        int64
+}
+
+type UsageTotal struct {
+	Name     string
+	Audience UsageAudience
+	Week     int64
+	Month    int64
+}
+
+type UsageRepo interface {
+	UsageEnabled(ctx context.Context) (bool, error)
+	SetUsageEnabled(ctx context.Context, on bool) error
+	// adds to the rows that are there, so several processes may write one row
+	AddUsage(ctx context.Context, rows []UsageRow) error
+	UsageTotals(ctx context.Context, weekFrom, monthFrom string) ([]UsageTotal, error)
+	DeleteUsageBefore(ctx context.Context, day string) error
+	DeleteUsage(ctx context.Context) error
+}

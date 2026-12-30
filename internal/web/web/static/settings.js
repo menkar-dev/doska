@@ -337,6 +337,16 @@
     }
   }
 
+  const usage = root.querySelector("[data-usage-switch]");
+  if (usage) usage.addEventListener("change", () => {
+    const on = usage.checked;
+    usage.disabled = true;
+    api("PUT", "/api/v1/usage/settings", { enabled: on }).then(() => {
+      document.body.toggleAttribute("data-usage", on);
+      say(T(on ? "js.settings.usage_on" : "js.settings.usage_off"));
+    }).catch((e) => { usage.checked = !on; fail(e); }).finally(() => { usage.disabled = false; });
+  });
+
   const ed = root.querySelector(".wf-editor");
   const wfSec = root.querySelector("[data-sec=workflows]");
   let wf = null; // { statuses: [...], transitions: Set("from>to") }

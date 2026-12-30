@@ -51,6 +51,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 - A daily copy with the attachments, and a script that proves it can be restored.
 - The copies can also go to a folder or over SSH, encrypted to your public key.
 - A demo project to look around. AGPL-3.0 licence.
+- Usage statistics for administrators, off by default: counts by day kept in your own database, nothing sent out.
 
 ## Not there yet
 

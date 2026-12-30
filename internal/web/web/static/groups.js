@@ -86,6 +86,7 @@
     const collapse = b.dataset.foldAction !== "expand";
     for (const g of groups()) apply(g, collapse);
     persist(groups());
+    if (window.TBUsage) TBUsage.count("use.fold_all");
   };
 
   document.addEventListener("click", (e) => {

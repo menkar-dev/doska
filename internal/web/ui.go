@@ -137,8 +137,8 @@ var funcs = template.FuncMap{
 }
 
 type pages struct {
-	errpage                                                                                                                                                                             *template.Template
-	board, backlog, task, settings, settingsWS, imports, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
+	errpage                                                                                                                                                                                    *template.Template
+	board, backlog, task, settings, settingsWS, usage, imports, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan *template.Template
 }
 
 // *Task, Ref или номер с необязательным ключом
@@ -236,6 +236,9 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	if p.settingsWS, err = one("settings_workspace.html", "settings_common.html", "git.html"); err != nil {
 		return nil, err
 	}
+	if p.usage, err = one("usage.html", "settings_common.html"); err != nil {
+		return nil, err
+	}
 	if p.imports, err = one("settings_import.html", "settings_common.html"); err != nil {
 		return nil, err
 	}
@@ -309,6 +312,7 @@ func (a *app) routesUI(mux Mux) {
 	mux.HandleFunc("GET /settings/import", a.pageImport)
 	mux.HandleFunc("GET /settings/users", a.pageUsers)
 	mux.HandleFunc("GET /settings/permissions", a.pagePermissions)
+	mux.HandleFunc("GET /settings/usage", a.pageUsage)
 	mux.HandleFunc("GET /account", a.pageAccount)
 	mux.HandleFunc("GET /releases", a.pageReleases)
 	mux.HandleFunc("GET /sprints", a.pageSprints)
@@ -591,6 +595,9 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if data.Result != nil && len(data.Result.Tasks) == 0 {
+		a.countEmptySearch(r)
+	}
 	a.render(w, r, a.pg(r).search, data)
 }
 
@@ -617,6 +624,7 @@ type common struct {
 	Me           string // пусто — вход без учёток (токен, loopback)
 	People       service.People
 	IsAdmin      bool
+	UsageOn      bool // the browser collects usage counters
 	OwnerNoPw    bool // админу — баннер «задайте пароль»
 	Backup       *lateBackup
 	SecondBackup *lateBackup
@@ -708,7 +716,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
-	return common{Create: a.createForm(r.Context(), projects, sprints), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Backup: backup, SecondBackup: second, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
+	return common{Create: a.createForm(r.Context(), projects, sprints), UsageOn: a.svc.Usage().Enabled(), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Backup: backup, SecondBackup: second, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		People: people, Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
@@ -1036,6 +1044,9 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 			hiddenURL = hiddenSearchURL(f, away)
 		}
 	}
+	if (q.Get("q") != "" || q.Get("jql") != "") && problem == nil && len(tasks) == 0 {
+		a.countEmptySearch(r)
+	}
 	var panel backlogPanel
 	if showPanel {
 		panel = a.boardBacklog(r, f, q.Get("bq"))
@@ -1215,6 +1226,9 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	filtered := false
 	for k, v := range q {
 		filtered = filtered || (k != "group" && strings.Join(v, "") != "" && !(k == "sort" && v[0] == "rank"))
+	}
+	if (q.Get("q") != "" || q.Get("jql") != "") && problem == nil && len(tasks)+len(next.Tasks) == 0 {
+		a.countEmptySearch(r)
 	}
 	mode := groupChoice(r, "backlog")
 	code := http.StatusOK
@@ -1827,6 +1841,12 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	// another process may have turned it
+	if err := a.svc.Usage().Load(ctx); err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	recording := a.svc.Usage().Enabled()
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
@@ -1835,5 +1855,6 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		Demo      service.DemoDTO
 		Quick     []service.QuickDTO
 		Git       []service.GitServerDTO
-	}{c, wfs, cur, audit, demo, quick, servers})
+		Recording bool
+	}{c, wfs, cur, audit, demo, quick, servers, recording})
 }
