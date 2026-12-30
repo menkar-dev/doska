@@ -2065,6 +2065,8 @@
   "err.task.parent": "parent: номер или ключ задачи",
   "err.bulk.status_or_category": "нужно ровно одно из status или category",
   "err.bulk.label_both": "метка %q и добавляется, и снимается",
+  "err.undo.completed": "%s — в завершённом спринте",
+  "err.undo.done": "%s закрыта: отмена открыла бы её снова",
   "err.undo.changed": "%s изменена после переноса",
   "err.undo.not_move": "%s: последнее изменение — не этот перенос",
   "err.undo.author": "%s перенёс другой человек",

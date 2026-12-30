@@ -13,6 +13,9 @@ func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, then []
 	if err := r.CheckIDs(ctx, []string{PermPlan}, append([]int64{id, before, after}, then...)...); err != nil {
 		return err
 	}
+	if len(then) >= BulkMax {
+		return i18n.Invalid("err.bulk.too_many", len(then)+1, BulkMax)
+	}
 	if (before == 0) == (after == 0) {
 		return i18n.Invalid("err.rank.before_after")
 	}

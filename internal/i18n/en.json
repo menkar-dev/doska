@@ -2027,6 +2027,8 @@
   "err.task.parent": "parent: an issue number or key",
   "err.bulk.status_or_category": "exactly one of status or category is required",
   "err.bulk.label_both": "label %q is both added and removed",
+  "err.undo.completed": "%s is in a completed sprint",
+  "err.undo.done": "%s is finished: an undo would reopen it",
   "err.undo.changed": "%s has changed since the move",
   "err.undo.not_move": "%s: its last change is not this move",
   "err.undo.author": "%s was moved by somebody else",

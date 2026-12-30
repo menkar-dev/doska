@@ -370,7 +370,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 				apply = func() error { return b.Do(known, tx, cur) }
 			}
 			if err := apply(); err != nil {
-				if !errors.Is(err, i18n.ErrInvalid) && !errors.Is(err, i18n.ErrNotFound) && !errors.Is(err, i18n.ErrConflict) && !(b.Do != nil && errors.Is(err, i18n.ErrForbidden)) {
+				if !errors.Is(err, i18n.ErrInvalid) && !errors.Is(err, i18n.ErrNotFound) && !errors.Is(err, i18n.ErrConflict) {
 					return err
 				}
 				w := WarnsOf(err)

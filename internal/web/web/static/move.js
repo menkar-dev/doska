@@ -30,9 +30,12 @@
   }
 
   // отмеченные строки для пакетной кнопки «в спринт»
+  async function expandItems(items, to) {
+    return (await expand(items, to)).filter((it) => it.at === undefined || movable(it, to));
+  }
   async function expandIDs(ids, to) {
     const items = ids.map((id) => { const r = rowOf(id); return r ? item(r) : { id }; });
-    return (await expand(items, to)).filter((it) => it.at === undefined || movable(it, to)).map((it) => it.id);
+    return (await expandItems(items, to)).map((it) => it.id);
   }
 
   const failures = (items) => (e) => {
@@ -382,5 +385,5 @@
     move(items, "backlog");
   });
 
-  window.TBMove = { item, rowOf, move, expandIDs };
+  window.TBMove = { expandItems, item, rowOf, move, expandIDs };
 })();

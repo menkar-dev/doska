@@ -108,3 +108,16 @@ func TestBrowserRemoveFromSprintUndo(t *testing.T) {
 		}
 	})
 }
+
+func TestBrowserBulkUndoSkipsUntouched(t *testing.T) {
+	uiTest(t, func(u *U) {
+		w := planSetup(u, false, 12)
+		u.login()
+		u.open("/sprints")
+		tick(u, w.todo, w.b2)
+		u.toSprint("Sprint 4", "Sprint 4")
+		u.inSprint(w.b2, w.cur.ID)
+		u.mvUndo(w.b2, 0)
+		u.inSprint(w.todo, w.cur.ID)
+	})
+}

@@ -11,6 +11,43 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
+func TestUndoMoveKeepsFinishedWork(t *testing.T) {
+	s, err := openMemSeeded(t, 0)
+	Must(t, err)
+	t.Cleanup(func() { s.Close() })
+	ctx := context.Background()
+	Must(t, ErrOnly(s.CreateProject(ctx, ProjectInput{Key: "infra", Author: "test"})))
+	sp := MkSprint(t, s, "infra", "Sprint 1", 20)
+	get := func(id int64) *Task {
+		tk, err := s.Get(ctx, id)
+		Must(t, err)
+		return tk
+	}
+	mk := func() int64 { return Mk(t, s, "x", func(n *NewTask) { n.Project = "infra" }) }
+	refused := func(id int64, word string) {
+		t.Helper()
+		was := *get(id)
+		_, err := issue.UndoMove(ctx, s.kitRepo(), issue.UndoInput{IDs: []int64{id}, Author: "a", IfUpdatedAt: map[string]string{Itoa(id): was.UpdatedAt}})
+		if err == nil || !strings.Contains(err.Error(), word) {
+			t.Errorf("ждали отказ %q: %v", word, err)
+		}
+		if got := get(id); got.Status != was.Status || got.SprintName != was.SprintName {
+			t.Errorf("сдвинулась: %s %s", got.Status, got.SprintName)
+		}
+	}
+
+	reopen := mk()
+	Must(t, ErrOnly(s.Update(ctx, reopen, Patch{Sprint: Ptr("Sprint 1"), Status: Ptr("cancelled"), Author: "a"})))
+	refused(reopen, "reopen")
+
+	finished := mk()
+	Must(t, ErrOnly(s.Update(ctx, finished, Patch{Status: Ptr("cancelled"), Author: "a"})))
+	Must(t, ErrOnly(s.Update(ctx, finished, Patch{Sprint: Ptr("Sprint 1"), Author: "a"})))
+	Must(t, ErrOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "a"})))
+	Must(t, ErrOnly(s.CompleteSprint(ctx, sp.ID, CompleteInput{MoveTo: "backlog", Author: "a"})))
+	refused(finished, "completed sprint")
+}
+
 func TestUndoMoveOnStandard(t *testing.T) {
 	s, err := openMemSeeded(t, 0)
 	Must(t, err)
