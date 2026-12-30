@@ -229,6 +229,7 @@ func newU(t *testing.T, b *browser) *U {
 	host := ln.Addr().String()
 	svc := service.New(st)
 	svc.SecondStep().UseSecretKey(testSecretKey)
+	svc.SecondStep().Allow(true)
 	h, err := newEnrollingHandlerWith(st, svc, Config{Token: token, AllowedHosts: []string{host}})
 	if err != nil {
 		ln.Close()

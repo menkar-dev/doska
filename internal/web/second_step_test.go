@@ -48,6 +48,7 @@ func newSecondEnv(t *testing.T, key string, mod ...func(*Config)) *secondEnv {
 	st.Now = e.now
 	e.svc = service.New(st)
 	e.svc.SecondStep().UseSecretKey(key)
+	e.svc.SecondStep().Allow(true)
 	cfg := Config{AllowedHosts: []string{"*"}, Token: usersToken, SessionKey: []byte(testSecretKey)}
 	for _, m := range mod {
 		m(&cfg)
@@ -381,6 +382,7 @@ func TestSecretIsSealedWithTheServerKey(t *testing.T) {
 	for key, told := range map[string]string{"another-server-key-0123456789abcdef": "not the one the second step was set up with",
 		"": "the server has no TASKBOARD_SECRET_KEY"} {
 		e.svc.SecondStep().UseSecretKey(key)
+		e.svc.SecondStep().Allow(true)
 		p := e.code(t, e.pending(t, "anna", "anna-password-1"), d.next())
 		if p.code != 401 || !strings.Contains(p.body, "The code was not accepted.") || strings.Contains(p.body, "TASKBOARD") || strings.Contains(p.body, "server key") {
 			t.Fatalf("code page under key %q: %d %s", key, p.code, p.body)
@@ -558,6 +560,7 @@ func TestRequirementReachesAnotherProcess(t *testing.T) {
 	boris := &service.UserDTO{ID: e.account(t, "boris", "admin"), Kind: "human", Role: "admin", HasPassword: true}
 	owner := e.signIn(t, store.OwnerUser, "owner-password-1")
 	other := service.New(e.st).SecondStep()
+	other.Allow(true)
 	held := func() bool {
 		must, err := other.MustEnroll(context.Background(), boris)
 		if err != nil {
@@ -580,6 +583,7 @@ func TestRequirementReachesAnotherProcess(t *testing.T) {
 func TestTokensPassTheSecondStep(t *testing.T) {
 	e := newRunsEnv(t, 5, func(c *Config) { c.IssueSecret = testIssueSecret })
 	e.svc.SecondStep().UseSecretKey(testSecretKey)
+	e.svc.SecondStep().Allow(true)
 	var owner, bot int64
 	if err := e.st.DB.QueryRow(`SELECT id FROM users WHERE kind = 'owner'`).Scan(&owner); err != nil {
 		t.Fatal(err)
@@ -715,6 +719,7 @@ func TestWrongCodesArePausedPerAccount(t *testing.T) {
 	// kept in the database, so a restart does not end it
 	restarted := service.New(e.st)
 	restarted.SecondStep().UseSecretKey(testSecretKey)
+	restarted.SecondStep().Allow(true)
 	h, err := newEnrollingHandlerWith(e.st, restarted, Config{AllowedHosts: []string{"*"}, SessionKey: []byte(testSecretKey)})
 	if err != nil {
 		t.Fatal(err)

@@ -93,6 +93,7 @@
   "err.second.spent": "Enter your password again.",
   "au.second_pause": "Codes of %s from the app are not taken for %d min after wrong ones",
   "au.second_burned": "A sign-in of %s waiting for a code ended after wrong codes",
+  "err.second.off": "The second step is off on this board (SECOND_STEP).",
   "err.second.no_key": "The second step needs TASKBOARD_SECRET_KEY on the server. Ask whoever runs the board to set it.",
   "err.second.other_key": "The server key has changed, so app codes cannot be checked. Use a recovery code.",
   "err.second.already_on": "The second step is already on.",

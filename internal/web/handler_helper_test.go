@@ -15,6 +15,7 @@ import (
 func newEnrollingHandler(st *store.Store, cfg Config) (http.Handler, error) {
 	svc := service.New(st)
 	svc.SecondStep().UseSecretKey(testSecretKey)
+	svc.SecondStep().Allow(true)
 	return newEnrollingHandlerWith(st, svc, cfg)
 }
 

@@ -15,6 +15,7 @@ Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example
 | `TASKBOARD_SHARED_TOKEN_MODE` | see below | `on`, `warn` (accept and log), `off` (refuse). Unset: `warn` for a board that existed before agent tokens, `off` for a new one and for any board with `HTTPS_ONLY` or an outside name in `ALLOWED_HOSTS` |
 | `ALLOWED_HOSTS` | `127.0.0.1:8095,localhost:8095` | host names the board answers to |
 | `TASKBOARD_SECRET_KEY` | empty | key the tokens of git servers and the secrets of the [second step](#second-step-at-sign-in) are encrypted with, at least 32 characters; empty: no token can be saved and the second step cannot be turned on |
+| `SECOND_STEP` | `false` | `true`: people may turn on the [second step](#second-step-at-sign-in); otherwise it is not shown anywhere |
 | `PUBLIC_URL` | empty | the board's address written into the git hook script; empty: the address the script was downloaded from |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
@@ -93,7 +94,7 @@ do not use up the limit; under continuous guessing a password sign-in may answer
 
 ## Second step at sign-in
 
-Everyone turns it on for themselves on the account page: the password, then the QR code into an authenticator app (any
+Off by default and not shown. With `SECOND_STEP=true` and a restart everyone can turn it on for themselves on the account page: the password, then the QR code into an authenticator app (any
 app for time-based one-time codes), then the code the app shows. The board then shows ten recovery codes, once. From then
 on signing in takes the password and a code. It needs `TASKBOARD_SECRET_KEY` (`openssl rand -hex 32`); keep the key with
 your backups. Keep the clock of the server right: a code is taken within one step of 30 seconds either way.
@@ -117,6 +118,9 @@ sees only the page where it is turned on. Tokens of agents, REST, MCP and `doska
    `DB_PATH` and `DATABASE_URL`), with the name of the account.
 
 Resets end the sessions of the person and are written to the audit.
+
+Taking `SECOND_STEP` away later does not switch it off for those who have it: they are still asked for a code and can turn
+it off on the account page. Nobody is required to have it any more.
 
 **A lost or changed `TASKBOARD_SECRET_KEY`.** Codes from the apps can no longer be checked; recovery codes still work,
 and the list of users says what is wrong. If the former key is in a backup of `.env`, put it back and restart: nothing

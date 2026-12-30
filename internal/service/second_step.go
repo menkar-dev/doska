@@ -40,6 +40,7 @@ type SecondStepService struct {
 	acl      Access
 	now      func() time.Time
 	key      string
+	allowed  bool
 	// whether administrators must have it, kept for requiredTTL
 	required atomic.Pointer[requiredFlag]
 	writing  sync.Mutex
@@ -54,6 +55,19 @@ func (s *Service) SecondStep() *SecondStepService { return s.second }
 
 // UseSecretKey: without a key the second step cannot be turned on.
 func (s *SecondStepService) UseSecretKey(key string) { s.key = key }
+
+// Allow offers the second step on this board. Without it nobody can turn it on or be required to, but whoever has it
+// is still asked for a code.
+func (s *SecondStepService) Allow(on bool) { s.allowed = on }
+
+func (s *SecondStepService) Allowed() bool { return s.allowed }
+
+func (s *SecondStepService) refuseUnlessAllowed() error {
+	if !s.allowed {
+		return i18n.NotFound("err.second.off")
+	}
+	return nil
+}
 
 func (s *SecondStepService) me(ctx context.Context) (*issue.User, error) {
 	p := PrincipalOf(ctx)
@@ -84,6 +98,7 @@ func (s *SecondStepService) Status(ctx context.Context) (*SecondStepDTO, error) 
 	if out.On, err = issue.SecondStepOn(ctx, s.repo, u.ID); err != nil {
 		return nil, err
 	}
+	out.Shown = s.allowed || out.On
 	if out.CodesLeft, err = s.repo.RecoveryCodesLeft(ctx, u.ID); err != nil {
 		return nil, err
 	}
@@ -93,6 +108,9 @@ func (s *SecondStepService) Status(ctx context.Context) (*SecondStepDTO, error) 
 }
 
 func (s *SecondStepService) Start(ctx context.Context, password string) (*EnrollmentDTO, error) {
+	if err := s.refuseUnlessAllowed(); err != nil {
+		return nil, err
+	}
 	u, err := s.checkPassword(ctx, password)
 	if err != nil {
 		return nil, err
@@ -105,6 +123,9 @@ func (s *SecondStepService) Start(ctx context.Context, password string) (*Enroll
 }
 
 func (s *SecondStepService) Confirm(ctx context.Context, keepSession, code string) ([]string, error) {
+	if err := s.refuseUnlessAllowed(); err != nil {
+		return nil, err
+	}
 	u, err := s.me(ctx)
 	if err != nil {
 		return nil, err
@@ -159,12 +180,18 @@ func (s *SecondStepService) Overview(ctx context.Context) (*SecondStepsDTO, erro
 	}
 	out.KeyMissing, out.KeyChanged = issue.KeyTrouble(s.key, steps)
 	out.Required, err = s.repo.AdminsNeedSecondStep(ctx)
+	out.Shown = s.allowed || out.Required || len(steps) > 0
 	return out, err
 }
 
 func (s *SecondStepService) Require(ctx context.Context, on bool) error {
 	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
 		return err
+	}
+	if on {
+		if err := s.refuseUnlessAllowed(); err != nil {
+			return err
+		}
 	}
 	s.writing.Lock()
 	defer s.writing.Unlock()
@@ -177,6 +204,9 @@ func (s *SecondStepService) Require(ctx context.Context, on bool) error {
 
 // MustEnroll: this browser session may open nothing but the page where the second step is turned on.
 func (s *SecondStepService) MustEnroll(ctx context.Context, u *UserDTO) (bool, error) {
+	if !s.allowed {
+		return false, nil
+	}
 	required := s.required.Load()
 	if required == nil || s.now().Sub(required.at) > requiredTTL {
 		on, err := s.repo.AdminsNeedSecondStep(ctx)

@@ -255,6 +255,7 @@ func Main() {
 	}
 	svc.Git().UseServers(secretKey, github.New(github.API))
 	svc.SecondStep().UseSecretKey(secretKey)
+	svc.SecondStep().Allow(os.Getenv("SECOND_STEP") == "true")
 	h, err := web.NewHandler(st, svc, cfg)
 	if err != nil {
 		log.Fatal(err)

@@ -2,12 +2,12 @@
 
 # Release notes
 
-## Unreleased
+## 0.11.0 - 30 December 2026
 
 **If you already run the board**
 
 - Make a backup before the update and keep the old image: 0.10.1 does not start on the updated database.
-- The second step needs `TASKBOARD_SECRET_KEY`. Without it everything else works as before.
+- The second step and the second place for copies are off until you turn them on: there is nothing to set up.
 
 **The full mode is calmer**
 
@@ -30,7 +30,8 @@
 
 **A second step at sign-in**
 
-On the account page everyone can turn on a second step: after the password the board asks for a code from an
+Off by default and not shown. With `SECOND_STEP=true` and a `TASKBOARD_SECRET_KEY` everyone can turn on a second step on the
+account page: after the password the board asks for a code from an
 authenticator app. Ten recovery codes cover a lost phone; another administrator or
 `doska -reset-second-step <name>` on the server resets it. A global administrator can require it from global
 administrators. After several wrong codes in a row the board stops taking app codes for a while; recovery codes still
