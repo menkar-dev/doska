@@ -242,3 +242,56 @@ func TestAuthorRightsDoNotWidenARole(t *testing.T) {
 		t.Errorf("blocked by an issue with comment only: %d %s", code, out)
 	}
 }
+
+func TestReporterIsBuiltIn(t *testing.T) {
+	_, _, admin := authorBoard(t)
+	page := string(admin.want(t, "GET", "/settings/permissions", nil, 200))
+	for key, builtin := range map[string]bool{"reporter": true, "contributor": false} {
+		row := regexp.MustCompile(`(?s)data-role-key="` + key + `".*?</tr>`).FindString(page)
+		if row == "" || strings.Contains(row, `class="pill"`) != builtin || strings.Contains(row, `data-do="role-delete"`) == builtin {
+			t.Errorf("%s: %q", key, row)
+		}
+	}
+	admin.want(t, "DELETE", "/api/v1/roles/reporter", nil, 409)
+}
+
+// The standard scheme on a viewer: the assignee works on the issue, the old author gets nothing without create.
+func TestViewerAsAssigneeAndOldAuthor(t *testing.T) {
+	srv, _, admin := authorBoard(t)
+	tok, id := agentWithRole(t, srv, admin, "bot-view", "developer")
+	old := createdBy(t, srv, tok, map[string]any{})
+	setRole(t, admin, "infra", id, "viewer")
+	mine, _ := made(t, admin, map[string]any{"assignee": "bot-view"})
+	other, _ := made(t, admin, map[string]any{})
+	for _, c := range []struct {
+		name  string
+		issue int64
+		ok    bool
+	}{{"assigned", mine, true}, {"old author", old, false}, {"another's", other, false}} {
+		path := fmt.Sprintf("/api/v1/issues/%d", c.issue)
+		for _, op := range []struct {
+			right, method, path string
+			body                map[string]any
+			done                int
+			own                 bool
+		}{
+			{"comment", "POST", path + "/comments", map[string]any{"text": "c"}, 201, true},
+			{"edit", "PATCH", path, map[string]any{"title": "b"}, 200, true},
+			{"transition", "PATCH", path, map[string]any{"status": "in_progress"}, 200, true},
+			{"plan", "PATCH", path, map[string]any{"priority": "P0"}, 200, false},
+			{"take", "PATCH", path, map[string]any{"assignee": ""}, 200, true},
+		} {
+			// dropping an issue nobody holds changes nothing
+			if op.right == "take" && !c.ok {
+				continue
+			}
+			want := 403
+			if c.ok && op.own {
+				want = op.done
+			}
+			if code, out := withToken(t, srv, tok, op.method, op.path, op.body); code != want {
+				t.Errorf("%s, %s: %d, want %d %s", c.name, op.right, code, want, out)
+			}
+		}
+	}
+}

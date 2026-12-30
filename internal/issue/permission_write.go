@@ -120,7 +120,7 @@ func RenameRole(ctx context.Context, units PermissionUnits, key, name string) (*
 }
 
 // Не удаляются (переименовать можно): на них стоят перенос прежних участников и схема по умолчанию.
-var BuiltinRoles = []string{RoleKeyAdministrator, RoleKeyDeveloper, RoleKeyViewer}
+var BuiltinRoles = []string{RoleKeyAdministrator, RoleKeyDeveloper, RoleKeyReporter, RoleKeyViewer}
 
 // Роль, выданная в схеме или участнику, тоже не удаляется.
 func DeleteRole(ctx context.Context, units PermissionUnits, key string) error {

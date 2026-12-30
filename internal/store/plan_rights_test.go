@@ -32,7 +32,8 @@ func checkSplitGrants(t *testing.T, s *Store, before []string) {
 			}
 		}
 	}
-	got := memberRefsStrings(t, s.DB, grantRows+` WHERE s.name <> 'Limited contributor'`)
+	// the empty Contributor is filled by the standard scheme step
+	got := memberRefsStrings(t, s.DB, grantRows+` WHERE s.name <> 'Limited contributor' AND g.role <> 'contributor'`)
 	slices.Sort(want)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
@@ -60,17 +61,14 @@ func cutSuffix(s, suffix string) (string, bool) {
 
 func TestFreshBoardGrants(t *testing.T) {
 	s := NewTestStore(t)
-	want := []string{"Default/@author/edit", "Default/reporter/browse", "Default/reporter/create", "Default/reporter/comment"}
-	for role, perms := range readyGrants() {
-		for _, p := range perms {
-			want = append(want, "Default/"+role+"/"+p)
-		}
-	}
+	want := standardRows()
 	got := memberRefsStrings(t, s.DB, grantRows)
-	slices.Sort(want)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
 		t.Errorf("fresh: %v, want %v", got, want)
+	}
+	if lines := memberRefsStrings(t, s.DB, `SELECT text FROM audit WHERE author = 'migration'`); len(lines) != 0 {
+		t.Errorf("a new board has journal lines: %q", lines)
 	}
 	rows, err := s.PermissionRepo().Schemes(context.Background())
 	Must(t, err)

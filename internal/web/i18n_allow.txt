@@ -3,6 +3,7 @@ go | store/member_refs_migration.go | * | разовая миграция дан
 go | store/assignee_migration.go | * | one-off data migration: audit entry about names left without a link
 go | store/plan_rights_migration.go | * | one-off data migration: audit entry about the granted rights
 go | store/ready_matrix_migration.go | * | one-off data migration: role and scheme names are data, the audit entry is history
+go | store/standard_scheme_migration.go | * | one-off data migration: role names are data, the audit entries are history
 go | store/sprint_tails_migration.go | * | разовая миграция данных: разбор записей журнала, написанных по-русски до ключей событий
 go | store/standard_workflow.go | * | процесс Standard — данные, имена статусов хранятся в базе
 go | store/types.go | * | типы и их сид: данные

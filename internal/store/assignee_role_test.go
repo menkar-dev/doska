@@ -10,6 +10,13 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
+// An administrator's change that moves nobody's rights: the standard scheme step leaves such a scheme alone.
+func changeDefaultScheme(t *testing.T, db *sql.DB) {
+	t.Helper()
+	MustExec(t, db, `INSERT INTO roles(key, name) VALUES ('bystander', 'Bystander')`)
+	MustExec(t, db, `INSERT INTO scheme_grants(scheme_id, permission, role) SELECT id, 'browse', 'bystander' FROM permission_schemes WHERE is_default`)
+}
+
 // A member by name, one through a group and the grants they stand on.
 func seedRightsBefore(t *testing.T, db *sql.DB) []string {
 	t.Helper()

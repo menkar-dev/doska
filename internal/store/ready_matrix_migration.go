@@ -61,8 +61,16 @@ func addReadyMatrix(r pgxRunner, stamp string) error {
 		if !roleThere {
 			break
 		}
-		if done, err := hasGrants(r, id, readyGrants()); err != nil || done {
+		have, err := schemeGrants(r, id)
+		if err != nil {
 			return err
+		}
+		// reporter and author grants came later, the assignee's grew
+		later := []string{issue.RoleKeyReporter, issue.RoleKeyAuthor}
+		for _, want := range []map[string][]string{readyGrants(), standardGrants()} {
+			if slices.Equal(grantList(have, later...), grantList(want, later...)) {
+				return nil
+			}
 		}
 	}
 	if len(taken) > 0 {
@@ -88,23 +96,6 @@ func addReadyMatrix(r pgxRunner, stamp string) error {
 		return err
 	}
 	return auditOnce(r, stamp, "Added role contributor (no members) and permission scheme "+limitedSchemeName+" (no projects)")
-}
-
-func hasGrants(r pgxRunner, scheme any, want map[string][]string) (bool, error) {
-	rows, err := r.rows(`SELECT role, permission FROM scheme_grants WHERE scheme_id = ? AND role NOT IN (?, ?)`, scheme, issue.RoleKeyAuthor, issue.RoleKeyReporter)
-	if err != nil {
-		return false, err
-	}
-	n := 0
-	for _, perms := range want {
-		n += len(perms)
-	}
-	for _, x := range rows {
-		if !slices.Contains(want[migStr(x[0])], migStr(x[1])) {
-			return false, nil
-		}
-	}
-	return len(rows) == n, nil
 }
 
 func auditOnce(r pgxRunner, stamp, text string) error {

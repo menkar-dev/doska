@@ -58,6 +58,7 @@ func TestPgMigrationSplitRights(t *testing.T) {
 	Must(t, err)
 	db, err := openPGDB(url)
 	Must(t, err)
+	changeDefaultScheme(t, db)
 	before := seedOldGrants(t, db)
 	Must(t, db.Close())
 
@@ -93,6 +94,7 @@ func TestPgMigrationAssigneeRole(t *testing.T) {
 	Must(t, err)
 	db, err := openPGDB(url)
 	Must(t, err)
+	changeDefaultScheme(t, db)
 	before := seedRightsBefore(t, db)
 	Must(t, db.Close())
 
