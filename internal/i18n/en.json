@@ -3084,7 +3084,7 @@
   "mode.to_full": "Switch to Full?",
   "mode.stays": "Stays",
   "mode.hidden": "Hidden, not deleted",
-  "mode.dlg_checklist": "The «Done» checklist will be switched on for the cards. It stays on if you switch back.",
+  "mode.dlg_checklist": "A checklist will be switched on for the cards. It stays on if you switch back.",
   "mode.shown": "Shown again",
   "mode.columns": "Columns",
   "mode.cards": "Cards",
