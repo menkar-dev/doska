@@ -13,14 +13,16 @@
 <section class="ps-sec" data-usage-group="{{.Key}}" aria-labelledby="h-usage-{{.Key}}">
   <header><h2 id="h-usage-{{.Key}}">{{trk "usage.group." .Key}}</h2></header>
   <div class="body">
-  <table class="set-table usage">
+  {{if .Rows}}<table class="set-table usage">
     <thead><tr><th>{{tr "usage.name"}}</th><th>{{tr "usage.week"}}</th><th>{{tr "usage.month"}}</th></tr></thead>
     <tbody>{{range .Rows}}
-      <tr data-counter="{{.Name}}"{{if not .Month}} class="unused"{{end}}><th scope="row">{{trk "usage.n." .Name}}</th>
+      <tr data-counter="{{.Name}}"><th scope="row">{{trk "usage.n." .Name}}</th>
         <td><span class="usage-cell"><span class="bar" aria-hidden="true"><i style="width:{{pct .Week $g.MaxWeek}}%"></i></span><span class="num">{{.Week}}</span></span></td>
         <td><span class="usage-cell"><span class="bar" aria-hidden="true"><i style="width:{{pct .Month $g.MaxMonth}}%"></i></span><span class="num">{{.Month}}</span></span></td></tr>{{end}}
     </tbody>
-  </table>
+  </table>{{end}}
+  {{if .Unused}}<details class="usage-none"><summary>{{tr "usage.unused"}} <span class="num">{{len .Unused}}</span></summary>
+    <ul>{{range .Unused}}<li data-unused="{{.}}">{{trk "usage.n." .}}</li>{{end}}</ul></details>{{end}}
   </div>
 </section>
 {{end}}

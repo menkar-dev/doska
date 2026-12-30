@@ -164,6 +164,21 @@ func TestUsageService(t *testing.T) {
 		t.Fatalf("after delete: %v %v", usageRows(t, st), err)
 	}
 
+	// each turn of the switch and the deletion are in the settings log
+	log, err := New(st).Audit().Recent(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range log {
+		if e.Subject == "usage" {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Fatalf("log entries: %d of %d", n, len(log))
+	}
+
 	// switching off drops what is not written yet
 	s.Count("use.fold_all", issue.UsagePeople, 1)
 	s.SetEnabled(ctx, false)

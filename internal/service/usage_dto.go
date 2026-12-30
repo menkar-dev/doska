@@ -6,11 +6,12 @@ type UsageRowDTO struct {
 	Month int
 }
 
-// Rows are sorted from the most used to the least used; unused names are there with zeros.
+// Rows are sorted from the most used to the least used.
 type UsageGroupDTO struct {
 	Key               string // screens, controls, agents
 	MaxWeek, MaxMonth int
 	Rows              []UsageRowDTO
+	Unused            []string
 }
 
 type UsageReportDTO struct {

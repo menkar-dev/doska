@@ -16,7 +16,7 @@ func TestBrowserUsageStatistics(t *testing.T) {
 		u.login()
 		u.lang("ru")
 		week := func(name string) int {
-			return u.jsInt(`Number(document.querySelector('[data-counter="` + name + `"] td .num').textContent)`)
+			return u.jsInt(`Number(document.querySelector('[data-counter="` + name + `"] td .num')?.textContent ?? 0)`)
 		}
 
 		// off: the browser sends nothing
@@ -83,6 +83,6 @@ func TestBrowserUsageStatistics(t *testing.T) {
 
 		u.open("/settings/usage")
 		u.click(`[data-usage-delete]`)
-		u.wait("all gone", `document.querySelector('[data-counter="use.fold_all"] td .num')?.textContent === "0"`)
+		u.wait("all gone", `!document.querySelector("[data-counter]") && !!document.querySelector('[data-unused="use.fold_all"]')`)
 	})
 }

@@ -116,7 +116,7 @@ func TestUsageCounting(t *testing.T) {
 
 	do("GET", "/api/v1/issues?jql=text+~+%22nothing-like-this%22", "", nil, bearer...)
 	do("GET", "/api/v1/projects", "", anna)
-	if a, b := total("api.read", "agents"), total("use.jql", "agents"); a != 1 || b != 1 {
+	if a, b := total("api.read", "agents"), total("api.jql", "agents"); a != 1 || b != 1 {
 		t.Fatalf("agents: read %d, jql %d", a, b)
 	}
 	if total("api.read", "people") != 0 {

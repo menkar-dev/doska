@@ -9,17 +9,23 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-const fieldUsage = "usage_statistics"
+const (
+	fieldUsage   = "usage_statistics"
+	usageSubject = "usage"
+)
 
 type usageCfg struct {
 	Enabled bool `json:"enabled"`
 }
 
-type usageRepo struct{ q *sql.DB }
+type usageRepo struct {
+	s *Store
+	q *sql.DB
+}
 
 var _ issue.UsageRepo = usageRepo{}
 
-func (s *Store) UsageRepo() issue.UsageRepo { return usageRepo{s.DB} }
+func (s *Store) UsageRepo() issue.UsageRepo { return usageRepo{s, s.DB} }
 
 func (r usageRepo) UsageEnabled(ctx context.Context) (bool, error) {
 	var raw string
@@ -35,14 +41,22 @@ func (r usageRepo) UsageEnabled(ctx context.Context) (bool, error) {
 	return c.Enabled, err
 }
 
-func (r usageRepo) SetUsageEnabled(ctx context.Context, on bool) error {
+func (r usageRepo) SetUsageEnabled(ctx context.Context, on bool, author string) error {
 	cfg, err := json.Marshal(usageCfg{on})
 	if err != nil {
 		return err
 	}
-	_, err = r.q.ExecContext(ctx, `INSERT INTO fields(key, name, type, config) VALUES (?, 'Usage statistics', 'settings', ?)
-		ON CONFLICT (key) DO UPDATE SET config = excluded.config`, fieldUsage, string(cfg))
-	return err
+	ev := issue.Ev("au.usage_off")
+	if on {
+		ev = issue.Ev("au.usage_on")
+	}
+	return r.s.Write(ctx, func(tx Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO fields(key, name, type, config) VALUES (?, 'Usage statistics', 'settings', ?)
+			ON CONFLICT (key) DO UPDATE SET config = excluded.config`, fieldUsage, string(cfg)); err != nil {
+			return err
+		}
+		return r.s.auditTx(tx).Audit(ctx, author, usageSubject, ev)
+	})
 }
 
 type usageRowJSON struct {
@@ -94,7 +108,11 @@ func (r usageRepo) DeleteUsageBefore(ctx context.Context, day string) error {
 	return err
 }
 
-func (r usageRepo) DeleteUsage(ctx context.Context) error {
-	_, err := r.q.ExecContext(ctx, `DELETE FROM usage_counters`)
-	return err
+func (r usageRepo) DeleteUsage(ctx context.Context, author string) error {
+	return r.s.Write(ctx, func(tx Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM usage_counters`); err != nil {
+			return err
+		}
+		return r.s.auditTx(tx).Audit(ctx, author, usageSubject, issue.Ev("au.usage_deleted"))
+	})
 }

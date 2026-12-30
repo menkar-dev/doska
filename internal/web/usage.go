@@ -71,7 +71,7 @@ func (a *app) countUsage(next http.Handler) http.Handler {
 			}
 			a.count(name, issue.UsageAgents)
 			if asked && sw.code < 300 {
-				a.count(issue.UsageJQL, issue.UsageAgents)
+				a.count(issue.UsageAPIJQL, issue.UsageAgents)
 			}
 		default:
 			// the mux has filled in the pattern by now

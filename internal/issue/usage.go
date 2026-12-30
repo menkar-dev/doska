@@ -25,6 +25,8 @@ const (
 	UsageAPIRead     = "api.read"
 	UsageAPIWrite    = "api.write"
 	UsageMCPCall     = "mcp.call"
+	UsageAPIJQL      = "api.jql"
+	UsageAPIEmpty    = "api.empty"
 )
 
 var (
@@ -35,7 +37,7 @@ var (
 	UsageBrowser = []string{"use.quick_filter", "use.filters_popup", "use.group.none", "use.group.epic",
 		"use.group.assignee", "use.group.status", "use.fold_all", "form.issue.dropped", "error.shown"}
 	UsageServer     = []string{UsageJQL, UsageSearchEmpty, UsageErrorPage}
-	UsageAgentNames = []string{UsageAPIRead, UsageAPIWrite, UsageMCPCall, UsageJQL, UsageSearchEmpty}
+	UsageAgentNames = []string{UsageAPIRead, UsageAPIWrite, UsageMCPCall, UsageAPIJQL, UsageAPIEmpty}
 )
 
 type UsageRow struct {
@@ -54,10 +56,11 @@ type UsageTotal struct {
 
 type UsageRepo interface {
 	UsageEnabled(ctx context.Context) (bool, error)
-	SetUsageEnabled(ctx context.Context, on bool) error
+	// both write the audit entry in the same transaction
+	SetUsageEnabled(ctx context.Context, on bool, author string) error
 	// adds to the rows that are there, so several processes may write one row
 	AddUsage(ctx context.Context, rows []UsageRow) error
 	UsageTotals(ctx context.Context, weekFrom, monthFrom string) ([]UsageTotal, error)
 	DeleteUsageBefore(ctx context.Context, day string) error
-	DeleteUsage(ctx context.Context) error
+	DeleteUsage(ctx context.Context, author string) error
 }

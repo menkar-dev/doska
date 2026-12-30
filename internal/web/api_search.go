@@ -39,7 +39,7 @@ func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		if len(res.Tasks) == 0 && authOf(r) == viaBearer {
-			a.count(issue.UsageSearchEmpty, issue.UsageAgents)
+			a.count(issue.UsageAPIEmpty, issue.UsageAgents)
 		}
 		return res.Tasks, nil
 	}, func(env pageOf, _ []*store.Task) any {

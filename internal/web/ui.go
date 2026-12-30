@@ -1843,8 +1843,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	// another process may have turned it
 	if err := a.svc.Usage().Load(ctx); err != nil {
-		uiErr(w, r, err)
-		return
+		log.Printf("usage statistics: %v", err)
 	}
 	recording := a.svc.Usage().Enabled()
 	a.render(w, r, a.pg(r).settingsWS, struct {

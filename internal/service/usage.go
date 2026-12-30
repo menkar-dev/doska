@@ -28,6 +28,7 @@ type UsageService struct {
 	acl  Access
 	now  func() time.Time
 
+	turn    sync.Mutex // the switch in the database and in memory change together
 	enabled atomic.Bool
 	names   map[string]int // read only after NewUsageService
 	counts  [][2]atomic.Int64
@@ -87,6 +88,8 @@ func (s *UsageService) CountBrowser(counts map[string]int) error {
 
 // Load reads the switch; another process may have turned it.
 func (s *UsageService) Load(ctx context.Context) error {
+	s.turn.Lock()
+	defer s.turn.Unlock()
 	on, err := s.repo.UsageEnabled(ctx)
 	if err == nil {
 		s.enabled.Store(on)
@@ -98,7 +101,9 @@ func (s *UsageService) SetEnabled(ctx context.Context, on bool) error {
 	if err := s.requireAdmin(ctx); err != nil {
 		return err
 	}
-	if err := s.repo.SetUsageEnabled(ctx, on); err != nil {
+	s.turn.Lock()
+	defer s.turn.Unlock()
+	if err := s.repo.SetUsageEnabled(ctx, on, issue.AuditWho(ctx)); err != nil {
 		return err
 	}
 	s.enabled.Store(on)
@@ -108,7 +113,7 @@ func (s *UsageService) SetEnabled(ctx context.Context, on bool) error {
 	return nil
 }
 
-// drain moves the counters to pending under the day they were taken; mu is held.
+// drain moves the counters to pending under today: the last minute before midnight goes to the new day. mu is held.
 func (s *UsageService) drain() {
 	day := s.now().Format(store.DateLayout)
 	for name, i := range s.names {
@@ -213,6 +218,10 @@ func (s *UsageService) Report(ctx context.Context) (UsageReportDTO, error) {
 		g := UsageGroupDTO{Key: key}
 		for _, n := range names {
 			t := by[at{n, audience}]
+			if t.Month == 0 {
+				g.Unused = append(g.Unused, n)
+				continue
+			}
 			g.Rows = append(g.Rows, UsageRowDTO{Name: n, Week: int(t.Week), Month: int(t.Month)})
 			g.MaxWeek, g.MaxMonth = max(g.MaxWeek, int(t.Week)), max(g.MaxMonth, int(t.Month))
 		}
@@ -238,7 +247,7 @@ func (s *UsageService) DeleteAll(ctx context.Context) error {
 	defer s.mu.Unlock()
 	s.drain()
 	clear(s.pending)
-	return s.repo.DeleteUsage(ctx)
+	return s.repo.DeleteUsage(ctx, issue.AuditWho(ctx))
 }
 
 func (s *UsageService) requireAdmin(ctx context.Context) error {
