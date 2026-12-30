@@ -88,8 +88,7 @@
   if (project) {
     project.addEventListener("change", (e) => {
       if (!e.target.matches("[data-ext-use]")) return;
-      const strict = e.target.closest("[data-ext]").querySelector(".ext-strict");
-      if (strict) strict.hidden = !e.target.checked;
+      for (const x of e.target.closest("[data-ext]").querySelectorAll(".ext-strict, .ext-set")) x.hidden = !e.target.checked;
     });
     project.addEventListener("click", async (e) => {
       if (!e.target.closest("[data-save]")) return;
@@ -97,8 +96,17 @@
       try {
         for (const row of project.querySelectorAll("[data-ext]")) {
           const use = row.querySelector("[data-ext-use]"), strict = row.querySelector("[data-ext-strict]");
-          const changed = [use, strict].some((i) => i && String(i.checked) !== i.dataset.orig);
-          if (changed && !use.disabled) await api("PUT", url + encodeURIComponent(row.dataset.ext), { on: use.checked, strict: !!strict && strict.checked });
+          const settings = {};
+          let changed = [use, strict].some((i) => i && String(i.checked) !== i.dataset.orig);
+          for (const i of row.querySelectorAll("[data-ext-set]")) {
+            const box = i.dataset.type === "boolean";
+            // a number field with a slip in it reads as empty
+            if (i.validity.badInput) throw new Error(T("js.extensions.bad_number"));
+            if ((box ? String(i.checked) : i.value) === i.dataset.orig) continue;
+            settings[i.dataset.extSet] = box ? i.checked : i.value === "" ? null : i.dataset.type === "number" ? Number(i.value) : i.value;
+            changed = true;
+          }
+          if (changed && !use.disabled) await api("PUT", url + encodeURIComponent(row.dataset.ext), { on: use.checked, strict: !!strict && strict.checked, settings });
         }
         later(T("js.extensions.saved"));
       } catch (err) { fail(err); }

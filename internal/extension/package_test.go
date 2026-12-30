@@ -79,7 +79,7 @@ func TestReadRefuses(t *testing.T) {
 		"no manifest":   {pack(t, main0), "err.ext.no_file"},
 		"bad id":        {pack(t, entry{name: "manifest.json", text: `{"id":"A b","name":"n","version":"1","api":1}`}, main0), "err.ext.manifest"},
 		"newer api":     {pack(t, entry{name: "manifest.json", text: `{"id":"ab","name":"n","version":"1","api":2}`}, main0), "err.ext.api"},
-		"unknown key":   {pack(t, entry{name: "manifest.json", text: `{"id":"ab","name":"n","version":"1","api":1,"settings":[]}`}, main0), "err.ext.key"},
+		"unknown key":   {pack(t, entry{name: "manifest.json", text: `{"id":"ab","name":"n","version":"1","api":1,"setings":[]}`}, main0), "err.ext.key"},
 		"key by case":   {pack(t, entry{name: "manifest.json", text: `{"id":"ab","Name":"n","version":"1","api":1}`}, main0), "err.ext.key"},
 		"unknown point": {pack(t, entry{name: "manifest.json", text: `{"id":"ab","name":"n","version":"1","api":1,"points":["on.changed"]}`}, main0), "err.ext.point"},
 		"no point":      {pack(t, entry{name: "manifest.json", text: `{"id":"ab","name":"n","version":"1","api":1,"points":[]}`}, main0), "err.ext.manifest"},
@@ -108,7 +108,7 @@ func TestNoRuleNoSession(t *testing.T) {
 
 type busy struct{}
 
-func (busy) Run(map[string]any, luarule.Limits) (luarule.Verdict, error) {
+func (busy) Run(map[string]any, map[string]any, luarule.Limits) (luarule.Verdict, error) {
 	return luarule.Verdict{}, luarule.ErrBusy
 }
 

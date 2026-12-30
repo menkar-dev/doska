@@ -31,3 +31,11 @@ test("other moves are not looked at", {
   to = "ready",
   want = "pass",
 })
+
+test("a project may count story points only", {
+  settings = { hours_count = false },
+  issue = { estimate_hours = 1.5 },
+  from = "ready",
+  to = "in_progress",
+  want = "refuse",
+})

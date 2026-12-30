@@ -41,7 +41,8 @@ type Manifest struct {
 	Description string `json:"description"`
 	API         int    `json:"api"`
 	// Points the package takes part in; left out, it is the status rule.
-	Points []string `json:"points"`
+	Points   []string  `json:"points"`
+	Settings []Setting `json:"-"`
 }
 
 type File struct {
@@ -155,7 +156,7 @@ func (p *Package) manifest() error {
 	return nil
 }
 
-var manifestKeys = []string{"id", "name", "version", "author", "description", "api", "points"}
+var manifestKeys = []string{"id", "name", "version", "author", "description", "api", "points", "settings"}
 
 // decode refuses what this version of the API does not know. The version goes first: a newer one may have new keys.
 func (p *Package) decode(text []byte) error {
@@ -182,6 +183,10 @@ func (p *Package) decode(text []byte) error {
 			key, _, _ = strings.Cut(wrong.Field, ".")
 		}
 		return i18n.Invalid("err.ext.manifest", key)
+	}
+	var err error
+	if p.Settings, err = parseSettings(raw["settings"]); err != nil {
+		return err
 	}
 	if p.Points == nil {
 		p.Points = []string{luaapi.RuleStatus}
@@ -212,7 +217,8 @@ func (p *Package) Compile() (*luarule.Program, error) {
 			files = append(files, file)
 		}
 	}
-	prog, err := luarule.Compile(append(files, main...), luarule.Limits{Time: CallTime, Memory: CallMemory})
+	defaults, _ := Effective(p.Settings, nil)
+	prog, err := luarule.Compile(append(files, main...), defaults, luarule.Limits{Time: CallTime, Memory: CallMemory})
 	if err != nil {
 		return nil, i18n.Invalid("err.ext.script", Reason(err))
 	}

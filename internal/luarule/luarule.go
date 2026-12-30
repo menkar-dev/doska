@@ -63,7 +63,7 @@ var compileLimits = Limits{Time: time.Second, Memory: 64 << 20}
 
 // Compile builds the files, in the order given, and runs them once, within the limits of a call, to see that they
 // register a rule.
-func Compile(files []File, trial Limits) (*Program, error) {
+func Compile(files []File, settings map[string]any, trial Limits) (*Program, error) {
 	p := &Program{}
 	r, _ := newRuntime()
 	err := guard(r, compileLimits, func() error {
@@ -82,18 +82,19 @@ func Compile(files []File, trial Limits) (*Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := p.bounded(nil, trial); err != nil {
+	if _, err := p.bounded(nil, settings, trial); err != nil {
 		return nil, err
 	}
 	return p, nil
 }
 
 // Run asks the rule about one change. Everything, loading included, is inside the limits.
-func (p *Program) Run(event map[string]any, l Limits) (Verdict, error) {
+// settings is what doska.settings holds.
+func (p *Program) Run(event, settings map[string]any, l Limits) (Verdict, error) {
 	if event == nil {
 		event = map[string]any{}
 	}
-	return p.bounded(event, l)
+	return p.bounded(event, settings, l)
 }
 
 // The engine looks at its clock once in 10 000 steps, and one step may compare two strings of megabytes. So the call
@@ -106,7 +107,7 @@ const (
 var abandoned atomic.Int32
 
 // bounded touches nothing of the caller after it returns: the goroutine only reads the program and the event.
-func (p *Program) bounded(event map[string]any, l Limits) (Verdict, error) {
+func (p *Program) bounded(event, settings map[string]any, l Limits) (Verdict, error) {
 	if abandoned.Load() >= maxAbandoned {
 		return Verdict{}, ErrBusy
 	}
@@ -117,7 +118,7 @@ func (p *Program) bounded(event map[string]any, l Limits) (Verdict, error) {
 	done := make(chan result, 1)
 	var settled atomic.Bool // by whoever comes first: the end of the call or the end of the waiting
 	go func() {
-		v, err := p.run(event, l)
+		v, err := p.run(event, settings, l)
 		if !settled.CompareAndSwap(false, true) {
 			abandoned.Add(-1)
 		}
@@ -139,7 +140,7 @@ func (p *Program) bounded(event map[string]any, l Limits) (Verdict, error) {
 }
 
 // run with a nil event only loads the package.
-func (p *Program) run(event map[string]any, l Limits) (v Verdict, err error) {
+func (p *Program) run(event, settings map[string]any, l Limits) (v Verdict, err error) {
 	// this goroutine has nobody above it to catch a panic
 	defer func() {
 		if p := recover(); p != nil {
@@ -149,7 +150,7 @@ func (p *Program) run(event map[string]any, l Limits) (v Verdict, err error) {
 	r, env := newRuntime()
 	var handler rt.Value
 	verdicts := map[*rt.Table]Verdict{}
-	registerAPI(r, env, &handler, verdicts)
+	registerAPI(r, env, settings, &handler, verdicts)
 	err = guard(r, l, func() error {
 		t := r.MainThread()
 		for _, u := range p.units {
@@ -261,10 +262,15 @@ func newRuntime() (*rt.Runtime, *rt.Table) {
 	return r, env
 }
 
-func registerAPI(r *rt.Runtime, env *rt.Table, handler *rt.Value, verdicts map[*rt.Table]Verdict) {
+func registerAPI(r *rt.Runtime, env *rt.Table, settings map[string]any, handler *rt.Value, verdicts map[*rt.Table]Verdict) {
 	doska, rule := rt.NewTable(), rt.NewTable()
 	r.SetEnv(env, "doska", rt.TableValue(doska))
 	r.SetEnv(doska, "rule", rt.TableValue(rule))
+	values := rt.NewTable()
+	for k, v := range settings {
+		r.SetTable(values, rt.StringValue(k), toValue(r, v))
+	}
+	r.SetEnv(doska, "settings", rt.TableValue(values))
 	status := strings.TrimPrefix(luaapi.RuleStatus, "rule.")
 	fns := []*rt.GoFunction{r.SetEnvGoFunc(rule, status, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if err := c.Check1Arg(); err != nil {

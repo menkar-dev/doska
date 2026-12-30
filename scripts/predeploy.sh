@@ -20,6 +20,11 @@ if go tool nm "$bin" | grep -E 'NewTestStore|\.OpenMem|\.MustExec|\.RoleWF|\.PgT
 fi
 echo "== ворота: тесты (одноразовый postgres)"
 scripts/pg-test.sh
+echo "== ворота: тесты примеров расширений"
+for ext in examples/extensions/*/; do
+  [ -f "$ext/manifest.json" ] || continue
+  go run ./cmd/doska ext test "$ext"
+done
 echo "== ворота: сборка Docker-образа"
 # Файл, не попавший в Dockerfile (*.sql под go:embed), проходит vet и тесты, но ломает сборку образа.
 # Тег отдельный: `doska:local` остаётся прежним образом для отката.

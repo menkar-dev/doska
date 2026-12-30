@@ -37,8 +37,8 @@ func (e *extEnv) boardAnswer(t *testing.T, ext string, c *extdev.Case) extdev.An
 				body[k] = v
 			}
 		}
-		e.use(t, ext, "infra", false)
-		defer e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/"+ext, map[string]any{"on": false}, 200)
+		e.useWith(t, ext, c.Settings)
+		defer e.stop(t, ext, c.Settings)
 		code := map[string]int{"pass": 201, "warn": 409, "refuse": 400}[c.Want]
 		return answerOf(t, e.owner.want(t, "POST", "/api/v1/issues", body, code), c.Want)
 	}
@@ -96,10 +96,25 @@ func (e *extEnv) boardAnswer(t *testing.T, ext string, c *extdev.Case) extdev.An
 			exec(`INSERT INTO git_pull_links(repo_id, number, task_id) VALUES (?, ?, ?)`, repo, p["number"], created.ID)
 		}
 	}
-	e.use(t, ext, "infra", false)
-	defer e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/"+ext, map[string]any{"on": false}, 200)
+	e.useWith(t, ext, c.Settings)
+	defer e.stop(t, ext, c.Settings)
 	code := map[string]int{"pass": 200, "warn": 409, "refuse": 400}[c.Want]
 	return answerOf(t, []byte(e.move(t, created.ID, c.To, false, code)), c.Want)
+}
+
+func (e *extEnv) useWith(t *testing.T, ext string, settings map[string]any) {
+	t.Helper()
+	e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/"+ext, map[string]any{"on": true, "settings": settings}, 200)
+}
+
+// stop also puts the settings of a case back to their defaults.
+func (e *extEnv) stop(t *testing.T, ext string, settings map[string]any) {
+	t.Helper()
+	reset := map[string]any{}
+	for k := range settings {
+		reset[k] = nil
+	}
+	e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/"+ext, map[string]any{"on": false, "settings": reset}, 200)
 }
 
 func answerOf(t *testing.T, body []byte, kind string) extdev.Answer {

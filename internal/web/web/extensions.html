@@ -28,7 +28,19 @@
     <div class="ext-b"><p>{{.Description}}</p>
       {{if eq .State "on"}}<label class="ext-strict" {{if not .On}}hidden{{end}}><input type="checkbox" data-track data-ext-strict {{if .Strict}}checked{{end}} {{if $.ReadOnly}}disabled{{end}}> {{tr "set.ext_strict"}}</label>
       {{else if eq .State "errors"}}<p><span class="bad">{{tr "set.ext_self_project" $.MaxFails}}</span></p>
-      {{else}}<p>{{tr "set.ext_off_project"}}</p>{{end}}</div>
+      {{else}}<p>{{tr "set.ext_off_project"}}</p>{{end}}
+      {{if and .Settings (eq .State "on")}}{{$id := .ID}}<div class="ext-set" {{if not .On}}hidden{{end}}>
+        {{if and .On .Missing}}<p class="ext-miss"><span class="bad">{{tr "set.ext_missing"}}</span></p>{{end}}
+        <div class="ps-form">{{range .Settings}}{{$field := printf "ext-%s-%s" $id .Key}}
+          <label for="{{$field}}">{{.Title}}{{if .Required}} <span class="ext-meta">· {{tr "set.ext_required"}}</span>{{end}}</label>
+          {{if eq .Type "boolean"}}<div><input id="{{$field}}" type="checkbox" data-track data-ext-set="{{.Key}}" data-type="boolean" {{if .Checked}}checked{{end}} {{if $.ReadOnly}}disabled{{end}}></div>
+          {{else if eq .Type "choice"}}{{$value := .Shown}}<div><select id="{{$field}}" data-track data-ext-set="{{.Key}}" data-type="choice" {{if $.ReadOnly}}disabled{{end}}>
+            <option value="">{{if .DefaultShown}}{{tr "set.ext_default" .DefaultShown}}{{else}}{{tr "set.ext_no_value"}}{{end}}</option>
+            {{range .Options}}<option value="{{.}}" {{if eq . $value}}selected{{end}}>{{.}}</option>{{end}}
+          </select></div>
+          {{else}}<input id="{{$field}}" {{if eq .Type "number"}}type="number" step="any" class="ps-short"{{else}}type="text" maxlength="500"{{end}} data-track data-ext-set="{{.Key}}" data-type="{{.Type}}" value="{{.Shown}}" {{if .DefaultShown}}placeholder="{{tr "set.ext_default" .DefaultShown}}"{{end}} {{if $.ReadOnly}}disabled{{end}}>{{end}}{{end}}
+        </div>
+      </div>{{end}}</div>
   </div>{{end}}
   </div>
   {{if not .ReadOnly}}{{template "set-save" "extensions"}}{{end}}

@@ -1,5 +1,5 @@
 doska.rule.status(function(e)
-  if e.to.key ~= "qa" or e.issue.type == "epic" then
+  if e.to.key ~= doska.settings.status or e.issue.type == "epic" then
     return
   end
   if #e.issue.pulls == 0 then
@@ -9,8 +9,9 @@ doska.rule.status(function(e)
     if p.state == "open" and p.tests == "failed" then
       return doska.refuse("Tests failed in pull request #" .. p.number)
     end
-    if p.state == "open" and p.tests == "running" then
-      return doska.warn("Tests are still running in pull request #" .. p.number)
+    if p.state == "open" and p.tests == "running" and doska.settings.running ~= "pass" then
+      local answer = doska.settings.running == "refuse" and doska.refuse or doska.warn
+      return answer("Tests are still running in pull request #" .. p.number)
     end
   end
 end)

@@ -1,9 +1,15 @@
 {
   "id": "tests-first",
   "name": "Tests first",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Doska examples",
   "description": "An issue goes to Testing when the tests of its pull requests have passed.",
   "api": 1,
-  "points": ["rule.status"]
+  "points": ["rule.status"],
+  "settings": [
+    {"key": "status", "title": {"en": "Status that needs passed tests (key)", "ru": "Статус, для которого нужны пройденные тесты (ключ)"},
+      "type": "text", "default": "qa", "required": true},
+    {"key": "running", "title": {"en": "While tests are running", "ru": "Пока тесты идут"},
+      "type": "choice", "options": ["warn", "refuse", "pass"], "default": "warn"}
+  ]
 }

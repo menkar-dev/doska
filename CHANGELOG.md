@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Extensions have settings: the manifest lists them (text, number, yes or no, choice), a project administrator fills
+  them in where the extension is turned on, and the rule reads `doska.settings`. They are not for secrets.
 - More fits on the screen: a board card of size M has one bottom line, backlog rows are lower, margins are narrower and
   column names take two lines. On a computer the header holds "Settings", "Command", the shortcuts and the language; the
   version and source link are in the avatar menu.

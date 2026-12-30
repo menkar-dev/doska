@@ -337,7 +337,7 @@ func TestExtensionVersionsAndRights(t *testing.T) {
 	setRole(t, e.owner, "infra", adminID, "administrator")
 	setRole(t, e.owner, "other", plainID, "")
 	setRole(t, e.owner, "other", adminID, "")
-	off := map[string]any{"on": false, "strict": false}
+	off := map[string]any{"on": false, "strict": false, "settings": map[string]any{"limit": 1}}
 	for name, c := range map[string]struct {
 		token, project string
 		code           int

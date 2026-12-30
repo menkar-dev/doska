@@ -7,7 +7,7 @@ refuses it with its own words. The screen, REST, MCP, commands and bulk edit ans
 
 > **Trial API.** This is version 1 of the API, and it is a trial one until Doska 1.0.
 
-A rule sees one issue and the move. It writes nothing and has no files, network or secrets.
+A rule sees one issue, the move and the settings of the project. It writes nothing and has no files, network or secrets.
 
 ## From nothing to a working rule
 
@@ -98,7 +98,59 @@ Any other file is refused. So are links, and two names that differ only in the c
 | `author` | no | Up to 80 characters |
 | `description` | no | Up to 300 characters |
 
-Any other key is refused, and so is an unknown point or version of the API. Version 1 has no settings.
+Any other key is refused, and so is an unknown point or version of the API.
+
+## Settings
+
+A setting is a value that differs between projects: a limit, the key of a status, a choice.
+
+```json
+"settings": [
+  { "key": "max_points", "title": { "en": "Largest estimate", "ru": "Наибольшая оценка" },
+    "type": "number", "default": 8, "required": true },
+  { "key": "mode", "title": "Over the limit", "type": "choice", "options": ["warn", "refuse"], "default": "warn" }
+]
+```
+
+| Key | Required | Value |
+|---|---|---|
+| `key` | yes | 1 to 40 characters: small Latin letters, digits, `_`; starts with a letter |
+| `title` | yes | A text, or texts by language (`en`, `ru`) with `en` among them; up to 80 characters |
+| `type` | yes | `text`, `number`, `boolean` (yes or no) or `choice` |
+| `options` | for `choice` only | 1 to 32 different texts, shown as written |
+| `default` | no | A value of the type. A `boolean` without one is `false` |
+| `required` | no | The extension cannot be turned on in a project while this setting has no value |
+
+A manifest holds up to 16 settings. An unknown key or type, and a default of another type, are refused at packing and
+at installing.
+
+The rule reads them from `doska.settings`:
+
+```lua
+doska.rule.status(function(e)
+  local max = doska.settings.max_points
+  if (e.issue.estimate or 0) > max then
+    local answer = doska.settings.mode == "refuse" and doska.refuse or doska.warn
+    return answer("The estimate is over " .. max)
+  end
+end)
+```
+
+A `text` setting is a `string` (up to 500 characters), `number` a number (a whole one is an integer), `boolean` a
+`boolean`, `choice` one of its options. A setting without a value is `nil`, and so is a misspelled name.
+
+A project administrator fills them in on the settings of the project, section Extensions, where the extension is turned
+on. Over REST, `PUT /api/v1/projects/{key}/extensions/{id}` takes `"settings": {"max_points": 5}` with `on` and
+`strict`: only what is sent changes, and `null` or `""` goes back to the default. As with turning on, this is for a
+person with the right to administer the project, not for an agent or the shared token.
+
+The values are kept per project, also while the extension is off. After a new version, or a return to an earlier one, a
+value that still fits its setting is used and any other gives way to the default. If the new version has a required
+setting without a default, the rule is not asked until it is filled in: the change is treated as with a broken rule, and
+no error is counted.
+
+**Settings are not for secrets.** The values are shown on the page and written to the history of the project. Version 1
+has no place for tokens or passwords.
 
 ## The rule
 
@@ -255,6 +307,19 @@ test("failed tests are refused", {
 Without `board` the project is `DEMO` and the statuses are those of the standard workflow: `todo`, `ready`,
 `in_progress`, `review`, `qa`, `waiting_owner`, `done`, `cancelled`.
 
+`settings` gives values of settings for the case; the others have their defaults, as in a project where nothing is
+filled in. A name that is not in the manifest and a value of another type are errors.
+
+```lua
+test("a project may allow more", {
+  settings = { max_points = 13 },
+  issue = { estimate = 13 },
+  from = "ready",
+  to = "in_progress",
+  want = "pass",
+})
+```
+
 `issue` holds only what matters to the case, with the field names above; a misspelled name is an error. What is left out
 is empty. Without a word, an issue is a `task` of priority `P2` with the key `DEMO-1`, and a pull request is `open`.
 
@@ -269,6 +334,7 @@ The board gives a new issue (`from = ""`) no `key`, `fields`, `checklists`, `bra
 | `from` | `string` | Key of the status it leaves; `""` for a new issue |
 | `to` | `string` | Key of the status it moves to |
 | `who?` | `string` | `tester` when not given |
+| `settings?` | `table<string, string\|number\|boolean>` | Values of settings by key |
 | `want` | `"pass"\|"warn"\|"refuse"` | The answer expected |
 | `text?` | `string` | A part of the text of the warning or refusal |
 
@@ -325,5 +391,7 @@ In `doska ext test` a broken rule fails the case and shows the reason.
 `"api": 1` in the manifest names the version of everything on this page.
 
 - Inside a version things are only added: fields, functions, points. A rule written for it goes on working.
+- Settings were added to version 1 this way: a package without them behaves as before. A board that has no settings yet
+  refuses a package with them and names the unknown key `settings`.
 - The board refuses a package of a version it does not know, and says which one it speaks.
 - Until Doska 1.0 the API is a trial one: it may still change, and the release notes will say how.

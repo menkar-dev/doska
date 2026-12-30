@@ -75,10 +75,12 @@ func (a *app) apiProjectExtension(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		On     bool `json:"on"`
 		Strict bool `json:"strict"`
+		// only what changes; null goes back to the default
+		Settings map[string]any `json:"settings"`
 	}
 	err := readJSON(r, &in)
 	if err == nil {
-		err = a.svc.Extensions().SetForProject(r.Context(), r.PathValue("key"), r.PathValue("id"), in.On, in.Strict)
+		err = a.svc.Extensions().SetForProject(r.Context(), r.PathValue("key"), r.PathValue("id"), in.On, in.Strict, in.Settings)
 	}
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }

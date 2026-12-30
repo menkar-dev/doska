@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"log"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -11,10 +13,16 @@ import (
 	"github.com/menkar-dev/doska/internal/extension"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
-	"github.com/menkar-dev/doska/internal/luarule"
 )
 
 const extensionErrorsShown = 20
+
+type compiledRule struct {
+	program  extension.Program
+	settings []extension.Setting
+}
+
+type projectExtension struct{ id, project string }
 
 // ExtensionService installs extensions and keeps the registry of their rules as the database says.
 type ExtensionService struct {
@@ -28,11 +36,11 @@ type ExtensionService struct {
 	mu       sync.Mutex
 	disabled bool // by the start flag
 	rev      int64
-	compiled map[int64]*extension.Rule // by version
+	compiled map[int64]compiledRule // by version
 }
 
 func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, stamp func() string) *ExtensionService {
-	s := &ExtensionService{repo: repo, units: units, stamp: stamp, registry: &extension.Registry{}, compiled: map[int64]*extension.Rule{}}
+	s := &ExtensionService{repo: repo, units: units, stamp: stamp, registry: &extension.Registry{}, compiled: map[int64]compiledRule{}}
 	s.registry.Persist = s.persist
 	return s
 }
@@ -61,46 +69,90 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	stored, err := s.stored(ctx)
+	if err != nil {
+		return err
+	}
 	var rules []*extension.Rule
-	compiled := map[int64]*extension.Rule{}
+	compiled := map[int64]compiledRule{}
 	for _, e := range rows {
 		if e.Disabled != "" || len(e.Uses) == 0 {
 			continue
 		}
-		rule := s.compiled[e.Current]
-		if rule == nil {
+		c, ok := s.compiled[e.Current]
+		if !ok {
 			v, err := s.repo.ExtensionVersion(ctx, e.Current)
 			if err != nil {
 				return err
 			}
-			if prog, err := compilePackage(v.Package); err != nil {
+			if c, err = compilePackage(v.Package); err != nil {
 				// not cached: tried again after the next change of the packages
 				log.Printf("extension %s: %v", e.ID, err)
-				rule = &extension.Rule{Program: extension.Broken(err)}
+				c.program = extension.Broken(err)
 			} else {
-				rule = &extension.Rule{Program: prog}
-				compiled[e.Current] = rule
+				compiled[e.Current] = c
 			}
 		} else {
-			compiled[e.Current] = rule
+			compiled[e.Current] = c
 		}
-		projects := map[string]bool{}
+		rule := &extension.Rule{Version: e.Current, ID: e.ID, Name: e.Name, Program: c.program, Fails: e.Fails,
+			Projects: map[string]bool{}, Settings: map[string]map[string]any{}, Missing: map[string]string{}}
 		for _, u := range e.Uses {
-			projects[u.Project] = u.Strict
+			rule.Projects[u.Project] = u.Strict
+			rule.Settings[u.Project], rule.Missing[u.Project] = extension.Effective(c.settings, stored[projectExtension{e.ID, u.Project}])
 		}
-		rules = append(rules, &extension.Rule{Version: e.Current, ID: e.ID, Name: e.Name, Program: rule.Program, Fails: e.Fails, Projects: projects})
+		rules = append(rules, rule)
 	}
 	s.compiled, s.rev = compiled, rev
 	s.registry.Set(rules)
 	return nil
 }
 
-func compilePackage(data []byte) (*luarule.Program, error) {
+func compilePackage(data []byte) (c compiledRule, err error) {
 	p, err := extension.Read(data)
+	if err != nil {
+		return c, err
+	}
+	prog, err := p.Compile()
+	if err != nil {
+		return c, err
+	}
+	c.program, c.settings = prog, p.Settings
+	return c, nil
+}
+
+// stored are the values filled in, decoded.
+func (s *ExtensionService) stored(ctx context.Context) (map[projectExtension]map[string]any, error) {
+	rows, err := s.repo.ExtensionSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return p.Compile()
+	out := map[projectExtension]map[string]any{}
+	for _, v := range rows {
+		var x any
+		if err := json.Unmarshal([]byte(v.Value), &x); err != nil {
+			continue
+		}
+		at := projectExtension{v.Extension, v.Project}
+		if out[at] == nil {
+			out[at] = map[string]any{}
+		}
+		out[at][v.Key] = x
+	}
+	return out, nil
+}
+
+// settingsOf the version in use; none when its package cannot be read.
+func (s *ExtensionService) settingsOf(ctx context.Context, e *issue.ExtensionRow) ([]extension.Setting, error) {
+	v, err := s.repo.ExtensionVersion(ctx, e.Current)
+	if err != nil {
+		return nil, err
+	}
+	p, err := extension.Read(v.Package)
+	if err != nil {
+		return nil, nil
+	}
+	return p.Settings, nil
 }
 
 // Watch reads the packages again when another process of the board has changed them.
@@ -416,7 +468,7 @@ func (s *ExtensionService) Remove(ctx context.Context, id string) error {
 	})
 }
 
-// ForProject lists the switches of one project.
+// ForProject lists the switches of one project, with the settings of each.
 func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]ProjectExtensionDTO, error) {
 	if err := issue.WriterOf(ctx).Require(PermAdminister, project); err != nil {
 		return nil, err
@@ -425,6 +477,11 @@ func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]Pr
 	if err != nil {
 		return nil, err
 	}
+	stored, err := s.stored(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lang := i18n.LangOfCtx(ctx)
 	out := []ProjectExtensionDTO{}
 	for _, e := range rows {
 		d := ProjectExtensionDTO{ID: e.ID, Name: e.Name, Description: e.Description, State: extensionState(e.Disabled)}
@@ -432,6 +489,19 @@ func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]Pr
 			if u.Project == project {
 				d.On, d.Strict = true, u.Strict
 			}
+		}
+		settings, err := s.settingsOf(ctx, e)
+		if err != nil {
+			return nil, err
+		}
+		values := stored[projectExtension{e.ID, project}]
+		for _, x := range settings {
+			one := ProjectSettingDTO{Key: x.Key, Title: x.Title.In(lang), Type: x.Type, Options: x.Options,
+				Default: x.Default, Required: x.Required}
+			if v, ok := x.Value(values[x.Key]); ok {
+				one.Value = v
+			}
+			d.Settings = append(d.Settings, one)
 		}
 		out = append(out, d)
 	}
@@ -441,8 +511,55 @@ func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]Pr
 	return out, nil
 }
 
-// SetForProject is all a project administrator decides: on or off, and whether a broken rule refuses.
-func (s *ExtensionService) SetForProject(ctx context.Context, project, id string, on, strict bool) error {
+type settingChange struct {
+	key, json, shown string // json "" goes back to the default
+}
+
+// settingChanges checks what was sent against the manifest and returns what differs from the stored values, which it
+// updates to what they will be.
+func settingChanges(settings []extension.Setting, stored, given map[string]any) ([]settingChange, error) {
+	var out []settingChange
+	for _, k := range slices.Sorted(maps.Keys(given)) {
+		i := slices.IndexFunc(settings, func(x extension.Setting) bool { return x.Key == k })
+		if i < 0 {
+			return nil, i18n.Invalid("err.ext.setting_unknown", shortText(k, 40))
+		}
+		x := settings[i]
+		was, had := x.Value(stored[k])
+		if given[k] == nil || given[k] == "" {
+			if _, there := stored[k]; there {
+				delete(stored, k)
+				out = append(out, settingChange{key: k})
+			}
+			continue
+		}
+		v, ok := x.Value(given[k])
+		if !ok {
+			return nil, i18n.Invalid("err.ext.setting_value", k, x.Type)
+		}
+		if had && was == v {
+			continue
+		}
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		stored[k] = v
+		out = append(out, settingChange{k, string(raw), shortText(extension.Display(v), 100)})
+	}
+	return out, nil
+}
+
+func shortText(s string, max int) string {
+	if r := []rune(s); len(r) > max {
+		return string(r[:max]) + "…"
+	}
+	return s
+}
+
+// SetForProject is all a project administrator decides: on or off, whether a broken rule refuses, and the settings.
+// given holds only the settings to change; nil or "" goes back to the default.
+func (s *ExtensionService) SetForProject(ctx context.Context, project, id string, on, strict bool, given map[string]any) error {
 	if err := issue.WriterOf(ctx).Require(PermAdminister, project); err != nil {
 		return err
 	}
@@ -457,7 +574,31 @@ func (s *ExtensionService) SetForProject(ctx context.Context, project, id string
 	i := slices.IndexFunc(e.Uses, func(u issue.ExtensionUse) bool { return u.Project == project })
 	was, wasStrict := i >= 0, i >= 0 && e.Uses[i].Strict
 	strict = strict && on
-	if was == on && wasStrict == strict {
+	settings, err := s.settingsOf(ctx, e)
+	if err != nil {
+		return err
+	}
+	all, err := s.stored(ctx)
+	if err != nil {
+		return err
+	}
+	values := all[projectExtension{id, project}]
+	if values == nil {
+		values = map[string]any{}
+	}
+	changes, err := settingChanges(settings, values, given)
+	if err != nil {
+		return err
+	}
+	// an extension that is on already stays switchable when a new version asks for more
+	if on && (!was || len(changes) > 0) {
+		if _, missing := extension.Effective(settings, values); missing != "" {
+			i := slices.IndexFunc(settings, func(x extension.Setting) bool { return x.Key == missing })
+			return i18n.Invalid("err.ext.setting_required", settings[i].Title.In(i18n.LangOfCtx(ctx)))
+		}
+	}
+	switched := was != on || wasStrict != strict
+	if !switched && len(changes) == 0 {
 		return nil
 	}
 	key := "au.ext_project_off"
@@ -472,10 +613,27 @@ func (s *ExtensionService) SetForProject(ctx context.Context, project, id string
 		if err := issue.NewScope(tx).ProjectWritable(ctx, project); err != nil {
 			return err
 		}
-		if err := tx.SetExtensionUse(ctx, id, project, on, strict); err != nil {
-			return err
+		if switched {
+			if err := tx.SetExtensionUse(ctx, id, project, on, strict); err != nil {
+				return err
+			}
+			if err := tx.Audit(ctx, author, issue.ProjectSubject(project), issue.Ev(key, e.Name, project)); err != nil {
+				return err
+			}
 		}
-		return tx.Audit(ctx, author, issue.ProjectSubject(project), issue.Ev(key, e.Name, project))
+		for _, c := range changes {
+			if err := tx.SetExtensionSetting(ctx, id, project, c.key, c.json); err != nil {
+				return err
+			}
+			ev := issue.Ev("au.ext_setting", e.Name, project, c.key, c.shown)
+			if c.json == "" {
+				ev = issue.Ev("au.ext_setting_reset", e.Name, project, c.key)
+			}
+			if err := tx.Audit(ctx, author, issue.ProjectSubject(project), ev); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err

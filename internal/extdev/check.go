@@ -51,7 +51,7 @@ func check(v any, typ, at string) error {
 		if !ok || !slices.Contains(strings.Split(typ, "|"), `"`+s+`"`) {
 			return wrong()
 		}
-	case typ == "table<string, any>":
+	case strings.HasPrefix(typ, "table<string,"):
 		if _, ok := v.(map[string]any); !ok {
 			return wrong()
 		}
