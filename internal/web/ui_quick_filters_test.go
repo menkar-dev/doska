@@ -4,9 +4,9 @@ package web
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -43,14 +43,17 @@ func TestBrowserQuickFilters(t *testing.T) {
 		}
 		top := func() (with, without, side int) {
 			with = u.jsInt(`Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top)`)
-			without = u.jsInt(`(() => { const q = document.querySelector("[data-qf]"); q.style.display = "none"; const y = Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top); q.style.display = ""; return y; })()`)
+			without = u.jsInt(`(() => { const q = [...document.querySelectorAll(".yt-tools > .qf-item")]; q.forEach((e) => e.style.display = "none"); const y = Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top); q.forEach((e) => e.style.display = ""); return y; })()`)
 			side = u.jsInt(`document.documentElement.scrollWidth - document.documentElement.clientWidth`)
 			return
 		}
 		item := func(name string) string {
 			return `[...document.querySelectorAll("[data-qf-id]")].find((b) => b.textContent.trim() === ` + jsq(name) + `)`
 		}
-		press := func(name string) { u.js(`(() => { const b = `+item(name)+`; b.focus(); b.click(); })()`, nil) }
+		// the buttons that are not pinned live in the "Filters" popup
+		press := func(name string) {
+			u.js(`(() => { const b = `+item(name)+`; const d = b.closest("details"); if (d) d.open = true; b.focus(); b.click(); })()`, nil)
+		}
 		cards := func(n string) string { return `document.querySelectorAll(".board .card").length === ` + n }
 
 		u.viewport(1280, 720)
@@ -94,50 +97,54 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.clickJS(".qf-empty button[data-qf-reset]")
 		u.wait("сброшено", cards("5")+` && !location.search.includes("qf=")`)
 
-		// свёрнутый ряд: видны «Фильтры» и включённые
+		// a filter from the popup is named beside the sprint and counted on "Filters"
 		press("Bugs")
 		u.wait("баги", cards("3"))
-		u.clickJS("[data-qf-toggle]")
-		visible := `[...document.querySelectorAll("[data-qf-id]")].filter((b) => b.offsetParent).map((b) => b.textContent.trim()).join(",")`
-		u.wait("свёрнуто", `(`+visible+`) === "Bugs" && document.querySelector("[data-qf-toggle]").getAttribute("aria-expanded") === "false"`)
-		shot("shut-1280", 1280, 720)
-		press("Bugs")
-		u.wait("выключен", cards("5"))
-		u.wait("фокус на «Фильтры»", `document.activeElement === document.querySelector("[data-qf-toggle]")`)
-		u.open(board)
-		if u.jsStr(visible) != "" {
-			t.Error("свёрнутость не помнится")
-		}
-		u.clickJS("[data-qf-toggle]")
-		if got := u.jsStr(visible); !strings.HasPrefix(got, "Only my issues,Created by me,Recently updated") {
-			t.Errorf("развёрнуто: %q", got)
-		}
+		chips := `[...document.querySelectorAll(".f-chip")].map((e) => e.textContent.trim()).join(",")`
+		u.wait("chip", `(`+chips+`) === "Bugs" && document.querySelector("[data-qf-toggle] .qf-n").textContent === "1"`)
+		u.key("Escape")
+		u.wait("closed, focus on Filters", `!document.querySelector(".yt-filters").open && document.activeElement === document.querySelector("[data-qf-toggle]")`)
+		u.wait("still named", `(`+chips+`) === "Bugs" && document.querySelector(".f-chip").checkVisibility()`)
+		u.nav(func() { u.click(".f-chip") })
+		u.wait("cleared", cards("5")+` && !location.search.includes("qf=") && !document.querySelector(".f-chip")`)
 
-		// телефон: без выбора свёрнуто и высоты не добавляет
-		u.js(`document.cookie = "tb_qf=; path=/; max-age=0"`, nil)
+		// the two pinned ones are one press away and marked while on, with no chip of their own
+		for _, name := range []string{"Only my issues", "Waiting for me"} {
+			u.wait("in sight", item(name)+`.checkVisibility() && !`+item(name)+`.closest("details")`)
+		}
+		u.clickJS(`[data-qf-id="mine"]`)
+		u.wait("mine is on", cards("0")+` && document.querySelector('[data-qf-id="mine"]').classList.contains("on") && !document.querySelector(".f-chip") && !document.querySelector("[data-qf-toggle] .qf-n")`)
+		u.clickJS(`[data-qf-id="mine"]`)
+		u.wait("mine is off", cards("5"))
+
+		// every other way of narrowing is named too, and each can be removed
+		u.open(board + "&type=bug&blocked=1&jql=" + url.QueryEscape("priority = P0"))
+		u.wait("all named", `(`+chips+`) === "priority = P0,Bug,Blocked" && document.querySelector("[data-qf-toggle] .qf-n").textContent === "3"`)
+		u.nav(func() { u.click(`.f-chip[href*="type=bug"][href*="blocked=1"]`) })
+		u.wait("jql removed", `(`+chips+`) === "Bug,Blocked" && !location.search.includes("jql=")`)
+
+		// phone
 		u.viewport(390, 844)
 		u.open(board)
-		if with, without, side := top(); u.jsStr(visible) != "" || with != without || side > 0 {
-			t.Errorf("390: видны %q, колонки %d, без ряда %d, вбок %d", u.jsStr(visible), with, without, side)
+		if _, _, side := top(); side > 0 {
+			t.Errorf("390: вбок %d", side)
 		}
 		shot("board-390", 390, 844)
 		for _, x := range []struct {
 			lang string
 			w    int
-		}{{"ru", 390}, {"en", 360}, {"en", 390}} {
+		}{{"ru", 390}, {"en", 360}, {"ru", 360}} {
 			u.js(`document.cookie = "`+langCookie+`=`+x.lang+`; path=/"`, nil)
 			u.viewport(x.w, 844)
 			u.open(board)
-			if with, without, side := top(); with != without || side > 0 {
-				t.Errorf("%d %s: колонки %d, без ряда %d, вбок %d", x.w, x.lang, with, without, side)
+			if _, _, side := top(); side > 0 {
+				t.Errorf("%d %s: вбок %d", x.w, x.lang, side)
 			}
-		}
-		u.clickJS("[data-qf-toggle]")
-		if _, _, side := top(); side > 0 {
-			t.Errorf("390 развёрнуто: вбок %d", side)
+			u.click(".yt-filters > summary")
+			u.wait("the popup fits", `(() => { const r = document.querySelector(".yt-filters-box").getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; })()`)
 		}
 		shot("open-390", 390, 844)
-		u.js(`document.cookie = "tb_qf=; path=/; max-age=0"`, nil)
+		u.js(`document.cookie = "`+langCookie+`=en; path=/"`, nil)
 
 		// настройки: ошибка у поля, добавить, порядок, удалить
 		u.viewport(1280, 720)
@@ -179,15 +186,12 @@ func TestBrowserQuickFiltersRussian(t *testing.T) {
 		for _, x := range []struct{ name, qf string }{{"выключены", ""}, {"включены", on}, {"все", "mine,recent," + on}} {
 			u.open("/?project=shop&qf=" + x.qf)
 			got := u.jsStr(`(() => {
-				const top = () => Math.round(document.querySelector(".yt-wrap").getBoundingClientRect().top);
-				const q = document.querySelector("[data-qf]"), tools = document.querySelector(".yt-bhead .yt-tools");
 				const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-				const items = [...q.children, ...tools.querySelectorAll("button, a")].filter((e) => e.offsetParent && e.getBoundingClientRect().width > 1);
+				const items = [...document.querySelectorAll(".yt-tools > .qf-item, .yt-tools > details > summary")];
 				const spread = Math.round(Math.max(...items.map(mid)) - Math.min(...items.map(mid)));
-				const with_ = top(); q.style.display = "none"; const without = top(); q.style.display = "";
+				const cut = items.filter((e) => e.scrollWidth > e.clientWidth + 1).length;
 				const side = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-				return with_ === without && side <= 0 && spread < 8 ? "ok" :
-					JSON.stringify({columns: with_, hidden: without, side, spread, row: Math.round(q.getBoundingClientRect().width), tools: Math.round(tools.getBoundingClientRect().width)});
+				return items.length === 4 && !cut && side <= 0 && spread < 8 ? "ok" : JSON.stringify({items: items.length, cut, side, spread});
 			})()`)
 			if got != "ok" {
 				t.Errorf("1280x720 ru, %s: %s", x.name, got)

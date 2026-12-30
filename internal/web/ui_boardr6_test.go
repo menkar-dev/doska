@@ -18,7 +18,7 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 		u.open("/?project=r6&sprint=")
 		u.wait("доска", u.inCol(a.ID, "ready"))
 
-		u.js(`document.querySelector(".yt-lbl:nth-of-type(2), .yt-tools > .yt-lbl:last-child").click()`, nil)
+		u.js(`document.querySelector(".yt-view .yt-lbl:last-child").click()`, nil)
 		if u.jsBool(`document.querySelector('button[data-size="s"]').classList.contains("on")`) || u.jsStr(`localStorage.getItem("tb.board.size") || ""`) != "" {
 			u.Errorf("щелчок по слову «Cards» выбрал размер S")
 		}
@@ -26,7 +26,7 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 			u.Errorf("группа кнопок внутри <label>")
 		}
 
-		u.nav(func() { u.click(`.yt-seg a[data-lanes="epic"]`) })
+		u.nav(func() { u.menu("yt-view", `.yt-seg a[data-lanes="epic"]`) })
 		u.open("/?project=r6&sprint=")
 		u.wait("дорожки по эпикам", `document.querySelector(".board").dataset.lanes === "epic" && !!document.querySelector(".yt-lane")`)
 		if strings.Contains(u.url(), "lanes=") {
@@ -36,7 +36,7 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 		// «Uncategorized» эпик-режима не трогает «Unassigned» режима исполнителей
 		u.clickJS(`[data-lane-toggle="uncat"]`)
 		u.wait("свёрнута", `document.querySelector('.yt-lane[data-lane="uncat"]').classList.contains("collapsed")`)
-		u.nav(func() { u.click(`.yt-seg a[data-lanes="assignee"]`) })
+		u.nav(func() { u.menu("yt-view", `.yt-seg a[data-lanes="assignee"]`) })
 		u.wait("дорожки исполнителей", `document.querySelector(".board").dataset.lanes === "assignee"`)
 		if u.jsBool(`document.querySelector('.yt-lane[data-lane="uncat"]').classList.contains("collapsed")`) {
 			u.Errorf("«Unassigned» свёрнута вместе с «Uncategorized cards»")

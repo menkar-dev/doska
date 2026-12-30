@@ -24,7 +24,7 @@ func TestBrowserBoardDensityCollapse(t *testing.T) {
 		if clamp() != "2" {
 			u.Errorf("M: заголовок в %s строки, ждали 2", clamp())
 		}
-		u.click(`button[data-size="s"]`)
+		u.menu("yt-view", `button[data-size="s"]`)
 		u.wait("S", `document.querySelector(".board").classList.contains("s")`)
 		if clamp() != "1" || u.jsBool(fmt.Sprintf(`document.querySelector(%s + " .bot").offsetParent !== null`, jsq(cardSel(tk.ID)))) {
 			u.Errorf("S: заголовок в %s строку, низ карточки виден", clamp())

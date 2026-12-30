@@ -2,6 +2,16 @@
 
 # Release notes
 
+## Unreleased
+
+**The full mode is calmer**
+
+- The top bar keeps Dashboard, Board, Backlog, Sprints and Reports; Status, Releases, Search, Roadmap and Activity are
+  under "More". Settings, language, the command window, keyboard shortcuts and log out are under your avatar.
+- Above the board there is one row: project, sprint, "Only my issues", the new "Waiting for me", "Filters" and "View".
+  The search by JQL, the other quick filters and the selects are inside "Filters"; swimlanes and card size inside "View".
+  Every filter that is on is named beside the sprint and can be removed there.
+
 ## 0.10.0 - 30 December 2026
 
 **If you already run the board**

@@ -84,7 +84,6 @@
     setSize(p.get("size") || LS.get("size", "m"), false);
     applyCols();
     applyLanes();
-    applyQuick();
     syncBar();
   }
   TB.hooks.push({
@@ -235,11 +234,9 @@
     TB.say(T("js.board.added", handle, name));
   }
 
-  // Быстрые фильтры: включённые — в адресе, свёрнутость ряда — в куке.
+  // Быстрые фильтры: включённые — в адресе.
   const qfBox = () => main.querySelector("[data-qf]");
   const qfOn = () => [...main.querySelectorAll("[data-qf-id][aria-pressed=true]")].map((b) => b.dataset.qfId);
-  const phone = window.matchMedia("(max-width: 760px)");
-  const qfShut = (box) => box.classList.contains("shut") || (box.classList.contains("auto") && phone.matches);
   function qfURL(ids) {
     const p = params();
     if (ids.length) p.set("qf", ids.join(",")); else p.delete("qf");
@@ -257,15 +254,9 @@
     const box = qfBox();
     if (!box) return;
     const b = box.querySelector(sel);
-    // выключенный в свёрнутом ряду скрыт — фокус на «Фильтры»
-    (b && b.offsetParent ? b : box.querySelector("[data-qf-toggle]")).focus({ preventScroll: true });
+    // hidden in the closed popup — the focus goes to "Filters"
+    (b && b.checkVisibility() ? b : box.querySelector("[data-qf-toggle]")).focus({ preventScroll: true });
   }
-  function applyQuick() {
-    const box = qfBox();
-    if (!box) return;
-    box.querySelector("[data-qf-toggle]").setAttribute("aria-expanded", qfShut(box) ? "false" : "true");
-  }
-  phone.addEventListener("change", applyQuick);
   const live = document.createElement("div");
   live.className = "vh";
   live.setAttribute("role", "status");
@@ -297,15 +288,7 @@
       qfGo(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id], id);
       return;
     }
-    if (e.target.closest("[data-qf-reset]")) { qfGo([], ""); return; }
-    const t = e.target.closest("[data-qf-toggle]");
-    if (!t) return;
-    const box = qfBox();
-    const open = qfShut(box);
-    box.classList.remove("open", "shut", "auto");
-    box.classList.add(open ? "open" : "shut");
-    setCookie("qf", open ? "open" : "shut");
-    applyQuick();
+    if (e.target.closest("[data-qf-reset]")) qfGo([], "");
   });
 
   apply();

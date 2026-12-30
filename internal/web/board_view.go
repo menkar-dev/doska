@@ -264,6 +264,92 @@ func (p boardPage) ClearJQL() string {
 	return "/?" + q.Encode()
 }
 
+type activeFilter struct {
+	Label, Remove string
+	JQL           bool
+}
+
+func (p boardPage) without(key, value string) string {
+	q := url.Values{}
+	for k, v := range p.Query {
+		if k != key {
+			q[k] = v
+		}
+	}
+	if value != "" {
+		q.Set(key, value)
+	}
+	return "/?" + q.Encode()
+}
+
+// Active — what narrows the board and has no lit button of its own beside "Filters"
+func (p boardPage) Active() []activeFilter {
+	var out []activeFilter
+	add := func(key, label string) {
+		out = append(out, activeFilter{Label: label, Remove: p.without(key, ""), JQL: key == "jql"})
+	}
+	get := p.Query.Get
+	if v := get("jql"); v != "" {
+		add("jql", v)
+	}
+	if v := get("q"); v != "" {
+		add("q", "⌕ "+v)
+	}
+	for _, f := range p.Quick.Items {
+		if !f.On || f.Pinned {
+			continue
+		}
+		var rest []string
+		for _, id := range strings.Split(p.Quick.Value, ",") {
+			if id != f.ID {
+				rest = append(rest, id)
+			}
+		}
+		out = append(out, activeFilter{Label: f.Name, Remove: p.without("qf", strings.Join(rest, ","))})
+	}
+	if v := get("type"); v != "" {
+		add("type", store.TypeNameLang(p.Lang, v))
+	}
+	if v := get("tag"); v != "" {
+		name := v
+		for _, l := range p.Labels {
+			if l.Key == v {
+				name = l.Name
+			}
+		}
+		add("tag", "#"+name)
+	}
+	if v := get("fix_version"); v != "" {
+		name := v
+		if v == "none" {
+			name = p.Tr("brd.no_release")
+		}
+		for _, x := range p.Versions {
+			if strconv.FormatInt(x.ID, 10) == v {
+				name = x.Name
+			}
+		}
+		add("fix_version", name)
+	}
+	if v := get("assignee"); v != "" {
+		switch v {
+		case "mine":
+			v = p.Tr("brd.mine")
+		case "agents":
+			v = p.Tr("brd.agents")
+		case "none":
+			v = p.Tr("brd.unassigned")
+		}
+		add("assignee", v)
+	}
+	for _, x := range [][2]string{{"blocked", "blk.name"}, {"archived", "brd.archived_tasks"}, {"archived_projects", "brd.archived_projects"}} {
+		if get(x[0]) != "" {
+			add(x[0], p.Tr(x[1]))
+		}
+	}
+	return out
+}
+
 func (p boardPage) NextSprint() *service.SprintDTO {
 	var best *service.SprintDTO
 	for _, sp := range p.Sprints {

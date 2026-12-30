@@ -82,7 +82,7 @@
     setInert(false);
     // вызвавшего нет после перерисовки — на кнопку «Command»
     let back = d.opener && d.opener.isConnected && d.opener.offsetParent !== null && d.opener !== document.body ? d.opener : null;
-    if (!back && d.opener !== document.body) back = document.querySelector("header.top [data-command-open]");
+    if (!back && d.opener !== document.body) back = document.querySelector("header.top .me > summary");
     if (back) back.focus();
   }
 

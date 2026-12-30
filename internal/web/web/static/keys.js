@@ -29,7 +29,7 @@
   const RO = document.body.classList.contains("ro");
   const WRITES = new Set(["cmd_open", "cmd_last", "undo", "new", "edit", "comment", "watch", "sprint", "sprint_pick",
     "select", "select_range", "plan_add", "plan_remove", "assign_me"]);
-  if (!document.querySelector('header.top nav a[href="/settings"]')) delete GO.p;
+  if (!document.querySelector('header.top a[href="/settings"]')) delete GO.p;
   let pendingG = 0;
   let cur = -1;
 
@@ -147,7 +147,7 @@
         const q = document.querySelector("header form.search input, header .sb-find input[type=search]");
         if (q) {
           e.preventDefault();
-          if (q.closest(".sb-find")) q.closest("header").classList.add("finding"); // on a phone it is hidden until then
+          q.closest("header").classList.add("finding"); // on a phone it is hidden until then
           q.focus();
           q.select();
         }

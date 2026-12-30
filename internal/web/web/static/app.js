@@ -498,8 +498,10 @@
     document.title = doc.title;
     const made = doc.getElementById("dlg-issue");
     if (made && !issueDlg.open) issueDlg.innerHTML = made.innerHTML;
-    const nav = document.querySelector("header.top nav"), freshNav = doc.querySelector("header.top nav");
-    if (nav && freshNav) nav.innerHTML = freshNav.innerHTML;
+    for (const sel of ["header.top nav", "header.top .bell"]) {
+      const cur = document.querySelector(sel), next = doc.querySelector(sel);
+      if (cur && next && !cur.querySelector("details[open]")) cur.innerHTML = next.innerHTML;
+    }
   }
 
   // одинаковых «Изменить» на странице много
@@ -816,6 +818,42 @@
     };
   }
 
+  // menus of the header and of the board are <details>: closed by Escape, a press or focus outside, or a choice
+  const openMenus = () => document.querySelectorAll("details.menu[open]");
+  const outside = (d, el) => el && !d.contains(el) && !el.closest("dialog");
+  document.addEventListener("click", (e) => {
+    for (const d of openMenus()) if (outside(d, e.target)) d.open = false;
+    const pick = e.target.closest("header.top .me :is([data-command-open], [data-keys-help])");
+    if (!pick) return;
+    // whatever opens next returns the focus to the menu's button, not to a hidden item
+    pick.closest("details").open = false;
+    pick.closest("details").querySelector("summary").focus();
+  }, true);
+  document.addEventListener("focusout", (e) => {
+    for (const d of openMenus()) if (d.contains(e.target) && outside(d, e.relatedTarget)) d.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    for (const d of openMenus()) {
+      d.open = false;
+      d.querySelector("summary").focus();
+      e.preventDefault();
+    }
+  });
+
+  // the phone header of the full mode hides the search field behind a button
+  const full = document.querySelector("header.top.f");
+  if (full) {
+    full.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-find-toggle]")) return;
+      full.classList.add("finding");
+      full.querySelector(".search input").focus();
+    });
+    full.addEventListener("focusout", (e) => {
+      if (e.target.closest(".search") && !e.target.value) full.classList.remove("finding");
+    });
+  }
+
   // шапка на средней ширине переносит меню на второй ряд: высоту меряем
   const head = document.querySelector("header.top");
   if (head && window.ResizeObserver) {
@@ -893,7 +931,7 @@
     if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|hidden)$/.test(a.type)))) return true;
     if (a && a.tagName === "SELECT" && isDirty(a)) return true;
     if (main.querySelector(".yt-pop, [data-editing], .cl-edit-in[data-conflict]")) return true;
-    if (main.querySelector("details.edit[open]")) return true;
+    if (main.querySelector("details.edit[open], details.menu[open]")) return true;
     if (main.querySelector("input.pick:checked")) return true;
     return dirtyFields().length > 0; // набрано и не сохранено
   }
