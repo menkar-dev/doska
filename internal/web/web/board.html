@@ -102,11 +102,11 @@
   {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}
   <div class="yt-bl-list" id="bl-body" data-backlog-list>
   {{range .Panel.Tasks}}{{$ed := canOn "plan" .Project .AssigneeID .AuthorID}}
-    <div class="yt-bl-row"{{if $ed}} draggable="true"{{end}} data-id="{{.ID}}" data-handle="{{.Handle}}" data-backlog-row>
+    <div class="yt-bl-row"{{if $ed}} draggable="true"{{end}} {{template "move-attrs" .}} data-backlog-row>
       {{template "tid" .}}
       <span class="t" title="{{.Title}}">{{.Title}}</span>
       <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
-      {{if and $.Sprint $ed}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="{{tr "brd.bl_add_hint" .Handle $.Sprint.Name}}" aria-label="{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}">→</button>{{end}}
+      {{if and $.Sprint $ed}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="{{if eq .Type "epic"}}{{tr "pick.quick_epic" .Handle $.Sprint.Name}}{{else}}{{tr "brd.bl_add_hint" .Handle $.Sprint.Name}}{{end}}" aria-label="{{if eq .Type "epic"}}{{tr "pick.quick_epic" .Handle $.Sprint.Name}}{{else}}{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}{{end}}">→</button>{{end}}
     </div>
   {{else}}<p class="empty">{{tr "brd.bl_empty"}}</p>{{end}}
   </div>

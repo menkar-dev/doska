@@ -598,6 +598,8 @@
   "bl.cur_sprint": "Current sprint",
   "bl.next_sprint": "Next sprint",
   "spr.to_next": "to the next sprint (not created yet)",
+  "pick.quick_epic": "Add the issues of %s to %s",
+  "pick.epic_add": "Add the issues of %s to a sprint",
   "pick.quick_next": "%s — into the next sprint",
   "pick.unmark_aria": "Clear the «next sprint» mark of %s",
   "pick.unmark": "Clear the «next sprint» mark",

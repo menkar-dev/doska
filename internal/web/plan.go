@@ -197,11 +197,20 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		data.StripOn = true
 		data.Strip = stripCells(open, data.Next.Points)
 	}
+	full := all
 	if !data.ShowAll && len(all) > planBacklogLimit {
 		all = all[:planBacklogLimit]
 	}
 	data.Backlog = all
 	data.BacklogGroups = a.groupTasks(ctx, all, data.Group)
+	if data.Group == "epic" && len(full) > len(all) {
+		rest := a.groupTasks(ctx, full[len(all):], data.Group)
+		for _, g := range data.BacklogGroups {
+			if i := slices.IndexFunc(rest, func(x *listGroup) bool { return x.Key == g.Key }); i >= 0 {
+				g.More = rest[i].Tasks
+			}
+		}
+	}
 	a.render(w, r, a.pg(r).plan, data)
 }
 

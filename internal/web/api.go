@@ -523,15 +523,16 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Before int64  `json:"before"`
-		After  int64  `json:"after"`
-		Author string `json:"author"`
+		Before int64   `json:"before"`
+		After  int64   `json:"after"`
+		Then   []int64 `json:"then"`
+		Author string  `json:"author"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, r, err)
 		return
 	}
-	t, err := a.svc.Tasks().Move(r.Context(), id, req.Before, req.After, req.Author)
+	t, err := a.svc.Tasks().Move(r.Context(), id, req.Before, req.After, req.Then, req.Author)
 	if err != nil {
 		writeErr(w, r, err)
 		return

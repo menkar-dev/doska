@@ -222,6 +222,8 @@
       rows = box && box.checked ? [...main.querySelectorAll("li[data-at]")].filter((r) => r.querySelector("input.pick:checked")) : [row];
     }
     const items = rows.map(item);
+    // чего страница не показала, сервер дописал в заголовок
+    if (head && head.dataset.more) items.push(...JSON.parse(head.dataset.more));
     const epics = !head && items.some((it) => standsFor(it, "next"));
     const epic = epics && items.length === 1 ? items[0] : null;
     drag = { head, rows, items, epics, epic, list: epics ? null : items, verdicts: {} };
@@ -320,11 +322,15 @@
     const v = items.length ? await verdict("backlog", items) : null;
     if (t !== asked) return;
     bar.querySelectorAll(".bar-why").forEach((x) => x.remove());
+    if (btn.dataset.title === undefined) btn.dataset.title = btn.title;
     if (v && v.why) {
       btn.setAttribute("aria-disabled", "true");
       btn.title = v.why;
       bar.append(el("p", "bar-why", v.why));
-    } else btn.removeAttribute("aria-disabled");
+    } else {
+      btn.removeAttribute("aria-disabled");
+      btn.title = btn.dataset.title;
+    }
   }
   main.addEventListener("change", (e) => { if (e.target.matches("input.pick")) why(); });
 

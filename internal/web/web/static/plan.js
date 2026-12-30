@@ -147,7 +147,7 @@
   }
   const addIDs = (ids, target) => perform(ids, String(target || sprintID()), "backlog");
   const removeIDs = (ids) => perform(ids, "from:" + sprintID(), "sprint");
-  // отмеченный эпик — это его задачи; кнопка в самой строке добавляет то, что в строке
+  // эпик в строке, отмеченный или взятый кнопкой, — это его задачи: так считает TBMove.move
   const ticked = () => checked().map((c) => Number(c.value));
 
   main.addEventListener("click", (e) => {

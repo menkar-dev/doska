@@ -6,6 +6,7 @@
   const main = document.getElementById("main");
   const toast = document.getElementById("toast");
   let dragging = null;
+  let group = [];
 
   function say(msg, bad) {
     toast.textContent = msg;
@@ -1365,7 +1366,9 @@
     if (!b) return;
     e.preventDefault();
     if (b.dataset.sprintTask) {
-      run(api("PATCH", "/api/v1/issues/" + b.dataset.sprintTask, { sprint: "" }), T("js.app.in_backlog"));
+      const row = b.closest("li[data-at]");
+      if (row && window.TBMove) TBMove.move([TBMove.item(row)], "backlog");
+      else run(api("PATCH", "/api/v1/issues/" + b.dataset.sprintTask, { sprint: "" }), T("js.app.in_backlog"));
       return;
     }
     const n = Number(b.dataset.count || 0);
@@ -1398,7 +1401,6 @@
 
   // d: the data of the pick before the move
   function sprintMoved(d, sprint, t) {
-    const id = d.pickOf;
     const st = t.status !== d.pickStatus ? " (" + d.pickStatusLabel + " → " + t.status_label + ")" : "";
     const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
       : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
@@ -1415,6 +1417,8 @@
 
   function moveSprint(pick, sprint, el) {
     const d = pick.dataset, id = d.pickOf;
+    const row = pick.closest("li[data-at]");
+    if (window.TBMove && row && row.dataset.type === "epic" && row.dataset.at === "" && sprint) { trigger = null; return TBMove.move([TBMove.item(row)], sprint); }
     const done = busy(el || trigger);
     trigger = null;
     return ack((x) => api("PATCH", "/api/v1/issues/" + id, { sprint: sprint, ...x })).then((t) => {
@@ -1908,19 +1912,29 @@
     const el = e.target.closest(".card[draggable=true][data-id]");
     if (!el) return;
     dragging = el;
-    el.classList.add("dragging");
+    const box = el.querySelector("input.pick");
+    group = box && box.checked ? [...main.querySelectorAll(".board .card")].filter((c) => c.querySelector("input.pick:checked")) : [el];
+    group.forEach((c) => c.classList.add("dragging"));
     main.querySelectorAll("[data-drop-status], [data-drop-cat]").forEach((c) => {
-      if (dropTarget(el, c)) c.classList.add("can-drop");
+      if (takes(c)) c.classList.add("can-drop");
     });
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", el.dataset.id);
   });
   main.addEventListener("dragend", () => {
-    if (dragging) dragging.classList.remove("dragging");
+    group.forEach((c) => c.classList.remove("dragging"));
+    group = [];
     dragging = null;
     main.querySelectorAll(".drop-col, .can-drop").forEach((x) => x.classList.remove("drop-col", "can-drop"));
   });
 
+  // из разных дорожек в чужую не переносят; одна карточка живёт по прежнему правилу
+  function takes(col) {
+    if (group.length < 2) return !!dropTarget(dragging, col);
+    const lanes = new Set(group.map((c) => (c.closest(".col[data-lane]") || { dataset: {} }).dataset.lane));
+    if (col.closest("[data-lanes=assignee]") && lanes.size > 1 && [...lanes].some((l) => l !== col.dataset.lane)) return false;
+    return group.some((c) => dropTarget(c, col));
+  }
   // сервер всё равно проверит
   function dropTarget(card, col) {
     if (foreignLane(card, col)) return null;
@@ -1944,7 +1958,7 @@
   main.addEventListener("dragover", (e) => {
     if (!dragging) return;
     const col = e.target.closest("[data-drop-status], [data-drop-cat]");
-    if (col && dropTarget(dragging, col)) {
+    if (col && takes(col)) {
       e.preventDefault();
       main.querySelectorAll(".drop-col").forEach((x) => x !== col && x.classList.remove("drop-col"));
       col.classList.add("drop-col");
@@ -1955,6 +1969,14 @@
     e.preventDefault();
     const id = dragging.dataset.id;
     const col = e.target.closest("[data-drop-status], [data-drop-cat]");
+    if (group.length > 1) {
+      if (!col || !takes(col)) return;
+      const ids = group.map((c) => Number(c.dataset.id)), known = {};
+      group.forEach((c) => { known[c.dataset.id] = c.dataset.updated; });
+      const to = col.dataset.dropStatus ? { status: col.dataset.dropStatus } : { category: col.dataset.dropCat };
+      run(ack((x) => api("POST", "/api/v1/issues/bulk", { ids, ...to, if_updated_at: known, ...x })).catch(bulkFail), T("js.app.status_changed"));
+      return;
+    }
     const st = col && dropTarget(dragging, col);
     if (st) run(ack((x) => api("PATCH", "/api/v1/issues/" + id, { status: st, ...x })), T("js.app.status_changed"));
   });
