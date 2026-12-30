@@ -144,6 +144,37 @@ func (r extensionRepo) ExtensionErrors(ctx context.Context, id string, limit int
 	return out, nil
 }
 
+func (r extensionRepo) ExtensionSettings(ctx context.Context) ([]issue.ExtensionSetting, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT extension, project, key, value FROM extension_settings`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.ExtensionSetting
+	for rows.Next() {
+		var v issue.ExtensionSetting
+		if err := rows.Scan(&v.Extension, &v.Project, &v.Key, &v.Value); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (t extensionTx) SetExtensionSetting(ctx context.Context, id, project, key, value string) error {
+	var err error
+	if value != "" {
+		_, err = t.tx.ExecContext(ctx, `INSERT INTO extension_settings(extension, project, key, value) VALUES (?, ?, ?, ?)
+			ON CONFLICT (extension, project, key) DO UPDATE SET value = excluded.value`, id, project, key, value)
+	} else {
+		_, err = t.tx.ExecContext(ctx, `DELETE FROM extension_settings WHERE extension = ? AND project = ? AND key = ?`, id, project, key)
+	}
+	if err != nil {
+		return err
+	}
+	return t.touch(ctx)
+}
+
 func (r extensionRepo) ExtensionRev(ctx context.Context) (int64, error) {
 	var n int64
 	err := r.q.QueryRowContext(ctx, `SELECT n FROM extension_rev`).Scan(&n)

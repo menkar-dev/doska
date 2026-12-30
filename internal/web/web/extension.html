@@ -24,12 +24,12 @@
 <a class="ext-back" href="/settings/workspace#extensions">{{tr "set.ext_back"}}</a>
 <section class="ps-sec">
   {{template "ext-off-note" .AllOff}}
-  <div class="body ext-top"><div><h2>{{$e.Name}}</h2> {{template "ext-pill" $e.State}}<p>{{$e.Description}}</p><p class="ext-meta">{{$e.Version}}{{with $e.Author}} · {{.}}{{end}}</p></div>
+  <div class="body ext-top"><div><h2>{{$e.Name}}</h2> {{if and (eq $e.State "on") $e.Stops}}{{template "ext-needs-pill"}}<p><span class="bad">{{template "ext-needs" $e}}</span></p>{{else}}{{template "ext-pill" $e.State}}{{end}}<p>{{$e.Description}}</p><p class="ext-meta">{{$e.Version}}{{with $e.Author}} · {{.}}{{end}}</p></div>
   {{if .CanInstall}}{{if eq $e.State "on"}}<button type="button" data-ext-off>{{tr "set.ext_off_all"}}</button>{{else if eq $e.State "errors"}}<button type="button" data-ext-on>{{tr "set.ext_again"}}</button>{{else}}<button type="button" data-ext-on>{{tr "set.ext_on_all"}}</button>{{end}}{{end}}</div>
 </section>
 
 <section class="ps-sec"><header><h2>{{tr "set.ext_where"}}</h2></header><div class="body">
-  {{range $e.Projects}}<div class="ext-line" data-project="{{.Project}}" data-strict="{{.Strict}}"><span class="t"><span class="ps-dot" style="--c:{{.Color}}"></span> <a href="/settings/projects/{{.Project}}#extensions"><b>{{.Name}}</b></a> <span class="ext-meta">· {{if .Strict}}{{tr "set.ext_is_strict"}}{{else}}{{tr "set.ext_is_soft"}}{{end}}</span></span><span class="end"><button type="button" data-ext-project-off>{{tr "set.ext_off_one"}}</button></span></div>
+  {{range $e.Projects}}<div class="ext-line" data-project="{{.Project}}" data-strict="{{.Strict}}"><span class="t"><span class="ps-dot" style="--c:{{.Color}}"></span> <a href="/settings/projects/{{.Project}}#extensions"><b>{{.Name}}</b></a> <span class="ext-meta">· {{if .Strict}}{{tr "set.ext_is_strict"}}{{else}}{{tr "set.ext_is_soft"}}{{end}}{{if $e.NeedsIn .Project}} · {{tr "set.ext_needs"}}{{end}}</span></span><span class="end"><button type="button" data-ext-project-off>{{tr "set.ext_off_one"}}</button></span></div>
   {{else}}<p class="muted">{{tr "set.ext_nowhere"}}</p>{{end}}
 </div></section>
 

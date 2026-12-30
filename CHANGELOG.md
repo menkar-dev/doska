@@ -8,6 +8,8 @@
 - Sprint planning has an optional strip of sprints (off by default): while you drag, every open sprint and "Next sprint" are targets over the header, each saying what it would come to.
 - Behaviour change, REST and MCP too: a started issue sent to the backlog now goes there through To Do in one step instead of being refused; it needs the right to change status.
 - Issues are dragged into a sprint, one or all ticked ones, on Sprints, planning and in the backlog; an epic, or its group head, takes its issues. One undo.
+- Extensions have settings: the manifest lists them (text, number, yes or no, choice), a project administrator fills
+  them in where the extension is turned on, and the rule reads `doska.settings`. They are not for secrets.
 - More fits on the screen: a board card of size M has one bottom line, backlog rows are lower, margins are narrower and
   column names take two lines. On a computer the header holds "Settings", "Command", the shortcuts and the language; the
   version and source link are in the avatar menu.

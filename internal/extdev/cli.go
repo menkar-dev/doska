@@ -195,11 +195,14 @@ func template(id string) []templateFile {
   "author": "",
   "description": "",
   "api": %d,
-  "points": [%q]
+  "points": [%q],
+  "settings": [
+    {"key": "require_assignee", "title": {"en": "Ask for an assignee", "ru": "Требовать исполнителя"}, "type": "boolean", "default": true}
+  ]
 }
 `, id, name, luaapi.Version, luaapi.RuleStatus)},
 		{"main.lua", `doska.rule.status(function(e)
-  if e.to.category ~= "done" then
+  if not doska.settings.require_assignee or e.to.category ~= "done" then
     return
   end
   if e.issue.assignee == "" then
@@ -216,6 +219,13 @@ end)
 
 test("closing with an assignee passes", {
   issue = { assignee = "alex" },
+  from = "in_progress",
+  to = "done",
+  want = "pass",
+})
+
+test("the project may not ask for one", {
+  settings = { require_assignee = false },
   from = "in_progress",
   to = "done",
   want = "pass",

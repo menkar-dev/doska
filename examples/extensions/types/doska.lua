@@ -111,6 +111,7 @@
 ---@field from string Key of the status it leaves; "" for a new issue.
 ---@field to string Key of the status it moves to.
 ---@field who? string "tester" when not given.
+---@field settings? table<string, string|number|boolean> Values of settings; the others have their defaults.
 ---@field want "pass"|"warn"|"refuse" The answer expected.
 ---@field text? string A part of the text of the warning or refusal.
 
@@ -124,6 +125,10 @@
 
 doska = {}
 doska.rule = {}
+
+---The values of the settings of the manifest in the project, by key; a setting without a value is nil.
+---@type table<string, string|number|boolean>
+doska.settings = {}
 
 ---Asked before the status of an issue changes. Return nothing to let it pass.
 ---@param rule fun(e: doska.Event): doska.Answer?

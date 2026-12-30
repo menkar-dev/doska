@@ -41,7 +41,12 @@ type ExtensionFailure struct {
 	Reason        i18n.M
 }
 
+// ExtensionSetting is a value a project filled in; Value is JSON.
+type ExtensionSetting struct{ Extension, Project, Key, Value string }
+
 type ExtensionReads interface {
+	// ExtensionSettings of every extension and project.
+	ExtensionSettings(ctx context.Context) ([]ExtensionSetting, error)
 	// Extensions with the projects they are on in, by id.
 	Extensions(ctx context.Context) ([]*ExtensionRow, error)
 	// ExtensionVersions of one, newest first, without the packages.
@@ -65,6 +70,8 @@ type ExtensionTx interface {
 	TurnOffExtension(ctx context.Context, id string, version int64) (bool, error)
 	RemoveExtension(ctx context.Context, id string) error
 	SetExtensionUse(ctx context.Context, id, project string, on, strict bool) error
+	// SetExtensionSetting stores the JSON of a value; "" removes it.
+	SetExtensionSetting(ctx context.Context, id, project, key, value string) error
 	AddExtensionError(ctx context.Context, f ExtensionFailure) error
 	// NotifyAdmins puts an entry into the inbox of every global administrator.
 	NotifyAdmins(ctx context.Context, task, entry int64) error

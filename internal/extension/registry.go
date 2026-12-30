@@ -21,16 +21,17 @@ const (
 	MaxFails = 5
 )
 
-type program interface {
-	Run(event map[string]any, l luarule.Limits) (luarule.Verdict, error)
+// Program is a compiled package.
+type Program interface {
+	Run(event, settings map[string]any, l luarule.Limits) (luarule.Verdict, error)
 }
 
 // Broken is the program of an installed package that does not load: its rule stays and fails, as any broken one.
-func Broken(err error) program { return broken{err} }
+func Broken(err error) Program { return broken{err} }
 
 type broken struct{ err error }
 
-func (b broken) Run(map[string]any, luarule.Limits) (luarule.Verdict, error) {
+func (b broken) Run(map[string]any, map[string]any, luarule.Limits) (luarule.Verdict, error) {
 	return luarule.Verdict{}, &luarule.Error{Text: b.err.Error()}
 }
 
@@ -38,9 +39,12 @@ func (b broken) Run(map[string]any, luarule.Limits) (luarule.Verdict, error) {
 type Rule struct {
 	Version  int64
 	ID, Name string
-	Program  program
+	Program  Program
 	Fails    int
 	Projects map[string]bool // project -> strict
+	// by project: what doska.settings holds there, and a required setting that has no value
+	Settings map[string]map[string]any
+	Missing  map[string]string
 }
 
 // Registry keeps the compiled rules in memory, so that a write reads nothing about them.
@@ -108,6 +112,12 @@ func (s *session) Ask(project string, task int64, facts func() (map[string]any, 
 			continue
 		}
 		a := issue.RuleAnswer{ID: r.ID, Name: r.Name, Strict: strict}
+		// not a fault of the code: not counted
+		if key := r.Missing[project]; key != "" {
+			a.Kind, a.Reason = issue.RuleBroken, issue.Ev("ev.ext.setting", key)
+			out = append(out, a)
+			continue
+		}
 		left := WriteTime - s.spent
 		if left < time.Millisecond {
 			a.Kind, a.Reason = issue.RuleBroken, issue.Ev("ev.ext.no_time", int(WriteTime/time.Millisecond))
@@ -122,7 +132,7 @@ func (s *session) Ask(project string, task int64, facts func() (map[string]any, 
 		}
 		limit := min(CallTime, left)
 		at := time.Now()
-		v, err := r.Program.Run(event, luarule.Limits{Time: limit, Memory: CallMemory})
+		v, err := r.Program.Run(event, r.Settings[project], luarule.Limits{Time: limit, Memory: CallMemory})
 		s.spent += time.Since(at)
 		if err == nil {
 			s.succeeded(r)

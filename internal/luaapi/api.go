@@ -35,6 +35,20 @@ type Answer struct{ Name, Doc string }
 
 const RuleStatus = "rule.status"
 
+// types of a setting, as a manifest names them
+const (
+	SettingText    = "text"
+	SettingNumber  = "number"
+	SettingBoolean = "boolean"
+	SettingChoice  = "choice"
+)
+
+var SettingTypes = []string{SettingText, SettingNumber, SettingBoolean, SettingChoice}
+
+// Settings is the table doska.settings.
+var Settings = Field{Name: "settings", Type: "table<string, string|number|boolean>",
+	Doc: "The values of the settings of the manifest in the project, by key; a setting without a value is nil."}
+
 var Points = []Point{
 	{Name: RuleStatus, Register: "rule.status", Event: "doska.Event",
 		Doc: "Asked before the status of an issue changes. Return nothing to let it pass."},
@@ -105,6 +119,7 @@ var TestClasses = []Class{
 		{Name: "from", Type: "string", Doc: `Key of the status it leaves; "" for a new issue.`},
 		{Name: "to", Type: "string", Doc: "Key of the status it moves to."},
 		{Name: "who", Type: "string", Optional: true, Doc: `"tester" when not given.`},
+		{Name: "settings", Type: Settings.Type, Optional: true, Doc: "Values of settings; the others have their defaults."},
 		{Name: "want", Type: `"pass"|"warn"|"refuse"`, Doc: "The answer expected."},
 		{Name: "text", Type: "string", Optional: true, Doc: "A part of the text of the warning or refusal."},
 	}},

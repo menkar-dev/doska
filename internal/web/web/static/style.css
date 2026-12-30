@@ -2258,6 +2258,10 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 .ext-p label { display: flex; gap: 8px; align-items: center; }
 .ext-p label[hidden] { display: none; }
 .ext-b { padding-left: 24px; }
+.ext-set { margin-top: var(--s3); }
+.ext-set[hidden] { display: none; }
+.ext-set .ps-form > label { display: block; overflow-wrap: anywhere; }
+.ext-miss { margin-bottom: var(--s2) !important; }
 .ext-strict { margin-top: 6px; }
 .ext-p.off b { color: var(--muted); }
 .ext-can { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

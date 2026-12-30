@@ -30,6 +30,10 @@ func Stub() string {
 	line("")
 	line("doska = {}")
 	line("doska.rule = {}")
+	line("")
+	line("---%s", Settings.Doc)
+	line("---@type %s", Settings.Type)
+	line("doska.%s = {}", Settings.Name)
 	for _, p := range Points {
 		line("")
 		line("---%s", p.Doc)

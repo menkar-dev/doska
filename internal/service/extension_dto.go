@@ -1,5 +1,11 @@
 package service
 
+import (
+	"slices"
+
+	"github.com/menkar-dev/doska/internal/extension"
+)
+
 // ExtensionDTO is one installed extension as the lists show it.
 type ExtensionDTO struct {
 	ID          string `json:"id"`
@@ -11,6 +17,20 @@ type ExtensionDTO struct {
 	State    string             `json:"state"`
 	Projects []ExtensionUseDTO  `json:"projects"`
 	Last     *ExtensionErrorDTO `json:"last_error,omitempty"`
+	NeedsSettingsDTO
+}
+
+// NeedsSettingsDTO names where the rule stops until a required setting is filled in. Hidden counts the projects the
+// person does not see.
+type NeedsSettingsDTO struct {
+	Needs  []ExtensionUseDTO `json:"needs_settings,omitempty"`
+	Hidden int               `json:"needs_settings_hidden,omitempty"`
+}
+
+func (d NeedsSettingsDTO) Stops() bool { return len(d.Needs) > 0 || d.Hidden > 0 }
+
+func (d NeedsSettingsDTO) NeedsIn(project string) bool {
+	return slices.ContainsFunc(d.Needs, func(u ExtensionUseDTO) bool { return u.Project == project })
 }
 
 type ExtensionUseDTO struct {
@@ -56,6 +76,7 @@ type ExtensionPreviewDTO struct {
 	Description string `json:"description"`
 	// Installed is the version in use now; "" for a new extension.
 	Installed string `json:"installed,omitempty"`
+	NeedsSettingsDTO
 }
 
 // ProjectExtensionDTO is a switch in the settings of a project.
@@ -66,4 +87,33 @@ type ProjectExtensionDTO struct {
 	State       string `json:"state"`
 	On          bool   `json:"on"`
 	Strict      bool   `json:"strict"`
+	// Settings of the version in use.
+	Settings []ProjectSettingDTO `json:"settings,omitempty"`
 }
+
+// ProjectSettingDTO is one setting as the project has it. Value is nil while the default holds.
+type ProjectSettingDTO struct {
+	Key      string   `json:"key"`
+	Title    string   `json:"title"`
+	Type     string   `json:"type"`
+	Options  []string `json:"options,omitempty"`
+	Default  any      `json:"default,omitempty"`
+	Value    any      `json:"value,omitempty"`
+	Required bool     `json:"required,omitempty"`
+}
+
+// Missing: a required setting has no value, so the rule is not asked and counts as broken.
+func (d ProjectExtensionDTO) Missing() bool {
+	return slices.ContainsFunc(d.Settings, func(s ProjectSettingDTO) bool { return s.Required && s.Value == nil && s.Default == nil })
+}
+
+func (d ProjectSettingDTO) Checked() bool {
+	b, ok := d.Value.(bool)
+	if !ok {
+		b, _ = d.Default.(bool)
+	}
+	return b
+}
+
+func (d ProjectSettingDTO) Shown() string        { return extension.Display(d.Value) }
+func (d ProjectSettingDTO) DefaultShown() string { return extension.Display(d.Default) }
