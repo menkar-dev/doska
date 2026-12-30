@@ -33,7 +33,8 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 	if len(ws.Watchers) != 2 || ws.Watchers[0].Who != store.Owner() || ws.Watchers[1].Who != "claude-a" { // создатель следит сам
 		t.Fatalf("наблюдатели: %+v", ws)
 	}
-	if !strings.Contains(string(call(t, srv, "GET", fmt.Sprintf("/browse/%d", task.ID), nil, 200)), "Unwatch") {
+	// one button watches and unwatches, the one in the header
+	if !strings.Contains(string(call(t, srv, "GET", fmt.Sprintf("/browse/%d", task.ID), nil, 200)), `data-on="0" aria-pressed="true"`) {
 		t.Fatal("кнопка «Не следить»")
 	}
 	call(t, srv, "POST", "/api/notifications/read", map[string]any{"author": store.Owner()}, 400)

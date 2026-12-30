@@ -524,6 +524,7 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 .bl-sp { min-width: 4em; justify-content: flex-end; }
 .bl-who { min-width: 22px; }
 .row .meta .sp, .row .meta .who { background: none; box-shadow: none; padding: 0; color: var(--muted); }
+.row .meta .sp.over { color: var(--bad); }
 .row-more { display: none; flex: none; border: 0; background: none; color: var(--muted); min-width: 32px; }
 .row-body > .sprint-pick { flex: none; flex-wrap: nowrap; white-space: nowrap; }
 @media (hover: hover) and (min-width: 761px) {

@@ -13,7 +13,7 @@
         <span class="bl-proj">{{if .T.Project}}<a class="proj{{if .T.ProjectArchived}} archived{{end}}" href="/?project={{.T.Project}}" title="{{tr "meta.project"}} {{.T.ProjectName}}{{if .T.ProjectArchived}} {{tr "meta.archived"}}{{end}}">{{.T.ProjectName}}</a>{{end}}</span>
         <span class="bl-due">{{if .T.Due}}<span class="due{{if .T.Overdue}} overdue{{end}}" title="{{tr "meta.due" (date .T.Due)}}">{{shortDate .T.Due}}</span>{{end}}</span>
         <span class="bl-prio">{{if le .T.Priority 1}}<span class="prio p{{.T.Priority}}" title="{{tr "badge.priority"}}">{{.T.PriorityLabel}}</span>{{end}}</span>
-        <span class="bl-sp">{{if .T.Points}}<span class="sp" title="{{tr "badge.points"}}">{{pts .T.Points}} SP</span>{{else if .T.Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.T.Subtasks.Points}} SP</span>{{end}}</span>
+        <span class="bl-sp">{{if or .T.Spent .T.Hours}}<span class="sp tm{{if .T.TimeOver}} over{{end}}" title="{{tr "badge.time"}}">⏲ {{fh .T.Spent}}{{with .T.Hours}}/{{hours .}}{{end}} {{tr "unit.h"}}</span>{{end}}{{if .T.Points}}<span class="sp" title="{{tr "badge.points"}}">{{pts .T.Points}} SP</span>{{else if .T.Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.T.Subtasks.Points}} SP</span>{{end}}</span>
         <span class="bl-who">{{if .T.Assignee}}<span class="who"{{whoAttr .T.Assignee}}>{{ava .T.Assignee false}}<span class="vh">{{who .T.Assignee}}</span></span>{{end}}</span>
       </div>
     </div>
