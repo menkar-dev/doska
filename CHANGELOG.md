@@ -15,6 +15,7 @@
 - The JQL query stands in the top row of the board, between the sprint and the grouping. "Filters" and everything that is on
   are in the same field; the quick filters are inside "Filters".
 - The card size is three buttons in sight again, S, M and L; the "View" menu is gone.
+- Everything in "Filters" and in the lists of the other screens starts with a capital letter.
 - Grouping is the same on the board, in the backlog, search, sprints and planning: one switch in sight at the top and one
   button that folds or opens all groups (`Z`). Each screen remembers its choice, and the buttons stay in place when it changes. The board had it as "Swimlanes" inside "View".
 - Usage statistics kept inside the board: daily counters of screens and controls, people and agents apart, off until an
