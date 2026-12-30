@@ -239,8 +239,6 @@ func TestBrowserEpicDragToSprint(t *testing.T) {
 
 		u.wait("строка", `!!document.querySelector(`+jsq(mvRow(empty))+`)`)
 		u.dragStart(mvRow(empty))
-		u.js(`new Promise((r) => setTimeout(() => r(1), 1500))`, nil)
-		u.Logf("chip %q", u.jsStr(`(document.querySelector(".drag-chip") || {}).textContent || ""`))
 		u.wait("нечего", `/Nothing to move/.test((document.querySelector(".drag-chip") || {}).textContent)`)
 		if r := u.dragDrop(fmt.Sprintf(`article[data-sprint="%d"] h2`, w.cur.ID), 0.5); r.Marked {
 			u.Errorf("пустой эпик подсвечивает цель")
@@ -351,6 +349,68 @@ func TestBrowserPlanStrip(t *testing.T) {
 		u.wait("выключена", `!document.querySelector(".drop-strip")`)
 		if got := state(); got != "false 0" {
 			u.Errorf("после выключения: %s", got)
+		}
+	})
+}
+
+func TestBrowserBoardToBacklog(t *testing.T) {
+	uiTest(t, func(u *U) {
+		w := planSetup(u, false, 12)
+		u.login()
+		u.open("/")
+		u.wait("доска", `!!document.querySelector(".card[data-id]")`)
+		card := func(tk *service.TaskDTO) string { return `.card[data-id="` + id(tk.ID) + `"]` }
+		panel := "[data-backlog-panel] h2"
+
+		u.dragStart(card(w.wip))
+		u.wait("по дороге", `(() => { const h = document.querySelector(`+jsq(panel)+`), e = new DragEvent("dragover", {bubbles: true, cancelable: true, dataTransfer: window.__drag.dt}); return !h.dispatchEvent(e) && /returns to To Do/.test((document.querySelector(".drop-say") || {}).textContent); })()`)
+		u.dragDrop(panel, 0.5)
+		u.waitToast("Started work went back through To Do", false)
+		u.inSprint(w.wip, 0)
+		u.mvUndo(w.wip, w.cur.ID)
+
+		// отмеченные вместе; сделанная не даёт уйти никому
+		u.open("/")
+		u.wait("перерисовка", `!!document.querySelector(`+jsq(card(w.done))+`)`)
+		tick := func(list ...*service.TaskDTO) {
+			for _, tk := range list {
+				u.js(`document.querySelector(`+jsq(card(tk)+" input.pick")+`).click()`, nil)
+			}
+		}
+		tick(w.todo, w.done)
+		u.wait("причина", `/Nothing changed. .*finished work stays/.test((document.querySelector(".bar-why") || {}).textContent) && document.querySelector("[data-board-bar] [data-bulk-sprint-remove]").getAttribute("aria-disabled") === "true"`)
+		u.dragStart(card(w.todo))
+		u.wait("отказ в панели", `(() => { const h = document.querySelector(`+jsq(panel)+`), e = new DragEvent("dragover", {bubbles: true, cancelable: true, dataTransfer: window.__drag.dt}); return h.dispatchEvent(e) && /finished work stays/.test((document.querySelector(".drop-say.no") || {}).textContent); })()`)
+		u.js(`window.__drag.s.dispatchEvent(new DragEvent("dragend", {bubbles: true}))`, nil)
+		u.inSprint(w.todo, w.cur.ID)
+
+		tick(w.done, w.wip)
+		u.wait("можно", `!document.querySelector(".bar-why")`)
+		u.click("[data-board-bar] [data-bulk-sprint-remove]")
+		u.waitToast("Started work went back", false)
+		u.inSprint(w.todo, 0)
+		u.inSprint(w.wip, 0)
+		u.wait("панель скрыта", `document.querySelector("[data-board-bar]").hidden`)
+	})
+}
+
+func TestBrowserBoardToOtherSprint(t *testing.T) {
+	uiTest(t, func(u *U) {
+		w := planSetup(u, false, 12)
+		u.login()
+		u.open("/")
+		u.wait("доска", `!!document.querySelector(".card[data-id]")`)
+		for _, tk := range []*service.TaskDTO{w.todo, w.wip} {
+			u.js(`document.querySelector('.card[data-id="`+id(tk.ID)+`"] input.pick').click()`, nil)
+		}
+		u.click("[data-board-bar] [data-sprint-pick=bulk]")
+		u.wait("выбор", `!!document.querySelector(".combo [data-value=next]") && !!document.querySelector(".combo [data-value='Sprint 5']")`)
+		u.click(".combo [data-value='Sprint 5']")
+		u.wait("перенесены", `(() => { const b = document.querySelector("dialog[open] [data-ask-ok]"); if (b) b.click(); return document.getElementById("toast").textContent.includes("Added to Sprint 5: 2"); })()`)
+		u.inSprint(w.todo, w.next.ID)
+		u.inSprint(w.wip, w.next.ID)
+		if got := u.get(w.wip.ID); got.Status != "in_progress" {
+			u.Errorf("начатая сменила статус: %s", got.Status)
 		}
 	})
 }

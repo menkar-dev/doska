@@ -9,7 +9,7 @@
 
   const item = (r) => ({ id: Number(r.dataset.id), at: r.dataset.at, atName: r.dataset.atName, type: r.dataset.type,
     via: r.dataset.via, sp: Number(r.dataset.sp || 0), title: r.dataset.title, handle: r.dataset.handle, status: r.dataset.status, label: r.dataset.statusLabel, updated: r.dataset.updated });
-  const rowOf = (id) => main.querySelector('li[data-at][data-id="' + id + '"]');
+  const rowOf = (id) => main.querySelector('[data-at][data-id="' + id + '"]');
   const isSprint = (to) => /^\d+$/.test(to);
   const standsFor = (it, to) => it.type === "epic" && it.at === "" && (isSprint(to) || to === "next");
   const movable = (it, to) => to === "backlog" ? it.at !== "" : to.startsWith("from:") ? it.at === to.slice(5) : it.at !== to;
@@ -346,10 +346,10 @@
   // «В бэклог» нельзя — кнопка говорит почему до нажатия
   let asked = 0;
   async function why() {
-    const btn = main.querySelector("[data-bulk] [data-bulk-sprint-remove]");
+    const btn = main.querySelector(":is([data-bulk], [data-board-bar]) [data-bulk-sprint-remove]");
     if (!btn) return;
-    const bar = btn.closest("[data-bulk]"), t = ++asked;
-    const items = [...main.querySelectorAll("input.pick:checked")].map((c) => c.closest("li[data-at]")).filter(Boolean).map(item);
+    const bar = btn.closest("[data-bulk], [data-board-bar]"), t = ++asked;
+    const items = [...main.querySelectorAll("input.pick:checked")].map((c) => c.closest("[data-at]")).filter(Boolean).map(item);
     const v = items.length ? await verdict("backlog", items) : null;
     if (t !== asked) return;
     bar.querySelectorAll(".bar-why").forEach((x) => x.remove());
@@ -360,6 +360,42 @@
     } else btn.removeAttribute("aria-disabled");
   }
   main.addEventListener("change", (e) => { if (e.target.matches("input.pick")) why(); });
+
+  // карточки доски тащит app.js; отсюда им только панель «Бэклог»
+  let cards = null;
+  main.addEventListener("dragstart", (e) => {
+    const card = e.target.closest && e.target.closest(".card[data-at]");
+    if (!card) return;
+    const box = card.querySelector("input.pick");
+    const rows = box && box.checked ? [...main.querySelectorAll(".card[data-at]")].filter((x) => x.querySelector("input.pick:checked")) : [card];
+    const d = cards = { items: rows.map(item).filter((it) => movable(it, "backlog")) };
+    if (d.items.length) verdict("backlog", d.items).then((v) => { d.verdict = v; });
+  });
+  main.addEventListener("dragend", () => { if (cards) unmark(); cards = null; });
+  const panel = (e) => cards && cards.items.length && e.target.closest("[data-backlog-panel]");
+  main.addEventListener("dragover", (e) => {
+    if (!cards) return;
+    unmark();
+    const p = panel(e), v = cards.verdict;
+    if (!p) return;
+    if (v && v.why) {
+      e.dataTransfer.dropEffect = "none";
+      p.classList.add("over-no");
+      say(p, v.why, true);
+      return;
+    }
+    e.preventDefault();
+    p.classList.add("over-drop");
+    say(p, v && v.note);
+  });
+  main.addEventListener("drop", (e) => {
+    if (!panel(e)) return;
+    e.preventDefault();
+    const items = cards.items;
+    cards = null;
+    unmark();
+    move(items, "backlog");
+  });
 
   window.TBMove = { item, rowOf, move, expandIDs };
 })();

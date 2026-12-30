@@ -784,6 +784,7 @@ type card struct {
 	*store.Task
 	Targets []workflow.WStatus
 	Run     *service.RunDTO
+	Via     string // очередь по дороге в бэклог
 	// only the board of a simple project counts them
 	Comments, Files int
 }
@@ -863,6 +864,7 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 		}
 		if w != nil {
 			out[i].Targets = w.AllowedFrom(t.Status)
+			out[i].Via = viaLabel(w, t)
 		}
 	}
 	return out
@@ -1068,7 +1070,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	if sprint != nil {
 		c.Title = c.Tr("title.board_sprint", sprint.Name)
 	}
-	c.Scripts = []string{"/static/board.js", "/static/groups.js"}
+	c.Scripts = []string{"/static/board.js", "/static/groups.js", "/static/move.js"}
 	if f.Project != "" && service.PrincipalOf(r.Context()).Require(service.PermAdminister, f.Project) == nil {
 		bar.Configure = "/settings/projects/" + url.PathEscape(f.Project) + "#quick"
 	} else if f.Project == "" && service.IsAdmin(r.Context()) {

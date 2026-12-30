@@ -229,10 +229,8 @@ func (a *app) planRows(ctx context.Context, lang string, tasks []*store.Task) ([
 			}
 		} else if to, lerr := issue.SprintMoveStatus(wf, t.Placed(), nil); lerr != nil {
 			row.NoLeave, row.Why = true, why("plan.why.via_todo", t.StatusLabel)
-		} else if to != "" && !wf.CanMove(t.Status, to) {
-			if via, _ := wf.SprintLeaveVia(t.Status); via != "" {
-				row.Via = wf.Status(via).Label
-			}
+		} else if to != "" {
+			row.Via = viaLabel(wf, t)
 		}
 		rows = append(rows, row)
 	}
@@ -245,4 +243,16 @@ func shortDate(d string) string {
 		return d
 	}
 	return t.Format("Jan 2")
+}
+
+// Очередь, через которую начатая задача уйдёт из спринта в бэклог; "" — идти напрямую или нельзя.
+func viaLabel(wf *workflow.Workflow, t *store.Task) string {
+	to, err := issue.SprintMoveStatus(wf, t.Placed(), nil)
+	if err != nil || to == "" || wf.CanMove(t.Status, to) {
+		return ""
+	}
+	if via, _ := wf.SprintLeaveVia(t.Status); via != "" {
+		return wf.Status(via).Label
+	}
+	return ""
 }

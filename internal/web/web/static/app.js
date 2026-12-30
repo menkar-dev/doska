@@ -1604,11 +1604,11 @@
     combo = { box, btn, outside, sels: selectorsOf(btn) };
     btn.setAttribute("aria-expanded", "true");
     (btn.closest("dialog") || document.body).append(box); // under a modal dialog the list would be invisible
+    draw();
     const r = btn.getBoundingClientRect();
     box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + "px";
     const below = r.bottom + 4;
     box.style.top = (below + box.offsetHeight > innerHeight && r.top > box.offsetHeight + 8 ? r.top - box.offsetHeight - 4 : below) + "px";
-    draw();
     input.focus({ preventScroll: true });
   }
 
@@ -1727,7 +1727,10 @@
       return;
     }
     const brm = e.target.closest("button[data-bulk-sprint-remove]");
-    if (brm) { e.preventDefault(); if (brm.getAttribute("aria-disabled") === "true") say(brm.title, true); else bulkSprint("backlog", brm); }
+    if (brm) { e.preventDefault(); if (brm.getAttribute("aria-disabled") === "true") say(brm.title, true); else if (window.TBMove) {
+      const items = [...main.querySelectorAll("input.pick:checked")].map((c) => c.closest("[data-at]")).filter(Boolean).map(TBMove.item);
+      TBMove.move(items, "backlog").then((done) => { if (done) main.querySelectorAll("input.pick:checked").forEach((c) => { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }); });
+    } else bulkSprint("backlog", brm); }
   });
   document.addEventListener("tb:sprint", (e) => {
     const row = e.detail.row;

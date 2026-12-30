@@ -2373,3 +2373,5 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 .drop-cell { position: static; }
 .yt-toggle[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
 @media (pointer: coarse), (max-width: 760px) { [data-strip-toggle] { display: none; } }
+.yt-backlog { position: relative; }
+.yt-backlog.over-drop { outline: 2px solid var(--focus); outline-offset: -1px; }
