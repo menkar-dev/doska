@@ -61,7 +61,7 @@ func (u *U) mvDrag(src, dst string) dropRes {
 }
 
 func (u *U) mvCount(want string) {
-	u.wait("счётчик "+want, `(document.querySelector(".drag-count")||{}).textContent === `+jsq(want))
+	u.wait("счётчик "+want, `((document.querySelector(".drag-chip")||{}).textContent||"").includes(`+jsq(want)+`)`)
 }
 
 func (u *U) inSprint(t *service.TaskDTO, sprint int64) {
@@ -76,7 +76,6 @@ func (u *U) inSprint(t *service.TaskDTO, sprint int64) {
 }
 
 func mvRow(t *service.TaskDTO) string { return `li[data-at][data-id="` + id(t.ID) + `"]` }
-func chip(to any) string            { return fmt.Sprintf(`[data-drop-bar] [data-drop-to="%v"]`, to) }
 func tick(u *U, ts ...*service.TaskDTO) {
 	for _, t := range ts {
 		u.click(mvRow(t) + " input.pick")
@@ -89,46 +88,22 @@ func (u *U) mvUndo(t *service.TaskDTO, at int64) {
 	u.inSprint(t, at)
 }
 
-func TestBrowserBacklogDragToSprint(t *testing.T) {
+// Выбор спринта кнопкой нижней панели; подтверждение может приняться само.
+func (u *U) toSprint(value, toast string) {
+	u.click("[data-bulk] [data-sprint-pick=bulk]")
+	u.wait("выбор", `!!document.querySelector(".combo [data-value='`+value+`']")`)
+	u.click(".combo [data-value='" + value + "']")
+	u.wait(toast, `(() => { const b = document.querySelector("dialog[open] [data-ask-ok]"); if (b) b.click(); return document.getElementById("toast").textContent.includes(`+jsq(toast)+`); })()`)
+}
+
+func TestBrowserBacklogDrag(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
+		u.api("POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{w.next.ID}, "sprint": "backlog"}, nil)
 		u.login()
 		u.open("/backlog")
-		if !u.jsBool(`document.querySelector("[data-drop-bar]").hidden`) {
-			u.Errorf("полоса видна без перетаскивания")
-		}
-		u.dragStart(mvRow(w.b1))
-		if u.jsStr(`getComputedStyle(document.querySelector("[data-drop-bar]")).position`) != "fixed" {
-			u.Errorf("полоса не поверх страницы")
-		}
-		if r := u.dragDrop(chip(w.cur.ID), 0.5); !r.Accepted || !r.Marked {
-			u.Errorf("одна в спринт: %+v", r)
-		}
-		u.waitToast("→ Sprint 4 (Backlog → To Do)", false)
-		u.inSprint(w.b1, w.cur.ID)
-		u.mvUndo(w.b1, 0)
-		if got := u.get(w.b1.ID); got.Status != "backlog" {
-			u.Errorf("статус после Undo: %s", got.Status)
-		}
 
-		u.wait("строка", `!!document.querySelector(`+jsq(mvRow(w.b3))+`)`)
-		tick(u, w.b1, w.b2, w.b3)
-		u.dragStart(mvRow(w.b2))
-		u.mvCount("3 issues")
-		u.dragDrop(chip(w.next.ID), 0.5)
-		u.waitToast("3 tasks added to Sprint 5", false)
-		for _, tk := range []*service.TaskDTO{w.b1, w.b2, w.b3} {
-			u.inSprint(tk, w.next.ID)
-		}
-		u.mvUndo(w.b3, 0)
-
-		u.wait("строка", `!!document.querySelector(`+jsq(mvRow(w.b1))+`)`)
-		u.mvDrag(mvRow(w.b1), chip("next"))
-		u.waitToast("→ Sprint 5", false) // запланированный есть — он и есть следующий
-		u.inSprint(w.b1, w.next.ID)
-
-		// порядок по-прежнему меняется броском на строку
-		u.wait("строка", `!!document.querySelector("ol.ranked `+`li[data-id='`+id(w.b3.ID)+`']")`)
+		// порядок меняется броском на строку
 		u.dragStart(mvRow(w.b3))
 		if r := u.dragDrop(mvRow(w.b2), 0.1); !r.Accepted || !r.Marked {
 			u.Errorf("порядок: %+v", r)
@@ -136,12 +111,41 @@ func TestBrowserBacklogDragToSprint(t *testing.T) {
 		u.wait("порядок", `(() => { const ids = [...document.querySelectorAll("ol.ranked li.row")].map((x) => x.dataset.id); return ids.indexOf("`+id(w.b3.ID)+`") < ids.indexOf("`+id(w.b2.ID)+`"); })()`)
 		u.inSprint(w.b3, 0)
 
-		for _, g := range []string{"assignee", "epic"} {
-			u.open("/backlog?group=" + g)
-			u.mvDrag(mvRow(w.b3), chip(w.cur.ID))
-			u.waitToast("→ Sprint 4", false)
-			u.inSprint(w.b3, w.cur.ID)
-			u.mvUndo(w.b3, 0)
+		// в спринт — галочками и кнопкой нижней панели
+		u.wait("строка", `!!document.querySelector(`+jsq(mvRow(w.b1))+`)`)
+		tick(u, w.b1, w.b2)
+		if u.jsStr(`getComputedStyle(document.querySelector("[data-bulk]")).position`) != "fixed" {
+			u.Errorf("панель действий двигает список")
+		}
+		u.toSprint("Sprint 4", "Sprint 4")
+		u.inSprint(w.b1, w.cur.ID)
+		u.inSprint(w.b2, w.cur.ID)
+		if u.jsInt(`document.querySelectorAll("a[draggable=false]").length`) == 0 {
+			u.Errorf("ссылки строк таскаются вместо строк")
+		}
+	})
+}
+
+func TestBrowserBacklogDragNextSection(t *testing.T) {
+	uiTest(t, func(u *U) {
+		u.project("alpha", "Alpha")
+		a := u.task("alpha", "Marked", map[string]any{"sprint": "next"})
+		b := u.task("alpha", "Plain", nil)
+		c := u.task("alpha", "Other", nil)
+		u.login()
+		for _, path := range []string{"/backlog", "/backlog?group=assignee"} {
+			u.open(path)
+			u.dragStart(mvRow(b))
+			u.mvCount("Plain")
+			u.dragDrop("[data-next-group] h2", 0.5)
+			u.waitToast("→ Next sprint", false)
+			u.wait("отметка", `!!document.querySelector(`+jsq(`[data-next-group] `+mvRow(b))+`)`)
+			u.mvDrag(mvRow(b), mvRow(c))
+			u.waitToast("mark is cleared", false)
+			u.wait("обратно", `!document.querySelector(`+jsq(`[data-next-group] `+mvRow(b))+`)`)
+		}
+		if !u.get(a.ID).NextSprint || u.get(b.ID).NextSprint {
+			u.Errorf("отметки не те")
 		}
 	})
 }
@@ -174,21 +178,25 @@ func TestBrowserSprintsDrag(t *testing.T) {
 		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.b2))+`)`)
 		tick(u, w.b2, w.b3)
 		u.dragStart(mvRow(w.b3))
-		u.mvCount("2 issues")
-		u.dragDrop(chip("next"), 0.5)
-		u.waitToast("2 tasks added to Sprint 5", false)
-		u.inSprint(w.b2, w.next.ID)
+		u.wait("счётчик", `(document.querySelector(".drag-chip .n") || {}).textContent === "2"`)
+		u.dragDrop(cur+" h2", 0.5)
+		u.waitToast("2 tasks added to Sprint 4", false)
 		u.mvUndo(w.b2, 0)
+
+		// начатая уходит в бэклог через To Do, и об этом сказано
+		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.wip))+`)`)
+		u.mvDrag(mvRow(w.wip), backlog+" h2")
+		u.waitToast("Started work went back through To Do", false)
+		u.inSprint(w.wip, 0)
+		u.mvUndo(w.wip, w.cur.ID)
 
 		// сделанную из идущего не вынуть: не тащится, а в пакете отказ всего пакета
 		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.done))+`)`)
-		if u.jsBool(`document.querySelector(` + jsq(mvRow(w.done)) + `).draggable`) {
-			u.Errorf("сделанная перетаскивается")
-		}
 		tick(u, w.todo, w.done)
-		u.mvDrag(mvRow(w.todo), backlog+" h2")
-		u.wait("отказ", `document.getElementById("toast").classList.contains("bad")`)
-		u.waitToast("Nothing changed", true)
+		u.wait("причина над панелью", `/Nothing changed. .*finished work stays/.test((document.querySelector(".bar-why") || {}).textContent) && document.querySelector("[data-bulk-sprint-remove]").getAttribute("aria-disabled") === "true"`)
+		u.dragStart(mvRow(w.todo))
+		u.wait("отказ словами", `(() => { const h = document.querySelector(`+jsq(backlog+" h2")+`), e = new DragEvent("dragover", {bubbles: true, cancelable: true, dataTransfer: window.__drag.dt}); return h.dispatchEvent(e) && /finished work stays/.test((document.querySelector(".drop-say.no") || {}).textContent); })()`)
+		u.js(`window.__drag.s.dispatchEvent(new DragEvent("dragend", {bubbles: true}))`, nil)
 		u.inSprint(w.todo, w.cur.ID)
 		u.inSprint(w.done, w.cur.ID)
 	})
@@ -201,7 +209,7 @@ func TestBrowserSprintDragNeedsPlanRight(t *testing.T) {
 		u.loginUser("vera", "vera-password-1")
 		for _, path := range []string{"/backlog", "/sprints", "/sprints/plan", "/backlog?group=epic"} {
 			u.open(path)
-			if n := u.jsInt(`document.querySelectorAll("#main [draggable=true], #main input.pick, #main .handle:not(.none), #main .grip, #main [data-drop-bar]").length`); n != 0 {
+			if n := u.jsInt(`document.querySelectorAll("#main [draggable=true], #main input.pick, #main .grip:not(.off)").length`); n != 0 {
 				u.Errorf("%s: у читателя %d ручек и галочек", path, n)
 			}
 		}
@@ -217,10 +225,10 @@ func TestBrowserEpicDragToSprint(t *testing.T) {
 		c2 := u.task("alpha", "Child two", map[string]any{"parent": epic.ID})
 		placed := u.task("alpha", "Child placed", map[string]any{"parent": epic.ID, "sprint": w.next.ID})
 		u.login()
-		u.open("/backlog")
+		u.open("/sprints")
 		u.dragStart(mvRow(epic))
-		u.mvCount("2 issues")
-		u.dragDrop(chip(w.cur.ID), 0.5)
+		u.wait("счётчик", `(document.querySelector(".drag-chip .n") || {}).textContent === "2"`)
+		u.dragDrop(fmt.Sprintf(`article[data-sprint="%d"] h2`, w.cur.ID), 0.5)
 		u.waitToast("2 tasks added to Sprint 4", false)
 		u.inSprint(c1, w.cur.ID)
 		u.inSprint(c2, w.cur.ID)
@@ -231,48 +239,22 @@ func TestBrowserEpicDragToSprint(t *testing.T) {
 
 		u.wait("строка", `!!document.querySelector(`+jsq(mvRow(empty))+`)`)
 		u.dragStart(mvRow(empty))
-		u.mvCount("Nothing to move")
-		if r := u.dragDrop(chip(w.cur.ID), 0.5); r.Marked {
+		u.js(`new Promise((r) => setTimeout(() => r(1), 1500))`, nil)
+		u.Logf("chip %q", u.jsStr(`(document.querySelector(".drag-chip") || {}).textContent || ""`))
+		u.wait("нечего", `/Nothing to move/.test((document.querySelector(".drag-chip") || {}).textContent)`)
+		if r := u.dragDrop(fmt.Sprintf(`article[data-sprint="%d"] h2`, w.cur.ID), 0.5); r.Marked {
 			u.Errorf("пустой эпик подсвечивает цель")
 		}
 		u.waitToast("Nothing to move", false)
 		u.inSprint(empty, 0)
 
+		u.open("/backlog")
 		tick(u, epic)
-		u.click("[data-bulk] [data-sprint-pick=bulk]")
-		u.wait("выбор", `!!document.querySelector(".combo [data-value='Sprint 4']")`)
-		u.click(".combo [data-value='Sprint 4']")
-		u.wait("добавлены", `(() => { const b = document.querySelector("dialog[open] [data-ask-ok]"); if (b) b.click(); return /Added to Sprint 4: 2/.test(document.getElementById("toast").textContent); })()`)
+		u.toSprint("Sprint 4", "Added to Sprint 4: 2")
 		u.inSprint(c1, w.cur.ID)
 		u.inSprint(c2, w.cur.ID)
 		u.inSprint(epic, 0)
 		u.api("POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{c1.ID, c2.ID}, "sprint": "backlog"}, nil)
-
-		// заголовок группы: только показанное фильтром, и свёрнутая тоже
-		for _, c := range []struct {
-			path string
-			n    int
-		}{{"/backlog?group=epic", 2}, {"/backlog?group=epic&q=Child+two", 1}} {
-			u.open(c.path)
-			head := `[data-group="e` + id(epic.ID) + `"] .grp-h`
-			u.click(head + " [data-group-toggle]")
-			u.wait("свёрнута", `!!document.querySelector('[data-group="e`+id(epic.ID)+`"].collapsed')`)
-			u.dragStart(head)
-			if c.n > 1 {
-				u.mvCount("2 issues")
-			}
-			u.dragDrop(chip(w.cur.ID), 0.5)
-			u.waitToast("Sprint 4", false)
-			u.inSprint(c2, w.cur.ID)
-			if c.n > 1 {
-				u.inSprint(c1, w.cur.ID)
-			} else {
-				u.inSprint(c1, 0)
-			}
-			u.inSprint(epic, 0)
-			u.mvUndo(c2, 0)
-			u.click(head + " [data-group-toggle]")
-		}
 
 		for _, path := range []string{"/sprints?group=epic", "/sprints/plan?group=epic&sprint=" + id(w.cur.ID)} {
 			u.open(path)
@@ -290,16 +272,17 @@ func TestBrowserEpicDragToSprint(t *testing.T) {
 	})
 }
 
-func TestBrowserSprintsDragToNextWithoutPlanned(t *testing.T) {
+func TestBrowserSprintsDragNextWithoutPlanned(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
 		cur := u.sprint("alpha", "Sprint 4", nil)
 		u.startSprint(cur.ID)
 		a := u.task("alpha", "In work", map[string]any{"sprint": cur.ID})
+		u.task("alpha", "Marked", map[string]any{"sprint": "next"})
 		b := u.task("alpha", "Waiting", nil)
 		u.login()
 		u.open("/sprints")
-		u.mvDrag(mvRow(b), chip("next"))
+		u.mvDrag(mvRow(b), `[data-next-group] h2`)
 		u.waitToast("→ Next sprint", false)
 		u.wait("отметка", `!!document.querySelector(`+jsq(`[data-next-group] `+mvRow(b))+`)`)
 		u.mvDrag(mvRow(a), `[data-next-group] h2`)
@@ -308,11 +291,5 @@ func TestBrowserSprintsDragToNextWithoutPlanned(t *testing.T) {
 			u.Errorf("из идущего в следующий: отметки нет")
 		}
 		u.mvUndo(a, cur.ID)
-		u.wait("перерисовка", `!!document.querySelector(`+jsq(`[data-next-group] `+mvRow(b))+`)`)
-		u.mvDrag(mvRow(b), ".sprint-backlog[data-drop-to=backlog] ul")
-		u.waitToast("mark is cleared", false)
-		if u.get(b.ID).NextSprint {
-			u.Errorf("отметка не снята")
-		}
 	})
 }

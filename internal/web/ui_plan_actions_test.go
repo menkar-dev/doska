@@ -49,10 +49,11 @@ func TestBrowserPlanRemoveToBacklog(t *testing.T) {
 func TestBrowserPlanRemoveStartedRefused(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
+		u.patch(w.wip.ID, map[string]any{"status": "review"}) // отсюда в To Do не шагнуть
 		u.login()
 		u.open("/sprints/plan")
 		btn := u.planRow(w.wip.ID) + " button[data-plan-remove]"
-		if !u.jsBool(`(() => { const b = document.querySelector(` + jsq(btn) + `); return b.disabled && b.title.includes("move it to To Do first"); })()`) {
+		if !u.jsBool(`(() => { const b = document.querySelector(` + jsq(btn) + `); return b.disabled && b.title.includes("no way back through To Do"); })()`) {
 			u.Errorf("у начатой кнопка должна быть отключена с подсказкой")
 		}
 		if !u.jsBool(`document.querySelector(` + jsq(u.planRow(w.done.ID)+" button[data-plan-remove]") + `).title.includes("Done tasks stay")`) {
@@ -62,6 +63,7 @@ func TestBrowserPlanRemoveStartedRefused(t *testing.T) {
 			u.Errorf("API: %d %s", code, body)
 		}
 		u.patch(w.todo.ID, map[string]any{"status": "in_progress"})
+		u.patch(w.todo.ID, map[string]any{"status": "review"})
 		u.click(u.planRow(w.todo.ID) + " button[data-plan-remove]")
 		u.waitToast("Nothing changed. "+u.get(w.todo.ID).Key+": ", true)
 		if got := u.get(w.todo.ID); got.SprintID == nil {
@@ -170,7 +172,7 @@ func TestBrowserPlanUndo(t *testing.T) {
 				u.Errorf("%s после Undo группы: %v %s", tk.Title, got.SprintID, got.Status)
 			}
 		}
-		u.wait("перерисовка", `!!document.querySelector(`+jsq(u.planRow(w.b3.ID)+" button[data-plan-add]")+`)`)
+		u.wait("перерисовка", `[`+id(w.b1.ID)+`, `+id(w.b2.ID)+`].every((n) => document.querySelector(".sp-panel[data-plan-side=backlog] li[data-id='" + n + "']"))`)
 		u.click(u.planRow(w.b3.ID) + " button[data-plan-add]")
 		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
 		u.patch(w.b3.ID, map[string]any{"title": "Changed meanwhile"})

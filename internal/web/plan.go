@@ -21,6 +21,7 @@ type planRow struct {
 	T       *store.Task
 	NoLeave bool   // сервер не пустит в бэклог: сделанная или начатая
 	Why     string // подсказка кнопки
+	Via     string // очередь по дороге в бэклог
 }
 
 type planRowGroup struct {
@@ -185,8 +186,12 @@ func (a *app) planRows(ctx context.Context, lang string, tasks []*store.Task) ([
 			if t.Category == "cancelled" {
 				row.Why = why("plan.why.cancelled")
 			}
-		} else if _, lerr := issue.SprintMoveStatus(wf, t.Placed(), nil); lerr != nil {
+		} else if to, lerr := issue.SprintMoveStatus(wf, t.Placed(), nil); lerr != nil {
 			row.NoLeave, row.Why = true, why("plan.why.via_todo", t.StatusLabel)
+		} else if to != "" && !wf.CanMove(t.Status, to) {
+			if via, _ := wf.SprintLeaveVia(t.Status); via != "" {
+				row.Via = wf.Status(via).Label
+			}
 		}
 		rows = append(rows, row)
 	}

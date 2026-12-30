@@ -1269,10 +1269,11 @@ func TestBrowserSprintPicker(t *testing.T) {
 			u.Errorf("один щелчок: %s %s", got.SprintName, got.Status)
 		}
 
-		if code, body := u.apiStatus("PATCH", "/api/tasks/"+id(wip.ID), map[string]any{"sprint": ""}); code != 400 || !strings.Contains(string(body), "move it to To Do first") {
+		u.patch(wip.ID, map[string]any{"status": "review"})
+		if code, body := u.apiStatus("PATCH", "/api/tasks/"+id(wip.ID), map[string]any{"sprint": ""}); code != 400 || !strings.Contains(string(body), "To Do first") {
 			u.Errorf("снятие начатой: %d %s", code, body)
 		}
-		if got := u.get(wip.ID); got.SprintName != "Sprint 4" || got.Status != "in_progress" {
+		if got := u.get(wip.ID); got.SprintName != "Sprint 4" || got.Status != "review" {
 			u.Errorf("начатая после отказа: %s %s", got.SprintName, got.Status)
 		}
 	})
@@ -1295,12 +1296,9 @@ func TestBrowserSprintRemoveStarted(t *testing.T) {
 			u.click(row)
 			u.wait("выбор спринта", `document.querySelector(`+jsq(row+" .yt-pop .opt")+`)`)
 		}
-		for _, st := range []string{"in_progress", "review", "qa"} {
+		for _, st := range []string{"review", "qa"} {
 			tk := u.task("alpha", "Started "+st, map[string]any{"sprint": cur.ID, "status": "in_progress"})
 			for _, hop := range []string{"review", "qa"} {
-				if st == "in_progress" {
-					break
-				}
 				u.api("PATCH", "/api/tasks/"+id(tk.ID), map[string]any{"status": hop}, nil)
 				if hop == st {
 					break
@@ -1308,7 +1306,7 @@ func TestBrowserSprintRemoveStarted(t *testing.T) {
 			}
 			u.open("/browse/" + id(tk.ID))
 			openSprint()
-			if !u.jsBool(`(() => { const p = document.querySelector(` + jsq(row+" .yt-pop") + `); const n = p.querySelector(".note[data-blocked]"); return !p.querySelector('.opt[data-value=""]') && !!n && n.textContent.includes("Move it to To Do first"); })()`) {
+			if !u.jsBool(`(() => { const p = document.querySelector(` + jsq(row+" .yt-pop") + `); const n = p.querySelector(".note[data-blocked]"); return !p.querySelector('.opt[data-value=""]') && !!n && n.textContent.includes("no way back through To Do"); })()`) {
 				u.Errorf("%s: «убрать из спринта» не отключено или без подсказки", st)
 			}
 			u.key("Escape")

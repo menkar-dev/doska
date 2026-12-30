@@ -140,10 +140,7 @@
 {{/* принимает Task или Ref */}}
 {{define "tid"}}{{template "type-icon" .Type}}<a class="tid" href="{{taskURL .}}" title="{{.Title}}">{{.Handle}}</a>{{end}}
 
-{{define "move-attrs"}}data-id="{{.ID}}" data-at="{{if .SprintID}}{{.SprintID}}{{else if .NextSprint}}next{{end}}" data-at-name="{{.SprintName}}" data-type="{{.Type}}" data-handle="{{.Handle}}" data-status="{{.Status}}" data-status-label="{{.StatusLabel}}" data-updated="{{.UpdatedAt}}"{{end}}
-
-{{/* лежит поверх страницы и виден только пока тащат */}}
-{{define "drop-bar"}}{{if canAny "plan"}}<div class="drop-bar" data-drop-bar hidden>{{range .}}<span data-drop-to="{{.ID}}">{{.Name}}</span>{{end}}<span data-drop-to="next">{{tr "bl.next_sprint"}}</span></div>{{end}}{{end}}
+{{define "move-attrs"}}data-id="{{.ID}}" data-sp="{{with .Points}}{{.}}{{else}}0{{end}}" data-title="{{.Title}}" data-at="{{if .SprintID}}{{.SprintID}}{{else if .NextSprint}}next{{end}}" data-at-name="{{.SprintName}}" data-type="{{.Type}}" data-handle="{{.Handle}}" data-status="{{.Status}}" data-status-label="{{.StatusLabel}}" data-updated="{{.UpdatedAt}}"{{end}}
 
 {{define "group-switch"}}<div class="grp-tools" data-group-current="{{.Mode}}"{{if .Collapsed}} data-group-default="collapsed"{{end}}>
   {{if ne .Mode "none"}}

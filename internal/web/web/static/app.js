@@ -1428,7 +1428,8 @@
 
   function bulkFail(e) {
     const f = e.data && e.data.failures;
-    if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => "#" + x.id + ": " + x.error).join("; ");
+    const name = (id) => { const r = main.querySelector('li[data-handle][data-id="' + id + '"]'); return r ? r.dataset.handle : "#" + id; };
+    if (f && f.length) e.message = T("js.app.nothing_changed") + f.map((x) => name(x.id) + ": " + x.error).join("; ");
     throw e;
   }
   function pickedIDs() { return [...main.querySelectorAll("input.pick:checked")].map((c) => Number(c.value)); }
@@ -1726,7 +1727,7 @@
       return;
     }
     const brm = e.target.closest("button[data-bulk-sprint-remove]");
-    if (brm) { e.preventDefault(); bulkSprint("backlog", brm); }
+    if (brm) { e.preventDefault(); if (brm.getAttribute("aria-disabled") === "true") say(brm.title, true); else bulkSprint("backlog", brm); }
   });
   document.addEventListener("tb:sprint", (e) => {
     const row = e.detail.row;
@@ -1897,7 +1898,7 @@
     for (const c of main.querySelectorAll("input.pick:checked")) pts += Number((c.closest("[data-points]") || { dataset: {} }).dataset.points) || 0;
     bar.querySelector("[data-bulk-count]").textContent = T("js.app.selected", n) + (pts ? " · " + pts + " SP" : "");
     const sp = bar.querySelector("[data-sprint-pick=bulk]");
-    if (sp) sp.textContent = T("js.app.add_n_sprint", n);
+    if (sp) sp.textContent = main.querySelector("[data-groups=sprints]") ? T("js.app.other_sprint") : T("js.app.add_n_sprint", n);
   }
 
   main.addEventListener("dragstart", (e) => {

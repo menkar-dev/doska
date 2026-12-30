@@ -1,7 +1,7 @@
 {{define "sprint-row"}}
 {{$ed := canOn "plan" .T.Project .T.AssigneeID .T.AuthorID}}
-<li class="srow" {{template "move-attrs" .T}}{{if and $ed (not .NoLeave)}} draggable="true"{{end}}>
-  {{if $ed}}<input type="checkbox" class="pick" value="{{.T.ID}}" aria-label="{{tr "bl.pick" .T.Handle}}"><span class="handle{{if .NoLeave}} none{{end}}" aria-hidden="true">⋮⋮</span>{{end}}
+<li class="srow" {{template "move-attrs" .T}}{{with .Via}} data-via="{{.}}"{{end}}{{if $ed}} draggable="true"{{end}}>
+  {{if $ed}}<label class="pick-hit"><input type="checkbox" class="pick" value="{{.T.ID}}" aria-label="{{tr "bl.pick" .T.Handle}}"></label><span class="grip" aria-hidden="true"></span>{{end}}
   {{template "tid" .T}} {{template "status-pill" .T}} <span class="rel-title">{{.T.Title}}</span>
   {{if .T.Points}}<span class="sp">{{pts .T.Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
   {{if .T.Assignee}}<span class="who{{if isAgent .T.Assignee}} agent{{end}}"{{whoAttr .T.Assignee}}>{{who .T.Assignee}}</span>{{end}}
@@ -12,7 +12,7 @@
 {{define "sprint-bl-row"}}
 {{$ed := and (not .T.ProjectArchived) (canOn "plan" .T.Project .T.AssigneeID .T.AuthorID)}}
     <li class="srow" {{template "move-attrs" .T}}{{if $ed}} draggable="true"{{end}}>
-      {{if $ed}}<input type="checkbox" class="pick" value="{{.T.ID}}" aria-label="{{tr "bl.pick" .T.Handle}}"><span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
+      {{if $ed}}<label class="pick-hit"><input type="checkbox" class="pick" value="{{.T.ID}}" aria-label="{{tr "bl.pick" .T.Handle}}"></label><span class="grip" aria-hidden="true"></span>{{end}}
       {{template "tid" .T}} {{template "status-pill" .T}} <span class="rel-title">{{.T.Title}}</span>
       {{if .T.Points}}<span class="sp">{{pts .T.Points}} SP</span>{{else}}<span class="sp none">{{tr "spr.unest"}}</span>{{end}}
       {{template "sprint-pick" (pick .T .Quick .T.NextSprint)}}
@@ -21,8 +21,8 @@
 
 {{define "sprint-tasks"}}{{$b := .B}}{{if $b.Groups}}{{range $b.Groups}}<section class="grp" data-group="s{{$b.Sprint.ID}}:{{.Key}}">
   {{template "group-head" (dict "G" . "Mode" $.Mode)}}
-  <ul class="grp-body{{with $.Cls}} {{.}}{{end}}">{{range .Tasks}}{{template "sprint-row" (dict "T" . "NoLeave" (index $.NoLeave .ID))}}{{end}}</ul>
-</section>{{end}}{{else}}<ul{{with .Cls}} class="{{.}}"{{end}}>{{range $b.Tasks}}{{template "sprint-row" (dict "T" . "NoLeave" (index $.NoLeave .ID))}}{{else}}<li class="muted">{{if .Cls}}{{tr "spr.empty_planned"}}{{else}}{{tr "spr.empty"}}{{end}}</li>{{end}}</ul>{{end}}{{end}}
+  <ul class="grp-body{{with $.Cls}} {{.}}{{end}}">{{range .Tasks}}{{template "sprint-row" (dict "T" . "Via" (index $.Via .ID))}}{{end}}</ul>
+</section>{{end}}{{else}}<ul{{with .Cls}} class="{{.}}"{{end}}>{{range $b.Tasks}}{{template "sprint-row" (dict "T" . "Via" (index $.Via .ID))}}{{else}}<li class="muted">{{if .Cls}}{{tr "spr.empty_planned"}}{{else}}{{tr "spr.empty"}}{{end}}</li>{{end}}</ul>{{end}}{{end}}
 
 {{define "main"}}
 <div data-groups="sprints">
@@ -45,7 +45,6 @@
 </section>
 
 {{if not .ReadOnly}}{{template "bulk-bar" .}}{{end}}
-{{template "drop-bar" .Targets}}
 
 {{with .Active}}{{$ro := not (canSprint .Sprint.ID)}}
 <article class="sprint active" data-sprint="{{.Sprint.ID}}" data-drop-to="{{.Sprint.ID}}">
@@ -71,7 +70,7 @@
   <p class="legend small muted"><span class="lg ideal"></span> {{tr "spr.ideal"}} · <span class="lg remaining"></span> {{tr "spr.remaining"}} · <span class="lg scope"></span> {{tr "spr.scope"}}</p>
   <details class="rel-tasks" open>
     <summary>{{tr "spr.issues" (len .Tasks)}}</summary>
-    {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Cls" "" "NoLeave" $.NoLeave)}}
+    {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Cls" "" "Via" $.Via)}}
     {{if canAny "create"}}<button type="button" class="link" data-new="issue" data-in-sprint="{{.Sprint.ID}}"{{with $.Project}} data-project="{{.Key}}"{{end}}>{{tr "ic.new"}}</button>{{end}}
   </details>
   {{if not $ro}}<form class="inline-form" data-sprint-complete="{{.Sprint.ID}}" data-name="{{.Sprint.Name}}" data-goal="{{.Sprint.Goal}}" data-capacity="{{with .Sprint.Capacity}}{{.}}{{end}}">
@@ -114,7 +113,7 @@
       {{tr "spr.of_cap" $sp.Points}}{{with $sp.Capacity}}{{tr "spr.of_capacity" (num .)}}{{end}}{{if $sp.Over}}{{tr "spr.over"}}{{end}}{{tr "spr.tasks_n" $sp.Tasks}}{{if $sp.Unestimated}}{{tr "spr.unest_n" $sp.Unestimated}}{{end}}{{if $sp.Partial}} <span class="chip" title="{{tr "spr.partial_hint"}}">{{tr "spr.partial"}}</span>{{end}}
     </div>
   </header>
-  {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Cls" "splist" "NoLeave" $.NoLeave)}}
+  {{template "sprint-tasks" (dict "B" . "Mode" $.Group "Cls" "splist" "Via" $.Via)}}
   {{if canAny "create"}}<button type="button" class="link" data-new="issue" data-in-sprint="{{$sp.ID}}"{{with $.Project}} data-project="{{.Key}}"{{end}}>{{tr "ic.new"}}</button>{{end}}
 
 </article>

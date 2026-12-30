@@ -8,7 +8,7 @@
   if (!TB) return;
 
   const item = (r) => ({ id: Number(r.dataset.id), at: r.dataset.at, atName: r.dataset.atName, type: r.dataset.type,
-    handle: r.dataset.handle, status: r.dataset.status, label: r.dataset.statusLabel, updated: r.dataset.updated });
+    via: r.dataset.via, sp: Number(r.dataset.sp || 0), title: r.dataset.title, handle: r.dataset.handle, status: r.dataset.status, label: r.dataset.statusLabel, updated: r.dataset.updated });
   const rowOf = (id) => main.querySelector('li[data-at][data-id="' + id + '"]');
   const isSprint = (to) => /^\d+$/.test(to);
   const standsFor = (it, to) => it.type === "epic" && it.at === "" && (isSprint(to) || to === "next");
@@ -23,7 +23,7 @@
       const list = await TB.apiAll("/api/v1/issues?parent=" + it.id + "&sprint=none&category=backlog,active,waiting");
       for (const t of list) {
         put({ id: t.id, at: t.next_sprint ? "next" : "", type: t.type, handle: t.key || "#" + t.id,
-          status: t.status, label: t.status_label, updated: t.updated_at });
+          status: t.status, label: t.status_label, updated: t.updated_at, sp: t.estimate || 0, title: t.title });
       }
     }
     return out;
@@ -66,7 +66,10 @@
     const res = await TB.run(TB.ack(send).catch(failures(items)));
     if (!res) return;
     const rec = { res, items, to };
-    TB.sayUndo(message(rec), () => undo(rec));
+    const through = (to === "backlog" || to.startsWith("from:")) && items.find((it) => it.via);
+    TB.sayUndo(message(rec) + (through ? ". " + T("js.move.through", through.via) : ""), () => undo(rec));
+    link(rec);
+    landed(ids);
     return rec;
   }
 
@@ -81,6 +84,21 @@
     if (!out) return T("js.app.joined_sprint", was.handle, name) + st;
     if (was.at === "next") return T("js.app.unmarked", was.handle);
     return T("js.move.left", was.handle, was.atName || name) + st;
+  }
+
+  function link({ res, to }) {
+    const t = to === "next" ? res.tasks[0] && res.tasks[0].sprint_id : isSprint(to) && to;
+    if (!t) return;
+    const a = document.createElement("a");
+    a.href = "/sprints/plan?sprint=" + t;
+    a.textContent = T("js.move.see");
+    document.getElementById("toast").append(" ", a);
+  }
+  // где встали: строки подсвечены четыре секунды
+  function landed(ids) {
+    const rows = ids.map(rowOf).filter(Boolean);
+    rows.forEach((r) => r.classList.add("just-created"));
+    setTimeout(() => rows.forEach((r) => r.classList.remove("just-created")), 4000);
   }
 
   // Каждая прежняя группа возвращается своим пакетом; начатой вынутой из спринта статус не меняют.
@@ -130,26 +148,84 @@
   }
 
   let drag = null;
-  const badge = document.createElement("div");
-  badge.className = "drag-count";
-  function count() {
-    if (!drag || !drag.counted) return;
-    badge.textContent = drag.count ? Tn("js.move.n_issues", drag.count) : T("js.app.nothing_to_move");
-    if (!badge.isConnected) document.body.append(badge);
+  const chip = document.createElement("div");
+  chip.className = "drag-chip";
+  const blank = new Image();
+  blank.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    n.textContent = text;
+    return n;
+  };
+  // плашка за курсором: одна задача — номер и название, несколько — число; у эпика оба
+  function paint() {
+    if (!drag) return;
+    const box = el("div", "", "");
+    const epic = drag.epic;
+    const list = drag.list;
+    const many = !!drag.head || !!epic || drag.items.length > 1;
+    if (many && list && list.length) box.append(el("span", "n", String(list.length)));
+    if (drag.head) box.append(el("b", "", drag.head.querySelector("a").textContent), el("span", "t", drag.head.querySelector(".grp-name").textContent));
+    else if (epic) box.append(el("b", "", epic.handle), el("span", "t", !list ? epic.title : list.length ? epic.title : T("js.app.nothing_to_move")));
+    else if (many) box.append(el("span", "t", Tn("js.move.n_issues", list.length)));
+    else box.append(el("b", "", drag.items[0].handle), el("span", "t", drag.items[0].title));
+    const sp = (list || []).reduce((n, it) => n + (it.sp || 0), 0);
+    if (sp) box.append(el("small", "", sp + " SP"));
+    chip.classList.toggle("many", many);
+    chip.replaceChildren(box);
+    if (!chip.isConnected) document.body.append(chip);
   }
-  function place(e) {
-    badge.style.left = e.clientX + 14 + "px";
-    badge.style.top = e.clientY + 14 + "px";
-  }
-  document.addEventListener("dragover", (e) => { if (drag) place(e); });
+  const place = (e) => { chip.style.left = e.clientX + "px"; chip.style.top = e.clientY + "px"; };
 
-  const marks = ["over-drop", "drop-before", "drop-after"];
-  const unmark = () => main.querySelectorAll("." + marks.join(", .")).forEach((x) => x.classList.remove(...marks));
+  // автопрокрутка у краёв: тем быстрее, чем ближе
+  const EDGE = 48, STEP = 16;
+  let pull = 0, frame = 0;
+  function scroll() {
+    if (pull) window.scrollBy(0, pull);
+    frame = drag ? requestAnimationFrame(scroll) : 0;
+  }
+  function edge(y) {
+    const header = document.querySelector("header.top");
+    const top = (header ? Math.max(header.getBoundingClientRect().bottom, 0) : 0) + EDGE, bottom = window.innerHeight - EDGE;
+    pull = y < top ? -Math.min(STEP, (top - y) / 3) : y > bottom ? Math.min(STEP, (y - bottom) / 3) : 0;
+  }
+  document.addEventListener("dragover", (e) => { if (drag) { place(e); edge(e.clientY); } });
+
+  // Что скажет сервер о цели, спрашивается пробным прогоном: правила остаются у него.
+  async function verdict(to, list) {
+    const ids = list.filter((it) => movable(it, to)).map((it) => it.id);
+    if (!ids.length) return null;
+    const sprint = to === "backlog" || to.startsWith("from:") ? "backlog" : to;
+    try {
+      const res = await TB.api("POST", "/api/v1/issues/bulk", { ids, sprint, dry_run: true, ack_warnings: true });
+      const through = sprint === "backlog" && list.find((it) => it.via);
+      return { res, note: through ? T("js.move.returns", through.via) : "" };
+    } catch (e) {
+      try { failures(list)(e); } catch (x) { return { why: x.message }; }
+    }
+  }
+  function judge(d) {
+    const tos = new Set([...main.querySelectorAll("[data-drop-to]")].map((z) => z.dataset.dropTo).filter(Boolean));
+    for (const to of tos) verdict(to, d.list || d.items).then((v) => { if (drag === d && v) d.verdicts[to] = v; });
+  }
+
+  const marks = ["over-drop", "over-no", "drop-before", "drop-after"];
+  const unmark = () => {
+    main.querySelectorAll("." + marks.join(", .")).forEach((x) => x.classList.remove(...marks));
+    main.querySelectorAll(".drop-say").forEach((x) => x.remove());
+  };
+  function say(zone, text, bad) {
+    if (!text) return;
+    zone.append(el("p", "drop-say" + (bad ? " no" : ""), text));
+  }
   const overlays = () => main.querySelectorAll("[data-drop-bar], [data-plan-drop]");
   function end() {
     drag = null;
-    badge.remove();
+    pull = 0;
+    chip.remove();
     unmark();
+    document.body.classList.remove("dnd");
     main.querySelectorAll(".dragging").forEach((x) => x.classList.remove("dragging"));
     overlays().forEach((z) => { z.hidden = true; z.classList.remove("over"); });
   }
@@ -167,21 +243,25 @@
     }
     const items = rows.map(item);
     const epics = !head && items.some((it) => standsFor(it, "next"));
-    drag = { head, rows, items, epics, count: items.length, counted: !epics && (!!head || items.length > 1) };
+    const epic = epics && items.length === 1 ? items[0] : null;
+    drag = { head, rows, items, epics, epic, list: epics ? null : items, verdicts: {} };
     (head ? [head, ...rows] : rows).forEach((r) => r.classList.add("dragging"));
+    document.body.classList.add("dnd");
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", items.map((it) => it.id).join(","));
+    e.dataTransfer.setDragImage(blank, 0, 0);
     place(e);
-    count();
+    paint();
+    frame = frame || requestAnimationFrame(scroll);
     const d = drag;
     if (epics) {
       expand(items, "next").then((list) => {
         if (drag !== d) return;
-        d.count = list.filter((it) => it.at !== undefined).length;
-        d.counted = true;
-        count();
+        d.list = list.filter((it) => it.at !== undefined);
+        paint();
+        judge(d);
       }).catch(() => {});
-    }
+    } else judge(d);
     overlays().forEach((z) => { if (!z.matches("[data-plan-drop]") || items.every((it) => it.at === "" || it.at === "next")) z.hidden = false; });
   });
   main.addEventListener("dragend", end);
@@ -196,8 +276,9 @@
     const zone = e.target.closest && e.target.closest("[data-drop-to]");
     if (!zone) return null;
     const to = zone.dataset.dropTo;
-    if (drag.epics && drag.counted && !drag.count && drag.items.every((it) => standsFor(it, to))) return { empty: true };
-    return drag.items.some((it) => movable(it, to)) ? { zone, to } : null;
+    if (drag.epics && drag.list && !drag.list.length && drag.items.every((it) => standsFor(it, to))) return { empty: true };
+    if (!drag.items.some((it) => movable(it, to))) return null;
+    return { zone, to, verdict: drag.verdicts[to] };
   }
   const below = (e, row) => e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
   main.addEventListener("dragover", (e) => {
@@ -207,10 +288,20 @@
     const z = main.querySelector("[data-plan-drop]");
     if (z) z.classList.toggle("over", !!t && !!t.to && isSprint(t.to));
     if (!t) return;
+    const v = t.verdict;
+    if (v && v.why) {
+      e.dataTransfer.dropEffect = "none";
+      t.zone.classList.add("over-no");
+      say(t.zone, v.why, true);
+      return;
+    }
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     if (t.row) t.row.classList.add(below(e, t.row) ? "drop-after" : "drop-before");
-    else if (t.zone) t.zone.classList.add("over-drop");
+    else if (t.zone) {
+      t.zone.classList.add("over-drop");
+      say(t.zone, v && v.note);
+    }
   });
   main.addEventListener("drop", (e) => {
     const t = target(e);
@@ -229,14 +320,33 @@
       if (head.draggable || !head.closest("[data-group]").querySelector("li[data-at][draggable=true]")) continue;
       head.draggable = true;
       const grip = document.createElement("span");
-      grip.className = "handle";
+      grip.className = "grip";
       grip.setAttribute("aria-hidden", "true");
-      grip.textContent = "⋮⋮";
       head.prepend(grip);
     }
+    // иначе за название браузер тащит ссылку, а не строку
+    for (const a of main.querySelectorAll("li[data-at] a, .grp-h a")) a.draggable = false;
   }
   grips();
-  TB.hooks.push({ save: () => null, restore: grips });
+  TB.hooks.push({ save: () => null, restore: () => { grips(); why(); } });
+
+  // «В бэклог» нельзя — кнопка говорит почему до нажатия
+  let asked = 0;
+  async function why() {
+    const btn = main.querySelector("[data-bulk] [data-bulk-sprint-remove]");
+    if (!btn) return;
+    const bar = btn.closest("[data-bulk]"), t = ++asked;
+    const items = [...main.querySelectorAll("input.pick:checked")].map((c) => c.closest("li[data-at]")).filter(Boolean).map(item);
+    const v = items.length ? await verdict("backlog", items) : null;
+    if (t !== asked) return;
+    bar.querySelectorAll(".bar-why").forEach((x) => x.remove());
+    if (v && v.why) {
+      btn.setAttribute("aria-disabled", "true");
+      btn.title = v.why;
+      bar.append(el("p", "bar-why", v.why));
+    } else btn.removeAttribute("aria-disabled");
+  }
+  main.addEventListener("change", (e) => { if (e.target.matches("input.pick")) why(); });
 
   window.TBMove = { item, rowOf, move, expandIDs };
 })();

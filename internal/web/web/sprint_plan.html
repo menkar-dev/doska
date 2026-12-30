@@ -1,9 +1,9 @@
 {{define "plan-qs"}}{{with .Project}}&project={{.}}{{end}}{{if ne .Group "none"}}&group={{.Group}}{{end}}{{end}}
 
 {{define "plan-brow"}}{{$t := .T}}{{$ed := canOn "plan" $t.Project $t.AssigneeID $t.AuthorID}}
-    <li class="sp-row" {{template "move-attrs" $t}} data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}"{{if $ed}} draggable="true"{{end}}>
-      {{if $ed}}<input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}">
-      <span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}">⋮⋮</span>{{else}}<span></span><span></span>{{end}}
+    <li class="sp-row" {{template "move-attrs" $t}}{{if $ed}} draggable="true"{{end}}>
+      {{if $ed}}<label class="pick-hit"><input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"></label>
+      <span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}"></span>{{else}}<span></span><span></span>{{end}}
       {{template "tid" $t}}
       <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
@@ -14,8 +14,8 @@
 {{end}}
 
 {{define "plan-srow"}}{{$t := .R.T}}{{$ed := canOn "plan" $t.Project $t.AssigneeID $t.AuthorID}}
-    <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" {{template "move-attrs" $t}} data-sp="{{with $t.Points}}{{.}}{{else}}0{{end}}"{{if and $ed (not .R.NoLeave)}} draggable="true"{{end}}>
-      {{if $ed}}<input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"{{if .R.NoLeave}} disabled{{end}}>{{else}}<span></span>{{end}}
+    <li class="sp-row in{{if eq $t.Category "done"}} done{{end}}" {{template "move-attrs" $t}}{{with .R.Via}} data-via="{{.}}"{{end}}{{if $ed}} draggable="true"{{end}}>
+      {{if $ed}}<label class="pick-hit"><input type="checkbox" class="pick" value="{{$t.ID}}" aria-label="{{tr "pl.select" $t.Handle $t.Title}}"></label><span class="grip" aria-hidden="true" title="{{tr "pl.grip"}}"></span>{{else}}<span></span><span></span>{{end}}
       {{template "tid" $t}}
       <span class="t" title="{{$t.Title}}">{{template "blk" $t}} {{$t.Title}}</span>
       {{if $t.Project}}<span class="proj" {{with $t.ProjectColor}}style="--c:{{.}}"{{end}}>{{$t.ProjectName}}</span>{{else}}<span></span>{{end}}
