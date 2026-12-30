@@ -424,7 +424,8 @@
   const inDrag = () => dragging || main.querySelector(".dragging");
   const selectOpen = () => { try { return !!main.querySelector("select:open"); } catch (_) { return false; } }; // :open знают не все браузеры
   // подмена стёрла бы отмеченные строки и редактор процесса
-  const pinned = () => main.querySelector("[data-settings], input.pick:checked, .jql-err.pinned:not([hidden])");
+  const pinnedErr = () => [...main.querySelectorAll(".jql-err.pinned:not([hidden])")].some((e) => !e.closest("details:not([open])"));
+  const pinned = () => main.querySelector("[data-settings], input.pick:checked") || pinnedErr();
   const held = () => inDrag() || (typing() && (pinned() || !quiet(IDLE_MS)));
 
   function openPlace() {
@@ -501,6 +502,7 @@
     for (const sel of ["header.top nav", "header.top .bell"]) {
       const cur = document.querySelector(sel), next = doc.querySelector(sel);
       if (cur && next && !cur.querySelector("details[open]")) cur.innerHTML = next.innerHTML;
+      if (cur && next && next.hasAttribute("aria-label")) cur.setAttribute("aria-label", next.getAttribute("aria-label"));
     }
   }
 
@@ -922,7 +924,7 @@
   // пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется»
   function typing() {
     if (selectOpen()) return true;
-    if (main.querySelector(".jql-err.pinned:not([hidden])")) return true;
+    if (pinnedErr()) return true;
     if (document.querySelector(".combo, .yt-cmd")) return true; // открыт выбор спринта или окно команды
     if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
     if (main.querySelector("details.rel-edit[open]")) return true;

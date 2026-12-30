@@ -48,7 +48,7 @@ func (a *app) quickBar(r *http.Request, project string) quickBar {
 	for _, b := range builtinQuick {
 		pinned := b.id == "mine" || b.id == "waiting"
 		if b.id == "waiting" {
-			b.jql = a.waitingJQL(r)
+			b.jql, b.desc = a.waitingFilter(r, project)
 		}
 		bar.Items = append(bar.Items, quickButton{ID: b.id, Name: i18n.Tr(lang, b.name), Desc: i18n.Tr(lang, b.desc), JQL: b.jql, query: b.jql, Pinned: pinned})
 	}
@@ -80,18 +80,40 @@ func (a *app) quickBar(r *http.Request, project string) quickBar {
 	return bar
 }
 
-// The dashboard's "Waiting for me": the owner waits for the statuses flagged so, others for their own waiting issues.
-func (a *app) waitingJQL(r *http.Request) string {
-	const own = "category = waiting AND assignee = currentUser()"
+// The owner waits for the statuses flagged so, as on the dashboard; everybody else for their own issues in waiting.
+func (a *app) waitingFilter(r *http.Request, project string) (jql, desc string) {
+	const own, ownDesc = "category = waiting AND assignee = currentUser()", "qf.waiting_own_desc"
 	if p := service.PrincipalOf(r.Context()); p != nil && !p.Owner {
-		return own
+		return own, ownDesc
 	}
-	wfs, err := a.svc.Workflows().Views(r.Context())
+	keys, err := a.waitsOwnerKeys(r, project)
 	if err != nil {
 		logFailure(r, i18n.ErrCode(err), err)
-		return own
 	}
+	if len(keys) == 0 {
+		return own, ownDesc
+	}
+	return `status in ("` + strings.Join(keys, `", "`) + `") AND category = waiting`, "qf.waiting_desc"
+}
+
+func (a *app) waitsOwnerKeys(r *http.Request, project string) ([]string, error) {
 	var keys []string
+	if project != "" {
+		wf, err := a.svc.Workflows().ProjectModel(r.Context(), project)
+		if err != nil {
+			return nil, err
+		}
+		for _, st := range wf.Statuses {
+			if st.WaitsOwner {
+				keys = append(keys, st.Key)
+			}
+		}
+		return keys, nil
+	}
+	wfs, err := a.svc.Workflows().List(r.Context())
+	if err != nil {
+		return nil, err
+	}
 	for _, w := range wfs {
 		for _, st := range w.Statuses {
 			if st.WaitsOwner && !slices.Contains(keys, st.Key) {
@@ -99,10 +121,7 @@ func (a *app) waitingJQL(r *http.Request) string {
 			}
 		}
 	}
-	if len(keys) == 0 {
-		return own
-	}
-	return `status in ("` + strings.Join(keys, `", "`) + `")`
+	return keys, nil
 }
 
 func (b quickBar) part(pinned bool) []quickButton {

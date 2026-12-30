@@ -915,8 +915,9 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	if len(saved) > 0 {
 		f.Category = nil // any status may be a column, and hidden ones are counted
 	}
-	bar := a.quickBar(r, f.Project)
+	var bar quickBar
 	if !simple {
+		bar = a.quickBar(r, f.Project)
 		f.Also = bar.queries()
 	}
 	tasks, problem, err := a.listTasks(r, &f)

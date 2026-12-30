@@ -277,6 +277,17 @@ func (p boardPage) Empty(c *column) bool {
 	return false
 }
 
+// FewOpen — one or two open columns do not take the whole width
+func (p boardPage) FewOpen() bool {
+	open := 0
+	for _, c := range p.Columns {
+		if !p.Empty(c) {
+			open++
+		}
+	}
+	return open <= 2
+}
+
 type activeFilter struct {
 	Label, Remove string
 	JQL           bool

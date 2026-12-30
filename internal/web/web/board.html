@@ -20,7 +20,7 @@
   {{with .Active}}<div class="f-on" role="group" aria-label="{{tr "brd.active_filters"}}">{{range .}}<a class="f-chip{{if .JQL}} jql{{end}}" href="{{.Remove}}" title="{{tr "brd.remove_filter" .Label}}" aria-label="{{tr "brd.remove_filter" .Label}}"><span>{{.Label}}</span>{{template "sic" "x"}}</a>{{end}}</div>{{end}}
   <div class="yt-tools" data-qf data-qf-say="{{trn "qf.count" $.Shown}}">
     {{range .Quick.Pinned}}<button type="button" class="yt-btn qf-item{{if .On}} on{{end}}" data-qf-id="{{.ID}}" aria-pressed="{{.On}}"{{with .Desc}} title="{{.}}"{{end}}>{{.Name}}</button>
-    {{end}}<details class="menu yt-filters"{{if .Problem}} open{{end}}>
+    {{end}}<details class="menu yt-filters">
       <summary class="yt-btn" data-qf-toggle>{{template "sic" "filter"}}{{tr "qf.toggle"}}{{with len .Active}} <span class="qf-n" aria-hidden="true">{{.}}</span><span class="vh">{{trn "qf.on_count" .}}</span>{{end}}</summary>
       <div class="menu-box yt-filters-box">
         <div class="yt-query" title="{{tr "brd.jql_hint"}}">
@@ -121,14 +121,14 @@
   </div>
   <p class="yt-bl-hint">{{tr "brd.bl_ranked"}} {{if .Sprint}}{{tr "brd.bl_drag" .Sprint.Name}}{{else}}{{tr "brd.bl_pick"}}{{end}} <a href="/backlog{{with $.Query.Get "project"}}?project={{.}}{{end}}">{{tr "brd.bl_open"}}</a>.</p>
 </aside>{{end}}
-<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}{{if $.Empty .}}34px{{else}}minmax(112px, 1fr){{end}} {{end}};--tpl-s:{{range .Columns}}{{if $.Empty .}}34px{{else}}86vw{{end}} {{end}}" aria-label="{{tr "brd.aria"}}{{if ne $mode "none"}}{{tr "brd.aria_lanes" $mode}}{{end}}">
+<section class="board yt-board {{.Size}}" data-size="{{.Size}}" data-lanes="{{$mode}}" data-ncols="{{len .Columns}}" style="--tpl:{{range .Columns}}{{if $.Empty .}}34px{{else if $.FewOpen}}minmax(112px, 480px){{else}}minmax(112px, 1fr){{end}} {{end}};--tpl-s:{{range .Columns}}{{if $.Empty .}}34px{{else}}86vw{{end}} {{end}}" aria-label="{{tr "brd.aria"}}{{if ne $mode "none"}}{{tr "brd.aria_lanes" $mode}}{{end}}">
 {{range $i, $c := .Columns}}
   <h2 class="colh{{if $c.Over}} over{{end}}{{if $c.Filtered}} filtered{{end}}{{if $.Empty $c}} collapsed{{end}}" data-col="{{$c.Key}}"{{if $.Empty $c}} data-empty{{end}} {{with $c.Color}}style="--st:{{.}}"{{end}}>
     <span class="colh-t">{{$c.Label}}</span>
-    <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}">{{if $c.Filtered}}{{tr "brd.wip_of" (len $c.Cards) $c.Total $c.Limit}}{{else}}{{$c.WIPText}}{{end}}</span>
+    <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}">{{template "col-count" $c}}</span>
     {{if $c.Add}}<button type="button" class="plus" data-new="issue" data-status="{{$c.Key}}" data-in-sprint="{{with $.Sprint}}{{.ID}}{{end}}" title="{{tr "brd.add_here" $c.Label}}" aria-label="{{tr "brd.add_here" $c.Label}}">+</button>{{end}}
     <button type="button" class="cc" data-collapse="{{$c.Key}}" title="{{tr "brd.collapse"}}" aria-label="{{tr "brd.collapse_aria" $c.Label}}" aria-expanded="true">‹</button>
-    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="{{tr "brd.expand"}}" aria-label="{{tr "brd.expand_aria" $c.Label}}" aria-expanded="false">{{$c.Label}}<span class="vt-n"> · {{len $c.Cards}}</span></button>
+    <button type="button" class="vt" data-collapse="{{$c.Key}}" title="{{tr "brd.expand"}} · {{template "col-count" $c}}" aria-label="{{tr "brd.expand_aria" $c.Label}} · {{template "col-count" $c}}" aria-expanded="false">{{$c.Label}}<span class="vt-n"> · {{len $c.Cards}}</span></button>
   </h2>
 {{end}}
 {{range $l := .Lanes}}
@@ -184,3 +184,4 @@
   <button type="button" class="yt-btn" data-board-clear>{{tr "brd.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>
 {{end}}{{end}}
+{{define "col-count"}}{{if .Filtered}}{{tr "brd.wip_of" (len .Cards) .Total .Limit}}{{else}}{{.WIPText}}{{end}}{{end}}

@@ -70,7 +70,9 @@
       if (v) v.setAttribute("aria-expanded", c ? "false" : "true");
     }
     for (const c of b.querySelectorAll(".col")) c.classList.toggle("collapsed", off.has(c.dataset.col));
-    b.style.setProperty("--tpl", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "minmax(112px, 1fr)")).join(" "));
+    // one or two open columns do not take the whole width
+    const wide = heads.filter((h) => !off.has(h.dataset.col)).length > 2 ? "1fr" : "480px";
+    b.style.setProperty("--tpl", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "minmax(112px, " + wide + ")")).join(" "));
     b.style.setProperty("--tpl-s", heads.map((h) => (off.has(h.dataset.col) ? "34px" : "86vw")).join(" "));
   }
   // «Uncategorized» эпиков и «Unassigned» — разные; cols общий для всех проектов и не чистится намеренно
@@ -196,7 +198,7 @@
     if (!wrap()) return;
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyM" && picked().length) { e.preventDefault(); assignToMe(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "Escape" && picked().length && !document.querySelector("#keys-help")) { clearSel(); return; }
+    if (e.key === "Escape" && !e.defaultPrevented && picked().length && !document.querySelector("#keys-help")) { clearSel(); return; }
     if (typing(e.target) || e.defaultPrevented) return;
     if (e.code === "KeyX") {
       const cur = main.querySelector(".card.kb-cur input.pick");
