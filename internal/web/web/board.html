@@ -66,16 +66,11 @@
   </div>
   <div class="yt-tools">
     {{template "group-switch" (dict "Path" "/" "Mode" .LanesMode "Q" .Query "Collapsed" .GroupsCollapsed)}}
-    <details class="menu yt-view">
-      <summary class="yt-btn">{{template "sic" "view"}}{{tr "brd.view"}}</summary>
-      <div class="menu-box">
-    <div class="yt-lbl">{{tr "brd.cards"}} <span class="yt-seg" role="group" aria-label="{{tr "brd.card_size"}}">
+    <span class="yt-seg yt-size" role="group" aria-label="{{tr "brd.card_size"}}">
       <button type="button" data-size="s" {{if eq .Size "s"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_s"}}">S</button>
       <button type="button" data-size="m" {{if eq .Size "m"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_m"}}">M</button>
       <button type="button" data-size="l" {{if eq .Size "l"}}class="on" aria-pressed="true"{{else}}aria-pressed="false"{{end}} title="{{tr "brd.size_l"}}">L</button>
-    </span></div>
-      </div>
-    </details>
+    </span>
   </div>
   {{if $.Query.Get "q"}}<input type="hidden" name="q" value="{{$.Query.Get "q"}}">{{end}}
   <input type="hidden" name="lanes" value="{{.LanesMode}}">

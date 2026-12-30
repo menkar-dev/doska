@@ -62,7 +62,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		if with, without, side := top(); with-without > 2 || side > 0 {
 			t.Errorf("1280x720: колонки %d, без ряда %d, вбок %d", with, without, side)
 		}
-		if !u.jsBool(`(() => { const f = document.querySelector(".fq"), r = f.getBoundingClientRect(); const mid = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return b.top + b.height / 2; }; return r.height < 40 && r.width > 260 && [".yt-sprint", ".grp-tools", ".yt-view"].every((s) => Math.abs(mid(s) - mid(".fq")) < 4) && r.left > document.querySelector(".yt-sprint").getBoundingClientRect().right && r.right < document.querySelector(".grp-tools").getBoundingClientRect().left && [".yt-filters", "input[name=jql]"].every((s) => f.querySelector(s).checkVisibility()); })()`) {
+		if !u.jsBool(`(() => { const f = document.querySelector(".fq"), r = f.getBoundingClientRect(); const mid = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return b.top + b.height / 2; }; return r.height < 40 && r.width > 260 && [".yt-sprint", ".grp-tools", ".yt-size"].every((s) => Math.abs(mid(s) - mid(".fq")) < 4) && r.left > document.querySelector(".yt-sprint").getBoundingClientRect().right && r.right < document.querySelector(".grp-tools").getBoundingClientRect().left && [".yt-filters", "input[name=jql]"].every((s) => f.querySelector(s).checkVisibility()); })()`) {
 			t.Error("1280x720: the query does not stand between the sprint and the grouping in one line")
 		}
 		shot("board-1280", 1280, 720)

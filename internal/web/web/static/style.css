@@ -379,11 +379,6 @@ form.filters.yt-bform { display: contents; }
 .yt-filters-box select { width: 100%; min-width: 0; }
 .f-foot { display: flex; justify-content: space-between; gap: var(--s2); margin-top: var(--s1); padding-top: var(--s2); border-top: 1px solid var(--line-2); }
 .f-foot .qf-cfg { margin-left: auto; }
-.yt-view > .menu-box { min-width: 250px; padding: var(--s3); }
-.yt-view .yt-lbl { display: flex; flex-direction: column; align-items: stretch; gap: var(--s1); font-size: var(--fs-xs); color: var(--muted); }
-.yt-view .yt-lbl + .yt-lbl { margin-top: var(--s3); }
-.yt-view .yt-seg { display: flex; }
-.yt-view .yt-seg > * { flex: 1; text-align: center; }
 
 .yt-wrap { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 12px; align-items: start; }
 .yt-wrap.nobacklog { grid-template-columns: minmax(0, 1fr); }
@@ -1289,7 +1284,6 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-bl-row:hover .prio, .yt-bl-row:focus-within .prio { visibility: hidden; }
 @media (max-width: 640px) {
   form.filters.yt-bform button { width: auto; min-width: 0; }
-  form.filters.yt-bform .yt-view .yt-seg > * { flex: 1; }
   form.filters.yt-bform .yt-query > input { width: 100%; }
   form.filters.yt-bform .menu-box input[type=checkbox] { width: auto; }
 }
@@ -1597,6 +1591,7 @@ body.ro [data-new], body.ro .top .cmd-open { display: none; }
 .bar-row > .grp-tools { margin-left: auto; }
 /* the row is held at its right end, so what comes and goes stands on the left and the modes stay under the cursor */
 .grp-tools .yt-seg > a.on { font-weight: inherit; }
+.yt-size > button, .yt-size > button.on { min-width: 32px; padding: 3px 0; text-align: center; font-weight: inherit; }
 html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
 /* the board shares its row with the query: the button keeps its icon and its hint */
 .yt-bform .grp-fold { min-width: 0; padding: 0 8px; }
