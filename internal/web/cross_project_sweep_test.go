@@ -124,7 +124,7 @@ func (f sweepFixture) samples() map[string][2]any {
 		"move_unfinished_to": {"backlog", "next"}, "workflow_id": both(1), "copy_from": both(1),
 		"text": both("x"), "comment": both("x"), "title": both("x"), "name": both("x"), "description": both("x"), "goal": both("x"),
 		"reason": both("x"), "refs": both("x"), "content_base64": both("eA=="), "role": both("dev"), "label": both("x"),
-		"assignee": both("bot-one"), "owner": both("bot-one"), "category": both("backlog"), "status": both("todo"), "type": both("task"),
+		"assignee": both("bot-one"), "owner": both("bot-one"), "category": both("backlog"), "mode": both("simple"), "status": both("todo"), "type": both("task"),
 		"priority": both("P2"), "estimate": both(1), "estimate_hours": both(1), "remaining_hours": both(1), "value": both(1),
 		"hours": both(1), "capacity": both(1), "confirm": both(1), "days": both(7), "n": both(3), "limit": both(50), "pos": both(0),
 		"max_text": both(100), "comments": both(20), "kind": both("velocity"), "unit": both("points"), "view": both("dev"),

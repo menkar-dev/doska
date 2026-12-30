@@ -62,3 +62,9 @@ js | import.js | file | то же
 go | intake/columns.go | * | заголовки колонок чужой выгрузки: данные для распознавания
 go | intake/dates.go | * | названия месяцев в датах выгрузки: данные
 go | intake/csv.go | * | таблица windows-1251 и названия кодировок: данные
+go | board_hidden.go | sprint in openSprints() | a JQL term of the link to hidden issues
+go | board_hidden.go | sprint is empty | a JQL term of the link to hidden issues
+go | store/simple_workflow.go | To do | default data: column names of a new simple project are stored in the database
+go | store/simple_workflow.go | In progress | default data: column names of a new simple project are stored in the database
+go | store/simple_workflow.go | Waiting for a decision | default data: column names of a new simple project are stored in the database
+go | store/workflow_repo.go | (simple) | default data: the stored name of the private workflow of a project

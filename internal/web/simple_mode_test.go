@@ -268,7 +268,13 @@ func TestSimpleCardIsFoundInFullMode(t *testing.T) {
 func TestStrictWorkflowIsLeftOnlyByTheGlobalAdministrator(t *testing.T) {
 	srv, _, admin := simpleBoard(t)
 	lead, leadID := agentWithRole(t, srv, admin, "bot-lead", "developer")
-	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "strict"}, 201)
+	// the standard workflow of the test board is freed of its transitions, so the strict one is made here
+	var ruled struct{ ID int64 }
+	json.Unmarshal(admin.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "Ruled", "statuses": []any{
+		map[string]any{"key": "todo", "label": "T", "category": "backlog"},
+		map[string]any{"key": "done", "label": "D", "category": "done"}},
+		"transitions": []any{map[string]any{"from": "todo", "to": "done"}}}, 201), &ruled)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "strict", "workflow_id": ruled.ID}, 201)
 	var free struct{ ID int64 }
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "Loose", "statuses": []any{
 		map[string]any{"key": "todo", "label": "T", "category": "backlog"},
@@ -301,11 +307,15 @@ func TestProjectAdministratorStaysInOwnProject(t *testing.T) {
 	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
 	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "yard", "mode": "simple"}, 201)
 	setRole(t, admin, "yard", otherID, "administrator")
-	for _, c := range []struct{ method, path string }{
-		{"POST", "/api/v1/projects/fair/columns"}, {"PATCH", "/api/v1/projects/fair/columns/todo"},
-		{"DELETE", "/api/v1/projects/fair/columns/todo"}, {"PUT", "/api/v1/projects/fair/mode"},
+	label := map[string]any{"label": "x"}
+	for _, c := range []struct {
+		method, path string
+		body         any
+	}{
+		{"POST", "/api/v1/projects/fair/columns", label}, {"PATCH", "/api/v1/projects/fair/columns/todo", label},
+		{"DELETE", "/api/v1/projects/fair/columns/todo", nil}, {"PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": "full"}},
 	} {
-		if code, out := withToken(t, srv, other, c.method, c.path, map[string]any{"label": "x", "mode": "full"}); code != 403 {
+		if code, out := withToken(t, srv, other, c.method, c.path, c.body); code != 403 {
 			t.Errorf("%s %s: %d %s", c.method, c.path, code, out)
 		}
 	}
