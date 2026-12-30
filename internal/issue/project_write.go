@@ -449,6 +449,10 @@ func setBoardColumns(ctx context.Context, atx AdminTx, project string, cols, cur
 	if !found {
 		return nil, i18n.NotFound("err.nf.project", project)
 	}
+	// the choice kept for the full mode is not to be overwritten by simple columns
+	if st.Mode == ModeSimple {
+		return nil, i18n.Invalid("err.settings.columns_simple", project)
+	}
 	wf, err := LoadWorkflow(ctx, atx.WorkflowTx(), st.Workflow)
 	if err != nil {
 		return nil, err
@@ -459,7 +463,8 @@ func setBoardColumns(ctx context.Context, atx AdminTx, project string, cols, cur
 	if len(cols) == 0 {
 		cols = nil
 	}
-	if slices.Equal(cols, cur) {
+	// a reset always deletes: rows of statuses gone from the workflow are not in cur
+	if cols != nil && slices.Equal(cols, cur) {
 		return cur, nil
 	}
 	if err := tx.PutBoardColumns(ctx, project, cols); err != nil {

@@ -55,7 +55,7 @@ func TestBoardLayoutSaved(t *testing.T) {
 	}
 	hidden := func(cancelled, panel bool) (out string) {
 		for _, s := range l {
-			if s.Hidden(cancelled, panel) {
+			if s.Hidden(false, cancelled, panel) {
 				out += s.Status.Key + " "
 			}
 		}
@@ -75,10 +75,10 @@ func TestBoardLayoutHidden(t *testing.T) {
 		t.Fatalf("archived filter: %q", got)
 	}
 	bl, no := l[0], l[len(l)-1]
-	if bl.Hidden(false, true) || !bl.Hidden(false, false) {
+	if bl.Hidden(false, false, true) || !bl.Hidden(false, false, false) {
 		t.Error("backlog in the side panel is not hidden")
 	}
-	if !no.Hidden(false, false) || no.Hidden(true, false) {
+	if !no.Hidden(false, false, false) || no.Hidden(false, true, false) {
 		t.Error("cancelled is hidden unless the archived filter shows it")
 	}
 }
@@ -87,6 +87,20 @@ func TestBoardLayoutNewStatusFirst(t *testing.T) {
 	l := BoardLayout(colStatuses("new:active", "todo:active", "rev:waiting"), []BoardColumn{{"todo", true}})
 	if got := drawn(l, false, false); got != "new todo rev" {
 		t.Fatalf("columns: %q", got)
+	}
+}
+
+func TestBoardLayoutUnlistedBacklog(t *testing.T) {
+	s := BoardLayout(colStatuses("bl:backlog", "todo:active", "no:cancelled"), []BoardColumn{{"todo", true}})
+	bl, no := s[0], s[2]
+	if !bl.Hidden(false, false, false) {
+		t.Error("undrawn and no panel: counted")
+	}
+	if bl.Hidden(false, false, true) || bl.Hidden(true, false, false) {
+		t.Error("in the panel or drawn: not counted")
+	}
+	if no.Hidden(false, false, false) {
+		t.Error("an unlisted cancelled status follows the default")
 	}
 }
 

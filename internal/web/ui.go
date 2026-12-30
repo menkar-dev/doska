@@ -994,9 +994,9 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 		for _, col := range cols {
 			shown += len(col.Cards)
 		}
-		away, statuses := hiddenOnBoard(tasks, layout, f.IncludeArchived, showPanel && !sprintBoard)
+		away := hiddenOnBoard(tasks, layout, backlogToo, f.IncludeArchived, showPanel && !sprintBoard)
 		if hidden = len(away); hidden > 0 {
-			hiddenURL = hiddenSearchURL(f.Project, f.Sprint, away, statuses)
+			hiddenURL = hiddenSearchURL(f, away)
 		}
 	}
 	var panel backlogPanel

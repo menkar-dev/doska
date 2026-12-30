@@ -2420,6 +2420,7 @@
   "au.board_columns_default": "project %s: колонки доски по умолчанию",
   "err.settings.columns_status": "в процессе проекта нет статуса %s",
   "err.settings.columns_twice": "статус %s указан дважды",
+  "err.settings.columns_simple": "у простого проекта %s колонки свои: здесь они не выбираются",
   "err.settings.columns_none": "должна быть показана хотя бы одна колонка",
   "err.settings.columns_json": "columns — список {\"status\", \"shown\"} или null",
   "set.board_sub": "Что показывает доска для этого проекта.",

@@ -138,6 +138,8 @@ type ProjectTx interface {
 	DropBoardSettings(ctx context.Context, key string) error
 	PutBoardSettings(ctx context.Context, project string, c BoardCfg) error
 	PutBoardColumns(ctx context.Context, project string, cols []BoardColumn) error
+	// carries saved columns along a rename of status keys of the full workflow wid
+	RenameBoardColumns(ctx context.Context, wid int64, ren []StatusRename) error
 	// Остальные поля проекта остаются.
 	PutChecklist(ctx context.Context, field, project string, c ChecklistCfg) error
 }

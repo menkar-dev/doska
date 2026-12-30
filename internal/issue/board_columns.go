@@ -68,13 +68,17 @@ func (s ColumnSlot) Drawn(backlog, cancelled bool) bool {
 	return true
 }
 
-// Hidden says whether the issues of the status are to be counted as hidden. With the side panel on a board
-// without a sprint the backlog is in sight there.
-func (s ColumnSlot) Hidden(cancelled, panel bool) bool {
-	if !s.Listed || s.Drawn(false, cancelled) {
+// Hidden says whether the issues of the status are to be counted on a board that has a column setting. A backlog
+// status is counted even without a choice of its own: with the side panel gone it would be nowhere. With the
+// panel on a board without a sprint the backlog is in sight there.
+func (s ColumnSlot) Hidden(backlog, cancelled, panel bool) bool {
+	if s.Drawn(backlog, cancelled) {
 		return false
 	}
-	return !(s.Status.Category == "backlog" && panel)
+	if s.Status.Category == "backlog" {
+		return !panel
+	}
+	return s.Listed
 }
 
 // A chosen backlog column replaces the side panel, except on a sprint board: there the column holds the

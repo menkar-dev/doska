@@ -10,11 +10,11 @@ Project settings, section Board: tick the statuses the board of the project show
 with the arrows; "Reset to default" removes the choice. It is one setting for everybody, and only a project administrator
 changes it. A board without it looks as before, and so does a board of several projects.
 
-The board says how many of its issues stand in hidden columns and links to them; a list too long for a query is replaced
-by the project, sprint and statuses. A status added later follows the default of its category. A chosen backlog column
-replaces the side panel, except on a sprint board; a chosen column is drawn even when empty. A status whose key is
-renamed loses its place and follows the default again. The "Archived" filter still shows cancelled issues. Simple projects
-ignore the setting.
+The board says how many of its issues stand in hidden columns and links to them; when the list is too long for a query
+and project, sprint and statuses would not name the same issues, the count stands without a link. A status added later follows the default of its category. A chosen backlog column
+replaces the side panel, except on a sprint board; a chosen column is drawn even when empty. A renamed status
+key keeps its place. The "Archived" filter still shows cancelled issues. Simple projects
+ignore the setting and refuse a write of columns.
 
 REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —
 `[{"status": "todo", "shown": true}]`; `null` or `[]` resets, a missing field changes nothing.

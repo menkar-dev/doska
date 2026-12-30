@@ -3,10 +3,8 @@ package web
 import (
 	"net/url"
 	"strconv"
-	"strings"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/jql"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -18,16 +16,30 @@ func TestHiddenSearchURL(t *testing.T) {
 		}
 		return v.Query().Get("jql")
 	}
-	few := []*store.Task{{Key: "ALP-1"}, {Key: "ALP-2"}}
-	if got := query(hiddenSearchURL("alpha", "", few, []string{"todo"})); got != "key in (ALP-1, ALP-2)" {
+	board := store.Filter{Project: "alpha", Sprint: "7"}
+	few := []*store.Task{{Key: "ALP-1", Status: "todo"}, {Key: "ALP-2", Status: "todo"}}
+	if got := query(hiddenSearchURL(board, few)); got != "key in (ALP-1, ALP-2)" {
 		t.Fatalf("few: %q", got)
 	}
-	var many []*store.Task
-	for i := range 400 {
-		many = append(many, &store.Task{Key: "ALP-" + strconv.Itoa(i)})
+	many := func(category string) (out []*store.Task) {
+		for i := range 400 {
+			out = append(out, &store.Task{Key: "ALP-" + strconv.Itoa(i), Status: "or", Category: category})
+		}
+		return out
 	}
-	got := query(hiddenSearchURL("alpha", "7", many, []string{"todo", "done"}))
-	if len(got) > jql.JqlMaxLen || !strings.HasPrefix(got, `project = "alpha" AND status in (todo, done)`) || !strings.HasSuffix(got, "sprint = 7") {
+	want := `project = "alpha" AND status in ("or") AND sprint = 7`
+	if got := query(hiddenSearchURL(board, many("active"))); got != want {
 		t.Fatalf("many: %q", got)
+	}
+	if u := hiddenSearchURL(board, many("done")); u != "" {
+		t.Fatalf("old done issues would be added: %q", u)
+	}
+	board.IncludeArchived = true
+	if got := query(hiddenSearchURL(board, many("done"))); got != want {
+		t.Fatalf("done with the old ones on the board: %q", got)
+	}
+	board.Also = []string{"priority = P0"}
+	if u := hiddenSearchURL(board, many("active")); u != "" {
+		t.Fatalf("a quick filter would be lost: %q", u)
 	}
 }

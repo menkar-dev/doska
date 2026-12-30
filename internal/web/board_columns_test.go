@@ -1,20 +1,19 @@
 package web
 
 import (
-	"context"
 	"encoding/json"
 	"html"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/service"
-	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 func TestBoardColumnsSetting(t *testing.T) {
-	st, srv := checklistBoard(t)
+	_, srv := checklistBoard(t)
 	var wf workflow.Workflow
 	if err := json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/workflow", nil, 200), &wf); err != nil {
 		t.Fatal(err)
@@ -97,12 +96,168 @@ func TestBoardColumnsSetting(t *testing.T) {
 	if strings.Contains(get(onSprint), `data-col="`+byCat["backlog"]+`"`) {
 		t.Fatal("without a setting an empty backlog column is dropped")
 	}
+}
 
-	// a simple project ignores the setting and shows no section
-	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "gamma", Author: "t", Mode: "simple"}); err != nil {
+func newIssue(t *testing.T, srv *httptest.Server, body map[string]any) service.TaskDTO {
+	t.Helper()
+	var task service.TaskDTO
+	if err := json.Unmarshal(call(t, srv, "POST", "/api/tasks", body, 201), &task); err != nil {
 		t.Fatal(err)
 	}
-	if set := get("/settings/projects/gamma"); strings.Contains(set, "data-col-status") {
-		t.Fatal("simple project")
+	return task
+}
+
+func boardPageOf(t *testing.T, srv *httptest.Server, path string) string {
+	t.Helper()
+	return html.UnescapeString(string(call(t, srv, "GET", path, nil, 200)))
+}
+
+func statusByCategory(t *testing.T, srv *httptest.Server, project string) map[string]string {
+	t.Helper()
+	var wf workflow.Workflow
+	if err := json.Unmarshal(call(t, srv, "GET", "/api/projects/"+project+"/workflow", nil, 200), &wf); err != nil {
+		t.Fatal(err)
 	}
+	out := map[string]string{}
+	for _, s := range wf.Statuses {
+		if _, ok := out[s.Category]; !ok {
+			out[s.Category] = s.Key
+		}
+	}
+	return out
+}
+
+func putColumns(t *testing.T, srv *httptest.Server, project string, code int, shownHidden ...any) {
+	t.Helper()
+	var cols []any
+	for i := 0; i < len(shownHidden); i += 2 {
+		cols = append(cols, map[string]any{"status": shownHidden[i], "shown": shownHidden[i+1]})
+	}
+	call(t, srv, "PUT", "/api/projects/"+project+"/board", map[string]any{"columns": cols, "author": "t"}, code)
+}
+
+func TestBoardColumnsUnlistedBacklogIsCounted(t *testing.T) {
+	_, srv := checklistBoard(t)
+	by := statusByCategory(t, srv, "alpha")
+	newIssue(t, srv, map[string]any{"title": "Later", "project": "alpha", "status": by["backlog"]})
+	putColumns(t, srv, "alpha", 200, by["active"], true)
+	if page := boardPageOf(t, srv, "/?project=alpha&sprint="); strings.Contains(page, "Hidden: ") {
+		t.Fatal("the backlog is in the side panel")
+	}
+	call(t, srv, "PUT", "/api/projects/alpha/board", map[string]any{"show_backlog": false, "author": "t"}, 200)
+	if page := boardPageOf(t, srv, "/?project=alpha&sprint="); !strings.Contains(page, "Hidden: 1") {
+		t.Fatal("no panel and no column: the issue must be counted")
+	}
+}
+
+func TestBoardColumnsHiddenCountFollowsFilterAndSprint(t *testing.T) {
+	_, srv := checklistBoard(t)
+	by := statusByCategory(t, srv, "alpha")
+	var sprint service.SprintDTO
+	if err := json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Sprint F", "author": "t"}, 201), &sprint); err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []struct {
+		kind string
+		in   bool
+	}{{"task", true}, {"bug", true}, {"bug", false}} {
+		body := map[string]any{"title": "x " + in.kind, "project": "alpha", "status": by["active"], "type": in.kind}
+		if in.in {
+			body["sprint"] = sprint.ID
+		}
+		newIssue(t, srv, body)
+	}
+	putColumns(t, srv, "alpha", 200, by["done"], true, by["active"], false)
+	id := strconv.FormatInt(sprint.ID, 10)
+	for path, want := range map[string]string{
+		"/?project=alpha&sprint=":                    "Hidden: 3",
+		"/?project=alpha&sprint=" + id:               "Hidden: 2",
+		"/?project=alpha&sprint=" + id + "&type=bug": "Hidden: 1",
+	} {
+		if page := boardPageOf(t, srv, path); !strings.Contains(page, want) {
+			t.Errorf("%s: want %s", path, want)
+		}
+	}
+}
+
+func TestBoardColumnsFollowRenamedKeys(t *testing.T) {
+	_, srv := checklistBoard(t)
+	by := statusByCategory(t, srv, "alpha")
+	active, done := by["active"], by["done"]
+	putColumns(t, srv, "alpha", 200, done, true, active, false)
+	var project struct {
+		WorkflowID int64 `json:"workflow_id"`
+	}
+	if err := json.Unmarshal(call(t, srv, "GET", "/api/v1/projects/alpha", nil, 200), &project); err != nil {
+		t.Fatal(err)
+	}
+	url := "/api/v1/workflows/" + strconv.FormatInt(project.WorkflowID, 10)
+	rename := func(keys map[string]string) {
+		var w struct {
+			Name        string              `json:"name"`
+			Statuses    []map[string]any    `json:"statuses"`
+			Transitions []map[string]string `json:"transitions"`
+		}
+		if err := json.Unmarshal(call(t, srv, "GET", url, nil, 200), &w); err != nil {
+			t.Fatal(err)
+		}
+		to := func(k string) string {
+			if n, ok := keys[k]; ok {
+				return n
+			}
+			return k
+		}
+		for _, s := range w.Statuses {
+			s["key"] = to(s["key"].(string))
+		}
+		for _, tr := range w.Transitions {
+			tr["from"], tr["to"] = to(tr["from"]), to(tr["to"])
+		}
+		call(t, srv, "PUT", url, w, 200)
+	}
+	columns := func(want string) {
+		t.Helper()
+		if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, want) {
+			t.Fatalf("want %s in %s", want, v)
+		}
+	}
+	pair := func(first, second string) string {
+		return `"columns":[{"status":"` + first + `","shown":true},{"status":"` + second + `","shown":false}]`
+	}
+	rename(map[string]string{active: done, done: active})
+	columns(pair(active, done))
+	rename(map[string]string{active: "renamed_key"})
+	columns(pair("renamed_key", done))
+}
+
+func TestBoardColumnsAndSimpleMode(t *testing.T) {
+	_, srv := checklistBoard(t)
+	by := statusByCategory(t, srv, "alpha")
+	active, done := by["active"], by["done"]
+	putColumns(t, srv, "alpha", 200, done, true, active, false)
+	saved := `"columns":[{"status":"` + done + `","shown":true},{"status":"` + active + `","shown":false}]`
+	call(t, srv, "PUT", "/api/v1/projects/alpha/mode", map[string]any{"mode": "simple", "author": "t"}, 200)
+	putColumns(t, srv, "alpha", 400, active, true)
+	call(t, srv, "PUT", "/api/v1/projects/alpha/board", map[string]any{"columns": nil, "author": "t"}, 400)
+	if page := boardPageOf(t, srv, "/?project=alpha"); !strings.Contains(page, `data-col="`+active+`"`) {
+		t.Fatal("a simple board ignores the saved setting")
+	}
+	if set := boardPageOf(t, srv, "/settings/projects/alpha"); strings.Contains(set, "data-col-status") {
+		t.Fatal("no section for a simple project")
+	}
+	call(t, srv, "PUT", "/api/v1/projects/alpha/mode", map[string]any{"mode": "full", "author": "t"}, 200)
+	if v := string(call(t, srv, "GET", "/api/projects/alpha/board", nil, 200)); !strings.Contains(v, saved) {
+		t.Fatalf("back to full: %s", v)
+	}
+}
+
+func TestBoardColumnsNeedAdministrator(t *testing.T) {
+	srv, _, admin, grant := rightsBoard(t)
+	token, _ := agentWithRole(t, srv, admin, "bot-cols", "crew")
+	grant()
+	body := map[string]any{"columns": []any{map[string]any{"status": columnsOf(t, admin, "infra")[0], "shown": true}}}
+	if code, out := withToken(t, srv, token, "PUT", "/api/v1/projects/infra/board", body); code != 403 {
+		t.Fatalf("not an administrator: %d %s", code, out)
+	}
+	admin.want(t, "PUT", "/api/v1/projects/infra/board", body, 200)
 }

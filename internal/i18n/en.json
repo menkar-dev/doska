@@ -2389,6 +2389,7 @@
   "au.board_columns_default": "project %s: board columns reset to default",
   "err.settings.columns_status": "the project workflow has no status %s",
   "err.settings.columns_twice": "status %s is listed twice",
+  "err.settings.columns_simple": "the board columns of the simple project %s are its own: they are not chosen here",
   "err.settings.columns_none": "at least one column must be shown",
   "err.settings.columns_json": "columns must be a list of {\"status\", \"shown\"} or null",
   "set.board_sub": "What the board shows for this project.",

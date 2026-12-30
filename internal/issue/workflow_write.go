@@ -580,6 +580,9 @@ func saveWorkflow(ctx context.Context, repo WorkflowRepo, r AdminRepo, id int64,
 			if err := wf.RenameStatuses(ctx, id, ren); err != nil {
 				return err
 			}
+			if err := tx.ProjectTx().RenameBoardColumns(ctx, id, ren); err != nil {
+				return err
+			}
 			cur = withRenames(cur, ren)
 		}
 		p, err := planWorkflow(ctx, wf, cur, next, &in, nil)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -337,6 +338,39 @@ func (r projectTx) PutBoardColumns(ctx context.Context, project string, cols []i
 	for i, c := range cols {
 		if _, err := r.tx.ExecContext(ctx, `INSERT INTO board_columns(project, status, pos, shown) VALUES (?,?,?,?)`,
 			project, c.Status, i, c.Shown); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// board_columns of the projects whose full workflow is the argument
+const boardColumnsOfWorkflow = ` AND project IN (SELECT key FROM projects WHERE CASE WHEN mode = 'simple'
+	THEN COALESCE(full_workflow_id, (SELECT id FROM workflows WHERE is_default)) ELSE workflow_id END = ?)`
+
+func (r projectTx) RenameBoardColumns(ctx context.Context, wid int64, ren []issue.StatusRename) error {
+	from := map[string]bool{}
+	for _, x := range ren {
+		from[x.From] = true
+	}
+	// a row left by a status that is gone would collide with the key taken over
+	for _, x := range ren {
+		if !from[x.To] {
+			if _, err := r.tx.ExecContext(ctx, `DELETE FROM board_columns WHERE status = ?`+boardColumnsOfWorkflow, x.To, wid); err != nil {
+				return err
+			}
+		}
+	}
+	// two steps through temporary keys, so that keys can be swapped
+	for _, x := range ren {
+		if _, err := r.tx.ExecContext(ctx, `UPDATE board_columns SET status = ? WHERE status = ?`+boardColumnsOfWorkflow,
+			"_rename_"+strconv.FormatInt(x.ID, 10), x.From, wid); err != nil {
+			return err
+		}
+	}
+	for _, x := range ren {
+		if _, err := r.tx.ExecContext(ctx, `UPDATE board_columns SET status = ? WHERE status = ?`+boardColumnsOfWorkflow,
+			x.To, "_rename_"+strconv.FormatInt(x.ID, 10), wid); err != nil {
 			return err
 		}
 	}
