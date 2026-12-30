@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+**License: AGPL-3.0 instead of MIT**
+
+Using Doska stays free, also at work. Whoever changes it and gives it to others, or lets them use it over a network, gives
+them the source of their version under the same license. 0.9.0 stays under MIT. The footer links to the source.
+
 **Board columns**
 
 Project settings, section Board: tick the statuses the board of the project shows and put them in order, by dragging or

@@ -127,4 +127,10 @@ Everything the board can do: [docs/features.md](docs/features.md).
 
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
-Settings, access, backups and [moving from SQLite](docs/setup.md#coming-from-sqlite): [docs/setup.md](docs/setup.md). License: [MIT](LICENSE).
+Settings, access, backups and [moving from SQLite](docs/setup.md#coming-from-sqlite): [docs/setup.md](docs/setup.md).
+
+## License
+
+Copyright (C) 2026 menkar-dev. [GNU AGPL-3.0](LICENSE): use Doska for anything, also at work and for money. If you change it
+and give it to others, or let them use it over a network, give them the source of your version under the same license.
+Version 0.9.0 stays under MIT.

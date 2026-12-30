@@ -31,4 +31,5 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["/doska", "-health"]
 ENTRYPOINT ["/doska"]
 # last: they change with every commit
 ARG VERSION REVISION
-LABEL org.opencontainers.image.version="$VERSION" org.opencontainers.image.revision="$REVISION"
+LABEL org.opencontainers.image.version="$VERSION" org.opencontainers.image.revision="$REVISION" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" org.opencontainers.image.source="https://github.com/menkar-dev/doska"

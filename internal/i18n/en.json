@@ -35,6 +35,7 @@
   "top.keys": "Keyboard shortcuts",
   "top.keys.hint": "Keyboard shortcuts (?)",
   "top.logout": "Log out",
+  "foot.source": "source code, AGPL-3.0",
   "top.logout.hint": "Log out: forget the token in this browser",
   "top.search.placeholder": "Search, #number or key",
   "top.search": "Search",
