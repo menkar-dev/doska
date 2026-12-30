@@ -189,6 +189,9 @@ func TestBrowserSprintsDrag(t *testing.T) {
 		u.waitToast("Started work went back through To Do", false)
 		u.inSprint(w.wip, 0)
 		u.mvUndo(w.wip, w.cur.ID)
+		if got := u.get(w.wip.ID); got.Status != "in_progress" {
+			u.Errorf("после Undo статус: %s", got.Status)
+		}
 
 		// сделанную из идущего не вынуть: не тащится, а в пакете отказ всего пакета
 		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.done))+`)`)
@@ -368,6 +371,9 @@ func TestBrowserBoardToBacklog(t *testing.T) {
 		u.waitToast("Started work went back through To Do", false)
 		u.inSprint(w.wip, 0)
 		u.mvUndo(w.wip, w.cur.ID)
+		if got := u.get(w.wip.ID); got.Status != "in_progress" {
+			u.Errorf("после Undo статус: %s", got.Status)
+		}
 
 		// отмеченные вместе; сделанная не даёт уйти никому
 		u.open("/")
