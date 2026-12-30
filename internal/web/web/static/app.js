@@ -261,7 +261,7 @@
       const add = o.linkTo && from.closest("details.yt-add");
       if (add) { // an open link form would reopen the issue picker after the reload
         add.open = false;
-        back.unshift("details.yt-add:has(form[data-form=link]) > summary");
+        back.unshift("[data-unfold=link]");
       }
       // settings pages hold unsaved input
       if (!main.querySelector("[data-settings]")) await refresh();
@@ -1416,7 +1416,7 @@
     const bulk = mode === "bulk";
     // значение — номер спринта, выбор отдаётся plan.js
     const plan = mode === "plan" || mode === "plan-bulk";
-    const pick = bulk || plan ? null : btn.closest(".sprint-pick");
+    const pick = bulk || plan ? null : btn.closest("[data-pick-of]");
     let list0;
     try {
       list0 = await apiAll("/api/v1/sprints");
@@ -1515,9 +1515,9 @@
       return;
     }
     const q = e.target.closest("button[data-sprint-quick]");
-    if (q) { e.preventDefault(); moveSprint(q.closest(".sprint-pick"), q.dataset.sprintId, q); return; }
+    if (q) { e.preventDefault(); moveSprint(q.closest("[data-pick-of]"), q.dataset.sprintId, q); return; }
     const rm = e.target.closest("button[data-sprint-remove]");
-    if (rm) { e.preventDefault(); moveSprint(rm.closest(".sprint-pick"), "", rm); return; }
+    if (rm) { e.preventDefault(); moveSprint(rm.closest("[data-pick-of]"), "", rm); return; }
     const um = e.target.closest("button[data-next-remove]");
     if (um) {
       e.preventDefault();
@@ -1529,6 +1529,10 @@
   });
   document.addEventListener("tb:sprint", (e) => {
     const row = e.detail.row;
+    if (row && row.matches(".yt-ihead") && window.TBIssue) {
+      if (!TBIssue.sprintKey(e.detail.choose)) say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
+      return;
+    }
     const b = row && row.querySelector(e.detail.choose ? "button[data-sprint-pick]" : "button[data-sprint-quick]");
     if (b) { remember(b); b.click(); }
     else say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
@@ -1678,7 +1682,7 @@
     }
   });
 
-  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
+  window.TB = { yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }
