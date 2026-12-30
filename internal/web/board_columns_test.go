@@ -187,13 +187,11 @@ func TestBoardColumnsFollowRenamedKeys(t *testing.T) {
 	by := statusByCategory(t, srv, "alpha")
 	active, done := by["active"], by["done"]
 	putColumns(t, srv, "alpha", 200, done, true, active, false)
-	var project struct {
-		WorkflowID int64 `json:"workflow_id"`
-	}
-	if err := json.Unmarshal(call(t, srv, "GET", "/api/v1/projects/alpha", nil, 200), &project); err != nil {
+	var wf workflow.Workflow
+	if err := json.Unmarshal(call(t, srv, "GET", "/api/projects/alpha/workflow", nil, 200), &wf); err != nil {
 		t.Fatal(err)
 	}
-	url := "/api/v1/workflows/" + strconv.FormatInt(project.WorkflowID, 10)
+	url := "/api/v1/workflows/" + strconv.FormatInt(wf.ID, 10)
 	rename := func(keys map[string]string) {
 		var w struct {
 			Name        string              `json:"name"`
