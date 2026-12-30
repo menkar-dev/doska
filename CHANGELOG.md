@@ -5,6 +5,7 @@
 ## Unreleased
 
 - The JQL field is back in sight, in the middle of the row above the board. The other filters stay behind "Filters".
+- Grouping of the backlog is in sight again: none, epic, assignee, status.
 
 ## 0.11.0 - 30 December 2026
 

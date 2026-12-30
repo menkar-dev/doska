@@ -554,7 +554,7 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 .bl-sum a { color: var(--warn); }
 .bl-bar .yt-btn[aria-expanded="true"] { border-color: var(--ink); }
 [data-panel] { margin-bottom: var(--s3); }
-[data-panel] .grp-tools { margin: 0; }
+.bl-bar .grp-tools { margin: 0; gap: var(--s2); }
 .row .row-body { display: flex; align-items: center; column-gap: 8px; }
 .row .row-body > .card-head { flex: none; flex-wrap: nowrap; }
 .row .row-body > .title { flex: 0 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
