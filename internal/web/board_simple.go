@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 
 	"github.com/menkar-dev/doska/internal/service"
@@ -15,6 +16,7 @@ type topBar struct {
 	People []string
 	Agents bool
 	Find   string
+	Keep   string // the query a card link carries, so that closing it returns to the same board
 }
 
 type simpleView struct {
@@ -25,6 +27,8 @@ type simpleView struct {
 	Labels   int
 	Archived int // cards the board hides as old
 	Showing  bool
+	Card     *cardWindow // the card open over the board
+	All      map[string]int // cards per column, hidden ones included
 }
 
 const barPeople = 5
@@ -45,6 +49,15 @@ func (a *app) simpleBoard(r *http.Request, c *common, f store.Filter, name strin
 			}
 		}
 	}
+	kept := url.Values{}
+	for k, v := range map[string]string{"q": bar.Find, "archived": r.URL.Query().Get("archived"), "archived_projects": r.URL.Query().Get("archived_projects")} {
+		if v != "" {
+			kept.Set(k, v)
+		}
+	}
+	if len(kept) > 0 {
+		bar.Keep = "?" + kept.Encode()
+	}
 	c.Bar = bar
 	c.Scripts = []string{"/static/simple.js"}
 	v := &simpleView{
@@ -56,6 +69,12 @@ func (a *app) simpleBoard(r *http.Request, c *common, f store.Filter, name strin
 	}
 	if p, err := a.svc.Projects().Get(ctx, f.Project); err == nil {
 		v.Edit = v.Admin && !p.Archived
+	}
+	if v.Edit {
+		v.All = map[string]int{}
+		if _, err := a.svc.Tasks().List(ctx, store.Filter{Project: f.Project, IncludeArchived: true, CountByStatus: v.All}); err != nil {
+			logFailure(r, http.StatusInternalServerError, err)
+		}
 	}
 	counts, err := a.svc.Tasks().CardCounts(ctx, f.Project)
 	if err != nil {

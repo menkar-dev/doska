@@ -46,13 +46,15 @@ type ModePlanDTO struct {
 	Counts  ModeCountsDTO `json:"counts"`
 	// only a global administrator may make this switch
 	NeedsAdmin bool `json:"needs_admin,omitempty"`
+	// the checklist the switch turns on
+	Checklist string `json:"checklist,omitempty"`
 }
 
 func modePlanDTO(p *issue.ModePlan) *ModePlanDTO {
 	if p == nil {
 		return nil
 	}
-	d := &ModePlanDTO{Mode: p.Mode, Moves: []ModeMoveDTO{}, Moved: p.Moved, Applied: p.Applied, Counts: ModeCountsDTO(p.Counts), NeedsAdmin: p.NeedsAdmin}
+	d := &ModePlanDTO{Mode: p.Mode, Moves: []ModeMoveDTO{}, Moved: p.Moved, Applied: p.Applied, Counts: ModeCountsDTO(p.Counts), NeedsAdmin: p.NeedsAdmin, Checklist: p.Checklist}
 	for _, m := range p.Moves {
 		d.Moves = append(d.Moves, ModeMoveDTO{From: m.From, FromLabel: m.FromLabel, To: m.To, ToLabel: m.ToLabel, Count: m.Count + m.Archived})
 	}
@@ -61,7 +63,7 @@ func modePlanDTO(p *issue.ModePlan) *ModePlanDTO {
 
 type ColumnInputDTO struct {
 	Label *string `json:"label"`
-	// new columns only: backlog, active (default), waiting, done, cancelled
+	// backlog, active (default), waiting, done, cancelled
 	Category string `json:"category"`
 	// 0 — first
 	Position *int   `json:"position"`

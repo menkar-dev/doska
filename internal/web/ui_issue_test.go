@@ -277,12 +277,17 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 		f := u.seedIssue()
 		u.login()
 		u.open(fmt.Sprintf("/browse/%d", f.Blocks1.ID))
+		// a saved field adds a line to the history and moves the rows: the next click waits for it
+		saved := func(n int) {
+			u.wait("запись в истории", fmt.Sprintf(`document.querySelectorAll("[data-activity] .yt-changes > li").length >= %d`, n))
+		}
 
 		u.click(`.fr[data-field=assignee]`)
 		u.fill(`.fr[data-field=assignee] .yt-pop .q`, "claude-review")
 		u.wait("пункт нового имени", `document.querySelector(".fr[data-field=assignee] .yt-pop .opt.free")`)
 		u.key("Enter")
 		u.waitToast("Assignee: claude-review", false)
+		saved(3)
 
 		u.clickUntil(`.fr[data-field=tags]`, "метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt[data-value=ux]")`)
 		u.click(`.fr[data-field=tags] .yt-pop .opt[data-value=ux]`)
@@ -290,6 +295,7 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 		u.key("Enter")         // «+ create label «board»»
 		u.click(`.yt-created`) // щелчок мимо применяет
 		u.waitToast("Labels: ", false)
+		saved(4)
 		if tags := strings.Join(u.get(f.Blocks1.ID).Tags, ","); tags != "board,ux" && tags != "ux,board" {
 			u.Fatalf("метки: %s", tags)
 		}
@@ -298,6 +304,7 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 		u.fill(`.fr[data-field=estimate_hours] .yt-pop input`, "6")
 		u.key("Enter")
 		u.waitToast("Original estimate: 6", false)
+		saved(5)
 		if h := u.get(f.Blocks1.ID).Hours; h == nil || *h != 6 {
 			u.Fatalf("оценка в часах: %v", h)
 		}

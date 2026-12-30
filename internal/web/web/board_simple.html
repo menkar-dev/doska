@@ -1,8 +1,8 @@
 {{define "board-simple"}}{{$admin := .Simple.Admin}}{{$edit := .Simple.Edit}}{{$key := .Bar.Key}}
 <h1 class="vh">{{.ProjectName}} — {{tr "sb.board"}}</h1>
-<div class="sb" data-simple data-project="{{$key}}"{{if .Simple.Empty}} data-empty{{end}}>
+<div class="sb" data-simple data-project="{{$key}}"{{if .Simple.Empty}} data-empty{{end}}{{if .Simple.Card}} inert{{end}}>
 {{range .Columns}}{{$c := .}}
-  <section class="sc" data-col="{{.Key}}" data-label="{{.Label}}" aria-label="{{.Label}}">
+  <section class="sc" data-col="{{.Key}}" data-cat="{{.Category}}" data-cards="{{index $.Simple.All .Key}}" data-label="{{.Label}}" aria-label="{{.Label}}">
     <h2{{if $edit}} draggable="true" data-col-head{{end}}>
       <span class="t">{{.Label}}</span>{{if eq .Category "done"}}<span class="ok" title="{{tr "sb.col_done"}}">{{template "sic" "check"}}</span>{{end}}<span class="n">{{with len .Cards}}{{.}}{{end}}</span>
       {{if $edit}}<button type="button" class="icb" data-col-menu aria-haspopup="menu" aria-expanded="false" aria-label="{{tr "sb.col_menu" .Label}}">{{template "sic" "dots"}}</button>{{end}}
@@ -11,7 +11,7 @@
     {{range .Cards}}{{$tr := and (not .ProjectArchived) (canOn "transition" .Project .AssigneeID .AuthorID)}}{{$plan := and (not .ProjectArchived) (canOn "plan" .Project .AssigneeID .AuthorID)}}
       <li class="scard" data-id="{{.ID}}" data-handle="{{.Handle}}"{{if $plan}} data-plan{{end}}{{if $tr}} data-allowed="{{.Allowed}}"{{end}}{{if or $tr $plan}} draggable="true"{{end}}>
         {{with .LabelInfo}}<div class="lbs">{{range .}}<span class="lb" {{with .Color}}style="--c:{{.}}"{{end}}>{{.Name}}</span>{{end}}</div>{{end}}
-        <a class="stitle" href="{{taskURL .}}"{{if or $tr $plan}} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="{{tr "sb.order_hint"}}"{{end}}>{{.Title}}</a>
+        <a class="stitle" href="{{taskURL .}}{{$.Bar.Keep}}"{{if or $tr $plan}} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="{{tr "sb.order_hint"}}"{{end}}>{{.Title}}</a>
         {{$agent := and .Assignee (isAgent .Assignee)}}{{$runs := and .Run .Run.Active}}
         {{$did := and $agent (eq .Category "done")}}
         {{$ava := and .Assignee (not (or $did (and $agent $runs)))}}
@@ -51,7 +51,7 @@
   <form method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button class="o" name="lang" value="{{.OtherLang}}">{{tr (printf "lang.%s" .OtherLang)}}</button></form>
   {{if .Me}}<form method="post" action="/logout"><button class="o">{{tr "top.logout"}}</button></form>{{end}}
 </aside>
-
+{{if .Simple.Card}}{{template "card-window" .}}{{end}}
 {{end}}
 
 {{/* outside #main: a refresh of the board must not take an open menu or dialog away */}}
@@ -60,6 +60,7 @@
   <button type="button" class="o" role="menuitem" data-act="rename">{{template "sic" "pen"}}{{tr "sb.rename"}}</button>
   <button type="button" class="o" role="menuitem" data-act="left">{{template "sic" "left"}}{{tr "sb.left"}}</button>
   <button type="button" class="o" role="menuitem" data-act="right">{{template "sic" "right"}}{{tr "sb.right"}}</button>
+  <button type="button" class="o" role="menuitemcheckbox" aria-checked="false" data-act="finished">{{template "sic" "check"}}{{tr "sb.col_done"}}<span class="e box" aria-hidden="true"></span></button>
   <hr>
   <button type="button" class="o bad" role="menuitem" data-act="delete">{{template "sic" "bin"}}{{tr "sb.delete"}}</button>
 </div>

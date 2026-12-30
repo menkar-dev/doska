@@ -2,7 +2,7 @@
 
 # Release notes
 
-## Unreleased
+## 0.10.0 - 30 December 2026
 
 **A second place for the copies**
 
@@ -23,30 +23,6 @@ Global administrators and `/healthz` are told when the copy there is older than 
 
 Using Doska stays free, also at work. Whoever changes it and gives it to others, or lets them use it over a network, gives
 them the source of their version under the same license. 0.9.0 stays under MIT. The footer links to the source.
-
-**Board columns**
-
-Project settings, section Board: tick the statuses the board of the project shows and put them in order, by dragging or
-with the arrows; "Reset to default" removes the choice. It is one setting for everybody, and only a project administrator
-changes it. A board without it looks as before, and so does a board of several projects.
-
-The board says how many of its issues stand in hidden columns and links to them; when the list is too long for a query
-and project, sprint and statuses would not name the same issues, the count stands without a link. A status added later follows the default of its category. A chosen backlog column
-replaces the side panel, except on a sprint board; a chosen column is drawn even when empty. A renamed status
-key keeps its place. The filter "cancelled and archived issues" (before: "archived
-issues") still shows cancelled ones. Simple projects
-ignore the setting and refuse a write of columns.
-
-REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —
-`[{"status": "todo", "shown": true}]`; `null` or `[]` resets, a missing field changes nothing.
-
-**The board of a simple project**
-
-A short top bar, a card added right in any column, columns added, renamed, moved and removed on the board by a project
-administrator, cards ordered by hand (by drag or with Alt and the arrows) in any column, the line of a working agent,
-comment and file counts on cards.
-`POST /api/v1/issues/{id}/move` orders the cards of one column of a simple project; in a full one it still orders the
-backlog only.
 
 **Simple mode**
 
@@ -69,6 +45,38 @@ REST: `mode` in `POST /api/v1/projects` and in project answers, `PUT /api/v1/pro
 `PATCH` and `DELETE /api/v1/projects/{key}/columns/{status}` (`?to=` takes the cards). MCP: `mode` in `create_project`,
 `set_project_mode`. The columns of a simple project are not listed among the workflows; a workflow that a simple project
 will return to says so in `kept_for` and is in use. MCP `move_in_backlog` also orders the cards of a column there.
+
+**The board of a simple project**
+
+A short top bar, a card added right in any column, columns added, renamed, moved and removed on the board by a project
+administrator, cards ordered by hand (by drag or with Alt and the arrows) in any column, the line of a working agent,
+comment and file counts on cards.
+`POST /api/v1/issues/{id}/move` orders the cards of one column of a simple project; in a full one it still orders the
+backlog only.
+
+**The card of a simple project**
+
+A card opens over the board, as a whole screen on a phone: title, column, description, one checklist, person, due date,
+labels, files and comments, all edited in place. Stop is shown for an agent the board has launched. A link to a card
+opens it this way; a card of a full project opens as before. The column menu has "Cards here are finished".
+A new or switched simple project has the "Done" checklist on. REST: `PATCH /api/v1/projects/{key}/columns/{status}`
+takes `category`.
+
+**Board columns**
+
+Project settings, section Board: tick the statuses the board of the project shows and put them in order, by dragging or
+with the arrows; "Reset to default" removes the choice. It is one setting for everybody, and only a project administrator
+changes it. A board without it looks as before, and so does a board of several projects.
+
+The board says how many of its issues stand in hidden columns and links to them; when the list is too long for a query
+and project, sprint and statuses would not name the same issues, the count stands without a link. A status added later follows the default of its category. A chosen backlog column
+replaces the side panel, except on a sprint board; a chosen column is drawn even when empty. A renamed status
+key keeps its place. The filter "cancelled and archived issues" (before: "archived
+issues") still shows cancelled ones. Simple projects
+ignore the setting and refuse a write of columns.
+
+REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —
+`[{"status": "todo", "shown": true}]`; `null` or `[]` resets, a missing field changes nothing.
 
 **Names, authors and search**
 

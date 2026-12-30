@@ -127,6 +127,8 @@
       return;
     }
     if (typing(e.target)) return;
+    // the card window covers the board: its keys are not for what is underneath
+    if (document.querySelector("#main [data-cardwin]") && keyOf(e) !== "?") return;
     // на ссылке, кнопке и раскрывашке Enter и пробел — их собственные
     if (e.target.closest && e.target.closest("a, button, summary")) return;
     const key = keyOf(e);

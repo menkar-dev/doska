@@ -3,7 +3,6 @@ package issue
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -193,28 +192,21 @@ func planMoves(fromWF int64, from []workflow.WStatus, counts, archived map[strin
 // Намеренно без проверки DoR/DoD: смена процесса — административная операция.
 func applyMoves(ctx context.Context, tx AdminTx, wf WorkflowTx, moves []Move, to *workflow.Workflow, scope MoveScope, author string, why i18n.M) (int, error) {
 	moved := 0
-	// Сначала смена категории: приехавшие в этот статус карточки уже считались бы его старыми.
-	moves = slices.Clone(moves)
-	slices.SortStableFunc(moves, func(a, b Move) int {
-		switch {
-		case (a.From == a.To) == (b.From == b.To):
-			return 0
-		case a.From == a.To:
-			return -1
-		}
-		return 1
-	})
-	for _, m := range moves {
+	// Сначала выбрать карточки всех переездов: приехавшие в статус не должны уехать дальше.
+	rows := make([][]MovableTask, len(moves))
+	for i, m := range moves {
 		if !m.Moves() {
 			continue
 		}
 		// Карточки архивных проектов уезжают только из удаляемого статуса; при смене категории они в Skipped.
 		scope.Archived = m.Archived > 0
-		rows, err := wf.MovableTasks(ctx, m.From, scope)
-		if err != nil {
+		var err error
+		if rows[i], err = wf.MovableTasks(ctx, m.From, scope); err != nil {
 			return 0, err
 		}
-		for _, r := range rows {
+	}
+	for i, m := range moves {
+		for _, r := range rows[i] {
 			if err := moveCard(ctx, tx, r, m, to, author, why); err != nil {
 				return 0, err
 			}

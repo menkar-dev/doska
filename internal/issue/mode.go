@@ -50,6 +50,8 @@ type ModePlan struct {
 	Counts  ModeCounts
 	// only a global administrator may make this switch
 	NeedsAdmin bool
+	// the checklist the switch turns on, "" — none
+	Checklist string
 }
 
 type modeSwitch struct {
@@ -113,7 +115,14 @@ func planMode(ctx context.Context, wf WorkflowRepo, tx ProjectRepo, key, mode st
 		s.columns = simpleColumns(s.next.Statuses, s.cur.Statuses, counts, st.Private == 0)
 		s.next.Statuses = s.columns
 	}
-	if s.moves, err = planMoves(s.cur.ID, s.cur.Statuses, counts, nil, s.next, nil, func(workflow.WStatus) bool { return false }); err != nil {
+	// a shared key that is open on one side and closed on the other would reopen or finish the cards
+	byCategory := map[string]string{}
+	for _, c := range s.cur.Statuses {
+		if t := s.next.Status(c.Key); t != nil && workflow.IsClosed(t.Category) != workflow.IsClosed(c.Category) {
+			byCategory[c.Key] = s.next.MapByCategory(c)
+		}
+	}
+	if s.moves, err = planMoves(s.cur.ID, s.cur.Statuses, counts, nil, s.next, byCategory, func(workflow.WStatus) bool { return false }); err != nil {
 		return nil, err
 	}
 	s.moves = slices.DeleteFunc(s.moves, func(m Move) bool { return !m.Moves() })
@@ -125,13 +134,9 @@ func planMode(ctx context.Context, wf WorkflowRepo, tx ProjectRepo, key, mode st
 }
 
 func returnMove(s *modeSwitch, p ParkedCard) Move {
-	from, to := s.next.Status(p.At), s.next.Status(p.Column)
-	m := Move{From: p.At, FromLabel: p.At, To: p.Column, ToLabel: to.Label, Count: 1, ToCategory: to.Category, FromWF: s.next.ID}
-	if from == nil {
-		from = s.cur.Status(p.At)
-		m.FromWF = s.cur.ID
-	}
-	if from != nil {
+	to := s.next.Status(p.Column)
+	m := Move{From: p.At, FromLabel: p.At, To: p.Column, ToLabel: to.Label, Count: 1, ToCategory: to.Category, FromWF: s.cur.ID}
+	if from := s.cur.Status(p.At); from != nil {
 		m.FromLabel, m.FromCategory = from.Label, from.Category
 	}
 	return m
@@ -148,14 +153,16 @@ func addMove(moves []Move, m Move) []Move {
 }
 
 // The columns of the simple mode for a project that works by full: the kept ones, or else a copy of
-// full's statuses; statuses that hold cards are added, and a shared key takes full's category.
+// full's statuses; statuses that hold cards are added, and a shared key takes full's category unless
+// that would reopen or finish the column.
 func simpleColumns(kept, full []workflow.WStatus, counts map[string]int, fresh bool) []workflow.WStatus {
 	out := slices.Clone(kept)
 	for _, f := range full {
 		i := slices.IndexFunc(out, func(c workflow.WStatus) bool { return c.Key == f.Key })
 		switch {
-		case i >= 0:
+		case i >= 0 && workflow.IsClosed(out[i].Category) == workflow.IsClosed(f.Category):
 			out[i].Category, out[i].WaitsOwner, out[i].Queue = f.Category, f.WaitsOwner, f.Queue
+		case i >= 0:
 		case fresh || counts[f.Key] > 0:
 			f.ID, f.WIP = 0, nil
 			at := len(out)
@@ -207,6 +214,11 @@ func SetProjectMode(ctx context.Context, r AdminRepo, key string, in ModeInput) 
 		}
 		// free columns, and back again, would walk around the rules of the full workflow
 		plan.NeedsAdmin = mode == ModeSimple && s.next != nil && in.KeepRules && !s.cur.Free()
+		if mode == ModeSimple && s.next != nil {
+			if plan.Checklist, err = checklistToSwitchOn(ctx, tx, key); err != nil {
+				return err
+			}
+		}
 		if in.DryRun || s.next == nil {
 			return nil
 		}
@@ -223,7 +235,11 @@ func SetProjectMode(ctx context.Context, r AdminRepo, key string, in ModeInput) 
 			return err
 		}
 		plan.Applied = true
-		return atx.Audit(ctx, author, ProjectSubject(key), Ev("au.project_mode", modeKey(mode), plan.Moved))
+		entry := Ev("au.project_mode", modeKey(mode), plan.Moved)
+		if plan.Checklist != "" {
+			entry = Join(entry, Ev("au.checklist_settings", key, true, "none"))
+		}
+		return atx.Audit(ctx, author, ProjectSubject(key), entry)
 	})
 	if err != nil {
 		return nil, err
@@ -287,7 +303,36 @@ func applyMode(ctx context.Context, atx AdminTx, key, mode string, s *modeSwitch
 		moved++
 	}
 	if mode == ModeSimple {
+		if err := simpleChecklist(ctx, tx, key); err != nil {
+			return 0, err
+		}
 		return moved, tx.DropParked(ctx, key)
 	}
 	return moved, nil
+}
+
+// The card of a simple project has a checklist, so the "done" list is switched on for a project that
+// has no list on and no setting of its own, on or off. Returns the list to switch on, or "".
+func checklistToSwitchOn(ctx context.Context, tx ProjectTx, key string) (string, error) {
+	views, err := tx.ChecklistViews(ctx, key)
+	if err != nil {
+		return "", err
+	}
+	for _, v := range views {
+		if v.Enabled || v.Explicit {
+			return "", nil
+		}
+	}
+	if _, ok := views["cf_dod"]; !ok {
+		return "", nil
+	}
+	return "cf_dod", nil
+}
+
+func simpleChecklist(ctx context.Context, tx ProjectTx, key string) error {
+	list, err := checklistToSwitchOn(ctx, tx, key)
+	if err != nil || list == "" {
+		return err
+	}
+	return tx.PutChecklist(ctx, list, key, ChecklistCfg{Enabled: true, Mode: "none"})
 }
