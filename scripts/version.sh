@@ -95,7 +95,11 @@ next)
 	[ -n "$base" ] || die "no release tag vX.Y.Z before $rev"
 	scan "$base" "$rev"
 	[ "$level" -gt 0 ] || echo "nothing to release since v$base" >&2
-	bump "$base" "$level"
+	out=$(bump "$base" "$level")
+	if [ "$level" -gt 0 ] && git rev-parse -q --verify "refs/tags/v$out" >/dev/null; then
+		die "v$out is already released, but not on the history of $rev"
+	fi
+	echo "$out"
 	;;
 snapshot)
 	base=$(last_release "$rev")

@@ -66,6 +66,14 @@ git tag v9.0.0-rc.1
 eq "other tags are not releases" 2.0.1 "$(v)"
 
 repo v0.9.0
+git checkout -q -b side
+commit side
+git tag v0.9.1
+git checkout -q master
+pr fix/x
+v && eq "a version released on another line" refused accepted
+
+repo v0.9.0
 pr DOSKA-1-old
 eq "no prefix counts as a fix" 0.9.1 "$(v)"
 has "no prefix is named" "menkar-dev/DOSKA-1-old" "$(cat "$tmp/err")"
@@ -118,9 +126,12 @@ mkdir "$tmp/bin"
 cat >"$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$DOCKER_LOG"
+if [[ $* == *"imagetools inspect"* ]]; then
+	[ -z "${REGISTRY:-}" ] || { echo "$REGISTRY"; exit 1; }
+fi
 STUB
 chmod +x "$tmp/bin/docker"
-export DOCKER_LOG="$tmp/docker.log" PATH="$tmp/bin:$PATH"
+export REGISTRY="not found" DOCKER_LOG="$tmp/docker.log" PATH="$tmp/bin:$PATH"
 repo v0.9.0
 mkdir -p scripts internal/view
 cp "$scripts/version.sh" "$scripts/snapshot.sh" "$scripts/publish.sh" scripts/
@@ -154,10 +165,29 @@ log=$(cat "$DOCKER_LOG")
 : >"$DOCKER_LOG"
 PUSH=1 bash scripts/snapshot.sh >/dev/null 2>&1 || eq "snapshot.sh PUSH=1" ok failed
 log=$(cat "$DOCKER_LOG")
-has "push runs the tests first" $'vulncheck\npg-test\nbuildx' "$log"
+has "push runs the tests first" $'vulncheck\npg-test\nbuildx build' "$log"
 has "snapshot push" "--platform linux/amd64,linux/arm64" "$log"
 has "snapshot push tags" "-t grinevr/doska:$ver -t grinevr/doska:snapshot --push" "$log"
 [[ $log != *latest* ]] || eq "snapshot push: no latest" clean "$log"
+: >"$DOCKER_LOG"
+REGISTRY="" PUSH=1 CHECKED=$sha bash scripts/snapshot.sh >/dev/null 2>&1 && eq "push: already published" refused accepted
+REGISTRY="timeout" PUSH=1 CHECKED=$sha bash scripts/snapshot.sh >/dev/null 2>&1 && eq "push: no answer" refused accepted
+[[ $(cat "$DOCKER_LOG") != *--push* ]] || eq "push refused: nothing pushed" clean "$(cat "$DOCKER_LOG")"
+commit newer
+git push -q origin master
+: >"$DOCKER_LOG"
+PUSH=1 CHECKED=$sha bash scripts/snapshot.sh "$sha" >/dev/null 2>&1 || eq "push of an older commit" ok failed
+log=$(cat "$DOCKER_LOG")
+has "an older commit is pushed" "-t grinevr/doska:$ver --push" "$log"
+[[ $log != *doska:snapshot* ]] || eq "an older commit leaves the tag snapshot" clean "$log"
+git tag v0.10.0
+git push -q origin v0.10.0
+git tag -d v0.10.0 >/dev/null
+PUSH=1 CHECKED=$(git rev-parse HEAD) bash scripts/snapshot.sh >/dev/null 2>&1 && eq "push: a release tag only on origin" refused accepted
+git tag -d v0.10.0 >/dev/null
+git reset -q --hard "$sha"
+git push -q -f origin master
+git push -q origin :refs/tags/v0.10.0
 : >"$DOCKER_LOG"
 bash scripts/snapshot.sh v0.9.0 >/dev/null 2>&1 && eq "snapshot of a released commit" refused accepted
 

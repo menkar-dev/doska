@@ -41,5 +41,6 @@ func resolve(stamp, module string) string {
 	if m := tagged.FindStringSubmatch(module); m != nil {
 		return m[1]
 	}
-	return release
+	// built from sources without git: the release they came after, not the release itself
+	return release + "+source"
 }

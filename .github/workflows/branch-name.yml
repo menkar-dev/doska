@@ -16,7 +16,7 @@ jobs:
           BRANCH: ${{ github.head_ref }}
         run: |
           case "$BRANCH" in
-          breaking/?* | feature/?* | fix/?* | chore/?*) ;;
+          breaking/?* | feature/?* | fix/?* | chore/?* | revert-?*) ;; # revert-: made by the Revert button of GitHub
           *)
             echo "The branch must start with breaking/, feature/, fix/ or chore/ (docs/setup.md, Versions and releases)."
             exit 1
