@@ -12,7 +12,8 @@ changes it. A board without it looks as before, and so does a board of several p
 
 The board says how many of its issues stand in hidden columns and links to them; a list too long for a query is replaced
 by the project, sprint and statuses. A status added later follows the default of its category. A chosen backlog column
-replaces the side panel, except on a sprint board. The "Archived" filter still shows cancelled issues. Simple projects
+replaces the side panel, except on a sprint board; a chosen column is drawn even when empty. A status whose key is
+renamed loses its place and follows the default again. The "Archived" filter still shows cancelled issues. Simple projects
 ignore the setting.
 
 REST: `columns` in `GET` and `PUT /api/v1/projects/{key}/board` —

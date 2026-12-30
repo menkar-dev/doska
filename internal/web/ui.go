@@ -973,7 +973,7 @@ func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) {
 	// правило «статус ⇔ спринт» не оставляет в спринте задач бэклога
 	kept := cols[:0]
 	for _, c := range cols {
-		if c.Category == "backlog" && len(c.Cards) == 0 && !simple && !(c.Chosen && !sprintBoard) {
+		if c.Category == "backlog" && len(c.Cards) == 0 && !simple && !c.Chosen {
 			continue
 		}
 		kept = append(kept, c)

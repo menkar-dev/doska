@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"html"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -74,12 +75,27 @@ func TestBoardColumnsSetting(t *testing.T) {
 	}
 
 	// backlog as a column replaces the side panel
-	if back := byCat["backlog"]; back != "" {
-		put([]any{col(back, true)}, 200)
-		page := get("/?project=alpha&sprint=")
-		if !strings.Contains(page, `data-col="`+back+`"`) || strings.Contains(page, `data-backlog-panel`) {
-			t.Fatal("backlog column")
-		}
+	back := byCat["backlog"]
+	put([]any{col(back, true)}, 200)
+	if page := get("/?project=alpha&sprint="); !strings.Contains(page, `data-col="`+back+`"`) || strings.Contains(page, `data-backlog-panel`) {
+		t.Fatal("backlog column")
+	}
+
+	// a chosen column stays on the sprint board even when empty; the panel stays there too
+	var sprint service.SprintDTO
+	if err := json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Sprint S", "author": "t"}, 201), &sprint); err != nil {
+		t.Fatal(err)
+	}
+	onSprint := "/?project=alpha&sprint=" + strconv.FormatInt(sprint.ID, 10)
+	put([]any{col(byCat["backlog"], true), col(active, true)}, 200)
+	page = get(onSprint)
+	if !strings.Contains(page, `data-col="`+byCat["backlog"]+`"`) || !strings.Contains(page, `data-col="`+active+`"`) ||
+		!strings.Contains(page, `data-backlog-panel`) {
+		t.Fatal("chosen columns on a sprint board")
+	}
+	put(nil, 200)
+	if strings.Contains(get(onSprint), `data-col="`+byCat["backlog"]+`"`) {
+		t.Fatal("without a setting an empty backlog column is dropped")
 	}
 
 	// a simple project ignores the setting and shows no section
