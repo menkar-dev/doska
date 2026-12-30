@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -60,6 +61,7 @@ type Case struct {
 	From, To string
 	Who      string
 	Issue    map[string]any // as the test gave it
+	Settings map[string]any // as the test gave them
 	Want     string
 	Text     string
 }
@@ -139,6 +141,7 @@ func casesOf(f luarule.File) ([]*Case, error) {
 		}
 		one.Text, _ = m["text"].(string)
 		one.Issue, _ = m["issue"].(map[string]any)
+		one.Settings, _ = m["settings"].(map[string]any)
 		if one.From == "" {
 			for _, k := range []string{"key", "fields", "checklists", "branches", "pulls"} {
 				if _, ok := one.Issue[k]; ok {
@@ -186,9 +189,28 @@ func (b *Board) set(m map[string]any) error {
 	return nil
 }
 
+// values are what the project of the case would have: the defaults under what the test gave.
+func (c *Case) values(settings []extension.Setting) (map[string]any, string, error) {
+	for _, k := range slices.Sorted(maps.Keys(c.Settings)) {
+		i := slices.IndexFunc(settings, func(s extension.Setting) bool { return s.Key == k })
+		if i < 0 {
+			return nil, "", fmt.Errorf("case.settings.%s: the manifest has no such setting", k)
+		}
+		if _, ok := settings[i].Value(c.Settings[k]); !ok {
+			return nil, "", fmt.Errorf("case.settings.%s: not a value of a %s setting", k, settings[i].Type)
+		}
+	}
+	values, missing := extension.Effective(settings, c.Settings)
+	return values, missing, nil
+}
+
 // Run puts a case to the package the way a write of the board does: its event, its limits, its reading of the answer.
 func Run(b *Built, c *Case) (Answer, error) {
 	from, to := c.Board.status(c.From), c.Board.status(c.To)
+	values, missing, err := c.values(b.Package.Settings)
+	if err != nil {
+		return Answer{}, err
+	}
 	// the board asks nothing when the status stays, or when an issue is created in the backlog
 	if c.From == c.To || (from == nil && to.Category == "backlog") {
 		return Answer{Kind: "pass"}, nil
@@ -200,7 +222,9 @@ func Run(b *Built, c *Case) (Answer, error) {
 	change.From, change.To = from, to
 	g := &extension.Registry{}
 	g.Set([]*extension.Rule{{ID: b.Package.ID, Name: b.Package.Name, Program: b.Program,
-		Projects: map[string]bool{change.State.Project: false}}})
+		Projects: map[string]bool{change.State.Project: false},
+		Settings: map[string]map[string]any{change.State.Project: values},
+		Missing:  map[string]string{change.State.Project: missing}}})
 	session := g.Begin()
 	session.Preview()
 	got, err := issue.Ask(context.Background(), facts, session, change)

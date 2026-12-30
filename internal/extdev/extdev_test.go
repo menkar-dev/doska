@@ -61,7 +61,7 @@ func TestExamples(t *testing.T) {
 
 func TestNewTestPack(t *testing.T) {
 	dir := newExt(t)
-	if code, out := run("test", dir); code != exitOK || out != "ok: 2 passed\n" {
+	if code, out := run("test", dir); code != exitOK || out != "ok: 3 passed\n" {
 		t.Fatalf("%d %s", code, out)
 	}
 	a, b := filepath.Join(t.TempDir(), "a.zip"), filepath.Join(t.TempDir(), "b.zip")
@@ -157,6 +157,9 @@ func TestFailureNamesFileAndLine(t *testing.T) {
 		"lua fault":        {"tests/x.lua", "local x\nx.y = 1", "tests/x.lua:2:"},
 		"endless":          {"tests/x.lua", "while true do end", "tests/x.lua: it did not finish"},
 		"rule fault":       {"main.lua", "doska.rule.status(function(e)\n  return e.nothing.x\nend)", "main.lua:2:"},
+		"unknown setting":  {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", settings={require_asignee=true}})`, "tests/x.lua:1: case.settings.require_asignee: the manifest has no such setting"},
+		"setting type":     {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", settings={require_assignee="yes"}})`, "case.settings.require_assignee: not a value of a boolean setting"},
+		"manifest setting": {"manifest.json", `{"id":"ab","name":"n","version":"1","api":1,"settings":[{"key":"a","title":"A","type":"date"}]}`, "setting a: the type is one of"},
 		"rule endless":     {"main.lua", "doska.rule.status(function(e) while true do end end)", "got broken \"it did not finish within 50 ms"},
 	} {
 		dir := newExt(t)
@@ -336,6 +339,7 @@ func TestCommittedStub(t *testing.T) {
 // Every function of the description is there for a rule, under doska.
 func TestBindingFollowsTheDescription(t *testing.T) {
 	var want []string
+	want = append(want, luaapi.Settings.Name)
 	for _, p := range luaapi.Points {
 		want = append(want, p.Register)
 	}
@@ -346,7 +350,7 @@ func TestBindingFollowsTheDescription(t *testing.T) {
 	dir := newExt(t)
 	put(t, dir, "main.lua", `local names = {}
 for k, v in pairs(doska) do
-  if type(v) == "table" then for n in pairs(v) do names[#names + 1] = k .. "." .. n end else names[#names + 1] = k end
+  if type(v) == "table" and k ~= "settings" then for n in pairs(v) do names[#names + 1] = k .. "." .. n end else names[#names + 1] = k end
 end
 table.sort(names)
 doska.rule.status(function() return doska.refuse(table.concat(names, " ")) end)`)

@@ -19,3 +19,15 @@ test("other moves are not looked at", {
   to = "in_progress",
   want = "pass",
 })
+
+local running = move({ { number = 8, tests = "running" } })
+running.settings = { running = "refuse" }
+case("running tests may be refused", running, "refuse", "still running")
+
+test("the status may be another one", {
+  settings = { status = "review" },
+  issue = { pulls = { { number = 7, tests = "failed" } } },
+  from = "in_progress",
+  to = "review",
+  want = "refuse",
+})

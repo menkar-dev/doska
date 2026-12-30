@@ -1,5 +1,9 @@
 {{define "ext-pill"}}{{if eq . "on"}}<span class="run-st cd-st st-passed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>{{tr "set.ext_on"}}</span>{{else if eq . "errors"}}<span class="run-st cd-st st-failed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2zM8 6.5v3.2M8 11.6v.1"/></svg>{{tr "set.ext_self"}}</span>{{else}}<span class="run-st cd-st st-old">{{tr "set.ext_off"}}</span>{{end}}{{end}}
 
+{{define "ext-needs-pill"}}<span class="run-st cd-st st-failed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2zM8 6.5v3.2M8 11.6v.1"/></svg>{{tr "set.ext_needs"}}</span>{{end}}
+
+{{define "ext-needs"}}{{tr "set.ext_needs_in"}} {{range $i, $p := .Needs}}{{if $i}}, {{end}}<a href="/settings/projects/{{.Project}}#extensions">{{.Name}}</a>{{end}}{{if .Hidden}} {{tr "set.ext_needs_hidden" .Hidden}}{{end}}{{end}}
+
 {{define "ext-upload"}}<input type="file" accept=".zip,application/zip" data-ext-file hidden>{{end}}
 
 {{define "ext-off-note"}}{{if .}}<p class="conflict"><span>{{tr "set.ext_all_off"}}</span></p>{{end}}{{end}}
@@ -11,7 +15,8 @@
   {{range .List}}<div class="ext-row" data-ext="{{.ID}}">
     <div class="ext-main"><b><a href="/settings/extensions/{{.ID}}">{{.Name}}</a></b> <span class="ext-meta">{{.Version}}{{with .Author}} · {{.}}{{end}}</span><p>{{.Description}}</p></div>
     <span class="ext-meta">{{trn "set.ext_nproj" (len .Projects)}}</span>
-    <div class="ext-state">{{template "ext-pill" .State}}</div>
+    <div class="ext-state">{{if and (eq .State "on") .Stops}}{{template "ext-needs-pill"}}{{else}}{{template "ext-pill" .State}}{{end}}</div>
+    {{if and (eq .State "on") .Stops}}<div class="ext-why"><span>{{template "ext-needs" .}}</span></div>{{end}}
     {{if eq .State "errors"}}<div class="ext-why"><span>{{with .Last}}{{tr "set.ext_self_why" $.MaxFails (whenEn .At)}} <code>{{.Text}}</code>{{end}}</span>{{if $.CanInstall}}<button type="button" data-ext-on>{{tr "set.ext_again"}}</button>{{end}}</div>{{end}}
   </div>{{else}}<div class="ext-empty"><b>{{tr "set.ext_empty_title"}}</b><p>{{tr "set.ext_empty"}}</p>{{if .CanInstall}}<button type="button" class="primary" data-ext-install>{{tr "set.ext_install"}}</button>{{end}}</div>{{end}}
   </div>
@@ -28,7 +33,19 @@
     <div class="ext-b"><p>{{.Description}}</p>
       {{if eq .State "on"}}<label class="ext-strict" {{if not .On}}hidden{{end}}><input type="checkbox" data-track data-ext-strict {{if .Strict}}checked{{end}} {{if $.ReadOnly}}disabled{{end}}> {{tr "set.ext_strict"}}</label>
       {{else if eq .State "errors"}}<p><span class="bad">{{tr "set.ext_self_project" $.MaxFails}}</span></p>
-      {{else}}<p>{{tr "set.ext_off_project"}}</p>{{end}}</div>
+      {{else}}<p>{{tr "set.ext_off_project"}}</p>{{end}}
+      {{if and .Settings (eq .State "on")}}{{$id := .ID}}<div class="ext-set" {{if not .On}}hidden{{end}}>
+        {{if and .On .Missing}}<p class="ext-miss"><span class="bad">{{if .Strict}}{{tr "set.ext_missing_strict"}}{{else}}{{tr "set.ext_missing"}}{{end}}</span></p>{{end}}
+        <div class="ps-form">{{range .Settings}}{{$field := printf "ext-%s-%s" $id .Key}}
+          <label for="{{$field}}">{{.Title}}{{if .Required}} <span class="ext-meta">· {{tr "set.ext_required"}}</span>{{end}}</label>
+          {{if eq .Type "boolean"}}<div><input id="{{$field}}" type="checkbox" data-track data-ext-set="{{.Key}}" data-type="boolean" {{if .Checked}}checked{{end}} {{if $.ReadOnly}}disabled{{end}}></div>
+          {{else if eq .Type "choice"}}{{$value := .Shown}}<div><select id="{{$field}}" data-track data-ext-set="{{.Key}}" data-type="choice" {{if $.ReadOnly}}disabled{{end}}>
+            <option value="">{{if .DefaultShown}}{{tr "set.ext_default" .DefaultShown}}{{else}}{{tr "set.ext_no_value"}}{{end}}</option>
+            {{range .Options}}<option value="{{.}}" {{if eq . $value}}selected{{end}}>{{.}}</option>{{end}}
+          </select></div>
+          {{else}}<input id="{{$field}}" {{if eq .Type "number"}}type="number" step="any" class="ps-short"{{else}}type="text" maxlength="500"{{end}} data-track data-ext-set="{{.Key}}" data-type="{{.Type}}" value="{{.Shown}}" {{if .DefaultShown}}placeholder="{{tr "set.ext_default" .DefaultShown}}"{{end}} {{if $.ReadOnly}}disabled{{end}}>{{end}}{{end}}
+        </div>
+      </div>{{end}}</div>
   </div>{{end}}
   </div>
   {{if not .ReadOnly}}{{template "set-save" "extensions"}}{{end}}

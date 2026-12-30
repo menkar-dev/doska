@@ -16,11 +16,11 @@ func rule(body string) string { return "doska.rule.status(function(e) " + body +
 
 func ask(t *testing.T, src string, event map[string]any) (Verdict, error) {
 	t.Helper()
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(src)}}, test)
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(src)}}, nil, test)
 	if err != nil {
 		return Verdict{}, err
 	}
-	return p.Run(event, test)
+	return p.Run(event, nil, test)
 }
 
 var normal = rule(`for _, p in ipairs(e.pulls) do if p.tests == "failed" then return doska.refuse("Tests failed: #" .. p.number) end end
@@ -101,12 +101,12 @@ func TestHostileScripts(t *testing.T) {
 	}
 	for name, src := range slow {
 		t.Run(name, func(t *testing.T) {
-			p, err := Compile([]File{{Name: "main.lua", Source: []byte(src)}}, test)
+			p, err := Compile([]File{{Name: "main.lua", Source: []byte(src)}}, nil, test)
 			if err != nil {
 				t.Fatal(err)
 			}
 			at := time.Now()
-			_, err = p.Run(map[string]any{}, test)
+			_, err = p.Run(map[string]any{}, nil, test)
 			if d := time.Since(at); err == nil || d > 200*time.Millisecond {
 				t.Errorf("%v after %v", err, d)
 			}
@@ -133,18 +133,18 @@ func drain(t *testing.T) {
 func TestAbandonedCallsAreBounded(t *testing.T) {
 	drain(t)
 	defer drain(t)
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`))}}, test)
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`))}}, nil, test)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for range 3 * maxAbandoned {
-		p.Run(map[string]any{}, test)
+		p.Run(map[string]any{}, nil, test)
 	}
 	if n := abandoned.Load(); n > maxAbandoned {
 		t.Errorf("%d calls left behind", n)
 	}
 	at := time.Now()
-	if _, err := p.Run(map[string]any{}, test); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTime) {
+	if _, err := p.Run(map[string]any{}, nil, test); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTime) {
 		t.Error(err)
 	}
 	if n, d := abandoned.Load(), time.Since(at); n == maxAbandoned && d > 20*time.Millisecond {
@@ -153,12 +153,12 @@ func TestAbandonedCallsAreBounded(t *testing.T) {
 }
 
 func TestRunStopsAtTheLimit(t *testing.T) {
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`while e.go do end`))}}, test)
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`while e.go do end`))}}, nil, test)
 	if err != nil {
 		t.Fatal(err)
 	}
 	at := time.Now()
-	_, err = p.Run(map[string]any{"go": true}, test)
+	_, err = p.Run(map[string]any{"go": true}, nil, test)
 	if d := time.Since(at); !errors.Is(err, ErrTime) || d > 500*time.Millisecond {
 		t.Fatalf("%v after %v", err, d)
 	}
@@ -173,12 +173,12 @@ func TestErrorTextIsBoundedAndPlain(t *testing.T) {
 }
 
 func TestStateIsNotKeptBetweenCalls(t *testing.T) {
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(`n = 0 ` + rule(`n = n + 1 if n > 1 then return doska.refuse("kept") end`))}}, test)
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(`n = 0 ` + rule(`n = n + 1 if n > 1 then return doska.refuse("kept") end`))}}, nil, test)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for range 3 {
-		if v, err := p.Run(nil, test); err != nil || v.Kind != "" {
+		if v, err := p.Run(nil, nil, test); err != nil || v.Kind != "" {
 			t.Fatalf("%v %v", v, err)
 		}
 	}
@@ -187,7 +187,7 @@ func TestStateIsNotKeptBetweenCalls(t *testing.T) {
 func TestEveryGlobalName(t *testing.T) {
 	r, env := newRuntime()
 	var h rt.Value
-	registerAPI(r, env, &h, map[*rt.Table]Verdict{})
+	registerAPI(r, env, nil, &h, map[*rt.Table]Verdict{})
 	var names []string
 	walk := func(prefix string, tb *rt.Table, f func(string, rt.Value)) {
 		k := rt.NilValue
@@ -209,7 +209,7 @@ func TestEveryGlobalName(t *testing.T) {
 	})
 	slices.Sort(names)
 	got := strings.Join(names, " ")
-	const want = "_G _VERSION assert doska doska.refuse doska.rule doska.warn error getmetatable ipairs math math.abs math.acos math.asin math.atan math.ceil math.cos math.deg math.exp math.floor math.fmod math.frexp math.huge math.ldexp math.log math.max math.maxinteger math.min math.mininteger math.modf math.pi math.rad math.random math.randomseed math.sin math.sqrt math.tan math.tointeger math.type math.ult next pairs pcall rawequal rawget rawlen rawset select setmetatable string string.byte string.char string.find string.format string.gmatch string.gsub string.len string.lower string.match string.pack string.packsize string.rep string.reverse string.sub string.unpack string.upper table table.concat table.create table.insert table.move table.pack table.remove table.sort table.unpack tonumber tostring type utf8 utf8.char utf8.charpattern utf8.codepoint utf8.codes utf8.len utf8.offset xpcall"
+	const want = "_G _VERSION assert doska doska.refuse doska.rule doska.settings doska.warn error getmetatable ipairs math math.abs math.acos math.asin math.atan math.ceil math.cos math.deg math.exp math.floor math.fmod math.frexp math.huge math.ldexp math.log math.max math.maxinteger math.min math.mininteger math.modf math.pi math.rad math.random math.randomseed math.sin math.sqrt math.tan math.tointeger math.type math.ult next pairs pcall rawequal rawget rawlen rawset select setmetatable string string.byte string.char string.find string.format string.gmatch string.gsub string.len string.lower string.match string.pack string.packsize string.rep string.reverse string.sub string.unpack string.upper table table.concat table.create table.insert table.move table.pack table.remove table.sort table.unpack tonumber tostring type utf8 utf8.char utf8.charpattern utf8.codepoint utf8.codes utf8.len utf8.offset xpcall"
 	if got != want {
 		t.Fatalf("the names a script sees changed:\n%s", got)
 	}
