@@ -116,7 +116,7 @@ func TestBrowserCreatePlaces(t *testing.T) {
 			{"бэклог доски", "/?project=alpha", `[data-backlog-panel] [data-new=issue]`, map[string]string{"sprint": ""}, "backlog", 0, 0},
 			{"дорожка эпика", "/?project=alpha&lanes=epic", fmt.Sprintf(`.yt-lane[data-lane=e%d] [data-add-card]`, epic.ID),
 				map[string]string{"parent": id(epic.ID), "sprint": "current", "type": "task"}, "ready", w.cur.ID, epic.ID},
-			{"бэклог", "/backlog?project=alpha", "#main [data-new=issue]", map[string]string{"project": "alpha", "sprint": ""}, "backlog", 0, 0},
+			{"бэклог", "/backlog?project=alpha", "header.top [data-new=issue]", map[string]string{"project": "alpha", "sprint": ""}, "backlog", 0, 0},
 			{"идущий спринт", "/sprints?project=alpha", fmt.Sprintf(`[data-new=issue][data-in-sprint="%d"]`, w.cur.ID), map[string]string{"project": "alpha", "sprint": "current"}, "ready", w.cur.ID, 0},
 			{"следующий спринт", "/sprints", fmt.Sprintf(`[data-new=issue][data-in-sprint="%d"]`, w.next.ID), map[string]string{"sprint": "next"}, "ready", w.next.ID, 0},
 			{"дальний спринт", "/sprints", fmt.Sprintf(`[data-new=issue][data-in-sprint="%d"]`, later.ID), map[string]string{"sprint": id(later.ID)}, "ready", later.ID, 0},

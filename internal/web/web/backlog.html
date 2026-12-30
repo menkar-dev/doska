@@ -3,33 +3,44 @@
     {{if $pick}}<input type="checkbox" class="pick" value="{{.T.ID}}" data-project="{{.T.Project}}" aria-label="{{tr "bl.pick" .T.Handle}}" {{if .T.ProjectArchived}}disabled{{end}}>{{end}}
     {{if and .R $pick}}<span class="handle" aria-hidden="true">⋮⋮</span>{{end}}
     <div class="row-body">
-      <div class="card-head">
-        {{template "tid" .T}}
-        {{template "badges" .T}}
-        {{template "status-pill" .T}}
-        {{if .T.Value}}<span class="val" title="{{tr "bl.val_hint"}}">{{tr "bl.val" (pts .T.Value)}}</span>{{end}}
-        {{if .T.Score}}<span class="score" title="{{tr "bl.score_hint"}}">{{tr "bl.score" (score .T.Score)}}</span>{{end}}
-      </div>
-      <a class="title" href="{{taskURL .T}}">{{.T.Title}}</a>
-      {{template "meta" .T}}
+      <div class="card-head">{{template "tid" .T}}{{if .Pill}} {{template "status-pill" .T}}{{end}}</div>
+      <a class="title" href="{{taskURL .T}}" title="{{.T.Title}}">{{.T.Title}}</a>
       {{template "sprint-pick" (pick .T .Q .T.NextSprint)}}
+      {{with .T.BlockerRefs}}{{$f := index . 0}}<div class="blockers"><a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}">{{tr "blk.by"}} <span class="blk-key">{{$f.Handle}}</span></a>{{if gt (len .) 1}}<span class="blk-more" title="{{trn "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}</div>{{end}}
+      <div class="meta">
+        {{if .Val}}{{if .T.Value}}<span class="val" title="{{tr "bl.val_hint"}}">{{tr "bl.val" (pts .T.Value)}}</span>{{end}}{{if .T.Score}}<span class="score" title="{{tr "bl.score_hint"}}">{{tr "bl.score" (score .T.Score)}}</span>{{end}}{{end}}
+        <span class="bl-tags">{{with .T.LabelInfo}}{{with index . 0}}<span class="tag" {{with .Color}}style="--c:{{.}}"{{end}} title="{{tr "meta.label" .Key}}">#{{.Name}}</span>{{end}}{{if gt (len .) 1}}<span class="bl-more-tags" title="{{range $i, $l := .}}{{if $i}} #{{$l.Name}}{{end}}{{end}}">+{{sub (len .) 1}}</span>{{end}}{{end}}</span>
+        <span class="bl-proj">{{if .T.Project}}<a class="proj{{if .T.ProjectArchived}} archived{{end}}" href="/?project={{.T.Project}}" title="{{tr "meta.project"}} {{.T.ProjectName}}{{if .T.ProjectArchived}} {{tr "meta.archived"}}{{end}}">{{.T.ProjectName}}</a>{{end}}</span>
+        <span class="bl-due">{{if .T.Due}}<span class="due{{if .T.Overdue}} overdue{{end}}" title="{{tr "meta.due" (date .T.Due)}}">{{shortDate .T.Due}}</span>{{end}}</span>
+        <span class="bl-prio">{{if le .T.Priority 1}}<span class="prio p{{.T.Priority}}" title="{{tr "badge.priority"}}">{{.T.PriorityLabel}}</span>{{end}}</span>
+        <span class="bl-sp">{{if .T.Points}}<span class="sp" title="{{tr "badge.points"}}">{{pts .T.Points}} SP</span>{{else if .T.Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.T.Subtasks.Points}} SP</span>{{end}}</span>
+        <span class="bl-who">{{if .T.Assignee}}<span class="who"{{whoAttr .T.Assignee}}>{{ava .T.Assignee false}}<span class="vh">{{who .T.Assignee}}</span></span>{{end}}</span>
+      </div>
     </div>
     {{if and .R (not .T.ProjectArchived) (can "plan" .T.Project)}}<div class="arrows">
       <button data-move="up" aria-label="{{tr "bl.up"}}">↑</button>
       <button data-move="down" aria-label="{{tr "bl.down"}}">↓</button>
     </div>{{end}}
+    <button type="button" class="row-more" data-row-more aria-expanded="false" aria-label="{{tr "bl.actions" .T.Handle}}">…</button>
   </li>
 {{end}}
 
 {{define "main"}}
+<div class="bl-bar">
+  <h1>{{tr "title.backlog"}}</h1>
+  <span class="bl-sum">{{trn "bl.count" (len .Tasks) .Points}}{{if .Summary.Unestimated}} · <a href="/backlog?unestimated=1">{{.Summary.Unestimated}} {{tr "bl.unest"}}</a>{{end}}</span>
+  <span class="grow"></span>
+  <button type="button" class="yt-btn" data-panel-toggle="bl-filters" aria-expanded="{{if .Filtered}}true{{else}}false{{end}}" aria-controls="bl-filters">{{tr "bl.filters"}}</button>
+  <button type="button" class="yt-btn" data-panel-toggle="bl-group" aria-expanded="false" aria-controls="bl-group">{{tr "grp.label"}}</button>
+</div>
+
+{{with .Problem}}{{template "jql-problem" .}}{{end}}
+<div id="bl-filters" data-panel{{if not .Filtered}} hidden{{end}}>
 <section class="summary">
   <div class="stat"><b>{{.Summary.Remaining}}</b> {{tr "bl.sp_left"}} <small>({{trn "bl.open" .Summary.Open}}{{if not .Summary.ArchivedProjects}}{{tr "bl.no_archived"}}{{end}})</small></div>
-  <div class="stat{{if .Summary.Unestimated}} warn{{end}}"><a href="/backlog?unestimated=1"><b>{{.Summary.Unestimated}}</b> {{tr "bl.unest"}}</a></div>
   <div class="stat-list"><span class="lbl">{{tr "bl.sp_by_status"}}</span>{{range .ByStatus}} <span class="chip st" {{with .Color}}style="--st:{{.}}"{{end}}>{{.Label}} {{.Val}}</span>{{end}}</div>
   <div class="stat-list"><span class="lbl">{{tr "bl.sp_by_project"}}</span>{{range .ByProject}} <span class="chip">{{.Label}} {{.Val}}</span>{{end}}</div>
 </section>
-
-{{with .Problem}}{{template "jql-problem" .}}{{end}}
 <section class="bar-row">
   <form class="filters" method="get" action="/backlog" data-autosubmit>
     {{template "filters-common" .}}
@@ -54,10 +65,9 @@
     <noscript><button>{{tr "act.show"}}</button></noscript>
   </form>
 </section>
+</div>
 
 {{if not .Ranked}}<p class="hint">{{tr "bl.hint_order"}}</p>{{end}}
-
-{{if canAny "create"}}<p><button type="button" class="yt-btn primary" data-new="issue" title="{{tr "ic.hint"}}">{{tr "ic.new"}}</button></p>{{end}}
 
 {{if not .ReadOnly}}{{template "bulk-bar" .}}{{end}}
 
@@ -66,25 +76,24 @@
 {{if .Next.Tasks}}<section class="next-sprint" data-next-group>
   <h2>{{tr "bl.next_sprint"}} <small class="muted">{{trn "bl.count" (len .Next.Tasks) .Next.Points}}</small></h2>
   <p class="hint small">{{if .Next.Planned}}{{tr "bl.next_skipped"}}{{else}}{{tr "bl.next_wait"}}{{end}}</p>
-  <ol class="backlog">{{range .Next.Tasks}}{{template "backlog-row" (dict "T" . "R" false "Q" $.Quick)}}{{end}}</ol>
+  <ol class="backlog">{{range .Next.Tasks}}{{template "backlog-row" (dict "T" . "R" false "Q" $.Quick "Pill" (gt (len $.ByStatus) 1) "Val" $.ByValue)}}{{end}}</ol>
   {{if canAny "create"}}<button type="button" class="link" data-new="issue" data-in-sprint="next">{{tr "ic.new"}}</button>{{end}}
 </section>{{end}}
 
-<p class="list-head">{{trn "bl.count" (len .Tasks) .Points}}</p>
+<div id="bl-group" data-panel hidden>{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Groups" .Groups "Collapsed" .GroupsCollapsed)}}</div>
 {{if and (ne .Group "none") .Groups}}
 <div data-groups="backlog">
-{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Groups" .Groups "Collapsed" .GroupsCollapsed)}}
 {{range .Groups}}<section class="grp" data-group="{{.Key}}">
   {{template "group-head" (dict "G" . "Mode" $.Group)}}
   <ol class="backlog grp-body{{if $.Ranked}} ranked{{end}}">
-  {{range .Tasks}}{{template "backlog-row" (dict "T" . "R" $.Ranked "Q" $.Quick)}}{{end}}
+  {{range .Tasks}}{{template "backlog-row" (dict "T" . "R" $.Ranked "Q" $.Quick "Pill" (gt (len $.ByStatus) 1) "Val" $.ByValue)}}{{end}}
   </ol>
 </section>{{end}}
 </div>
 {{else}}
-<div data-groups="backlog">{{template "group-switch" (dict "Path" "/backlog" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}</div>
+<div data-groups="backlog"></div>
 <ol class="backlog{{if .Ranked}} ranked{{end}}">
-{{range .Tasks}}{{template "backlog-row" (dict "T" . "R" $.Ranked "Q" $.Quick)}}
+{{range .Tasks}}{{template "backlog-row" (dict "T" . "R" $.Ranked "Q" $.Quick "Pill" (gt (len $.ByStatus) 1) "Val" $.ByValue)}}
 {{else}}
   <li class="empty">{{tr "bl.empty"}} <kbd>n</kbd>{{tr "bl.empty_key"}}</li>
 {{end}}

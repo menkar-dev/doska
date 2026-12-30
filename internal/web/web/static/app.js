@@ -450,6 +450,32 @@
 
   // страницы со своим состоянием поверх серверной разметки (issue.js): refresh зовёт их вокруг подмены #main
   const hooks = [];
+  // the filters and the grouping of a list, and the actions of a row on a phone: one press, kept across refreshes
+  const panel = (id, open) => {
+    const el = document.getElementById(id), b = main.querySelector('[data-panel-toggle="' + id + '"]');
+    if (!el || !b) return;
+    el.hidden = !open;
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-panel-toggle]");
+    if (b) { panel(b.dataset.panelToggle, b.getAttribute("aria-expanded") !== "true"); return; }
+    const m = e.target.closest("[data-row-more]");
+    if (m) m.setAttribute("aria-expanded", m.closest("li.row").classList.toggle("acts-open") ? "true" : "false");
+  });
+  hooks.push({
+    save() {
+      return { panels: [...main.querySelectorAll("[data-panel-toggle]")].map((b) => [b.dataset.panelToggle, b.getAttribute("aria-expanded") === "true"]),
+        rows: [...main.querySelectorAll("li.row.acts-open")].map((li) => li.dataset.id) };
+    },
+    restore(st) {
+      for (const [id, open] of st.panels) panel(id, open);
+      for (const id of st.rows) {
+        const b = main.querySelector('li.row[data-id="' + id + '"] [data-row-more]');
+        if (b) b.click();
+      }
+    },
+  });
 
   function closeSprintEdit(det, quiet) {
     if (!det) return;

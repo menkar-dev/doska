@@ -522,6 +522,8 @@
   "bl.open.many": "%d открытых",
   "bl.no_archived": ", без проектов в архиве",
   "bl.unest": "без оценки",
+  "bl.filters": "Фильтры",
+  "bl.actions": "Действия с %s",
   "bl.sp_by_status": "SP по статусам:",
   "bl.sp_by_project": "Открытые SP по проектам:",
   "bl.any_priority": "любой приоритет",

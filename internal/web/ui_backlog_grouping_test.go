@@ -35,6 +35,7 @@ func TestBrowserBacklogGrouping(t *testing.T) {
 		if n := u.count("[data-group]"); n != 0 {
 			u.Errorf("без group= групп быть не должно, их %d", n)
 		}
+		u.openGroup()
 		u.nav(func() { u.click(`a[data-group-mode="epic"]`) })
 		if !strings.Contains(u.url(), "group=epic") {
 			u.Errorf("выбор не в адресе: %s", u.url())
@@ -85,6 +86,7 @@ func TestBrowserBacklogGrouping(t *testing.T) {
 			u.Errorf("свёртка в режиме исполнителя стёрла эпики: свёрнуто %d, было %d", n, epicOff)
 		}
 		u.open("/backlog?group=assignee")
+		u.openGroup()
 		u.nav(func() { u.click(`a[data-group-mode="none"]`) })
 		if strings.Contains(u.url(), "group=") || u.count("[data-group]") != 0 {
 			u.Errorf("«None» должен убрать группировку: %s", u.url())
@@ -108,6 +110,7 @@ func TestBrowserGroupingSprintAndSearch(t *testing.T) {
 		u.click(g + " .grp-toggle")
 		u.open("/sprints?project=grp&group=epic")
 		u.wait("свёрнутость в спринте переживает перезагрузку", `document.querySelector('`+g+`').classList.contains("collapsed")`)
+		u.openGroup()
 		u.nav(func() { u.click(`a[data-group-mode="status"]`) })
 		if n := u.count(`article.sprint section.grp[data-group]`); n < 1 || !strings.Contains(u.url(), "group=status") {
 			u.Errorf("группы по статусу: %d, %s", n, u.url())
@@ -134,6 +137,7 @@ func TestBrowserGroupingSprintAndSearch(t *testing.T) {
 		}
 		u.open("/search?jql=" + q + "&group=epic")
 		u.wait("в результатах группа осталась свёрнутой", `document.querySelector('`+sg+`').classList.contains("collapsed")`)
+		u.openGroup()
 		u.nav(func() { u.click(`a[data-group-mode="none"]`) })
 		if u.count("tbody.grp") != 0 || u.count("tr.yt-row") < 4 {
 			u.Errorf("без группировки таблица обычная: групп %d, строк %d", u.count("tbody.grp"), u.count("tr.yt-row"))
