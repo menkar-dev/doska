@@ -609,7 +609,7 @@ func (u *upd) mayTransition(ctx context.Context) error {
 		return err
 	}
 	if !w.CanOn(PermTransition, cur.Project, assignee, author) {
-		return ForbiddenPerm(PermTransition, cur.Project)
+		return ForbiddenTaskPerm(PermTransition, cur.ID, cur.Project)
 	}
 	return nil
 }

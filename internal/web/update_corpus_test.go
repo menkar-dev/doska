@@ -231,6 +231,8 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("sprint active now", s2, map[string]any{"sprint": "active"})
 	patch("sprint leave while in progress", s2, map[string]any{"status": "in_progress"})
 	patch("sprint in active sprint, leave hint", s2, map[string]any{"sprint": "backlog"})
+	setup(s2, map[string]any{"sprint": fmt.Sprint(plan.ID)}) // ушла через To Do — вернуть для следующих случаев
+	setup(s2, map[string]any{"status": "in_progress"})
 	patch("close and leave active sprint", s2, map[string]any{"status": "done", "sprint": "backlog"})
 	patch("cancel and leave active sprint", s2, map[string]any{"status": "cancelled", "sprint": "backlog"})
 	setup(s2, map[string]any{"status": "qa"})

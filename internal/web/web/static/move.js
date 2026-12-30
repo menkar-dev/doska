@@ -62,7 +62,7 @@
     const known = Object.keys(seen).length ? { if_updated_at: seen } : {};
     const send = isSprint(to) ? plan(to, { add: ids, ...known })
       : to.startsWith("from:") ? plan(to.slice(5), { remove: ids, ...known })
-      : bulk({ ids, sprint: to });
+      : bulk({ ids, sprint: to, ...known });
     const res = await TB.run(TB.ack(send).catch(failures(items)));
     if (!res) return;
     const rec = { res, items, to };
@@ -101,50 +101,17 @@
     setTimeout(() => rows.forEach((r) => r.classList.remove("just-created")), 4000);
   }
 
-  // Каждая прежняя группа возвращается своим пакетом; начатой вынутой из спринта статус не меняют.
-  function undo({ res, items, to }) {
-    const fresh = {};
-    res.tasks.forEach((t) => { fresh[t.id] = t.updated_at; });
-    const groups = new Map();
-    for (const it of items) {
-      if (!groups.has(it.at)) groups.set(it.at, []);
-      groups.get(it.at).push(it);
-    }
-    const back = async () => {
-      let last = [];
-      for (const [at, list] of groups) {
-        const ids = list.map((it) => it.id);
-        const known = {};
-        ids.forEach((id) => { known[id] = fresh[id]; });
-        let out;
-        if (isSprint(at)) out = await TB.api("POST", "/api/v1/sprints/" + at + "/plan", { add: ids, if_updated_at: known });
-        else if (isSprint(to)) {
-          out = await TB.api("POST", "/api/v1/sprints/" + to + "/plan", { remove: ids, undo: true, if_updated_at: known });
-          if (at === "next") out = await TB.api("POST", "/api/v1/issues/bulk", { ids, sprint: "next" });
-        } else out = await TB.api("POST", "/api/v1/issues/bulk", { ids, sprint: at === "next" ? "next" : "backlog" });
-        last = last.concat(out.tasks);
-      }
-      // не тот статус по правилу «спринт ⇔ статус» ставится вторым шагом; отказ процесса здесь не ошибка
-      for (const it of items) {
-        const t = last.find((x) => x.id === it.id);
-        if (!it.status || !t || t.status === it.status) continue;
-        try { await TB.api("PATCH", "/api/v1/issues/" + it.id, { status: it.status, if_updated_at: t.updated_at }); } catch (e) { /* остаётся статус правила */ }
-      }
-    };
-    TB.run(back().catch(failures(items)).catch((e) => TB.refresh().then(() => { throw e; })), T("js.app.undone"));
+  // не тронутые переносом отменять нечего
+  function undo({ res, items }) {
+    const before = new Map(items.map((it) => [it.id, it.updated]));
+    TB.undoMove(res.tasks.filter((t) => t.updated_at !== before.get(t.id)));
   }
 
-  // группа встаёт подряд, в прежнем порядке
+  // группа встаёт подряд, в прежнем порядке, одним запросом
   function rank(ids, anchor, after, say) {
-    let chain = Promise.resolve();
-    let prev = anchor, first = true;
-    for (const id of ids) {
-      const body = {};
-      body[first ? (after ? "after" : "before") : "after"] = prev;
-      chain = chain.then(() => TB.api("POST", "/api/v1/issues/" + id + "/move", body));
-      prev = id; first = false;
-    }
-    TB.run(chain, ids.length > 1 ? Tn("js.move.n_reranked", ids.length) : say ? T("js.move.reranked") : "");
+    const [first, ...then] = ids;
+    const body = { [after ? "after" : "before"]: anchor, then };
+    TB.run(TB.api("POST", "/api/v1/issues/" + first + "/move", body), ids.length > 1 ? Tn("js.move.n_reranked", ids.length) : say ? T("js.move.reranked") : "");
   }
 
   let drag = null;
@@ -255,6 +222,8 @@
       rows = box && box.checked ? [...main.querySelectorAll("li[data-at]")].filter((r) => r.querySelector("input.pick:checked")) : [row];
     }
     const items = rows.map(item);
+    // чего страница не показала, сервер дописал в заголовок
+    if (head && head.dataset.more) items.push(...JSON.parse(head.dataset.more));
     const epics = !head && items.some((it) => standsFor(it, "next"));
     const epic = epics && items.length === 1 ? items[0] : null;
     drag = { head, rows, items, epics, epic, list: epics ? null : items, verdicts: {} };
@@ -353,11 +322,15 @@
     const v = items.length ? await verdict("backlog", items) : null;
     if (t !== asked) return;
     bar.querySelectorAll(".bar-why").forEach((x) => x.remove());
+    if (btn.dataset.title === undefined) btn.dataset.title = btn.title;
     if (v && v.why) {
       btn.setAttribute("aria-disabled", "true");
       btn.title = v.why;
       bar.append(el("p", "bar-why", v.why));
-    } else btn.removeAttribute("aria-disabled");
+    } else {
+      btn.removeAttribute("aria-disabled");
+      btn.title = btn.dataset.title;
+    }
   }
   main.addEventListener("change", (e) => { if (e.target.matches("input.pick")) why(); });
 

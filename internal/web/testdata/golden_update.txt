@@ -215,12 +215,12 @@
 {"id":8,"key":"INF-7","type":"task","title":"Для спринта","description":"","status":"in_progress","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i007","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
 
 ## sprint leave from In Progress
--- PATCH /api/tasks/8 400
-{"code":"err.sprint.move_first","error":"invalid request: INF-7 is In Progress: move it to To Do first"}
+-- PATCH /api/tasks/8 200
+{"id":8,"key":"INF-7","type":"task","title":"Для спринта","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i007","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
 
 ## sprint move between
 -- PATCH /api/tasks/8 200
-{"id":8,"key":"INF-7","type":"task","title":"Для спринта","description":"","status":"in_progress","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i007","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":8,"key":"INF-7","type":"task","title":"Для спринта","description":"","status":"ready","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i007","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
 
 ## sprint with same-step status
 -- PATCH /api/tasks/9 200
@@ -247,8 +247,8 @@
 {"id":9,"key":"INF-8","type":"task","title":"Явный статус","description":"","status":"in_progress","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i008","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"In Progress","category":"active","status_color":"#3b5bdb","workflow_id":2,"project_name":"infra","sprint_id":3,"sprint":"Sprint P","sprint_state":"active","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
 
 ## sprint in active sprint, leave hint
--- PATCH /api/tasks/9 400
-{"code":"err.sprint.move_first","error":"invalid request: INF-8 is In Progress: move it to To Do first"}
+-- PATCH /api/tasks/9 200
+{"id":9,"key":"INF-8","type":"task","title":"Явный статус","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i008","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":2,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
 
 ## close and leave active sprint
 -- PATCH /api/tasks/9 400
@@ -461,8 +461,17 @@ invalid request: status "nope" is not in workflow "Strict"; existing: «Backlog�
   "ignored": []
 }
 ## mcp sprint leave refused
--- mcp update_task err=true
-invalid request: INF-15 is In Progress: move it to To Do first
+-- mcp update_task err=false
+{
+  "key": "INF-15",
+  "status": "todo",
+  "updated_at": "2026-12-01T10:00:00.000Z",
+  "changed": [
+    "sprint",
+    "status"
+  ],
+  "ignored": []
+}
 ## mcp stale
 -- mcp update_task err=true
 conflict: #24 was changed after you opened it (claude-dev, 2026-12-01T10:00:00.000Z). Nothing was saved — reload the page and repeat the edit
@@ -473,7 +482,7 @@ invalid request: priority "urgent": expected P0, P1, P2 or P3
 -- mcp update_task err=false
 {
   "key": "KAN-7",
-  "status": "doing",
+  "status": "new",
   "updated_at": "2026-12-01T10:00:00.000Z",
   "changed": [
     "project",
@@ -492,7 +501,7 @@ invalid request: status "review" is not in workflow "Free"; existing: «Open» (
   "type": "task",
   "title": "MCP 2",
   "description": "",
-  "status": "doing",
+  "status": "new",
   "project": "kan",
   "priority": 2,
   "assignee": "",
@@ -501,14 +510,11 @@ invalid request: status "review" is not in workflow "Free"; existing: «Open» (
   "rank": "i00n",
   "created_at": "2026-12-01T10:00:00.000Z",
   "updated_at": "2026-12-01T10:00:00.000Z",
-  "status_label": "Doing",
-  "category": "active",
-  "status_color": "#3b5bdb",
+  "status_label": "New",
+  "category": "backlog",
+  "status_color": "#868e96",
   "workflow_id": 3,
   "project_name": "kan",
-  "sprint_id": 3,
-  "sprint": "Sprint P",
-  "sprint_state": "active",
   "spent_hours": 0,
   "priority_label": "P2",
   "blocked_by_open": []
@@ -588,7 +594,7 @@ not found: issue #9999
 -- mcp update_task err=false
 {
   "key": "KAN-7",
-  "status": "doing",
+  "status": "new",
   "updated_at": "2026-12-01T10:00:00.000Z",
   "changed": [
     "parent"
@@ -599,7 +605,7 @@ not found: issue #9999
 -- mcp update_task err=false
 {
   "key": "KAN-7",
-  "status": "doing",
+  "status": "new",
   "updated_at": "2026-12-01T10:00:00.000Z",
   "changed": [
     "parent"
@@ -635,7 +641,7 @@ old | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <
 
 
 infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil> | 2
-8 | Для спринта |  | in_progress | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i007 | для спринта
+8 | Для спринта |  | ready | infra | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i007 | для спринта
 
 
 infra | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {} | 0 | <nil> | 2
@@ -699,10 +705,10 @@ dod | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.
 
 
 frd | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 1 | <nil> | <nil> | <nil> | <nil> | {"cf_dod": [{"id":"item0007", "done": false, "text": "Выход", "required": true}], "cf_dor": [{"id":"item0008", "done": false, "text": "Вход", "required": true}]} | 0 | <nil> | 2
-24 | MCP 2 |  | doing | kan | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00n | mcp 2
+24 | MCP 2 |  | new | kan | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00n | mcp 2
 
 
-kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | 3 | <nil> | <nil> | {} | 0 | <nil> | 2
+kan | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 7 | <nil> | <nil> | <nil> | <nil> | {} | 0 | <nil> | 2
 25 | MCP DoD |  | done | dod | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i00o | mcp dod
 
 
@@ -768,111 +774,117 @@ dor | 2026-12-01T10:00:00.000Z | 2026-12-01T10:00:00.000Z | <nil> | task | 6 | <
 54 | 8 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
 55 | 8 | event | claude-dev | Sprint: Sprint P → backlog, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
 56 | 8 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do, State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
-57 | 9 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-58 | 9 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
-59 | 9 | event | claude-dev | Sprint: Sprint P → backlog, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
-60 | 9 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-61 | 9 | event | claude-dev | Sprint: backlog → Sprint P | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}]
-62 | 9 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
-63 | 9 | event | claude-dev | State: In Progress → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"p","a":[]}]
-64 | 9 | event | claude-dev | State: Testing → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"s","id":16,"k":"done","l":"Done","wf":2},{"$":"p","a":[]}]
-65 | 1 | event | claude-dev | Summary: Сделана в закрытом → Правка заголовка | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Summary"},"Сделана в закрытом","Правка заголовка",{"$":"p","a":[]}]
-66 | 1 | event | claude-dev | State: Done → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":16,"k":"done","l":"Done","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-67 | 1 | event | claude-dev | Sprint: removed from the closed sprint «Closed» (reopened) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.sprint_detached | ["Closed"]
-68 | 10 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-69 | 10 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-70 | 10 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
-71 | 10 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
-72 | 10 | event | claude-dev | Key: INF-9 → KAN-1 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-9","KAN-1",{"$":"p","a":[]}]
-73 | 10 | event | claude-dev | State: In Progress → Doing (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
-74 | 10 | event | claude-dev | Project: kan → infra | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"kan","infra",{"$":"p","a":[]}]
-75 | 10 | event | claude-dev | Key: KAN-1 → INF-10 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"KAN-1","INF-10",{"$":"p","a":[]}]
-76 | 10 | event | claude-dev | State: Doing → To Do (moved to a project with workflow «Strict») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[{"$":"m","a":["Strict"],"k":"ev.why_move_wf"}]}]
-77 | 11 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-78 | 11 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-79 | 11 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
-80 | 11 | event | claude-dev | State: In Progress → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"p","a":[]}]
-81 | 11 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
-82 | 11 | event | claude-dev | Key: INF-11 → KAN-2 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-11","KAN-2",{"$":"p","a":[]}]
-83 | 11 | event | claude-dev | State: Testing → Finished (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"s","id":20,"k":"finished","l":"Finished","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
-84 | 12 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-85 | 12 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-86 | 12 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
-87 | 13 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-88 | 13 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
-89 | 13 | event | claude-dev | Key: INF-13 → KAN-3 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-13","KAN-3",{"$":"p","a":[]}]
-90 | 13 | event | claude-dev | State: Backlog → Doing (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
-91 | 14 | event | claude-dev | Created (Task), status: New | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":18,"k":"new","l":"New","wf":3},{"$":"p","a":[]}]
-92 | 14 | event | claude-dev | State: New → Doing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":18,"k":"new","l":"New","wf":3},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[]}]
-93 | 14 | event | claude-dev | State: Doing → Finished | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"s","id":20,"k":"finished","l":"Finished","wf":3},{"$":"p","a":[]}]
-94 | 14 | event | claude-dev | Project: kan → fre | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"kan","fre",{"$":"p","a":[]}]
-95 | 14 | event | claude-dev | Key: KAN-4 → FRE-1 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"KAN-4","FRE-1",{"$":"p","a":[]}]
-96 | 14 | event | claude-dev | State: Finished → Closed (moved to a project with workflow «Free») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":20,"k":"finished","l":"Finished","wf":3},{"$":"s","id":23,"k":"closed","l":"Closed","wf":4},{"$":"p","a":[{"$":"m","a":["Free"],"k":"ev.why_move_wf"}]}]
-97 | 15 | event | claude-dev | Created (Task), status: New | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":18,"k":"new","l":"New","wf":3},{"$":"p","a":[]}]
-98 | 16 | event | claude-dev | Created (Task), status: To Do (in a sprint) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]}]
-99 | 16 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
-100 | 16 | event | claude-dev | Key: INF-14 → KAN-6 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-14","KAN-6",{"$":"p","a":[]}]
-101 | 16 | event | claude-dev | State: To Do → Doing (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
-102 | 17 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-103 | 17 | event | claude-dev | Ready: + Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Спека"]
-104 | 17 | event | claude-dev | Ready: + Макет | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Макет"]
-105 | 17 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-106 | 17 | event | claude-dev | Moved with unmet DoR: Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Спека"]
-107 | 18 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-108 | 18 | event | claude-dev | Ready: + Критерии | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Критерии"]
-109 | 18 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
-110 | 18 | event | claude-dev | Moved with unmet DoR: Критерии | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Критерии"]
-111 | 19 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-112 | 19 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-113 | 19 | event | claude-dev | Ready: + Один | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Один"]
-114 | 19 | event | claude-dev | Moved with unmet DoR: Один | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Один"]
-115 | 20 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-116 | 20 | event | claude-dev | Ready: + Один | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Один"]
-117 | 20 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-118 | 20 | event | claude-dev | Ready: ☑ Один | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_check | ["Ready","Один"]
-119 | 21 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-120 | 22 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-121 | 22 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-122 | 22 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
-123 | 22 | event | claude-dev | State: In Progress → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"p","a":[]}]
-124 | 22 | event | claude-dev | Done: + Тесты зелёные | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Done","Тесты зелёные"]
-125 | 22 | event | claude-dev | State: Testing → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"s","id":16,"k":"done","l":"Done","wf":2},{"$":"p","a":[]}]
-126 | 22 | event | claude-dev | Done: ☑ Тесты зелёные | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_check | ["Done","Тесты зелёные"]
-127 | 23 | event | claude-dev | Created (Task), status: Open | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":21,"k":"open","l":"Open","wf":4},{"$":"p","a":[]}]
-128 | 23 | event | claude-dev | Done: + Выход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Done","Выход"]
-129 | 23 | event | claude-dev | Ready: + Вход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Вход"]
-130 | 23 | event | claude-dev | State: Open → Closed | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":21,"k":"open","l":"Open","wf":4},{"$":"s","id":23,"k":"closed","l":"Closed","wf":4},{"$":"p","a":[]}]
-131 | 23 | event | claude-dev | Moved with unmet DoR: Вход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Вход"]
-132 | 23 | event | claude-dev | Moved with unmet DoD: Выход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoD","Выход"]
-133 | 23 | event | claude-dev | State: Closed → Open | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":23,"k":"closed","l":"Closed","wf":4},{"$":"s","id":21,"k":"open","l":"Open","wf":4},{"$":"p","a":[]}]
-134 | 23 | event | claude-dev | State: Open → Work | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":21,"k":"open","l":"Open","wf":4},{"$":"s","id":22,"k":"work","l":"Work","wf":4},{"$":"p","a":[]}]
-135 | 23 | event | claude-dev | Moved with unmet DoR: Вход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Вход"]
-136 | 24 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-137 | 24 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-138 | 24 | comment | claude-dev | взял | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
-139 | 24 | event | claude-dev | Sprint: backlog → Sprint P | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}]
-140 | 24 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
-141 | 24 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
-142 | 24 | event | claude-dev | Key: INF-15 → KAN-7 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-15","KAN-7",{"$":"p","a":[]}]
-143 | 24 | event | claude-dev | State: In Progress → Doing (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
-144 | 24 | event | claude-dev | Summary: MCP → MCP 2 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Summary"},"MCP","MCP 2",{"$":"p","a":[]}]
-145 | 17 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
-146 | 25 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-147 | 25 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-148 | 25 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
-149 | 25 | event | claude-dev | State: In Progress → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"p","a":[]}]
-150 | 25 | event | claude-dev | Done: + Релиз | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Done","Релиз"]
-151 | 25 | event | claude-dev | State: Testing → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"s","id":16,"k":"done","l":"Done","wf":2},{"$":"p","a":[]}]
-152 | 25 | event | claude-dev | Done: ☑ Релиз | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_check | ["Done","Релиз"]
-153 | 26 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
-154 | 26 | event | claude-dev | Ready: + Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Спека"]
-155 | 26 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
-156 | 26 | event | claude-dev | Moved with unmet DoR: Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Спека"]
-157 | 1 | event | claude-dev | Summary: Правка заголовка → Ещё раз | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Summary"},"Правка заголовка","Ещё раз",{"$":"p","a":[]}]
-158 | 4 | event | claude-dev | Link added: subtask KAN-7 «MCP 2» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["KAN-7 «MCP 2»"],"k":"ev.lk.subtask"}]
-159 | 24 | event | claude-dev | Link added: subtask of epic INF-4 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-4 «Эпик»"],"k":"ev.lk.subtask_of"}]
-160 | 4 | event | claude-dev | Link removed: subtask KAN-7 «MCP 2» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["KAN-7 «MCP 2»"],"k":"ev.lk.subtask"}]
-161 | 24 | event | claude-dev | Link removed: subtask of epic INF-4 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-4 «Эпик»"],"k":"ev.lk.subtask_of"}]
+57 | 8 | event | claude-dev | Sprint: Sprint P → backlog, State: In Progress → To Do, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+58 | 8 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+59 | 9 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+60 | 9 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+61 | 9 | event | claude-dev | Sprint: Sprint P → backlog, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+62 | 9 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+63 | 9 | event | claude-dev | Sprint: backlog → Sprint P | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}]
+64 | 9 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+65 | 9 | event | claude-dev | Sprint: Sprint P → backlog, State: In Progress → To Do, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+66 | 9 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+67 | 9 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+68 | 9 | event | claude-dev | State: In Progress → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"p","a":[]}]
+69 | 9 | event | claude-dev | State: Testing → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"s","id":16,"k":"done","l":"Done","wf":2},{"$":"p","a":[]}]
+70 | 1 | event | claude-dev | Summary: Сделана в закрытом → Правка заголовка | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Summary"},"Сделана в закрытом","Правка заголовка",{"$":"p","a":[]}]
+71 | 1 | event | claude-dev | State: Done → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":16,"k":"done","l":"Done","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+72 | 1 | event | claude-dev | Sprint: removed from the closed sprint «Closed» (reopened) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.sprint_detached | ["Closed"]
+73 | 10 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+74 | 10 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+75 | 10 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+76 | 10 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
+77 | 10 | event | claude-dev | Key: INF-9 → KAN-1 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-9","KAN-1",{"$":"p","a":[]}]
+78 | 10 | event | claude-dev | State: In Progress → Doing (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
+79 | 10 | event | claude-dev | Project: kan → infra | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"kan","infra",{"$":"p","a":[]}]
+80 | 10 | event | claude-dev | Key: KAN-1 → INF-10 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"KAN-1","INF-10",{"$":"p","a":[]}]
+81 | 10 | event | claude-dev | State: Doing → To Do (moved to a project with workflow «Strict») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[{"$":"m","a":["Strict"],"k":"ev.why_move_wf"}]}]
+82 | 11 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+83 | 11 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+84 | 11 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+85 | 11 | event | claude-dev | State: In Progress → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"p","a":[]}]
+86 | 11 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
+87 | 11 | event | claude-dev | Key: INF-11 → KAN-2 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-11","KAN-2",{"$":"p","a":[]}]
+88 | 11 | event | claude-dev | State: Testing → Finished (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"s","id":20,"k":"finished","l":"Finished","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
+89 | 12 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+90 | 12 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+91 | 12 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+92 | 13 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+93 | 13 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
+94 | 13 | event | claude-dev | Key: INF-13 → KAN-3 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-13","KAN-3",{"$":"p","a":[]}]
+95 | 13 | event | claude-dev | State: Backlog → Doing (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
+96 | 14 | event | claude-dev | Created (Task), status: New | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":18,"k":"new","l":"New","wf":3},{"$":"p","a":[]}]
+97 | 14 | event | claude-dev | State: New → Doing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":18,"k":"new","l":"New","wf":3},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[]}]
+98 | 14 | event | claude-dev | State: Doing → Finished | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"s","id":20,"k":"finished","l":"Finished","wf":3},{"$":"p","a":[]}]
+99 | 14 | event | claude-dev | Project: kan → fre | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"kan","fre",{"$":"p","a":[]}]
+100 | 14 | event | claude-dev | Key: KAN-4 → FRE-1 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"KAN-4","FRE-1",{"$":"p","a":[]}]
+101 | 14 | event | claude-dev | State: Finished → Closed (moved to a project with workflow «Free») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":20,"k":"finished","l":"Finished","wf":3},{"$":"s","id":23,"k":"closed","l":"Closed","wf":4},{"$":"p","a":[{"$":"m","a":["Free"],"k":"ev.why_move_wf"}]}]
+102 | 15 | event | claude-dev | Created (Task), status: New | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":18,"k":"new","l":"New","wf":3},{"$":"p","a":[]}]
+103 | 16 | event | claude-dev | Created (Task), status: To Do (in a sprint) | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[{"$":"k","k":"ev.why_sprint"}]}]
+104 | 16 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
+105 | 16 | event | claude-dev | Key: INF-14 → KAN-6 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-14","KAN-6",{"$":"p","a":[]}]
+106 | 16 | event | claude-dev | State: To Do → Doing (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":19,"k":"doing","l":"Doing","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
+107 | 17 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+108 | 17 | event | claude-dev | Ready: + Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Спека"]
+109 | 17 | event | claude-dev | Ready: + Макет | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Макет"]
+110 | 17 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+111 | 17 | event | claude-dev | Moved with unmet DoR: Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Спека"]
+112 | 18 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+113 | 18 | event | claude-dev | Ready: + Критерии | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Критерии"]
+114 | 18 | event | claude-dev | Sprint: backlog → Sprint P, State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+115 | 18 | event | claude-dev | Moved with unmet DoR: Критерии | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Критерии"]
+116 | 19 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+117 | 19 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+118 | 19 | event | claude-dev | Ready: + Один | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Один"]
+119 | 19 | event | claude-dev | Moved with unmet DoR: Один | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Один"]
+120 | 20 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+121 | 20 | event | claude-dev | Ready: + Один | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Один"]
+122 | 20 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+123 | 20 | event | claude-dev | Ready: ☑ Один | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_check | ["Ready","Один"]
+124 | 21 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+125 | 22 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+126 | 22 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+127 | 22 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+128 | 22 | event | claude-dev | State: In Progress → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"p","a":[]}]
+129 | 22 | event | claude-dev | Done: + Тесты зелёные | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Done","Тесты зелёные"]
+130 | 22 | event | claude-dev | State: Testing → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"s","id":16,"k":"done","l":"Done","wf":2},{"$":"p","a":[]}]
+131 | 22 | event | claude-dev | Done: ☑ Тесты зелёные | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_check | ["Done","Тесты зелёные"]
+132 | 23 | event | claude-dev | Created (Task), status: Open | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":21,"k":"open","l":"Open","wf":4},{"$":"p","a":[]}]
+133 | 23 | event | claude-dev | Done: + Выход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Done","Выход"]
+134 | 23 | event | claude-dev | Ready: + Вход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Вход"]
+135 | 23 | event | claude-dev | State: Open → Closed | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":21,"k":"open","l":"Open","wf":4},{"$":"s","id":23,"k":"closed","l":"Closed","wf":4},{"$":"p","a":[]}]
+136 | 23 | event | claude-dev | Moved with unmet DoR: Вход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Вход"]
+137 | 23 | event | claude-dev | Moved with unmet DoD: Выход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoD","Выход"]
+138 | 23 | event | claude-dev | State: Closed → Open | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":23,"k":"closed","l":"Closed","wf":4},{"$":"s","id":21,"k":"open","l":"Open","wf":4},{"$":"p","a":[]}]
+139 | 23 | event | claude-dev | State: Open → Work | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":21,"k":"open","l":"Open","wf":4},{"$":"s","id":22,"k":"work","l":"Work","wf":4},{"$":"p","a":[]}]
+140 | 23 | event | claude-dev | Moved with unmet DoR: Вход | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Вход"]
+141 | 24 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+142 | 24 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+143 | 24 | comment | claude-dev | взял | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | <nil> | <nil>
+144 | 24 | event | claude-dev | Sprint: backlog → Sprint P | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Sprint"},{"$":"k","k":"ev.v.backlog"},"Sprint P",{"$":"p","a":[]}]
+145 | 24 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+146 | 24 | event | claude-dev | Sprint: Sprint P → backlog, State: In Progress → To Do, State: To Do → Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.join | [{"$":"m","a":[{"$":"f","v":"Sprint"},"Sprint P",{"$":"k","k":"ev.v.backlog"},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}],"k":"ev.chg"},{"$":"m","a":[{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}],"k":"ev.chg"}]
+147 | 24 | event | claude-dev | Project: infra → kan | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Project"},"infra","kan",{"$":"p","a":[]}]
+148 | 24 | event | claude-dev | Key: INF-15 → KAN-7 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Key"},"INF-15","KAN-7",{"$":"p","a":[]}]
+149 | 24 | event | claude-dev | State: Backlog → New (moved to a project with workflow «Kanban») | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":18,"k":"new","l":"New","wf":3},{"$":"p","a":[{"$":"m","a":["Kanban"],"k":"ev.why_move_wf"}]}]
+150 | 24 | event | claude-dev | Summary: MCP → MCP 2 | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Summary"},"MCP","MCP 2",{"$":"p","a":[]}]
+151 | 17 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+152 | 25 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+153 | 25 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+154 | 25 | event | claude-dev | State: To Do → In Progress | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"p","a":[]}]
+155 | 25 | event | claude-dev | State: In Progress → Testing | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":11,"k":"in_progress","l":"In Progress","wf":2},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"p","a":[]}]
+156 | 25 | event | claude-dev | Done: + Релиз | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Done","Релиз"]
+157 | 25 | event | claude-dev | State: Testing → Done | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":13,"k":"qa","l":"Testing","wf":2},{"$":"s","id":16,"k":"done","l":"Done","wf":2},{"$":"p","a":[]}]
+158 | 25 | event | claude-dev | Done: ☑ Релиз | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_check | ["Done","Релиз"]
+159 | 26 | event | claude-dev | Created (Task), status: Backlog | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.created | [{"$":"t","v":"task"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"p","a":[]}]
+160 | 26 | event | claude-dev | Ready: + Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.cl_add | ["Ready","Спека"]
+161 | 26 | event | claude-dev | State: Backlog → To Do | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"State"},{"$":"s","id":9,"k":"todo","l":"Backlog","wf":2},{"$":"s","id":10,"k":"ready","l":"To Do","wf":2},{"$":"p","a":[]}]
+162 | 26 | event | claude-dev | Moved with unmet DoR: Спека | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.moved_unmet | ["DoR","Спека"]
+163 | 1 | event | claude-dev | Summary: Правка заголовка → Ещё раз | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.chg | [{"$":"f","v":"Summary"},"Правка заголовка","Ещё раз",{"$":"p","a":[]}]
+164 | 4 | event | claude-dev | Link added: subtask KAN-7 «MCP 2» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["KAN-7 «MCP 2»"],"k":"ev.lk.subtask"}]
+165 | 24 | event | claude-dev | Link added: subtask of epic INF-4 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_added | [{"$":"m","a":["INF-4 «Эпик»"],"k":"ev.lk.subtask_of"}]
+166 | 4 | event | claude-dev | Link removed: subtask KAN-7 «MCP 2» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["KAN-7 «MCP 2»"],"k":"ev.lk.subtask"}]
+167 | 24 | event | claude-dev | Link removed: subtask of epic INF-4 «Эпик» | 2026-12-01T10:00:00.000Z | <nil> | <nil> | <nil> | ev.link_removed | [{"$":"m","a":["INF-4 «Эпик»"],"k":"ev.lk.subtask_of"}]
 == notifications (id, who, task_id, entry_id, kind, at, read_at)
 1 | owner | 2 | 13 | watch | 2026-12-01T10:00:00.000Z | <nil>
 2 | owner | 2 | 14 | watch | 2026-12-01T10:00:00.000Z | <nil>
@@ -913,12 +925,12 @@ dor | 2026-12-01 | backlog | 1 | 0 | false
 dor | 2026-12-01 | queue | 4 | 0 | false
 frd | 2026-12-01 | active | 1 | 0 | false
 fre | 2026-12-01 | done | 1 | 0 | false
-infra | 2026-12-01 | active | 2 | 0 | false
+infra | 2026-12-01 | active | 1 | 0 | false
 infra | 2026-12-01 | backlog | 5 | 0 | false
 infra | 2026-12-01 | done | 1 | 0 | false
-infra | 2026-12-01 | queue | 2 | 3 | false
-kan | 2026-12-01 | active | 3 | 0 | false
-kan | 2026-12-01 | backlog | 1 | 0 | false
+infra | 2026-12-01 | queue | 3 | 3 | false
+kan | 2026-12-01 | active | 2 | 0 | false
+kan | 2026-12-01 | backlog | 2 | 0 | false
 kan | 2026-12-01 | done | 1 | 0 | false
 old | 2026-12-01 | backlog | 1 | 0 | false
 == task_links (id, kind, src, dst, created_at)

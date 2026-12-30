@@ -116,6 +116,7 @@ type Tx interface {
 	TaskLabel(ctx context.Context, id int64) string
 
 	Current(ctx context.Context, id int64) (*State, error)
+	RecentEvents(ctx context.Context, task int64, limit int) ([]LoggedEvent, error)
 
 	Save(ctx context.Context, id int64, s State) error
 	LinkAssignee(ctx context.Context, id int64) error
