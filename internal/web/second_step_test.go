@@ -552,6 +552,31 @@ func TestRequiredForAdministrators(t *testing.T) {
 	}
 }
 
+// Two processes on one database: the other one learns of the requirement without a restart.
+func TestRequirementReachesAnotherProcess(t *testing.T) {
+	e := newSecondEnv(t, testSecretKey)
+	boris := &service.UserDTO{ID: e.account(t, "boris", "admin"), Kind: "human", Role: "admin", HasPassword: true}
+	owner := e.signIn(t, store.OwnerUser, "owner-password-1")
+	other := service.New(e.st).SecondStep()
+	held := func() bool {
+		must, err := other.MustEnroll(context.Background(), boris)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return must
+	}
+	if held() {
+		t.Fatal("held before the requirement")
+	}
+	if p := e.browse(t, "/settings/users/second-step", url.Values{"required": {"true"}}, owner); p.code != 303 {
+		t.Fatalf("require: %d %s", p.code, p.body)
+	}
+	e.ahead.Add(int64(time.Minute))
+	if !held() {
+		t.Fatal("the other process does not know of the requirement")
+	}
+}
+
 func TestTokensPassTheSecondStep(t *testing.T) {
 	e := newRunsEnv(t, 5, func(c *Config) { c.IssueSecret = testIssueSecret })
 	e.svc.SecondStep().UseSecretKey(testSecretKey)

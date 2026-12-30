@@ -22,6 +22,14 @@ const PendingTTL = issue.PendingTTL
 // TOTPCode is here for the adapters' tests.
 func TOTPCode(secret []byte, t time.Time) string { return issue.TOTPCode(secret, t) }
 
+// another process on the same database may change the requirement
+const requiredTTL = 30 * time.Second
+
+type requiredFlag struct {
+	on bool
+	at time.Time
+}
+
 // SecondStepService is the second step at sign-in. Its own methods act for the signed-in person.
 type SecondStepService struct {
 	repo     issue.SecondStepRepo
@@ -32,8 +40,8 @@ type SecondStepService struct {
 	acl      Access
 	now      func() time.Time
 	key      string
-	// whether administrators must have it, read once: only Require changes it
-	required atomic.Pointer[bool]
+	// whether administrators must have it, kept for requiredTTL
+	required atomic.Pointer[requiredFlag]
 	writing  sync.Mutex
 }
 
@@ -163,23 +171,23 @@ func (s *SecondStepService) Require(ctx context.Context, on bool) error {
 	if err := issue.RequireSecondStep(ctx, s.units, s.key, on); err != nil {
 		return err
 	}
-	s.required.Store(&on)
+	s.required.Store(&requiredFlag{on, s.now()})
 	return nil
 }
 
 // MustEnroll: this browser session may open nothing but the page where the second step is turned on.
 func (s *SecondStepService) MustEnroll(ctx context.Context, u *UserDTO) (bool, error) {
 	required := s.required.Load()
-	if required == nil {
+	if required == nil || s.now().Sub(required.at) > requiredTTL {
 		on, err := s.repo.AdminsNeedSecondStep(ctx)
 		if err != nil {
 			return false, err
 		}
 		// not over what Require has stored meanwhile
-		s.required.CompareAndSwap(nil, &on)
+		s.required.CompareAndSwap(required, &requiredFlag{on, s.now()})
 		required = s.required.Load()
 	}
-	if !*required {
+	if !required.on {
 		return false, nil
 	}
 	return issue.MustEnroll(ctx, s.repo, &issue.User{ID: u.ID, Kind: u.Kind, Role: u.Role, HasPassword: u.HasPassword})
