@@ -28,6 +28,7 @@ go | issue/helpers.go | владелец | прежняя подпись owner �
 go | issue/worklog.go | (?i)(\d+(?:[.,]\d+)?)\s*(часов|часа|час|ч|дн|д|мин|м|min|h|m|d)?  | разбор введённого времени: русские единицы на входе
 tpl | layout.html | · Doska | имя сервиса в заголовке вкладки
 tpl | layout.html | Doska | имя сервиса в шапке
+tpl | layout.html | Doska   · | имя сервиса и версия в подвале
 js | issue.js | Markdown · | название формата разметки
 go | store/attachments.go | corrupted hash of attachment #%d | внутренняя ошибка целостности, пользователю уходит как 500
 go | jql/command.go | The running sprint | английский текст подсказки служит ключом hint.* (hintKeys); перевод — в ответе
