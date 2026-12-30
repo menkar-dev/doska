@@ -562,8 +562,11 @@ form.filters.yt-bform { display: contents; }
   .colh .plus { right: 22px; }
   .yt-backlog > .colh { min-height: 34px; margin-bottom: 4px; }
 }
-@media (hover: hover) and (pointer: fine) and (min-width: 641px) {
+@media (min-width: 641px) {
   .yt-bl-row { padding-block: 4px; }
+}
+@media (pointer: coarse) {
+  .yt-bl-row { padding-block: 5px; }
 }
 @media (min-width: 1700px) {
   .yt-wrap:not(.nobacklog):not(:has(> .yt-backlog.collapsed)) { grid-template-columns: clamp(264px, 17vw, 400px) minmax(0, 1fr); }
@@ -650,12 +653,15 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 @media (min-width: 761px) {
   .backlog > .row { min-height: 40px; padding-block: 4px; box-sizing: border-box; }
 }
-@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+@media (min-width: 761px) {
   .backlog > .row { min-height: 32px; padding-block: 2px; }
   .backlog > .row .arrows button { min-height: 20px; }
   .backlog > .row .pick { margin-block: 0; }
   #main:has(> .bl-bar) { padding-top: 8px; }
   .bl-bar { margin-bottom: 8px; }
+}
+@media (pointer: coarse) and (min-width: 761px) {
+  .backlog > .row { min-height: 40px; padding-block: 4px; }
 }
 @media (hover: none), (max-width: 760px) {
   .row-more { display: block; }
@@ -1164,7 +1170,9 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .bl-bar { align-items: center; gap: 6px 8px; }
   .bl-bar .grow { display: none; }
   .bl-bar .bl-sum { flex: 1 1 0; order: 0; }
-  .bl-bar .grp-tools { order: 2; flex: 1 1 100%; }
+  /* the place of the fold button is kept: the modes must not move when it comes */
+  .bl-bar .grp-tools { order: 2; flex: 1 1 100%; padding-right: 48px; }
+  .bl-bar .grp-tools .grp-fold { position: absolute; right: 0; }
   .bl-bar .grp-tools .yt-lbl { flex: 1; }
   .bl-bar .grp-tools .yt-seg { flex: 1; display: flex; }
   .bl-bar .grp-tools .yt-seg > a { flex: 1 1 auto; text-align: center; }

@@ -813,7 +813,7 @@ func TestBrowserAutoRefreshAfterAction(t *testing.T) {
 		u.waitToast("State changed", false)
 		// фокус на списке после действия держит автообновление — отдельный баг, TestBrowserAutoRefreshAfterSelectFocus
 		u.wait("перечитано после действия", `!document.querySelector("select[data-status-of]").hasAttribute("aria-busy")`)
-		u.click("footer.foot")
+		u.js(`document.activeElement.blur(); document.body.click()`, nil)
 		u.refreshMark()
 		u.waitRefreshed("доска после смены статуса")
 		if u.jsBool(`document.querySelector("#dlg-issue").open`) {
