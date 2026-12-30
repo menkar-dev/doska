@@ -636,7 +636,7 @@ if the commit is the newest on master;
 `latest` and released tags are not touched. Only a commit on origin/master is published, after its tests (or
 `CHECKED=<sha>`). Snapshots are for trying things out, not for data you care about without a copy of it.
 
-The version is in the footer of the pages for those signed in, in `doska -version` and in the image label
+The version is in the menu under the avatar for those signed in, in `doska -version` and in the image label
 `org.opencontainers.image.version`. A plain `docker compose up -d --build` does not see git: the board then shows the
 last release with `+source` and the label is empty; `scripts/deploy.sh` passes the snapshot version. `go install …@vX.Y.Z` shows
 `X.Y.Z`.
