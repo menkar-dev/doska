@@ -370,8 +370,19 @@
     const rows = box && box.checked ? [...main.querySelectorAll(".card[data-at]")].filter((x) => x.querySelector("input.pick:checked")) : [card];
     const d = cards = { items: rows.map(item).filter((it) => movable(it, "backlog")) };
     if (d.items.length) verdict("backlog", d.items).then((v) => { d.verdict = v; });
+    // несколько карточек: вместо снимка одной — их число за курсором
+    if (rows.length > 1) {
+      e.dataTransfer.setDragImage(blank, 0, 0);
+      const box = el("div", "", "");
+      box.append(el("span", "n", String(rows.length)), el("span", "t", Tn("js.move.n_issues", rows.length)));
+      chip.classList.add("many");
+      chip.replaceChildren(box);
+      place(e);
+      document.body.append(chip);
+    }
   });
-  main.addEventListener("dragend", () => { if (cards) unmark(); cards = null; });
+  main.addEventListener("dragend", () => { if (cards) { unmark(); chip.remove(); } cards = null; });
+  document.addEventListener("dragover", (e) => { if (cards) place(e); });
   const panel = (e) => cards && cards.items.length && e.target.closest("[data-backlog-panel]");
   main.addEventListener("dragover", (e) => {
     if (!cards) return;
@@ -394,6 +405,7 @@
     const items = cards.items;
     cards = null;
     unmark();
+    chip.remove();
     move(items, "backlog");
   });
 

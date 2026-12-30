@@ -380,6 +380,7 @@ func TestBrowserBoardToBacklog(t *testing.T) {
 		tick(w.todo, w.done)
 		u.wait("причина", `/Nothing changed. .*finished work stays/.test((document.querySelector(".bar-why") || {}).textContent) && document.querySelector("[data-board-bar] [data-bulk-sprint-remove]").getAttribute("aria-disabled") === "true"`)
 		u.dragStart(card(w.todo))
+		u.mvCount("2")
 		u.wait("отказ в панели", `(() => { const h = document.querySelector(`+jsq(panel)+`), e = new DragEvent("dragover", {bubbles: true, cancelable: true, dataTransfer: window.__drag.dt}); return h.dispatchEvent(e) && /finished work stays/.test((document.querySelector(".drop-say.no") || {}).textContent); })()`)
 		u.js(`window.__drag.s.dispatchEvent(new DragEvent("dragend", {bubbles: true}))`, nil)
 		u.inSprint(w.todo, w.cur.ID)
