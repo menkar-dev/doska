@@ -78,6 +78,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 	a.routesPermissions(rt)
 	a.routesRuns(rt)
 	a.routesGit(rt, cfg)
+	a.routesUsage(rt)
 	a.routesUI(mux)
 	cfg.routesLogin(mux)
 	cfg.routesCode(mux)
@@ -119,7 +120,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 			w.Write([]byte("second backup: late\n"))
 		}
 	})
-	var h http.Handler = cfg.withActor(a.browserErrors(mux))
+	var h http.Handler = cfg.withActor(a.countUsage(a.browserErrors(mux)))
 	h = cfg.ownerGuard(h)
 	h = ownerAuthor(h)
 	h = oneAuthor(h)

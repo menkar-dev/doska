@@ -16,6 +16,7 @@
   <a href="#labels">{{tr "set.labels"}}<span class="n">{{len .Labels}}</span></a>
   <a href="/settings/import">{{tr "set.import"}}</a>
   <a href="#demo">{{tr "set.demo"}}</a>
+  <a href="#usage">{{tr "usage.title"}}</a>
   <a href="#log">{{tr "set.audit"}}</a>
   <h4>{{tr "set.tab_project"}}</h4>
   <a href="/settings">{{tr "set.back_projects"}}</a>
@@ -93,6 +94,14 @@
   {{else}}
   <p><button type="button" class="primary" data-act="demo-add">{{tr "set.demo_add"}}</button></p>
   {{end}}
+  </div>
+</section>
+
+<section class="ps-sec" id="usage" data-sec="usage" aria-labelledby="h-usage">
+  <header><h2 id="h-usage">{{tr "usage.title"}}</h2><p>{{tr "usage.what"}}</p></header>
+  <div class="body">
+  <label class="check"><input type="checkbox" data-usage-switch {{if .Recording}}checked{{end}}> {{tr "usage.switch"}}</label>
+  <p><a href="/settings/usage">{{tr "usage.open"}}</a></p>
   </div>
 </section>
 

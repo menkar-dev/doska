@@ -11,6 +11,8 @@
 - One field above the board holds "Filters", the two pinned quick filters, everything that is on, and the JQL query.
 - Grouping is the same on the board, in the backlog, search, sprints and planning: one switch in sight at the top and one
   button that folds or opens all groups (`Z`). Each screen remembers its choice. The board had it as "Swimlanes" inside "View".
+- Usage statistics kept inside the board: daily counters of screens and controls, people and agents apart, off until an
+  administrator turns them on in the workspace settings. Nothing leaves the server.
 
 ## 0.11.0 - 30 December 2026
 
