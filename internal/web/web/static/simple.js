@@ -222,7 +222,7 @@
   }
 
   let popFor = "";
-  const pop = () => main.querySelector("[data-col-pop]");
+  const pop = () => document.querySelector("[data-col-pop]");
   const popItems = () => [...pop().querySelectorAll(".o:not(:disabled)")];
   const menuButton = (key) => section(key)?.querySelector("[data-col-menu]");
   function openPop(key) {
@@ -287,8 +287,7 @@
       focus: "select",
       prepare(f) {
         dlg.querySelector("[data-col-name]").textContent = label;
-        for (const o of f.elements.to.options) o.hidden = o.disabled = o.value === key;
-        f.elements.to.value = [...f.elements.to.options].find((o) => !o.disabled)?.value || "";
+        f.elements.to.replaceChildren(...sections().filter((s) => s.dataset.col !== key).map((s) => new Option(s.dataset.label, s.dataset.col)));
       },
       submit: (f) => TB.api("DELETE", columnsURL(key) + "?to=" + encodeURIComponent(f.elements.to.value)),
     }).then((r) => { if (r) return TB.refresh(); });

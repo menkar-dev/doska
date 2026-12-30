@@ -48,7 +48,10 @@
   {{if .Me}}<form method="post" action="/logout"><button class="o">{{tr "top.logout"}}</button></form>{{end}}
 </aside>
 
-{{if $admin}}
+{{end}}
+
+{{/* outside #main: a refresh of the board must not take an open menu or dialog away */}}
+{{define "dialogs"}}{{if .Simple}}{{if .Simple.Admin}}
 <div class="spop" role="menu" data-col-pop hidden>
   <button type="button" class="o" role="menuitem" data-act="rename">{{template "sic" "pen"}}{{tr "sb.rename"}}</button>
   <button type="button" class="o" role="menuitem" data-act="left">{{template "sic" "left"}}{{tr "sb.left"}}</button>
@@ -59,13 +62,12 @@
 <dialog class="modal" id="dlg-column" aria-labelledby="dlg-column-h">
   <form class="modal-form" method="dialog">
     <h2 id="dlg-column-h">{{tr "sb.del_title"}} <span data-col-name></span></h2>
-    <label class="f-wide"><span class="f-l">{{tr "sb.move_cards"}}</span><select name="to">{{range .Columns}}<option value="{{.Key}}">{{.Label}}</option>{{end}}</select></label>
+    <label class="f-wide"><span class="f-l">{{tr "sb.move_cards"}}</span><select name="to"></select></label>
     <p class="form-err" data-dialog-err role="alert" hidden></p>
     <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "sb.delete"}}</button></div>
   </form>
 </dialog>
-{{end}}
-{{end}}
+{{end}}{{end}}{{end}}
 
 {{define "pic-simple"}}<svg class="pic" viewBox="0 0 240 124" aria-hidden="true"><rect class="s" x="12" y="12" width="66" height="104" rx="4"/><rect x="18" y="18" width="30" height="4" rx="2" fill="#868e96"/><rect class="p" x="17" y="28" width="56" height="22" rx="3"/><rect class="t" x="21" y="34" width="34" height="4" rx="2"/><rect class="p" x="17" y="55" width="56" height="22" rx="3"/><rect class="t" x="21" y="61" width="34" height="4" rx="2"/><rect class="p" x="17" y="82" width="56" height="22" rx="3"/><rect class="t" x="21" y="88" width="34" height="4" rx="2"/><rect class="s" x="87" y="12" width="66" height="104" rx="4"/><rect x="93" y="18" width="30" height="4" rx="2" fill="#3b5bdb"/><rect class="p" x="92" y="28" width="56" height="22" rx="3"/><rect class="t" x="96" y="34" width="34" height="4" rx="2"/><rect class="p" x="92" y="55" width="56" height="22" rx="3"/><rect class="t" x="96" y="61" width="34" height="4" rx="2"/><rect class="s" x="162" y="12" width="66" height="104" rx="4"/><rect x="168" y="18" width="30" height="4" rx="2" fill="#2b8a3e"/><rect class="p" x="167" y="28" width="56" height="22" rx="3"/><rect class="t" x="171" y="34" width="34" height="4" rx="2"/></svg>{{end}}
 {{define "pic-full"}}<svg class="pic" viewBox="0 0 240 124" aria-hidden="true"><rect class="k" x="12" y="9" width="30" height="5" rx="2"/><rect class="t" x="50" y="9" width="60" height="4" rx="2"/><rect class="p" x="12" y="24" width="50" height="92" rx="4"/><path class="ln" d="M18 34h38M18 47h38M18 60h38M18 73h38M18 86h38M18 99h38"/><rect class="s" x="68" y="24" width="23" height="92" rx="4"/><rect class="s" x="94" y="24" width="23" height="92" rx="4"/><rect class="s" x="120" y="24" width="23" height="92" rx="4"/><rect class="s" x="146" y="24" width="23" height="92" rx="4"/><rect class="p" x="73" y="40" width="13" height="18" rx="3"/><rect class="p" x="99" y="40" width="13" height="18" rx="3"/><rect class="p" x="125" y="40" width="13" height="18" rx="3"/><rect class="p" x="151" y="40" width="13" height="18" rx="3"/><rect class="p" x="176" y="24" width="52" height="92" rx="4"/><path d="M182 40L194 52L206 62L220 92" fill="none" stroke="#3b5bdb" stroke-width="2"/></svg>{{end}}

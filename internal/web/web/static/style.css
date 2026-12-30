@@ -1837,10 +1837,10 @@ body.simple > #main { flex: 1; width: 100%; max-width: none; min-width: 0; margi
 .comp .r { display: flex; align-items: center; gap: var(--s2); }
 .spop { position: fixed; z-index: 30; min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow-pop); padding: var(--s1); font-size: var(--fs-m); }
 .spop hr, .smenu hr { border: 0; border-top: 1px solid var(--line-2); margin: var(--s1) 0; width: 100%; }
-#main .spop button.o, #main .smenu .o { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 36px; padding: 4px var(--s3); border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink); font-weight: 400; text-align: left; cursor: pointer; box-sizing: border-box; }
-#main .spop .o:hover, #main .spop .o:focus-visible, #main .smenu .o:hover { background: var(--chip); text-decoration: none; }
-#main .spop .o:disabled { opacity: .45; cursor: default; background: transparent; }
-#main .spop .o.bad, #main .spop .o.bad .ic { color: var(--bad); }
+body.simple .spop button.o, #main .smenu .o { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 36px; padding: 4px var(--s3); border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink); font-weight: 400; text-align: left; cursor: pointer; box-sizing: border-box; }
+body.simple .spop .o:hover, body.simple .spop .o:focus-visible, #main .smenu .o:hover { background: var(--chip); text-decoration: none; }
+body.simple .spop .o:disabled { opacity: .45; cursor: default; background: transparent; }
+body.simple .spop .o.bad, body.simple .spop .o.bad .ic { color: var(--bad); }
 .spop .o .ic, .smenu .o .ic { color: var(--muted); }
 .smenu { position: fixed; z-index: 25; top: var(--top-h); right: 0; bottom: 0; width: 320px; background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow-pop); padding: var(--s4); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; box-sizing: border-box; }
 .smenu[hidden], .spop[hidden] { display: none; }
