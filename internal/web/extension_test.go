@@ -356,3 +356,30 @@ func TestExtensionStartFlag(t *testing.T) {
 		t.Error("the page does not say why nothing runs")
 	}
 }
+
+func TestHostileExtensionsLeaveTheBoardWorking(t *testing.T) {
+	e := newExtEnv(t)
+	for name, script := range map[string]string{
+		"loop":       `while true do pcall(function() while true do end end) end`,
+		"huge":       `return #string.rep("x", 4*1024*1024*1024)`,
+		"tables":     `local t={} for i=1,1e9 do t[i]={} end`,
+		"pattern":    `return string.find(("a"):rep(30000), ("a-"):rep(30).."b")`,
+		"recursion":  `local function f(n) return 1+f(n+1) end return f(1)`,
+		"errobject":  `error(setmetatable({},{__tostring=function() while true do end end}))`,
+		"finalizers": `setmetatable({},{__gc=function() while true do end end}) while true do end`,
+	} {
+		e.install(t, name, "1.0.0", script)
+		e.use(t, name, "infra", false)
+		id := e.card(t, name)
+		at := time.Now()
+		e.move(t, id, "in_progress", false, 200)
+		if d := time.Since(at); d > 2*time.Second {
+			t.Errorf("%s: %v", name, d)
+		}
+		e.owner.want(t, "POST", fmt.Sprintf("/api/v1/issues/%d/comments", id), map[string]any{"text": "still writing"}, 201)
+		e.owner.want(t, "PUT", "/api/v1/extensions/"+name, map[string]any{"enabled": false}, 200)
+	}
+	if n := e.count(t, `SELECT COUNT(*) FROM extension_errors`); n != 7 {
+		t.Errorf("errors noted: %d", n)
+	}
+}
