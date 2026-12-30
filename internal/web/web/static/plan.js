@@ -95,6 +95,15 @@
   function clearSel() { checked().forEach((c) => { c.checked = false; }); lastBox = null; sync(); }
 
   main.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-strip-toggle]");
+    if (!btn) return;
+    const on = btn.getAttribute("aria-pressed") !== "true";
+    btn.setAttribute("aria-pressed", String(on));
+    document.cookie = "tb_plan_strip=" + (on ? "1" : "0") + "; path=/sprints/plan; max-age=31536000; samesite=lax";
+    TB.refresh();
+  });
+
+  main.addEventListener("click", (e) => {
     const c = e.target.closest("input.pick");
     if (!c) return;
     if (e.shiftKey && lastBox && lastBox !== c && lastBox.isConnected && lastBox.closest("[data-plan-list]") === c.closest("[data-plan-list]")) {

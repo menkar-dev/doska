@@ -3,6 +3,7 @@ package web
 // Правила «спринт ⇔ статус» живут в sprintMoveStatus: страница только показывает.
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"net/http"
@@ -40,6 +41,40 @@ type planCap struct {
 }
 
 const planBacklogLimit = 50
+
+const stripCookie = "tb_plan_strip"
+
+type stripCell struct {
+	To       string // id спринта или next
+	Sprint   *service.SprintDTO
+	Next     bool
+	Load     int
+	Capacity *int
+}
+
+// Идущий, запланированные по датам и «Следующий»: он же ближайший запланированный, когда такой есть.
+func stripCells(open []*service.SprintDTO, marked int) []stripCell {
+	sorted := slices.Clone(open)
+	slices.SortStableFunc(sorted, func(a, b *service.SprintDTO) int {
+		if (a.State == "active") != (b.State == "active") {
+			if a.State == "active" {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(cmp.Compare(a.StartDate, b.StartDate), cmp.Compare(a.ID, b.ID))
+	})
+	next := stripCell{To: "next", Next: true, Load: marked}
+	var cells []stripCell
+	for _, sp := range sorted {
+		c := stripCell{To: strconv.FormatInt(sp.ID, 10), Sprint: sp, Load: sp.Points, Capacity: sp.Capacity}
+		cells = append(cells, c)
+		if sp.State == "planned" && next.Sprint == nil {
+			next.Sprint, next.Load, next.Capacity = sp, sp.Points, sp.Capacity
+		}
+	}
+	return append(cells, next)
+}
 
 // с запасом 15%; та же формула в plan.js
 func capScale(vals ...float64) float64 {
@@ -83,6 +118,8 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		ShowAll       bool
 		Project       string
 		Cap           planCap
+		StripOn       bool
+		Strip         []stripCell // пусто — полоса выключена
 	}{common: c, Tabs: open, Project: q.Get("project"), Group: groupChoice(r, "plan"), ShowAll: truthy(q.Get("all"))}
 	// без параметра — идущий, иначе ближайший запланированный
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
@@ -156,6 +193,10 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data.BacklogTotal = len(all)
+	if ck, err := r.Cookie(stripCookie); err == nil && ck.Value == "1" {
+		data.StripOn = true
+		data.Strip = stripCells(open, data.Next.Points)
+	}
 	if !data.ShowAll && len(all) > planBacklogLimit {
 		all = all[:planBacklogLimit]
 	}

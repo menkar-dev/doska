@@ -207,7 +207,20 @@
   }
   function judge(d) {
     const tos = new Set([...main.querySelectorAll("[data-drop-to]")].map((z) => z.dataset.dropTo).filter(Boolean));
-    for (const to of tos) verdict(to, d.list || d.items).then((v) => { if (drag === d && v) d.verdicts[to] = v; });
+    cells();
+    for (const to of tos) verdict(to, d.list || d.items).then((v) => { if (drag === d && v) { d.verdicts[to] = v; cells(); } });
+  }
+  // ячейка полосы: сколько станет в спринте, или почему он не примет
+  function cells() {
+    for (const c of main.querySelectorAll(".drop-cell")) {
+      const to = c.dataset.dropTo, own = c.dataset.sprint;
+      const add = (drag.list || drag.items).filter((it) => movable(it, to) && it.at !== own).reduce((n, it) => n + (it.sp || 0), 0);
+      const total = Number(c.dataset.load) + add;
+      const v = drag.verdicts[to], why = v && v.why;
+      c.classList.toggle("no", !!why || !drag.items.some((it) => movable(it, to)));
+      c.querySelector("span").textContent = why || (c.dataset.cap ? T("js.move.will_be_cap", total, c.dataset.cap) : T("js.move.will_be", total));
+      c.title = why || "";
+    }
   }
 
   const marks = ["over-drop", "over-no", "drop-before", "drop-after"];
@@ -216,7 +229,7 @@
     main.querySelectorAll(".drop-say").forEach((x) => x.remove());
   };
   function say(zone, text, bad) {
-    if (!text) return;
+    if (!text || zone.classList.contains("drop-cell")) return;
     zone.append(el("p", "drop-say" + (bad ? " no" : ""), text));
   }
   const overlays = () => main.querySelectorAll("[data-drop-bar], [data-plan-drop]");

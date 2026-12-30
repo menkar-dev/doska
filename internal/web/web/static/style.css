@@ -2357,3 +2357,19 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 
 @media (prefers-reduced-motion: reduce) { .just-created { animation: none; box-shadow: inset 0 0 0 2px var(--focus); } }
 :is(.sprint, .sprint-backlog, .next-sprint, [data-drop-to]) { position: relative; }
+/* полоса спринтов планирования: ложится на строку заголовка, под ней ничего не двигается */
+.drop-strip { position: fixed; z-index: 24; top: var(--top-offset); left: 0; right: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 6px; padding: 4px 16px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: 0 6px 12px -8px rgba(15, 20, 30, .35); }
+.drop-strip[hidden] { display: none; }
+.drop-cell { min-width: 0; height: 40px; box-sizing: border-box; padding: 2px 10px; display: grid; align-content: center; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--bg); font-size: var(--fs-xs); line-height: 17px; color: var(--ink-2); }
+.drop-cell > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop-cell b { font-size: var(--fs-s); color: var(--ink); } .drop-cell b small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
+.drop-cell.active { box-shadow: inset 3px 0 0 var(--c-active); }
+.drop-cell.next { border-style: dashed; border-color: color-mix(in srgb, var(--link) 45%, var(--line)); }
+.drop-cell.over, .drop-cell.over-drop { outline: 2px solid var(--focus); outline-offset: -1px; background: color-mix(in srgb, var(--focus) 14%, var(--panel)); }
+.drop-cell.over span { font-weight: 600; color: var(--ink); } .drop-cell .bad { color: var(--bad) !important; }
+.drop-cell.no { border-style: dashed; border-color: var(--line); background: transparent; color: var(--muted); } .drop-cell.no b { color: var(--muted); font-weight: 500; }
+.drop-cell.no.over, .drop-cell.no.over-no { outline-color: var(--bad); background: var(--bad-bg); } .drop-cell.no.over-no span { color: var(--bad); }
+
+.drop-cell { position: static; }
+.yt-toggle[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+@media (pointer: coarse), (max-width: 760px) { [data-strip-toggle] { display: none; } }

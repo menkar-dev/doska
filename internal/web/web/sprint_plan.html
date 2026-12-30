@@ -35,10 +35,14 @@
     {{if .Tabs}}<nav class="yt-seg" aria-label="{{tr "pl.sprint"}}">
       {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{trk "pl.state." .State}}</a>{{end}}
     </nav>{{end}}
+    {{if canAny "plan"}}<button type="button" class="yt-btn yt-toggle" data-strip-toggle aria-pressed="{{.StripOn}}" title="{{tr "pl.strip_hint"}}">{{tr "pl.strip"}}</button>{{end}}
     {{if canSprint 0}}<button type="button" class="yt-btn" data-plan-new data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>{{end}}
     <a class="yt-btn" href="/sprints" title="{{tr "pl.sprints_hint"}}">{{tr "pl.sprints"}}</a>
   </div>
 </section>
+
+{{if and .Strip (canAny "plan")}}<div class="drop-strip" data-drop-bar hidden>{{range .Strip}}<div class="drop-cell{{if .Next}} next{{else if eq .Sprint.State "active"}} active{{end}}" data-drop-to="{{.To}}" data-sprint="{{with .Sprint}}{{.ID}}{{end}}" data-load="{{.Load}}" data-cap="{{with .Capacity}}{{.}}{{end}}">
+  <b>{{if .Next}}{{tr "bl.next_sprint"}}{{with .Sprint}} <small>{{.Name}}</small>{{end}}{{else}}{{.Sprint.Name}}{{if .Sprint.StartDate}} <small>{{shortDate .Sprint.StartDate}} – {{shortDate .Sprint.EndDate}}</small>{{end}}{{end}}</b><span></span></div>{{end}}</div>{{end}}
 
 <div class="sp-grid" data-groups="plan" data-plan data-sprint-id="{{with .Sel}}{{.ID}}{{end}}" data-sprint-name="{{with .Sel}}{{.Name}}{{end}}">
 <section class="sp-panel" aria-label="{{tr "pl.backlog"}}" data-plan-side="backlog" data-rank="say"{{with .Sel}} data-drop-to="from:{{.ID}}"{{end}}>

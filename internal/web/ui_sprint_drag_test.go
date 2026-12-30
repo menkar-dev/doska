@@ -293,3 +293,64 @@ func TestBrowserSprintsDragNextWithoutPlanned(t *testing.T) {
 		u.mvUndo(a, cur.ID)
 	})
 }
+
+func TestBrowserPlanStrip(t *testing.T) {
+	uiTest(t, func(u *U) {
+		w := planSetup(u, false, 12)
+		epic := u.task("alpha", "Epic", map[string]any{"type": "epic"})
+		child := u.task("alpha", "Child", map[string]any{"parent": epic.ID, "estimate": 2})
+		later6 := u.sprint("alpha", "Sprint 6", nil)
+		u.login()
+		u.open("/sprints/plan")
+		toggle := "[data-strip-toggle]"
+		state := func() string {
+			return u.jsStr(`document.querySelector("[data-strip-toggle]").getAttribute("aria-pressed") + " " + document.querySelectorAll(".drop-strip").length`)
+		}
+		if got := state(); got != "false 0" {
+			u.Errorf("по умолчанию: %s", got)
+		}
+		u.click(toggle)
+		u.wait("полоса", `!!document.querySelector(".drop-strip[hidden]")`)
+		u.open("/sprints/plan")
+		if got := state(); got != "true 1" {
+			u.Errorf("после перезагрузки: %s", got)
+		}
+		cell := func(to string) string { return `.drop-cell[data-drop-to="` + to + `"]` }
+		later := cell(id(later6.ID))
+
+		u.dragStart(mvRow(w.b1))
+		u.wait("станет", `/will be \d+/.test(document.querySelector(`+jsq(later+" span")+`).textContent) && !document.querySelector(".drop-strip").hidden`)
+		if r := u.dragDrop(later, 0.5); !r.Accepted {
+			u.Errorf("спринт с полосы не принял")
+		}
+		u.waitToast("Sprint 6", false)
+		u.inSprint(w.b1, later6.ID)
+
+		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.b2))+`)`)
+		tick(u, w.b2, w.b3)
+		u.mvDrag(mvRow(w.b2), later)
+		u.waitToast("2 tasks added to Sprint 6", false)
+		u.inSprint(w.b3, later6.ID)
+
+		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(epic))+`)`)
+		u.mvDrag(mvRow(epic), later)
+		u.waitToast("Sprint 6", false)
+		u.inSprint(child, later6.ID)
+		u.inSprint(epic, 0)
+
+		// отказ: сделанная из идущего не уходит
+		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.done))+`)`)
+		u.dragStart(mvRow(w.done))
+		u.wait("отказ в ячейке", `/finished work stays/.test(document.querySelector(`+jsq(later+" span")+`).textContent) && document.querySelector(`+jsq(later)+`).classList.contains("no")`)
+		if r := u.dragDrop(later, 0.5); r.Accepted {
+			u.Errorf("отказ принят")
+		}
+		u.inSprint(w.done, w.cur.ID)
+
+		u.click(toggle)
+		u.wait("выключена", `!document.querySelector(".drop-strip")`)
+		if got := state(); got != "false 0" {
+			u.Errorf("после выключения: %s", got)
+		}
+	})
+}
