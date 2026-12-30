@@ -714,7 +714,7 @@ func jqlSprint(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 		return "", nil, err
 	}
 	if op == "empty" || op == "not empty" {
-		return emptyCond(op, "t.sprint IS NULL"), nil, nil
+		return emptyCond(op, "sp.id IS NULL"), nil, nil
 	}
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
 		switch {
@@ -737,7 +737,7 @@ func jqlSprint(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlV
 			return store.NextSprintSQL, []any{id}, nil
 		}
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v.s, "#"), 10, 64); err == nil && !v.quoted {
-			return "(t.sprint = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))", []any{n, n}, nil
+			return "(sp.id = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))", []any{n, n}, nil
 		}
 		return `(sp.name = ? OR t.id IN (SELECT m.task_id FROM sprint_tasks m JOIN sprints x ON x.id = m.sprint_id
 			WHERE x.name = ?))`, []any{v.s, v.s}, nil
@@ -750,7 +750,7 @@ func jqlSprintCount(ctx context.Context, c *jqlCompiler, name, op string, vals [
 		return "", nil, err
 	}
 	const sets = `(SELECT x.task_id FROM (SELECT task_id, sprint_id FROM sprint_tasks
-		UNION SELECT id, sprint FROM tasks WHERE sprint IS NOT NULL) x GROUP BY x.task_id HAVING COUNT(*) `
+		UNION SELECT id, sprint FROM tasks WHERE sprint IN (SELECT id FROM sprints)) x GROUP BY x.task_id HAVING COUNT(*) `
 	var n int64
 	switch op {
 	case "empty":

@@ -99,6 +99,8 @@ type Claims interface {
 
 // Записи без решений.
 type Tx interface {
+	// The sprint made of the draft that existed at that moment.
+	FilledSince(ctx context.Context, at string) (id int64, found bool, err error)
 	Reads
 	DefaultChildType(ctx context.Context, parent int64) (string, error)
 	Sink

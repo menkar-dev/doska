@@ -83,6 +83,7 @@ type VersionNames interface {
 }
 
 type TaskSprints interface {
+	FilledSince(ctx context.Context, at string) (int64, bool, error)
 	SprintRefReads
 	SprintName(ctx context.Context, id int64) string
 	// незакрытые спринты
@@ -198,6 +199,10 @@ func (s scope) KeyOf(ctx context.Context, project string, seq *int64) (string, e
 
 func (s scope) VersionName(ctx context.Context, id int64) string {
 	return s.u.Versions().VersionName(ctx, id)
+}
+
+func (s scope) FilledSince(ctx context.Context, at string) (int64, bool, error) {
+	return s.u.Sprints().FilledSince(ctx, at)
 }
 
 func (s scope) SprintName(ctx context.Context, id int64) string {

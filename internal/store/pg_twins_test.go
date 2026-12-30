@@ -109,12 +109,11 @@ func TestPgNewerSchemaIsRefused(t *testing.T) {
 func TestPgBranchCatchUp(t *testing.T) {
 	s, err := OpenMem(t, 0)
 	Must(t, err)
-	MustExec(t, s.DB, `ALTER TABLE tasks DROP COLUMN next_sprint`)
 	MustExec(t, s.DB, `DROP TABLE task_imports`)
 	rerunFrom(t, s, pgGoStep+"branch-catch-up")
 	var n int
-	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM information_schema.columns
-		WHERE table_name = 'tasks' AND column_name = 'next_sprint' OR table_name = 'task_imports' AND column_name = 'id'`).Scan(&n))
+	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM information_schema.tables
+		WHERE table_name = 'task_imports'`).Scan(&n))
 	if n < 1 || pgCount(t, s.DB, "task_imports") != 0 {
 		t.Fatalf("the skipped steps were not applied: %d", n)
 	}

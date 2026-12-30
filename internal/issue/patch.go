@@ -60,6 +60,9 @@ type Patch struct {
 	IfUpdatedAt string `json:"if_updated_at"`
 	// Отмена добавления в спринт: начатая задача выходит без смены статуса. Только из PlanInput.Undo.
 	LeaveStarted bool `json:"-"`
+	// The sprint is the draft this issue waited in, now planned: the move is decided as from "next", and the row is
+	// written only if the status changes with it.
+	fromDraft    bool
 	CreateLabels bool `json:"create_labels"`
 	// "" — снять.
 	Parent *string `json:"-"`

@@ -137,7 +137,18 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 	next := *cur
 	next.SprintID, next.NextSprint, next.SprintName = nil, false, ""
 	var back any = i18n.Key("ev.v.backlog")
-	switch x := m.from.(type) {
+	// a draft that has become a sprint since is that sprint
+	from, filled := m.from, false
+	if k, ok := from.(i18n.K); ok && k.Key == "ev.v.next_sprint" {
+		id, found, err := tx.FilledSince(ctx, events[i].At)
+		if err != nil {
+			return err
+		}
+		if found {
+			from, filled = tx.SprintName(ctx, id), true
+		}
+	}
+	switch x := from.(type) {
 	case i18n.K:
 		if x.Key == "ev.v.next_sprint" {
 			next.NextSprint, back = true, i18n.Key("ev.v.next_sprint")
@@ -161,28 +172,41 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 	}
 	parts := []i18n.M{Ev("ev.chg", Fld("Sprint"), left, back, Paren{Ev("ev.why_undo")})}
 	d := &decision{author: who, cur: cur, next: &next, descEvent: -1}
-	if m.statusFrom != nil {
+	if m.statusFrom != nil || filled {
 		wf, err := LoadWorkflow(ctx, tx, cur.WorkflowID)
 		if err != nil {
 			return err
 		}
-		was, st := statusOf(wf, *m.statusTo), statusOf(wf, *m.statusFrom)
-		if was == nil || was.Key != cur.Status {
-			return i18n.Conflict("err.undo.changed", handle)
-		}
-		if m.statusFrom.WF != wf.ID || st == nil {
-			return i18n.Conflict("err.undo.gone", handle)
-		}
-		// one step is what the sprint itself does to a status, under the right to plan alone
-		if m.steps > 1 {
-			if err := (&upd{tx: tx, d: d}).mayTransition(ctx); err != nil {
-				return err
+		now := wf.Status(cur.Status)
+		st := now
+		if m.statusFrom != nil {
+			was := statusOf(wf, *m.statusTo)
+			st = statusOf(wf, *m.statusFrom)
+			if was == nil || was.Key != cur.Status {
+				return i18n.Conflict("err.undo.changed", handle)
+			}
+			if m.statusFrom.WF != wf.ID || st == nil {
+				return i18n.Conflict("err.undo.gone", handle)
+			}
+			// one step is what the sprint itself does to a status, under the right to plan alone
+			if m.steps > 1 {
+				if err := (&upd{tx: tx, d: d}).mayTransition(ctx); err != nil {
+					return err
+				}
 			}
 		}
-		parts = append(parts, Ev("ev.chg", Fld("State"), StOf(wf, was), StOf(wf, st), Paren(nil)))
-		next.Status, next.Category = st.Key, st.Category
-		if !workflow.IsClosed(st.Category) {
-			next.DoneAt = ""
+		// the planned sprint the draft became takes nothing that stays in the backlog
+		if filled && wf.Project == "" && st != nil && st.Category == "backlog" {
+			if to := wf.SprintEnterStatus(st.Key); to != "" {
+				st = wf.Status(to)
+			}
+		}
+		if now != nil && st != nil && st.Key != now.Key {
+			parts = append(parts, Ev("ev.chg", Fld("State"), StOf(wf, now), StOf(wf, st), Paren(nil)))
+			next.Status, next.Category = st.Key, st.Category
+			if !workflow.IsClosed(st.Category) {
+				next.DoneAt = ""
+			}
 		}
 	}
 	d.events = []i18n.M{Join(parts...)}

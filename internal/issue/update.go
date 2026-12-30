@@ -71,10 +71,14 @@ func Apply(ctx context.Context, tx Tx, id int64, p Patch, warned *[]string) erro
 	if err != nil {
 		return err
 	}
+	if p.fromDraft {
+		cur.SprintID, cur.SprintName, cur.SprintState, cur.NextSprint = nil, "", "", true
+	}
 	d, err := decide(ctx, tx, cur, p, warned)
 	if err != nil || d.noop {
 		return err
 	}
+	d.unsaved = p.fromDraft && d.next.Status == cur.Status && d.next.Category == cur.Category
 	return d.write(ctx, tx, id)
 }
 
@@ -95,6 +99,7 @@ type decision struct {
 	comment     string
 	relink      bool
 	effects     []effect
+	unsaved     bool // the events are all there is to write
 }
 
 type parentChange struct {
@@ -717,8 +722,10 @@ func (u *upd) finish() error {
 // Решений здесь нет.
 func (d *decision) write(ctx context.Context, tx Tx, id int64) error {
 	if len(d.events) > 0 {
-		if err := tx.Save(ctx, id, *d.next); err != nil {
-			return err
+		if !d.unsaved {
+			if err := tx.Save(ctx, id, *d.next); err != nil {
+				return err
+			}
 		}
 		if d.relink {
 			if err := tx.LinkAssignee(ctx, id); err != nil {

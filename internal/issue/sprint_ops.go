@@ -14,7 +14,7 @@ import (
 
 func SprintSubject(id int64) string { return "sprint:" + strconv.FormatInt(id, 10) }
 
-func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author string) (int64, error) {
+func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author string) (int64, Adopted, error) {
 	tx := u.SprintTx()
 	name := ""
 	if in.Name != nil {
@@ -25,111 +25,139 @@ func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author stri
 	}
 	name, err := CheckSprintName(name)
 	if err != nil {
-		return 0, err
+		return 0, Adopted{}, err
 	}
 	taken, err := tx.SprintNameTaken(ctx, name, 0)
 	if err != nil {
-		return 0, err
+		return 0, Adopted{}, err
 	}
 	if taken {
-		return 0, i18n.Conflict("err.conflict.sprint_exists", name)
+		return 0, Adopted{}, i18n.Conflict("err.conflict.sprint_exists", name)
 	}
 	sp := Sprint{}
 	if _, err := SprintChanges(&sp, in); err != nil {
-		return 0, err
+		return 0, Adopted{}, err
 	}
-	id, err := tx.InsertSprint(ctx, name, sp)
+	id, adopted, err := plantSprint(ctx, u, name, sp, author)
 	if err != nil {
-		return 0, err
+		return 0, adopted, err
 	}
-	return id, u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_created", name))
+	return id, adopted, u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_created", name))
 }
 
-// Не новый: не пущенные правилами не должны перепрыгнуть ближайший.
-// Issues the writer may not plan keep the mark; only the visible ones are reported.
-func adoptMarked(ctx context.Context, u SprintUnit, author string) (Adopted, error) {
+// Adds a planned sprint and gives the nearest one the issues that waited for the next. With no planned sprint before it,
+// the draft becomes the new one, and its issues are in it already.
+// Issues the writer may not plan go on waiting; only the visible ones are reported.
+func plantSprint(ctx context.Context, u SprintUnit, name string, sp Sprint, author string) (int64, Adopted, error) {
 	var out Adopted
 	tx := u.SprintTx()
 	all, err := tx.NextMarked(ctx, false)
-	if err != nil || len(all) == 0 {
-		return out, err
+	if err != nil {
+		return 0, out, err
 	}
 	seen, err := tx.NextMarked(ctx, true)
 	if err != nil {
-		return out, err
+		return 0, out, err
 	}
 	visible := map[int64]bool{}
 	for _, t := range seen {
 		visible[t.ID] = true
 	}
+	var id int64
+	filled := false
+	before, _, err := u.ResolveSprint(ctx, "next")
+	if err != nil {
+		return 0, out, err
+	}
+	if before == nil {
+		if id, filled, err = tx.FillDraft(ctx, name, sp); err != nil {
+			return 0, out, err
+		}
+	}
+	if !filled {
+		if id, err = tx.InsertSprint(ctx, name, sp); err != nil {
+			return 0, out, err
+		}
+	}
+	if len(all) == 0 {
+		return id, out, nil
+	}
+	// Не новый: не пущенные правилами не должны перепрыгнуть ближайший.
 	nearest, _, err := u.ResolveSprint(ctx, "next")
 	if err != nil || nearest == nil {
-		return out, err
+		return id, out, err
 	}
 	into, err := LoadSprint(ctx, tx, *nearest)
 	if err != nil {
-		return out, err
+		return id, out, err
 	}
 	tasks := u.Tasks()
 	ref := strconv.FormatInt(into.ID, 10)
 	for _, t := range all {
 		cur, err := tasks.Current(ctx, t.ID)
 		if err != nil {
-			return out, err
+			return id, out, err
 		}
 		assignee, err := tasks.AssigneeID(ctx, t.ID)
 		if err != nil {
-			return out, err
+			return id, out, err
 		}
 		authorID, err := tasks.AuthorID(ctx, t.ID)
 		if err != nil {
-			return out, err
+			return id, out, err
 		}
 		if !WriterOf(ctx).CanOn(PermPlan, cur.Project, assignee, authorID) {
 			if visible[t.ID] && !cur.ProjectArchived && !workflow.IsClosed(cur.Category) {
 				out.Skipped = append(out.Skipped, t)
 				out.Into = into.Name
 			}
+			if filled {
+				if err := u.SetNextSprint(ctx, t.ID, true, false); err != nil {
+					return id, out, err
+				}
+			}
 			continue
 		}
 		if cur.ProjectArchived || workflow.IsClosed(cur.Category) {
 			if err := u.SetNextSprint(ctx, t.ID, false, !cur.ProjectArchived); err != nil {
-				return out, err
+				return id, out, err
 			}
 			if !cur.ProjectArchived {
 				msg := Ev("ev.chg", Fld("Sprint"), i18n.Key("ev.v.next_sprint"), i18n.Key("ev.v.backlog"), Paren(nil))
 				if err := u.Emit(ctx, &EntryAppended{Task: t.ID, Author: author, Event: msg}); err != nil {
-					return out, err
+					return id, out, err
 				}
 			}
 			continue
 		}
 		var warned []string
-		err = Apply(ctx, tasks, t.ID, Patch{Sprint: &ref, AckWarnings: true, Author: author}, &warned)
+		err = Apply(ctx, tasks, t.ID, Patch{Sprint: &ref, AckWarnings: true, Author: author, fromDraft: filled}, &warned)
 		list := &out.Tasks
 		switch {
 		case errors.Is(err, i18n.ErrInvalid) || errors.Is(err, i18n.ErrConflict):
 			list = &out.Skipped
 			t.Reason = i18n.ErrText(i18n.LangOfCtx(ctx), err)
+			if filled {
+				if err := u.SetNextSprint(ctx, t.ID, true, false); err != nil {
+					return id, out, err
+				}
+			}
 		case err != nil:
-			return out, err
+			return id, out, err
 		}
 		if visible[t.ID] {
 			*list = append(*list, t)
 			out.Into = into.Name
 		}
 	}
-	return out, nil
+	return id, out, nil
 }
 
 // id перечитывает вызывающий.
 func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64, adopted Adopted, err error) {
 	ctx = prefetchMarkedRuleGit(ctx, r)
 	err = r.Write(ctx, func(u SprintUnit) error {
-		if id, err = insertSprint(ctx, u, in, in.Author); err != nil {
-			return err
-		}
-		adopted, err = adoptMarked(ctx, u, u.Author(in.Author))
+		id, adopted, err = insertSprint(ctx, u, in, u.Author(in.Author))
 		return err
 	})
 	return id, adopted, err
@@ -258,13 +286,11 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 		return target, nil
 	case TailNew:
 		if in.NewSprint != nil && in.NewSprint.Name != nil && strings.TrimSpace(*in.NewSprint.Name) != "" {
-			nid, err := insertSprint(ctx, u, *in.NewSprint, author)
+			nid, adopted, err := insertSprint(ctx, u, *in.NewSprint, author)
 			if err != nil {
 				return nil, err
 			}
-			if res.Adopted, err = adoptMarked(ctx, u, author); err != nil {
-				return nil, err
-			}
+			res.Adopted = adopted
 			return LoadSprint(ctx, tx, nid)
 		}
 		name, err := ContinuedName(sp.Name, func(n string) (bool, error) { return tx.SprintNameTaken(ctx, n, 0) })
@@ -274,13 +300,11 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 		if _, err := CheckSprintName(name); err != nil {
 			return nil, err
 		}
-		nid, err := tx.InsertSprint(ctx, name, Sprint{Goal: sp.Goal, Capacity: sp.Capacity})
+		nid, adopted, err := plantSprint(ctx, u, name, Sprint{Goal: sp.Goal, Capacity: sp.Capacity}, author)
 		if err != nil {
 			return nil, err
 		}
-		if res.Adopted, err = adoptMarked(ctx, u, author); err != nil {
-			return nil, err
-		}
+		res.Adopted = adopted
 		target, err := LoadSprint(ctx, tx, nid)
 		if err != nil {
 			return nil, err

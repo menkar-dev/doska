@@ -175,7 +175,7 @@ func TestImportJira(t *testing.T) {
 	if n := count(t, s, "SELECT COUNT(*) FROM watchers WHERE who = 'sample.person'"); n != 2 {
 		t.Errorf("исполнитель следит за %d", n)
 	}
-	if count(t, s, "SELECT COUNT(*) FROM sprint_members") != sprintsBefore || count(t, s, "SELECT COUNT(*) FROM tasks WHERE sprint IS NOT NULL OR next_sprint <> 0") != 0 {
+	if count(t, s, "SELECT COUNT(*) FROM sprint_members") != sprintsBefore || count(t, s, "SELECT COUNT(*) FROM tasks WHERE sprint IS NOT NULL") != 0 {
 		t.Error("спринты тронуты")
 	}
 

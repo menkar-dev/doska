@@ -28,15 +28,15 @@ func (s *Store) taskRepo() taskRepo {
 func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
 
 // Аргумент — номер ближайшего запланированного (0 — нет).
-const NextSprintSQL = `((t.next_sprint = 1 AND st.category NOT IN ('done', 'cancelled')) OR COALESCE(t.sprint, 0) = NULLIF(?, 0))`
+const NextSprintSQL = `((` + inDraftSQL + ` AND st.category NOT IN ('done', 'cancelled')) OR COALESCE(sp.id, 0) = NULLIF(?, 0))`
 
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
 
 const taskCols = `t.id, t.title, t.description, st.status_key, COALESCE(t.project, ''), t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
-	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), t.sprint, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
-	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom, t.next_sprint, t.assignee_id, t.author_id`
+	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), sp.id, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
+	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom, ` + inDraftSQL + `, t.assignee_id, t.author_id`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -48,7 +48,7 @@ func scanTask(r scanner) (*Task, error) {
 	var seq, fixv, spr, assignee, author sql.NullInt64
 	var remaining sql.NullInt64
 	var prefix string
-	var next int
+	var next bool
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
@@ -70,7 +70,7 @@ func scanTask(r scanner) (*Task, error) {
 		v := spr.Int64
 		t.SprintID = &v
 	}
-	t.NextSprint = next != 0
+	t.NextSprint = next
 	if remaining.Valid {
 		v := int(remaining.Int64)
 		t.ExplicitMin = &v
@@ -339,7 +339,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	if f.Backlog {
 		f.Category = []string{"backlog"}
 		// Общий бэклог — то, что не взято в открытый спринт; вернувшиеся из закрытого видны.
-		where = append(where, "(t.sprint IS NULL OR sp.state = 'closed')")
+		where = append(where, "(sp.id IS NULL OR sp.state = 'closed')")
 		if f.Sort == "" {
 			f.Sort = "rank"
 		}
@@ -405,7 +405,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	switch v := strings.TrimSpace(f.Sprint); {
 	case v == "":
 	case strings.EqualFold(v, "none"), strings.EqualFold(v, "backlog"):
-		where = append(where, "t.sprint IS NULL")
+		where = append(where, "sp.id IS NULL")
 	case strings.EqualFold(v, "active"):
 		where = append(where, "sp.state = 'active'")
 	case strings.EqualFold(v, "next"):
@@ -418,7 +418,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	default:
 		// В замороженном составе — и задачи, переоткрытые и вынутые после завершения.
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-			where = append(where, "(t.sprint = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))")
+			where = append(where, "(sp.id = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))")
 			args = append(args, n, n)
 		} else {
 			where = append(where, `(sp.name = ? OR t.id IN (SELECT m.task_id FROM sprint_tasks m JOIN sprints x ON x.id = m.sprint_id
@@ -427,7 +427,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		}
 	}
 	if f.NextMarked {
-		where = append(where, "t.next_sprint = 1")
+		where = append(where, inDraftSQL)
 	}
 	var jq *JQLQuery
 	if strings.TrimSpace(f.JQL) != "" {
