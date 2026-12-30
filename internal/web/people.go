@@ -25,7 +25,8 @@ func peopleFuncs(lang string, p service.People) template.FuncMap {
 			if p.Name(sig) == sig {
 				return ""
 			}
-			return template.HTMLAttr(`title="` + template.HTMLEscapeString(p.Title(sig)) + `"`)
+			// the space is here: templates write <span{{whoAttr .}}>, which would otherwise make an element "spantitle"
+			return template.HTMLAttr(` title="` + template.HTMLEscapeString(p.Title(sig)) + `"`)
 		},
 		"isAgent":   p.IsAgent,
 		"ava":       func(sig string, large bool) template.HTML { return avatar(lang, p, sig, large) },
