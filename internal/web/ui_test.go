@@ -571,7 +571,7 @@ func TestBrowserAllProjectsColumnsByStatus(t *testing.T) {
 		}
 		u.wait("карточки обоих проектов в одной колонке", u.inCol(a.ID, "in_progress")+" && "+u.inCol(b.ID, "in_progress")+" && "+u.inCol(q.ID, "qa"))
 		var colors map[string]string
-		u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c, "::before").backgroundColor]))`, &colors)
+		u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c).borderTopColor]))`, &colors)
 		for k, want := range map[string]string{"ready": "#868e96", "in_progress": "#3b5bdb", "review": "#f08c00", "qa": "#7048e8"} {
 			if colors[k] != rgb(want) {
 				u.Errorf("колонка %s: цвет %q, ждали %s", k, colors[k], rgb(want))
@@ -1135,7 +1135,7 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 
 		colColors := func() map[string]string {
 			var got map[string]string
-			u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c, "::before").backgroundColor]))`, &got)
+			u.js(`Object.fromEntries([...document.querySelectorAll(".board .colh")].map((c) => [c.dataset.col, getComputedStyle(c).borderTopColor]))`, &got)
 			return got
 		}
 		got := colColors()

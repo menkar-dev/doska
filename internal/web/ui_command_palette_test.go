@@ -288,7 +288,7 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 		}
 		u.key("Escape")
 		u.wait("закрыто", `!document.querySelector("`+cmdBox+`")`)
-		if !u.jsBool(`document.activeElement === document.querySelector("header.top .me > summary")`) {
+		if !u.jsBool(`document.activeElement === document.querySelector("header.top .cmd-top")`) {
 			u.Errorf("фокус не вернулся на вызвавшую кнопку: %s", u.jsStr(`document.activeElement.outerHTML.slice(0, 80)`))
 		}
 		if u.jsBool(`document.getElementById("main").hasAttribute("inert")`) {

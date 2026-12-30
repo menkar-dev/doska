@@ -83,7 +83,7 @@ func TestBrowserScreenSpace(t *testing.T) {
 			u.open("/search?jql=project+%3D+spc")
 			u.wait("the results", `!!document.querySelector(".search-results")`)
 			if side := u.jsInt(`document.documentElement.scrollWidth - document.documentElement.clientWidth`); side > 0 {
-				u.Errorf("%s: search at 1280 is wider than the window by %d", lang, side)
+				u.Errorf("%s: search at 1280 is wider than the window by %d: %s", lang, side, u.jsStr(`[...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + .5).map((e) => e.tagName + "." + e.className + " " + Math.round(e.getBoundingClientRect().right)).slice(0, 12).join("; ")`))
 			}
 		}
 

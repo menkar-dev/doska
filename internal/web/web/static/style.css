@@ -655,13 +655,14 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 }
 @media (min-width: 761px) {
   .backlog > .row { min-height: 32px; padding-block: 2px; }
-  .backlog > .row .arrows button { min-height: 20px; }
+  .backlog > .row .arrows button, .backlog > .row .row-more { min-height: 20px; }
   .backlog > .row .pick { margin-block: 0; }
   #main:has(> .bl-bar) { padding-top: 8px; }
   .bl-bar { margin-bottom: 8px; }
 }
 @media (pointer: coarse) and (min-width: 761px) {
   .backlog > .row { min-height: 40px; padding-block: 4px; }
+  .backlog > .row .row-more { min-height: var(--ctl-h); }
 }
 @media (hover: none), (max-width: 760px) {
   .row-more { display: block; }

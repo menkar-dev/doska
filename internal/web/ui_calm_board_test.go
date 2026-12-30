@@ -119,7 +119,7 @@ func TestBrowserOverWIPStaysRed(t *testing.T) {
 		u.login()
 		u.open("/?project=wip&sprint=")
 		u.wait("over", `!!document.querySelector('.board .colh.over[data-col="doing"] .n')`)
-		if bg := u.jsStr(`getComputedStyle(document.querySelector('.colh.over .n')).backgroundColor`); bg == "rgba(0, 0, 0, 0)" {
+		if !u.jsBool(`getComputedStyle(document.querySelector('.colh.over')).backgroundColor !== getComputedStyle(document.querySelector('.board .colh:not(.over)[data-col="ready"]')).backgroundColor`) {
 			u.Errorf("an exceeded limit is not red")
 		}
 	})
