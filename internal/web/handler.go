@@ -29,6 +29,7 @@ type app struct {
 	// empty — no launch tokens: the board has no issuing secret
 	issueGen string
 	backup   *backupWatch // nil: not checked
+	second   *backupWatch // the second place of the copies; nil: there is none
 }
 
 func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler, error) {
@@ -37,7 +38,8 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
 	a := &app{store: st, svc: svc, pages: p, limiter: cfg.Limiter, pingEvery: cfg.runnerPing, issueGen: service.SecretGen(cfg.IssueSecret),
-		plainExternal: !cfg.HTTPSOnly && ExternalHosts(cfg.AllowedHosts), backup: newBackupWatch(cfg.BackupStateFile, cfg.now)}
+		plainExternal: !cfg.HTTPSOnly && ExternalHosts(cfg.AllowedHosts), backup: newBackupWatch(cfg.BackupStateFile, cfg.now),
+		second: newBackupWatch(cfg.SecondStateFile, cfg.now)}
 	if cfg.Token != "" {
 		a.sharedMode = cfg.sharedMode()
 	}
@@ -112,6 +114,9 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 		// the status stays 200: a late copy is no reason to restart the board
 		if _, late := a.backup.state(); late {
 			w.Write([]byte("backup: late\n"))
+		}
+		if _, late := a.second.state(); late {
+			w.Write([]byte("second backup: late\n"))
 		}
 	})
 	var h http.Handler = cfg.withActor(a.browserErrors(mux))

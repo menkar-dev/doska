@@ -72,6 +72,8 @@ type Config struct {
 	HealthSecret string
 	// the time of the last dump, written by pgbackup; empty: not checked
 	BackupStateFile string
+	// the same for the second place of the copies; empty: there is none
+	SecondStateFile string
 	// «МЕТОД путь»
 	open map[string]bool
 	// the board's address as the hook script reaches it; empty — the address the script was downloaded from
