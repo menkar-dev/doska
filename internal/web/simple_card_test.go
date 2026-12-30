@@ -216,3 +216,31 @@ func TestSimpleColumnFinishedSurvivesTheFullMode(t *testing.T) {
 		t.Errorf("an open card was finished by the switch: %+v", c)
 	}
 }
+
+// A column whose cards leave by category may itself receive cards: those stay where they came.
+func TestModeSwitchDoesNotChainMoves(t *testing.T) {
+	_, admin, _, _, _ := cardBoard(t)
+	const columns = "/api/v1/projects/fair/columns"
+	admin.want(t, "POST", columns, map[string]any{"label": "Checking"}, 201)
+	admin.want(t, "POST", columns, map[string]any{"label": "Ready"}, 201)
+	open, path := made(t, admin, map[string]any{"project": "fair"})
+	admin.want(t, "PATCH", path, map[string]any{"status": "checking"}, 200)
+	finished, path := made(t, admin, map[string]any{"project": "fair"})
+	admin.want(t, "PATCH", path, map[string]any{"status": "ready"}, 200)
+	admin.want(t, "PATCH", columns+"/ready", map[string]any{"category": "done"}, 200)
+	for _, mode := range []string{"full", "simple"} {
+		admin.want(t, "PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": mode}, 200)
+		for id, closed := range map[int64]bool{open: false, finished: true} {
+			var c struct {
+				Status, Category string
+				DoneAt           string `json:"done_at"`
+			}
+			if err := json.Unmarshal(admin.want(t, "GET", fmt.Sprintf("/api/v1/issues/%d", id), nil, 200), &c); err != nil {
+				t.Fatal(err)
+			}
+			if (c.DoneAt != "") != closed || (c.Category == "done") != closed {
+				t.Errorf("%s: card %d is %+v, closed must be %v", mode, id, c, closed)
+			}
+		}
+	}
+}

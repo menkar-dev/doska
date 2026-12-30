@@ -134,13 +134,9 @@ func planMode(ctx context.Context, wf WorkflowRepo, tx ProjectRepo, key, mode st
 }
 
 func returnMove(s *modeSwitch, p ParkedCard) Move {
-	from, to := s.next.Status(p.At), s.next.Status(p.Column)
-	m := Move{From: p.At, FromLabel: p.At, To: p.Column, ToLabel: to.Label, Count: 1, ToCategory: to.Category, FromWF: s.next.ID}
-	if from == nil {
-		from = s.cur.Status(p.At)
-		m.FromWF = s.cur.ID
-	}
-	if from != nil {
+	to := s.next.Status(p.Column)
+	m := Move{From: p.At, FromLabel: p.At, To: p.Column, ToLabel: to.Label, Count: 1, ToCategory: to.Category, FromWF: s.cur.ID}
+	if from := s.cur.Status(p.At); from != nil {
 		m.FromLabel, m.FromCategory = from.Label, from.Category
 	}
 	return m

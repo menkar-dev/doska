@@ -300,6 +300,22 @@ func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
 		u.click(`[data-edit-save]`)
 		u.waitField("the second save replaces", `.cdesc .md`, "Three tents")
 
+		// a title in conflict is not sent by the question about closing
+		u.click(`[data-open-edit="title"]`)
+		u.fill(`[data-editor]`, "Mine")
+		u.send("PATCH", issue, `{"title":"Theirs"}`)
+		u.key("Enter")
+		u.wait("the title conflict is told", `document.querySelector("#toast").className.includes("show") && document.querySelector("[data-editor]")?.value === "Mine"`)
+		u.dismissNextDialog()
+		u.click(`[data-close]`)
+		u.wait("asked about the title", `sessionStorage.getItem("__dlg")?.includes("not saved") && !document.querySelector("dialog[open]")`)
+		if got := u.jsStr(fmt.Sprintf(`fetch(%s).then((r) => r.json()).then((x) => x.title)`, jsq(issue))); got != "Theirs" {
+			t.Errorf("title after the question: %q", got)
+		}
+		u.js(`sessionStorage.removeItem("__dlg")`, nil)
+		u.js(`document.querySelector("[data-editor]").focus()`, nil)
+		u.key("Escape")
+
 		// a label another person added is not wiped by one added here
 		u.send("PATCH", issue, `{"tags":["food"],"create_labels":true}`)
 		u.clickUntil(`[data-pop="labels"]`, "labels", `!document.querySelector('[data-cpop="labels"]').hidden`)

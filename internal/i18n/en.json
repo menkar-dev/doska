@@ -3109,7 +3109,7 @@
   "js.simple.cancel": "Cancel",
   "js.simple.card_label": "New card",
   "js.simple.card_ph": "What needs to be done?",
-  "js.simple.col_label": "Column name",
+  "js.simple.col_label": "Column name",
   "js.simple.finish_ask": "Mark «%s» as finished? Cards in it: %d. Their closing date becomes today.",
   "js.simple.reopen_ask": "Unmark «%s» as finished? Cards in it: %d. Their closing dates will be removed.",
   "js.simple.del_empty": "Delete the column %s?",

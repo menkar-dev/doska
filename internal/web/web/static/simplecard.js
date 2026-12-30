@@ -131,10 +131,11 @@
     edit = null;
     const text = e.name === "description" ? e.text : e.text.replace(/\s+/g, " ").trim();
     if (save && text !== e.was) {
+      let send = saveText;
       if (e.name.startsWith("item-")) {
         const item = e.name.slice(5), list = holder(e.name).closest("[data-list]").dataset.list;
-        patch({ fields: { [list]: text ? { edit: [{ id: item, text }] } : { remove: [item] } } }, back ? backOf(e.name) : "");
-        return;
+        const fields = { [list]: text ? { edit: [{ id: item, text }] } : { remove: [item] } };
+        send = () => TB.ack((x) => TB.api("PATCH", url(), { fields, ...x }));
       }
       if (e.name === "title" && !text) {
         TB.say(T("js.simplecard.title_empty"), true);
@@ -142,13 +143,13 @@
         later(async () => {
           const sent = { ...e, text };
           try {
-            await saveText(sent);
+            await send(sent);
           } catch (err) {
             // the typed text stays in the field, with what the next save must be checked against
             if (edit) endEdit(true, false);
             edit = { ...sent, text: e.text };
             drawEdit(true);
-            TB.say(err.message, true);
+            if (!err.cancelled) TB.say(err.message, true);
             return;
           }
           await TB.refresh();
@@ -202,9 +203,10 @@
     if (closing) return;
     closing = true;
     if (edit && edit.name !== "description") endEdit(true, false);
-    await queue;
+    // a request that hangs, or a long upload, must not hold the window
+    const waiting = await Promise.race([queue.then(() => false), new Promise((ok) => setTimeout(ok, 2000, true))]);
     // replaced, so that Back does not open the card again
-    if (!typed() || await TB.yes(T("js.simplecard.discard"), { danger: true })) location.replace(win().dataset.back);
+    if (!(waiting || typed()) || await TB.yes(T("js.simplecard.discard"), { danger: true })) location.replace(win().dataset.back);
     else closing = false;
   }
 
@@ -283,6 +285,8 @@
     if (!e.target.matches("[data-editor]") || edit?.name === "description") return;
     // a refresh takes the field away too; only leaving it by hand saves
     setTimeout(() => {
+      // a dialog takes the focus too, and its answer decides about the text
+      if (document.querySelector("dialog[open]")) return;
       if (e.target.isConnected && !holder(edit?.name)?.contains(document.activeElement)) endEdit(true, false);
     }, 0);
   });
