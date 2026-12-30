@@ -10,6 +10,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 var scardRe = regexp.MustCompile(`<li class="scard" data-id="(\d+)"`)
@@ -140,7 +143,12 @@ func TestSimpleBoardOfAnArchivedProjectOffersNoColumnActions(t *testing.T) {
 }
 
 func TestSimpleBoardCardFace(t *testing.T) {
-	_, _, admin := simpleBoard(t)
+	_, st, admin := simpleBoard(t)
+	files, err := store.NewFiles(t.TempDir(), 1024, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Files = files
 	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
 	id, _ := made(t, admin, map[string]any{"project": "fair", "status": "in_progress", "assignee": "scout"})
 	other, _ := made(t, admin, map[string]any{"project": "fair"})
