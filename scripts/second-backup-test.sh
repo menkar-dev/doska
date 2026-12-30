@@ -203,9 +203,17 @@ docker volume create --driver local --opt type=tmpfs --opt device=tmpfs --opt o=
 docker run -d --name "$P-holder" -v "$P-full":/f "$PG_IMAGE" sleep 900 >/dev/null
 docker exec "$P-holder" touch /f/.doska-backups
 once -v "$P-full":/second >"$WORK/out" || die "$(cat "$WORK/out")"
-docker exec "$P-holder" sh -c 'cat /dev/zero >/f/filler 2>/dev/null; true'
+# room for a small attachment, not for the dump
+docker exec "$P-holder" sh -c 'cat /dev/zero >/f/filler 2>/dev/null; truncate -s -40K /f/filler'
+attach four.bin "attachment four" >/dev/null
 dump
+atts() { docker exec "$P-holder" sh -c 'cd /f/attachments && stat -c "%n %i" *' | tr -d '\r' | sort; }
+was=$(atts | wc -l)
 ! once -v "$P-full":/second >"$WORK/out" || die "sent to a full place"
+atts >"$WORK/atts"
+[ "$(wc -l <"$WORK/atts")" = $((was + 1)) ] || die "the attachment did not go before the dump: $(cat "$WORK/out")"
+! once -v "$P-full":/second >"$WORK/out" || die "sent to a full place"
+[ "$(atts)" = "$(cat "$WORK/atts")" ] || die "an attachment that had arrived was sent again"
 [ "$(docker exec "$P-holder" sh -c 'ls /f/*.dump.gpg | wc -l' | tr -d '\r')" = 3 ] || die "a copy was lost on a full place"
 once -v "$P-full":/second -e BACKUP_KEEP=1 >"$WORK/out" || die "$(cat "$WORK/out")"
 [ "$(docker exec "$P-holder" sh -c 'ls /f/*.dump.gpg | wc -l; ls /f/filler | wc -l' | tr -d '\r' | tr '\n' ' ')" = "1 1 " ] ||
@@ -232,7 +240,7 @@ nas() { docker exec "$P-nas" sh -c "cd /home/keeper/copies && $1" | tr -d '\r'; 
 nas 'touch .doska-backups; chown keeper .doska-backups'
 send >"$WORK/out" || die "$(cat "$WORK/out")"
 [ "$(nas 'ls *.dump.gpg | wc -l')" = 3 ] && [ "$(nas 'ls *.dump.counts.gpg | wc -l')" = 3 ] &&
-	[ "$(nas 'ls attachments | wc -l')" = $((base + 2)) ] || die "$(nas 'ls -R')"
+	[ "$(nas 'ls attachments | wc -l')" = $((base + 3)) ] || die "$(nas 'ls -R')"
 [[ $(state) -gt 1000 ]] || die "state: $(state)"
 ok "sent over SFTP"
 

@@ -271,6 +271,11 @@ rotate() {
 		[ -f "$WORK/lists/$d.files" ] || return 0
 		while read -r h; do needed+="$(att_name "$h").gpg "; done <"$WORK/lists/$d.files"
 	done
+	# вложения копии, которая ещё не дошла: иначе после обрыва связи их пришлось бы слать заново
+	for d in $( (local_dumps; echo "$have") | newest); do
+		[ -f "$WORK/lists/$d.files" ] || continue
+		while read -r h; do needed+="$(att_name "$h").gpg "; done <"$WORK/lists/$d.files"
+	done
 	drop=()
 	for f in $(grep -E "$ATT_RE(\\.part)?\$" <<<"$att" || true); do
 		[[ $needed == *" $f "* ]] || drop+=("attachments/$f")

@@ -467,7 +467,8 @@ page, `/healthz` answers a line `second backup: late`, and the service turns `un
 the copies, nor the keys, nor the address.
 
 Right after the setup try a restore: the `fetch` command below into an empty volume (`-v doska_fetch_test:/restore`)
-proves that the key you kept opens what was sent.
+proves that the key you kept opens what was sent. Then remove that volume (`docker volume rm doska_fetch_test`, the
+copy in it is not encrypted) and take the private key off this computer.
 
 A place belongs to one key: it keeps the key's fingerprint in `.doska-backups-key`. With another key nothing is sent or
 removed there, and the board says so. For a new key give a new, empty folder (with its `.doska-backups`), and keep the
