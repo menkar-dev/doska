@@ -68,7 +68,10 @@ func TestBrowserProjectFieldSettings(t *testing.T) {
 		u.js(`const s = document.querySelector("[data-fs-type]"); s.value = "bug"; s.dispatchEvent(new Event("change", {bubbles: true}))`, nil)
 		u.wait("у бага всё унаследовано", `!document.querySelector(".fs-table tbody").inert && [...document.querySelectorAll(".fs-table tbody tr")].every((r) => r.classList.contains("inh"))`)
 		u.press(fsBox("assignee", "required"), " ")
-		u.until("assignee required for bugs", func() bool { _, _, r := u.fieldConfig("bug"); return r["assignee"].Required && r["assignee"].Source == "project+type" })
+		u.until("assignee required for bugs", func() bool {
+			_, _, r := u.fieldConfig("bug")
+			return r["assignee"].Required && r["assignee"].Source == "project+type"
+		})
 		u.wait("своё видно", `!document.querySelector('.fs-table tr[data-fs="assignee"]').classList.contains("inh") && document.querySelectorAll(".fs-table tr:not(.inh) [data-fs-reset]").length === 1`)
 		u.press(`.fs-table tr[data-fs="assignee"] [data-fs-reset]`, "Enter")
 		u.until("back to inherited", func() bool { own, _, r := u.fieldConfig("bug"); return !own && !r["assignee"].Required })
