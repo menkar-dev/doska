@@ -636,6 +636,7 @@ type common struct {
 	ctx          context.Context
 	ReadOnly     bool       // нигде нет права писать: кнопки изменения скрыты
 	SN           i18n.Names // имена статусов по ролям в процессе страницы
+	NoQueue      bool       // the workflow of the page has no queue: a sprint takes an issue as it is
 	// считается только для списков
 	GroupsCollapsed bool
 	Create          createForm // lists of the new issue dialog
@@ -659,7 +660,9 @@ func (c common) names() i18n.Names {
 	return c.SN
 }
 
-func (c *common) forWorkflow(w *workflow.Workflow) { c.SN = workflow.NamesOfWorkflow(w, c.Lang) }
+func (c *common) forWorkflow(w *workflow.Workflow) {
+	c.SN, c.NoQueue = workflow.NamesOfWorkflow(w, c.Lang), w != nil && w.NoQueue()
+}
 
 type lateBackup struct {
 	At       string // empty when there is no copy at all
@@ -697,10 +700,6 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		versions, _ = a.svc.Versions().List(r.Context(), p, true)
 	}
 	sprints, _ := a.svc.Sprints().List(r.Context(), false)
-	var sn i18n.Names // страница задачи берёт имена процесса задачи сама (forWorkflow)
-	if nav != "task" {
-		sn = a.svc.Workflows().StatusNames(r.Context(), r.URL.Query().Get("project"), langOf(r))
-	}
 	me := ""
 	ownerName := store.Owner()
 	if p := service.PrincipalOf(r.Context()); p != nil {
@@ -721,10 +720,15 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
-	return common{Create: a.createForm(r.Context(), projects, sprints), UsageOn: a.svc.Usage().Enabled(), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Backup: backup, SecondBackup: second, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
+	c := common{Create: a.createForm(r.Context(), projects, sprints), UsageOn: a.svc.Usage().Enabled(), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Backup: backup, SecondBackup: second, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		People: people, Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, ShowArchived: show,
-		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), SN: sn}
+		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
+	// страница задачи берёт имена процесса задачи сама
+	if nav != "task" {
+		c.forWorkflow(a.svc.Workflows().PageModel(r.Context(), r.URL.Query().Get("project")))
+	}
+	return c
 }
 
 type pageNames interface {
@@ -821,6 +825,8 @@ type column struct {
 	WIP      *int
 	Category string
 	Chosen   bool // shown by the saved column setting
+	// the status holds the issues of a sprint though its category is backlog: workflow.SprintQueue
+	SprintQueue bool
 	// разные лимиты на один ключ — числа нет
 	wipMixed bool
 	seen     int  // сколько процессов описывают этот ключ
@@ -836,6 +842,9 @@ func (c *column) WIPText() string {
 }
 
 func (c *column) Over() bool { return c.WIP != nil && c.Total > *c.WIP }
+
+// InSprint: a card added to the column joins the sprint of the board.
+func (c *column) InSprint() bool { return c.Category != "backlog" || c.SprintQueue }
 
 func (c *column) Limit() int { return *c.WIP }
 
@@ -941,8 +950,19 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	}
 	backlogToo := cats[0] == "backlog"
 	sprintBoard := f.Sprint != "" && !strings.EqualFold(f.Sprint, "none")
+	// No sprint is chosen: the board of them all. A queue of sprints (workflow.SprintQueue) holds there what waits in an
+	// open sprint, the panel the rest. A column chosen for the board holds everything, as on any board.
+	allSprints := !simple && f.Sprint == ""
+	sprintOnly := func(c *column) bool { return allSprints && c.Category == "backlog" && !c.Chosen }
+	type wfStatus struct {
+		wf  int64
+		key string
+	}
+	queues := map[wfStatus]bool{}
 	if len(saved) > 0 {
 		f.Category = nil // any status may be a column, and hidden ones are counted
+	} else if allSprints {
+		f.Category, f.Queued = append([]string{"backlog"}, cats...), true
 	}
 	var bar quickBar
 	if !simple {
@@ -966,17 +986,19 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		layout = service.BoardLayout(wf.Statuses, saved)
 		for _, slot := range layout {
 			st := slot.Status
-			if !slot.Drawn(backlogToo, f.IncludeArchived || simple) {
+			queue := wf.SprintQueue(&st)
+			queues[wfStatus{wf.ID, st.Key}] = queue
+			if !slot.Drawn(backlogToo || allSprints && queue, f.IncludeArchived || simple) {
 				continue
 			}
 			c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, Category: st.Category,
-				Chosen: slot.Listed && slot.Shown}
+				Chosen: slot.Listed && slot.Shown, SprintQueue: queue}
 			cols = append(cols, c)
 			byKey[st.Key] = c
 		}
 	} else {
 		// Процессы делят ключи статусов: колонка одна на ключ, порядок первого процесса, чужие ключи — после предыдущего соседа.
-		wfs, err := a.svc.Workflows().Views(r.Context())
+		wfs, err := a.svc.Workflows().Models(r.Context())
 		if err != nil {
 			uiErr(w, r, err)
 			return
@@ -984,10 +1006,14 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		for _, w := range wfs {
 			prev := -1
 			for _, st := range w.Statuses {
-				if (st.Category == "backlog" && cats[0] != "backlog") || (st.Category == "cancelled" && !f.IncludeArchived) {
+				// a workflow no project works by brings no queue of sprints to the board of everybody
+				queue := len(w.Projects) > 0 && w.SprintQueue(&st)
+				queues[wfStatus{w.ID, st.Key}] = queue
+				if (st.Category == "backlog" && !backlogToo && !(allSprints && queue)) || (st.Category == "cancelled" && !f.IncludeArchived) {
 					continue
 				}
 				if c := byKey[st.Key]; c != nil {
+					c.SprintQueue = c.SprintQueue || queue
 					// лимит только если все процессы с этим ключом согласны
 					c.seen++
 					if (c.WIP == nil) != (st.WIP == nil) || (c.WIP != nil && *c.WIP != *st.WIP) {
@@ -1000,7 +1026,8 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 					}
 					continue
 				}
-				c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, seen: 1, Category: st.Category}
+				c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, seen: 1, Category: st.Category,
+					SprintQueue: queue}
 				byKey[st.Key] = c
 				cols = append(cols[:prev+1], append([]*column{c}, cols[prev+1:]...)...)
 				prev++
@@ -1012,9 +1039,15 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 			c.WIP = nil
 		}
 	}
+	waits := func(t *store.Task) bool {
+		return queues[wfStatus{t.WorkflowID, t.Status}] && t.SprintID != nil && t.SprintState != "closed"
+	}
+	if f.Queued {
+		tasks = slices.DeleteFunc(tasks, func(t *store.Task) bool { return t.Category == "backlog" && !waits(t) })
+	}
 	for _, cd := range a.cards(r, tasks) {
 		c := byKey[cd.Status]
-		if c == nil {
+		if c == nil || sprintOnly(c) && !waits(cd.Task) {
 			continue
 		}
 		c.Cards = append(c.Cards, cd)
@@ -1023,9 +1056,10 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		}
 	}
 	// правило «статус ⇔ спринт» не оставляет в спринте задач бэклога
+	// a queue of sprints is not such a column: on the board of a sprint it stays, empty or not
 	kept := cols[:0]
 	for _, c := range cols {
-		if c.Category == "backlog" && len(c.Cards) == 0 && !simple && !c.Chosen {
+		if c.Category == "backlog" && len(c.Cards) == 0 && !simple && !c.Chosen && !(sprintBoard && c.SprintQueue) {
 			continue
 		}
 		kept = append(kept, c)
@@ -1036,6 +1070,10 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		return
 	}
 	a.markAddable(r.Context(), cols, f.Project, sprint)
+	for _, c := range cols {
+		// a new issue has no sprint here, so it would go to the panel
+		c.Add = c.Add && !sprintOnly(c)
+	}
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	c := a.common(r, "board", "title.board")
 	showPanel := !simple && !service.BacklogInColumns(layout, sprintBoard) &&
@@ -1047,6 +1085,16 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 			shown += len(col.Cards)
 		}
 		away := hiddenOnBoard(tasks, layout, backlogToo, f.IncludeArchived, showPanel && !sprintBoard)
+		// hiddenOnBoard goes by status, and of a queue of sprints a part is on the board
+		if allSprints {
+			onBoard := map[int64]bool{}
+			for _, col := range cols {
+				for _, cd := range col.Cards {
+					onBoard[cd.ID] = true
+				}
+			}
+			away = slices.DeleteFunc(away, func(t *store.Task) bool { return onBoard[t.ID] })
+		}
 		if hidden = len(away); hidden > 0 {
 			hiddenURL = hiddenSearchURL(f, away)
 		}
@@ -1104,7 +1152,7 @@ func (a *app) simpleProject(ctx context.Context, key string) bool {
 // Отобрано ли на доске что-то сверх проекта и спринта.
 func narrowed(f store.Filter) bool {
 	f.Project, f.Sprint, f.Category, f.Status, f.Sort = "", "", nil, nil, ""
-	f.IncludeArchived, f.ArchivedProject = false, false
+	f.IncludeArchived, f.ArchivedProject, f.Queued = false, false, false
 	return !reflect.DeepEqual(f, store.Filter{})
 }
 
@@ -1121,7 +1169,7 @@ func countColumns(ctx context.Context, list func(context.Context, store.Filter) 
 		return nil
 	}
 	n := map[string]int{}
-	if _, err := list(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Status: keys,
+	if _, err := list(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Queued: f.Queued, Status: keys,
 		IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject, CountByStatus: n}); err != nil {
 		return err
 	}
