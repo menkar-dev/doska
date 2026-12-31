@@ -33,7 +33,7 @@
   <div class="yt-tools">
     {{template "group-switch" (dict "Path" "/sprints/plan" "Mode" .Group "Q" .Query "Collapsed" .GroupsCollapsed)}}
     {{if .Tabs}}<nav class="yt-seg" aria-label="{{tr "pl.sprint"}}">
-      {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{trk "pl.state." .State}}</a>{{end}}
+      {{range .Tabs}}<a href="/sprints/plan?sprint={{.ID}}{{template "plan-qs" $}}" title="{{.Name}}" {{if and $.Sel (eq .ID $.Sel.ID)}}class="on" aria-current="page"{{end}}>{{.Name}} · {{trk "pl.state." .State}}</a>{{end}}
     </nav>{{end}}
     {{if canAny "plan"}}<button type="button" class="yt-btn yt-toggle" data-strip-toggle aria-pressed="{{.StripOn}}" title="{{tr "pl.strip_hint"}}">{{tr "pl.strip"}}</button>{{end}}
     {{if canSprint 0}}<button type="button" class="yt-btn" data-plan-new data-new="sprint" title="{{tr "pl.new_hint"}}">{{tr "pl.new"}}</button>{{end}}
