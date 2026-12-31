@@ -428,7 +428,7 @@
       }
       // settings pages hold unsaved input
       if (!main.querySelector("[data-settings]")) await refresh();
-      if (isSub(o.type) && !t.notes.length) say(T("js.app.subtask_created")); else announceCreated(t);
+      if (o.parent && isSub(t.type) && !t.notes.length) say(T("js.app.subtask_created")); else announceCreated(t);
     }
     if (!document.activeElement || document.activeElement === document.body) {
       const el = back.map((q) => document.querySelector(q)).find(Boolean);
