@@ -820,7 +820,8 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-pop .opt.free { color: var(--link); }
 .yt-pop .q { width: 100%; min-height: 30px; margin: 2px 0 4px; font-size: var(--fs-s); }
 .yt-pop .pf { border-top: 1px solid var(--line-2); margin-top: 4px; padding: 6px 8px 2px; font-size: var(--fs-xs); color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
-.yt-pop form, .yt-pop .yt-in { display: grid; gap: 6px; padding: 6px; margin: 0; }
+.yt-pop:has(> .yt-wl) { left: 8px; }          /* a time and a date side by side */
+.yt-pop form, .yt-pop .yt-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px; margin: 0; }
 .yt-pop .row2 { display: flex; gap: 6px; }
 .yt-pop .row2 > * { flex: 1 1 0; min-width: 0; }
 .yt-pop .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
