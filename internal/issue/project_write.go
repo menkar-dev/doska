@@ -486,8 +486,16 @@ func setBoardColumns(ctx context.Context, atx AdminTx, project string, cols, cur
 	return cols, atx.Audit(ctx, author, "board settings", ev)
 }
 
+func checklistForce(c ChecklistCfg) int {
+	if !c.Enabled {
+		return 0
+	}
+	return map[string]int{"warn": 1, "block": 2}[c.Mode]
+}
+
 // Неупомянутые поля остаются.
-func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[string]ChecklistCfg, author string) (map[string]ChecklistView, error) {
+// loosen: a list may also be made to check less, down to nothing.
+func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[string]ChecklistCfg, loosen bool, author string) (map[string]ChecklistView, error) {
 	var out map[string]ChecklistView
 	err := r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.ProjectTx()
@@ -513,6 +521,10 @@ func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[stri
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
+		was, err := tx.ChecklistViews(ctx, project)
+		if err != nil {
+			return err
+		}
 		for _, k := range keys {
 			if !known[k] {
 				return i18n.Invalid("err.checklist.unknown_field", k, strings.Join(fields, ", "))
@@ -520,6 +532,9 @@ func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[stri
 			c := in[k]
 			if err := validateChecklist(k, &c); err != nil {
 				return err
+			}
+			if !loosen && checklistForce(c) < checklistForce(was[k].ChecklistCfg) {
+				return i18n.Forbidden("err.checklist.person")
 			}
 			if err := tx.PutChecklist(ctx, k, project, c); err != nil {
 				return err

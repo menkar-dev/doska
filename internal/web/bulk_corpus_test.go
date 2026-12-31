@@ -196,7 +196,8 @@ func TestBulkCorpus(t *testing.T) {
 	restBoth("one bad: bad estimate", "POST", "/api/tasks/bulk", bulk([]int64{t4, t5}, map[string]any{"estimate": 4}))
 	restBoth("one bad: unknown label", "POST", "/api/tasks/bulk", bulk([]int64{t4, t5}, map[string]any{"add_labels": []string{"nolabel"}}))
 	restBoth("one bad: released version unknown", "POST", "/api/tasks/bulk", bulk([]int64{t4, t5}, map[string]any{"fix_version": "9.9"}))
-	restBoth("category backlog reopens a done task", "POST", "/api/tasks/bulk", bulk([]int64{t4, inClosed}, map[string]any{"category": "backlog"}))
+	restBoth("category backlog inside a sprint", "POST", "/api/tasks/bulk", bulk([]int64{t4, inClosed}, map[string]any{"category": "backlog"}))
+	restBoth("category backlog reopens a done task", "POST", "/api/tasks/bulk", bulk([]int64{inClosed}, map[string]any{"category": "backlog"}))
 	restBoth("one bad: category unknown", "POST", "/api/tasks/bulk", bulk([]int64{t4}, map[string]any{"category": "weird"}))
 	restBoth("category waiting", "POST", "/api/tasks/bulk", bulk([]int64{t4, t5}, map[string]any{"category": "waiting"}))
 

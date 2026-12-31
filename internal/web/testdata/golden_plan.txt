@@ -100,11 +100,11 @@
 
 ## dor warn [en]
 -- POST /api/sprints/3/plan 409
-{"code":"err.bulk.failed","error":"nothing changed, failed: #9: unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","failures":[{"id":9,"error":"unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","code":"err.rules.warn","warnings":["DoR: Спека"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"]}]}]}
+{"code":"err.bulk.failed","error":"nothing changed, failed: #9: unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","failures":[{"id":9,"error":"unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","code":"err.rules.warn","rules":["start.dor"],"warnings":["DoR: Спека"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"],"rule":"start.dor"}]}]}
 
 ## dor warn [ru]
 -- POST /api/sprints/3/plan 409
-{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #9: не отмечены пункты списков (режим warn): DoR: Спека — повторите с ack_warnings=true, чтобы всё равно перенести","failures":[{"id":9,"error":"не отмечены пункты списков (режим warn): DoR: Спека — повторите с ack_warnings=true, чтобы всё равно перенести","code":"err.rules.warn","warnings":["DoR: Спека"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"]}]}]}
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #9: не отмечены пункты списков (режим warn): DoR: Спека — повторите с ack_warnings=true, чтобы всё равно перенести","failures":[{"id":9,"error":"не отмечены пункты списков (режим warn): DoR: Спека — повторите с ack_warnings=true, чтобы всё равно перенести","code":"err.rules.warn","rules":["start.dor"],"warnings":["DoR: Спека"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"],"rule":"start.dor"}]}]}
 
 ## dor ack [en]
 -- POST /api/sprints/3/plan 200
@@ -134,21 +134,21 @@
 -- POST /api/sprints/2/plan 400
 {"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #7: неверный запрос: не в спринте Sprint A","failures":[{"id":7,"error":"неверный запрос: не в спринте Sprint A","code":"err.sprint.task_not_in"}]}
 
-## undo without if_updated_at [en]
+## undo in a plan [en]
 -- POST /api/sprints/2/plan 400
-{"code":"err.sprint.undo_need","error":"invalid request: undo: for task #7 give if_updated_at — the answer of the action being undone"}
+{"code":"err.sprint.undo_moved","error":"invalid request: undo is no longer a part of the plan: take the move back with POST /api/v1/issues/undo-move"}
 
-## undo without if_updated_at [ru]
+## undo in a plan [ru]
 -- POST /api/sprints/2/plan 400
-{"code":"err.sprint.undo_need","error":"неверный запрос: undo: для задачи #7 укажите if_updated_at — ответ отменяемого действия"}
+{"code":"err.sprint.undo_moved","error":"неверный запрос: undo больше не часть плана: перенос отменяет POST /api/v1/issues/undo-move"}
 
-## undo stale [en]
--- POST /api/sprints/2/plan 400
-{"code":"err.bulk.failed","error":"nothing changed, failed: #7: invalid request: is not in Sprint A","failures":[{"id":7,"error":"invalid request: is not in Sprint A","code":"err.sprint.task_not_in"}]}
+## remove stale [en]
+-- POST /api/sprints/3/plan 409
+{"code":"err.bulk.failed","error":"nothing changed, failed: #2: conflict: #2 was changed after you opened it (claude-dev, 2026-12-01T10:00:00.000Z). Nothing was saved — reload the page and repeat the edit","failures":[{"id":2,"error":"conflict: #2 was changed after you opened it (claude-dev, 2026-12-01T10:00:00.000Z). Nothing was saved — reload the page and repeat the edit","code":"err.conflict.stale","conflict":true}]}
 
-## undo stale [ru]
--- POST /api/sprints/2/plan 400
-{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #7: неверный запрос: не в спринте Sprint A","failures":[{"id":7,"error":"неверный запрос: не в спринте Sprint A","code":"err.sprint.task_not_in"}]}
+## remove stale [ru]
+-- POST /api/sprints/3/plan 409
+{"code":"err.bulk.failed","error":"ничего не изменено, не прошли: #2: конфликт: #2 изменили после того, как вы её открыли (claude-dev, 2026-12-01T10:00:00.000Z). Ничего не сохранено — перезагрузите страницу и повторите правку","failures":[{"id":2,"error":"конфликт: #2 изменили после того, как вы её открыли (claude-dev, 2026-12-01T10:00:00.000Z). Ничего не сохранено — перезагрузите страницу и повторите правку","code":"err.conflict.stale","conflict":true}]}
 
 ## if_updated_at for foreign task [en]
 -- POST /api/sprints/2/plan 400
@@ -165,14 +165,6 @@
 ## if_updated_at bad key [ru]
 -- POST /api/sprints/2/plan 400
 {"code":"err.sprint.if_updated_at","error":"неверный запрос: if_updated_at[\"NOPE-1\"]: не найдено: задача NOPE-1"}
-
-## undo dry [en]
--- POST /api/sprints/2/plan 400
-{"code":"err.bulk.failed","error":"nothing changed, failed: #7: invalid request: is not in Sprint A","failures":[{"id":7,"error":"invalid request: is not in Sprint A","code":"err.sprint.task_not_in"}]}
-
-## undo ok [en]
--- POST /api/sprints/2/plan 400
-{"code":"err.bulk.failed","error":"nothing changed, failed: #7: invalid request: is not in Sprint A","failures":[{"id":7,"error":"invalid request: is not in Sprint A","code":"err.sprint.task_not_in"}]}
 
 ## add if_updated_at ok [en]
 -- POST /api/sprints/3/plan 200

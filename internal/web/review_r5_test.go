@@ -124,7 +124,12 @@ func TestPlanUndoStartedTaskR5S7(t *testing.T) {
 	store.Must(t, store.ErrOnly(s.DB.Exec(`UPDATE tasks SET sprint = NULL WHERE id = ?`, started)))
 	plain := store.D46Task(t, s, "Обычная", "backlog", nil)
 	url := "/api/sprints/" + store.Itoa(cur.ID) + "/plan"
-	var added store.PlanResult
+	var added struct {
+		Tasks []struct {
+			ID        int64
+			UpdatedAt string `json:"updated_at"`
+		}
+	}
 	json.Unmarshal(call(t, srv, "POST", url, map[string]any{"add": []any{started, plain}, "author": "claude-test"}, 200), &added)
 	stamps := map[string]string{}
 	for _, tk := range added.Tasks {
@@ -133,13 +138,15 @@ func TestPlanUndoStartedTaskR5S7(t *testing.T) {
 	if tk, _ := s.Get(ctx, started); tk.Status != "in_progress" || tk.SprintID == nil {
 		t.Fatalf("начатая после добавления: %+v", tk)
 	}
-	call(t, srv, "POST", url, map[string]any{"remove": []any{started, plain}, "undo": true, "author": "claude-test"}, 400) // без if_updated_at
-	call(t, srv, "POST", url, map[string]any{"remove": []any{started, plain}, "undo": true, "author": "claude-test",
-		"if_updated_at": map[string]string{store.Itoa(started): "2020", store.Itoa(plain): stamps[store.Itoa(plain)]}}, 409)
+	undo := func(seen map[string]string, code int) {
+		t.Helper()
+		call(t, srv, "POST", "/api/v1/issues/undo-move", map[string]any{"ids": []any{started, plain}, "author": "claude-test", "if_updated_at": seen}, code)
+	}
+	undo(map[string]string{store.Itoa(started): "2020", store.Itoa(plain): stamps[store.Itoa(plain)]}, 409)
 	if tk, _ := s.Get(ctx, plain); tk.SprintID == nil {
 		t.Fatal("обычная откатилась, хотя группа должна быть всё или ничего")
 	}
-	call(t, srv, "POST", url, map[string]any{"remove": []any{started, plain}, "undo": true, "author": "claude-test", "if_updated_at": stamps}, 200)
+	undo(stamps, 200)
 	if tk, _ := s.Get(ctx, started); tk.SprintID != nil || tk.Status != "in_progress" {
 		t.Fatalf("начатая после отмены: %+v", tk)
 	}

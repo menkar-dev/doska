@@ -4,6 +4,22 @@
 
 ## Unreleased
 
+- Refusals and warnings name the rule of the process behind them: `rules` over REST, `structuredContent` over MCP. The
+  names, and the changes no rule is asked about, are in [docs/extensions.md](docs/extensions.md).
+- Behaviour changes, REST and MCP too:
+  - When an issue changes project, DoR, DoD and extensions of the new project are asked as for a new issue, and those of
+    the old one when the category of the status changes on the way.
+  - A started issue leaves a sprint for the backlog, also when a status is named in the same request.
+  - Finished work stays in the running sprint, also when another sprint is named.
+  - An issue in a sprint is not put into the backlog by its status alone: take it out of the sprint. The screen and
+    `allowed_statuses` no longer offer it. A done one opened again into the backlog leaves the running sprint with it.
+  - `undo` in `POST /sprints/{id}/plan` is refused: use `POST /issues/undo-move`.
+  - Completing a sprint leaves the unfinished issues of archived projects as they are and lists them in `archived_kept`.
+    When such a project is restored, they are still in the closed sprint: take them out by hand.
+  - Only a person who administers the project makes DoR and DoD check less or switches them off, not an agent or the
+    shared token.
+  - Rules of extensions sleep while a project is in the simple mode. A project with extensions on is switched to
+    it only by a person who administers the project.
 - The name of a collapsed column of the board starts under its coloured heading, not on it; on a grouped board it has room above and below.
 - On a computer an issue shows all its fields at once, empty ones too. On a phone four are in sight and the rest are one press away, as before.
 - The list of processes no longer shows the own columns of a simple project; a process kept for its way back to full mode says so instead of offering to delete it.

@@ -96,7 +96,6 @@ type RuleRefusal struct {
 type RefusedError struct {
 	Handle any
 	To     string
-	Simple bool
 	List   []RuleRefusal
 }
 
@@ -135,9 +134,8 @@ type moveAsk struct {
 	who      string
 	state    *State
 	from, to *workflow.WStatus // from is nil for a new issue
-	simple   bool
-	tags     []string // nil: read them
-	blockers []int64  // of a new issue, which has no links yet
+	tags     []string          // nil: read them
+	blockers []int64           // of a new issue, which has no links yet
 }
 
 func (a *moveAsk) answers(ctx context.Context, tx RuleFacts, s RuleSession) ([]RuleAnswer, error) {

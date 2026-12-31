@@ -57,10 +57,8 @@ type Patch struct {
 	Comment     string `json:"comment"`
 	Reason      string `json:"reason"` // приписывается к событиям изменения полей
 	// Задачу с тех пор меняли — ErrConflict.
-	IfUpdatedAt string `json:"if_updated_at"`
-	// Отмена добавления в спринт: начатая задача выходит без смены статуса. Только из PlanInput.Undo.
-	LeaveStarted bool `json:"-"`
-	CreateLabels bool `json:"create_labels"`
+	IfUpdatedAt  string `json:"if_updated_at"`
+	CreateLabels bool   `json:"create_labels"`
 	// "" — снять.
 	Parent *string `json:"-"`
 }

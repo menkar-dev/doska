@@ -177,7 +177,7 @@ func (s *SprintService) Complete(ctx context.Context, id int64, in CompleteInput
 	if err != nil {
 		return nil, err
 	}
-	return &CompleteResultDTO{Sprint: sp, Moved: res.Moved, MovedTo: res.MovedTo, NextSprint: res.NextSprint,
+	return &CompleteResultDTO{Sprint: sp, Moved: res.Moved, MovedTo: res.MovedTo, NextSprint: res.NextSprint, Archived: res.Archived,
 		AdoptedInto: res.Adopted.Into, Adopted: res.Adopted.Tasks, Skipped: res.Adopted.Skipped}, nil
 }
 

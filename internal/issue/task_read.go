@@ -2,6 +2,7 @@ package issue
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -68,11 +69,14 @@ func GroupLinks(links []TaskLink, canSee func(project string) bool) Relations {
 	return rel
 }
 
-// в архивном проекте — никуда
+// в архивном проекте — никуда; an open issue of a sprint gets to the backlog by leaving the sprint, not by a status
 func AllowedFrom(w *workflow.Workflow, t *Task) []workflow.WStatus {
 	out := []workflow.WStatus{}
 	if !t.ProjectArchived {
 		out = append(out, w.AllowedFrom(t.Status)...)
+	}
+	if t.SprintID != nil && !workflow.IsClosed(t.Category) {
+		out = slices.DeleteFunc(out, func(s workflow.WStatus) bool { return w.OutOfSprint(&s) })
 	}
 	return out
 }

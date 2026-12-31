@@ -180,7 +180,7 @@ func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 	if _, err := s.Update(ctx, a, Patch{Sprint: Ptr("С2"), Points: PtrInt(5), Author: "test"}); err != nil {
 		t.Fatalf("переоткрытую не спланировать: %v", err)
 	}
-	if tk, err := s.Update(ctx, b, Patch{Status: Ptr("todo"), Sprint: Ptr(Itoa(c2.ID)), Author: "test"}); err != nil || tk.SprintName != "С2" {
+	if tk, err := s.Update(ctx, b, Patch{Status: Ptr("ready"), Sprint: Ptr(Itoa(c2.ID)), Author: "test"}); err != nil || tk.SprintName != "С2" {
 		t.Fatalf("переоткрыть сразу в С2: %v %+v", err, tk)
 	}
 	if n, p, d, ids := report(); n != n0 || p != p0 || d != d0 || len(ids) != 3 || ids[0] != a || ids[1] != b || ids[2] != tail {

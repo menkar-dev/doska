@@ -181,9 +181,13 @@ func (r sprintRepo) SprintNameTaken(ctx context.Context, name string, except int
 
 func (r sprintRepo) SprintTasks(ctx context.Context, id int64, openOnly bool) ([]issue.Ref, error) {
 	if openOnly {
-		return refsTx(ctx, r.q, `t.sprint = ? AND st.category NOT IN ('done', 'cancelled')`, id)
+		return refsTx(ctx, r.q, `t.sprint = ? AND st.category NOT IN ('done', 'cancelled') AND NOT st.project_archived`, id)
 	}
 	return refsTx(ctx, r.q, `t.sprint = ?`, id)
+}
+
+func (r sprintRepo) ArchivedSprintTasks(ctx context.Context, id int64) ([]issue.Ref, error) {
+	return refsTx(ctx, r.q, `t.sprint = ? AND st.category NOT IN ('done', 'cancelled') AND st.project_archived`, id)
 }
 
 func (r sprintRepo) NextMarked(ctx context.Context, visibleOnly bool) ([]issue.Ref, error) {

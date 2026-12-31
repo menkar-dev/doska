@@ -179,6 +179,11 @@ func (w *Workflow) SprintEnterStatus(from string) string {
 	return ""
 }
 
+// OutOfSprint: no issue of a sprint may stand in this status, as entering a sprint moves it on. Not so in a simple project.
+func (w *Workflow) OutOfSprint(st *WStatus) bool {
+	return w.Project == "" && st.Category == "backlog" && w.SprintEnterStatus(st.Key) != ""
+}
+
 // Statuses a new issue may be created in; the one it lands in by itself comes first.
 func (w *Workflow) EntryStatuses(inSprint bool) []WStatus {
 	first := w.InitialStatus()

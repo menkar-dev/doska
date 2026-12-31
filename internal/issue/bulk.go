@@ -25,7 +25,9 @@ type BulkFailure struct {
 	ID    int64  `json:"id"`
 	Error string `json:"error"`
 	Code  string `json:"code,omitempty"`
-	Err   error  `json:"-"`
+	// Standard rules that refused or warned, by name.
+	Rules []string `json:"rules,omitempty"`
+	Err   error    `json:"-"`
 	// Ответ — 409, а не 400: клиент перечитывает и повторяет.
 	Conflict bool `json:"conflict,omitempty"`
 	// Ответ — 409.
@@ -37,7 +39,7 @@ type BulkFailure struct {
 }
 
 func FailureOf(id int64, err error) BulkFailure {
-	return BulkFailure{ID: id, Error: err.Error(), Code: i18n.ErrKey(err), Err: err}
+	return BulkFailure{ID: id, Error: err.Error(), Code: i18n.ErrKey(err), Rules: RulesOf(err), Err: err}
 }
 
 type BulkError struct{ Failures []BulkFailure }

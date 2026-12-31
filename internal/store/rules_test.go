@@ -87,8 +87,11 @@ func TestTransitionRulesMixedAndEdges(t *testing.T) {
 		t.Fatalf("перенос в alpha с закрытием: %v", err)
 	}
 	g := RuleTask(t, st, "alpha", "in_progress", nil)
-	if _, err := st.Update(ctx, g.ID, Patch{Project: st2("beta"), Status: st2("done")}); err != nil {
+	if _, err := st.Update(ctx, g.ID, Patch{Project: st2("beta"), Status: st2("done")}); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("перенос в beta с закрытием: %v", err)
+	}
+	if _, err := st.Update(ctx, g.ID, Patch{Project: st2("beta")}); err != nil {
+		t.Fatalf("перенос в beta: %v", err)
 	}
 }
 

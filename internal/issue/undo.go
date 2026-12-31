@@ -190,7 +190,7 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 			}
 			// one step is what the sprint itself does to a status, under the right to plan alone
 			if m.steps > 1 {
-				if err := (&upd{tx: tx, d: d}).mayTransition(ctx); err != nil {
+				if err := (&upd{tx: tx, d: d}).may(ctx, PermTransition); err != nil {
 					return err
 				}
 			}

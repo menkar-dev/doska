@@ -264,7 +264,7 @@
 
 ## dor warn without ack
 -- PATCH /api/tasks/24 409
-{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"]}],"warnings":["DoR: Спека"]}
+{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","rules":["start.dor"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"],"rule":"start.dor"}],"warnings":["DoR: Спека"]}
 
 ## dor warn with ack
 -- PATCH /api/tasks/24 200

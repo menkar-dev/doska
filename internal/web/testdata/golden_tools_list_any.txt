@@ -425,7 +425,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint; none planned — they are marked next_sprint), new (a new sprint; a new sprint takes marked issues as create_sprint does), backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Only when the user asks.",
+   "description": "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint; none planned — they are marked next_sprint), new (a new sprint; a new sprint takes marked issues as create_sprint does), backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Issues of archived projects stay as they are (archived_kept). Only when the user asks.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -2710,7 +2710,7 @@
     "openWorldHint": false,
     "readOnlyHint": false
    },
-   "description": "A project's DoR/DoD switches: cf_dor and cf_dod, each {enabled, mode none|warn|block}; the one not named stays as is (administrators only; an archived project is refused). The current values are in get_workflow (checklists); the items are written per issue: update_task checklist.",
+   "description": "A project's DoR/DoD switches: cf_dor and cf_dod, each {enabled, mode none|warn|block}; the one not named stays as is (administrators only; an archived project is refused). An agent may only make a list stricter: a person switches it off or from block to warn. The current values are in get_workflow (checklists); the items are written per issue: update_task checklist.",
    "inputSchema": {
     "additionalProperties": false,
     "properties": {
