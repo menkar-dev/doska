@@ -163,7 +163,7 @@ doska.validate "moved" { event = "status", stop = true, say = "no status has cha
 
 func TestTrialAndLatestAnswersOfTables(t *testing.T) {
 	e := newExtEnv(t)
-	script := `doska.validate "parts" { event = { "create", "status" }, need = { subtasks = "closed" }, say = "{issue} has open parts" }
+	script := `doska.validate "parts" { event = { "create", "status" }, to = { "todo", "in_progress" }, need = { subtasks = "closed" }, say = "{issue} has open parts" }
 doska.validate "sprint" { event = "sprint.enter", stop = true, answer = "warn", say = "Into {sprint}" }`
 	files := []edFile{{"manifest.json", `{"id":"flow","name":"Flow","version":"1.0.0","api":1,"points":["validate"]}`}, {"main.lua", script}}
 	id := e.card(t, "whole")

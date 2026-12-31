@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/extdev"
@@ -45,6 +46,9 @@ func (s *ExtensionService) Trial(ctx context.Context, in ExtensionTrialIn) (*Ext
 	})
 	if err != nil {
 		return nil, err
+	}
+	if errors.Is(r.err, extdev.ErrNoRule) {
+		return nil, i18n.Invalid("err.ext.trial_no_rule")
 	}
 	if r.err != nil {
 		p := problemDTO(ctx, extdev.Locate(files, r.err))

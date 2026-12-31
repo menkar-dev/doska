@@ -3,6 +3,7 @@ package extdev
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -42,6 +43,9 @@ func IDOf(files []extension.File) string {
 	return m.ID
 }
 
+// ErrNoRule: nothing in the package is asked about the change.
+var ErrNoRule = errors.New("no rule is asked about this change")
+
 // Try asks the rules of the files about the events of one change, with what the project has filled in of its settings.
 func Try(files []extension.File, events []*issue.RuleEvent, stored map[string]any) (*Trial, error) {
 	b, err := BuildFiles(files)
@@ -49,7 +53,7 @@ func Try(files []extension.File, events []*issue.RuleEvent, stored map[string]an
 		return nil, err
 	}
 	if !slices.ContainsFunc(events, func(e *issue.RuleEvent) bool { return b.Package.Rules.Asks(e.Name) }) {
-		return nil, i18n.Invalid("err.ext.trial_no_rule")
+		return nil, ErrNoRule
 	}
 	project := events[0].Project()
 	values, missing := extension.Effective(b.Package.Settings, stored)
