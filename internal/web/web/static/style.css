@@ -829,6 +829,7 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-pop form, .yt-pop .yt-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px; margin: 0; }
 .yt-pop .row2 { display: flex; gap: 6px; }
 .yt-pop .row2 > * { flex: 1 1 0; min-width: 0; }
+.yt-pop .row2 > input[type=date] { flex: 0 0 134px; }
 .yt-pop .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .yt-pop .acts .muted { margin-left: auto; }
 .yt-wl-list { list-style: none; margin: 4px 0 0; padding: 0 6px; font-size: var(--fs-s); }
