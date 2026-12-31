@@ -5,11 +5,12 @@ import (
 	"slices"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 )
 
 // dropHiddenFields removes the events that name a field the reader may not learn of.
 func (s *Store) dropHiddenFields(ctx context.Context, entries []Entry) ([]Entry, error) {
-	if len(entries) == 0 {
+	if w := issue.WriterOf(ctx); w == nil || w.Admin || len(entries) == 0 {
 		return entries, nil
 	}
 	defs, err := CustomFieldDefs(ctx, s.DB)

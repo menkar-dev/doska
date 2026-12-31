@@ -166,7 +166,7 @@ func TestFieldHistoryOfAHiddenField(t *testing.T) {
 	}
 	admin.want(t, "PATCH", path, map[string]any{"project": "beta"}, 200)
 	// bob watches the issue, so whatever is written to it next reaches his notifications
-	bob.want(t, "POST", path+"/watch", nil, 200)
+	bob.want(t, "POST", path+"/watch", map[string]any{}, 200)
 	admin.want(t, "PATCH", path, map[string]any{"project": "alpha"}, 200)
 	admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_stand": "thirdsecret"}}, 200)
 	admin.want(t, "PATCH", path, map[string]any{"project": "beta"}, 200)
@@ -189,6 +189,11 @@ func TestFieldHistoryOfAHiddenField(t *testing.T) {
 			_, out := bob.do(t, "GET", "/browse/"+store.Itoa(a.ID)+"/diff/"+store.Itoa(e.ID)+"/"+strconv.Itoa(n), nil)
 			leaks("diff", out)
 		}
+	}
+	// the only project of the field deleted, bob sees every project there is and still not the field
+	admin.want(t, "DELETE", "/api/v1/projects/alpha", nil, 200)
+	for _, q := range []string{path, "/api/v1/activity", "/api/v1/notifications", "/browse/" + store.Itoa(a.ID)} {
+		leaks("without alpha "+q, bob.want(t, "GET", q, nil, 200))
 	}
 	// the administrator still reads it, so the check above is about rights
 	if out := string(admin.want(t, "GET", "/api/v1/activity", nil, 200)); !strings.Contains(out, "secondsecret") {

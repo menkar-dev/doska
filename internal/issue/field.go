@@ -70,11 +70,17 @@ func (d FieldDef) In(project string) bool {
 	return !d.Config.Limited || project == "" || slices.Contains(d.Config.Projects, project)
 }
 
+// mayMissFields: there may be a field the writer of ctx is not to learn of, whatever projects they see.
+func mayMissFields(ctx context.Context) bool {
+	w := WriterOf(ctx)
+	return w != nil && !w.Admin
+}
+
 // VisibleTo: a reader who sees none of the projects of a field is not to learn that there is one.
 func (d FieldDef) VisibleTo(ctx context.Context) bool {
 	w := WriterOf(ctx)
-	// who sees every project sees a field of none of them too: there is nothing left to learn from it
-	return !d.Config.Limited || w.SeesAll() || slices.ContainsFunc(d.Config.Projects, w.CanSee)
+	// not SeesAll: a field of no project is the administrator's, or deleting a hidden project would reveal it
+	return !d.Config.Limited || w == nil || w.Admin || slices.ContainsFunc(d.Config.Projects, w.CanSee)
 }
 
 func (d FieldDef) Option(ref string) (FieldOption, bool) {
