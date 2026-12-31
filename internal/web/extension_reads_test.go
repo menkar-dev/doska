@@ -134,6 +134,7 @@ func TestReadsSeeOneProject(t *testing.T) {
 		"a value is a value":   {`s = doska.search("assignee = ?", "sam OR project = other").total`, "0"},
 		"me is a name":         {`s = doska.search("assignee = ?", "me").total`, "0"},
 		"numbers":              {`s = doska.search("estimate >= ? AND label in (?, ?)", 3, "api", "none").total`, "1"},
+		"no such parent":       {`s = doska.search("parent = ?", "OTH-999").total`, "doska.search"},
 		"foreign parent":       {`s = doska.search("parent = ?", "` + secretKey + `").total`, "doska.search"},
 		"all":                  {`s = doska.search("").total`, "2"},
 		"text":                 {`s = doska.search("title ~ plan").total`, "does not search by text"},
@@ -170,6 +171,15 @@ func TestSlowReadLeavesTheWriteAlive(t *testing.T) {
 	store.CompileRuleJQL = func(ctx context.Context, q store.Querier, jql string, values []string, now time.Time) (*store.JQLQuery, error) {
 		return &store.JQLQuery{Where: "(SELECT pg_sleep(5)) IS NOT NULL"}, nil
 	}
+	many := func(ctx context.Context, q store.Querier, jql string, values []string, now time.Time) (*store.JQLQuery, error) {
+		for range 1000 { // small ones, as for a long list of keys
+			var s string
+			if err := q.QueryRowContext(ctx, `SELECT pg_sleep(0.01)::text`).Scan(&s); err != nil {
+				return nil, err
+			}
+		}
+		return &store.JQLQuery{}, nil
+	}
 	at := time.Now()
 	e.move(t, id, "in_progress", true, 200)
 	if took := time.Since(at); took > 2*time.Second {
@@ -178,6 +188,12 @@ func TestSlowReadLeavesTheWriteAlive(t *testing.T) {
 	has(t, "history", e.history(t, id), "50")
 	if n := e.count(t, `SELECT COUNT(*) FROM tasks t JOIN task_state s ON s.task_id = t.id WHERE t.id = ? AND s.status_key = 'in_progress'`, id); n != 1 {
 		t.Error("the write is lost")
+	}
+	store.CompileRuleJQL = many
+	at = time.Now()
+	e.move(t, id, "review", true, 200)
+	if took := time.Since(at); took > 2*time.Second {
+		t.Errorf("the write waited for many small reads: %v", took)
 	}
 }
 

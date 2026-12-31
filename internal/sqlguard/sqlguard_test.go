@@ -97,6 +97,7 @@ var exceptions = map[string]exception{
 	"internal/store/demo_repo.go:freeName":                        {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 
 	"internal/store/rule_read_repo.go:QueryContext":                   {"03b4233f", "a wrapper with a limit of time: the query comes from ruleIssues and the compiler of JQL"},
+	"internal/store/rule_read_repo.go:QueryRowContext":                {"e4db10a7", "the same wrapper for one row"},
 	"internal/store/rule_read_repo.go:ruleIssues":                     {"03b4233f", "a wrapper: the query comes as an argument, its callers are checked here"},
 	"internal/store/rule_read_repo.go:read":                           {"9e050060", "a number of milliseconds: SET takes no placeholders"},
 	"internal/store/rule_read_repo.go:RuleRelated":                    {"b2f66c16", "the condition is from the table ruleRelations, the issue is a placeholder"},

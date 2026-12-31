@@ -51,6 +51,8 @@ func (r ruleReadRepo) read(ctx context.Context, left time.Duration, fn func(q Qu
 	}
 	var pg *pgconn.PgError
 	switch {
+	case err != nil && time.Now().After(until): // whatever it says, it was cut short
+		return issue.ErrRuleTime
 	case err == nil, errors.Is(err, i18n.ErrInvalid), errors.Is(err, i18n.ErrNotFound):
 		return err
 	case errors.Is(err, issue.ErrRuleTime), errors.As(err, &pg) && pg.Code == queryCanceled:
@@ -70,6 +72,15 @@ func (q ruleQuerier) QueryContext(ctx context.Context, query string, args ...any
 		return nil, issue.ErrRuleTime
 	}
 	return q.Querier.QueryContext(ctx, query, args...)
+}
+
+func (q ruleQuerier) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	if time.Now().After(q.until) { // a context cancelled beforehand gives an error and does not reach the connection
+		var stop context.CancelFunc
+		ctx, stop = context.WithCancel(ctx)
+		stop()
+	}
+	return q.Querier.QueryRowContext(ctx, query, args...)
 }
 
 func scanRuleIssue(rows *sql.Rows, project string, more ...any) (*issue.RuleNeighbour, error) {
