@@ -74,7 +74,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 		}
 		mia.want(t, "GET", q, nil, 200)
 	}
-	for _, q := range []string{"/api/v1/jql/suggest?q=&pos=0", "/api/v1/command/suggest?q=&pos=0", "/api/v1/field-config", "/api/v1/field-config?project=beta", "/?project=beta", "/backlog?project=beta", "/search?jql=project%20%3D%20beta", "/issue/" + store.Itoa(b.ID)} {
+	for _, q := range []string{"/api/v1/jql/suggest?q=&pos=0", "/api/v1/command/suggest?q=&pos=0", "/api/v1/field-config", "/api/v1/field-config?project=beta", "/?project=beta", "/backlog?project=beta", "/search?jql=project%20%3D%20beta", "/browse/" + store.Itoa(b.ID)} {
 		code, out := bob.do(t, "GET", q, nil)
 		if code == 200 && (strings.Contains(string(out), "cf_stand") || strings.Contains(string(out), "Stand")) {
 			t.Errorf("%s names the field", q)
@@ -91,6 +91,18 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 	admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "D", "project": "alpha"}, 400)
 	admin.want(t, "PUT", "/api/v1/field-config?project=beta", map[string]any{"fields": []any{map[string]any{"key": "cf_stand", "on_view": true}}}, 400)
 
+	held := func() map[string]string {
+		var d struct {
+			Fields map[string]json.RawMessage `json:"fields"`
+		}
+		store.Must(t, json.Unmarshal(admin.want(t, "GET", pa, nil, 200), &d))
+		out := map[string]string{}
+		for k, v := range d.Fields {
+			out[k] = string(v)
+		}
+		return out
+	}
+
 	// taken away, the value stays in the database and comes back with the project
 	patch := func(projects []string, seen any) {
 		t.Helper()
@@ -102,7 +114,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 	}
 	patch([]string{"beta"}, []string{"alpha"})
 	admin.want(t, "PATCH", "/api/v1/fields/cf_stand", map[string]any{"projects": []string{}, "if_seen": map[string]any{"projects": []string{"alpha"}}}, 409)
-	if got := customOf(t, srv, a.ID); got["cf_stand"] != "" {
+	if got := held(); got["cf_stand"] != "" {
 		t.Errorf("shown in a project without the field: %v", got)
 	}
 	admin.want(t, "PATCH", "/api/v1/fields/cf_stand", map[string]any{"name": "Stand"}, 200)
@@ -110,17 +122,17 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 		t.Errorf("a PATCH without projects: %v", p)
 	}
 	patch([]string{"beta", "alpha"}, nil)
-	if got := customOf(t, srv, a.ID); got["cf_stand"] != `"prod"` {
+	if got := held(); got["cf_stand"] != `"prod"` {
 		t.Errorf("back: %v", got)
 	}
 	// a moved issue keeps it too
 	patch([]string{"alpha"}, nil)
 	admin.want(t, "PATCH", pa, map[string]any{"project": "beta"}, 200)
-	if got := customOf(t, srv, a.ID); got["cf_stand"] != "" {
+	if got := held(); got["cf_stand"] != "" {
 		t.Errorf("after the move: %v", got)
 	}
 	admin.want(t, "PATCH", pa, map[string]any{"project": "alpha"}, 200)
-	if got := customOf(t, srv, a.ID); got["cf_stand"] != `"prod"` {
+	if got := held(); got["cf_stand"] != `"prod"` {
 		t.Errorf("after the move back: %v", got)
 	}
 

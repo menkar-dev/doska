@@ -5,7 +5,6 @@ package web
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"testing"
 	"time"
 )
@@ -31,10 +30,9 @@ func TestBrowserSettingsFieldProjects(t *testing.T) {
 		with := u.task("alpha", "Coupons at checkout", map[string]any{"fields": map[string]any{"cf_environment": "stand"}})
 		without := u.task("beta", "Order the desks", nil)
 		row := `!!document.querySelector('.fr[data-field="cf_environment"]')`
-		u.open("/issue/" + strconv.FormatInt(with.ID, 10))
+		u.openIssue(with.ID)
 		u.wait("on the issue of its project", row)
-		u.open("/issue/" + strconv.FormatInt(without.ID, 10))
-		u.wait("page", `!!document.querySelector(".fr")`)
+		u.openIssue(without.ID)
 		u.wait("not in the other project", `!`+row)
 		u.open("/search?jql=" + "project%20%3D%20beta")
 		u.wait("no column", `!document.querySelector('[data-list-xcol="cf_environment"]')`)
