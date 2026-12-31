@@ -313,6 +313,7 @@ func (a *app) routesUI(mux Mux) {
 	mux.HandleFunc("GET /{$}", a.pageBoard)
 	mux.HandleFunc("GET /backlog", a.pageBacklog)
 	mux.HandleFunc("GET /browse/{key}", a.pageBrowse)
+	mux.HandleFunc("GET /browse/{key}/diff/{entry}/{n}", a.pageDiff)
 	mux.HandleFunc("GET /t/{key}", a.pageLegacyTask)
 	mux.HandleFunc("GET /settings", a.pageSettings)
 	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)

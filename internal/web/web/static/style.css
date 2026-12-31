@@ -886,8 +886,21 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-changes .f { color: var(--muted); display: inline-block; min-width: 9em; }
 .yt-changes s { color: var(--muted); }
 .yt-changes .entry-text { color: var(--ink-2); white-space: pre-wrap; }
-.yt-changes .was-text { display: inline-block; margin-left: 6px; }
-.yt-changes .was-text summary { cursor: pointer; color: var(--link); }
+.yt-changes details.diff { display: inline-block; vertical-align: top; max-width: 100%; }
+.yt-changes details.diff[open] { display: block; }
+details.diff > summary, .yt-changes .was-text summary { cursor: pointer; color: var(--link); }
+.diff-lines, .diff-whole { margin: 4px 0; padding: 4px 0; max-height: 36em; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); font: var(--fs-xs)/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--ink); }
+.diff-whole { white-space: pre-wrap; overflow-wrap: anywhere; padding: 6px 8px; }
+.diff-whole::before { content: attr(data-sign); display: block; font-weight: 700; }
+.dl { display: flex; }
+.dl .ds { flex: none; width: 2em; text-align: center; user-select: none; font-weight: 700; }
+.dl .dt { flex: 1; min-width: 0; padding-right: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dl.add { background: var(--ok-bg); }
+.dl.del { background: var(--bad-bg); }
+.dl.skip { color: var(--muted); }
+.dl mark { color: inherit; border-radius: 2px; }
+.dl.add mark { background: color-mix(in srgb, var(--ok) 30%, transparent); }
+.dl.del mark { background: color-mix(in srgb, var(--bad) 28%, transparent); }
 .yt-changes .was-text pre { white-space: pre-wrap; max-height: 16em; overflow: auto; margin: 4px 0; padding: 6px 8px; background: var(--panel-2, var(--hl)); border-radius: var(--r-ctl); font-size: var(--fs-xs); }
 .yt-time .spent { color: var(--ink); }
 .yt-time .entry-text { margin-top: 2px; color: var(--ink-2); font-size: var(--fs-s); }

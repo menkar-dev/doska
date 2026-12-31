@@ -128,8 +128,9 @@
             <textarea name="text" rows="4" required aria-label="{{tr "iss.c_text_aria"}}">{{.Text}}</textarea>
             <button>{{tr "iss.save"}}</button> <button type="button" class="link" data-comment-cancel>{{tr "iss.cancel"}}</button>
           </form>{{end}}
-          {{if .History}}<details class="history small"><summary>{{tr "iss.history_n" (len .History)}}</summary><ol>
-            {{range .History}}<li><span class="muted">{{if eq .Action "delete"}}{{tr "iss.hist_deleted_by"}}{{else}}{{tr "iss.hist_edited_by"}}{{end}} <span{{whoAttr .Author}}>{{who .Author}}</span>, {{whenEn .At}}; {{tr "iss.hist_was"}}</span>{{if .PurgedAt}} <span class="muted">{{tr "iss.hist_erased" (whenEn .PurgedAt)}}</span>{{else}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
+          {{if .History}}{{$e := .}}<details class="history small"><summary>{{tr "iss.history_n" (len .History)}}</summary><ol>
+            {{range $v, $h := .History}}<li><span class="muted">{{if eq .Action "delete"}}{{tr "iss.hist_deleted_by"}}{{else}}{{tr "iss.hist_edited_by"}}{{end}} <span{{whoAttr .Author}}>{{who .Author}}</span>, {{whenEn .At}}; {{tr "iss.hist_was"}}</span>{{if .PurgedAt}} <span class="muted">{{tr "iss.hist_erased" (whenEn .PurgedAt)}}</span>{{else}}{{if ne .Action "delete"}}
+              <details class="diff" data-diff="/browse/{{if $t.Key}}{{$t.Key}}{{else}}{{$t.ID}}{{end}}/diff/{{$e.ID}}/{{$v}}"><summary>{{tr "iss.diff_show"}}</summary><div data-diff-body></div></details>{{end}}<div class="was">{{md .Text}}</div>{{end}}</li>{{end}}
           </ol>{{$live := false}}{{range .History}}{{if not .PurgedAt}}{{$live = true}}{{end}}{{end}}{{if and $live (can "administer" $t.Project)}}<button class="link small bad" data-history-purge="{{.ID}}" title="{{tr "iss.erase_hint"}}">{{tr "iss.erase"}}</button>{{end}}</details>{{end}}
         </div></li>{{end}}
         {{else if eq .Kind "ext"}}{{with index .Changes 0}}
@@ -142,8 +143,10 @@
           <div class="entry-head"><b class="{{if isAgent .Author}}agent{{end}}"{{whoAttr .Author}}>{{who .Author}}</b>{{if gt (len .Changes) 1}} <span>{{trn "iss.changes" (len .Changes)}}</span>{{end}} <time datetime="{{.At}}" title="{{.At}}">{{whenEn .At}}</time></div>
           <ul class="yt-changes">{{range .Changes}}<li>
             {{- if .Text}}<span class="entry-text">{{.Text}}</span>
-            {{- else if or .Old .Added}}<span class="f">{{trk "fld.h." .Field}}</span> {{if .Added}}{{tr "iss.added"}}{{else}}{{tr "iss.changed"}}{{end}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
-              {{- with .Old}}<details class="was-text"><summary>{{tr "iss.prev_text"}}</summary><pre>{{.}}</pre></details>{{end}}
+            {{- else if or .Old .Added}}<span class="f">{{if .Key}}{{.Field}}{{else}}{{trk "fld.h." .Field}}{{end}}</span> {{if .Added}}{{tr "iss.added"}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
+              {{- else}}<details class="diff" data-diff="/browse/{{if $t.Key}}{{$t.Key}}{{else}}{{$t.ID}}{{end}}/diff/{{.Entry}}/{{.N}}"><summary>{{tr "iss.changed"}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}</summary><div data-diff-body></div>
+                <details class="was-text"><summary>{{tr "iss.prev_text"}}</summary><pre>{{.Old}}</pre></details></details>
+              {{- end}}
             {{- else}}{{$p := eq .Field "Assignee"}}<span class="f">{{trk "fld.h." .Field}}:</span> {{if emptyVal .From}}<span class="muted">{{tr "iss.none"}}</span>{{else if $p}}<s{{whoAttr .From}}>{{who .From}}</s>{{else}}<s>{{.From}}</s>{{end}} <span aria-hidden="true">→</span> {{if emptyVal .To}}<span class="muted">{{tr "iss.none"}}</span>{{else if $p}}<b{{whoAttr .To}}>{{who .To}}</b>{{else}}<b>{{.To}}</b>{{end}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
             {{- end}}</li>{{end}}</ul>
         </div></li>
@@ -168,6 +171,11 @@
 {{end}}
 
 {{/* Раскрыт тот, что по стадии: Ready — Backlog/To Do, Done — дальше. */}}
+{{/* the fragment a press on "changed" loads */}}
+{{define "diff"}}{{if .Whole}}<p class="muted small">{{tr "iss.diff_large"}}</p><pre class="diff-whole" data-sign="-">{{.Old}}</pre><pre class="diff-whole" data-sign="+">{{.New}}</pre>
+{{- else if not .Lines}}<p class="muted small">{{tr "iss.diff_none"}}</p>
+{{- else}}<div class="diff-lines">{{range .Lines}}<div class="dl {{.Kind}}">{{if .Skipped}}<span class="ds">⋯</span><span class="dt">{{trn "iss.diff_skipped" .Skipped}}</span>{{else}}<span class="ds">{{.Sign}}</span><span class="dt">{{range .Parts}}{{if .Mark}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</span>{{end}}</div>{{end}}</div>{{end}}{{end}}
+
 {{define "checklists"}}{{$t := .T}}{{$ready := or (eq $t.Category "backlog") (and (eq $t.Category "active") $t.Queue)}}
 {{template "checklist" (dict "T" $t "Key" "cf_dor" "Title" (tr "cl.dor") "Open" $ready "RO" (or $t.ProjectArchived $t.ReadOnly))}}
 {{template "checklist" (dict "T" $t "Key" "cf_dod" "Title" (tr "cl.dod") "Open" (not $ready) "RO" (or $t.ProjectArchived $t.ReadOnly))}}
