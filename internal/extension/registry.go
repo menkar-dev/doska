@@ -106,7 +106,7 @@ type session struct {
 	rules   []*Rule
 	off     map[*Rule]bool // turned off during this write
 	broke   map[*Rule]bool // failed in this write
-	worked  map[*Rule]bool // answered in this write by a function of a check
+	worked  map[*Rule]bool // answered in this write by a function
 	spent   time.Duration
 	preview bool
 	report  issue.RuleReport
@@ -147,7 +147,10 @@ func (s *session) Ask(e *issue.RuleEvent) ([]issue.RuleAnswer, error) {
 				out = append(out, got)
 			}
 			if failed {
+				s.broke[r] = true
 				s.failed(r, e.Task, got.Reason)
+			} else if got.Kind != issue.RuleBroken && len(r.Rules.Checks) > 0 {
+				s.worked[r] = true
 			} else if got.Kind != issue.RuleBroken {
 				s.succeeded(r)
 			}
@@ -298,7 +301,7 @@ func (s *session) failed(r *Rule, task int64, reason i18n.M) {
 }
 
 func (s *session) End(ctx context.Context) {
-	// a package has many checks: one that works does not forgive another that fails in the same write
+	// a package has many rules: one that works does not forgive another that fails in the same write
 	for r := range s.worked {
 		if !s.broke[r] && !s.off[r] {
 			s.succeeded(r)

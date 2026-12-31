@@ -2,6 +2,7 @@ package extension
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -347,4 +348,45 @@ doska.validate "b" { event = "sprint.leave", why = "moved", settings = { on = tr
 		}
 	}
 	t.Log(strings.Join(got[2:], "\n"))
+}
+
+// A status rule that works does not forgive a check that fails at every move.
+func TestStatusRuleDoesNotForgiveACheck(t *testing.T) {
+	p, prog, err := compiled(t, `doska.rule.status(function() end)
+doska.validate "bad" { event = "status", run = function() error("oh") end }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &Registry{}
+	g.Set([]*Rule{{ID: "demo", Name: "Demo", Rules: p.Rules, Program: prog, Projects: map[string]bool{"infra": false}, Settings: map[string]map[string]any{"infra": {}}}})
+	for range MaxFails {
+		if !g.Active() {
+			t.Fatal("turned off too early")
+		}
+		s := g.Begin()
+		if _, err := issue.Ask(context.Background(), &made{}, s, issue.Change{Event: "status", Task: 1, State: &issue.State{Project: "infra"}, To: &workflow.WStatus{Key: "done"}}); err != nil {
+			t.Fatal(err)
+		}
+		s.End(context.Background())
+	}
+	if g.Active() {
+		t.Error("a check that always fails does not turn the package off")
+	}
+}
+
+func TestLimitsOfTables(t *testing.T) {
+	many := func(n int) string {
+		return fmt.Sprintf(`for i = 1, %d do doska.validate("c" .. i) { event = "create", stop = true, say = "no" } end`, n)
+	}
+	long := func(n int) string {
+		return fmt.Sprintf(`local l = {} for i = 1, %d do l[i] = "x" .. i end
+doska.validate "c" { event = "create", label = l, stop = true, say = "no" }`, n)
+	}
+	for _, c := range []struct {
+		src, want string
+	}{{many(MaxChecks), ""}, {many(MaxChecks + 1), "too many checks"}, {long(MaxValues), ""}, {long(MaxValues + 1), "label has too many values"}} {
+		if _, _, err := compiled(t, c.src); (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {
+			t.Errorf("want %q: %v", c.want, err)
+		}
+	}
 }

@@ -70,7 +70,7 @@ var compileLimits = Limits{Time: time.Second, Memory: 64 << 20}
 
 // Compile builds the files, in the order given, and runs them once, within the limits of a call, to see that they
 // register a rule.
-func Compile(files []File, settings map[string]any, trial Limits) (*Program, error) {
+func Compile(files []File, settings map[string]any, l Limits) (*Program, error) {
 	p := &Program{}
 	r, _ := newRuntime()
 	err := guard(r, compileLimits, func() error {
@@ -89,8 +89,7 @@ func Compile(files []File, settings map[string]any, trial Limits) (*Program, err
 	if err != nil {
 		return nil, err
 	}
-	trial.Trial = true
-	g, err := p.load(settings, trial)
+	g, err := p.load(settings, l)
 	if err != nil {
 		return nil, err
 	}

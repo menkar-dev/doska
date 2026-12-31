@@ -847,12 +847,18 @@
   function refusedOf(e) {
     const d = e.data;
     if (!d) return null;
-    if (d.refused) return { to: d.to, simple: d.simple, rows: d.refused.map((r) => ({ who: "", ...r })) };
+    if (d.refused) return { to: d.to, event: d.event, simple: d.simple, rows: d.refused.map((r) => ({ who: "", ...r })) };
     const fails = d.failures || [];
     if (!fails.length || fails.some((f) => !f.refused)) return null;
     const rows = [];
     for (const f of fails) f.refused.forEach((r) => rows.push({ who: handleOf(f.id), ...r }));
-    return { to: fails[0].to, simple: document.body.classList.contains("simple"), rows };
+    return { to: fails[0].to, event: fails[0].event, simple: document.body.classList.contains("simple"), rows };
+  }
+
+  function refusedTitle(x) {
+    if (x.event === "create") return T("js.app.refused_create");
+    if (x.event === "sprint.leave") return T("js.app.refused_leave", x.to);
+    return T(x.simple ? "js.app.refused_simple" : "js.app.refused_title", x.to);
   }
 
   // stays until it is read; the text is the extension's own
@@ -860,7 +866,7 @@
     return new Promise((resolve) => {
       const prev = document.activeElement;
       const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", T(x.simple ? "js.app.refused_simple" : "js.app.refused_title", x.to));
+      const wrap = mk("dialog"), box = mk("div", "box"), title = mk("h3", "", refusedTitle(x));
       wrap.id = "ack-dialog";
       wrap.dataset.refused = "";
       wrap.setAttribute("role", "alertdialog");

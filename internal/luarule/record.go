@@ -26,7 +26,7 @@ const (
 
 var (
 	ErrCalls  = fmt.Errorf("too many cases: at most %d", MaxCalls)
-	errCopied = fmt.Errorf("the cases of the file are too large: at most %d MB together", maxCopied>>20)
+	errCopied = fmt.Errorf("the tables of the file are too large: at most %d MB together", maxCopied>>20)
 )
 
 type copier struct{ left int }

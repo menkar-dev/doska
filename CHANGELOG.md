@@ -58,6 +58,9 @@ is kept as `grinevr/doska:0.11.0-20261230`.
   installs it, each project turns on the ones it wants.
 - Rules are written on the board: the page of an extension has an editor with completion, mistakes underlined while you
   type, tests at a click, and versions to compare and put back. "New rule" starts from a template. Saving installs nothing.
+- A rule may be a named check written as a table, `doska.validate`: it is asked when an issue is created, changes its status,
+  enters or leaves a sprint. The settings of the project show it in plain words, and a table never starts Lua. Packages made
+  before work unchanged.
 - A rule is tried on a real issue from its page: the answer, the time and what it read, with nothing changed or sent. A trial
   is saved as a test with names and texts replaced. The page also lists the latest answers: who, when, what, how long; any of
   them can be tried again.

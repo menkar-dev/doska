@@ -69,6 +69,12 @@ func (r Rules) Asks(event string) bool {
 		slices.ContainsFunc(r.Checks, func(c Check) bool { return slices.Contains(c.Event, event) })
 }
 
+// A table has no limit of time: every check is asked about every issue of a bulk edit while the board waits.
+const (
+	MaxChecks = 100
+	MaxValues = 100
+)
+
 const storedForm = 1
 
 type storedRules struct {
@@ -104,9 +110,11 @@ func (p *Package) rules(prog *luarule.Program) (Rules, error) {
 	if out.Status && !slices.Contains(p.Points, luaapi.RuleStatus) {
 		return out, i18n.Invalid("err.ext.check.point", mainFile, "doska."+luaapi.RuleStatus, luaapi.RuleStatus)
 	}
-	for _, t := range tables {
+	for i, t := range tables {
 		r := &reader{pkg: p, table: t}
 		switch {
+		case i == MaxChecks:
+			return out, i18n.Invalid("err.ext.check.many", r.place(), MaxChecks)
 		case !slices.Contains(p.Points, luaapi.Validate):
 			return out, i18n.Invalid("err.ext.check.point", r.place(), "doska."+luaapi.Validate, luaapi.Validate)
 		case strings.Contains(t.Name, "."):
@@ -174,6 +182,10 @@ func quoted(words []string) []string {
 
 func (r *reader) wrong(typ string, at ...string) error {
 	return i18n.Invalid("err.ext.check.type", r.place(at...), dotted(at), typ)
+}
+
+func (r *reader) tooLong(at ...string) error {
+	return i18n.Invalid("err.ext.check.long", r.place(at...), dotted(at), MaxValues)
 }
 
 // words refuses what the class does not have.
@@ -377,6 +389,9 @@ func (r *reader) texts(m map[string]any, values string, refs bool, at ...string)
 	if !isList {
 		list = []any{v}
 	}
+	if len(list) > MaxValues {
+		return nil, r.tooLong(at...)
+	}
 	var out []string
 	for _, x := range list {
 		s, ok := x.(string)
@@ -436,6 +451,9 @@ func (r *reader) statuses(m map[string]any, word string) ([]StatusIs, error) {
 	if !isList {
 		list = []any{v}
 	}
+	if len(list) > MaxValues {
+		return nil, r.tooLong(word)
+	}
 	var out []StatusIs
 	for _, x := range list {
 		switch x := x.(type) {
@@ -490,6 +508,9 @@ func (r *reader) settings(m map[string]any) (map[string][]any, error) {
 		list, isList := given[k].([]any)
 		if !isList {
 			list = []any{given[k]}
+		}
+		if len(list) > MaxValues {
+			return nil, r.tooLong(luaapi.WordSettings, k)
 		}
 		for _, one := range list {
 			got, ok := x.Value(one)
