@@ -86,7 +86,12 @@ func (s *Store) ValueReads() issue.ValueReads { return valueRepo{s.DB} }
 
 // FieldUsage counts the issues that hold a value of each field.
 func (s *Store) FieldUsage(ctx context.Context) (map[string]int, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT k, COUNT(*) FROM tasks, jsonb_object_keys(custom) AS k GROUP BY k`)
+	q := `SELECT k, COUNT(*) FROM tasks, jsonb_object_keys(custom) AS k`
+	vis, args := VisSQL(ctx, "project")
+	if vis != "" {
+		q += " WHERE " + vis
+	}
+	rows, err := s.DB.QueryContext(ctx, q+" GROUP BY k", args...)
 	if err != nil {
 		return nil, err
 	}

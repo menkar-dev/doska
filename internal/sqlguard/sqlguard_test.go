@@ -29,6 +29,7 @@ type exception struct {
 var exceptions = map[string]exception{
 	"internal/store/entry_repo.go:AppendImported":                 {"5e01b848", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/entry_repo.go:AppendImportedComments":         {"6bede36a", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
+	"internal/store/field_repo.go:FieldUsage": {"47029681", "условие VisSQL, ключи проектов — параметрами"},
 	"internal/store/import_repo.go:RecordImports":                 {"2dfff138", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/notifications_repo.go:DropEntries":            {"ad4c50c9", "число плейсхолдеров `?` по размеру пачки; значения — аргументами"},
 	"internal/store/author_migration.go:migrateAuthorLinkPG":      {"5807aed2", "DDL из встроенного файла схемы"},
