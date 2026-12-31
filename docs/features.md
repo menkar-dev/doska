@@ -10,7 +10,9 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | | Descriptions and comments in Markdown with tables, `@name` mentions, attachments |
 | | Links: blocks, duplicates, relates to; a blocked issue has a red mark |
 | | Time tracking: estimated, spent, remaining |
-| | Full history: who changed what and when |
+| | Full history: who changed what and when, with the difference of a text as in git |
+| **Custom fields** | Text, number, date, person, one or several options, link: made in Settings, on the issue page and in the create form, in queries, sorting, list columns, bulk edit and commands ([fields](fields.md)) |
+| | Chosen per project and issue type: what is asked for, shown and required, and in what order |
 | **Board** | Columns from the project's workflow, drag and drop, WIP limits, grouping by epic, assignee or a custom field (one option or a person) |
 | | Quick filters: only my issues, waiting for me, created by me, recently updated and your own for each project, all in "Filters"; the active ones stand in the query field and are kept in the link |
 | | A board per project, or one for all the projects you can see |
@@ -58,7 +60,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 
 ## Not there yet
 
-- Custom fields on board cards, in list columns and in JQL (the issue page, the create form, grouping, REST and MCP have them: [fields.md](fields.md)); own issue types and link types.
+- Custom fields on board cards; own issue types, priorities and link types.
 - GitLab, Bitbucket and other Git servers: only the hook script brings their branches, without pull requests and tests.
 - Sign-in with Google, GitHub and the like; a phone app.
 - Use on the open internet: the board is meant for your own computer or a closed network.
