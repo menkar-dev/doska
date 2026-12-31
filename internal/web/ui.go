@@ -303,7 +303,11 @@ func (a *app) routesUI(mux Mux) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-cache")
+		cache := "no-cache"
+		if r.URL.RawQuery != "" && r.URL.RequestURI() == editorScript { // its address changes with its content
+			cache = "public, max-age=31536000, immutable"
+		}
+		w.Header().Set("Cache-Control", cache)
 		files.ServeHTTP(w, r)
 	}))
 	mux.HandleFunc("GET /{$}", a.pageBoard)
@@ -314,6 +318,7 @@ func (a *app) routesUI(mux Mux) {
 	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)
 	mux.HandleFunc("GET /settings/workspace", a.pageSettingsWorkspace)
 	mux.HandleFunc("GET /settings/extensions/{id}", a.pageExtension)
+	mux.HandleFunc("GET /settings/new-rule", a.pageNewRule)
 	mux.HandleFunc("GET /settings/import", a.pageImport)
 	mux.HandleFunc("GET /settings/users", a.pageUsers)
 	mux.HandleFunc("GET /settings/permissions", a.pagePermissions)

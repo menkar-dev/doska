@@ -55,12 +55,16 @@ type ExtensionReads interface {
 	// ExtensionErrors, newest first; id "" for every extension.
 	ExtensionErrors(ctx context.Context, id string, limit int) ([]ExtensionFailure, error)
 	ExtensionRev(ctx context.Context) (int64, error)
+	// ExtensionDrafts have no version in use; each says what its newest version does.
+	ExtensionDrafts(ctx context.Context) ([]*ExtensionRow, error)
 }
 
 type ExtensionTx interface {
 	TaskUnit
 	// AddExtensionVersion creates the extension on its first version and makes the version the current one.
 	AddExtensionVersion(ctx context.Context, v ExtensionVersion) (int64, error)
+	// SaveExtensionVersion adds a version and leaves the one in use.
+	SaveExtensionVersion(ctx context.Context, v ExtensionVersion) (int64, error)
 	SetExtensionCurrent(ctx context.Context, id string, seq int64) error
 	// SetExtensionState writes why it is off and the errors in a row.
 	SetExtensionState(ctx context.Context, id, disabled string, fails int) error

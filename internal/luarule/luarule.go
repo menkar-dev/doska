@@ -225,7 +225,8 @@ func classify(err error) error {
 	return &Error{Text: clean(err.Error())}
 }
 
-// clean bounds a text of the script and drops control characters.
+// clean bounds a text of the script and drops control characters. The answer is a copy: string.sub of the engine gives
+// a slice, and a few letters of it would keep the whole text of the script in memory.
 func clean(s string) string {
 	if len(s) > 4*MaxText {
 		s = s[:4*MaxText]
@@ -243,7 +244,7 @@ func clean(s string) string {
 	if r := []rune(s); len(r) > MaxText {
 		s = string(r[:MaxText])
 	}
-	return strings.TrimSpace(s)
+	return strings.Clone(strings.TrimSpace(s))
 }
 
 var removed = []string{"load", "loadfile", "dofile", "require", "package", "print", "warn", "collectgarbage", "loadstring"}

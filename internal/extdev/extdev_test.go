@@ -73,7 +73,7 @@ func TestNewTestPack(t *testing.T) {
 		if code, out := run("pack", "-o", f, dir); code != exitOK {
 			t.Fatal(out)
 		}
-		put(t, dir, "main.lua", template("x")[1].text)
+		put(t, dir, "main.lua", template("x", "")[1].text)
 	}
 	first, _ := os.ReadFile(a)
 	second, _ := os.ReadFile(b)
@@ -248,7 +248,7 @@ func (c *capture) Ask(_ string, _ int64, facts func() (map[string]any, error)) (
 
 // The event the board builds holds what the description says, and nothing else.
 func TestEventMatchesTheDescription(t *testing.T) {
-	c := &Case{Board: &Board{Project: "DEMO", Statuses: standardStatuses}, From: "todo", To: "done", Issue: map[string]any{
+	c := &Case{Board: &Board{Project: "DEMO", Statuses: StandardStatuses}, From: "todo", To: "done", Issue: map[string]any{
 		"estimate": int64(1), "estimate_hours": 1.5, "value": int64(2), "labels": []any{"a"}, "branches": []any{"b"},
 		"fields": map[string]any{"cf_x": "y"}, "pulls": []any{map[string]any{}},
 		"checklists": map[string]any{"dor": []any{map[string]any{"text": "a"}}, "dod": []any{map[string]any{"text": "b"}}},
@@ -317,8 +317,8 @@ func TestStandardStatuses(t *testing.T) {
 		}
 		return out
 	}
-	if !slices.Equal(short(w.Statuses), short(standardStatuses)) {
-		t.Errorf("%v\n%v", short(w.Statuses), short(standardStatuses))
+	if !slices.Equal(short(w.Statuses), short(StandardStatuses)) {
+		t.Errorf("%v\n%v", short(w.Statuses), short(StandardStatuses))
 	}
 }
 

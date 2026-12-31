@@ -11,6 +11,9 @@ A rule sees one issue, the move and the settings of the project. It writes nothi
 
 ## From nothing to a working rule
 
+Without installing anything: Settings → Workspace → Extensions → **New rule**, see [On the board](#on-the-board).
+In your own editor:
+
 You need the `doska` program on your computer. With Go 1.25 or newer, from a checkout of the repository:
 
 ```bash
@@ -391,6 +394,30 @@ The runner uses the engine, the limits and the reading of packages of the board.
 transitions, rights, DoR or DoD: only your rule.
 
 ## Editor
+
+### On the board
+
+The page of an extension shows its files. Only a board administrator signed in as a person edits, checks and runs them;
+an agent and the shared token never do. Whoever may open the settings of a project, a person or an agent, and the shared
+token read the version in use. What is saved and not installed is seen only by those who edit. On a phone the code is
+read only.
+
+- `Ctrl+Space` completes the API, the keys of tables, your settings, statuses and labels. `Ctrl+F` searches. `Tab`
+  indents; `Esc`, then `Tab` leaves the editor.
+- A mistake is underlined while you type, with the text `doska ext pack` would give.
+- **Run the tests** (`Ctrl+Enter`) runs `tests/` as `doska ext test` does, one run at a time for a person, at most
+  5 seconds. A package has at most 500 cases, `blockers_open` is at most 1000.
+- **Save** (`Ctrl+S`) keeps a new version with the next free number and installs nothing: projects go on with the version
+  in use until you press "Install" in the list of versions. Any earlier version can be put back there.
+- "Compare with" shows what has changed since another version.
+
+The tests are kept with a version saved here. A package made by `doska ext pack` has none.
+
+Over REST, with the same rights: `POST /extensions/check` and `POST /extensions/test` take `{"files": [{"name", "text"}]}`,
+`POST /extensions/{id}/versions` saves the same files (`"new": true` for the first version), `GET
+/extensions/{id}/versions/{seq}` returns them, `GET /extension-api` describes the API.
+
+### On your computer
 
 `doska ext new` writes `types/doska.lua` and `.luarc.json`. Open the folder of the extension itself in the editor, not
 the folder above it, or `.luarc.json` is not read. It names Lua 5.4 for the editor because not every version of the

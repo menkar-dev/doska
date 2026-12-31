@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/menkar-dev/doska/internal/extension"
+	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
 // ExtensionDTO is one installed extension as the lists show it.
@@ -13,7 +14,7 @@ type ExtensionDTO struct {
 	Version     string `json:"version"`
 	Author      string `json:"author"`
 	Description string `json:"description"`
-	// "on", "off" (by an administrator) or "errors" (turned itself off)
+	// "on", "off" (by an administrator), "errors" (turned itself off) or "draft" (saved, never installed)
 	State    string             `json:"state"`
 	Projects []ExtensionUseDTO  `json:"projects"`
 	Last     *ExtensionErrorDTO `json:"last_error,omitempty"`
@@ -52,6 +53,8 @@ type ExtensionVersionDTO struct {
 	InstalledAt string `json:"installed_at"`
 	InstalledBy string `json:"installed_by"`
 	Current     bool   `json:"current"`
+	// Newer: saved after the version in use.
+	Newer bool `json:"newer,omitempty"`
 }
 
 type ExtensionFileDTO struct {
@@ -65,6 +68,44 @@ type ExtensionDetailDTO struct {
 	Errors     []ExtensionErrorDTO   `json:"errors"`
 	Files      []ExtensionFileDTO    `json:"files"`
 	Unreadable string                `json:"unreadable,omitempty"`
+	// All: with the projects and the errors, which only a board administrator gets.
+	All bool `json:"-"`
+}
+
+// ExtensionSourceDTO is one version as the editor opens it.
+type ExtensionSourceDTO struct {
+	Seq        int64              `json:"seq"`
+	Version    string             `json:"version"`
+	Files      []ExtensionFileDTO `json:"files"`
+	Unreadable string             `json:"unreadable,omitempty"`
+}
+
+// ExtensionProblemDTO is why the files are not a package, and where; Line 0 when the place is not known.
+type ExtensionProblemDTO struct {
+	File   string `json:"file,omitempty"`
+	Line   int    `json:"line,omitempty"`
+	Column int    `json:"column,omitempty"` // counts bytes, from 1
+	Text   string `json:"text"`
+}
+
+type ExtensionCaseDTO struct {
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Name   string `json:"name"`
+	Passed bool   `json:"passed"`
+	Want   string `json:"want"`
+	Got    string `json:"got"`
+	Text   string `json:"text,omitempty"` // of the answer, or why there was none
+	// WantText is the part of the text the case asks for.
+	WantText string `json:"want_text,omitempty"`
+}
+
+// ExtensionTestsDTO has either cases or the problem that kept them from running.
+type ExtensionTestsDTO struct {
+	Cases   []ExtensionCaseDTO   `json:"cases"`
+	Total   int                  `json:"total"` // more than len(Cases) when the run was stopped
+	Passed  int                  `json:"passed"`
+	Problem *ExtensionProblemDTO `json:"problem,omitempty"`
 }
 
 // ExtensionPreviewDTO is what a chosen file would install.
@@ -117,3 +158,23 @@ func (d ProjectSettingDTO) Checked() bool {
 
 func (d ProjectSettingDTO) Shown() string        { return extension.Display(d.Value) }
 func (d ProjectSettingDTO) DefaultShown() string { return extension.Display(d.Default) }
+
+// ExtensionAPIDTO is what the editor completes.
+type ExtensionAPIDTO struct {
+	Version int `json:"version"`
+	luaapi.Editor
+	Statuses     []ExtensionStatusDTO `json:"statuses"`
+	TestStatuses []ExtensionStatusDTO `json:"test_statuses"` // of the made-up board of a test
+	Labels       []ExtensionLabelDTO  `json:"labels"`
+}
+
+type ExtensionStatusDTO struct {
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	Category string `json:"category"`
+}
+
+type ExtensionLabelDTO struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}

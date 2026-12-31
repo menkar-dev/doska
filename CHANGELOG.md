@@ -48,6 +48,21 @@ is kept as `grinevr/doska:0.11.0-20261230`.
   inside one. "+" on a sprint's board adds to that sprint. With no sprint chosen the board shows there what waits in the open
   sprints, and the panel the rest. A process with a queue and simple projects work as before.
 
+**Your own rules, in Lua (trial)**
+
+- An extension is a small package of Lua. Its rule sees an issue before a status change and lets it pass, warns, or refuses
+  with its own words: the same on the screen, over REST, MCP, commands and bulk edit. An administrator of the board
+  installs it, each project turns on the ones it wants.
+- Rules are written on the board: the page of an extension has an editor with completion, mistakes underlined while you
+  type, tests at a click, and versions to compare and put back. "New rule" starts from a template. Saving installs nothing.
+- An extension may have settings: text, a number, yes or no, a choice. A project administrator fills them in where it is
+  turned on. They are not for secrets.
+- A rule that breaks lets the move pass and says so in the issue; five failures in a row turn it off. Rules sleep while a
+  project is in the simple mode. When an issue changes project, the rules of both projects are asked.
+- For authors with an editor of their own: `doska ext new`, `test` and `pack`, types and two examples.
+- The API is version 1 and a trial one until 1.0: a later version may ask you to change your rules.
+  `DOSKA_EXTENSIONS=off` starts the board without them. Everything is in [docs/extensions.md](docs/extensions.md).
+
 **Behaviour changes, REST and MCP too**
 
 - A started issue sent to the backlog goes there through To Do in one step instead of being refused; it needs the right to

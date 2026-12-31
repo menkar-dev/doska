@@ -3,6 +3,7 @@ package luarule
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	rt "github.com/arnodel/golua/runtime"
 )
@@ -16,12 +17,38 @@ type Call struct {
 
 const maxDepth = 16
 
+// Calls copied out are Go memory that the engine does not count.
+const (
+	MaxCalls  = 500
+	maxCopied = 1 << 20 // bytes of one file, a value of any kind counted as valueCost and its text
+	valueCost = 32
+)
+
+var (
+	ErrCalls  = fmt.Errorf("too many cases: at most %d", MaxCalls)
+	errCopied = fmt.Errorf("the cases of the file are too large: at most %d MB together", maxCopied>>20)
+)
+
+type copier struct{ left int }
+
+func (c *copier) pay(n int) error {
+	if c.left -= n; c.left < 0 {
+		return errCopied
+	}
+	return nil
+}
+
 // Record runs a file in the same sandbox as a rule and notes its calls of the given functions.
 func Record(f File, names []string, l Limits) (calls []Call, err error) {
 	r, env := newRuntime()
 	var fns []*rt.GoFunction
+	out := &copier{left: maxCopied}
+	var full error // stays: a script may catch the error and go on
 	for _, name := range names {
 		fns = append(fns, r.SetEnvGoFunc(env, name, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
+			if full != nil {
+				return nil, full
+			}
 			call := Call{Name: name}
 			// the outermost line of the file: through a helper of the test, the line that called the helper
 			for from := c.Next(); from != nil; from = from.Parent() {
@@ -29,10 +56,20 @@ func Record(f File, names []string, l Limits) (calls []Call, err error) {
 					call.Line = int(d.CurrentLine)
 				}
 			}
+			at := func(err error) error {
+				err = fmt.Errorf("%s:%d: %w", f.Name, call.Line, err)
+				if errors.Is(err, errCopied) || errors.Is(err, ErrCalls) {
+					calls, full = nil, err
+				}
+				return err
+			}
+			if len(calls) == MaxCalls {
+				return nil, at(ErrCalls)
+			}
 			for _, a := range c.Etc() {
-				v, err := fromValue(a, 0)
+				v, err := out.value(a, 0)
 				if err != nil {
-					return nil, fmt.Errorf("%s:%d: %w", f.Name, call.Line, err)
+					return nil, at(err)
 				}
 				call.Args = append(call.Args, v)
 			}
@@ -49,16 +86,22 @@ func Record(f File, names []string, l Limits) (calls []Call, err error) {
 		_, err = rt.Call1(r.MainThread(), rt.FunctionValue(r.LoadLuaUnit(u, rt.TableValue(env))))
 		return err
 	})
+	if full != nil {
+		return nil, full
+	}
 	return calls, err
 }
 
-// fromValue copies a Lua value out. A table with the keys 1..n is a list, one with text keys a map.
-func fromValue(v rt.Value, depth int) (any, error) {
+// value copies a Lua value out. A table with the keys 1..n is a list, one with text keys a map.
+func (c *copier) value(v rt.Value, depth int) (any, error) {
+	if err := c.pay(valueCost); err != nil {
+		return nil, err
+	}
 	if v.IsNil() {
 		return nil, nil
 	}
 	if s, ok := v.TryString(); ok {
-		return s, nil
+		return strings.Clone(s), c.pay(len(s))
 	}
 	if b, ok := v.TryBool(); ok {
 		return b, nil
@@ -83,12 +126,15 @@ func fromValue(v rt.Value, depth int) (any, error) {
 			break
 		}
 		k = next
-		got, err := fromValue(val, depth+1)
+		got, err := c.value(val, depth+1)
 		if err != nil {
 			return nil, err
 		}
 		if s, ok := k.TryString(); ok {
-			m[s] = got
+			if err := c.pay(len(s)); err != nil {
+				return nil, err
+			}
+			m[strings.Clone(s)] = got
 		} else if i, ok := k.TryInt(); ok {
 			byIndex[i] = got
 		} else {

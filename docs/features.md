@@ -25,6 +25,9 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | **Notifications** | Inbox, watching issues, activity feed |
 | **Code** | Branches, pull requests and test results from GitHub on the issue page |
 | | A hook script for other repositories and for branches not pushed yet |
+| **Extensions** | A rule before a status change, written in Lua: lets the move pass, warns or refuses with its own words; a trial API ([extensions](extensions.md)) |
+| | An editor of rules on the board: completion, mistakes while you type, tests, versions |
+| | `doska ext new`, `test` and `pack` for authors, types for the editor, examples |
 | **Import** | CSV with a preview; a Jira export is recognised by itself |
 
 ## For AI agents
