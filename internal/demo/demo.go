@@ -367,7 +367,7 @@ func (b *builder) task(i int, src taskSrc) (Task, error) {
 	if src.Starts != nil {
 		t.Start = b.day(*src.Starts).Format(dayLayout)
 	}
-	status := "todo"
+	status := "to_do"
 	step := func(to, by string, at time.Time) {
 		if n := len(t.Entries); n > 0 && at.Before(t.Entries[n-1].At) {
 			at = t.Entries[n-1].At
@@ -393,12 +393,11 @@ func (b *builder) task(i int, src taskSrc) (Task, error) {
 	default:
 		t.Created = b.at(b.sprintStart(src.Sprints[0]).AddDate(0, 0, -(3+i%9)), 10, i%50)
 	}
-	t.Entries = []Entry{{Kind: EvCreated, To: "todo", Author: author, At: t.Created}}
+	t.Entries = []Entry{{Kind: EvCreated, To: "to_do", Author: author, At: t.Created}}
 
 	switch {
 	case t.Type == "epic":
 		if *src.Starts <= 0 {
-			step("ready", author, b.at(b.day(*src.Starts), 9, 0))
 			step("in_progress", worker, b.at(b.day(*src.Starts), 9, 30))
 		}
 		if src.Status == "done" {
@@ -419,7 +418,6 @@ func (b *builder) task(i int, src taskSrc) (Task, error) {
 			joined = t.Created
 		}
 		t.Entries = append(t.Entries, Entry{Kind: EvSprint, ToSprint: first, Author: author, At: joined})
-		step("ready", author, joined)
 		var events []Entry // переносы в следующий спринт встают в историю по времени
 		for k := 1; k < len(src.Sprints); k++ {
 			events = append(events, Entry{Kind: EvSprint, FromSprint: src.Sprints[k-1], ToSprint: src.Sprints[k],
@@ -449,12 +447,12 @@ func (b *builder) task(i int, src taskSrc) (Task, error) {
 			case "waiting_owner", "waiting_device":
 				step(src.Status, worker, b.inSprint(first, d+1, 13, i%50))
 			}
-		case src.Status != "" && src.Status != "ready":
+		case src.Status != "" && src.Status != "to_do":
 			return t, fmt.Errorf("demo.json: %s: status %s needs work", src.Ref, src.Status)
 		}
 		t.Entries = append(t.Entries, events...)
 		slices.SortStableFunc(t.Entries, func(x, y Entry) int { return x.At.Compare(y.At) })
-	case src.Status != "" && src.Status != "todo":
+	case src.Status != "" && src.Status != "to_do":
 		return t, fmt.Errorf("demo.json: %s: a task outside sprints stays in the backlog", src.Ref)
 	}
 	t.Status = status

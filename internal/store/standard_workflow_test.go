@@ -3,8 +3,11 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func stdDump(t testing.TB, db *sql.DB) string {
@@ -45,178 +48,149 @@ func stdVerify(t testing.TB, s *Store) {
 	}
 }
 
-// Таким его оставляет schema_pg.sql, пока шаг миграции не отработал.
-func stdReseed(t testing.TB, s *Store) {
+func newPgURL(t *testing.T) string {
 	t.Helper()
-	w, err := loadStandardWorkflow()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range []string{`DELETE FROM workflow_transitions WHERE workflow_id = 1`, `DELETE FROM workflow_statuses WHERE workflow_id = 1`} {
-		if _, err := s.DB.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, u := range w.Untouched {
-		if _, err := s.DB.Exec(`INSERT INTO workflow_statuses (workflow_id, key, label, color, category, pos, waits_owner, queue)
-			VALUES (1, ?, ?, ?, ?, ?, ?, ?)`, u.Key, u.Label, u.Color, u.Category, u.Pos, u.WaitsOwner, u.Queue); err != nil {
-			t.Fatal(err)
-		}
+	ctx, raw := context.Background(), PgAdminURL(t)
+	_, admin, err := PgTemplate(raw)
+	Must(t, err)
+	name := PgRandName("tb_std_")
+	_, err = admin.ExecContext(ctx, `CREATE DATABASE `+name)
+	Must(t, err)
+	t.Cleanup(func() { admin.ExecContext(ctx, `DROP DATABASE `+name+` WITH (FORCE)`) })
+	return PgDBURL(raw, name)
+}
+
+func dumpURL(t *testing.T, url string) string {
+	t.Helper()
+	db, err := openPGDB(url)
+	Must(t, err)
+	defer db.Close()
+	return stdDump(t, db)
+}
+
+// the migrations stop before the step of the standard process, as a start that was cut short
+func migrateToSeed(t *testing.T, url string) {
+	t.Helper()
+	const step = pgGoStep + "standard-workflow"
+	was := pgGoSteps[step]
+	pgGoSteps[step] = func(context.Context, pgx.Tx) error { return errors.New("cut short") }
+	defer func() { pgGoSteps[step] = was }()
+	if err := MigratePG(context.Background(), url); err == nil {
+		t.Fatal("the step was not reached")
 	}
 }
 
-func TestStandardWorkflowDefinition(t *testing.T) {
-	w, err := loadStandardWorkflow()
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := 0
-	for from, tos := range w.Transitions {
-		n += len(tos)
-		for _, to := range append([]string{from}, tos...) {
-			ok := false
-			for _, s := range w.Statuses {
-				ok = ok || s.Key == to
-			}
-			if !ok {
-				t.Errorf("переход %s → … ссылается на неизвестный статус %q", from, to)
-			}
-		}
-	}
-	if len(w.Statuses) != 8 || n != 28 {
-		t.Fatalf("статусов %d (ждали 8), переходов %d (ждали 28)", len(w.Statuses), n)
+func execURL(t *testing.T, url string, stmts ...string) {
+	t.Helper()
+	db, err := openPGDB(url)
+	Must(t, err)
+	defer db.Close()
+	for _, q := range stmts {
+		MustExec(t, db, q)
 	}
 }
 
-func TestStandardWorkflowOnFreshDatabase(t *testing.T) {
-	s, err := openMemSeeded(t, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
+const presentStandard = `st to_do|To Do|#495057|backlog|0|0|0|0
+st in_progress|In Progress|#3b5bdb|active|4|1|0|0
+st review|Code Review|#0c8599|active|3|2|0|0
+st qa|Testing|#5f3dc4|active|2|3|0|0
+st waiting_owner|Waiting for Owner|#b54708|waiting|0|4|1|0
+st done|Done|#2b8a3e|done|0|5|0|0
+st cancelled|Won't Do|#adb5bd|cancelled|0|6|0|0
+tr cancelled>to_do
+tr done>to_do
+tr in_progress>cancelled
+tr in_progress>qa
+tr in_progress>review
+tr in_progress>to_do
+tr in_progress>waiting_owner
+tr qa>done
+tr qa>to_do
+tr qa>waiting_owner
+tr review>qa
+tr review>to_do
+tr review>waiting_owner
+tr to_do>cancelled
+tr to_do>in_progress
+tr waiting_owner>cancelled
+tr waiting_owner>done
+tr waiting_owner>in_progress
+tr waiting_owner>qa
+tr waiting_owner>review
+tr waiting_owner>to_do`
+
+func TestNewBoardStartsWithPresentStandard(t *testing.T) {
+	s := OpenNewBoard(t)
 	stdVerify(t, s)
-	var nst, ntr, nwf int
-	s.DB.QueryRow(`SELECT count(*) FROM workflow_statuses WHERE workflow_id = 1`).Scan(&nst)
-	s.DB.QueryRow(`SELECT count(*) FROM workflow_transitions WHERE workflow_id = 1`).Scan(&ntr)
-	s.DB.QueryRow(`SELECT count(*) FROM workflows`).Scan(&nwf)
-	if nst != 8 || ntr != 28 || nwf != 1 {
-		t.Fatalf("статусов %d, переходов %d, процессов %d", nst, ntr, nwf)
+	if got := stdDump(t, s.DB); got != presentStandard {
+		t.Fatalf("a new board:\n%s", got)
 	}
-	ctx := context.Background()
-	task, err := s.Create(ctx, NewTask{Title: "x", Author: "test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := "done"
-	if _, err := s.Update(ctx, task.ID, Patch{Status: &done, Author: "test"}); err == nil {
-		t.Fatal("переход Backlog → Done прошёл по графу «Standard»")
+	Must(t, MigratePG(context.Background(), PgURL(t, s)))
+	if got := stdDump(t, s.DB); got != presentStandard {
+		t.Fatalf("the second start:\n%s", got)
 	}
 }
 
-func TestStandardWorkflowUpgradesUntouchedSeedOnce(t *testing.T) {
-	s, err := openMemSeeded(t, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	want := stdDump(t, s.DB)
-	stdReseed(t, s)
-	keys := []string{"todo", "in_progress", "waiting_owner", "done", "cancelled"}
-	var ids []int64
-	for _, st := range keys {
-		tk, err := s.Create(context.Background(), NewTask{Title: st, Author: "test"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		RawSetStatus(t, s.DB, tk.ID, st)
-		ids = append(ids, tk.ID)
-	}
-	if stdDump(t, s.DB) == want {
-		t.Fatal("посев не отличается от цели — тест ничего не проверяет")
-	}
-	audits := func() (n int) {
-		s.DB.QueryRow(`SELECT count(*) FROM audit WHERE subject = 'workflow:1' AND text LIKE '%доведён до формы живой доски%'`).Scan(&n)
-		return
-	}
-	a0 := audits()
-	applyStandardStep(t, s)
-	if got := stdDump(t, s.DB); got != want {
-		t.Fatalf("после шага:\n%s\nждали:\n%s", got, want)
-	}
-	stdVerify(t, s)
-	applyStandardStep(t, s)
-	if got := stdDump(t, s.DB); got != want {
-		t.Fatalf("повторный шаг изменил процесс:\n%s", got)
-	}
-	if n := audits(); n != a0+1 {
-		t.Fatalf("записей журнала о шаге %d, ждали %d (одна на шаг, повтор не пишет)", n, a0+1)
-	}
-	for i, st := range keys {
-		var got string
-		s.DB.QueryRow(`SELECT status_key FROM task_state WHERE task_id = ?`, ids[i]).Scan(&got)
-		if got != st {
-			t.Errorf("задача %d: статус %q, был %q", ids[i], got, st)
-		}
+func TestNewBoardCutShortGoesOnAsNew(t *testing.T) {
+	PresentStandard(t)
+	url := newPgURL(t)
+	migrateToSeed(t, url)
+	Must(t, MigratePG(context.Background(), url))
+	if got := dumpURL(t, url); got != presentStandard {
+		t.Fatalf("got:\n%s", got)
 	}
 }
 
-func TestStandardWorkflowKeepsStatusWithIssues(t *testing.T) {
-	s, err := openMemSeeded(t, 0)
-	if err != nil {
-		t.Fatal(err)
+// The update leaves the standard process of a working board as it is, whatever it is.
+func TestUpdateKeepsStandardOfWorkingBoard(t *testing.T) {
+	issue := `INSERT INTO tasks(title, status, rank, created_at, updated_at) VALUES ('a', 'todo', 'a', now(), now())`
+	for name, stmts := range map[string][]string{
+		"first seed":             nil,
+		"first seed with issues": {issue},
+		"first seed, edited":     {`UPDATE workflow_statuses SET label = 'Ready' WHERE workflow_id = 1 AND key = 'done'`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			PresentStandard(t)
+			url := newPgURL(t)
+			migrateToSeed(t, url)
+			execURL(t, url, append(stmts, `DROP TABLE fresh_init`)...)
+			before := dumpURL(t, url)
+			Must(t, MigratePG(context.Background(), url))
+			if got := dumpURL(t, url); got != before || !strings.Contains(got, "st todo|") {
+				t.Fatalf("changed:\n%s\nwas:\n%s", got, before)
+			}
+		})
 	}
-	defer s.Close()
-	stdReseed(t, s)
-	tk, err := s.Create(context.Background(), NewTask{Title: "x", Author: "test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	RawSetStatus(t, s.DB, tk.ID, "waiting_device")
-	before := stdDump(t, s.DB)
-	applyStandardStep(t, s)
-	if got := stdDump(t, s.DB); got != before {
-		t.Fatalf("процесс изменён:\n%s\nбыло:\n%s", got, before)
-	}
-}
-
-func TestStandardWorkflowLeavesCustomisedAlone(t *testing.T) {
-	cases := map[string][]string{
-		"переименован статус":  {`UPDATE workflow_statuses SET label = 'Готово' WHERE workflow_id = 1 AND key = 'done'`},
-		"лишний переход":       {`INSERT INTO workflow_transitions (workflow_id, from_key, to_key) VALUES (1, 'todo', 'done')`},
-		"лишний статус":        {`INSERT INTO workflow_statuses (workflow_id, key, label, color, category, pos) VALUES (1, 'review', 'Review', '#0c8599', 'active', 9)`},
-		"снят статус":          {`DELETE FROM workflow_statuses WHERE workflow_id = 1 AND key = 'cancelled'`},
-		"WIP":                  {`UPDATE workflow_statuses SET wip = 2 WHERE workflow_id = 1 AND key = 'in_progress'`},
-		"цвет":                 {`UPDATE workflow_statuses SET color = '#000000' WHERE workflow_id = 1 AND key = 'todo'`},
-		"процесс переименован": {`UPDATE workflows SET name = 'Основной' WHERE id = 1`},
-	}
-	for name, stmts := range cases {
+	// all steps run once more, the way a board of an earlier schema meets them
+	for name, stmts := range map[string][]string{
+		"0.11":              nil,
+		"0.11 with issues":  nil,
+		"0.11, renamed":     {`UPDATE workflow_statuses SET label = 'Ready' WHERE workflow_id = 1 AND key = 'done'`},
+		"0.11, one less":    {`DELETE FROM workflow_statuses WHERE workflow_id = 1 AND key = 'qa'`},
+		"0.11, no rules":    {`DELETE FROM workflow_transitions WHERE workflow_id = 1`},
+		"0.11, other limit": {`UPDATE workflow_statuses SET wip = 9 WHERE workflow_id = 1 AND key = 'review'`},
+	} {
 		t.Run(name, func(t *testing.T) {
 			s, err := openMemSeeded(t, 0)
-			if err != nil {
-				t.Fatal(err)
+			Must(t, err)
+			PresentStandard(t)
+			var id int64
+			if strings.HasSuffix(name, "issues") {
+				id = Mk(t, s, "x", WithStatus("ready"))
 			}
-			defer s.Close()
-			stdReseed(t, s)
 			for _, q := range stmts {
-				if _, err := s.DB.Exec(q); err != nil {
-					t.Fatal(err)
-				}
+				MustExec(t, s.DB, q)
 			}
 			before := stdDump(t, s.DB)
-			var wfName string
-			s.DB.QueryRow(`SELECT name FROM workflows WHERE id = 1`).Scan(&wfName)
-			var audits int
-			s.DB.QueryRow(`SELECT count(*) FROM audit`).Scan(&audits)
+			Must(t, MigratePG(context.Background(), PgURL(t, s)))
 			applyStandardStep(t, s)
-			if got := stdDump(t, s.DB); got != before {
-				t.Fatalf("правленый процесс изменён:\n%s\nбыло:\n%s", got, before)
+			if got := stdDump(t, s.DB); got != before || !strings.Contains(got, "st ready|To Do") {
+				t.Fatalf("changed:\n%s\nwas:\n%s", got, before)
 			}
-			var after string
-			s.DB.QueryRow(`SELECT name FROM workflows WHERE id = 1`).Scan(&after)
-			var audits2 int
-			s.DB.QueryRow(`SELECT count(*) FROM audit`).Scan(&audits2)
-			if after != wfName || audits2 != audits {
-				t.Fatalf("процесс %q → %q, журнал %d → %d", wfName, after, audits, audits2)
+			if id != 0 {
+				if got, err := s.Get(context.Background(), id); err != nil || got.Status != "ready" {
+					t.Fatalf("the issue: %+v, %v", got, err)
+				}
 			}
 		})
 	}

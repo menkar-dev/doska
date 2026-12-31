@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- A new board starts with another "Standard" process: To Do, In Progress (limit 4), Code Review (3), Testing (2), Waiting
+  for Owner, Done, Won't Do. To Do holds both the backlog and what waits in a sprint. The demo project and the examples of
+  extensions follow it. A board that already works keeps its processes as they are, edited or not.
 - A process may have no queue status: then its backlog status, To Do for example, holds an issue both outside a sprint
   and inside one. For such a process:
   - "+" of the column on a sprint's board adds to that sprint, and the column stays on the board while the sprint is

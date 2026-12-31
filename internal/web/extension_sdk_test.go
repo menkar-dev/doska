@@ -42,10 +42,10 @@ func (e *extEnv) boardAnswer(t *testing.T, ext string, c *extdev.Case) extdev.An
 		code := map[string]int{"pass": 201, "warn": 409, "refuse": 400}[c.Want]
 		return answerOf(t, e.owner.want(t, "POST", "/api/v1/issues", body, code), c.Want)
 	}
-	body["status"] = "todo"
+	body["status"] = "to_do"
 	store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/issues", body, 201), &created))
 	at := fmt.Sprintf("/api/v1/issues/%d", created.ID)
-	if c.From != "todo" {
+	if c.From != "to_do" {
 		e.owner.want(t, "PATCH", at, map[string]any{"status": c.From, "ack_warnings": true}, 200)
 	}
 	exec := func(query string, args ...any) {
@@ -155,14 +155,14 @@ doska.rule.status(function(e)
   return doska.refuse(s({ e.issue, e.from, e.to, e.who }))
 end)`,
 		"tests/rule.lua": `board { project = "infra" }
-test("a full issue", { from = "ready", to = "in_progress", who = "owner", want = "refuse", issue = {
+test("a full issue", { from = "to_do", to = "in_progress", who = "owner", want = "refuse", issue = {
   type = "bug", title = "Full", description = "d", priority = "P1", assignee = "owner", due = "2030-01-02",
   estimate = 5, estimate_hours = 2, value = 3, labels = { "zeta", "api" }, blockers_open = 2,
   fields = { cf_size = 4 }, checklists = { dor = { { text = "a", required = true, done = true } } },
   pulls = { { number = 4, tests = "failed" }, { number = 9, state = "merged" } } } })
 test("an empty issue", { from = "in_progress", to = "done", who = "owner", want = "refuse",
   issue = { title = "made up" } })
-test("a new issue", { from = "", to = "ready", who = "owner", want = "refuse",
+test("a new issue", { from = "", to = "to_do", who = "owner", want = "refuse",
   issue = { title = "made up", sprint = "Sprint 1", estimate = 1, estimate_hours = 0.5 } })`,
 	} {
 		p := filepath.Join(probe, filepath.FromSlash(name))
@@ -171,7 +171,10 @@ test("a new issue", { from = "", to = "ready", who = "owner", want = "refuse",
 	}
 	for _, dir := range []string{probe, "../../examples/extensions/tests-first", "../../examples/extensions/estimate-to-start"} {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
-			e := newExtEnv(t)
+			st := store.OpenNewBoard(t)
+			store.FreeStandardWorkflow(t, st)
+			srv := usersServerOn(t, st, "infra")
+			e := &extEnv{srv, st, mustLogin(t, srv, "owner", "owner-password-1")}
 			built, err := extdev.Build(dir)
 			store.Must(t, err)
 			e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": built.Zip}, 200)

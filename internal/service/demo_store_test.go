@@ -125,7 +125,7 @@ func demoReports(t *testing.T, s *store.Store, svc *Service, project string) {
 			seen[c] = seen[c] || n > 0
 		}
 	}
-	for _, c := range []string{"done", "active", "queue", "backlog", "waiting", "cancelled"} {
+	for _, c := range []string{"done", "active", "backlog", "waiting", "cancelled"} {
 		if !seen[c] {
 			t.Errorf("flow: категории %s не было ни дня", c)
 		}

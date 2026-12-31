@@ -1,70 +1,18 @@
 {
  "name": "Standard",
- "untouched": [
-  {
-   "key": "todo",
-   "label": "Backlog",
-   "color": "#868e96",
-   "category": "backlog",
-   "pos": 0
-  },
-  {
-   "key": "in_progress",
-   "label": "In Progress",
-   "color": "#3b5bdb",
-   "category": "active",
-   "pos": 1
-  },
-  {
-   "key": "waiting_owner",
-   "label": "Waiting for owner",
-   "color": "#b54708",
-   "category": "waiting",
-   "pos": 3,
-   "waits_owner": true
-  },
-  {
-   "key": "waiting_device",
-   "label": "Waiting for device",
-   "color": "#7048e8",
-   "category": "waiting",
-   "pos": 4
-  },
-  {
-   "key": "done",
-   "label": "Done",
-   "color": "#2b8a3e",
-   "category": "done",
-   "pos": 5
-  },
-  {
-   "key": "cancelled",
-   "label": "Cancelled",
-   "color": "#adb5bd",
-   "category": "cancelled",
-   "pos": 6
-  }
- ],
  "statuses": [
   {
-   "key": "todo",
-   "label": "Backlog",
-   "color": "#868e96",
+   "key": "to_do",
+   "label": "To Do",
+   "color": "#495057",
    "category": "backlog"
   },
   {
-   "key": "ready",
-   "label": "To Do",
-   "color": "#495057",
-   "category": "active",
-   "queue": true
-  },
-  {
    "key": "in_progress",
    "label": "In Progress",
    "color": "#3b5bdb",
    "category": "active",
-   "wip": 3
+   "wip": 4
   },
   {
    "key": "review",
@@ -82,7 +30,7 @@
   },
   {
    "key": "waiting_owner",
-   "label": "Waiting for a decision",
+   "label": "Waiting for Owner",
    "color": "#b54708",
    "category": "waiting",
    "waits_owner": true
@@ -101,37 +49,29 @@
   }
  ],
  "transitions": {
-  "todo": [
-   "ready",
-   "waiting_owner",
-   "cancelled"
-  ],
-  "ready": [
-   "todo",
+  "to_do": [
    "in_progress",
-   "waiting_owner",
    "cancelled"
   ],
   "in_progress": [
-   "ready",
+   "to_do",
    "review",
    "qa",
    "waiting_owner",
    "cancelled"
   ],
   "review": [
-   "ready",
+   "to_do",
    "qa",
    "waiting_owner"
   ],
   "qa": [
-   "ready",
+   "to_do",
    "waiting_owner",
    "done"
   ],
   "waiting_owner": [
-   "todo",
-   "ready",
+   "to_do",
    "in_progress",
    "review",
    "qa",
@@ -139,11 +79,10 @@
    "cancelled"
   ],
   "done": [
-   "todo",
-   "ready"
+   "to_do"
   ],
   "cancelled": [
-   "todo"
+   "to_do"
   ]
  }
 }
