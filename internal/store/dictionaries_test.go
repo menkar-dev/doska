@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -17,14 +18,10 @@ func TestDictionariesHoldTheCodeValues(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
 
-	got, err := StringList(ctx, s.DB, `SELECT key || '|' || name || '|' || color || '|' || icon FROM issue_types ORDER BY pos`)
+	types, err := s.Types(ctx)
 	Must(t, err)
-	var want []string
-	for _, ty := range issue.TaskTypes {
-		want = append(want, ty.Key+"|"+ty.Label+"|"+typeStyle[ty.Key].Color+"|"+typeStyle[ty.Key].Body)
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("issue_types:\n%v\nwant\n%v", got, want)
+	if !reflect.DeepEqual(types, issue.StandardTypes) {
+		t.Errorf("issue_types:\n%+v\nwant\n%+v", types, issue.StandardTypes)
 	}
 
 	rows, err := s.DB.Query(`SELECT id, key, name, aliases, CAST(is_default AS integer) FROM priorities ORDER BY pos`)
@@ -71,22 +68,17 @@ func TestDictionariesHoldTheCodeValues(t *testing.T) {
 	delete(labels, "parent")
 	// symmetric, acyclic, blocking, no_mutual: what AddLink does with the kind
 	flags := map[string]string{"blocks": "0110", "relates_to": "1000", "duplicates": "0001"}
-	want = nil
+	var want []string
 	for _, kind := range slices.Sorted(maps.Keys(labels)) {
 		want = append(want, kind+"|"+labels[kind][0]+"|"+labels[kind][1]+"|"+flags[kind])
 	}
-	got, err = StringList(ctx, s.DB, `SELECT key || '|' || outward || '|' || inward || '|' || "symmetric"::int || acyclic::int || blocking::int || no_mutual::int
+	got, err := StringList(ctx, s.DB, `SELECT key || '|' || outward || '|' || inward || '|' || "symmetric"::int || acyclic::int || blocking::int || no_mutual::int
 		FROM link_types ORDER BY key`)
 	Must(t, err)
 	if !slices.Equal(got, want) {
 		t.Errorf("link_types:\n%v\nwant\n%v", got, want)
 	}
 
-	got, err = StringList(ctx, s.DB, `SELECT key || level FROM issue_types ORDER BY pos`)
-	Must(t, err)
-	if want := []string{"task1", "bug1", "story1", "epic2", "subtask0"}; !slices.Equal(got, want) {
-		t.Errorf("levels %v, want %v", got, want)
-	}
 	css, err := os.ReadFile("../web/web/static/style.css")
 	Must(t, err)
 	got, err = StringList(ctx, s.DB, `SELECT '--' || lower(key) || ': ' || color || ';' FROM priorities WHERE color <> '' ORDER BY pos`)

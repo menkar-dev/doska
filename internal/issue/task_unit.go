@@ -22,7 +22,8 @@ type TaskTx interface {
 	// пусто — записей нет
 	LastAuthor(ctx context.Context, id int64) string
 	TaskLabel(ctx context.Context, id int64) string
-	DefaultChildType(ctx context.Context, parent int64) (string, error)
+	ParentType(ctx context.Context, parent int64) (string, error)
+	TypeReads
 	// found == false — задачи нет.
 	SprintOf(ctx context.Context, id int64) (sprint *int64, found bool, err error)
 	AssigneeID(ctx context.Context, id int64) (int64, error)

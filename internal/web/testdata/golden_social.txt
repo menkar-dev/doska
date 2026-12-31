@@ -168,35 +168,35 @@
 
 ## link subtask under epic [en]
 -- POST /api/tasks/8/links 400
-{"code":"err.type.subtask_epic_parent","error":"invalid request: INF-11 «Ещё подзадача» is a subtask, and its parent INF-8 «Эпик» is an epic: an epic's children are tasks, stories and bugs"}
+{"code":"err.type.subtask_epic_parent","error":"invalid request: INF-11 «Ещё подзадача» is of type Subtask, and its parent INF-8 «Эпик» is of type Epic: a subtask goes under an issue of the standard level"}
 
 ## link subtask under epic [ru]
 -- POST /api/tasks/8/links 400
-{"code":"err.type.subtask_epic_parent","error":"неверный запрос: INF-11 «Ещё подзадача» — подзадача, а её родитель INF-8 «Эпик» — эпик: дети эпика — задачи, истории и баги"}
+{"code":"err.type.subtask_epic_parent","error":"неверный запрос: INF-11 «Ещё подзадача» — тип «Подзадача», а родитель INF-8 «Эпик» — тип «Эпик»: подзадача входит только в задачу обычного уровня"}
 
 ## link subtask has children [en]
 -- POST /api/tasks/10/links 400
-{"code":"err.type.subtask_children","error":"invalid request: INF-10 «Подзадача» is a subtask, and a subtask has no subtasks of its own (1): change the type to task"}
+{"code":"err.type.subtask_children","error":"invalid request: INF-10 «Подзадача» is of type Subtask, which has no subtasks of its own (1): change the type"}
 
 ## link subtask has children [ru]
 -- POST /api/tasks/10/links 400
-{"code":"err.type.subtask_children","error":"неверный запрос: INF-10 «Подзадача» — подзадача, а у подзадачи нет своих подзадач (1): смените тип на task"}
+{"code":"err.type.subtask_children","error":"неверный запрос: INF-10 «Подзадача» — тип «Подзадача», своих подзадач у него не бывает (1): смените тип"}
 
 ## link epic under task [en]
 -- POST /api/tasks/4/links 400
-{"code":"err.type.epic_parent","error":"invalid request: INF-9 «Второй эпик» is an epic, and an epic has no parent (currently INF-4 «Четвёртая»): remove the link or change the type"}
+{"code":"err.type.epic_parent","error":"invalid request: INF-9 «Второй эпик» is of type Epic, which has no parent (currently INF-4 «Четвёртая»): remove the link or change the type"}
 
 ## link epic under task [ru]
 -- POST /api/tasks/4/links 400
-{"code":"err.type.epic_parent","error":"неверный запрос: INF-9 «Второй эпик» — эпик, а у эпика нет родителя (сейчас INF-4 «Четвёртая»): снимите связь или смените тип"}
+{"code":"err.type.epic_parent","error":"неверный запрос: INF-9 «Второй эпик» — тип «Эпик», у такого не бывает родителя (сейчас INF-4 «Четвёртая»): снимите связь или смените тип"}
 
 ## link epic under epic [en]
 -- POST /api/tasks/8/links 400
-{"code":"err.type.epic_parent","error":"invalid request: INF-9 «Второй эпик» is an epic, and an epic has no parent (currently INF-8 «Эпик»): remove the link or change the type"}
+{"code":"err.type.epic_parent","error":"invalid request: INF-9 «Второй эпик» is of type Epic, which has no parent (currently INF-8 «Эпик»): remove the link or change the type"}
 
 ## link epic under epic [ru]
 -- POST /api/tasks/8/links 400
-{"code":"err.type.epic_parent","error":"неверный запрос: INF-9 «Второй эпик» — эпик, а у эпика нет родителя (сейчас INF-8 «Эпик»): снимите связь или смените тип"}
+{"code":"err.type.epic_parent","error":"неверный запрос: INF-9 «Второй эпик» — тип «Эпик», у такого не бывает родителя (сейчас INF-8 «Эпик»): снимите связь или смените тип"}
 
 ## link epic with subtasks [en]
 -- POST /api/tasks/4/links 200
@@ -204,11 +204,11 @@
 
 ## link epic becomes child [en]
 -- POST /api/tasks/4/links 400
-{"code":"err.type.epic_parent","error":"invalid request: INF-8 «Эпик» is an epic, and an epic has no parent (currently INF-4 «Четвёртая»): remove the link or change the type"}
+{"code":"err.type.epic_parent","error":"invalid request: INF-8 «Эпик» is of type Epic, which has no parent (currently INF-4 «Четвёртая»): remove the link or change the type"}
 
 ## link epic becomes child [ru]
 -- POST /api/tasks/4/links 400
-{"code":"err.type.epic_parent","error":"неверный запрос: INF-8 «Эпик» — эпик, а у эпика нет родителя (сейчас INF-4 «Четвёртая»): снимите связь или смените тип"}
+{"code":"err.type.epic_parent","error":"неверный запрос: INF-8 «Эпик» — тип «Эпик», у такого не бывает родителя (сейчас INF-4 «Четвёртая»): снимите связь или смените тип"}
 
 ## mcp mcp link ok [en]
 -- mcp link_tasks err=false
@@ -326,7 +326,7 @@ not found: issue #99999
 не найдено: задача #99999
 ## create dangling parent [en]
 -- POST /api/tasks 400
-{"code":"err.type.epic_parent","error":"invalid request: INF-13 «Дубль» is an epic, and an epic has no parent (currently INF-8 «Эпик»): remove the link or change the type"}
+{"code":"err.type.epic_parent","error":"invalid request: INF-13 «Дубль» is of type Epic, which has no parent (currently INF-8 «Эпик»): remove the link or change the type"}
 
 ## update parent cycle [en]
 -- PATCH /api/tasks/8 400

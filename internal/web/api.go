@@ -41,6 +41,12 @@ func (a *app) routesAPI(mux *router) {
 	mux.api("PUT /fields/order", a.apiFieldOrder)
 	mux.api("PATCH /fields/{key}", a.apiFieldUpdate)
 	mux.api("DELETE /fields/{key}", a.apiFieldArchive)
+	mux.api("GET /issue-types", a.apiTypes)
+	mux.api("POST /issue-types", a.apiTypeCreate)
+	mux.api("PATCH /issue-types/{key}", a.apiTypeUpdate)
+	mux.api("DELETE /issue-types/{key}", a.apiTypeDelete)
+	mux.api("GET /projects/{key}/issue-types", a.apiProjectTypes)
+	mux.api("PUT /projects/{key}/issue-types", a.apiProjectTypesSet)
 	mux.api("GET /field-config", a.apiScreen)
 	mux.api("PUT /field-config", a.apiScreenSet)
 	a.routesSettings(mux)
@@ -256,13 +262,17 @@ func filterFromQuery(q url.Values) (store.Filter, error) {
 }
 
 var (
-	taskTypes      = []string{"task", "bug", "story", "epic", "subtask"}
 	taskCategories = []string{"backlog", "active", "waiting", "done", "cancelled"}
 )
 
 // без явного sort с JQL — порядок самого запроса; вне постраничности sort и limit хранилищу не передаются
-func taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, load func() ([]*store.Task, error), wrap func(pageOf, []*store.Task) any) {
-	if err := firstErr(enumParam(q, "type", taskTypes...), enumParam(q, "category", taskCategories...)); err != nil {
+func (a *app) taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, load func() ([]*store.Task, error), wrap func(pageOf, []*store.Task) any) {
+	types, err := a.store.Types(r.Context())
+	if err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	if err := firstErr(enumParam(q, "type", types.Keys()...), enumParam(q, "category", taskCategories...)); err != nil {
 		writeErr(w, r, err)
 		return
 	}
@@ -322,7 +332,7 @@ func (a *app) apiList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.Limit, f.Sort = 0, ""
-	taskPage(w, r, q, f.JQL != "", func() ([]*store.Task, error) { return a.svc.Tasks().List(r.Context(), f) }, nil)
+	a.taskPage(w, r, q, f.JQL != "", func() ([]*store.Task, error) { return a.svc.Tasks().List(r.Context(), f) }, nil)
 }
 
 type createRequest struct {

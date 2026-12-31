@@ -4,7 +4,7 @@
     <label>{{tr "rm.project"}} <select name="project">{{range .Projects}}<option value="{{.Key}}" {{if and $.RM (eq .Key $.RM.Project)}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
     <label class="chk"><input type="checkbox" name="closed" value="1" {{if .Query.Get "closed"}}checked{{end}}> {{tr "rm.closed"}}</label>
   </form>
-  {{with .RM}}{{if can "create" .Project}}<button type="button" class="yt-btn primary" data-new="issue" data-type="epic" data-project="{{.Project}}">{{tr "rm.new_epic"}}</button>{{end}}{{end}}
+  {{with .RM}}{{$top := topType $.TypeSets .Project}}{{if and $top (can "create" .Project)}}<button type="button" class="yt-btn primary" data-new="issue" data-type="{{$top}}" data-project="{{.Project}}">{{tr "rm.new_epic"}}</button>{{end}}{{end}}
 </section>
 {{with .RM}}
 {{if .Items}}

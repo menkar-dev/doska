@@ -42,6 +42,7 @@ type AdminTx interface {
 	Step(name string) error
 	LabelTx() LabelTx
 	FieldTx() FieldTx
+	TypeTx() TypeTx
 	LabelTaskOps
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }

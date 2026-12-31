@@ -221,8 +221,16 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 	for _, st := range w.Statuses {
 		out.StatusList = append(out.StatusList, ImportOptionDTO{st.Key, st.Label})
 	}
-	for _, ty := range issue.TaskTypes {
-		out.TypeList = append(out.TypeList, ImportOptionDTO{ty.Key, issue.TypeName(lang, ty.Key)})
+	types, err := s.reads.Types(ctx)
+	if err != nil {
+		return nil, err
+	}
+	set, err := s.reads.ProjectTypes(ctx, target.Key)
+	if err != nil {
+		return nil, err
+	}
+	for _, ty := range set.Filter(types) {
+		out.TypeList = append(out.TypeList, ImportOptionDTO{ty.Key, ty.Name(lang)})
 	}
 	for _, v := range issue.PointScale {
 		out.PointList = append(out.PointList, ImportOptionDTO{strconv.Itoa(v), strconv.Itoa(v)})
@@ -258,7 +266,8 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 	resolved := issue.ResolvedStatuses(b)
 	out.Statuses = values(func(it *intake.Item) string { return it.Status },
 		func(v string) string { return issue.SuggestImportStatus(w, v, resolved[v]) })
-	out.Types = values(func(it *intake.Item) string { return it.Type }, intake.Type)
+	out.Types = values(func(it *intake.Item) string { return it.Type },
+		func(v string) string { return issue.SuggestType(types, set, v) })
 	out.Priorities = values(func(it *intake.Item) string { return it.Priority },
 		func(v string) string { p, _ := intake.Priority(v); return p })
 	out.Estimates = values(func(it *intake.Item) string { return it.Estimate },
@@ -323,6 +332,10 @@ func (s *ImportService) Preview(ctx context.Context, data []byte, o ImportOption
 	lang := i18n.LangOfCtx(ctx)
 	out := &ImportPreviewDTO{Fingerprint: plan.Fingerprint(), NewLabels: len(plan.NewLabels), First: []ImportSampleDTO{}}
 	out.Create, out.Skip, out.Fail = plan.Count()
+	types, err := s.reads.Types(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out.ImportCountsDTO = importCounts(plan)
 	out.Notes, out.Warnings = importNotes(lang, plan)
 	out.List = importList(lang, plan)
@@ -347,7 +360,7 @@ func (s *ImportService) Preview(ctx context.Context, data []byte, o ImportOption
 			break
 		}
 		out.First = append(out.First, ImportSampleDTO{Key: plan.Project.Prefix + "-" + strconv.FormatInt(it.Seq, 10),
-			Type: issue.TypeName(lang, it.Type), Title: it.Title, Status: it.StatusLabel,
+			Type: types.Name(lang, it.Type), Title: it.Title, Status: it.StatusLabel,
 			Priority: issue.PriorityLabel(it.Priority), Estimate: it.Points, Assignee: it.Assignee})
 	}
 	return out, nil

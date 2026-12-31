@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -17,9 +18,16 @@ func (s *ReportService) Roadmap(ctx context.Context, project string, closed bool
 	if _, err := s.projects.Get(ctx, project); err != nil {
 		return nil, err
 	}
-	epics, err := s.tasks.List(ctx, store.Filter{Project: project, Type: []string{"epic"}, IncludeArchived: true, ArchivedProject: true})
+	types, err := s.typeDict(ctx)
 	if err != nil {
 		return nil, err
+	}
+	var epics []*issue.Task
+	if top := types.OfLevel(issue.LevelTop); len(top) > 0 {
+		epics, err = s.tasks.List(ctx, store.Filter{Project: project, Type: top, IncludeArchived: true, ArchivedProject: true})
+		if err != nil {
+			return nil, err
+		}
 	}
 	now := s.now()
 	today := now.In(time.Local).Format(store.DateLayout)

@@ -14,7 +14,8 @@ func (f Fld) Text(lang string) string { return i18n.Tr(lang, "fld.h."+string(f))
 
 type Typ string
 
-func (t Typ) Text(lang string) string { return TypeName(lang, string(t)) }
+// a type the dictionary renamed or added is resolved by the store when the journal is read
+func (t Typ) Text(lang string) string { return StandardTypes.Name(lang, string(t)) }
 
 // Записанные ключ и подпись — запасные: статус мог исчезнуть. ID заполняет хранилище по (WF, Key); у прежних записей 0, они читаются по ключу.
 type St struct {

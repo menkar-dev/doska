@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -106,8 +107,15 @@ func (a *app) epicsOf(ctx context.Context, tasks []*store.Task) map[int64]*store
 		}
 		return out
 	}
+	types, err := a.store.Types(ctx)
+	if err != nil {
+		if !i18n.Abandoned(ctx, err) {
+			log.Printf("group by epic: types: %v", err)
+		}
+		return out
+	}
 	for _, t := range ts {
-		if t.Type == "epic" {
+		if types.Level(t.Type) == issue.LevelTop {
 			out[t.ID] = t
 		}
 	}

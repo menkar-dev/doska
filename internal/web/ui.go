@@ -34,9 +34,6 @@ var webFS embed.FS
 var funcs = template.FuncMap{
 	"version":    func() string { return view.Version },
 	"catLabel":   workflow.CategoryLabel,
-	"typeLabel":  store.TypeLabel,
-	"typeIcon":   store.TypeIcon,
-	"typeColor":  store.TypeColor,
 	"bulkPanel":  jql.BulkPanelFields,
 	"neg":        func(n int) int { return -n },
 	"sub":        func(a, b int) int { return a - b },
@@ -206,7 +203,7 @@ func loadPages(st *store.Store) (map[string]*pages, error) {
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
 
 func loadPagesLang(st *store.Store, lang string) (*pages, error) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs((*app)(nil).rightFuncs(context.Background())).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs(typeFuncs(lang, issue.StandardTypes)).Funcs((*app)(nil).rightFuncs(context.Background())).ParseFS(webFS, "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
@@ -638,7 +635,11 @@ type common struct {
 	Labels       []*service.LabelDTO
 	PointScale   []int
 	LinkTypes    any
-	Types        []store.TaskType
+	Types        issue.Types
+	TopTypes     string // keys of the top and of the subtask level, for the scripts
+	SubTypes     string
+	TypeSets     map[string]typeSet // the narrowed sets of the projects the page lists
+	SetsJSON     string
 	Owner        string
 	ShowArchived bool
 	Scripts      []string
@@ -667,6 +668,8 @@ type common struct {
 }
 
 func (c common) language() string { return c.Lang }
+
+func (c common) issueTypes() issue.Types { return c.Types }
 
 func (c common) people() service.People { return c.People }
 
@@ -740,13 +743,15 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	}
 	unread, _ := a.svc.Notifications().Unread(r.Context(), "")
 	people, _ := a.svc.Users().People(r.Context())
+	types, typeSets := a.typesOfPage(r.Context(), projects)
 	collapsed := false
 	if nav == "sprints" || nav == "backlog" || nav == "search" {
 		collapsed = a.svc.Projects().GroupsCollapsed(r.Context(), r.URL.Query().Get("project"), projects)
 	}
 	c := common{Create: a.createForm(r.Context(), projects, sprints), UsageOn: a.svc.Usage().Enabled(), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Backup: backup, SecondBackup: second, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		People: people, Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
-		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, ShowArchived: show,
+		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: types, TypeSets: typeSets, SetsJSON: setsJSON(typeSets),
+		TopTypes: strings.Join(types.OfLevel(issue.LevelTop), " "), SubTypes: strings.Join(types.OfLevel(issue.LevelSub), " "), Owner: ownerName, ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
 	// the lists with a bulk bar
 	if nav == "search" || nav == "backlog" || nav == "sprints" {
@@ -763,6 +768,7 @@ type pageNames interface {
 	reqCtx() context.Context
 	names() i18n.Names
 	language() string
+	issueTypes() issue.Types
 	people() service.People
 }
 
@@ -786,7 +792,7 @@ func (a *app) execute(t *template.Template, data pageNames) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(peopleFuncs(data.language(), data.people())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(a.rightFuncs(data.reqCtx()))
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(peopleFuncs(data.language(), data.people())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(typeFuncs(data.language(), data.issueTypes())).Funcs(a.rightFuncs(data.reqCtx()))
 	var buf bytes.Buffer
 	if err := c.ExecuteTemplate(&buf, "layout", data); err != nil {
 		return nil, err

@@ -508,3 +508,48 @@ func (a *app) apiScreenSet(w http.ResponseWriter, r *http.Request) {
 	v, err := a.svc.Fields().SetScreen(r.Context(), in)
 	reply(w, r, http.StatusOK, v, err)
 }
+
+func (a *app) apiTypes(w http.ResponseWriter, r *http.Request) {
+	v, err := a.svc.Types().List(r.Context())
+	reply(w, r, http.StatusOK, v, err)
+}
+
+func (a *app) apiTypeCreate(w http.ResponseWriter, r *http.Request) {
+	var in service.IssueTypeInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	t, err := a.svc.Types().Create(r.Context(), in)
+	reply(w, r, http.StatusCreated, t, err)
+}
+
+func (a *app) apiTypeUpdate(w http.ResponseWriter, r *http.Request) {
+	var in service.IssueTypeInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	t, err := a.svc.Types().Update(r.Context(), r.PathValue("key"), in)
+	reply(w, r, http.StatusOK, t, err)
+}
+
+func (a *app) apiTypeDelete(w http.ResponseWriter, r *http.Request) {
+	err := a.svc.Types().Delete(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
+	reply(w, r, http.StatusOK, okReply, err)
+}
+
+func (a *app) apiProjectTypes(w http.ResponseWriter, r *http.Request) {
+	v, err := a.svc.Types().Project(r.Context(), r.PathValue("key"))
+	reply(w, r, http.StatusOK, v, err)
+}
+
+func (a *app) apiProjectTypesSet(w http.ResponseWriter, r *http.Request) {
+	var in service.ProjectTypesInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	v, err := a.svc.Types().SetProject(r.Context(), r.PathValue("key"), in)
+	reply(w, r, http.StatusOK, v, err)
+}

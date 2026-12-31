@@ -191,7 +191,7 @@ test("n", { from = "to_do", to = "done", want = "refuse", text = "subtask ZOO-7"
 	}
 	class, _ := luaapi.Find("doska.Issue")
 	for _, f := range class.Fields {
-		for _, typ := range issue.TaskTypes {
+		for _, typ := range issue.StandardTypes {
 			if f.Name == "type" && !regexp.MustCompile(`\b`+typ.Key+`\b`).MatchString(f.Doc) {
 				t.Errorf("the description of type has no %s", typ.Key)
 			}
@@ -199,7 +199,7 @@ test("n", { from = "to_do", to = "done", want = "refuse", text = "subtask ZOO-7"
 	}
 	for _, file := range []string{"../../docs/extensions.md", "../../docs/extensions.ru.md"} {
 		raw, _ := os.ReadFile(file)
-		for _, typ := range issue.TaskTypes {
+		for _, typ := range issue.StandardTypes {
 			if !regexp.MustCompile("(?m)^\\| `type` \\|.*`" + typ.Key + "`").Match(raw) {
 				t.Errorf("%s: no type %s", file, typ.Key)
 			}

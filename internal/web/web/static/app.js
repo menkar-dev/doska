@@ -136,11 +136,25 @@
     });
     sel.closest("label").hidden = !sel.options.length;
   }
+  const levelTypes = (name) => (document.body.dataset[name] || "").split(" ");
+  const isTop = (t) => levelTypes("topTypes").includes(t), isSub = (t) => levelTypes("subTypes").includes(t);
+  // only the projects that narrow the types are listed
+  const typeSetOf = (f) => JSON.parse(f.elements.type.dataset.sets || "{}")[f.elements.project.value];
+  function defaultType(f) {
+    const set = typeSetOf(f), all = [...f.elements.type.options].filter((o) => !set || set.types.includes(o.value));
+    return ((set && all.find((o) => o.value === set.default)) || all.find((o) => o.dataset.level === "1") || all[0] || {}).value;
+  }
   function syncParent() {
-    const f = issueForm(), type = f.elements.type, has = !!f.elements.parent.value, epic = has && f.dataset.parentType === "epic";
-    for (const o of type.options) o.disabled = (has && o.value === "epic") || (epic && o.value === "subtask");
-    if (!type.selectedOptions[0] || type.selectedOptions[0].disabled) type.value = epic ? "task" : "subtask";
-    issueDlg.querySelector(".f-parent").hidden = type.value === "epic";
+    const f = issueForm(), type = f.elements.type, set = typeSetOf(f), has = !!f.elements.parent.value, epic = has && isTop(f.dataset.parentType);
+    for (const o of type.options) {
+      o.hidden = !!set && !set.types.includes(o.value);
+      o.disabled = o.hidden || (has && isTop(o.value)) || (epic && isSub(o.value));
+    }
+    if (!type.selectedOptions[0] || type.selectedOptions[0].disabled) {
+      const open = [...type.options].filter((o) => !o.disabled), level = has && !epic ? "0" : "1";
+      type.value = (open.find((o) => o.dataset.level === level) || open[0] || {}).value;
+    }
+    issueDlg.querySelector(".f-parent").hidden = isTop(type.value);
     issueDlg.querySelector("[data-create-parent-clear]").hidden = !has;
   }
   function setParent(id, label, type) {
@@ -161,19 +175,20 @@
         const p = new URLSearchParams({ limit: "20" }), q1 = q.replace(/^#/, "");
         if (q1) p.set("q", q1);
         else {
-          p.set("type", "epic");
+          p.set("type", levelTypes("topTypes").join(","));
           if (f.elements.project.value) p.set("project", f.elements.project.value);
         }
         try {
           const r = await api("GET", "/api/v1/issues?" + p);
-          const items = (r.items || []).filter((t) => t.type !== "subtask" && !(t.type === "epic" && f.elements.type.value === "subtask")).slice(0, 8);
+          const items = (r.items || []).filter((t) => !isSub(t.type) && !(isTop(t.type) && isSub(f.elements.type.value))).slice(0, 8);
           items.forEach((t) => found.set(String(t.id), t));
           return { groups: [{ title: "", items: items.map((t) => ({ value: String(t.id), name: (t.key || "#" + t.id) + " " + t.title })) }], empty: T(q1 ? "js.app.link_none" : "js.app.link_type") };
         } catch (x) { return { groups: [], empty: x.message }; }
       },
       choose(o) {
         const t = found.get(o.dataset.value);
-        if (t.type !== "epic" && f.elements.type.value === "task") f.elements.type.value = "subtask";
+        const sub = [...f.elements.type.options].find((o) => !o.hidden && o.dataset.level === "0");
+        if (!isTop(t.type) && f.elements.type.value === defaultType(f) && sub) f.elements.type.value = sub.value;
         setParent(o.dataset.value, o.firstChild.textContent, t.type);
       },
     });
@@ -223,7 +238,7 @@
   // what the browser cannot check: a parent and a choice of several
   function missingRequired(f) {
     for (const el of f.querySelectorAll(".f-req")) {
-      const empty = el.classList.contains("f-parent") ? !f.elements.parent.value && f.elements.type.value !== "epic"
+      const empty = el.classList.contains("f-parent") ? !f.elements.parent.value && !isTop(f.elements.type.value)
         : el.tagName === "FIELDSET" && !el.querySelector("input:checked");
       if (empty) return (el.querySelector(".f-l") || el).textContent.trim();
     }
@@ -255,9 +270,14 @@
   issueDlg.addEventListener("change", (e) => {
     if (e.target.name === "status") wantState = e.target.value;
     if (e.target.name === "project" || e.target.name === "sprint") syncStates();
+    if (e.target.name === "project") {
+      const f = issueForm();
+      if (typeSetOf(f)) f.elements.type.value = defaultType(f);
+      syncParent();
+    }
     if (e.target.name === "project" || e.target.name === "type") applyScreen(issueForm());
     if (e.target.name === "type") {
-      if (e.target.value === "epic") setParent("");
+      if (isTop(e.target.value)) setParent("");
       else syncParent();
     }
   });
@@ -361,7 +381,7 @@
         if (here !== undefined) choose(f.elements.project, here);
         else if (!new URLSearchParams(location.search).get("project")) choose(f.elements.project, storage(LAST_PROJECT) || undefined);
         f.elements.title.value = o.summary || "";
-        f.elements.type.value = o.type || "task";
+        f.elements.type.value = o.type || defaultType(f);
         f.elements.assignee.value = o.assignee || "";
         const sp = o.inSprint && [...f.elements.sprint.options].find((x) => x.value === o.inSprint || x.dataset.id === o.inSprint);
         if (sp) sp.selected = true;
@@ -402,7 +422,7 @@
       }
       // settings pages hold unsaved input
       if (!main.querySelector("[data-settings]")) await refresh();
-      if (o.type === "subtask" && !t.notes.length) say(T("js.app.subtask_created")); else announceCreated(t);
+      if (isSub(o.type) && !t.notes.length) say(T("js.app.subtask_created")); else announceCreated(t);
     }
     if (!document.activeElement || document.activeElement === document.body) {
       const el = back.map((q) => document.querySelector(q)).find(Boolean);
@@ -1527,7 +1547,7 @@
   function moveSprint(pick, sprint, el) {
     const d = pick.dataset, id = d.pickOf;
     const row = pick.closest("li[data-at]");
-    if (window.TBMove && row && row.dataset.type === "epic" && row.dataset.at === "" && sprint) { trigger = null; return TBMove.move([TBMove.item(row)], sprint); }
+    if (window.TBMove && row && isTop(row.dataset.type) && row.dataset.at === "" && sprint) { trigger = null; return TBMove.move([TBMove.item(row)], sprint); }
     const done = busy(el || trigger);
     trigger = null;
     return ack((x) => api("PATCH", "/api/v1/issues/" + id, { sprint: sprint, ...x })).then((t) => {

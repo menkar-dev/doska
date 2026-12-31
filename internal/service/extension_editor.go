@@ -310,6 +310,7 @@ func (s *ExtensionService) SaveVersion(ctx context.Context, id string, in []Exte
 	if p.ID != id {
 		return nil, i18n.Invalid("err.ext.editor_id", id)
 	}
+	p.Types = s.typeKeys(ctx)
 	if _, err := p.Verify(); err != nil {
 		return nil, err
 	}

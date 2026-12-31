@@ -28,7 +28,7 @@ func (a *app) routesSearch(mux *router) {
 func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var res *store.SearchResult
-	taskPage(w, r, q, true, func() ([]*store.Task, error) {
+	a.taskPage(w, r, q, true, func() ([]*store.Task, error) {
 		saved, err := a.svc.Filters().Resolve(r.Context(), q.Get("filter"))
 		if err != nil {
 			return nil, err

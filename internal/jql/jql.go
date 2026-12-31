@@ -464,6 +464,14 @@ type jqlCompiler struct {
 	loaded bool
 }
 
+// types is the dictionary; without a database (a made-up board of a rule trial) it is the standard one.
+func (c *jqlCompiler) types(ctx context.Context) (issue.Types, error) {
+	if c.q == nil {
+		return issue.StandardTypes, nil
+	}
+	return store.ReadTypes(ctx, c.q)
+}
+
 func (c *jqlCompiler) note(fn func(*store.JQLFacts)) {
 	if c.rw != nil {
 		fn(&c.rw.facts)
@@ -670,10 +678,20 @@ func jqlType(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal
 		}
 		return "", nil, err
 	}
+	var types issue.Types
 	return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
-		t, err := store.NormType(v.s)
+		if key, ok := issue.StandardKey(v.s); ok {
+			return "t.type = ?", []any{key}, nil
+		}
+		if types == nil {
+			var err error
+			if types, err = c.types(ctx); err != nil {
+				return "", nil, err
+			}
+		}
+		t, err := types.Norm(v.s)
 		if err != nil {
-			return "", nil, jqlErr(v.pos, "err.jql.type", v.s)
+			return "", nil, jqlErr(v.pos, "err.jql.type", v.s, strings.Join(types.Keys(), ", "))
 		}
 		return "t.type = ?", []any{t}, nil
 	})

@@ -153,7 +153,7 @@ func refusingServer(reason error) *mcp.Server {
 // newSetServer is the full server with its list and calls narrowed to the set.
 func newSetServer(st *store.Store, svc *service.Service, set string) *mcp.Server {
 	name, roles := DefaultRoles(svc)
-	s := newMCPServer(st, svc, setInstructions(set, name, roles))
+	s := newMCPServer(st, svc, withTypes(st, setInstructions(set, name, roles)))
 	s.AddReceivingMiddleware(recoverMCP, filterTools(set))
 	return s
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/store"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -59,12 +59,12 @@ func TestMCPToolsListAndInstructionsAreEnglish(t *testing.T) {
 }
 
 func TestLabelsEnRu(t *testing.T) {
-	for _, tt := range store.TaskTypes {
-		en, ru := store.TypeNameLang("en", tt.Key), store.TypeNameLang("ru", tt.Key)
+	for _, tt := range issue.StandardTypes {
+		en, ru := tt.Name("en"), tt.Name("ru")
 		if en == "" || ru == "" || en == ru || i18n.Cyrillic.MatchString(en) || !i18n.Cyrillic.MatchString(ru) {
 			t.Errorf("тип %s: en=%q ru=%q", tt.Key, en, ru)
 		}
-		if tt.Label != en || store.TypeLabel(tt.Key) != en {
+		if tt.Label != en || issue.StandardTypes.Name("en", tt.Key) != en {
 			t.Errorf("тип %s: список кода %q, ожидали подпись каталога %q", tt.Key, tt.Label, en)
 		}
 	}
@@ -83,7 +83,7 @@ func TestLabelsEnRu(t *testing.T) {
 			t.Errorf("категория %s: en=%q ru=%q список=%q", c.Key, en, ru, c.Label)
 		}
 	}
-	if store.TypeNameLang("en", "custom") != "custom" || workflow.CategoryLabel("custom") != "custom" {
+	if issue.StandardTypes.Name("en", "custom") != "custom" || workflow.CategoryLabel("custom") != "custom" {
 		t.Error("незнакомый ключ должен возвращаться как есть")
 	}
 }

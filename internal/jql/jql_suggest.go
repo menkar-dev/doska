@@ -771,7 +771,11 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range store.TaskTypes {
+		types, err := g.repo.Types(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range types {
 			out = append(out, val(t.Key, "type", counts[t.Key]))
 		}
 		return out, nil

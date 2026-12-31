@@ -9,10 +9,12 @@ type LinkTarget struct {
 
 // Дети — по возрастанию номера.
 type TypeFacts struct {
-	Type       string
+	Type       TaskType
 	Parent     int64
-	ParentType string
-	Kids       map[string][]int64
+	ParentType TaskType
+	Kids       int
+	// the children of the subtask level
+	SubKids []int64
 }
 
 type LinkRepo interface {

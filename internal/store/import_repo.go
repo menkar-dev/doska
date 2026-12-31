@@ -23,6 +23,12 @@ var _ issue.ImportTx = importTx{}
 
 func (s *Store) ImportReads() issue.ImportReads { return importReads{s, s.DB} }
 
+func (r importReads) Types(ctx context.Context) (issue.Types, error) { return readTypes(ctx, r.q) }
+
+func (r importReads) ProjectTypes(ctx context.Context, project string) (issue.ProjectTypes, error) {
+	return readProjectTypes(ctx, r.q, project)
+}
+
 func (r importReads) projects() projectRepo { return projectRepo{q: r.q} }
 
 func (r importReads) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {

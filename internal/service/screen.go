@@ -9,7 +9,11 @@ import (
 
 // scope answers for a hidden project as for a missing one; the project is nil for "any".
 func (s *FieldService) scope(ctx context.Context, project, typ string) (*ProjectDTO, string, error) {
-	typ, err := issue.NormType(typ)
+	types, err := s.reads.Types(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	typ, err = types.Norm(typ)
 	if err != nil || project == "" {
 		return nil, typ, err
 	}
@@ -57,9 +61,13 @@ func (s *FieldService) Offered(ctx context.Context, projects, fields []string) (
 	if err != nil {
 		return nil, err
 	}
+	types, err := s.reads.Types(ctx)
+	if err != nil {
+		return nil, err
+	}
 	return slices.DeleteFunc(slices.Clone(fields), func(f string) bool {
 		return !slices.ContainsFunc(projects, func(p string) bool {
-			return slices.ContainsFunc(issue.TaskTypes, func(typ issue.TaskType) bool { return !issue.FieldOff(rows, p, typ.Key, f) })
+			return slices.ContainsFunc(types, func(typ issue.TaskType) bool { return !issue.FieldOff(rows, p, typ.Key, f) })
 		})
 	}), nil
 }

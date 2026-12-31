@@ -51,8 +51,9 @@ type File struct {
 
 type Package struct {
 	Manifest
-	Files []File // by name
-	Rules Rules  // known after Compile
+	Files []File   // by name
+	Rules Rules    // known after Compile
+	Types []string // keys of issue types a check may name besides the standard ones
 }
 
 var (

@@ -225,7 +225,7 @@
     const row = main.querySelector('.yt-bl-row[data-id="' + id + '"]');
     const handle = row ? row.dataset.handle : "#" + id;
     if (!sid) { TB.say(T("js.board.pick_sprint"), true); return; }
-    if (row && row.dataset.type === "epic" && window.TBMove) { TBMove.move([TBMove.item(row)], sid); return; }
+    if (row && (document.body.dataset.topTypes || "").split(" ").includes(row.dataset.type) && window.TBMove) { TBMove.move([TBMove.item(row)], sid); return; }
     const name = wrap().dataset.sprintName;
     try {
       await TB.api("POST", "/api/v1/sprints/" + sid + "/plan", { add: [Number(id)] }).catch((e) => {

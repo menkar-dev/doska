@@ -6,7 +6,7 @@ go | store/ready_matrix_migration.go | * | one-off data migration: role and sche
 go | store/standard_scheme_migration.go | * | one-off data migration: role names are data, the audit entries are history
 go | store/sprint_tails_migration.go | * | разовая миграция данных: разбор записей журнала, написанных по-русски до ключей событий
 go | store/standard_workflow.go | * | процесс Standard — данные, имена статусов хранятся в базе
-go | store/types.go | * | типы и их сид: данные
+go | issue/types.go | * | the standard issue types as they are seeded: input aliases are data
 go | mcp/mcp.go | * | описания инструментов MCP — английский текст для агентов, не интерфейс
 go | mcp/mcp_admin.go | * | описания инструментов MCP — английский текст для агентов, не интерфейс
 go | mcp/mcp_enums.go | * | то же: схемы инструментов MCP

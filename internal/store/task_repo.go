@@ -383,8 +383,19 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, "(st.category <> 'backlog' OR sp.state IN ('planned', 'active'))")
 	}
 	if len(f.Type) > 0 {
+		var types issue.Types
 		for i, v := range f.Type {
-			t, err := NormType(v)
+			if key, ok := issue.StandardKey(v); ok {
+				f.Type[i] = key
+				continue
+			}
+			if types == nil {
+				var err error
+				if types, err = readTypes(ctx, r.q); err != nil {
+					return nil, err
+				}
+			}
+			t, err := types.Norm(v)
 			if err != nil {
 				return nil, err
 			}

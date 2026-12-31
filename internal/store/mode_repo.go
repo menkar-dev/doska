@@ -41,7 +41,7 @@ func (r projectRepo) ModeCounts(ctx context.Context, key string) (issue.ModeCoun
 			(SELECT COUNT(*) FROM (SELECT sprint FROM t WHERE sprint IN (SELECT id FROM sprints)
 				UNION SELECT m.sprint_id FROM sprint_tasks m JOIN t ON t.id = m.task_id) x),
 			(SELECT COUNT(*) FROM t WHERE points IS NOT NULL),
-			(SELECT COUNT(*) FROM t WHERE type = 'epic'),
+			(SELECT COUNT(*) FROM t WHERE type IN (SELECT key FROM issue_types WHERE level = 2)),
 			(SELECT COUNT(*) FROM task_links l WHERE l.src IN (SELECT id FROM t) OR l.dst IN (SELECT id FROM t)),
 			(SELECT COUNT(*) FROM versions v WHERE v.project = ?1)`, key).
 		Scan(&c.Columns, &c.Cards, &c.Labels, &c.Comments, &c.Files, &c.Sprints, &c.Estimates, &c.Epics, &c.Links, &c.Releases)

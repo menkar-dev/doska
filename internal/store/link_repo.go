@@ -110,15 +110,22 @@ func (t linkTx) DeleteLink(ctx context.Context, kind string, src, dst int64) (bo
 
 func (r linkRepo) TypeFacts(ctx context.Context, id int64) (issue.TypeFacts, error) {
 	var f issue.TypeFacts
-	if err := r.q.QueryRowContext(ctx, `SELECT type FROM tasks WHERE id = ?`, id).Scan(&f.Type); err != nil {
+	var key string
+	if err := r.q.QueryRowContext(ctx, `SELECT type FROM tasks WHERE id = ?`, id).Scan(&key); err != nil {
 		return f, err
 	}
-	err := r.q.QueryRowContext(ctx, `SELECT p.id, p.type FROM task_links l JOIN tasks p ON p.id = l.src
-		WHERE l.kind = 'parent' AND l.dst = ?`, id).Scan(&f.Parent, &f.ParentType)
+	types, err := readTypes(ctx, r.q)
+	if err != nil {
+		return f, err
+	}
+	f.Type, _ = types.Find(key)
+	var parent string
+	err = r.q.QueryRowContext(ctx, `SELECT p.id, p.type FROM task_links l JOIN tasks p ON p.id = l.src
+		WHERE l.kind = 'parent' AND l.dst = ?`, id).Scan(&f.Parent, &parent)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return f, err
 	}
-	f.Kids = map[string][]int64{}
+	f.ParentType, _ = types.Find(parent)
 	rows, err := r.q.QueryContext(ctx, `SELECT c.id, c.type FROM task_links l JOIN tasks c ON c.id = l.dst
 		WHERE l.kind = 'parent' AND l.src = ? ORDER BY c.id`, id)
 	if err != nil {
@@ -131,7 +138,10 @@ func (r linkRepo) TypeFacts(ctx context.Context, id int64) (issue.TypeFacts, err
 		if err := rows.Scan(&cid, &ct); err != nil {
 			return f, err
 		}
-		f.Kids[ct] = append(f.Kids[ct], cid)
+		f.Kids++
+		if types.Level(ct) == issue.LevelSub {
+			f.SubKids = append(f.SubKids, cid)
+		}
 	}
 	return f, rows.Err()
 }

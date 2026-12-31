@@ -68,7 +68,7 @@
 
 ## create under subtask refused
 -- POST /api/tasks 400
-{"code":"err.type.subtask_children","error":"invalid request: INF-12 «Подзадача» is a subtask, and a subtask has no subtasks of its own (1): change the type to task"}
+{"code":"err.type.subtask_children","error":"invalid request: INF-12 «Подзадача» is of type Subtask, which has no subtasks of its own (1): change the type"}
 
 ## create with unknown blocker refused
 -- POST /api/tasks 404
@@ -120,7 +120,7 @@
 
 ## update epic cycle refused
 -- PATCH /api/tasks/3 400
-{"code":"err.type.epic_parent","error":"invalid request: INF-3 «Эпик 2» is an epic, and an epic has no parent (currently INF-12 «Подзадача»): remove the link or change the type"}
+{"code":"err.type.epic_parent","error":"invalid request: INF-3 «Эпик 2» is of type Epic, which has no parent (currently INF-12 «Подзадача»): remove the link or change the type"}
 
 ## close A: B stays blocked, C unblocked
 -- PATCH /api/tasks/4 200

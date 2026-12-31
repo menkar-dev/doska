@@ -199,16 +199,21 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		rep.Projects = filterGroups(rep.Projects, func(g StatusGroupDTO) bool { return g.Key == project })
 	}
 
+	types, err := s.typeDict(ctx)
+	if err != nil {
+		return nil, err
+	}
+	top := func(t *issue.Task) bool { return types.Level(t.Type) == issue.LevelTop }
 	// Эпики-родители грузим отдельно: фильтр их убирает, и дети ушли бы в «No epic».
 	epicOf := map[int64]*issue.Task{}
 	var need []int64
 	for _, t := range tasks {
-		if t.Type == "epic" {
+		if top(t) {
 			epicOf[t.ID] = t
 		}
 	}
 	for _, t := range tasks {
-		if _, seen := epicOf[t.Parent]; t.Type != "epic" && t.Parent != 0 && !seen {
+		if _, seen := epicOf[t.Parent]; !top(t) && t.Parent != 0 && !seen {
 			need = append(need, t.Parent)
 			epicOf[t.Parent] = nil
 		}
@@ -219,14 +224,15 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 			return nil, err
 		}
 		for _, p := range ps {
-			if p.Type == "epic" {
+			if top(p) {
 				epicOf[p.ID] = p
 			}
 		}
 	}
-	// «No epic» — задачи без родителя: ровно их находит ссылка `parent IS EMPTY AND type != epic`.
+	// «No epic» — задачи без родителя: ровно их находит ссылка noTop.
+	noTop := noParentBelowTop(types.OfLevel(issue.LevelTop))
 	epicGroup := func(t *issue.Task) (string, *issue.Task, bool) {
-		if t.Type == "epic" {
+		if top(t) {
 			return "", nil, false
 		}
 		if e := epicOf[t.Parent]; e != nil {
@@ -245,7 +251,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		if e != nil {
 			return key, e.Title, "", statusSearch("parent = " + jql.QuoteJQL(e.Handle()) + scope), true
 		}
-		return "none", NoEpicName, "", statusSearch("parent IS EMPTY AND type != epic" + scope), true
+		return "none", NoEpicName, "", statusSearch(noTop + scope), true
 	}, func(g *StatusGroupDTO) {
 		if strings.HasPrefix(g.Key, "e") && g.Key != "none" {
 			id, _ := strconv.ParseInt(g.Key[1:], 10, 64)
@@ -297,7 +303,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 			n := cells[rk][c.Key]
 			cell := MatrixCellDTO{N: n}
 			if n > 0 {
-				base := "parent IS EMPTY AND type != epic"
+				base := noTop
 				if rk != "none" {
 					base = "parent = " + jql.QuoteJQL(rowHandle[rk])
 				}
@@ -563,4 +569,19 @@ func (s *ReportService) statusWaitsOwner(ctx context.Context, key, project strin
 		}
 	}
 	return false, nil
+}
+
+func noParentBelowTop(top []string) string {
+	q := "parent IS EMPTY"
+	quoted := make([]string, len(top))
+	for i, k := range top {
+		quoted[i] = jql.QuoteJQL(k)
+	}
+	switch len(top) {
+	case 0:
+		return q
+	case 1:
+		return q + " AND type != " + quoted[0]
+	}
+	return q + " AND type NOT IN (" + strings.Join(quoted, ", ") + ")"
 }

@@ -108,6 +108,8 @@ func (u adminUnit) Step(name string) error {
 	return nil
 }
 
+func (u adminUnit) TypeTx() issue.TypeTx { return typeTx{typeRepo{u.q}, u.tx} }
+
 func (u adminUnit) FieldTx() issue.FieldTx {
 	return fieldTx{valueRepo{u.q}, u.tx, u.s.Stamp}
 }

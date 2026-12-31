@@ -403,7 +403,7 @@ func (r *reader) texts(m map[string]any, values string, refs bool, at ...string)
 			if err := r.ref(s, at...); err != nil {
 				return nil, err
 			}
-		case values != "" && !slices.Contains(luaapi.ValueSets[values], s):
+		case values != "" && !slices.Contains(luaapi.ValueSets[values], s) && !(values == luaapi.ValuesType && slices.Contains(r.pkg.Types, s)):
 			return nil, r.unknown(missValue, s, luaapi.ValueSets[values], at...)
 		}
 		out = append(out, s)

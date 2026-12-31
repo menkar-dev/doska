@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -286,7 +287,7 @@ func TestSuggestValuesByField(t *testing.T) {
 		t.Errorf("релизы: %+v %v", it, texts(r))
 	}
 	r = sg(t, s, "type = |")
-	if it := find(r, "bug"); it == nil || *it.Count != 1 || len(r.Items) != len(store.TaskTypes) {
+	if it := find(r, "bug"); it == nil || *it.Count != 1 || len(r.Items) != len(issue.StandardTypes) {
 		t.Errorf("типы: %+v %v", it, texts(r))
 	}
 	r = sg(t, s, "priority >= |")

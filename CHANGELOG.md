@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+- Issue types are data: an administrator adds, renames, recolours and removes them over the API (`/api/v1/issue-types`),
+  and a project may narrow the types it uses (`/api/v1/projects/{key}/issue-types`). The hierarchy goes by the level of a
+  type (epic, standard, subtask), so a second type of the epic level behaves like an epic everywhere. The error texts
+  about the hierarchy name the types. Update (migration 038): the database is changed, the previous version does not
+  start on it.
 - Update (migration 037): **the database is changed, the previous version does not start on an updated database, so make a copy first.** If an issue or a link holds a type, priority or link kind the board does not have, the update stops, names the rows and says how to correct them; the board starts after that. To go back to the previous version, restore the copy.
 - Settings → Workspace → Fields: an administrator adds, renames, orders, archives and restores custom fields and edits
   their options; each field shows how many issues hold a value of it.

@@ -32,6 +32,7 @@ type ExtensionService struct {
 	units    issue.ExtensionUnits
 	statuses statusList
 	labels   labelList
+	types    func(context.Context) (issue.Types, error)
 	bench    bench
 	stamp    func() string
 	registry *extension.Registry
@@ -94,7 +95,7 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			if c, err = compilePackage(v); err != nil {
+			if c, err = compilePackage(v, s.typeKeys(ctx)); err != nil {
 				// not cached: tried again after the next change of the packages
 				log.Printf("extension %s: %v", e.ID, err)
 				c.program = extension.Broken(err)
@@ -120,8 +121,20 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 	return nil
 }
 
+// typeKeys are the issue types a check of a package may name; none on a failure, the standard ones still hold.
+func (s *ExtensionService) typeKeys(ctx context.Context) []string {
+	if s.types == nil {
+		return nil
+	}
+	types, err := s.types(ctx)
+	if err != nil {
+		log.Printf("extensions: issue types: %v", err)
+	}
+	return types.Keys()
+}
+
 // compilePackage does not run the code of a package that has only tables.
-func compilePackage(v *issue.ExtensionVersion) (c compiledRule, err error) {
+func compilePackage(v *issue.ExtensionVersion, types []string) (c compiledRule, err error) {
 	p, err := extension.Read(v.Package)
 	if err != nil {
 		return c, err
@@ -131,6 +144,7 @@ func compilePackage(v *issue.ExtensionVersion) (c compiledRule, err error) {
 		c.rules = rules
 		return c, nil
 	}
+	p.Types = types
 	prog, err := p.Compile()
 	if err != nil {
 		return c, err
@@ -458,6 +472,7 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	if err != nil {
 		return nil, err
 	}
+	p.Types = s.typeKeys(ctx)
 	if _, err := p.Verify(); err != nil {
 		return nil, err
 	}

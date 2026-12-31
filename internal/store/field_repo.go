@@ -67,6 +67,12 @@ func decorateValues(ctx context.Context, q Querier, tasks []*Task, defs []issue.
 
 type valueRepo struct{ q Querier }
 
+func (r valueRepo) Types(ctx context.Context) (issue.Types, error) { return readTypes(ctx, r.q) }
+
+func (r valueRepo) ProjectTypes(ctx context.Context, project string) (issue.ProjectTypes, error) {
+	return readProjectTypes(ctx, r.q, project)
+}
+
 func (r valueRepo) CustomFields(ctx context.Context) ([]issue.FieldDef, error) {
 	_, defs, err := loadFields(ctx, r.q)
 	return defs, err

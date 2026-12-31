@@ -145,6 +145,7 @@ type cmdRefs struct {
 	versions  []cmdVal
 	assignees []cmdVal
 	labels    []cmdVal
+	types     issue.Types
 	epics     []cmdVal
 	custom    []issue.FieldDef
 }
@@ -222,6 +223,9 @@ func (g *Suggester) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 		}
 		r.assignees = append(r.assignees, v)
 	}
+	if r.types, err = g.repo.Types(ctx); err != nil {
+		return nil, err
+	}
 	ls, err := g.repo.Labels(ctx, false)
 	if err != nil {
 		return nil, err
@@ -287,8 +291,8 @@ func (r *cmdRefs) values(w *CmdWord) []cmdVal {
 		return r.labels
 	case "type":
 		var out []cmdVal
-		for _, t := range store.TaskTypes {
-			out = append(out, staticVal(t.Key, t.Key, t.Label, t.Label, i18n.Tr(i18n.LangRU, "type."+t.Key)))
+		for _, t := range r.types {
+			out = append(out, staticVal(t.Key, t.Key, t.Label, t.Label, t.Name(i18n.LangRU)))
 		}
 		return out
 	case "estimate":
