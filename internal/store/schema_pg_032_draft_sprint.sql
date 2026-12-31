@@ -3,7 +3,7 @@
 
 DO $$
 BEGIN
-	IF to_regclass('public.sprint_rows') IS NULL THEN
+	IF to_regclass('sprint_rows') IS NULL THEN
 		ALTER TABLE sprints RENAME TO sprint_rows;
 	END IF;
 END $$;
@@ -17,7 +17,10 @@ ALTER TABLE sprint_rows ADD CONSTRAINT sprints_name_check CHECK (CASE WHEN state
 	THEN name = '' AND start_date IS NULL AND end_date IS NULL ELSE char_length(btrim(name)) BETWEEN 1 AND 60 END);
 CREATE UNIQUE INDEX IF NOT EXISTS sprints_one_draft ON sprint_rows (state) WHERE state = 'draft';
 
-CREATE OR REPLACE VIEW sprints AS SELECT * FROM sprint_rows WHERE state <> 'draft';
+CREATE OR REPLACE VIEW sprints AS SELECT * FROM sprint_rows WHERE state <> 'draft'
+	WITH CASCADED CHECK OPTION;
+-- default privileges cover only what the role of the first migration creates
+GRANT SELECT, INSERT, UPDATE, DELETE ON sprints TO taskboard_app;
 
 -- the old view follows the renamed table, draft included
 CREATE OR REPLACE VIEW sprint_members AS

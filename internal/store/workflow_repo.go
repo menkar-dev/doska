@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -303,37 +304,39 @@ func workflowIDs(ctx context.Context, q Querier) []int64 {
 	return ids
 }
 
-// Без учёта регистра, только видимые процессы.
-func StatusKeysByName(ctx context.Context, q Querier, name string) []string {
+// StatusesByName finds the visible statuses that name calls: by key in every process, by label only where it is the label.
+// wide: they are all the visible statuses of their keys, so the keys say the same.
+func StatusesByName(ctx context.Context, q Querier, name string) (found []issue.Status, wide bool) {
 	all, _ := statusRepo{q: q}.visibleAll(ctx)
-	seen := map[string]bool{}
-	var keys []string
-	for _, s := range all {
-		if (s.Key == name || strings.EqualFold(s.Label, name)) && !seen[s.Key] {
-			seen[s.Key] = true
-			keys = append(keys, s.Key)
-		}
-	}
-	return keys
+	return pickStatuses(all, func(s issue.Status) bool { return s.Key == name || strings.EqualFold(s.Label, name) })
 }
 
-// Ключ имени — это и каждый статус с этим ключом в других видимых процессах.
-func StatusesByName(ctx context.Context, q Querier, name string) []issue.Status {
+// SameNamedStatuses adds to ids the visible statuses with the key and the label of one of them.
+func SameNamedStatuses(ctx context.Context, q Querier, ids []int64) (found []issue.Status, wide bool) {
+	type name struct{ key, label string }
 	all, _ := statusRepo{q: q}.visibleAll(ctx)
-	keys := map[string]bool{}
+	names := map[name]bool{}
 	for _, s := range all {
-		if s.Key == name || strings.EqualFold(s.Label, name) {
+		if slices.Contains(ids, s.ID) {
+			names[name{s.Key, strings.ToLower(s.Label)}] = true
+		}
+	}
+	return pickStatuses(all, func(s issue.Status) bool { return names[name{s.Key, strings.ToLower(s.Label)}] })
+}
+
+func pickStatuses(all []issue.Status, take func(issue.Status) bool) (found []issue.Status, wide bool) {
+	keys, wide := map[string]bool{}, true
+	for _, s := range all {
+		if take(s) {
 			keys[s.Key] = true
+			found = append(found, s)
 		}
 	}
-	var out []issue.Status
 	for _, s := range all {
-		if keys[s.Key] {
-			out = append(out, s)
-		}
+		wide = wide && (!keys[s.Key] || take(s))
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	sort.Slice(found, func(i, j int) bool { return found[i].ID < found[j].ID })
+	return found, wide
 }
 
 func StatusByID(ctx context.Context, q Querier, id int64) (issue.Status, bool) {

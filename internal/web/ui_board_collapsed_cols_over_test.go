@@ -54,6 +54,16 @@ func TestBrowserBoardCollapsedColsOverLanes(t *testing.T) {
 				if hits := u.jsStr(probe); hits != "[]" {
 					u.Errorf("%s/%s: свёрнутые колонки перекрывают текст заголовков дорожек: %s", theme, size, hits)
 				}
+				const shown = `[...document.querySelectorAll('.col.collapsed .card')].filter((c) => c.offsetParent !== null).length`
+				var n int
+				if u.js(shown, &n); n != 0 {
+					u.Errorf("%s/%s: в свёрнутых колонках видно карточек: %d", theme, size, n)
+				}
+				u.open("/?project=l250&sprint=&lanes=none&size=" + size)
+				u.wait("без дорожек", `document.querySelectorAll(".col.collapsed .card").length === 5`)
+				if u.js(shown, &n); n != 0 {
+					u.Errorf("%s/%s без дорожек: в свёрнутых колонках видно карточек: %d", theme, size, n)
+				}
 			}
 		}
 	})

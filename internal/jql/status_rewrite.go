@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -19,23 +20,30 @@ func init() {
 	store.NarrowJQLStatuses = NarrowStatuses
 }
 
-var statusIDLit = regexp.MustCompile(`^#[0-9]+(/[0-9]+)*$`)
+// #3/11 — these statuses and all others of their keys; #3/11:name — only those with the same key and label
+var statusIDLit = regexp.MustCompile(`^#[0-9]+(/[0-9]+)*(:name)?$`)
 
-func statusLitIDs(s string) []int64 {
-	var ids []int64
+const exactSuffix = ":name"
+
+func statusLitIDs(s string) (ids []int64, exact bool) {
+	s, exact = strings.CutSuffix(s, exactSuffix)
 	for _, p := range strings.Split(s[1:], "/") {
 		n, _ := strconv.ParseInt(p, 10, 64)
 		ids = append(ids, n)
 	}
-	return ids
+	return ids, exact
 }
 
-func statusLit(ids []int64) string {
+func statusLit(ids []int64, exact bool) string {
 	parts := make([]string, len(ids))
 	for i, id := range ids {
 		parts[i] = strconv.FormatInt(id, 10)
 	}
-	return "#" + strings.Join(parts, "/")
+	lit := "#" + strings.Join(parts, "/")
+	if exact {
+		lit += exactSuffix
+	}
+	return lit
 }
 
 func (v jqlVal) isStatusID() bool { return !v.quoted && !v.fn && statusIDLit.MatchString(v.s) }
@@ -91,8 +99,12 @@ func (c *jqlCompiler) narrowStatuses(ctx context.Context, vals []jqlVal) error {
 		}
 		var ids []int64
 		foreign := false
-		for _, id := range statusLitIDs(v.s) {
+		all, exact := statusLitIDs(v.s)
+		for _, id := range all {
 			vis, exists := c.rw.sight(id)
+			if exact && vis != id {
+				vis = 0 // the visible status of this key may have another name
+			}
 			foreign = foreign || exists && vis == 0
 			if vis != 0 && !slices.Contains(ids, vis) {
 				ids = append(ids, vis)
@@ -100,7 +112,7 @@ func (c *jqlCompiler) narrowStatuses(ctx context.Context, vals []jqlVal) error {
 		}
 		switch {
 		case len(ids) > 0:
-			c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, statusLit(ids)})
+			c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, statusLit(ids, exact)})
 		case !foreign:
 		case kept: // вместе с запятой перед ним
 			c.rw.edits = append(c.rw.edits, edit{vals[i-1].end, v.end, ""})
@@ -133,20 +145,34 @@ func (rw *statusRewrite) apply(src string) string {
 	return b.String()
 }
 
-// при показе нескольких ключей = и != становятся in / not in
-func (c *jqlCompiler) noteStatus(op string, v jqlVal, ids []int64, keys []string) {
-	rw := c.rw
-	if rw == nil || v.fn {
+func (c *jqlCompiler) noteStatusIDs(v jqlVal, ids []int64, exact bool) {
+	if v.fn || statusIDLit.MatchString(v.s) || len(ids) == 0 {
 		return
 	}
-	if rw.toID {
-		if statusIDLit.MatchString(v.s) || len(ids) == 0 {
-			return
+	c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, statusLit(ids, exact)})
+}
+
+// one label for all, or else the keys that say the same and the labels of the rest
+func statusNames(found []issue.Status, wide bool) []string {
+	var keys, labels []string
+	for _, st := range found {
+		if !slices.Contains(keys, st.Key) {
+			keys = append(keys, st.Key)
 		}
-		rw.edits = append(rw.edits, edit{v.pos - 1, v.end, statusLit(ids)})
-		return
+		if !slices.ContainsFunc(labels, func(l string) bool { return strings.EqualFold(l, st.Label) }) {
+			labels = append(labels, st.Label)
+		}
 	}
-	if len(keys) == 0 {
+	if wide && len(keys) == 1 {
+		return keys
+	}
+	return labels
+}
+
+// при показе нескольких имён = и != становятся in / not in
+func (c *jqlCompiler) noteStatusNames(op string, v jqlVal, keys []string) {
+	rw := c.rw
+	if v.fn || len(keys) == 0 {
 		return
 	}
 	lits := make([]string, len(keys))

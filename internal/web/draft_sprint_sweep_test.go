@@ -26,7 +26,7 @@ func TestNothingShowsTheDraftSprint(t *testing.T) {
 	st.Now = func() time.Time { return now }
 	ctx := context.Background()
 	store.Must(t, store.ErrOnly(st.CreateProject(ctx, store.ProjectInput{Key: "infra", Author: "test"})))
-	for range 3 {
+	for range 5 {
 		store.Mk(t, st, "x", func(n *store.NewTask) { n.Project = "infra"; n.Points = store.PtrInt(3) })
 	}
 	done := store.MkSprint(t, st, "infra", "Sprint 1", 20)
@@ -86,6 +86,19 @@ func TestNothingShowsTheDraftSprint(t *testing.T) {
 		store.Must(t, store.ErrOnly(st.Update(ctx, id, store.Patch{Sprint: store.Ptr("next"), Author: "test"})))
 	}
 	held := fetch()
+	for name, body := range map[string]map[string]any{"/api/v1/issues/2": {"title": "renamed"}, "/api/v1/issues/4": {"sprint": "next"}} {
+		body["author"] = "test"
+		code, out := withToken(t, srv, "", "PATCH", name+"?verbose=true", body)
+		if code != http.StatusOK {
+			t.Fatalf("PATCH %s: %d %s", name, code, out)
+		}
+		held["PATCH "+name] = string(out)
+	}
+	ok, out := mcpTool(t, srv, "", "update_task", map[string]any{"id": "5", "sprint": "next", "author": "test", "verbose": true})
+	if !ok {
+		t.Fatal(out)
+	}
+	held["MCP update_task"] = out
 	given := regexp.MustCompile(draftID + "|" + draftGoal)
 	for k, v := range held {
 		if at := given.FindStringIndex(v); at != nil {

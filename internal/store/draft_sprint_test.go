@@ -146,7 +146,7 @@ func TestOneDraft(t *testing.T) {
 	if n, held := drafts(t, s); n != 1 || held != len(ids) {
 		t.Fatalf("drafts %d holding %d", n, held)
 	}
-	if _, err := s.DB.Exec(`INSERT INTO sprint_rows(name, state, created_at) VALUES ('second', 'draft', now())`); err == nil {
+	if _, err := s.DB.Exec(`INSERT INTO sprint_rows(name, state, created_at) VALUES ('', 'draft', now())`); err == nil {
 		t.Fatal("a second draft went in")
 	}
 }
