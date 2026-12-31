@@ -39,7 +39,7 @@ func TestBrowserSettingsFields(t *testing.T) {
 		issue := u.task("alpha", "Coupons at checkout", nil)
 		u.patch(issue.ID, map[string]any{"fields": map[string]any{"cf_environment": "Staging"}})
 
-		u.open("/settings/workspace#fields")
+		u.open("/settings/workspace")
 		u.wait("count", `document.querySelector('[data-field="cf_environment"] .n').textContent === "Issues: 1"`)
 
 		// rename, and an option an issue holds cannot be removed
@@ -66,7 +66,7 @@ func TestBrowserSettingsFields(t *testing.T) {
 		u.nav(func() { u.click(`[data-field="cf_environment"] [data-field-restore]`) })
 		u.wait("restored", `!!document.querySelector('[data-field="cf_environment"]:not(.archived)')`)
 
-		u.open("/settings/workspace#fields")
+		u.open("/settings/workspace")
 		u.viewport(360, 800)
 		if got := u.jsInt(`document.documentElement.scrollWidth`); got > 360 {
 			u.Errorf("phone: page is %d wide", got)
