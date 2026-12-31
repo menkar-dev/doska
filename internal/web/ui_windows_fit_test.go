@@ -3,6 +3,7 @@
 package web
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -22,7 +23,8 @@ import (
 // A step is a JS expression polled until true.
 type fitWin struct {
 	name, page, sel string
-	keep            bool // closes clean, the next window needs no reload
+	keep            bool   // closes clean, the next window needs no reload
+	when            string // JS: the window exists at this width
 	steps           []string
 }
 
@@ -97,12 +99,17 @@ func (u *U) fitTry(expr string) bool {
 func (u *U) fitShot(file, sel string) {
 	var r struct{ X, Y, W, H float64 }
 	u.js(fmt.Sprintf(`(() => { const e = [...document.querySelectorAll(%s)].find((x) => x.checkVisibility()); const b = e.getBoundingClientRect();
-		const x = Math.max(0, b.left - 8), y = Math.max(0, b.top - 8);
-		return {x: x + scrollX, y: y + scrollY, w: Math.min(innerWidth - x, b.width + 16), h: Math.min(innerHeight - y, b.height + 16)}; })()`, jsq(sel)), &r)
+		return {x: Math.max(0, b.left - 8) + scrollX, y: Math.max(0, b.top - 8) + scrollY, w: Math.min(innerWidth, b.right + 8) - Math.max(0, b.left - 8),
+		h: Math.min(1600, b.height + 16)}; })()`, jsq(sel)), &r)
+	if r.W <= 0 || r.H <= 0 {
+		return
+	}
 	var out struct {
 		Data string `json:"data"`
 	}
-	if err := u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png", "captureBeyondViewport": false,
+	ctx, cancel := context.WithTimeout(u.ctx, 10*time.Second)
+	defer cancel()
+	if err := u.p.call(ctx, "Page.captureScreenshot", map[string]any{"format": "png", "captureBeyondViewport": true,
 		"clip": map[string]any{"x": r.X, "y": r.Y, "width": r.W, "height": r.H, "scale": 1}}, &out); err != nil {
 		u.Logf("shot %s: %v", file, err)
 		return
@@ -244,6 +251,7 @@ func TestBrowserWindowsFit(t *testing.T) {
 			u.Fatalf("%v", err)
 		}
 		u.slowRefresh()
+		u.manualDialogs()
 
 		text := longName(300)
 		q := jsq(text)
@@ -254,7 +262,6 @@ func TestBrowserWindowsFit(t *testing.T) {
 		users := "/settings/users"
 		perms := "/settings/permissions"
 		simp := "/?project=simp"
-		ext := "/settings/extensions"
 
 		// a dialog opened by its button
 		by := func(id, page, button string, more ...string) fitWin {
@@ -282,14 +289,14 @@ func TestBrowserWindowsFit(t *testing.T) {
 			{name: "ack-dialog refusal", page: home, sel: "#ack-dialog .box", steps: []string{fmt.Sprintf(
 				`(void window.TB.ack(() => Promise.reject(Object.assign(new Error("x"), {status: 409, data: {to: %[1]s, event: "move", refused: [{name: %[1]s, text: %[1]s}, {name: "n", text: %[1]s}]}}))).catch(() => {}), true)`, q)}},
 			{name: "shortcuts", page: home, sel: "#keys-help .box", steps: []string{`(document.dispatchEvent(new KeyboardEvent("keydown", {key: "?", bubbles: true})), __seen("#keys-help .box"))`}},
-			{name: "command", page: home, sel: ".yt-cmd", steps: []string{`__c("[data-command-open]")`,
+			{name: "command", page: issue, sel: ".yt-cmd", steps: []string{`__c("[data-command-open]")`,
 				`__set(".yt-cmd .yt-query", "state ")`, `__seen(".yt-cmd .yt-pop .opt")`}},
 			{name: "command preview", page: issue, sel: ".yt-cmd", steps: []string{`__c("[data-command-open]")`,
 				`__set(".yt-cmd .yt-query", "priority P0 ")`, `__seen(".yt-cmd .prev li")`}},
-			{name: "menu More", page: home, sel: ".more > .menu-box", steps: []string{`!__seen(".more > summary") || __c(".more > summary")`}},
+			{name: "menu More", page: home, sel: ".more > .menu-box", when: `__seen(".more > summary")`, steps: []string{`__c(".more > summary")`}},
 			{name: "avatar menu", page: home, sel: "details.me > .menu-box", steps: []string{`__c("details.me > summary")`}},
-			{name: "filters menu", page: home, sel: ".yt-filters-box", steps: []string{`!__seen(".yt-filters > summary") || __c(".yt-filters > summary")`}},
-			{name: "sprint picker", page: issue, sel: ".combo", steps: []string{`__c("[data-sprint-pick]") || __c(".yt-fields .fr[data-pick-of]")`, `__seen(".combo [role=option]")`}},
+			{name: "filters menu", page: home, sel: ".yt-filters-box", when: `__seen(".yt-filters > summary")`, steps: []string{`__c(".yt-filters > summary")`}},
+			{name: "sprint picker", page: "/backlog?project=alpha", sel: ".combo", steps: []string{`__c("[data-sprint-pick]:not([data-sprint-pick=bulk])")`, `__seen(".combo [role=option]")`}},
 			{name: "link picker", page: issue, sel: ".combo", steps: []string{`(document.querySelector("details.yt-add").open = true, true)`, `__seen(".combo") || __c("[data-link-pick]")`, `__seen(".combo [role=option]")`}},
 			{name: "plan sprint picker", page: "/sprints/plan?project=alpha", sel: ".combo", steps: []string{`__c(".sp-panel[data-plan-side=backlog] input[type=checkbox]")`, `__c("[data-sprint-pick=plan-bulk]")`, `__seen(".combo [role=option]")`}},
 			{name: "bulk bar", page: "/backlog?project=alpha", sel: ".bulk, .yt-selbar", steps: []string{`__c("#main input.pick")`}},
@@ -321,7 +328,7 @@ func TestBrowserWindowsFit(t *testing.T) {
 			by("dlg-name", users, row("rename")),
 			by("dlg-pw", users, row("reset")),
 			by("dlg-identities", users, row("identities"), `__seen("#dlg-identities [data-identities] tr")`),
-			by("dlg-tokens", users, row("tokens"), `__seen("#dlg-tokens tbody tr")`),
+			by("dlg-tokens", users, row("tokens"), `__seen("#dlg-tokens [data-tokens-list] *")`),
 			by("dlg-token-new", users, row("tokens"), `__c("#dlg-tokens [data-token-new]")`),
 			{name: "dlg-token-once", page: users, sel: "#dlg-token-once[open]", steps: []string{`__c("` + row("tokens") + `")`, `__c("#dlg-tokens [data-token-new]")`,
 				`__set("#dlg-token-new [name=name]", "t" + Date.now() + ` + q + `.slice(0, 40))`, `__c("#dlg-token-new button.primary")`, `__seen("#dlg-token-once[open]")`}},
@@ -329,8 +336,8 @@ func TestBrowserWindowsFit(t *testing.T) {
 			by("dlg-role", perms, newBtn("role")),
 			by("dlg-group", perms, newBtn("group")),
 			by("dlg-scheme", perms, newBtn("scheme")),
-			by("dlg-rule", ext, newBtn("rule")),
-			{name: "ext-dialog", page: ext, sel: "#ext-dialog[open]", steps: []string{fmt.Sprintf(
+			by("dlg-rule", wsp, newBtn("rule")),
+			{name: "ext-dialog", page: wsp, sel: "#ext-dialog[open]", steps: []string{fmt.Sprintf(
 				`(() => { const i = document.querySelector("[data-ext-file]"); if (!i) return false; const d = new DataTransfer();
 				d.items.add(new File([Uint8Array.from(atob(%q), (c) => c.charCodeAt(0))], "gate.zip"));
 				i.files = d.files; i.dispatchEvent(new Event("change")); return true; })()`, base64.StdEncoding.EncodeToString(extZip(u.t, "gate", "1.0.0", byTitle))), `__seen("#ext-dialog[open]")`}},
@@ -342,9 +349,10 @@ func TestBrowserWindowsFit(t *testing.T) {
 		}
 		for _, pop := range []string{"col", "more", "who", "due", "labels"} {
 			wins = append(wins, fitWin{name: "card popup " + pop, page: simp, sel: `[data-cpop="` + pop + `"]`, steps: []string{
-				fmt.Sprintf(`__c('.scard[data-id="%d"] .stitle')`, w.simple), `__c('[data-pop="` + pop + `"]')`}})
+				fmt.Sprintf(`__c('.scard[data-id="%d"] .stitle')`, w.simple), `__seen("[data-cardwin]")`,
+				`__seen('[data-cpop="` + pop + `"]') || (__c('[data-pop="` + pop + `"]'), __seen('[data-cpop="` + pop + `"]'))`}})
 		}
-		for _, field := range []string{"project", "type", "status", "priority", "assignee", "fix_version", "parent", "estimate",
+		for _, field := range []string{"project", "type", "status", "priority", "sprint", "assignee", "fix_version", "parent", "estimate",
 			"estimate_hours", "remaining_hours", "spent", "start_date", "due", "value", "tags"} {
 			wins = append(wins, fitWin{name: "field " + field, page: issue, sel: ".yt-fields .yt-pop", steps: []string{
 				`(document.querySelector(".yt-fields .yt-more, .yt-fields [data-more]")?.click(), true)`,
@@ -378,6 +386,9 @@ func TestBrowserWindowsFit(t *testing.T) {
 						f, _ := os.OpenFile(filepath.Join(shots, "progress.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 						fmt.Fprintf(f, "%s %s %s\n", time.Now().Format("15:04:05.000"), at, win.name)
 						f.Close()
+					}
+					if win.when != "" && !u.jsBool(win.when) {
+						continue
 					}
 					failed := ""
 					for i, step := range win.steps {
