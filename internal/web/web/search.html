@@ -9,7 +9,7 @@
         <td class="c-sp num hide-s">{{if .Points}}{{pts .Points}}{{else if .Subtasks}}<span title="{{tr "srch.sum_hint"}}">Σ {{.Subtasks.Points}}</span>{{else}}<span class="muted" title="{{tr "srch.no_est"}}">–</span>{{end}}</td>
         <td class="c-updated upd hide-s" title="{{.UpdatedAt}}">{{ago .UpdatedAt}}</td>
         {{- range $cols}}{{$v := .Cell $t}}
-        <td class="c-cf hide-s{{if eq .FieldType "number"}} num{{end}}" data-col="{{.Key}}" title="{{$v}}" hidden>{{if and $v (eq .FieldType "link")}}<a href="{{$v}}" rel="noopener noreferrer" target="_blank">{{$v}}</a>{{else}}{{$v}}{{end}}</td>{{end}}
+        <td class="c-cf hide-s{{if eq .FieldType "number"}} num{{end}}" data-col="{{.Key}}" {{if $v}}title="{{$v}}" {{end}}hidden>{{if and $v (eq .FieldType "link")}}<a href="{{$v}}" rel="noopener noreferrer" target="_blank">{{$v}}</a>{{else}}{{$v}}{{end}}</td>{{end}}
       </tr>
 {{end}}{{end}}
 

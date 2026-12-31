@@ -1483,6 +1483,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-tbl[data-view=list] .c-assignee { order: 4; }
 .yt-tbl[data-view=list] .c-sp { order: 5; }
 .yt-tbl[data-view=list] .c-updated { order: 6; }
+.yt-tbl[data-view=list] .c-cf { order: 6; }
 .yt-tbl[data-view=list] td.sum { order: 7; flex: 1 1 100%; }
 .yt-tbl[data-view=list] tr:has(input.pick:checked) { background: color-mix(in srgb, var(--focus) 13%, var(--panel)); }
 .yt-tbl[data-view=list] tr.kb-cur { box-shadow: inset 3px 0 0 var(--focus); }

@@ -3,7 +3,7 @@
 # Custom fields
 
 An administrator defines extra fields of issues over REST. They are the same for all projects. The values are in the
-`fields` object of an issue. The issue page does not show them yet.
+`fields` object of an issue.
 
 ```bash
 curl -X POST  http://127.0.0.1:8095/api/v1/fields -d '{"name": "Environment", "type": "select", "options": [{"name": "Prod"}]}'
@@ -73,14 +73,15 @@ are on the page and, where the form has them, on the create form; custom fields 
 - Search finds text fields. `max_text` cuts them as it cuts descriptions, with `truncated`.
 - When an issue moves to another project, a `user` field is cleared if its person is not a member there; the history keeps
   the name.
-- Commands have no word for custom fields, and import does not fill them in.
+- Import does not fill in custom fields.
 
 ## Queries, lists and commands
 
 A custom field is named by its key (`cf_env = prod`) or by its name (`"Environment" = prod`). Names are unique and cannot
 be those of system fields or words of the query language, so there is nothing to choose between: a system field, then a
-key, then a name. A saved filter stores the key and survives a rename. An archived field is unknown to queries and
-suggestions.
+key, then a name. A saved filter stores the key and the chosen option and survives a rename of either. An archived field
+is unknown to queries and suggestions; its author still sees a filter that uses it, with the error. A query still finds a
+value that the screen hides.
 
 | Type | Operators |
 |---|---|
