@@ -77,7 +77,7 @@ func (c Config) pendingID(r *http.Request) (string, bool) {
 
 func (c Config) routesCode(mux Mux) {
 	page := func(w http.ResponseWriter, r *http.Request, code int, next, bad string) {
-		renderSecond(w, code, codePage, loginData(r, next, bad))
+		renderSecond(w, code, codePage, c.loginData(r, next, bad))
 	}
 	mux.HandleFunc("GET /login/code", func(w http.ResponseWriter, r *http.Request) {
 		id, ok := c.pendingID(r)
@@ -125,7 +125,7 @@ func (c Config) routesCode(mux Mux) {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 		case errors.Is(failed, service.ErrPendingSpent):
 			c.setStepCookie(w, r, "", -1)
-			renderSecond(w, http.StatusUnauthorized, loginPage, loginData(r, next, i18n.Tr(langOf(r), msg.Key)))
+			renderSecond(w, http.StatusUnauthorized, loginPage, c.loginData(r, next, i18n.Tr(langOf(r), msg.Key)))
 		case msg != nil && msg.Key == "err.second.paused":
 			page(w, r, http.StatusTooManyRequests, next, i18n.Tr(langOf(r), msg.Key, msg.Args...))
 		case limited && !passed:

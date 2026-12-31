@@ -89,6 +89,14 @@ func Main() {
 	if cfg.PublicURL, err = web.PublicURL(os.Getenv("PUBLIC_URL")); err != nil {
 		log.Fatal(err)
 	}
+	if issuer := os.Getenv("OIDC_ISSUER"); issuer != "" {
+		p, err := web.NewOIDC(web.OIDCConfig{Issuer: issuer, ClientID: os.Getenv("OIDC_CLIENT_ID"),
+			ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"), Label: os.Getenv("OIDC_NAME"), PublicURL: cfg.PublicURL})
+		if err != nil {
+			log.Fatal(err)
+		}
+		cfg.Providers = append(cfg.Providers, p)
+	}
 	if s := os.Getenv(healthSecretEnv); s != "" && len(s) < 16 {
 		log.Fatalf("%s короче 16 символов — сгенерируйте случайный (docs/setup.ru.md, «Доступ»)", healthSecretEnv)
 	}

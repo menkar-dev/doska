@@ -14,6 +14,8 @@ type Identity struct {
 	Provider string
 	Subject  string
 	Name     string
+	// where to go after an external sign-in; empty — the board
+	Next string
 }
 
 // Форма называет провайдера полем provider; без него — встроенный. Ответ один на все отказы. Identity.Provider ставит доска, а не провайдер.
@@ -25,8 +27,21 @@ type IdentityProvider interface {
 // Свои адреса вешает под /login/<имя>/, по возврату зовёт done: сессию открывает доска. Без входа — только точные пары «МЕТОД путь» из OpenRoutes.
 type RedirectProvider interface {
 	IdentityProvider
-	Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity))
+	Routes(mux Mux, try tryGate, done func(http.ResponseWriter, *http.Request, *Identity))
 	OpenRoutes() []string
+	// Link is the address and the name for the button of the sign-in page.
+	Link() (path, label string)
+}
+
+// tryGate takes a try of the caller's address, as a wrong password does; ok == false: none are left. A good answer gives it back.
+type tryGate func(r *http.Request) (refund func(), ok bool)
+
+func (c Config) externalTry(r *http.Request) (func(), bool) {
+	if c.Limiter == nil {
+		return func() {}, true
+	}
+	key := limitKey(c.clientIP(r))
+	return func() { c.Limiter.Refund(key) }, c.Limiter.Acquire(key)
 }
 
 var errBadLogin = errors.New("bad login")

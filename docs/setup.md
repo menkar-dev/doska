@@ -17,6 +17,7 @@ Settings are optional. They live in `.env` next to `compose.yaml`; `.env.example
 | `TASKBOARD_SECRET_KEY` | empty | key the tokens of git servers and the secrets of the [second step](#second-step-at-sign-in) are encrypted with, at least 32 characters; empty: no token can be saved and the second step cannot be turned on |
 | `SECOND_STEP` | `false` | `true`: people may turn on the [second step](#second-step-at-sign-in); otherwise it is not shown anywhere |
 | `PUBLIC_URL` | empty | the board's address written into the git hook script; empty: the address the script was downloaded from |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` | empty | sign-in through your identity provider ([single sign-on](#single-sign-on)); needs `PUBLIC_URL` |
 | `HTTPS_ONLY` | `false` | `true`: from outside the board is reached over https only, see below |
 | `TRUSTED_PROXIES` | empty | addresses and networks of your proxy; only its `X-Forwarded-For` is read |
 | `TASKBOARD_HEALTH_SECRET` | empty | secret for `/healthz`, only for external monitoring |
@@ -74,8 +75,8 @@ it already has, else makes a random one, and leaves it in a volume: `secret-owne
   filters of reports (`view=`, `role=`) expect the pool roles to be exactly `dev`, `review`, `qa`.
 - **Cleaning up agents**: on the same page, filter by inactivity, select agents, then merge them into one (the other
   names become its aliases) or remove them from the directory. History and comments are not rewritten.
-- **External sign-in**: an identity is linked to a person explicitly, in Settings → Users → Sign-in links; users are
-  never matched by name.
+- **External sign-in**: [single sign-on](#single-sign-on). An identity is linked to a person explicitly, in Settings →
+  Users → Sign-in links; users are never matched by name or e-mail.
 - **Saved filters**: a member (or an agent) sees someone else's filter only if the versions and issues it names are
   visible to them, and `text`, `title`, `description`, `assignee` or `creator` only next to a visible `project =`.
 
@@ -92,6 +93,38 @@ do not use up the limit; under continuous guessing a password sign-in may answer
 `/healthz` answers `ok` to a request with the `X-Health-Secret` header, otherwise 404. Without
 `TASKBOARD_HEALTH_SECRET` a random secret is created at start, and only the container's own check
 (`docker exec doska /doska -health`) can use it.
+
+## Single sign-on
+
+People can sign in through an identity provider that speaks OpenID Connect: Keycloak, Authentik, Google, Entra ID and
+others. The board works with one provider; passwords keep working next to it.
+
+1. At the provider create a confidential web application with the redirect address
+   `https://board.example.com/login/oidc/callback` and the scope `openid`.
+2. Fill `.env` and run `docker compose up -d`:
+
+   ```text
+   PUBLIC_URL=https://board.example.com
+   OIDC_ISSUER=https://id.example.com/realms/company
+   OIDC_CLIENT_ID=doska
+   OIDC_CLIENT_SECRET=...
+   OIDC_NAME=Keycloak
+   ```
+
+   `OIDC_NAME` is the word on the button. `OIDC_ISSUER` is the address before `/.well-known/openid-configuration`; for
+   Entra ID take the one of your tenant, not `common`.
+3. Link the people. A person presses the new button; the board answers with the provider and the identifier. The
+   administrator enters both in Settings → Users → Sign-in links of that person. From then on the button lets them in.
+   Whoever owns the identifier gets the account, so take it only from the person themselves: in person or in a chat you
+   trust, or copy it from the provider.
+
+Good to know:
+
+- Nobody gets an account by signing in: the administrator creates it first. `owner` signs in with the password only.
+- A [second step](#second-step-at-sign-in) turned on at the board is still asked.
+- Blocking a person at the provider stops new sign-ins, not the open ones: disable them on the board too.
+- `OIDC_ISSUER` and `PUBLIC_URL` must be https; plain http is accepted for `localhost` only.
+- When the button does not let people in, the reason is in `docker compose logs doska`, in the lines with `oidc:`.
 
 ## Second step at sign-in
 
