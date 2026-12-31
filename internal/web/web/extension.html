@@ -51,6 +51,18 @@
   {{if $edit}}<footer class="lua-foot" hidden><button type="button" class="primary" data-lua-save disabled>{{tr "set.ext_save"}}</button><button type="button" data-lua-run>{{tr "set.ext_run"}}</button><span class="grow"></span><span class="ext-meta" id="lua-keys">{{tr "set.ext_keys"}}</span></footer>{{end}}
 </section>
 
+{{if $edit}}<section class="ps-sec" id="trial" data-trial hidden><header><h2>{{tr "set.ext_trial"}}</h2></header><div class="body">
+  <p class="muted trial-sub">{{tr "set.ext_trial_sub"}}</p>
+  <form class="trial-form">
+    <label>{{tr "set.ext_th_issue"}} <input name="issue" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="{{tr "set.ext_trial_ph"}}"></label>
+    <label>{{tr "set.ext_from"}} <select name="from" disabled></select></label>
+    <label>{{tr "set.ext_to"}} <select name="to" required disabled></select></label>
+    <label>{{tr "set.ext_who"}} <input name="who" maxlength="80" list="people" autocomplete="off" spellcheck="false" placeholder="{{tr "set.ext_who_you"}}">{{template "people-list" $}}</label>
+    <button class="primary" disabled>{{tr "set.ext_try"}}</button>
+  </form>
+  <div class="trial-out" data-trial-out aria-live="polite"></div>
+</div></section>{{end}}
+
 {{if not .New}}<section class="ps-sec" id="versions"><header><h2>{{tr "set.ext_versions"}}</h2></header><div class="body">
   {{range $e.Versions}}<div class="ext-line" data-seq="{{.Seq}}" data-version="{{.Version}}"><span class="t"><b><a href="?version={{.Seq}}#code">{{.Version}}</a></b> <span class="ext-meta">{{tr "set.ext_added" (whenEn .InstalledAt)}}{{with .InstalledBy}} · {{.}}{{end}}</span></span><span class="end">{{if .Current}}<span class="run-st cd-st st-passed">{{tr "set.ext_current"}}</span>{{else if $.CanInstall}}<button type="button" data-ext-version="{{.Seq}}">{{if .Newer}}{{tr "set.ext_put"}}{{else}}{{tr "set.ext_return"}}{{end}}</button>{{end}}</span></div>{{end}}
 </div>
@@ -60,6 +72,11 @@
 {{if and $e.All (ne $e.State "draft")}}<section class="ps-sec"><header><h2>{{tr "set.ext_where"}}</h2></header><div class="body">
   {{range $e.Projects}}<div class="ext-line" data-project="{{.Project}}" data-strict="{{.Strict}}"><span class="t"><span class="ps-dot" style="--c:{{.Color}}"></span> <a href="/settings/projects/{{.Project}}#extensions"><b>{{.Name}}</b></a> <span class="ext-meta">· {{if .Strict}}{{tr "set.ext_is_strict"}}{{else}}{{tr "set.ext_is_soft"}}{{end}}{{if $e.NeedsIn .Project}} · {{tr "set.ext_needs"}}{{end}}</span></span><span class="end"><button type="button" data-ext-project-off>{{tr "set.ext_off_one"}}</button></span></div>
   {{else}}<p class="muted">{{tr "set.ext_nowhere"}}</p>{{end}}
+</div></section>
+
+<section class="ps-sec" id="answers"><header><h2>{{tr "set.ext_answers"}}</h2></header><div class="body">
+  {{range $e.Answers}}<div class="ext-line"><span class="t"><span class="run-st cd-st {{if eq .Answer "pass"}}st-passed{{else if eq .Answer "warn"}}st-when{{else}}st-failed{{end}}">{{tr (print "set.ext_a_" .Answer)}}</span> {{if .Issue}}<a class="nw" href="/browse/{{.Issue}}">{{.Issue}}</a>{{else}}{{tr "set.ext_a_no_issue"}}{{end}}{{if .To}} <span>{{if .From}}{{.FromLabel}}{{else}}{{tr "set.ext_a_new"}}{{end}} → {{.ToLabel}}</span>{{end}} <span class="ext-meta"><time datetime="{{.At}}">{{whenEn .At}}</time>{{with .Who}} · {{.}}{{end}} · {{tr "set.ext_ms" (fh .MS)}}</span></span>{{if and $edit .Issue .To}}<span class="end"><button type="button" data-trial-again hidden data-issue="{{.Issue}}" data-from="{{.From}}" data-to="{{.To}}" data-who="{{.Who}}">{{tr "set.ext_a_again"}}</button></span>{{end}}</div>
+  {{else}}<p class="muted">{{tr "set.ext_a_none"}}</p>{{end}}
 </div></section>
 
 <section class="ps-sec"><header><h2>{{tr "set.ext_errors"}}</h2></header><div class="body">

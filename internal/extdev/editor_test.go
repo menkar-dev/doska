@@ -165,7 +165,7 @@ func TestEditorDataFollowsDescriptionAndEngine(t *testing.T) {
 	names := func(class string, tests bool) []string {
 		var out []string
 		for _, x := range d.Classes[class] {
-			if x.Tests == tests {
+			if x.Tests == tests && !x.Rules {
 				out = append(out, x.Name)
 			}
 		}

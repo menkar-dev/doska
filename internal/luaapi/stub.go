@@ -56,6 +56,31 @@ func Stub() string {
 		line("---@return doska.Answer")
 		line("function doska.%s(text) end", a.Name)
 	}
+	function := func(prefix string, f Function) {
+		if f.Known {
+			return
+		}
+		line("")
+		line("---%s", f.Doc)
+		if f.Generic != "" {
+			line("---@generic %s", f.Generic)
+		}
+		var names []string
+		for _, p := range f.Params {
+			line("---@param %s %s", p.Name, p.Type)
+			names = append(names, strings.TrimSuffix(p.Name, "?"))
+		}
+		if f.Returns != "" {
+			line("---@return %s", f.Returns)
+		}
+		line("function %s%s(%s) end", prefix, f.Name, strings.Join(names, ", "))
+	}
+	for _, h := range Helpers {
+		function("doska.", h)
+	}
+	for _, g := range Globals {
+		function("", g)
+	}
 	for _, t := range TestFunctions {
 		line("")
 		line("---%s", t.Doc)

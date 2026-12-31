@@ -207,7 +207,7 @@ func TestHangingTestsDoNotHoldTheBoard(t *testing.T) {
 func TestOnlyAPersonWhoAdministersTheBoardEdits(t *testing.T) {
 	e := newExtEnv(t)
 	files := map[string]any{"files": edFiles("1.0.0", edRefuse, edCase), "new": true}
-	calls := []string{"/api/v1/extensions/note/versions", "/api/v1/extensions/check", "/api/v1/extensions/test"}
+	calls := []string{"/api/v1/extensions/note/versions", "/api/v1/extensions/check", "/api/v1/extensions/test", "/api/v1/extensions/trial"}
 	for name, role := range map[string]string{"lead": "administrator", "mem": "developer"} {
 		e.owner.want(t, "POST", "/api/v1/users", map[string]any{"username": name, "name": name, "password": "user-password-1"}, 201)
 		setRole(t, e.owner, "infra", int64(e.count(t, `SELECT id FROM users WHERE username = ?`, name)), role)

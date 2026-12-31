@@ -70,7 +70,7 @@ Two examples with tests: [examples/extensions](../examples/extensions).
 |---|---|---|
 | `manifest.json` | yes | Who the extension is |
 | `main.lua` | yes | Registers the rule |
-| other `.lua`, also in one subfolder | yes | Run before `main.lua`, in the order of their names; there is no `require`, share through globals |
+| other `.lua`, also in one subfolder | yes | Run before `main.lua`, in the order of their names; `require` gives what one returns, see [Functions](#functions) |
 | `README.md`, `LICENSE` | yes | For people |
 | `tests/` | no | Cases for `doska ext test` |
 | `types/`, hidden files, `.zip` files at the top | no | For the editor and your own use |
@@ -435,17 +435,62 @@ workflow are in Settings → Workflows, column Key, and in `GET /api/v1/projects
 | `tests` | `""\|"running"\|"passed"\|"failed"` | Result of the checks; empty when there are none |
 | `branch` | `string` | Empty for a branch of a fork |
 
+### Functions
+
+| Function | Returns | What it does |
+|---|---|---|
+| `doska.pick(list, what)` | a list | Those of the list that fit. `what` is a value (`"bug"`), a table of fields (`{ done = false }`) or a function that returns true |
+| `doska.date_add(date, n, "work")` | a date | The date `n` days later, earlier when `n` is negative |
+| `doska.date_diff(from, to, "work")` | a whole number | Days between two dates, negative when the second is earlier. The first day is not counted, the second is |
+| `print(...)` | | Shown next to the result of a test. On a working board it goes nowhere |
+| `require "lib.text"` | what the file returns | Runs `lib/text.lua` of the package |
+
+```lua
+local open = doska.pick(e.issue.checklists.dod, { required = true, done = false })
+if #open > 0 then
+  return doska.refuse("Not done yet: " .. open[1].text)
+end
+```
+
+- `pick` always returns a list, an empty one when nothing fits: `#doska.pick(e.issue.labels, "bug") > 0` asks whether the
+  label is there. A table compares plain values only; look deeper with a function.
+- Dates are texts, `YYYY-MM-DD`, at most 3660 days apart. An empty or wrong one is an error, so look at
+  `e.issue.due ~= ""` first.
+- With `"work"` Saturdays and Sundays are not counted; the board knows no holidays. Leave it out for all days.
+
+**`require`.** A dot in the name is a folder: `lib.text` is `lib/text.lua`. It gives only files of the package.
+
+```lua
+-- lib/text.lua
+local text = {}
+function text.name(issue) return issue.key .. " " .. issue.title end
+return text
+```
+
+```lua
+-- main.lua
+local text = require "lib.text"
+```
+
+Every file runs once in a call, in the order of the names, or earlier when another one requires it. A file that returns
+nothing gives `true`. Files that wait for each other in a circle, and a file that is not there, are errors that name
+them. Sharing through globals works as before.
+
+**Names are checked.** `doska.pik` is refused at packing, in the editor and at installing, with its line and the nearest
+right name. A name your own files set as `doska.name = …` or `function doska.name()` is fine; one set
+through another variable or `rawset` is not seen. So is a package installed earlier: it goes on working.
+
 ### Lua
 
 Lua 5.5. There are the basic functions, `string`, `table`, `math` and `utf8`. There is no `io`, `os`, `debug`,
-`coroutine`, `load`, `require`, `print`, and no `string.dump`.
+`coroutine`, `load`, `package`, and no `string.dump`.
 
 ### Debugging
 
-Without `print`, return the value as a refusal and read it in the failure of a test. Put a line such as
-`do return doska.refuse(tostring(e.issue.estimate)) end` at the start of the rule, run `./doska ext test my-rule`, and
-a case that wants `pass` answers `got refuse "..."`. Remove the line afterwards. A table prints as its address, so
-return one field or join a list: `"labels: " .. table.concat(e.issue.labels, ",")` (an empty text is an error).
+Put `print("estimate", e.issue.estimate)` into the rule and run the tests: the text is under the case, in the editor and
+in `./doska ext test`. A table prints as its address: print a field, or join a list with
+`table.concat(e.issue.labels, ",")`. What one call prints is kept up to 16 KB, then cut with `…`. A file under `tests/`
+has neither `print` nor `require`.
 
 ## Tests
 
@@ -542,9 +587,24 @@ read only.
   in use until you press "Install" in the list of versions. Any earlier version can be put back there.
 - "Compare with" shows what has changed since another version.
 
+**Try it on an issue** asks the rule in the editor about a real issue: name the issue, the statuses and, if it matters,
+who moves it. You see the answer, the time, what `print` wrote and all the rule got. Nothing is written, counted or
+sent, the issue is read with your rights, and the moves of others do not wait. Both the status rule and `doska.validate`
+are asked, at `status` and, for a new issue, at `create`; `sprint.enter` and `sprint.leave` are for the tests. "Save as a test" adds the same case to
+`tests/`: names, titles and other texts are replaced, while types, labels, statuses, dates and numbers stay, with the
+keys of your fields, the names of your statuses and the numbers of pull requests. Look through it before you save the
+version.
+
+**Latest answers** lists the last 50 of the extension: who moved which issue, what the rule answered and in what time.
+Neither the texts of issues nor the words of the rule are kept. "Try again" repeats one as a trial, a failed one too, on
+the issue as it is now. An answer that cannot be written down is lost and never holds a move. Several checks of one
+extension asked at once make one line, with the hardest answer. A rule
+that was not asked is not here: a required setting is empty, or no time was left for it.
+
 The tests are kept with a version saved here. A package made by `doska ext pack` has none.
 
 Over REST, with the same rights: `POST /extensions/check` and `POST /extensions/test` take `{"files": [{"name", "text"}]}`,
+`POST /extensions/trial` takes also `issue`, `to` and, if needed, `from`, `who` or `"new": true`,
 `POST /extensions/{id}/versions` saves the same files (`"new": true` for the first version), `GET
 /extensions/{id}/versions/{seq}` returns them, `GET /extension-api` describes the API.
 
@@ -568,6 +628,7 @@ made by `doska ext new`.
 | One `.lua` file | 64 KB |
 | Files in a package | 32 |
 | Text of a warning or refusal | 500 characters |
+| `print` in one call | 16 KB |
 | Errors in a row before the extension turns itself off | 5 |
 
 All writes of the board wait while a function runs, so keep it small. The limits of time and memory are for functions:
@@ -577,7 +638,7 @@ a table has none to reach.
 
 **At packing and installing** the package is refused with a text that names the cause: the file that is not allowed, the
 manifest key that is missing, wrong or unknown, the version of the API the board does not speak, the line of the script
-that does not load, a package that registers no rule. The board also refuses a version number that is already installed
+that does not load, a name `doska.*` the API does not have, a package that registers no rule. The board also refuses a version number that is already installed
 with other content.
 
 **While working**, a function is broken when it raises an error, runs out of time or memory, or returns something else than
@@ -595,5 +656,7 @@ In `doska ext test` a broken rule fails the case and shows the reason.
 - Settings were added to version 1 this way: a package without them behaves as before. A board that has no settings yet
   refuses a package with them and names the unknown key `settings`. So does a board without `doska.validate`: it refuses
   the unknown point `validate`.
+- `pick`, `date_add`, `date_diff`, `print` and `require` were added to version 1 too. A board that is older than them
+  installs the package, and the rule breaks where it calls them.
 - The board refuses a package of a version it does not know, and says which one it speaks.
 - Until Doska 1.0 the API is a trial one: it may still change, and the release notes will say how.

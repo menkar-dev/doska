@@ -232,6 +232,7 @@
           li.append(mk("i", "", c.passed ? "✓" : "✗"), b);
           const said = (k, t) => k + (t ? " “" + t + "”" : "");
           if (!c.passed) li.append(mk("span", "ext-meta", T("want_got", said(c.want, c.want_text), said(c.got, c.text))));
+          if (c.printed) li.append(mk("pre", "", c.printed));
           ul.append(li);
         }
         rows.push(ul);
@@ -363,6 +364,19 @@
     current = "";
     open(first);
     root.dataset.ready = "1";
+    window.LuaEditor = {
+      files,
+      // a new file next to the others, open
+      add(folder, name, text) {
+        let n = folder + name + ".lua";
+        for (let i = 2; [...states.keys()].some((x) => x.toLowerCase() === n.toLowerCase()); i++) n = folder + name + "-" + i + ".lua";
+        states.set(n, makeState(n, text));
+        open(n);
+        edited();
+        view.focus();
+        return n;
+      },
+    };
     check();
   });
   document.head.append(script);

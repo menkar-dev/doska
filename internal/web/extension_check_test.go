@@ -160,3 +160,29 @@ doska.validate "moved" { event = "status", stop = true, say = "no status has cha
 		t.Errorf("no sprint, and it is asked: %s", out)
 	}
 }
+
+func TestTrialAndLatestAnswersOfTables(t *testing.T) {
+	e := newExtEnv(t)
+	script := `doska.validate "parts" { event = { "create", "status" }, need = { subtasks = "closed" }, say = "{issue} has open parts" }
+doska.validate "sprint" { event = "sprint.enter", stop = true, answer = "warn", say = "Into {sprint}" }`
+	files := []edFile{{"manifest.json", `{"id":"flow","name":"Flow","version":"1.0.0","api":1,"points":["validate"]}`}, {"main.lua", script}}
+	id := e.card(t, "whole")
+	e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": "part", "project": "infra", "parent": fmt.Sprint(id)}, 201)
+	in := map[string]any{"files": files, "issue": fmt.Sprint(id), "to": "in_progress"}
+	has(t, "a move", e.try(t, e.owner, in, 200), `"answer":"refuse"`, "has open parts", `"event":"status"`)
+	in["new"], in["to"] = true, "todo"
+	has(t, "a new issue in the backlog", e.try(t, e.owner, in, 200), `"answer":"refuse"`, `"event":"create"`)
+
+	e.checks(t, "1.0.0", script)
+	e.use(t, "flow", "infra", false)
+	e.sprint(t, "First")
+	e.move(t, id, "in_progress", false, 400)
+	e.owner.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"sprint": "First"}, 409)
+	var d struct {
+		Answers []struct{ From, To, Answer string }
+	}
+	store.Must(t, json.Unmarshal(e.owner.want(t, "GET", "/api/v1/extensions/flow", nil, 200), &d))
+	if got := fmt.Sprint(d.Answers); got != "[{  warn} {todo in_progress refuse}]" {
+		t.Errorf("the answers: %s", got)
+	}
+}

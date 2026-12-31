@@ -202,6 +202,32 @@ function doska.warn(text) end
 ---@return doska.Answer
 function doska.refuse(text) end
 
+---Those of the list that are equal to a value, have the fields of a table, or for which a function returns true.
+---@generic T
+---@param list T[]
+---@param what string|number|boolean|table<string, string|number|boolean>|fun(item: T): boolean
+---@return T[]
+function doska.pick(list, what) end
+
+---The date n days after the given one, before it when n is negative.
+---@param date string
+---@param n integer
+---@param unit? "work"
+---@return string
+function doska.date_add(date, n, unit) end
+
+---How many days from the first date to the second, negative when the second is earlier.
+---@param from string
+---@param to string
+---@param unit? "work"
+---@return integer
+function doska.date_diff(from, to, unit) end
+
+---What another file of the package returned: require "lib.text" is lib/text.lua. Every file runs once.
+---@param name string
+---@return any
+function require(name) end
+
 ---One case of a test; only in files under tests/.
 ---@param name string
 ---@param case doska.Case

@@ -231,8 +231,36 @@ func (p *Package) decode(text []byte) error {
 	return nil
 }
 
-// Compile takes the sources in the order of their names, main.lua last.
+// Verify is what a package owes before it is installed or saved: a name of the API that is not there would come out only
+// when the rule gets to it. An installed package is only compiled, so that an update of the board does not break it.
+func (p *Package) Verify() (*luarule.Program, error) {
+	if err := luarule.CheckNames(p.sources()); err != nil {
+		var name *luarule.NameError
+		if errors.As(err, &name) && len(name.Near) > 0 {
+			return nil, i18n.Invalid("err.ext.name_near", name.Place(), name.Name, strings.Join(name.Near, ", "))
+		} else if name != nil {
+			return nil, i18n.Invalid("err.ext.name", name.Place(), name.Name)
+		}
+		return nil, err
+	}
+	return p.Compile()
+}
+
+// Compile runs the code once to see that it registers a rule.
 func (p *Package) Compile() (*luarule.Program, error) {
+	defaults, _ := Effective(p.Settings, nil)
+	prog, err := luarule.Compile(p.sources(), defaults, luarule.Limits{Time: CallTime, Memory: CallMemory})
+	if err != nil {
+		return nil, i18n.Invalid("err.ext.script", Reason(err))
+	}
+	if p.Rules, err = p.rules(prog); err != nil {
+		return nil, err
+	}
+	return prog, nil
+}
+
+// sources go in the order of their names, main.lua last.
+func (p *Package) sources() []luarule.File {
 	var files []luarule.File
 	var main []luarule.File
 	for _, f := range p.Files {
@@ -246,13 +274,5 @@ func (p *Package) Compile() (*luarule.Program, error) {
 			files = append(files, file)
 		}
 	}
-	defaults, _ := Effective(p.Settings, nil)
-	prog, err := luarule.Compile(append(files, main...), defaults, luarule.Limits{Time: CallTime, Memory: CallMemory})
-	if err != nil {
-		return nil, i18n.Invalid("err.ext.script", Reason(err))
-	}
-	if p.Rules, err = p.rules(prog); err != nil {
-		return nil, err
-	}
-	return prog, nil
+	return append(files, main...)
 }

@@ -106,6 +106,9 @@ func test(dir string, out io.Writer) error {
 		if err != nil {
 			return fmt.Errorf("%s:%d: %w", c.File, c.Line, err)
 		}
+		if got.Printed != "" {
+			fmt.Fprintf(out, "%s:%d: %s prints:\n  %s\n", c.File, c.Line, c.Name, strings.ReplaceAll(got.Printed, "\n", "\n  "))
+		}
 		if c.passed(got) {
 			continue
 		}

@@ -281,7 +281,7 @@ func (s *ExtensionService) Test(ctx context.Context, in []ExtensionFileDTO) (*Ex
 	}
 	for _, o := range r.done {
 		c := ExtensionCaseDTO{File: o.Case.File, Line: o.Case.Line, Name: o.Case.Name, Passed: o.Passed, Want: o.Case.Want,
-			WantText: o.Case.Text, Got: o.Got.Kind, Text: o.Got.Text}
+			WantText: o.Case.Text, Got: o.Got.Kind, Text: o.Got.Text, Printed: o.Got.Printed}
 		if o.Broken.Key != "" {
 			c.Text = o.Broken.Text(i18n.LangOfCtx(ctx))
 		}
@@ -310,7 +310,7 @@ func (s *ExtensionService) SaveVersion(ctx context.Context, id string, in []Exte
 	if p.ID != id {
 		return nil, i18n.Invalid("err.ext.editor_id", id)
 	}
-	if _, err := p.Compile(); err != nil {
+	if _, err := p.Verify(); err != nil {
 		return nil, err
 	}
 	s.installing.Lock()

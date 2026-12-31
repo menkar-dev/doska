@@ -11,6 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/luarule"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 // The writes of the board go one at a time, so the limits are hard.
@@ -57,11 +58,14 @@ type Rule struct {
 
 // Registry keeps the compiled rules in memory, so that a write reads nothing about them.
 type Registry struct {
-	Trial bool // the rules are asked by the editor or a test, not by a change
+	Trial bool            // the rules are asked by the editor or a test, not by a change
+	Print *luarule.Output // where the rules of a trial print
 	mu    sync.Mutex
 	rules []*Rule
 	// Persist stores a report; it is called after the write, outside its lock.
 	Persist func(ctx context.Context, r issue.RuleReport)
+	// Answered takes the answers of a write, called as Persist is. It must not wait.
+	Answered func([]issue.ExtensionAnswer)
 }
 
 var _ issue.RuleSource = (*Registry)(nil)
@@ -106,6 +110,10 @@ type session struct {
 	spent   time.Duration
 	preview bool
 	report  issue.RuleReport
+	answers []issue.ExtensionAnswer
+	// of the extension being asked: the answers of its rules and the time they took
+	kinds []string
+	took  time.Duration
 }
 
 func (s *session) Preview() { s.preview = true }
@@ -119,10 +127,11 @@ func (s *session) Ask(e *issue.RuleEvent) ([]issue.RuleAnswer, error) {
 	project := e.Project()
 	for _, r := range s.rules {
 		strict, ok := r.Projects[project]
-		if !ok || s.off[r] || !r.asks(e.Name) {
+		if !ok || s.off[r] || !r.Rules.Asks(e.Name) {
 			continue
 		}
 		a := issue.RuleAnswer{ID: r.ID, Name: r.Name, Strict: strict}
+		s.kinds, s.took = nil, 0
 		// not a fault of the code: not counted
 		if key := r.Missing[project]; key != "" {
 			a.Kind, a.Reason = issue.RuleBroken, issue.Ev("ev.ext.setting", key)
@@ -156,14 +165,9 @@ func (s *session) Ask(e *issue.RuleEvent) ([]issue.RuleAnswer, error) {
 				out = append(out, got)
 			}
 		}
+		s.note(r, e)
 	}
 	return out, nil
-}
-
-// asks: something of the package is about this event.
-func (r *Rule) asks(event string) bool {
-	return r.Rules.Status && event == luaapi.EventStatus ||
-		slices.ContainsFunc(r.Rules.Checks, func(c Check) bool { return slices.Contains(c.Event, event) })
 }
 
 // check asks one doska.validate; an empty Kind lets the change pass.
@@ -174,8 +178,10 @@ func (s *session) check(r *Rule, c *Check, e *issue.RuleEvent, a issue.RuleAnswe
 		return issue.RuleAnswer{}, err
 	}
 	if !c.Run {
+		at := time.Now()
 		var err error
 		a.Kind, a.Text, a.Reason, err = c.answer(e, settings)
+		s.kinds, s.took = append(s.kinds, a.Kind), s.took+time.Since(at)
 		return a, err
 	}
 	got, failed, err := s.run(r, c.Name, e, a)
@@ -206,7 +212,7 @@ func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnsw
 		}
 	}
 	limit := min(CallTime, left)
-	l := luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial}
+	l := luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial, Print: s.g.Print}
 	settings := r.Settings[e.Project()]
 	at := time.Now()
 	var v luarule.Verdict
@@ -215,11 +221,15 @@ func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnsw
 	} else {
 		v, err = r.Program.RunCheck(name, event, settings, l)
 	}
-	s.spent += time.Since(at)
+	took := time.Since(at)
+	s.spent += took
+	s.took += took
 	if err == nil {
+		s.kinds = append(s.kinds, v.Kind)
 		a.Kind, a.Text = v.Kind, v.Text
 		return a, false, nil
 	}
+	s.kinds = append(s.kinds, issue.RuleBroken)
 	a.Kind, a.Reason = issue.RuleBroken, Reason(err)
 	// a call cut short or not started because of the others says nothing about this rule
 	return a, !errors.Is(err, luarule.ErrBusy) && (!errors.Is(err, luarule.ErrTime) || limit == CallTime), nil
@@ -229,6 +239,11 @@ func (s *session) Created(task int64) {
 	for i := range s.report.Failures {
 		if s.report.Failures[i].Task == 0 {
 			s.report.Failures[i].Task = task
+		}
+	}
+	for i := range s.answers {
+		if s.answers[i].Task == 0 {
+			s.answers[i].Task = task
 		}
 	}
 }
@@ -292,4 +307,33 @@ func (s *session) End(ctx context.Context) {
 	if (len(s.report.Failures) > 0 || len(s.report.States) > 0) && s.g.Persist != nil {
 		s.g.Persist(ctx, s.report)
 	}
+	if len(s.answers) > 0 {
+		s.g.Answered(s.answers)
+	}
+}
+
+// note keeps one answer for all the rules of the extension that were asked: the hardest. A move between
+// sprints has no statuses to show.
+func (s *session) note(r *Rule, e *issue.RuleEvent) {
+	if s.preview || s.g.Answered == nil || len(s.kinds) == 0 {
+		return
+	}
+	kind := issue.RulePass
+	for _, k := range []string{issue.RuleRefuse, issue.RuleWarn, issue.RuleBroken} {
+		if slices.Contains(s.kinds, k) {
+			kind = k
+			break
+		}
+	}
+	key := func(st *workflow.WStatus) string {
+		if st == nil {
+			return ""
+		}
+		return st.Key
+	}
+	a := issue.ExtensionAnswer{Extension: r.ID, Who: e.Who, Task: e.Task, Kind: kind, Took: s.took}
+	if e.Name == luaapi.EventStatus || e.Name == luaapi.EventCreate {
+		a.From, a.To = key(e.From), key(e.To)
+	}
+	s.answers = append(s.answers, a)
 }

@@ -54,7 +54,7 @@
       const one = !this.api.classes[type] && /\|/.test(type || "") && type.split(/[|()[\]]+/).find((t) => t.includes(".") && this.api.classes[t]);
       if (one) return this.items(one);
       const list = this.api.classes[type];
-      return !list ? [] : type === "" ? list.filter((x) => (this.inTests ? x.name !== "doska" : !x.tests)) : list;
+      return !list ? [] : type === "" ? list.filter((x) => (this.inTests ? x.name !== "doska" && !x.rules : !x.tests)) : list;
     }
 
     // what is reached from x by a name, an index or a call
@@ -197,8 +197,8 @@
       const T = this.tokens, p = T[i - 1];
       if (isOp(p, "==") || isOp(p, "~=")) return this.before(i - 1);
       if (isOp(p, "=") && T[i - 2] && T[i - 2].t === "name") { const t = this.table(i - 2); return t && this.member(t, T[i - 2].v); }
-      if (isOp(p, "{") || isOp(p, ",")) return this.element(this.table(i));
-      return null;
+      if (isOp(p, "{") || isOp(p, ",")) return this.element(this.table(i)) || this.argument(i);
+      return isOp(p, "(") ? this.argument(i) : null;
     }
   }
 

@@ -356,6 +356,9 @@ func TestBindingFollowsTheDescription(t *testing.T) {
 	for _, a := range luaapi.Answers {
 		want = append(want, a.Name)
 	}
+	for _, h := range luaapi.Helpers {
+		want = append(want, h.Name)
+	}
 	slices.Sort(want)
 	dir := newExt(t)
 	put(t, dir, "main.lua", `local names = {}

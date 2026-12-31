@@ -63,6 +63,12 @@ func (r Rules) NeedsScript() bool {
 	return r.Status || slices.ContainsFunc(r.Checks, func(c Check) bool { return c.Run })
 }
 
+// Asks tells whether something of the package is asked at the event.
+func (r Rules) Asks(event string) bool {
+	return r.Status && event == luaapi.EventStatus ||
+		slices.ContainsFunc(r.Checks, func(c Check) bool { return slices.Contains(c.Event, event) })
+}
+
 const storedForm = 1
 
 type storedRules struct {

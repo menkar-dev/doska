@@ -75,7 +75,10 @@ type Case struct {
 }
 
 // Answer of the rule to a case; Kind is "pass", "warn", "refuse" or "broken".
-type Answer struct{ Kind, Text string }
+type Answer struct {
+	Kind, Text string
+	Printed    string
+}
 
 // Cases reads tests/*.lua of the folder, in the order of the files.
 func Cases(dir string) ([]*Case, error) {
@@ -263,8 +266,10 @@ func Run(b *Built, c *Case) (Answer, error) {
 }
 
 // askRule leaves the reason of a broken rule untranslated.
-func askRule(b *Built, c *Case) (Answer, i18n.M, error) {
+func askRule(b *Built, c *Case) (a Answer, broken i18n.M, err error) {
 	var none i18n.M
+	out := &luarule.Output{}
+	defer func() { a.Printed = out.String() }()
 	from, to := c.Board.status(c.From), c.Board.status(c.To)
 	values, missing, err := c.values(b.Package.Settings)
 	if err != nil {
@@ -287,7 +292,7 @@ func askRule(b *Built, c *Case) (Answer, i18n.M, error) {
 		return Answer{}, none, err
 	}
 	change.From, change.To = from, to
-	g := &extension.Registry{Trial: true}
+	g := &extension.Registry{Trial: true, Print: out}
 	g.Set([]*extension.Rule{{ID: b.Package.ID, Name: b.Package.Name, Rules: rules, Program: b.Program,
 		Projects: map[string]bool{change.State.Project: false},
 		Settings: map[string]map[string]any{change.State.Project: values},
@@ -295,22 +300,28 @@ func askRule(b *Built, c *Case) (Answer, i18n.M, error) {
 	session := g.Begin()
 	session.Preview()
 	got, err := issue.Ask(context.Background(), facts, session, change)
-	if err != nil || len(got) == 0 {
-		return Answer{Kind: "pass"}, none, err
+	if err != nil {
+		return Answer{}, none, err
 	}
-	// as the board puts them together: a refusal goes before the warnings, which make one question
-	var out Answer
+	a, broken = together(got)
+	return a, broken, nil
+}
+
+// together is how the board puts the answers of several checks: a refusal goes before the warnings, which make one
+// question. A broken rule is what its author has to see first.
+func together(got []issue.RuleAnswer) (out Answer, broken i18n.M) {
+	out.Kind = issue.RulePass
 	for _, a := range got {
 		switch {
 		case a.Kind == issue.RuleBroken:
-			return Answer{Kind: issue.RuleBroken}, a.Reason, nil
+			return Answer{Kind: issue.RuleBroken}, a.Reason
 		case out.Kind == a.Kind:
 			out.Text += "\n" + a.Text
-		case out.Kind == "" || a.Kind == luaapi.AnswerRefuse:
-			out = Answer{a.Kind, a.Text}
+		case out.Kind == issue.RulePass || a.Kind == issue.RuleRefuse:
+			out = Answer{Kind: a.Kind, Text: a.Text}
 		}
 	}
-	return out, none, nil
+	return out, broken
 }
 
 // decode moves a value of a test into its Go form through JSON, over what is already there.
