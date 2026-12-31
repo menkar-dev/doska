@@ -80,6 +80,7 @@ func TestPgUpgradeResetsOldLaunch(t *testing.T) {
 			pgApplyFile(t, conn, "schema_pg_026_simple_mode.sql")
 			pgApplyFile(t, conn, "schema_pg_027_board_columns.sql")
 			pgApplyFile(t, conn, "schema_pg_028_second_step.sql")
+			pgApplyFile(t, conn, "schema_pg_035_custom_fields.sql")
 			s, err := OpenPG(url, time.Hour)
 			Must(t, err)
 			var task int64

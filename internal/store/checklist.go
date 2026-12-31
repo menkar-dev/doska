@@ -51,8 +51,11 @@ func checklistViews(fs map[string]*checklistField, project string) map[string]Ch
 
 // Проект с обоими выключенными списками JSON не меняет.
 func decorateChecklists(ctx context.Context, q Querier, tasks []*Task) error {
-	fs, err := LoadChecklistFields(ctx, q)
+	fs, values, err := loadFields(ctx, q)
 	if err != nil {
+		return err
+	}
+	if err := decorateValues(tasks, values); err != nil {
 		return err
 	}
 	on := false

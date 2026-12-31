@@ -450,8 +450,9 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
   repository, then the last updated first. With more than one repository `pulls[1]` is not the newest: look for what you
   need by `number`.
 - `labels` are in lower case: compare with `"bug"`, not `"Bug"`.
-- `fields` holds custom fields. The board cannot add any yet, so it is empty (the checklists are in `checklists`). A
-  number there is a float: `4` prints as `4.0`.
+- `fields` holds the [custom fields](fields.md) that are filled in (the checklists are in `checklists`). A number there is a
+  float: `4` prints as `4.0`. A choice comes as the `id` of its option, a person as the signature.
+  The value of an archived field is still there.
 - Dates are texts of one form, so `e.issue.due < e.today` tells that the day has passed (an empty `due` is less than any).
 
 #### `doska.Found`
@@ -623,7 +624,7 @@ test("a project may allow more", {
 `issue` holds only what matters to the case, with the field names above; a misspelled name is an error. What is left out
 is empty. Without a word, an issue is a `task` of priority `P2` with the key `DEMO-1`, and a pull request is `open`.
 
-The board gives a new issue (`from = ""`) no `key`, `fields`, `checklists`, `branches`, `pulls` or `subtasks_open`, so a case with
+The board gives a new issue (`from = ""`) no `key`, `checklists`, `branches`, `pulls` or `subtasks_open`, so a case with
 `from = ""` may not set them. The board starts a new issue only in the backlog status, here To Do, or in the queue if the
 workflow has one.
 

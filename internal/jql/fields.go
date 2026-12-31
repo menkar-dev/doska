@@ -2,6 +2,7 @@ package jql
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -431,6 +432,31 @@ type ApiField struct {
 	Hint    string    `json:"hint,omitempty"`
 	Column  string    `json:"column,omitempty"`
 	Command []string  `json:"command,omitempty"`
+	// custom fields only
+	Key       string      `json:"key,omitempty"`
+	Name      string      `json:"name,omitempty"`
+	FieldType string      `json:"type,omitempty"`
+	Options   []ApiOption `json:"options,omitempty"`
+	Min       json.Number `json:"min,omitempty"`
+	Max       json.Number `json:"max,omitempty"`
+	Multiline bool        `json:"multiline,omitempty"`
+	Pos       int         `json:"pos,omitempty"`
+	Archived  bool        `json:"archived,omitempty"`
+}
+
+type ApiOption struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Color    string `json:"color,omitempty"`
+	Archived bool   `json:"archived,omitempty"`
+}
+
+var queryWords = []string{"and", "or", "not", "in", "is", "empty", "null", "order", "by", "asc", "desc", "was", "changed"}
+
+// Reserved tells a name a custom field cannot take: a system field or a word of the query language.
+func Reserved(name string) bool {
+	n := strings.ToLower(strings.TrimSpace(name))
+	return fieldByName[n] != nil || fieldBySort[n] != nil || slices.Contains(queryWords, n)
 }
 
 func RegistryJSON() []ApiField {

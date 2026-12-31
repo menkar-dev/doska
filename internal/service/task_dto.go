@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
@@ -58,14 +59,16 @@ type TaskDTO struct {
 	Overdue       bool     `json:"overdue,omitempty"`
 	OpenBlockers  []int64  `json:"open_blockers,omitempty"`
 	// у задачи без проекта — #номер
-	BlockedByOpen []string                      `json:"blocked_by_open"`
-	HasBranch     bool                          `json:"has_branch,omitempty"`
-	PullState     string                        `json:"pull_state,omitempty"`
-	Parent        int64                         `json:"parent,omitempty"`
-	Subtasks      *RollupDTO                    `json:"subtasks_summary,omitempty"`
-	LeftSprint    bool                          `json:"left_sprint,omitempty"` // был в закрытом спринте при завершении, потом вынут
-	Fields        map[string]*ChecklistBlockDTO `json:"fields,omitempty"`      // только включённые в проекте
-	Warnings      []string                      `json:"warnings,omitempty"`    // только в ответе на правку с ack_warnings
+	BlockedByOpen []string                 `json:"blocked_by_open"`
+	HasBranch     bool                     `json:"has_branch,omitempty"`
+	PullState     string                   `json:"pull_state,omitempty"`
+	Parent        int64                    `json:"parent,omitempty"`
+	Subtasks      *RollupDTO               `json:"subtasks_summary,omitempty"`
+	LeftSprint    bool                     `json:"left_sprint,omitempty"` // был в закрытом спринте при завершении, потом вынут
+	Fields        map[string]*TaskFieldDTO `json:"fields"`                // checklists on in the project and set custom values; {} when none
+	Warnings      []string                 `json:"warnings,omitempty"`    // только в ответе на правку с ack_warnings
+	// the keys of Fields that hold the value of a text field
+	TextValues []string `json:"-"`
 }
 
 type RollupDTO struct {
@@ -166,12 +169,14 @@ func NewTaskDTO(t *issue.Task) *TaskDTO {
 		OpenBlockers: t.OpenBlockers, BlockedByOpen: t.BlockedByOpen, HasBranch: t.HasBranch, PullState: t.PullState, Parent: t.Parent, LeftSprint: t.LeftSprint,
 		Warnings: t.Warnings}
 	d.Subtasks = NewRollupDTO(t.Subtasks)
-	if t.Fields != nil {
-		d.Fields = make(map[string]*ChecklistBlockDTO, len(t.Fields))
-		for k, b := range t.Fields {
-			d.Fields[k] = &ChecklistBlockDTO{Items: b.Items,
-				Progress: ChecklistProgressDTO{Done: b.Progress.Done, Total: b.Progress.Total, RequiredLeft: b.Progress.RequiredLeft}}
-		}
+	d.Fields = make(map[string]*TaskFieldDTO, len(t.Fields)+len(t.Values))
+	for k, b := range t.Fields {
+		d.Fields[k] = &TaskFieldDTO{ChecklistBlockDTO: &ChecklistBlockDTO{Items: b.Items,
+			Progress: ChecklistProgressDTO{Done: b.Progress.Done, Total: b.Progress.Total, RequiredLeft: b.Progress.RequiredLeft}}}
+	}
+	d.TextValues = t.TextValues
+	for k, v := range t.Values {
+		d.Fields[k] = &TaskFieldDTO{Custom: v}
 	}
 	return d
 }
@@ -232,4 +237,27 @@ func NewBulkResultDTO(r *store.BulkResult) *BulkResultDTO {
 	return &BulkResultDTO{Tasks: NewTaskDTOs(r.Tasks), Count: r.Count, DryRun: r.DryRun, Sprints: r.Sprints, Warnings: r.Warnings}
 }
 
+func (t TaskDTO) TextFields() []string { return t.TextValues }
+
 func (t *TaskDTO) Handle() string { return (&issue.Task{ID: t.ID, Key: t.Key}).Handle() }
+
+// TaskFieldDTO is one entry of "fields": a checklist block (an object) or the value of a custom field.
+type TaskFieldDTO struct {
+	*ChecklistBlockDTO
+	Custom json.RawMessage
+}
+
+func (f TaskFieldDTO) MarshalJSON() ([]byte, error) {
+	if f.Custom != nil {
+		return f.Custom, nil
+	}
+	return json.Marshal(f.ChecklistBlockDTO)
+}
+
+func (f *TaskFieldDTO) UnmarshalJSON(b []byte) error {
+	if len(b) > 0 && b[0] == '{' {
+		return json.Unmarshal(b, &f.ChecklistBlockDTO)
+	}
+	f.Custom = append(json.RawMessage(nil), b...)
+	return nil
+}

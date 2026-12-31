@@ -162,6 +162,8 @@ func (f sweepFixture) overrides(actor int) map[string][2]any {
 		"delete_filter.filter":      {"mine of " + f.names[actor], "1"}, "complete_sprint.sprint": {"S1", "S1"},
 		"quick_filters.action": {"list", "save"}, "quick_filters.id": {0, f.quick},
 		"quick_filters.jql": {"priority = P1", "priority = P1"}, "quick_filters.position": {0, 0},
+		"create_task.fields": {map[string]any{}, map[string]any{}}, "update_task.fields": {map[string]any{}, map[string]any{}},
+		"bulk_update.fields": {map[string]any{}, map[string]any{}},
 		"move_in_backlog.id": {f.free, f.theirs}, "move_in_backlog.before": {f.queued, f.theirs}, "move_in_backlog.after": {f.queued, f.theirs},
 	}
 }

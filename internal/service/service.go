@@ -40,6 +40,7 @@ type Service struct {
 	notifications *NotificationService
 	reports       *ReportService
 	suggest       *jql.Suggester
+	fields        *FieldService
 }
 
 type Option func(*options)
@@ -103,6 +104,7 @@ func New(st *store.Store, opts ...Option) *Service {
 		notifications: NewNotificationService(st.NotificationRepo(), st.NotificationUnits(), st.TaskRepo(), st, acl),
 		suggest:       jql.NewSuggester(st.SuggestRepo(), tasks),
 		reports:       reports,
+		fields:        NewFieldService(st.ValueReads(), st.AdminRepo(), acl),
 	}
 }
 

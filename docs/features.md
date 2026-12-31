@@ -58,7 +58,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 
 ## Not there yet
 
-- Custom fields, issue types and link types.
+- Custom fields on the screens and in JQL (REST and MCP have them: [fields.md](fields.md)); own issue types and link types.
 - GitLab, Bitbucket and other Git servers: only the hook script brings their branches, without pull requests and tests.
 - Sign-in with Google, GitHub and the like; a phone app.
 - Use on the open internet: the board is meant for your own computer or a closed network.

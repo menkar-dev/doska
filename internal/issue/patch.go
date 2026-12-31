@@ -51,6 +51,8 @@ type Patch struct {
 	Hours       *float64                `json:"estimate_hours"`
 	Value       *int                    `json:"value"`
 	Fields      map[string]ChecklistOps `json:"fields"`
+	// the custom values of the same "fields" object: everything but DoR and DoD, which hold operations
+	Values map[string]json.RawMessage `json:"-"`
 	// Подтверждение переходов в режиме warn.
 	AckWarnings bool   `json:"ack_warnings"`
 	Author      string `json:"author"`
@@ -74,6 +76,7 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 		panic("issue.CoercePatch не задан: хук ставит store.init")
 	}
 	parent := CoercePatch(raw)
+	values := splitValues(raw)
 	fixed, _ := json.Marshal(raw)
 	var pp plain
 	if err := StrictUnmarshal(fixed, &pp); err != nil {
@@ -81,5 +84,30 @@ func (p *Patch) UnmarshalJSON(b []byte) error {
 	}
 	*p = Patch(pp)
 	p.Parent = parent
+	p.Values = values
 	return nil
+}
+
+func splitValues(raw map[string]json.RawMessage) map[string]json.RawMessage {
+	var all map[string]json.RawMessage
+	if json.Unmarshal(raw["fields"], &all) != nil {
+		return nil // StrictUnmarshal words the refusal
+	}
+	ops, values := map[string]json.RawMessage{}, map[string]json.RawMessage{}
+	for k, v := range all {
+		if k == FieldDoR || k == FieldDoD {
+			ops[k] = v
+		} else {
+			values[k] = v
+		}
+	}
+	if len(values) == 0 {
+		return nil
+	}
+	b, _ := json.Marshal(ops)
+	raw["fields"] = b
+	if len(ops) == 0 {
+		delete(raw, "fields")
+	}
+	return values
 }

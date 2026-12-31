@@ -441,17 +441,44 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// preliminary: форма изменится с кастомными полями
+// preliminary: the shape of a system field may still change
 func (a *app) apiFields(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts[jql.ApiField]("order", nil).
 		add("key", func(x jql.ApiField) []string { return []string{ks(x.JQL)} }).
 		add("-key", func(x jql.ApiField) []string { return []string{ksd(x.JQL)} })
 	listPage(w, r, ss, func(x jql.ApiField) string { return x.JQL },
-		func() ([]jql.ApiField, error) { return jql.RegistryJSON(), nil },
+		func() ([]jql.ApiField, error) {
+			return a.svc.Fields().Registry(r.Context(), r.URL.Query().Get("archived") == "1")
+		},
 		func(env pageOf) any {
 			return struct {
 				pageOf
 				Preliminary bool `json:"preliminary"`
 			}{env, true}
 		})
+}
+
+func (a *app) apiFieldCreate(w http.ResponseWriter, r *http.Request) {
+	var in service.FieldInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	f, err := a.svc.Fields().Create(r.Context(), in)
+	reply(w, r, http.StatusCreated, f, err)
+}
+
+func (a *app) apiFieldUpdate(w http.ResponseWriter, r *http.Request) {
+	var in service.FieldInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	f, err := a.svc.Fields().Update(r.Context(), r.PathValue("key"), in)
+	reply(w, r, http.StatusOK, f, err)
+}
+
+func (a *app) apiFieldArchive(w http.ResponseWriter, r *http.Request) {
+	f, err := a.svc.Fields().Archive(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
+	reply(w, r, http.StatusOK, f, err)
 }

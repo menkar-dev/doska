@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 
-	"github.com/menkar-dev/doska/internal/jql"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/view"
 
@@ -640,9 +639,13 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "get_fields",
 		Annotations: readOnly,
-		Description: "The fields of the query language and commands: JQL name and aliases, type, values, sorting, the command word.",
-	}, func(context.Context, *mcp.CallToolRequest, noIn) (*mcp.CallToolResult, any, error) {
-		return textResult(map[string]any{"fields": jql.RegistryJSON(), "preliminary": true})
+		Description: "The fields of the query language and commands: JQL name and aliases, type, values, sorting, the command word; custom fields with type and options.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ noIn) (*mcp.CallToolResult, any, error) {
+		fs, err := svc.Fields().Registry(ctx, false)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(map[string]any{"fields": fs, "preliminary": true})
 	})
 
 	addTool(s, &mcp.Tool{

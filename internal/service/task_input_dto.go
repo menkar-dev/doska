@@ -1,6 +1,10 @@
 package service
 
-import "github.com/menkar-dev/doska/internal/issue"
+import (
+	"encoding/json"
+
+	"github.com/menkar-dev/doska/internal/issue"
+)
 
 // JSON-форма та же, что у issue.NewTask, Patch и BulkInput: контракт REST и MCP.
 
@@ -28,13 +32,15 @@ type TaskCreateDTO struct {
 	// без него неизвестная метка — отказ
 	CreateLabels bool `json:"create_labels"`
 	AckWarnings  bool `json:"ack_warnings"`
+	// custom field values by key
+	Values map[string]json.RawMessage `json:"fields"`
 }
 
 func (n TaskCreateDTO) model() issue.NewTask {
 	return issue.NewTask{Type: n.Type, FixVersion: n.FixVersion, Sprint: n.Sprint, Title: n.Title, Description: n.Description,
 		Status: n.Status, Project: n.Project, Priority: n.Priority, Assignee: n.Assignee, Refs: n.Refs, Tags: n.Tags, Due: n.Due,
 		Start: n.Start, Points: n.Points, Hours: n.Hours, Value: n.Value, Author: n.Author, Parent: n.Parent, BlockedBy: n.BlockedBy,
-		CreateLabels: n.CreateLabels, AckWarnings: n.AckWarnings}
+		CreateLabels: n.CreateLabels, AckWarnings: n.AckWarnings, Values: n.Values}
 }
 
 // nil — поле не трогаем; обнулить оценку, ценность или часы — 0, срок — пустая строка
@@ -57,6 +63,7 @@ type TaskPatchDTO struct {
 	Hours       *float64                      `json:"estimate_hours"`
 	Value       *int                          `json:"value"`
 	Fields      map[string]issue.ChecklistOps `json:"fields"`
+	Values      map[string]json.RawMessage    `json:"-"`
 	// подтверждение переходов в режиме warn
 	AckWarnings bool   `json:"ack_warnings"`
 	Author      string `json:"author"`
@@ -82,7 +89,7 @@ func (p *TaskPatchDTO) UnmarshalJSON(b []byte) error {
 func patchDTO(m issue.Patch) TaskPatchDTO {
 	return TaskPatchDTO{Type: m.Type, FixVersion: m.FixVersion, Sprint: m.Sprint, Remaining: m.Remaining, Title: m.Title,
 		Description: m.Description, Status: m.Status, Project: m.Project, Priority: m.Priority, Assignee: m.Assignee, Refs: m.Refs,
-		Tags: m.Tags, Due: m.Due, Start: m.Start, Points: m.Points, Hours: m.Hours, Value: m.Value, Fields: m.Fields,
+		Tags: m.Tags, Due: m.Due, Start: m.Start, Points: m.Points, Hours: m.Hours, Value: m.Value, Fields: m.Fields, Values: m.Values,
 		AckWarnings: m.AckWarnings, Author: m.Author, Comment: m.Comment, Reason: m.Reason, IfUpdatedAt: m.IfUpdatedAt,
 		CreateLabels: m.CreateLabels, Parent: m.Parent}
 }
@@ -90,7 +97,7 @@ func patchDTO(m issue.Patch) TaskPatchDTO {
 func (p TaskPatchDTO) model() issue.Patch {
 	return issue.Patch{Type: p.Type, FixVersion: p.FixVersion, Sprint: p.Sprint, Remaining: p.Remaining, Title: p.Title,
 		Description: p.Description, Status: p.Status, Project: p.Project, Priority: p.Priority, Assignee: p.Assignee, Refs: p.Refs,
-		Tags: p.Tags, Due: p.Due, Start: p.Start, Points: p.Points, Hours: p.Hours, Value: p.Value, Fields: p.Fields,
+		Tags: p.Tags, Due: p.Due, Start: p.Start, Points: p.Points, Hours: p.Hours, Value: p.Value, Fields: p.Fields, Values: p.Values,
 		AckWarnings: p.AckWarnings, Author: p.Author, Comment: p.Comment, Reason: p.Reason, IfUpdatedAt: p.IfUpdatedAt,
 		CreateLabels: p.CreateLabels, Parent: p.Parent}
 }
@@ -130,13 +137,15 @@ type TaskBulkDTO struct {
 	DryRun      bool              `json:"dry_run"`
 	AckWarnings bool              `json:"ack_warnings"`
 	IfUpdatedAt map[string]string `json:"if_updated_at"`
+	// custom field values set on every issue
+	Fields map[string]json.RawMessage `json:"fields"`
 }
 
 func (b TaskBulkDTO) model() issue.BulkInput {
 	return issue.BulkInput{IDs: b.IDs, Status: b.Status, Category: b.Category, Assignee: b.Assignee, Priority: b.Priority,
 		Sprint: b.Sprint, FixVersion: b.FixVersion, AddLabels: b.AddLabels, RemoveLabels: b.RemoveLabels, CreateLabels: b.CreateLabels,
 		Type: b.Type, Estimate: b.Estimate, Parent: issue.FlexRef(b.Parent), Comment: b.Comment, Author: b.Author,
-		DryRun: b.DryRun, AckWarnings: b.AckWarnings, IfUpdatedAt: b.IfUpdatedAt}
+		DryRun: b.DryRun, AckWarnings: b.AckWarnings, IfUpdatedAt: b.IfUpdatedAt, Fields: b.Fields}
 }
 
 type UndoMoveDTO struct {
