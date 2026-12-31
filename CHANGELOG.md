@@ -2,98 +2,78 @@
 
 # Release notes
 
-## Unreleased
+## 0.11.0 - 31 December 2026, issued again
 
-- A process may have no queue status: then its backlog status, To Do for example, holds an issue both outside a sprint
-  and inside one. For such a process:
-  - "+" of the column on a sprint's board adds to that sprint, and the column stays on the board while the sprint is
-    empty. With no sprint chosen, the board shows there what waits in the open sprints, and the panel the rest.
-  - The project settings list the column as shown by default. Unchecked, its issues are counted as hidden, also
-    those of an open sprint on the board without a sprint.
-  - A sprint and that status are taken together in an edit, a bulk change, a command, REST and MCP. An issue that waits
-    in a sprint moves to another project with its sprint: into the same kind of status, or into the queue where the
-    other process has one.
-  - The hints of the board, the lists and planning no longer name a queue the process does not have.
-
-  A process with a queue and simple projects work as before.
-- Refusals and warnings name the rule of the process behind them: `rules` over REST, `structuredContent` over MCP. The
-  names, and the changes no rule is asked about, are in [docs/extensions.md](docs/extensions.md).
-- Behaviour changes, REST and MCP too:
-  - When an issue changes project, DoR, DoD and extensions of the new project are asked as for a new issue, and those of
-    the old one when the category of the status changes on the way.
-  - A started issue leaves a sprint for the backlog, also when a status is named in the same request.
-  - Finished work stays in the running sprint, also when another sprint is named.
-  - An issue in a sprint is not put into the backlog by its status alone: take it out of the sprint. The screen and
-    `allowed_statuses` no longer offer it. A done one opened again into the backlog leaves the running sprint with it.
-  - `undo` in `POST /sprints/{id}/plan` is refused: use `POST /issues/undo-move`.
-  - Completing a sprint leaves the unfinished issues of archived projects as they are and lists them in `archived_kept`.
-    When such a project is restored, they are still in the closed sprint: take them out by hand.
-  - Only a person who administers the project makes DoR and DoD check less or switches them off, not an agent or the
-    shared token.
-  - Rules of extensions sleep while a project is in the simple mode. A project with extensions on is switched to
-    it only by a person who administers the project.
-- The name of a collapsed column of the board starts under its coloured heading, not on it; on a grouped board it has room above and below.
-- On a computer an issue shows all its fields at once, empty ones too. On a phone four are in sight and the rest are one press away, as before.
-- The list of processes no longer shows the own columns of a simple project; a process kept for its way back to full mode says so instead of offering to delete it.
-- A status name in JQL finds only the issues whose own process calls their status so: `status = "To Do"` no longer brings the backlog of processes where the same key has another name. A filter saved earlier by such a name is corrected when it is saved again.
-- The next sprint that is not planned yet is now one hidden row of the sprints: "New sprint" gives it a name and dates, and
-  only the issues whose status the sprint moves are written. REST and MCP answer as before; an issue whose status stays keeps its `updated_at` when its next sprint is planned. **The database is changed for
-  good (migration 032 drops `tasks.next_sprint`): the previous version does not start on an updated database, so make a
-  copy first.**
-- A collapsed column of the board hides its cards at size M again.
-- On the board, ticked cards have "To backlog" and "To another sprint…" instead of "Move to …", and a card (or all ticked ones) can be dragged onto the backlog panel.
-- Sprint planning has an optional strip of sprints (off by default): while you drag, every open sprint and "Next sprint" are targets over the header, each saying what it would come to.
-- Behaviour change, REST and MCP too: a started issue sent to the backlog now goes there through To Do in one step instead of being refused; it needs the right to change status.
-- Issues are dragged into a sprint, one or all ticked ones, on Sprints, planning and in the backlog; an epic, or its group head, takes its issues. One Undo, all or nothing, puts back sprint and status (`POST /issues/undo-move`; bulk takes `if_updated_at`, `/issues/{id}/move` takes `then`).
-- Extensions have settings: the manifest lists them (text, number, yes or no, choice), a project administrator fills
-  them in where the extension is turned on, and the rule reads `doska.settings`. They are not for secrets.
-- More fits on the screen: a board card of size M has one bottom line, backlog rows are lower, margins are narrower and
-  column names take two lines. On a computer the header holds "Settings", "Command", the shortcuts and the language; the
-  version and source link are in the avatar menu.
-- The whole heading of a board column is coloured by its status again.
-- A long line of an issue's history stays beside the avatar.
-- Extensions, for authors: `doska ext new`, `test` and `pack` make, check and pack an extension on your own computer,
-  with types for the editor, two examples and [docs/extensions.md](docs/extensions.md). The API, version 1, is a trial one
-  until 1.0. A manifest with an unknown key or point is now refused.
-- Extensions: an administrator installs a package of Lua rules, and each project turns on the ones it wants. A rule
-  may let a move pass, warn or refuse with its own words, the same on the screen, over REST, MCP, commands and bulk edit.
-  A rule that breaks lets the move pass and says so in the issue; five failures in a row turn it off.
-  `DOSKA_EXTENSIONS=off` starts the board without them.
-- Every section is back in the top bar; "More" is left for narrow windows.
-- The JQL query stands in the top row of the board, between the sprint and the grouping. "Filters" and everything that is on
-  are in the same field; the quick filters are inside "Filters".
-- The card size is three buttons in sight again, S, M and L; the "View" menu is gone.
-- Everything in "Filters" and in the lists of the other screens starts with a capital letter.
-- Grouping is the same on the board, in the backlog, search, sprints and planning: one switch in sight at the top and one
-  button that folds or opens all groups (`Z`). Each screen remembers its choice, and the buttons stay in place when it changes. The board had it as "Swimlanes" inside "View".
-- Usage statistics kept inside the board: daily counters of screens and controls, people and agents apart, off until an
-  administrator turns them on in the workspace settings. Nothing leaves the server.
-
-## 0.11.0 - 30 December 2026
+0.11.0 of 30 December is replaced by this one: the same number, a newer screen and a different database. The first issue
+is kept as `grinevr/doska:0.11.0-20261230`.
 
 **If you already run the board**
 
-- Make a backup before the update and keep the old image: 0.10.1 does not start on the updated database.
+- **Make a backup before the update and keep the old image**, also when you run 0.11.0 of 30 December: migration 032
+  drops `tasks.next_sprint`, and no earlier version starts on the updated database. To go back, restore the copy and
+  start the old image (`0.11.0-20261230` or 0.10.1).
+- Docker keeps an image it has already pulled: `docker compose pull` brings the new 0.11.0.
+- Your workflows, statuses and settings stay as they are.
 - The second step and the second place for copies are off until you turn them on: there is nothing to set up.
 
-**The full mode is calmer**
+**The full mode is calmer, with everyday things in sight**
 
-- The top bar keeps Dashboard, Board, Backlog, Sprints and Reports; Status, Releases, Search, Roadmap and Activity are
-  under "More". Settings, language, the command window, keyboard shortcuts and log out are under your avatar.
-- Above the board there is one row: project, sprint, "Only my issues", the new "Waiting for me", "Filters" and "View".
-  The search by JQL, the other quick filters and the selects are inside "Filters"; swimlanes and card size inside "View".
-  Every filter that is on is named beside the sprint and can be removed there.
-- Cards are quieter: colour marks only P0, P1, an overdue date and a blocker, the title takes up to three lines. Size L
-  shows the whole title and the name of the blocker.
-- A column is grey with a dot of its status colour. An empty column is a narrow strip; it opens while a card is dragged
+- Every section is in the top bar; "More" is left for narrow windows. On a computer the header also holds "Settings",
+  "Command", the shortcuts and the language; the version and source link are under your avatar.
+- Above the board: project, sprint, the JQL query, grouping and the card size S, M or L. "Filters" and every filter that is
+  on are in the query field; the quick filters, with the new "Waiting for me", are inside "Filters".
+- Grouping is the same on the board, in the backlog, search, sprints and planning: one switch and one button that folds
+  or opens all groups (`Z`). Each screen remembers its choice. The board had it as "Swimlanes".
+- Cards are quieter: colour marks only P0, P1, an overdue date and a blocker, the title takes up to three lines. Size M
+  has one bottom line; size L shows the whole title and the name of the blocker.
+- The heading of a column is coloured by its status. An empty column is a narrow strip; it opens while a card is dragged
   over it, or by a press on its name.
-- The issue window folds what is empty: fields under one line, empty sections into one row of buttons. On a phone four
-  fields come first, then the description. An unmet required checklist item keeps its list open.
-- The form of a new issue shows six fields; the rest open by one press and stay open if you left them so. What came from
-  a column or a link is in sight. Without a project on the page it picks the last one you used.
-- The backlog is one line per issue (two on a phone). Filters, sums and grouping are behind two buttons; the New issue
-  button is the one in the header; the sums by project show names instead of keys.
+- On a computer an issue shows all its fields at once; on a phone four, the rest one press away. Empty sections are one row
+  of buttons. An unmet required checklist item keeps its list open.
+- The form of a new issue shows six fields; the rest open by one press and stay open if you left them so. Without a
+  project on the page it picks the last one you used.
+- The backlog is one line per issue (two on a phone); the sums by project show names instead of keys.
 - Dashboard: headings of renamed people are headings again, and there is no empty "waits for".
+
+**Moving issues between sprints**
+
+- Issues are dragged into a sprint, one or all ticked ones, on Sprints, planning and in the backlog; an epic, or its group
+  head, takes its issues. On the board ticked cards have "To backlog" and "To another sprint…", and cards can be dropped on
+  the backlog panel. One Undo, all or nothing, puts back sprint and status.
+- Sprint planning has an optional strip of sprints (off by default): while you drag, every open sprint and "Next sprint"
+  are targets over the header, each saying what it would come to.
+- The next sprint that is not planned yet is one hidden row of the sprints: "New sprint" gives it a name and dates, and only
+  the issues whose status the sprint moves are written.
+- A process may have no queue status: then its backlog status, To Do for example, holds an issue both outside a sprint and
+  inside one. "+" on a sprint's board adds to that sprint. With no sprint chosen the board shows there what waits in the open
+  sprints, and the panel the rest. A process with a queue and simple projects work as before.
+
+**Behaviour changes, REST and MCP too**
+
+- A started issue sent to the backlog goes there through To Do in one step instead of being refused; it needs the right to
+  change status. It leaves its sprint, also when a status is named in the same request.
+- Finished work stays in the running sprint, also when another sprint is named.
+- An issue in a sprint is not put into the backlog by its status alone where the process has a queue: take it out of the
+  sprint. The screen and `allowed_statuses` do not offer it. A done one opened again into the backlog leaves the running
+  sprint with it.
+- When an issue changes project, DoR and DoD of the new project are asked as for a new issue, and those of the old one when
+  the category of the status changes on the way.
+- Only a person who administers the project makes DoR and DoD check less or switches them off, not an agent or the shared
+  token.
+- Completing a sprint leaves the unfinished issues of archived projects as they are and lists them in `archived_kept`. When
+  such a project is restored, they are still in the closed sprint: take them out by hand.
+- `undo` in `POST /sprints/{id}/plan` is refused: use `POST /issues/undo-move`. Bulk takes `if_updated_at`,
+  `/issues/{id}/move` takes `then`.
+- An issue whose status stays keeps its `updated_at` when its next sprint is planned.
+- A status name in JQL finds only the issues whose own process calls their status so: `status = "To Do"` no longer brings
+  the backlog of processes where the same key has another name. A filter saved earlier by such a name is corrected when it
+  is saved again.
+- Refusals and warnings name the rule of the process behind them: `rules` over REST, `structuredContent` over MCP.
+
+**Usage statistics, kept inside the board**
+
+Daily counters of screens and controls, people and agents apart. Off until an administrator turns them on in the workspace
+settings. Nothing leaves the server.
 
 **A second step at sign-in**
 
