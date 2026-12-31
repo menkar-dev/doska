@@ -37,6 +37,15 @@ func Stub() string {
 	for _, p := range Points {
 		line("")
 		line("---%s", p.Doc)
+		if p.Table != "" {
+			line("---@param name string")
+			line("---@return fun(check: %s)", p.Table)
+			line("function doska.%s(name) end", p.Register)
+			continue
+		}
+		if p.Old != "" {
+			line("---@deprecated Use doska.%s.", p.Old)
+		}
 		line("---@param rule fun(e: %s): doska.Answer?", p.Event)
 		line("function doska.%s(rule) end", p.Register)
 	}

@@ -2,12 +2,18 @@
 -- The script interface of Doska extensions, API 1 (a trial one until Doska 1.0).
 -- Written by `doska ext new` for the editor; it is not a part of the package.
 
----One change of status.
+---One change of an issue.
 ---@class (exact) doska.Event
+---@field event string create, status, sprint.enter or sprint.leave.
 ---@field issue doska.Issue The issue as it will be after the change.
 ---@field from doska.Status The status it leaves; key and label are empty for a new issue.
----@field to doska.Status The status it moves to.
+---@field to doska.Status The status it moves to; the one it stays in when only the sprint changes.
 ---@field who string Name of the person or agent who makes the change.
+---@field by "person"|"agent"|"extension" Who makes the change, as the board knows it.
+---@field today string Date of the board, YYYY-MM-DD.
+---@field comment string The comment that comes with the change; empty when there is none.
+---@field sprint string The sprint it enters or leaves; empty at other events.
+---@field why string Why it leaves a sprint: removed, moved or postponed; empty at other events.
 
 ---The issue. A text that is not set is empty; a number that is not set is nil.
 ---@class (exact) doska.Issue
@@ -31,6 +37,11 @@
 ---@field blockers_open integer How many issues that block this one are not closed.
 ---@field branches string[] Git branches linked to the issue.
 ---@field pulls doska.Pull[] Pull requests linked to the issue.
+---@field status doska.Status The status after the change, the same as e.to.
+---@field closed boolean That status is done or cancelled.
+---@field parent string Key of the parent; empty when there is none or it is in another project.
+---@field subtasks_open integer How many subtasks are not closed.
+---@field url string Address of the issue; empty when the board does not know its own.
 
 ---A status of the workflow.
 ---@class (exact) doska.Status
@@ -57,6 +68,38 @@
 ---@field tests ""|"running"|"passed"|"failed" Result of the checks; empty when there are none.
 ---@field branch string Empty for a branch of a fork.
 
+---One check: first when it is asked, then what it asks for. It changes nothing.
+---@class (exact) doska.Validate
+---@field event string|string[] create, status, sprint.enter or sprint.leave.
+---@field from? string|doska.StatusIs|(string|doska.StatusIs)[] The status before: its key or its category.
+---@field to? string|doska.StatusIs|(string|doska.StatusIs)[] The status after: its key or its category.
+---@field why? string|string[] Why it leaves a sprint: removed, moved or postponed.
+---@field type? string|string[] Type of the issue.
+---@field priority? string|string[] P0 (highest) to P3.
+---@field label? string|string[] The issue has the label.
+---@field assignee? string|string[] Name of the assignee; @who is the one who makes the change.
+---@field settings? table<string, string|number|boolean> Values that settings of the project have.
+---@field need? doska.Need What must be there, all of it; if not, the answer is given.
+---@field stop? boolean true: the answer is given whenever the check is asked.
+---@field run? fun(e: doska.Event): doska.Answer? A function in place of need, when words are not enough.
+---@field answer? string refuse (when left out), warn, or a setting that says refuse, warn or pass.
+---@field say? string The text of the answer, with {places}; required with need and stop.
+
+---A property of a status.
+---@class (exact) doska.StatusIs
+---@field category string|string[] backlog, active, waiting, done or cancelled.
+
+---What an issue must have.
+---@class (exact) doska.Need
+---@field estimate? boolean|string|string[] points, hours; true is either.
+---@field assignee? boolean|string|string[] true is anybody; @who is the one who makes the change.
+---@field label? string|string[] One of the labels.
+---@field checklist? string|string[] dor or dod: its required items are ticked.
+---@field pull_request? boolean|string|string[] A linked pull request: open, merged, closed; true is any.
+---@field tests? string|string[] Result of the tests of every open pull request; an empty text is none.
+---@field subtasks? "closed" Every subtask is closed.
+---@field comment? boolean true: a comment comes with the change.
+
 ---The issue. A text that is not set is empty; a number that is not set is nil. In a test every field is optional.
 ---@class (exact) doska.CaseIssue
 ---@field key? string Like DEMO-12; empty for a new issue.
@@ -79,6 +122,8 @@
 ---@field blockers_open? integer How many issues that block this one are not closed.
 ---@field branches? string[] Git branches linked to the issue.
 ---@field pulls? doska.CasePull[] Pull requests linked to the issue.
+---@field parent? string Key of the parent; empty when there is none or it is in another project.
+---@field subtasks_open? integer How many subtasks are not closed.
 
 ---A status of the workflow. In a test every field is optional.
 ---@class (exact) doska.CaseStatus
@@ -105,12 +150,18 @@
 ---@field tests? ""|"running"|"passed"|"failed" Result of the checks; empty when there are none.
 ---@field branch? string Empty for a branch of a fork.
 
----One change of status to try and the answer expected.
+---One change to try and the answer expected.
 ---@class (exact) doska.Case
+---@field event? string "status" when not given.
+---@field rule? string Name of the only check to ask; all of them when not given.
 ---@field issue? doska.CaseIssue What differs from an empty task.
----@field from string Key of the status it leaves; "" for a new issue.
----@field to string Key of the status it moves to.
+---@field from string Key of the status before; "" for a new issue.
+---@field to string Key of the status after.
 ---@field who? string "tester" when not given.
+---@field by? "person"|"agent"|"extension" "person" when not given.
+---@field comment? string The comment that comes with the change.
+---@field sprint? string The sprint it enters or leaves.
+---@field why? string Why it leaves a sprint; "removed" when not given.
 ---@field settings? table<string, string|number|boolean> Values of settings; the others have their defaults.
 ---@field want "pass"|"warn"|"refuse" The answer expected.
 ---@field text? string A part of the text of the warning or refusal.
@@ -118,6 +169,7 @@
 ---The made-up board of a test file.
 ---@class (exact) doska.Board
 ---@field project? string "DEMO" when not given.
+---@field today? string Date of the board, YYYY-MM-DD; the real one when not given.
 ---@field statuses? doska.CaseStatus[] The statuses of the standard workflow when not given.
 
 ---The verdict made by doska.warn or doska.refuse.
@@ -131,8 +183,14 @@ doska.rule = {}
 doska.settings = {}
 
 ---Asked before the status of an issue changes. Return nothing to let it pass.
+---@deprecated Use doska.validate.
 ---@param rule fun(e: doska.Event): doska.Answer?
 function doska.rule.status(rule) end
+
+---A check before a change: it lets it pass, warns or refuses, and changes nothing.
+---@param name string
+---@return fun(check: doska.Validate)
+function doska.validate(name) end
 
 ---The move needs a confirmation; the text is shown to the person.
 ---@param text string

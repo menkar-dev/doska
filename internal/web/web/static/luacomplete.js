@@ -50,13 +50,19 @@
 
     items(type) {
       if (type === this.api.settings) return this.settings;
+      // what stands for a value or a list of them: its class
+      const one = !this.api.classes[type] && /\|/.test(type || "") && type.split(/[|()[\]]+/).find((t) => t.includes(".") && this.api.classes[t]);
+      if (one) return this.items(one);
       const list = this.api.classes[type];
       return !list ? [] : type === "" ? list.filter((x) => (this.inTests ? x.name !== "doska" && !x.rules : !x.tests)) : list;
     }
 
     // what is reached from x by a name, an index or a call
     member(x, name) { return x && this.items(x.type).find((i) => i.name === name); }
-    element(x) { return x && /\[\]$/.test(x.type || "") ? { type: x.type.slice(0, -2), values: x.values } : null; }
+    element(x) {
+      const list = x && (x.type || "").match(/(?:^|\|)(\([^)]*\)|[^|]*)\[\]$/);
+      return list ? { type: list[1].replace(/^\(|\)$/g, ""), values: x.values } : null;
+    }
 
     // the type of the chain that starts at token i, and the token after it
     chain(i, stop) {
@@ -123,7 +129,7 @@
           let j = i + 1;
           while (T[j] && !isOp(T[j], "(")) j++;
           const args = this.names(j + 1).list;
-          const at = this.argument(i), want = at && /^fun\((.*)\)$/.exec(at.type || "");
+          const at = isOp(T[i - 1], "=") ? this.expected(i) : this.argument(i), want = at && /^fun\(([^)]*)\)/.exec(at.type || "");
           const types = want ? want[1].split(",").map((p) => p.split(":")[1].trim()) : [];
           args.forEach((n, k) => this.vars.set(n, { type: types[k] || "any" }));
         }
@@ -247,7 +253,7 @@
     if (isOp(prev, ".") || isOp(prev, ":")) {
       const x = d.before(end - 1);
       // a text has the functions of the library after ":" only
-      const list = !x || (x.type === "string" && x.name !== "string" && isOp(prev, ".")) ? [] : d.items(x.type);
+      const list = !x || (x.type === "string" && x.name !== "string" && isOp(prev, ".")) ? [] : d.items(x.type).filter((i) => !i.old);
       return list.length ? { from, options: list.map(option) } : null;
     }
     if (last && last.t === "num" && last.to === pos) return null;

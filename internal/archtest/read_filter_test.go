@@ -70,6 +70,9 @@ var unfiltered = reasons(map[string][]string{
 		"store/extension_repo.go:extensionRepo.ExtensionErrors",
 		"store/extension_repo.go:extensionTx.AddExtensionError",
 	},
+	"правило расширения видит свой проект, о чужой задаче — только закрыта ли она": {
+		"store/extension_repo.go:ruleFamily",
+	},
 	"невидимые концы связей скрывает decorateIn и сценарий": {
 		"store/task_repo.go:taskRepo.Links",
 	},

@@ -137,6 +137,7 @@ func Main() {
 		log.Fatalf("база postgres: %v", err)
 	}
 	defer st.Close()
+	st.BoardURL = cfg.PublicURL
 	var opts []service.Option
 	if env("DOSKA_EXTENSIONS", "on") == "off" {
 		opts = append(opts, service.WithoutExtensions())

@@ -219,15 +219,16 @@ func template(id, name string) []templateFile {
     {"key": "require_assignee", "title": {"en": "Ask for an assignee", "ru": "Требовать исполнителя"}, "type": "boolean", "default": true}
   ]
 }
-`, id, quoted, luaapi.Version, luaapi.RuleStatus)},
-		{"main.lua", `doska.rule.status(function(e)
-  if not doska.settings.require_assignee or e.to.category ~= "done" then
-    return
-  end
-  if e.issue.assignee == "" then
-    return doska.warn("Nobody is assigned to " .. e.issue.key)
-  end
-end)
+`, id, quoted, luaapi.Version, luaapi.Validate)},
+		{"main.lua", `-- when it is asked, what it asks for, and what it says when that is not there
+doska.validate "assignee" {
+  event = "status",
+  to = { category = "done" },
+  settings = { require_assignee = true },
+  need = { assignee = true },
+  answer = "warn",
+  say = "Nobody is assigned to {issue}",
+}
 `},
 		{testsDir + "/rule.lua", `test("closing without an assignee is warned about", {
   from = "in_progress",

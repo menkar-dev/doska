@@ -3,6 +3,7 @@ package extdev
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -24,6 +25,7 @@ type Trial struct {
 	Answer Answer
 	Broken i18n.M // why there was no answer
 	Took   time.Duration
+	Event  map[string]any // what the rule was given; of several events, of the one whose answer counts
 	// Test is a file for tests/ with the same change of a made-up issue; "" when it cannot be written.
 	Test string
 	// Differs: with names and texts replaced the rule answers otherwise.
@@ -41,30 +43,47 @@ func IDOf(files []extension.File) string {
 	return m.ID
 }
 
-// Try runs the rule of the files on an event, with what the project has filled in of its settings.
-func Try(files []extension.File, project string, task int64, event map[string]any, stored map[string]any) (*Trial, error) {
+// ErrNoRule: nothing in the package is asked about the change.
+var ErrNoRule = errors.New("no rule is asked about this change")
+
+// Try asks the rules of the files about the events of one change, with what the project has filled in of its settings.
+func Try(files []extension.File, events []*issue.RuleEvent, stored map[string]any) (*Trial, error) {
 	b, err := BuildFiles(files)
 	if err != nil {
 		return nil, err
 	}
+	if !slices.ContainsFunc(events, func(e *issue.RuleEvent) bool { return b.Package.Rules.Asks(e.Name) }) {
+		return nil, ErrNoRule
+	}
+	project := events[0].Project()
 	values, missing := extension.Effective(b.Package.Settings, stored)
 	out := &luarule.Output{}
 	g := &extension.Registry{Trial: true, Print: out}
-	g.Set([]*extension.Rule{{ID: b.Package.ID, Name: b.Package.Name, Program: b.Program,
+	g.Set([]*extension.Rule{{ID: b.Package.ID, Name: b.Package.Name, Rules: b.Package.Rules, Program: b.Program,
 		Projects: map[string]bool{project: false}, Settings: map[string]map[string]any{project: values}, Missing: map[string]string{project: missing}}})
 	session := g.Begin()
 	session.Preview()
 	at := time.Now()
-	got, err := session.Ask(project, task, func() (map[string]any, error) { return event, nil })
-	if err != nil {
+	t := &Trial{Answer: Answer{Kind: issue.RulePass}}
+	var all []issue.RuleAnswer
+	about := events[len(events)-1]
+	for _, e := range events {
+		got, err := session.Ask(e)
+		if err != nil {
+			return nil, err
+		}
+		// the event whose answer counts
+		if next, _ := together(append(all, got...)); len(got) > 0 && next.Kind != t.Answer.Kind {
+			about = e
+		}
+		all = append(all, got...)
+		t.Answer, t.Broken = together(all)
+	}
+	t.Took, t.Answer.Printed = time.Since(at), out.String()
+	if t.Event, err = about.Facts(); err != nil {
 		return nil, err
 	}
-	t := &Trial{Took: time.Since(at), Answer: Answer{Kind: issue.RulePass}}
-	if len(got) > 0 {
-		t.Answer.Kind, t.Answer.Text, t.Broken = got[0].Kind, got[0].Text, got[0].Reason
-	}
-	t.Answer.Printed = out.String()
-	t.Test, t.Differs = asTest(b, event, stored, t.Answer.Kind)
+	t.Test, t.Differs = asTest(b, t.Event, stored, t.Answer.Kind)
 	return t, nil
 }
 
@@ -140,7 +159,11 @@ func (w *caseWriter) body(event, stored map[string]any, settings []extension.Set
 		}
 		w.b.WriteString("  },\n}\n\n")
 	}
-	fmt.Fprintf(&w.b, "test(%s, {\n  issue = {\n", quote("a trial: "+cmp.Or(text(from, "key"), "new")+" to "+text(to, "key")))
+	fmt.Fprintf(&w.b, "test(%s, {\n", quote("a trial: "+cmp.Or(text(from, "key"), "new")+" to "+text(to, "key")))
+	if name := text(event, "event"); name != "" && name != luaapi.EventStatus {
+		fmt.Fprintf(&w.b, "  event = %s,\n", quote(name))
+	}
+	w.b.WriteString("  issue = {\n")
 	w.kept[text(from, "key")], w.kept[text(to, "key")] = true, true
 	w.issue(iss, text(from, "key") == "")
 	fmt.Fprintf(&w.b, "  },\n  from = %s,\n  to = %s,\n  who = %s,\n", quote(text(from, "key")), quote(text(to, "key")), quote(who))
@@ -177,6 +200,9 @@ func (w *caseWriter) issue(m map[string]any, created bool) {
 	if n, _ := m["blockers_open"].(int); n > 0 {
 		w.field("blockers_open", strconv.Itoa(min(n, maxBlockers)))
 	}
+	if text(m, "parent") != "" {
+		w.field("parent", `"DEMO-100"`)
+	}
 	list := func(name string, one func(i int, v any) string) {
 		if items, _ := m[name].([]any); len(items) > 0 {
 			w.field(name, "{ "+joined(items, one)+" }")
@@ -196,6 +222,9 @@ func (w *caseWriter) issue(m map[string]any, created bool) {
 			branches[name] = fmt.Sprintf("branch-%d", len(branches))
 		}
 		return quote(branches[name])
+	}
+	if n, _ := m["subtasks_open"].(int); n > 0 {
+		w.field("subtasks_open", strconv.Itoa(n))
 	}
 	list("branches", func(_ int, v any) string { s, _ := v.(string); return branch(s) })
 	list("pulls", func(_ int, v any) string {

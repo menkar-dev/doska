@@ -87,6 +87,7 @@ type Store struct {
 	Now          func() time.Time
 	archiveAfter time.Duration
 	Files        *Files
+	BoardURL     string // the public address, for the rules of extensions; "" when it is not set
 	rules        issue.RuleSource
 	session      issue.RuleRun // of the write holding mu
 }

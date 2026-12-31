@@ -143,6 +143,10 @@ func locate(files []extension.File, err error) Problem {
 				return p
 			}
 		}
+		// a mistake in a table starts with its place
+		if place, ok := manifestArg(me, 0); ok && strings.HasPrefix(me.Key, "err.ext.check.") {
+			text = place + ": "
+		}
 		for _, a := range me.Args {
 			if name, ok := a.(string); ok && slices.ContainsFunc(files, func(f extension.File) bool { return f.Name == name }) {
 				p.File = name
@@ -172,10 +176,7 @@ func scriptText(args []any) string {
 // manifestPath is the key a refusal of the manifest is about: "version", "settings", or a field of one setting.
 func manifestPath(e *i18n.MsgError) (manifestKey, bool) {
 	arg := func(i int) string {
-		if i >= len(e.Args) {
-			return ""
-		}
-		s, _ := e.Args[i].(string)
+		s, _ := manifestArg(e, i)
 		return s
 	}
 	switch e.Key {
@@ -193,6 +194,14 @@ func manifestPath(e *i18n.MsgError) (manifestKey, bool) {
 		return manifestKey{setting: arg(0), key: "type"}, true
 	}
 	return manifestKey{}, false
+}
+
+func manifestArg(e *i18n.MsgError, i int) (string, bool) {
+	if i >= len(e.Args) {
+		return "", false
+	}
+	s, ok := e.Args[i].(string)
+	return s, ok
 }
 
 type manifestKey struct{ setting, key string }

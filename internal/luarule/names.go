@@ -30,8 +30,7 @@ func (e *NameError) Error() string { return fmt.Sprintf("%s: there is no %s", e.
 // apiNames are read from the engine: "pick", "rule", "rule.status". A table maps to true.
 var apiNames = sync.OnceValue(func() map[string]bool {
 	r, env := newRuntime()
-	var h rt.Value
-	registerAPI(r, env, nil, &h, map[*rt.Table]Verdict{})
+	registerAPI(r, env, nil, newLoaded(), map[*rt.Table]Verdict{})
 	names := map[string]bool{}
 	var walk func(string, *rt.Table)
 	walk = func(prefix string, tb *rt.Table) {

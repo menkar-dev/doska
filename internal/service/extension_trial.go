@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/extdev"
@@ -26,10 +27,6 @@ func (s *ExtensionService) Trial(ctx context.Context, in ExtensionTrialIn) (*Ext
 	if move.Who == "" {
 		move.Who = issue.PrincipalOf(ctx).Name
 	}
-	event, project, err := issue.TrialEvent(ctx, s.trials, move)
-	if err != nil {
-		return nil, err
-	}
 	stored, err := s.stored(ctx)
 	if err != nil {
 		return nil, err
@@ -38,12 +35,20 @@ func (s *ExtensionService) Trial(ctx context.Context, in ExtensionTrialIn) (*Ext
 		trial *extdev.Trial
 		err   error
 	}
-	r, err := onBench(&s.bench, "tests "+who, trialTime, func(context.Context) (r result) {
-		r.trial, r.err = extdev.Try(files, project, task, event, stored[projectExtension{extdev.IDOf(files), project}])
-		return r
+	var r result
+	err = issue.AskTrial(ctx, s.trials, move, func(events []*issue.RuleEvent) (err error) {
+		mine := stored[projectExtension{extdev.IDOf(files), events[0].Project()}]
+		r, err = onBench(&s.bench, "tests "+who, trialTime, func(context.Context) (r result) {
+			r.trial, r.err = extdev.Try(files, events, mine)
+			return r
+		})
+		return err
 	})
 	if err != nil {
 		return nil, err
+	}
+	if errors.Is(r.err, extdev.ErrNoRule) {
+		return nil, i18n.Invalid("err.ext.trial_no_rule")
 	}
 	if r.err != nil {
 		p := problemDTO(ctx, extdev.Locate(files, r.err))
@@ -51,7 +56,7 @@ func (s *ExtensionService) Trial(ctx context.Context, in ExtensionTrialIn) (*Ext
 	}
 	t := r.trial
 	d := &ExtensionTrialDTO{Answer: t.Answer.Kind, Text: t.Answer.Text, Printed: t.Answer.Printed, MS: millis(t.Took),
-		Read: event, Test: t.Test, TestDiffers: t.Differs}
+		Read: t.Event, Test: t.Test, TestDiffers: t.Differs}
 	if t.Broken.Key != "" {
 		d.Text = t.Broken.Text(i18n.LangOfCtx(ctx))
 	}

@@ -31,7 +31,9 @@ type ExtensionVersion struct {
 	Extension, Version, Name string
 	Author, Description      string
 	InstalledAt, InstalledBy string
-	Package                  []byte // only where one version is read
+	// only where one version is read
+	Package []byte
+	Checks  string // what the package registers, read at installing; "" for what was installed before that
 }
 
 type ExtensionFailure struct {

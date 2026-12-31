@@ -2,8 +2,8 @@
 
 # Extensions
 
-An extension is a small package of Lua that adds your own rule before a status change: it lets the move pass, warns, or
-refuses it with its own words. The screen, REST, MCP, commands and bulk edit answer the same.
+An extension is a small package of Lua that adds your own rules before a change of an issue: they let it pass, warn, or
+refuse it with their own words. The screen, REST, MCP, commands and bulk edit answer the same.
 
 > **Trial API.** This is version 1 of the API, and it is a trial one until Doska 1.0.
 
@@ -32,7 +32,7 @@ PowerShell and cmd). The commands below are written for that.
    ```
 
 2. **Write the rule** in `my-rule/main.lua` and its cases in `my-rule/tests/`. The new folder already has a working
-   rule with two cases.
+   rule with three cases.
 
 3. **Test it.**
 
@@ -44,7 +44,7 @@ PowerShell and cmd). The commands below are written for that.
 
    ```text
    tests/rule.lua:8: FAIL closing with an assignee passes: want pass, got warn "Nobody is assigned to DEMO-1"
-   FAIL: 1 of 2
+   FAIL: 1 of 3
    ```
 
 4. **Pack it.** The package is checked as the board checks it, and written to `my-rule-0.1.0.zip` in the current folder
@@ -87,7 +87,7 @@ Any other file is refused. So are links, and two names that differ only in the c
   "author": "",
   "description": "",
   "api": 1,
-  "points": ["rule.status"]
+  "points": ["validate"]
 }
 ```
 
@@ -97,7 +97,7 @@ Any other file is refused. So are links, and two names that differ only in the c
 | `name` | yes | Shown to people, up to 80 characters |
 | `version` | yes | Your own version, up to 30 characters |
 | `api` | yes | Version of this API: `1` |
-| `points` | no | Where the board asks the extension. Version 1 has one: `rule.status`, the default |
+| `points` | no | Where the board asks the extension: `validate`, `rule.status`, or both. Without the key it is `rule.status` |
 | `author` | no | Up to 80 characters |
 | `description` | no | Up to 300 characters |
 
@@ -127,16 +127,20 @@ A setting is a value that differs between projects: a limit, the key of a status
 A manifest holds up to 16 settings. An unknown key or type, and a default of another type, are refused at packing and
 at installing.
 
-The rule reads them from `doska.settings`:
+A function reads them from `doska.settings`, a table names them as `"@settings.key"`:
 
 ```lua
-doska.rule.status(function(e)
-  local max = doska.settings.max_points
-  if (e.issue.estimate or 0) > max then
-    local answer = doska.settings.mode == "refuse" and doska.refuse or doska.warn
-    return answer("The estimate is over " .. max)
-  end
-end)
+doska.validate "size" {
+  event = "status",
+  to = "in_progress",
+  run = function(e)
+    local max = doska.settings.max_points
+    if (e.issue.estimate or 0) > max then
+      local answer = doska.settings.mode == "refuse" and doska.refuse or doska.warn
+      return answer("The estimate is over " .. max)
+    end
+  end,
+}
 ```
 
 A `text` setting is a `string` (up to 500 characters), `number` a number (a whole one is an integer), `boolean` a
@@ -161,38 +165,143 @@ has no place for tokens or passwords.
 
 ## The rule
 
+A rule is a check with a name and a table: when it is asked, what it asks for, and what it says when that is not there.
+
+```lua
+doska.validate "tests_failed" {
+  event = "status",
+  to = "qa",
+  type = { "task", "bug" },
+  need = { pull_request = true, tests = { "passed", "running" } },
+  answer = "refuse",
+  say = "{issue} needs a pull request without failed tests ({pull})",
+}
+```
+
+The table is read when the package is installed. The board then answers from it by itself: no script runs, so such a
+check costs next to nothing, and the settings of the project show it in words.
+
+A package has any number of checks. The name is yours: small Latin letters, digits, `-` and `_`, up to 40 characters,
+unlike the others in the package. A name with a dot is refused: those belong to the board. In refusals and warnings the
+check is named `extension/check`, over REST in `rules`, over MCP in `structuredContent.rules`.
+
+A mistake in a table (an unknown word, a value of another type, a setting that is not in the manifest) is refused at
+packing with the line and the nearest right word.
+
+#### `doska.Validate`
+
+| Word | Type | Meaning |
+|---|---|---|
+| `event` | `string\|string[]` | `create`, `status`, `sprint.enter`, `sprint.leave` |
+| `from?` | `string\|doska.StatusIs\|(string\|doska.StatusIs)[]` | The status before: a key, or `{ category = "done" }` |
+| `to?` | `string\|doska.StatusIs\|(string\|doska.StatusIs)[]` | The status after |
+| `why?` | `string\|string[]` | Why it leaves a sprint: `removed`, `moved` (to another one) or `postponed` (to the next one) |
+| `type?` | `string\|string[]` | Type of the issue |
+| `priority?` | `string\|string[]` | `P0` to `P3` |
+| `label?` | `string\|string[]` | The issue has the label |
+| `assignee?` | `string\|string[]` | Name of the assignee; `"@who"` is the one who makes the change |
+| `settings?` | `table<string, string\|number\|boolean>` | Values that settings of the project have |
+| `need?` | `doska.Need` | What must be there, all of it |
+| `stop?` | `boolean` | `true`: the answer is given every time |
+| `run?` | `fun(e: doska.Event): doska.Answer?` | A function in place of `need` |
+| `answer?` | `string` | `refuse` (when left out), `warn`, or a choice setting with the options `refuse`, `warn`, `pass` |
+| `say?` | `string` | The text of the answer; required with `need` and `stop` |
+
+Exactly one of `need`, `stop` and `run` is written. A list means any of its values, and every word that is there must
+fit. A word that is left out is not looked at.
+
+#### `doska.StatusIs`
+
+| Word | Type | Meaning |
+|---|---|---|
+| `category` | `string\|string[]` | `backlog`, `active`, `waiting`, `done`, `cancelled` |
+
+A new issue, and one from another project, comes from the category `backlog` and from no key.
+
+#### `doska.Need`
+
+| Word | Type | Meaning |
+|---|---|---|
+| `estimate?` | `boolean\|string\|string[]` | `points`, `hours`; `true` is either |
+| `assignee?` | `boolean\|string\|string[]` | `true` is anybody; a name or `"@who"` |
+| `label?` | `string\|string[]` | One of the labels |
+| `checklist?` | `string\|string[]` | `dor` or `dod`: its required items are ticked |
+| `pull_request?` | `boolean\|string\|string[]` | A linked pull request that is `open`, `merged` or `closed`; `true` is any |
+| `tests?` | `string\|string[]` | Every open pull request has one of these results: `passed`, `running`, `failed`, `""` (none) |
+| `subtasks?` | `"closed"` | Every subtask is closed |
+| `comment?` | `boolean` | `true`: a comment comes with the change |
+
+### Values of settings
+
+`"@settings.key"` stands for the value the project has, in `from`, `to`, `type`, `priority`, `label`, `assignee` and
+`answer`. Do not write `to = doska.settings.status`: the table is read once, with the default. An empty setting fits
+nothing in a filter; in `need` or `answer` the check counts as broken until it is filled in.
+
+### Text
+
+`say` may name in braces `{issue}`, `{title}`, `{from}`, `{to}`, `{who}`, `{assignee}`, `{sprint}`, `{items}` (of the
+checklist that are not ticked), `{pull}` (the pull requests whose tests do not fit), `{subtasks}` (how many are open) and
+`{settings.key}`. What is empty shows as a dash.
+
+### A function
+
+When words are not enough, `run` answers in place of `need`. The filters of the table still decide whether it is asked,
+so a change that is not its business does not start the script.
+
+```lua
+doska.validate "one_reviewer" {
+  event = "status",
+  to = "review",
+  run = function(e)
+    local n = 0
+    for _, l in ipairs(e.issue.labels) do
+      if l:find("^review%-") then n = n + 1 end
+    end
+    if n ~= 1 then
+      return doska.warn("There must be one label review-NAME, there are " .. n)
+    end
+  end,
+}
+```
+
+A function cannot change the issue. Tables and functions live in one package side by side.
+
+### The earlier form
+
 ```lua
 doska.rule.status(function(e)
-  if e.to.key ~= "qa" then
-    return                                    -- pass
-  end
-  if #e.issue.pulls == 0 then
+  if e.to.key == "qa" and #e.issue.pulls == 0 then
     return doska.warn("There is no pull request")
-  end
-  for _, p in ipairs(e.issue.pulls) do
-    if p.tests == "failed" then
-      return doska.refuse("Tests failed in pull request #" .. p.number)
-    end
   end
 end)
 ```
 
-One package registers one rule.
+A package with the point `rule.status` works as before. It has one such function, asked at every change of status. New
+rules are better written with `doska.validate`: this form has no name and starts the script each time.
 
 ### When it is asked
 
-Before the status of an issue changes. A new issue is asked about only when it is created outside the backlog, for
-example straight into the queue of a sprint. The screen, REST, MCP, a bulk edit and a command ask the same way.
+| Event | When |
+|---|---|
+| `create` | An issue is created, or comes from another project. `to` is the status it gets |
+| `status` | The status changes. A new issue is asked about only when it is created outside the backlog |
+| `sprint.enter` | It is put into a sprint, also at its creation |
+| `sprint.leave` | It is taken out of a sprint that is not over; `why` says where to |
+
+The screen, REST, MCP, a bulk edit and a command ask the same way. One change may be several events: an issue sent to the
+backlog leaves its sprint and changes its status. All checks of all events are asked. A move that goes through the queue
+status is two changes of status. A refusal goes before the warnings, and the warnings make one question.
 
 A workflow may have no queue status for sprints. Then a sprint takes an issue as it is: the issue waits for its start in
-the backlog status, inside the sprint, and nothing is asked at that moment.
+the backlog status, inside the sprint, and only `sprint.enter` is asked at that moment.
 
 An issue that comes from another project is asked about as a new one: from the backlog (`from.key` is `""`) to the status
-it ends in; if that is the backlog, nothing is asked. The project it leaves is asked too when the category of the status
-changes on the way.
+it ends in; if that is the backlog, `status` is not asked. The project it leaves is asked too: about its sprint, and about
+the status when its category changes on the way.
 
-In a project in the simple mode the rules of extensions sleep; they wake up when it goes back to the full mode.
-Only a person who administers the project may switch it to the simple mode while it has extensions on.
+In a project in the simple mode the rules of extensions sleep, all of them; they wake up when it goes back to the full
+mode. The settings of such a project name them. Only a person who administers the project may switch it to the simple mode
+while it has extensions on.
 
 ### Where nothing is asked
 
@@ -241,10 +350,16 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 
 | Field | Type | Meaning |
 |---|---|---|
+| `event` | `string` | `create`, `status`, `sprint.enter` or `sprint.leave` |
 | `issue` | `doska.Issue` | The issue as it will be after the change |
-| `from` | `doska.Status` | The status it leaves; `key` and `label` are empty for a new issue |
-| `to` | `doska.Status` | The status it moves to |
+| `from` | `doska.Status` | The status before; `key` and `label` are empty for a new issue |
+| `to` | `doska.Status` | The status after |
 | `who` | `string` | Name of the person or agent who makes the change |
+| `by` | `"person"\|"agent"\|"extension"` | Who makes it, as the board knows it: a shared token counts as an agent |
+| `today` | `string` | Date of the board, `YYYY-MM-DD` |
+| `comment` | `string` | The comment that comes with the change |
+| `sprint` | `string` | The sprint it enters or leaves; empty at other events |
+| `why` | `string` | `removed`, `moved` or `postponed`; empty at other events |
 
 #### `doska.Issue`
 
@@ -270,6 +385,11 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 | `blockers_open` | `integer` | How many issues that block this one are not closed |
 | `branches` | `string[]` | Git branches linked to the issue |
 | `pulls` | `doska.Pull[]` | Pull requests linked to the issue |
+| `status` | `doska.Status` | The same as `e.to` |
+| `closed` | `boolean` | That status is `done` or `cancelled` |
+| `parent` | `string` | Key of the parent; empty when there is none or it is in another project |
+| `subtasks_open` | `integer` | How many subtasks are not closed |
+| `url` | `string` | Address of the issue; empty when the board is started without `PUBLIC_URL` |
 
 - `pulls` go by the name of the repository, then the highest number first. `branches` go by the name of the
   repository, then the last updated first. With more than one repository `pulls[1]` is not the newest: look for what you
@@ -277,7 +397,7 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 - `labels` are in lower case: compare with `"bug"`, not `"Bug"`.
 - `fields` holds custom fields. The board cannot add any yet, so it is empty (the checklists are in `checklists`). A
   number there is a float: `4` prints as `4.0`.
-- A rule does not know today's date: there is no `os`, so it cannot tell whether `due` has passed.
+- Dates are texts of one form, so `e.issue.due < e.today` tells that the day has passed (an empty `due` is less than any).
 
 #### `doska.Status`
 
@@ -379,6 +499,7 @@ Every `.lua` file in `tests/` describes a made-up board and calls `test` once fo
 ```lua
 board {                                  -- optional, before the cases
   project = "DEMO",
+  today = "2030-01-15",
   statuses = {
     { key = "review", label = "Code Review", category = "active" },
     { key = "qa", label = "Testing", category = "active" },
@@ -413,18 +534,24 @@ test("a project may allow more", {
 `issue` holds only what matters to the case, with the field names above; a misspelled name is an error. What is left out
 is empty. Without a word, an issue is a `task` of priority `P2` with the key `DEMO-1`, and a pull request is `open`.
 
-The board gives a new issue (`from = ""`) no `key`, `fields`, `checklists`, `branches` or `pulls`, so a case with
-`from = ""` may not set them. The board starts a new issue only in the backlog status, here
-To Do, or in the queue if the workflow has one.
+The board gives a new issue (`from = ""`) no `key`, `fields`, `checklists`, `branches`, `pulls` or `subtasks_open`, so a case with
+`from = ""` may not set them. The board starts a new issue only in the backlog status, here To Do, or in the queue if the
+workflow has one.
 
 #### `doska.Case`
 
 | Field | Type | Meaning |
 |---|---|---|
-| `issue?` | `doska.CaseIssue` | The fields of `doska.Issue`, each one optional |
-| `from` | `string` | Key of the status it leaves; `""` for a new issue |
-| `to` | `string` | Key of the status it moves to |
+| `event?` | `string` | `status` when not given |
+| `rule?` | `string` | Name of the only check to ask; all of them when not given |
+| `issue?` | `doska.CaseIssue` | The fields of `doska.Issue`, each one optional; not `status`, `closed` and `url` |
+| `from` | `string` | Key of the status before; `""` for a new issue |
+| `to` | `string` | Key of the status after |
 | `who?` | `string` | `tester` when not given |
+| `by?` | `"person"\|"agent"\|"extension"` | `person` when not given |
+| `comment?` | `string` | The comment that comes with the change |
+| `sprint?` | `string` | The sprint it enters or leaves |
+| `why?` | `string` | `removed` when not given |
 | `settings?` | `table<string, string\|number\|boolean>` | Values of settings by key |
 | `want` | `"pass"\|"warn"\|"refuse"` | The answer expected |
 | `text?` | `string` | A part of the text of the warning or refusal |
@@ -434,7 +561,10 @@ To Do, or in the queue if the workflow has one.
 | Field | Type | Meaning |
 |---|---|---|
 | `project?` | `string` | Key of the project |
+| `today?` | `string` | Date of the board; the real one when not given |
 | `statuses?` | `doska.CaseStatus[]` | The fields of `doska.Status`; `label` may be left out |
+
+A case is one event. When several checks answer, a refusal goes before the warnings; texts of the same answer are joined.
 
 The runner uses the engine, the limits and the reading of packages of the board. It does not check the workflow's
 transitions, rights, DoR or DoD: only your rule.
@@ -459,14 +589,16 @@ read only.
 
 **Try it on an issue** asks the rule in the editor about a real issue: name the issue, the statuses and, if it matters,
 who moves it. You see the answer, the time, what `print` wrote and all the rule got. Nothing is written, counted or
-sent, the issue is read with your rights, and the moves of others do not wait. "Save as a test" adds the same case to
+sent, the issue is read with your rights, and the moves of others do not wait. Both the status rule and `doska.validate`
+are asked, at `status` and, for a new issue, at `create`; `sprint.enter` and `sprint.leave` are for the tests. "Save as a test" adds the same case to
 `tests/`: names, titles and other texts are replaced, while types, labels, statuses, dates and numbers stay, with the
 keys of your fields, the names of your statuses and the numbers of pull requests. Look through it before you save the
 version.
 
 **Latest answers** lists the last 50 of the extension: who moved which issue, what the rule answered and in what time.
 Neither the texts of issues nor the words of the rule are kept. "Try again" repeats one as a trial, a failed one too, on
-the issue as it is now. An answer that cannot be written down is lost and never holds a move. A rule
+the issue as it is now. An answer that cannot be written down is lost and never holds a move. Several checks of one
+extension asked at once make one line, with the hardest answer. A rule
 that was not asked is not here: a required setting is empty, or no time was left for it.
 
 The tests are kept with a version saved here. A package made by `doska ext pack` has none.
@@ -499,7 +631,8 @@ made by `doska ext new`.
 | `print` in one call | 16 KB |
 | Errors in a row before the extension turns itself off | 5 |
 
-All writes of the board wait while a rule runs, so keep it small.
+All writes of the board wait while a function runs, so keep it small. The limits of time and memory are for functions:
+a table has none to reach.
 
 ## Errors
 
@@ -508,7 +641,7 @@ manifest key that is missing, wrong or unknown, the version of the API the board
 that does not load, a name `doska.*` the API does not have, a package that registers no rule. The board also refuses a version number that is already installed
 with other content.
 
-**While working**, a rule is broken when it raises an error, runs out of time or memory, or returns something else than
+**While working**, a function is broken when it raises an error, runs out of time or memory, or returns something else than
 an answer. By default the move passes, the issue gets a note and the error is listed on the page of the extension. A
 project may choose "If the rule is broken, refuse the move". After 5 errors in a row the extension turns itself off and
 the administrators are told. Start the board with `DOSKA_EXTENSIONS=off` to ask no rule at all.
@@ -521,7 +654,8 @@ In `doska ext test` a broken rule fails the case and shows the reason.
 
 - Inside a version things are only added: fields, functions, points. A rule written for it goes on working.
 - Settings were added to version 1 this way: a package without them behaves as before. A board that has no settings yet
-  refuses a package with them and names the unknown key `settings`.
+  refuses a package with them and names the unknown key `settings`. So does a board without `doska.validate`: it refuses
+  the unknown point `validate`.
 - `pick`, `date_add`, `date_diff`, `print` and `require` were added to version 1 too. A board that is older than them
   installs the package, and the rule breaks where it calls them.
 - The board refuses a package of a version it does not know, and says which one it speaks.

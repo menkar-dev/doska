@@ -147,7 +147,7 @@
 
 {{template "git-settings" .Git}}
 
-{{with .Extensions}}{{template "ext-project" .}}{{end}}
+{{with .Extensions}}{{if .Asleep}}{{template "ext-asleep" .}}{{else}}{{template "ext-project" .}}{{end}}{{end}}
 
 {{if .Launch}}{{template "launch-settings" .}}
 

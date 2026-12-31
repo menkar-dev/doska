@@ -78,7 +78,8 @@ func TestTrialKeepsProjectsOutOfSight(t *testing.T) {
 	e := newExtEnv(t)
 	id := e.card(t, "x")
 	blind := issue.WithPrincipal(context.Background(), &issue.Principal{UserID: 1, Name: "sam", Roles: map[string]string{"other": issue.RoleEditor}})
-	if _, _, err := issue.TrialEvent(blind, e.st.ExtensionTrials(), issue.TrialMove{Task: id, To: "review", Who: "sam"}); err == nil || !strings.Contains(err.Error(), fmt.Sprint(id)) {
+	none := func([]*issue.RuleEvent) error { t.Error("the rules are asked"); return nil }
+	if err := issue.AskTrial(blind, e.st.ExtensionTrials(), issue.TrialMove{Task: id, To: "review", Who: "sam"}, none); err == nil || !strings.Contains(err.Error(), fmt.Sprint(id)) {
 		t.Errorf("an issue of a project out of sight: %v", err)
 	}
 }

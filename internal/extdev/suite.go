@@ -18,6 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/extension"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/luarule"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -30,6 +31,7 @@ const maxBlockers = 1000 // each becomes a link of the made-up issue
 // Board is the made-up board of one test file.
 type Board struct {
 	Project  string
+	Today    string
 	Statuses []workflow.WStatus
 }
 
@@ -59,8 +61,13 @@ type Case struct {
 	Name string
 
 	Board    *Board
+	Event    string
+	Rule     string // the only check to ask; "" for all
 	From, To string
-	Who      string
+	Who, By  string
+	Comment  string
+	Sprint   string
+	Why      string
 	Issue    map[string]any // as the test gave it
 	Settings map[string]any // as the test gave them
 	Want     string
@@ -133,21 +140,27 @@ func casesOf(f luarule.File) ([]*Case, error) {
 			return nil, at(err)
 		}
 		m := c.Args[1].(map[string]any)
-		one := &Case{File: f.Name, Line: c.Line, Name: name, Board: board, Who: "tester"}
+		one := &Case{File: f.Name, Line: c.Line, Name: name, Board: board, Event: luaapi.EventStatus, Who: "tester", By: luaapi.ByPerson}
 		for _, req := range []string{"from", "to", "want"} {
 			if _, ok := m[req]; !ok {
 				return nil, at(fmt.Errorf("case.%s is missing", req))
 			}
 		}
 		one.From, one.To, one.Want = m["from"].(string), m["to"].(string), m["want"].(string)
-		if who, ok := m["who"].(string); ok {
-			one.Who = who
+		for k, into := range map[string]*string{"event": &one.Event, "rule": &one.Rule, "who": &one.Who, "by": &one.By,
+			"comment": &one.Comment, "sprint": &one.Sprint, "why": &one.Why} {
+			if v, ok := m[k].(string); ok {
+				*into = v
+			}
+		}
+		if err := one.checkEvent(); err != nil {
+			return nil, at(err)
 		}
 		one.Text, _ = m["text"].(string)
 		one.Issue, _ = m["issue"].(map[string]any)
 		one.Settings, _ = m["settings"].(map[string]any)
 		if one.From == "" {
-			for _, k := range []string{"key", "fields", "checklists", "branches", "pulls"} {
+			for _, k := range []string{"key", "fields", "checklists", "branches", "pulls", "subtasks_open"} {
 				if _, ok := one.Issue[k]; ok {
 					return nil, at(fmt.Errorf("case.issue.%s: a new issue has none, the board gives it empty", k))
 				}
@@ -164,7 +177,42 @@ func casesOf(f luarule.File) ([]*Case, error) {
 	return out, nil
 }
 
+// checkEvent keeps a case to what the board may send.
+func (c *Case) checkEvent() error {
+	in := func(field, v, set string) error {
+		if values := luaapi.ValueSets[set]; !slices.Contains(values, v) {
+			return fmt.Errorf("case.%s: %q is not one of %s", field, v, strings.Join(values, ", "))
+		}
+		return nil
+	}
+	if err := in("event", c.Event, luaapi.ValuesEvent); err != nil {
+		return err
+	}
+	leaves := c.Event == luaapi.EventSprintLeave
+	switch {
+	case leaves && c.Why == "":
+		c.Why = luaapi.WhyRemoved
+	case leaves:
+		return in("why", c.Why, luaapi.ValuesWhy)
+	case c.Why != "":
+		return fmt.Errorf("case.why goes only with event = %q", luaapi.EventSprintLeave)
+	}
+	switch {
+	case c.Event == luaapi.EventCreate && c.From != "":
+		return errors.New(`case.from: a new issue has none, write from = ""`)
+	case c.Sprint != "" && !leaves && c.Event != luaapi.EventSprintEnter:
+		return errors.New("case.sprint goes only with the events of a sprint; the sprint of the issue is case.issue.sprint")
+	}
+	return nil
+}
+
 func (b *Board) set(m map[string]any) error {
+	if day, ok := m["today"].(string); ok {
+		if _, err := time.Parse(time.DateOnly, day); err != nil {
+			return errors.New("today is a date, YYYY-MM-DD")
+		}
+		b.Today = day
+	}
 	if p, ok := m["project"].(string); ok {
 		b.Project = p
 	}
@@ -228,8 +276,16 @@ func askRule(b *Built, c *Case) (a Answer, broken i18n.M, err error) {
 		return Answer{}, none, err
 	}
 	// the board asks nothing when the status stays, or when an issue is created in the backlog
-	if c.From == c.To || (from == nil && to.Category == "backlog") {
+	if c.Event == luaapi.EventStatus && (c.From == c.To || (from == nil && to.Category == "backlog")) {
 		return Answer{Kind: "pass"}, none, nil
+	}
+	rules := b.Package.Rules
+	if c.Rule != "" {
+		i := slices.IndexFunc(rules.Checks, func(x extension.Check) bool { return x.Name == c.Rule })
+		if i < 0 {
+			return Answer{}, none, fmt.Errorf("case.rule: the package has no check %q", c.Rule)
+		}
+		rules = extension.Rules{Checks: rules.Checks[i : i+1]}
 	}
 	facts, change, err := c.facts()
 	if err != nil {
@@ -237,20 +293,35 @@ func askRule(b *Built, c *Case) (a Answer, broken i18n.M, err error) {
 	}
 	change.From, change.To = from, to
 	g := &extension.Registry{Trial: true, Print: out}
-	g.Set([]*extension.Rule{{ID: b.Package.ID, Name: b.Package.Name, Program: b.Program,
+	g.Set([]*extension.Rule{{ID: b.Package.ID, Name: b.Package.Name, Rules: rules, Program: b.Program,
 		Projects: map[string]bool{change.State.Project: false},
 		Settings: map[string]map[string]any{change.State.Project: values},
 		Missing:  map[string]string{change.State.Project: missing}}})
 	session := g.Begin()
 	session.Preview()
 	got, err := issue.Ask(context.Background(), facts, session, change)
-	if err != nil || len(got) == 0 {
-		return Answer{Kind: "pass"}, none, err
+	if err != nil {
+		return Answer{}, none, err
 	}
-	if got[0].Kind == issue.RuleBroken {
-		return Answer{Kind: issue.RuleBroken}, got[0].Reason, nil
+	a, broken = together(got)
+	return a, broken, nil
+}
+
+// together is how the board puts the answers of several checks: a refusal goes before the warnings, which make one
+// question. A broken rule is what its author has to see first.
+func together(got []issue.RuleAnswer) (out Answer, broken i18n.M) {
+	out.Kind = issue.RulePass
+	for _, a := range got {
+		switch {
+		case a.Kind == issue.RuleBroken:
+			return Answer{Kind: issue.RuleBroken}, a.Reason
+		case out.Kind == a.Kind:
+			out.Text += "\n" + a.Text
+		case out.Kind == issue.RulePass || a.Kind == issue.RuleRefuse:
+			out = Answer{Kind: a.Kind, Text: a.Text}
+		}
 	}
-	return Answer{Kind: got[0].Kind, Text: got[0].Text}, none, nil
+	return out, broken
 }
 
 // decode moves a value of a test into its Go form through JSON, over what is already there.
@@ -276,10 +347,12 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 		}
 		Labels, Branches json.RawMessage
 		Blockers         int `json:"blockers_open"`
+		Parent           string
+		Subtasks         int `json:"subtasks_open"`
 		Pulls            json.RawMessage
 	}
 	in.Type, in.Project = "task", c.Board.Project
-	change := issue.Change{Who: c.Who}
+	change := issue.Change{Event: c.Event, Who: c.Who, By: c.By, Comment: c.Comment, Sprint: c.Sprint, Why: c.Why}
 	if err := decode(c.Issue, &in); err != nil {
 		return nil, change, err
 	}
@@ -296,7 +369,11 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 		return nil, change, errors.New(i18n.ErrText(i18n.LangEN, err))
 	}
 
-	f := &facts{git: issue.RuleGit{Project: in.Project}}
+	if in.Subtasks < 0 {
+		return nil, change, errors.New("case.issue.subtasks_open: from 0")
+	}
+	f := &facts{git: issue.RuleGit{Project: in.Project}, family: issue.RuleFamily{Parent: in.Parent, SubtasksOpen: in.Subtasks},
+		board: issue.RuleBoard{Today: cmp.Or(c.Board.Today, time.Now().Format(time.DateOnly))}}
 	// an empty Lua table arrives as {}: only a list is read
 	list := func(raw json.RawMessage, into any) error {
 		if len(raw) == 0 || raw[0] != '[' {
@@ -342,6 +419,7 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 	for i := range in.Blockers {
 		f.blockers = append(f.blockers, int64(i+2))
 	}
+	f.family.BlockersOpen = in.Blockers
 	f.tags = issue.NormTags(f.tags) // as the board stores them
 	// a new issue has neither git facts nor links yet, only the blockers named at its creation
 	if change.Task == 0 {
@@ -362,6 +440,8 @@ type facts struct {
 	tags     []string
 	blockers []int64
 	git      issue.RuleGit
+	family   issue.RuleFamily
+	board    issue.RuleBoard
 }
 
 func (f *facts) ChecklistFields(context.Context, string) (map[string]issue.ChecklistView, error) {
@@ -376,11 +456,14 @@ func (f *facts) ChecklistItems(_ context.Context, custom, field string) ([]issue
 	return issue.ItemsOf(m, field)
 }
 
-func (f *facts) Tags(context.Context, int64) ([]string, error)        { return f.tags, nil }
-func (f *facts) OpenBlockers(context.Context, int64) ([]int64, error) { return f.blockers, nil }
+func (f *facts) Tags(context.Context, int64) ([]string, error) { return f.tags, nil }
 func (f *facts) Current(context.Context, int64) (*issue.State, error) {
 	return &issue.State{Category: "active"}, nil
 }
+func (f *facts) RuleFamily(context.Context, int64, *int64, string) (issue.RuleFamily, error) {
+	return f.family, nil
+}
+func (f *facts) RuleBoard() issue.RuleBoard    { return f.board }
 func (f *facts) Extensions() issue.RuleSession { return nil }
 func (f *facts) RuleGit(context.Context, int64, string) (issue.RuleGit, error) {
 	return f.git, nil

@@ -48,7 +48,17 @@ func newExt(t *testing.T) string {
 	if code, out := run("new", dir); code != exitOK {
 		t.Fatal(out)
 	}
+	raw, err := os.ReadFile(filepath.Join(dir, manifestFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, manifestFile, bothPoints(string(raw)))
 	return dir
+}
+
+// bothPoints: a test may put a rule in the earlier form into the template.
+func bothPoints(manifest string) string {
+	return strings.Replace(manifest, `["validate"]`, `["validate", "rule.status"]`, 1)
 }
 
 func TestExamples(t *testing.T) {
@@ -241,8 +251,8 @@ type capture struct {
 	event map[string]any
 }
 
-func (c *capture) Ask(_ string, _ int64, facts func() (map[string]any, error)) (_ []issue.RuleAnswer, err error) {
-	c.event, err = facts()
+func (c *capture) Ask(e *issue.RuleEvent) (_ []issue.RuleAnswer, err error) {
+	c.event, err = e.Facts()
 	return nil, err
 }
 
@@ -367,7 +377,7 @@ doska.rule.status(function() return doska.refuse(table.concat(names, " ")) end)`
 func TestDocsFollowTheDescription(t *testing.T) {
 	heading := regexp.MustCompile("^####? `(doska\\.[A-Za-z]+)`$")
 	row := regexp.MustCompile("^\\| `([a-z_]+\\??)` \\| `((?:[^`\\\\]|\\\\.)*)` \\|")
-	described := slices.Concat(luaapi.Classes, luaapi.TestClasses)
+	described := slices.Concat(luaapi.Classes, luaapi.TableClasses, luaapi.TestClasses)
 	for _, file := range []string{"../../docs/extensions.md", "../../docs/extensions.ru.md"} {
 		raw, err := os.ReadFile(file)
 		if err != nil {

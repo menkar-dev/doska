@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -26,9 +27,10 @@ type TrialMove struct {
 	New           bool // as if the issue were created in To
 }
 
-// TrialEvent is what a rule gets when the issue moves so. An issue out of sight is as one that is not there.
-func TrialEvent(ctx context.Context, r ExtensionTrials, move TrialMove) (event map[string]any, project string, err error) {
-	err = r.ReadTrial(ctx, func(tx TrialFacts) error {
+// AskTrial gives fn what the rules are asked about when the issue moves so; they may read only until fn returns. An issue
+// out of sight is as one that is not there.
+func AskTrial(ctx context.Context, r ExtensionTrials, move TrialMove, fn func(events []*RuleEvent) error) error {
+	return r.ReadTrial(ctx, func(tx TrialFacts) error {
 		st, err := tx.Current(ctx, move.Task)
 		if err != nil {
 			return err
@@ -65,13 +67,21 @@ func TrialEvent(ctx context.Context, r ExtensionTrials, move TrialMove) (event m
 			}
 		}
 		// the board asks nothing about these
-		if from != nil && from.Key == to.Key || from == nil && to.Category == "backlog" {
+		if from != nil && from.Key == to.Key {
 			return i18n.Invalid("err.ext.trial_not_asked")
 		}
-		project = st.Project
-		ask := moveAsk{task: move.Task, who: move.Who, state: st, from: from, to: to}
-		event, err = ask.event(ctx, tx)
-		return err
+		names := []string{luaapi.EventStatus}
+		if move.New {
+			names = []string{luaapi.EventCreate}
+			if to.Category != "backlog" {
+				names = append(names, luaapi.EventStatus)
+			}
+		}
+		reads := &ruleReads{custom: st.Custom}
+		events := make([]*RuleEvent, len(names))
+		for i, name := range names {
+			events[i] = &RuleEvent{Name: name, Task: move.Task, Who: move.Who, By: luaapi.ByPerson, State: st, From: from, To: to, ctx: ctx, tx: tx, reads: reads}
+		}
+		return fn(events)
 	})
-	return event, project, err
 }

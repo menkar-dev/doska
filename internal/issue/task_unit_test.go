@@ -199,6 +199,10 @@ func (f fakeUnit) Labels() LabelTx           { return nil }
 func (f fakeUnit) Links() LinkTx             { return unitLinks{log: f.log} }
 func (f fakeUnit) Checklists() Lists         { return nil }
 func (f fakeUnit) Extensions() RuleSession   { return nil }
+func (f fakeUnit) RuleBoard() RuleBoard      { return RuleBoard{} }
+func (f fakeUnit) RuleFamily(context.Context, int64, *int64, string) (RuleFamily, error) {
+	return RuleFamily{}, nil
+}
 func (f fakeUnit) RuleGit(context.Context, int64, string) (RuleGit, error) {
 	return RuleGit{}, nil
 }

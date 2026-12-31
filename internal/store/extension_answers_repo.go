@@ -112,6 +112,12 @@ func (f trialFacts) RuleGit(ctx context.Context, task int64, project string) (is
 	return f.u.RuleGit(ctx, task, project)
 }
 
+func (f trialFacts) RuleFamily(ctx context.Context, task int64, parent *int64, project string) (issue.RuleFamily, error) {
+	return f.u.RuleFamily(ctx, task, parent, project)
+}
+
+func (f trialFacts) RuleBoard() issue.RuleBoard { return f.u.RuleBoard() }
+
 func (r extensionTrials) ReadTrial(ctx context.Context, fn func(issue.TrialFacts) error) error {
 	tx, err := r.s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {

@@ -18,6 +18,11 @@ import (
 
 func with(name, text string) []extension.File {
 	files := slices.DeleteFunc(Template("sample", ""), func(f extension.File) bool { return f.Name == name })
+	for i := range files {
+		if files[i].Name == manifestFile {
+			files[i].Text = bothPoints(files[i].Text)
+		}
+	}
 	return append(files, extension.File{Name: name, Text: text})
 }
 
