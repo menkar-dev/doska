@@ -27,26 +27,21 @@ type IdentityProvider interface {
 // Свои адреса вешает под /login/<имя>/, по возврату зовёт done: сессию открывает доска. Без входа — только точные пары «МЕТОД путь» из OpenRoutes.
 type RedirectProvider interface {
 	IdentityProvider
-	Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity))
+	Routes(mux Mux, try tryGate, done func(http.ResponseWriter, *http.Request, *Identity))
 	OpenRoutes() []string
 	// Link is the address and the name for the button of the sign-in page.
 	Link() (path, label string)
 }
 
-// An answer of an external sign-in costs a try, as a wrong password does, and gives it back when it is good.
-type triedMux struct {
-	Mux
-	c Config
-}
+// tryGate takes a try of the caller's address, as a wrong password does; ok == false: none are left. A good answer gives it back.
+type tryGate func(r *http.Request) (refund func(), ok bool)
 
-func (m triedMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
-	m.Mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/callback") && m.c.Limiter != nil && !m.c.Limiter.Acquire(limitKey(m.c.clientIP(r))) {
-			tooMany(w, r)
-			return
-		}
-		h(w, r)
-	})
+func (c Config) externalTry(r *http.Request) (func(), bool) {
+	if c.Limiter == nil {
+		return func() {}, true
+	}
+	key := limitKey(c.clientIP(r))
+	return func() { c.Limiter.Refund(key) }, c.Limiter.Acquire(key)
 }
 
 var errBadLogin = errors.New("bad login")

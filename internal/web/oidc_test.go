@@ -26,6 +26,8 @@ type fakeIDP struct {
 	used      map[string]bool
 	basic     bool
 	exchanges int
+	asked     int
+	moveTo    string
 }
 
 func newIDP(t *testing.T) *fakeIDP {
@@ -33,11 +35,15 @@ func newIDP(t *testing.T) *fakeIDP {
 	f := &fakeIDP{claims: map[string]any{}, used: map[string]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		f.asked++
 		json.NewEncoder(w).Encode(map[string]any{"issuer": f.issuer, "authorization_endpoint": f.URL + "/auth?tenant=a",
 			"token_endpoint": f.URL + "/token", "token_endpoint_auth_methods_supported": f.methods})
 	})
 	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
-		f.exchanges++
+		if f.exchanges++; f.moveTo != "" {
+			http.Redirect(w, r, f.moveTo, http.StatusTemporaryRedirect)
+			return
+		}
 		id, secret, basic := r.BasicAuth()
 		if f.basic = basic; !basic {
 			id, secret = r.PostFormValue("client_id"), r.PostFormValue("client_secret")
@@ -85,6 +91,7 @@ func newOIDCBoard(t *testing.T, cfg Config) oidcBoard {
 func (b oidcBoard) get(t *testing.T, path string, cookies []*http.Cookie) (*http.Response, string) {
 	t.Helper()
 	req, _ := http.NewRequest("GET", b.srv.URL+path, nil)
+	req.Host = "localhost:8095"
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
@@ -218,8 +225,10 @@ func TestOIDCRefusesForgedAnswers(t *testing.T) {
 	if authCookieOf(resp) == nil {
 		t.Fatalf("the real answer: %d", resp.StatusCode)
 	}
-	if again, _ := b.get(t, back(stateB, "once"), cookiesB); authCookieOf(again) != nil {
-		t.Error("a repeated answer let in")
+	for _, c := range resp.Cookies() {
+		if c.Name == "doska_oidc" && c.MaxAge >= 0 {
+			t.Error("the cookie of the sign-in outlives it")
+		}
 	}
 }
 
@@ -231,19 +240,118 @@ func TestOIDCAnswersAreLimited(t *testing.T) {
 			t.Fatalf("a good sign-in: %d", resp.StatusCode)
 		}
 	}
-	b.get(t, back("x", "c"), nil)
-	b.get(t, back("x", "c"), nil)
-	if resp, _ := b.get(t, back("x", "c"), nil); resp.StatusCode != http.StatusTooManyRequests {
-		t.Errorf("the third wrong answer: %d", resp.StatusCode)
+	for range 5 { // an answer nobody waits for costs nothing: any page can send a browser here
+		if resp, _ := b.get(t, back("x", "c"), nil); resp.StatusCode != 401 {
+			t.Fatalf("an answer without a sign-in: %d", resp.StatusCode)
+		}
+	}
+	b.idp.claims["nonce"] = "other"
+	for i, want := range []int{401, 401, 429} {
+		state, cookies := b.start(t, "/")
+		if resp, _ := b.get(t, back(state, state), cookies); resp.StatusCode != want {
+			t.Errorf("wrong token %d: %d", i+1, resp.StatusCode)
+		}
 	}
 }
 
-func TestOIDCProviderIsDownOrLies(t *testing.T) {
+func TestOIDCAsksASilentProviderOnce(t *testing.T) {
 	b := newOIDCBoard(t, Config{})
 	b.idp.issuer = "https://evil.example"
-	if resp, _ := b.get(t, oidcStart, nil); resp.StatusCode != 401 {
-		t.Errorf("another issuer: %d", resp.StatusCode)
+	for range 5 {
+		if resp, _ := b.get(t, oidcStart, nil); resp.StatusCode != 401 {
+			t.Errorf("another issuer: %d", resp.StatusCode)
+		}
 	}
+	if b.idp.asked != 1 {
+		t.Errorf("asked %d times", b.idp.asked)
+	}
+}
+
+func TestOIDCKeepsTheLastGoodAnswer(t *testing.T) {
+	idp := newIDP(t)
+	rp, err := NewOIDC(OIDCConfig{Issuer: idp.URL + "/", ClientID: "doska", ClientSecret: "s", PublicURL: "http://localhost:8095"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, now := rp.(*oidcProvider), time.Now()
+	p.now = func() time.Time { return now }
+	if _, err := p.discover(); err != nil {
+		t.Fatalf("an issuer with a slash at the end: %v", err)
+	}
+	idp.Close()
+	now = now.Add(2 * metaTTL)
+	if m, err := p.discover(); err != nil || m == nil {
+		t.Errorf("the last good answer is lost: %v", err)
+	}
+}
+
+func TestOIDCSendsToItsOwnAddress(t *testing.T) {
+	b := newOIDCBoard(t, Config{})
+	at := func(path string) string {
+		resp, err := noRedirect().Get(b.srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.Header.Get("Location")
+	}
+	if got := at(oidcStart + "?next=%2Fbacklog"); got != "http://localhost:8095/login/oidc/start?moved=1&next=%2Fbacklog" {
+		t.Errorf("from another address: %s", got)
+	}
+	if got := at(oidcStart + "?moved=1"); !strings.HasPrefix(got, b.idp.URL+"/auth") {
+		t.Errorf("a circle: %s", got)
+	}
+}
+
+func TestOIDCCookieOfAnHTTPSBoard(t *testing.T) {
+	rp, err := NewOIDC(OIDCConfig{Issuer: "https://id.example", ClientID: "a", ClientSecret: "b", PublicURL: "https://board.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	rp.(*oidcProvider).setCookie(w, "v", 60)
+	if c := w.Result().Cookies()[0]; !strings.HasPrefix(c.Name, "__Host-") || !c.Secure || c.Path != "/" || c.Domain != "" {
+		t.Errorf("cookie: %+v", c)
+	}
+}
+
+func TestOIDCDoesNotCarryTheSecretElsewhere(t *testing.T) {
+	reached := false
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
+	defer other.Close()
+	b := newOIDCBoard(t, Config{})
+	b.idp.moveTo = other.URL
+	state, cookies := b.start(t, "/")
+	if resp, _ := b.get(t, back(state, "c"), cookies); authCookieOf(resp) != nil || reached {
+		t.Errorf("followed a redirect with the code: %d, reached %v", resp.StatusCode, reached)
+	}
+}
+
+func TestOIDCDisabledPersonStaysOut(t *testing.T) {
+	idp := newIDP(t)
+	p, err := NewOIDC(OIDCConfig{Issuer: idp.URL, ClientID: "doska", ClientSecret: "s3cret/", PublicURL: "http://localhost:8095"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, st := providerServer(t, Config{Providers: []IdentityProvider{p}})
+	bindIdentity(t, srv, st, "alice", "oidc", "ext-1")
+	a, err := st.UserByName(t.Context(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	yes := true
+	if _, err := st.UpdateUser(t.Context(), a.ID, store.UserPatch{Disabled: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	b := oidcBoard{idp, srv}
+	state, cookies := b.start(t, "/")
+	if resp, _ := b.get(t, back(state, "c"), cookies); resp.StatusCode != 401 || authCookieOf(resp) != nil {
+		t.Errorf("a disabled person: %d", resp.StatusCode)
+	}
+}
+
+func TestOIDCProviderIsDown(t *testing.T) {
+	b := newOIDCBoard(t, Config{})
 	b.idp.Close()
 	if resp, page := b.get(t, oidcStart, nil); resp.StatusCode != 401 || !strings.Contains(page, `name="password"`) {
 		t.Errorf("the provider is down: %d", resp.StatusCode)
@@ -277,8 +385,10 @@ func TestNoOIDCNoButtonNoRoutes(t *testing.T) {
 	if _, page := b.get(t, "/login", nil); strings.Contains(page, "/login/oidc/") || strings.Contains(page, `class="sso"`) {
 		t.Error("a button without a provider")
 	}
-	if resp, _ := b.get(t, oidcStart, nil); resp.StatusCode == http.StatusSeeOther && !strings.HasPrefix(resp.Header.Get("Location"), "/login") {
-		t.Errorf("the route exists: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	resp, _ := b.get(t, oidcStart, nil)
+	none, _ := b.get(t, "/login/none/start", nil)
+	if resp.StatusCode != none.StatusCode || len(resp.Cookies()) != 0 {
+		t.Errorf("the route exists: %d, an unknown one answers %d", resp.StatusCode, none.StatusCode)
 	}
 }
 
@@ -300,11 +410,11 @@ func TestOIDCStillAsksTheSecondStep(t *testing.T) {
 	if !strings.HasPrefix(resp.Header.Get("Location"), "/login/code") || authCookieOf(resp) != nil {
 		t.Fatalf("no second step: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
-	for _, c := range resp.Cookies() {
-		if c.Name == stepCookie {
-			if a := e.code(t, c, d.next()); a.code != 303 || a.cookie(authCookie) == nil {
-				t.Errorf("the code after an external sign-in: %d", a.code)
-			}
-		}
+	step := answer{cookies: resp.Cookies()}.cookie(stepCookie)
+	if step == nil {
+		t.Fatal("no cookie of the second step")
+	}
+	if a := e.code(t, step, d.next()); a.code != 303 || a.cookie(authCookie) == nil {
+		t.Errorf("the code after an external sign-in: %d", a.code)
 	}
 }

@@ -850,18 +850,16 @@ func (c Config) setSessionCookie(w http.ResponseWriter, r *http.Request, id stri
 func (c Config) routesLogin(mux Mux) {
 	for _, p := range c.Providers {
 		if rp, ok := p.(RedirectProvider); ok {
-			rp.Routes(triedMux{mux, c}, func(w http.ResponseWriter, r *http.Request, id *Identity) {
+			rp.Routes(mux, c.externalTry, func(w http.ResponseWriter, r *http.Request, id *Identity) {
 				u := c.resolve(r, rp, id)
 				if u == nil {
-					msg := i18n.Tr(langOf(r), "login.sso_failed")
+					msg, next := i18n.Tr(langOf(r), "login.sso_failed"), "/"
 					if id != nil {
+						next = safeNext(id.Next)
 						msg = i18n.Tr(langOf(r), "login.sso_unlinked", rp.Name(), id.Subject)
 					}
-					renderSecond(w, http.StatusUnauthorized, loginPage, c.loginData(r, "/", msg))
+					renderSecond(w, http.StatusUnauthorized, loginPage, c.loginData(r, next, msg))
 					return
-				}
-				if c.Limiter != nil {
-					c.Limiter.Refund(limitKey(c.clientIP(r)))
 				}
 				c.startSession(w, r, u, safeNext(id.Next), nil)
 			})

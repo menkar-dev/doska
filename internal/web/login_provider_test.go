@@ -37,7 +37,7 @@ func (fakeRedirect) Link() (string, string) { return "/login/fake/start", "Fake"
 
 func (fakeRedirect) OpenRoutes() []string { return []string{"GET /login/fake/callback"} }
 
-func (fakeRedirect) Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity)) {
+func (fakeRedirect) Routes(mux Mux, _ tryGate, done func(http.ResponseWriter, *http.Request, *Identity)) {
 	mux.HandleFunc("GET /login/fake/callback", func(w http.ResponseWriter, r *http.Request) {
 		done(w, r, &Identity{Provider: "fake", Subject: r.URL.Query().Get("sub")})
 	})

@@ -115,6 +115,8 @@ others. The board works with one provider; passwords keep working next to it.
    Entra ID take the one of your tenant, not `common`.
 3. Link the people. A person presses the new button; the board answers with the provider and the identifier. The
    administrator enters both in Settings → Users → Sign-in links of that person. From then on the button lets them in.
+   Whoever owns the identifier gets the account, so take it only from the person themselves: in person or in a chat you
+   trust, or copy it from the provider.
 
 Good to know:
 

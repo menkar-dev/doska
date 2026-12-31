@@ -27,6 +27,7 @@ const (
 	oidcSkew     = time.Minute
 	oidcMaxBody  = 1 << 20
 	metaTTL      = time.Hour
+	metaRetry    = 20 * time.Second
 )
 
 // OIDCConfig: an empty Issuer means there is no external sign-in.
@@ -52,9 +53,11 @@ type oidcProvider struct {
 	// signs the cookie of a sign-in under way; lives as long as the process
 	key []byte
 
-	mu     sync.Mutex
-	meta   *oidcMeta
-	metaAt time.Time
+	// held while the provider is asked: the rest wait for that answer instead of asking too
+	mu      sync.Mutex
+	meta    *oidcMeta
+	metaErr error
+	askAt   time.Time
 }
 
 // Pending is what the browser keeps between leaving for the provider and coming back.
@@ -111,16 +114,21 @@ func (p *oidcProvider) OpenRoutes() []string {
 
 func (p *oidcProvider) Link() (path, label string) { return oidcStart, p.cfg.Label }
 
-func (p *oidcProvider) Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity)) {
+func (p *oidcProvider) Routes(mux Mux, try tryGate, done func(http.ResponseWriter, *http.Request, *Identity)) {
 	mux.HandleFunc("GET "+oidcStart, func(w http.ResponseWriter, r *http.Request) {
-		m, err := p.discover(r.Context())
+		next := safeNext(r.URL.Query().Get("next"))
+		// the cookie of this address would not come back to PUBLIC_URL; "moved" stops a circle behind a proxy that rewrites Host
+		if pub, err := url.Parse(p.cfg.PublicURL); err == nil && !strings.EqualFold(pub.Host, r.Host) && !r.URL.Query().Has("moved") {
+			http.Redirect(w, r, p.cfg.PublicURL+oidcStart+"?"+url.Values{"next": {next}, "moved": {"1"}}.Encode(), http.StatusSeeOther)
+			return
+		}
+		m, err := p.discover()
 		if err != nil {
-			log.Printf("oidc: %v", err)
 			done(w, r, nil)
 			return
 		}
 		pend := oidcPending{State: rand.Text(), Nonce: rand.Text(), Verifier: rand.Text() + rand.Text(),
-			Next: safeNext(r.URL.Query().Get("next")), Expires: p.now().Add(oidcWait).Unix()}
+			Next: next, Expires: p.now().Add(oidcWait).Unix()}
 		p.setCookie(w, p.seal(pend), int(oidcWait/time.Second))
 		sum := sha256.Sum256([]byte(pend.Verifier))
 		w.Header().Set("Cache-Control", "no-store")
@@ -131,32 +139,38 @@ func (p *oidcProvider) Routes(mux Mux, done func(http.ResponseWriter, *http.Requ
 		}), http.StatusSeeOther)
 	})
 	mux.HandleFunc("GET "+oidcCallback, func(w http.ResponseWriter, r *http.Request) {
-		id, err := p.finish(r)
+		pend, ok := p.pending(r)
 		p.setCookie(w, "", -1)
+		// any page can send a browser here: such an answer costs nothing and reaches nobody
+		if !ok || !equalSecret(r.URL.Query().Get("state"), pend.State) {
+			done(w, r, nil)
+			return
+		}
+		refund, ok := try(r)
+		if !ok {
+			tooMany(w, r)
+			return
+		}
+		sub, err := p.finish(r, pend)
 		if err != nil {
 			log.Printf("oidc: %v", err)
+			done(w, r, nil)
+			return
 		}
-		done(w, r, id)
+		refund()
+		done(w, r, &Identity{Subject: sub, Next: pend.Next})
 	})
 }
 
-func (p *oidcProvider) finish(r *http.Request) (*Identity, error) {
+func (p *oidcProvider) finish(r *http.Request, pend oidcPending) (subject string, err error) {
 	q := r.URL.Query()
-	pend, ok := p.pending(r)
-	if !ok || !equalSecret(q.Get("state"), pend.State) {
-		return nil, errors.New("the answer belongs to no sign-in of this browser")
-	}
 	if e := q.Get("error"); e != "" {
-		return nil, fmt.Errorf("the provider refused: %.100q %.300q", e, q.Get("error_description"))
+		return "", fmt.Errorf("the provider refused: %.100q %.300q", e, q.Get("error_description"))
 	}
 	if q.Get("code") == "" {
-		return nil, errors.New("the answer has no code")
+		return "", errors.New("the answer has no code")
 	}
-	sub, err := p.exchange(r.Context(), q.Get("code"), pend)
-	if err != nil {
-		return nil, err
-	}
-	return &Identity{Subject: sub, Next: pend.Next}, nil
+	return p.exchange(r.Context(), q.Get("code"), pend)
 }
 
 func (p *oidcProvider) redirectURI() string { return p.cfg.PublicURL + oidcCallback }
@@ -212,18 +226,33 @@ func (p *oidcProvider) pending(r *http.Request) (pend oidcPending, ok bool) {
 	return pend, p.now().Unix() < pend.Expires
 }
 
-func (p *oidcProvider) discover(ctx context.Context) (*oidcMeta, error) {
+// discover keeps the last good answer when the provider falls silent.
+func (p *oidcProvider) discover() (*oidcMeta, error) {
 	p.mu.Lock()
-	m, at := p.meta, p.metaAt
-	p.mu.Unlock()
-	if m != nil && p.now().Sub(at) < metaTTL {
-		return m, nil
+	defer p.mu.Unlock()
+	if p.now().Before(p.askAt) {
+		return p.meta, p.metaErr
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(p.cfg.Issuer, "/")+"/.well-known/openid-configuration", nil)
+	m, err := p.ask()
+	if err != nil {
+		log.Printf("oidc: %v", err)
+		p.askAt = p.now().Add(metaRetry)
+		if p.meta == nil {
+			p.metaErr = err
+		}
+		return p.meta, p.metaErr
+	}
+	p.meta, p.metaErr, p.askAt = m, nil, p.now().Add(metaTTL)
+	return m, nil
+}
+
+// ask is not tied to the request: a closed tab must not count as a silent provider.
+func (p *oidcProvider) ask() (*oidcMeta, error) {
+	req, err := http.NewRequest(http.MethodGet, strings.TrimRight(p.cfg.Issuer, "/")+"/.well-known/openid-configuration", nil)
 	if err != nil {
 		return nil, err
 	}
-	m = &oidcMeta{}
+	m := &oidcMeta{}
 	if err := p.call(req, m); err != nil {
 		return nil, fmt.Errorf("settings of the provider: %w", err)
 	}
@@ -236,9 +265,6 @@ func (p *oidcProvider) discover(ctx context.Context) (*oidcMeta, error) {
 			return nil, fmt.Errorf("address of the provider %.200q %w", u, err)
 		}
 	}
-	p.mu.Lock()
-	p.meta, p.metaAt = m, p.now()
-	p.mu.Unlock()
 	return m, nil
 }
 
@@ -266,7 +292,7 @@ func (p *oidcProvider) call(req *http.Request, out any) error {
 
 // exchange trades the code for the ID token and returns whose it is.
 func (p *oidcProvider) exchange(ctx context.Context, code string, pend oidcPending) (string, error) {
-	m, err := p.discover(ctx)
+	m, err := p.discover()
 	if err != nil {
 		return "", err
 	}
