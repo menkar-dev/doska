@@ -63,7 +63,8 @@ func customStore(t *testing.T) (*store.Store, []sample) {
 			v["cf_note"] = *x.text
 		}
 		if pick() {
-			x.num = store.Ptr([]float64{-2.5, 0, 1, 2, 10, 100}[r.Intn(6)])
+			n := []float64{-2.5, 0, 1, 2, 10, 100}[r.Intn(6)]
+			x.num = &n
 			v["cf_cost"] = *x.num
 		}
 		if pick() {
