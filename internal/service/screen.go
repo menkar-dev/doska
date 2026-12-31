@@ -37,7 +37,9 @@ func (s *FieldService) Screen(ctx context.Context, project, typ string) (*Screen
 	if err != nil {
 		return nil, err
 	}
-	out := screenDTO(project, typ, slices.ContainsFunc(rows, func(r issue.ScreenRow) bool { return r.Project == project && r.Type == typ && !slices.Contains(r.Simple, project) }),
+	out := screenDTO(project, typ, slices.ContainsFunc(rows, func(r issue.ScreenRow) bool {
+		return r.Project == project && r.Type == typ && !slices.Contains(r.Simple, project)
+	}),
 		issue.ResolveScreen(rows, custom, project, typ))
 	out.Ordered = !slices.EqualFunc(out.Fields, issue.ResolveScreen(nil, custom, project, typ), func(a ScreenFieldDTO, b issue.ScreenField) bool { return a.Key == b.Key })
 	return out, nil

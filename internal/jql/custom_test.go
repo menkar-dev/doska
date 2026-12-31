@@ -349,7 +349,9 @@ func TestPgJQLCustomFieldNames(t *testing.T) {
 	store.Must(t, err)
 	res, err := g.CommandSuggest(ctx, "", -1)
 	store.Must(t, err)
-	if !slices.ContainsFunc(res.Items, func(it SuggestItem) bool { return it.Text == "State" && it.Insert == "cf_state " && it.Hint == "cf_state" }) {
+	if !slices.ContainsFunc(res.Items, func(it SuggestItem) bool {
+		return it.Text == "State" && it.Insert == "cf_state " && it.Hint == "cf_state"
+	}) {
 		t.Errorf("the command words: %+v", res.Items)
 	}
 }

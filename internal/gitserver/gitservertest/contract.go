@@ -274,8 +274,10 @@ func Run(t *testing.T, c Connector) {
 				var l gitserver.LimitError
 				return errors.As(err, &l) && time.Until(l.Until) > time.Minute && time.Until(l.Until) <= 66*time.Minute
 			},
-			"broken":   func(err error) bool { return errors.Is(err, gitserver.ErrNetwork) },
-			"redirect": func(err error) bool { return errors.Is(err, gitserver.ErrNetwork) || errors.Is(err, gitserver.ErrNotFound) },
+			"broken": func(err error) bool { return errors.Is(err, gitserver.ErrNetwork) },
+			"redirect": func(err error) bool {
+				return errors.Is(err, gitserver.ErrNetwork) || errors.Is(err, gitserver.ErrNotFound)
+			},
 		} {
 			w.Lock()
 			w.Mode = mode
