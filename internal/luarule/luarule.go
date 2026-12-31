@@ -168,6 +168,9 @@ func (p *Program) wait(l Limits, run func(reader) (result, error)) (result, erro
 			return e.result, e.err
 		case a := <-asks:
 			v, err := l.Read(a.name, a.args, time.Until(until))
+			if err == nil && time.Now().After(until) {
+				v, err = nil, ErrTime
+			}
 			a.got <- boardAnswer{v, err}
 			if isLost(err) {
 				return result{}, err // the goroutine stops at once: the reader takes the error for its last
