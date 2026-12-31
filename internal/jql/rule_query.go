@@ -193,10 +193,14 @@ func (m *madeIssue) match(c *jqlCompiler, f *FieldDesc, name, op string, vals []
 			return "", jqlErr(v.pos, "err.jql.category", v.s)
 		})
 	case "type":
+		types, err := c.types(context.Background())
+		if err != nil {
+			return false, err
+		}
 		return among([]string{s.Type}, func(v jqlVal) (string, error) {
-			t, err := store.NormType(v.s)
+			t, err := types.Norm(v.s)
 			if err != nil {
-				err = jqlErr(v.pos, "err.jql.type", v.s)
+				err = jqlErr(v.pos, "err.jql.type", v.s, strings.Join(types.Keys(), ", "))
 			}
 			return t, err
 		})

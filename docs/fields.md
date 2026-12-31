@@ -41,7 +41,7 @@ In the board the same is done in Settings → Workspace → Fields.
 | `DELETE /api/v1/fields/{key}?forever=1` | Deletes an archived field for good, with its values in all issues; answers `{"key": …, "issues": n}`. With `&type=…&issues=n` it refuses (409) when the field is of another type or in another number of issues. The history of the issues stays, read by the same people as before |
 
 - Only administrators define fields. The right to edit an issue is enough to fill them in.
-- The key starts with `cf_`. The key and the type never change.
+- The key starts with `cf_`; without one it is made from the name, Russian letters in Latin ones. The key and the type never change.
 - `options` is always the whole list: an option sent without `archived` is active again. An option some issue holds cannot
   be removed, only archived.
 - `PATCH` takes an optional `if_seen` (`name`, `options`, `min`, `max`, `multiline`): if one of them was changed since,

@@ -177,15 +177,17 @@ func unmarshalArgs(raw string) ([]any, error) {
 
 // Процессы читаются до запросов записей: база с одним соединением не отвечает, пока открыты строки.
 type evRender struct {
-	lang string
-	wfs  map[int64]*workflow.Workflow
-	sts  map[int64]issue.Status // текущие статусы по номеру: по ним читаются записанные номером
+	lang  string
+	wfs   map[int64]*workflow.Workflow
+	sts   map[int64]issue.Status // текущие статусы по номеру: по ним читаются записанные номером
+	types issue.Types
 }
 
 func (s *Store) renderer(ctx context.Context) *evRender { return newRenderer(ctx, s.DB) }
 
 func newRenderer(ctx context.Context, q Querier) *evRender {
 	r := &evRender{lang: i18n.LangOfCtx(ctx), wfs: map[int64]*workflow.Workflow{}, sts: map[int64]issue.Status{}}
+	r.types, _ = ReadTypes(ctx, q)
 	if all, err := (statusRepo{q: q}).All(ctx); err == nil {
 		for _, s := range all {
 			r.sts[s.ID] = s
@@ -203,6 +205,10 @@ func (r *evRender) live(args []any) []any {
 	out := make([]any, len(args))
 	for i, a := range args {
 		switch x := a.(type) {
+		case Typ:
+			if t, ok := r.types.Find(string(x)); ok {
+				a = t
+			}
 		case St:
 			if cur, ok := r.sts[x.ID]; ok && x.ID != 0 {
 				x.WF, x.Key, x.Lab = cur.WorkflowID, cur.Key, cur.Label

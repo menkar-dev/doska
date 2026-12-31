@@ -33,7 +33,6 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 		}
 		return dur(store.HoursToMin(*h))
 	}
-	typeL := func(t string) string { return store.TypeNameLang(lang, t) }
 	catL := func(c string) string {
 		if workflow.ValidCategory(c) {
 			return tl("cat." + c)
@@ -141,10 +140,8 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 			}
 			return name
 		},
-		"typeEn":    typeL,
-		"typeLabel": typeL,
-		"catEn":     catL,
-		"catLabel":  catL,
+		"catEn":    catL,
+		"catLabel": catL,
 		"statusHint": func(cat string) string {
 			if workflow.ValidCategory(cat) {
 				return tl("hint." + cat)

@@ -11,7 +11,8 @@
     via: r.dataset.via, sp: Number(r.dataset.sp || 0), title: r.dataset.title, handle: r.dataset.handle, status: r.dataset.status, label: r.dataset.statusLabel, updated: r.dataset.updated });
   const rowOf = (id) => main.querySelector('[data-at][data-id="' + id + '"]');
   const isSprint = (to) => /^\d+$/.test(to);
-  const standsFor = (it, to) => it.type === "epic" && it.at === "" && (isSprint(to) || to === "next");
+  const isTop = (t) => window.TB.isTop(t);
+  const standsFor = (it, to) => isTop(it.type) && it.at === "" && (isSprint(to) || to === "next");
   const movable = (it, to) => to === "backlog" ? it.at !== "" : to.startsWith("from:") ? it.at === to.slice(5) : it.at !== to;
 
   // эпик в спринт не входит: вместо него его открытые задачи из бэклога — по серверу, страница может быть обрезана

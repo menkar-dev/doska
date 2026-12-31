@@ -31,6 +31,7 @@ type ImportEntry struct {
 
 type ImportReads interface {
 	WorkflowReader
+	TypeReads
 	ProjectDetail(ctx context.Context, key string) (d ProjectDetail, found bool, err error)
 	UsedPrefixes(ctx context.Context, key string) (others, retired []string, err error)
 	PrefixOwner(ctx context.Context, prefix, except string) (key string, found bool)

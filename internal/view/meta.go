@@ -22,11 +22,15 @@ func Meta(ctx context.Context, s *store.Store, svc *service.Service, archived bo
 	if err != nil {
 		return nil, err
 	}
+	types, err := s.Types(ctx)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
 		"workflows":  wfs,
 		"categories": workflow.CategoryViews(lang),
 		"link_types": store.LinkTypes,
-		"types":      store.TaskTypes,
+		"types":      types,
 		"points":     store.PointScale,
 		"priorities": []string{"P0", "P1", "P2", "P3"},
 		"projects":   projects,

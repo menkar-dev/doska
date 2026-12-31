@@ -232,8 +232,9 @@ func (s *ExtensionService) Check(ctx context.Context, in []ExtensionFileDTO) ([]
 		found []extdev.Problem
 		err   error
 	}
+	types := s.typeKeys(ctx)
 	r, err := onBench(&s.bench, "check "+who, checkTime, func(ctx context.Context) (r result) {
-		r.found, r.err = extdev.Check(ctx, files)
+		r.found, r.err = extdev.Check(ctx, files, types...)
 		return r
 	})
 	if err != nil {
@@ -260,8 +261,9 @@ func (s *ExtensionService) Test(ctx context.Context, in []ExtensionFileDTO) (*Ex
 		all  int
 		err  error
 	}
+	types := s.typeKeys(ctx)
 	r, err := onBench(&s.bench, "tests "+who, testsTime, func(ctx context.Context) (r result) {
-		r.done, r.all, r.err = extdev.RunAll(ctx, files)
+		r.done, r.all, r.err = extdev.RunAll(ctx, files, types...)
 		return r
 	})
 	if err != nil {
@@ -310,6 +312,7 @@ func (s *ExtensionService) SaveVersion(ctx context.Context, id string, in []Exte
 	if p.ID != id {
 		return nil, i18n.Invalid("err.ext.editor_id", id)
 	}
+	p.Types = s.typeKeys(ctx)
 	if _, err := p.Verify(); err != nil {
 		return nil, err
 	}

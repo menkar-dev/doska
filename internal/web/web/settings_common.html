@@ -36,7 +36,7 @@
 </dialog>
 {{end}}
 
-{{define "set-save"}}<footer><button type="button" class="primary" data-save{{if eq . "general"}} data-act="save-project"{{else if eq . "board"}} data-board-save{{else if eq . "checklists"}} data-cl-save{{else if eq . "launch"}} data-launch-save{{end}} disabled>{{tr "set.save_changes"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
+{{define "set-save"}}<footer><button type="button" class="primary" data-save{{if eq . "general"}} data-act="save-project"{{else if eq . "board"}} data-board-save{{else if eq . "checklists"}} data-cl-save{{else if eq . "launch"}} data-launch-save{{else if eq . "types"}} data-types-save{{end}} disabled>{{tr "set.save_changes"}}</button><span class="ps-state" role="status" aria-live="polite" data-state>{{tr "set.state_none"}}</span></footer>{{end}}
 
 {{define "mode-tile"}}<label class="mode-tile">
   <span class="mode-pic mode-pic-{{.}}" aria-hidden="true"><i></i><i></i><i></i>{{if eq . "full"}}<i></i><i class="chart"></i>{{end}}</span>

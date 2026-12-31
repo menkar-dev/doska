@@ -28,11 +28,11 @@ import (
 // Перечисления в описаниях MCP живут в одном месте — в списках кода и каталоге i18n; в
 // описаниях стоят заготовки {types}, {categories}, …, подставляет их этот хелпер.
 
+// standardTypes is what the texts are registered with; describeTypes brings them up to the dictionary.
+var standardTypes = strings.Join(issue.StandardTypes.Keys(), ", ")
+
 func mcpEnums() *strings.Replacer {
-	var types, cats, links, points, prios, prioNames []string
-	for _, t := range store.TaskTypes {
-		types = append(types, t.Key)
-	}
+	var cats, links, points, prios, prioNames []string
 	for _, c := range workflow.Categories {
 		cats = append(cats, c.Key)
 	}
@@ -47,7 +47,7 @@ func mcpEnums() *strings.Replacer {
 		prioNames = append(prioNames, fmt.Sprintf("%s %s", store.PriorityLabel(p), strings.ToLower(view.PriorityName(i18n.DefaultLng, p))))
 	}
 	return strings.NewReplacer(
-		"{types}", strings.Join(types, ", "),
+		"{types}", standardTypes,
 		"{categories}", strings.Join(cats, ", "),
 		"{links}", strings.Join(links, ", "),
 		"{points}", strings.Join(points, ", "),

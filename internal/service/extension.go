@@ -32,6 +32,7 @@ type ExtensionService struct {
 	units    issue.ExtensionUnits
 	statuses statusList
 	labels   labelList
+	types    func(context.Context) (issue.Types, error)
 	bench    bench
 	stamp    func() string
 	registry *extension.Registry
@@ -47,8 +48,9 @@ type ExtensionService struct {
 	compiled map[int64]compiledRule // by version
 }
 
-func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, statuses statusList, labels labelList, stamp func() string) *ExtensionService {
-	s := &ExtensionService{repo: repo, units: units, statuses: statuses, labels: labels, stamp: stamp, registry: &extension.Registry{}, compiled: map[int64]compiledRule{}}
+func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, statuses statusList, labels labelList, stamp func() string,
+	types func(context.Context) (issue.Types, error)) *ExtensionService {
+	s := &ExtensionService{repo: repo, units: units, statuses: statuses, labels: labels, stamp: stamp, types: types, registry: &extension.Registry{}, compiled: map[int64]compiledRule{}}
 	s.registry.Persist = s.persist
 	s.answers.stamp = stamp
 	return s
@@ -120,6 +122,15 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 	return nil
 }
 
+// typeKeys are the issue types a check of a new package may name; none on a failure, the standard ones still hold.
+func (s *ExtensionService) typeKeys(ctx context.Context) []string {
+	types, err := s.types(ctx)
+	if err != nil {
+		log.Printf("extensions: issue types: %v", err)
+	}
+	return types.Keys()
+}
+
 // compilePackage does not run the code of a package that has only tables.
 func compilePackage(v *issue.ExtensionVersion) (c compiledRule, err error) {
 	p, err := extension.Read(v.Package)
@@ -131,6 +142,7 @@ func compilePackage(v *issue.ExtensionVersion) (c compiledRule, err error) {
 		c.rules = rules
 		return c, nil
 	}
+	p.AnyTypes = true
 	prog, err := p.Compile()
 	if err != nil {
 		return c, err
@@ -458,6 +470,7 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	if err != nil {
 		return nil, err
 	}
+	p.Types = s.typeKeys(ctx)
 	if _, err := p.Verify(); err != nil {
 		return nil, err
 	}

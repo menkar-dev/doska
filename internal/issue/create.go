@@ -109,7 +109,7 @@ type Tx interface {
 	// The sprint made of the draft that existed at that moment.
 	FilledSince(ctx context.Context, at string) (id int64, found bool, err error)
 	Reads
-	DefaultChildType(ctx context.Context, parent int64) (string, error)
+	ParentType(ctx context.Context, parent int64) (string, error)
 	Sink
 
 	NextRank(ctx context.Context) (string, error)
@@ -141,6 +141,34 @@ type Tx interface {
 	SprintHead(ctx context.Context, id int64) (SprintHead, error)
 	SprintOf(ctx context.Context, id int64) (sprint *int64, found bool, err error)
 	Preview(ctx context.Context, ids []int64) ([]*Task, error)
+}
+
+// newType is the named type, or the one the place in the hierarchy gives; the project must have it.
+func newType(ctx context.Context, tx Tx, project, named string, parent int64) (string, error) {
+	types, err := tx.Types(ctx)
+	if err != nil {
+		return "", err
+	}
+	typ, err := types.Norm(named)
+	if err != nil {
+		return "", err
+	}
+	set, err := tx.ProjectTypes(ctx, project)
+	if err != nil {
+		return "", err
+	}
+	if typ == "" {
+		pt, err := tx.ParentType(ctx, parent)
+		if err != nil {
+			return "", err
+		}
+		level := -1
+		if pt != "" {
+			level = types.Level(pt)
+		}
+		typ = ChildType(types, set, level)
+	}
+	return typ, CheckProjectType(types, set, project, typ)
 }
 
 // Порядок проверок и записей важен: от него зависит, какой отказ получит клиент при двух ошибках сразу.
@@ -233,14 +261,9 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		}
 	}
 	author := tx.Author(n.Author)
-	typ, err := NormType(n.Type)
+	typ, err := newType(ctx, tx, n.Project, n.Type, n.Parent)
 	if err != nil {
 		return 0, err
-	}
-	if typ == "" {
-		if typ, err = tx.DefaultChildType(ctx, n.Parent); err != nil {
-			return 0, err
-		}
 	}
 	seq, err := tx.NextSeq(ctx, n.Project)
 	if err != nil {

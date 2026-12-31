@@ -11,6 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
@@ -24,6 +25,7 @@ type issuePage struct {
 	TaskVersions []*service.VersionDTO // невыпущенные и текущая задачи
 	TaskSprints  []*service.SprintDTO  // идущий, затем запланированные по дате начала
 	Parents      []*store.Task
+	TypeChoices  issue.Types
 	Reporter     string
 	ReporterAt   string
 	LastAuthor   string
@@ -104,21 +106,26 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 	}
 	// в закрытый спринт задачу не кладут
 	p.TaskSprints, _ = a.svc.Sprints().List(ctx, false)
-	p.Parents = a.parentCandidates(ctx, d)
+	p.Parents = a.parentCandidates(ctx, p.Types, d)
+	p.TypeChoices = p.typeChoices(d)
 	p.Code = a.codeBlock(ctx, d)
 	return p
 }
 
-// у эпика родителя нет; подзадаче — открытые задачи, истории и баги; остальным — эпики
-func (a *app) parentCandidates(ctx context.Context, d *store.TaskDetail) []*store.Task {
-	if d.Type == "epic" {
+// the top level has no parent; a subtask goes under a standard issue, the rest under the top level
+func (a *app) parentCandidates(ctx context.Context, types issue.Types, d *store.TaskDetail) []*store.Task {
+	level := types.Level(d.Type)
+	if level == issue.LevelTop {
 		return nil
 	}
-	types := []string{"epic"}
-	if d.Type == "subtask" {
-		types = []string{"task", "story", "bug"}
+	want := types.OfLevel(issue.LevelTop)
+	if level == issue.LevelSub {
+		want = types.OfLevel(issue.LevelStandard)
 	}
-	list, err := a.svc.Tasks().List(ctx, store.Filter{Project: d.Project, Type: types,
+	if len(want) == 0 {
+		return nil
+	}
+	list, err := a.svc.Tasks().List(ctx, store.Filter{Project: d.Project, Type: want,
 		Category: []string{"backlog", "active", "waiting"}, Sort: "rank", Limit: 200, ArchivedProject: true})
 	if err != nil {
 		return nil
@@ -132,7 +139,17 @@ func (a *app) parentCandidates(ctx context.Context, d *store.TaskDetail) []*stor
 	return out
 }
 
-func typeEn(t string) string { return store.TypeLabel(t) }
+// the types the issue may be changed to: the set of its project and the one it has
+func (p *issuePage) typeChoices(d *store.TaskDetail) issue.Types {
+	set := p.TypeSets[d.Project]
+	out := issue.Types{}
+	for _, t := range p.Types {
+		if t.Key == d.Type || set.Offers(t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
 
 func catEn(c string) string { return workflow.CategoryLabel(c) }
 
@@ -200,7 +217,6 @@ func avatar(lang string, people service.People, name string, large bool) templat
 
 func init() {
 	for k, v := range (template.FuncMap{
-		"typeEn":     typeEn,
 		"catEn":      catEn,
 		"priorityEn": view.PriorityEn,
 		"fileKind":   fileKind,

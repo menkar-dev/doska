@@ -22,7 +22,8 @@
   <a href="#workflow">{{tr "set.workflow"}}</a>
   <a href="#board">{{tr "set.board_title"}}</a>
   <a href="#quick">{{tr "set.quick_title"}}</a>
-  {{if .Fields}}<a href="#fields">{{tr "set.fields"}}</a>
+  {{if .TypeRows}}<a href="#types">{{tr "set.types"}}</a>
+  {{end}}{{if .Fields}}<a href="#fields">{{tr "set.fields"}}</a>
   {{end}}<a href="#checklists">{{tr "cl.set_title"}}</a>
   <a href="#git">{{tr "git.title"}}</a>
   {{if .Extensions}}<a href="#extensions">{{tr "set.ext_title"}}</a>
@@ -137,11 +138,23 @@
 
 {{template "quick-filters" (dict "Project" .Project.Key "Items" .Quick "ReadOnly" .Project.Archived)}}
 
-{{with .Fields}}<section class="ps-sec" id="fields" data-field-screen="{{.Data}}" data-project="{{$.Project.Key}}"{{if $.Project.Archived}} data-readonly{{end}} aria-labelledby="h-fields">
+{{with .TypeRows}}<section class="ps-sec" id="types" data-sec="types" data-project-types="{{$.Project.Key}}" aria-labelledby="h-types">
+  <header><h2 id="h-types">{{tr "set.types"}}</h2><p>{{tr "set.types_proj_sub"}}</p></header>
+  <div class="body">
+    <ul class="ps-types">
+      {{range .}}<li><label class="check"><input type="checkbox" data-track name="type" value="{{.Key}}" {{if .Checked}}checked{{end}} {{if $.Project.Archived}}disabled{{end}}> {{template "type-icon" .Key}}<span>{{typeLabel .Key}}</span>{{if .Archived}} <span class="muted small">{{tr "set.type_archived"}}</span>{{end}}</label></li>{{end}}
+    </ul>
+    <div class="ps-wfline"><label for="pt-default">{{tr "set.type_default"}}</label>
+      <select id="pt-default" data-track data-type-default {{if $.Project.Archived}}disabled{{end}}>{{range .}}{{if not .Archived}}<option value="{{.Key}}" {{if .Default}}selected{{end}}>{{typeLabel .Key}}</option>{{end}}{{end}}</select></div>
+  </div>
+  {{if not $.Project.Archived}}{{template "set-save" "types"}}{{end}}
+</section>
+
+{{end}}{{with .Fields}}<section class="ps-sec" id="fields" data-field-screen="{{.Data}}" data-project="{{$.Project.Key}}"{{if $.Project.Archived}} data-readonly{{end}} aria-labelledby="h-fields">
   <header><h2 id="h-fields">{{tr "set.fields"}}</h2></header>
   <div class="body">
     <div class="ps-wfline"><label for="fs-type">{{tr "set.fs_type"}}</label>
-      <select id="fs-type" data-fs-type><option value="">{{tr "f.all_types"}}</option>{{range $.Types}}<option value="{{.Key}}">{{typeEn .Key}}</option>{{end}}</select></div>
+      <select id="fs-type" data-fs-type><option value="">{{tr "f.all_types"}}</option>{{range typesOf $.TypeSets $.Project.Key}}<option value="{{.Key}}">{{typeLabel .Key}}</option>{{end}}</select></div>
     <table class="fs-table">
       <thead><tr><td></td><th scope="col">{{tr "set.fs_field"}}</th><th scope="col">{{tr "set.fs_create"}}</th><th scope="col">{{tr "set.fs_view"}}</th><th scope="col">{{tr "set.fs_required"}}</th><td></td></tr></thead>
       <tbody>

@@ -112,7 +112,7 @@
 
 ## epic gets parent
 -- PATCH /api/tasks/4 400
-{"code":"err.type.epic_parent","error":"invalid request: INF-4 «Эпик» is an epic, and an epic has no parent (currently INF-3 «Вторая»): remove the link or change the type"}
+{"code":"err.type.epic_parent","error":"invalid request: INF-4 «Эпик» is of type Epic, which has no parent (currently INF-3 «Вторая»): remove the link or change the type"}
 
 ## subtask with children
 -- PATCH /api/tasks/3 200

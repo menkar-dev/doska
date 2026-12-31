@@ -75,18 +75,25 @@ func (m *memLinks) DeleteLink(ctx context.Context, kind string, src, dst int64) 
 	return ok, nil
 }
 func (m *memLinks) TypeFacts(ctx context.Context, id int64) (TypeFacts, error) {
-	f := TypeFacts{Type: m.tasks[id].typ, Kids: map[string][]int64{}}
+	typeOf := func(id int64) TaskType {
+		t, _ := StandardTypes.Find(m.tasks[id].typ)
+		return t
+	}
+	f := TypeFacts{Type: typeOf(id)}
 	for k := range m.links {
 		if k[0] != "parent" {
 			continue
 		}
 		if k[2].(int64) == id {
 			f.Parent = k[1].(int64)
-			f.ParentType = m.tasks[f.Parent].typ
+			f.ParentType = typeOf(f.Parent)
 		}
 		if k[1].(int64) == id {
 			kid := k[2].(int64)
-			f.Kids[m.tasks[kid].typ] = append(f.Kids[m.tasks[kid].typ], kid)
+			f.Kids++
+			if typeOf(kid).Level == LevelSub {
+				f.SubKids = append(f.SubKids, kid)
+			}
 		}
 	}
 	return f, nil

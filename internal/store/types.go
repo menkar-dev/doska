@@ -5,8 +5,8 @@ import (
 	"html/template"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
-	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -14,38 +14,24 @@ import (
 
 type TaskType = issue.TaskType
 
-var TaskTypes = issue.TaskTypes
-
-func TypeNameLang(lang, t string) string { return issue.TypeName(lang, t) }
-
-func NormType(v string) (string, error) { return issue.NormType(v) }
-
-// Содержимое SVG рисуется белым поверх плашки.
-type typeStyleRow struct{ Color, Body string }
-
-var typeStyle = map[string]typeStyleRow{
-	"task":    {"#3d7be6", `<path d="M4 5h6M4 7.5h6M4 10h3.5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`},
-	"bug":     {"#d9443a", `<circle cx="7" cy="7" r="3.2" fill="#fff"/>`},
-	"story":   {"#2f9e6a", `<path d="M4.5 3.5h5v7.5L7 9.2l-2.5 1.8z" fill="#fff"/>`},
-	"epic":    {"#8146d8", `<path d="M8 2.5 4 8h3l-1 3.5L10 6H7z" fill="#fff"/>`},
-	"subtask": {"#3b93cf", `<rect x="3" y="3" width="5" height="5" rx="1" fill="none" stroke="#fff" stroke-width="1.3"/><rect x="6" y="6" width="5" height="5" rx="1" fill="#fff"/>`},
-}
-
-func typeStyleOf(t string) typeStyleRow {
-	if st, ok := typeStyle[t]; ok {
-		return st
+// TypeColor and TypeIcon draw a row of the dictionary; a row without them gets the color of a task and its initial.
+func TypeColor(t issue.TaskType) string {
+	if t.Color != "" {
+		return t.Color
 	}
-	return typeStyle["task"]
+	return issue.StandardTypes[0].Color
 }
 
-func TypeColor(t string) string { return typeStyleOf(t).Color }
-
-// Содержимое из таблицы, не из ввода: HTML доверенный.
-func TypeIcon(t string) template.HTML {
-	return template.HTML(`<svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3"/>` + typeStyleOf(t).Body + `</svg>`)
+// The body was checked when it was written: the HTML is trusted.
+func TypeIcon(t issue.TaskType) template.HTML {
+	body := t.Icon
+	if body == "" {
+		r, _ := utf8.DecodeRuneInString(t.Label)
+		body = `<text x="7" y="10" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">` +
+			template.HTMLEscapeString(strings.ToUpper(string(r))) + `</text>`
+	}
+	return template.HTML(`<svg viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="3"/>` + body + `</svg>`)
 }
-
-func TypeLabel(t string) string { return TypeNameLang(i18n.DefaultLng, t) }
 
 var reKey = issue.KeyRe
 

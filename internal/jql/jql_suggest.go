@@ -771,8 +771,15 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range store.TaskTypes {
-			out = append(out, val(t.Key, "type", counts[t.Key]))
+		types, err := g.repo.Types(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range types {
+			it := val(t.Key, "type", counts[t.Key])
+			it.Hint = t.Name(i18n.LangOfCtx(ctx))
+			it.Named, it.alt = true, it.Hint
+			out = append(out, it)
 		}
 		return out, nil
 	case "category":

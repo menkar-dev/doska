@@ -265,7 +265,7 @@ func (p boardPage) Active() []activeFilter {
 		out = append(out, activeFilter{Label: f.Name, Remove: p.without("qf", strings.Join(rest, ","))})
 	}
 	if v := get("type"); v != "" {
-		add("type", store.TypeNameLang(p.Lang, v))
+		add("type", p.Types.Name(p.Lang, v))
 	}
 	if v := get("tag"); v != "" {
 		name := v

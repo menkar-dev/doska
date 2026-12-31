@@ -180,10 +180,15 @@ func requiredScreen(ctx context.Context, r ValueReads, project, typ string) (Scr
 	if err != nil {
 		return nil, err
 	}
+	types, err := r.Types(ctx)
+	if err != nil {
+		return nil, err
+	}
+	top := types.Level(typ) == LevelTop
 	var out Screen
 	for _, f := range ResolveScreen(rows, custom, project, typ) {
-		// an epic has no parent to ask for
-		if f.Required && !f.Locked && !(f.Key == "parent" && typ == "epic") {
+		// the top level has no parent to ask for
+		if f.Required && !f.Locked && !(f.Key == "parent" && top) {
 			out = append(out, f)
 		}
 	}

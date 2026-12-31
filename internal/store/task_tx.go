@@ -138,23 +138,33 @@ func (t taskTx) OpenBlockers(ctx context.Context, id int64) ([]int64, error) {
 	return openBlockersTx(ctx, t.tx, id)
 }
 
-// В эпике — задача, под задачей — подзадача.
-func (t taskTx) DefaultChildType(ctx context.Context, parent int64) (string, error) {
+func (t taskTx) ParentType(ctx context.Context, parent int64) (string, error) {
 	if parent == 0 {
-		return "task", nil
+		return "", nil
 	}
 	var pt string
 	err := t.q.QueryRowContext(ctx, `SELECT type FROM tasks WHERE id = ?`, parent).Scan(&pt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", taskNotFound(parent)
 	}
+	return pt, err
+}
+
+func (t taskTx) Types(ctx context.Context) (issue.Types, error) { return t.known.dictionary(ctx, t.q) }
+
+func (t taskTx) ProjectTypes(ctx context.Context, project string) (issue.ProjectTypes, error) {
+	if set, ok := t.known.sets[project]; ok {
+		return set, nil
+	}
+	set, err := readProjectTypes(ctx, t.q, project)
 	if err != nil {
-		return "", err
+		return set, err
 	}
-	if pt == "epic" {
-		return "task", nil
+	if t.known.sets == nil {
+		t.known.sets = map[string]issue.ProjectTypes{}
 	}
-	return "subtask", nil
+	t.known.sets[project] = set
+	return set, nil
 }
 
 func (t taskTx) SprintOf(ctx context.Context, id int64) (*int64, bool, error) {

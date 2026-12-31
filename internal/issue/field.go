@@ -98,6 +98,7 @@ func (d FieldDef) Option(ref string) (FieldOption, bool) {
 }
 
 type ValueReads interface {
+	TypeReads
 	// every custom field, archived ones included; checklists are not among them
 	CustomFields(ctx context.Context) ([]FieldDef, error)
 	ScreenRows(ctx context.Context) ([]ScreenRow, error)

@@ -372,7 +372,7 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 	if c.From != "" {
 		change.Task, in.Key = 1, cmp.Or(in.Key, in.Project+"-1")
 	}
-	typ, err := issue.NormType(in.Type)
+	typ, err := issue.StandardTypes.Norm(in.Type)
 	if err != nil {
 		return nil, change, errors.New(i18n.ErrText(i18n.LangEN, err))
 	}

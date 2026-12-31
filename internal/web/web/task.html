@@ -8,7 +8,7 @@
 
 {{define "main"}}
 {{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}{{$com := canOn "comment" $t.Project $t.AssigneeID $t.AuthorID}}{{$del := can "delete" $t.Project}}
-<article class="task yt-issue" data-task="{{$t.ID}}" data-project="{{$t.Project}}"{{with $t.Relations.Parent}}{{if and (eq $t.Type "subtask") (can "create" $t.Project)}} data-sibling-of="{{.ID}}" data-sibling-label="{{.Handle}} {{.Title}}" data-sibling-type="{{.Type}}"{{end}}{{end}} data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
+<article class="task yt-issue" data-task="{{$t.ID}}" data-project="{{$t.Project}}"{{with $t.Relations.Parent}}{{if and (isSub $t.Type) (can "create" $t.Project)}} data-sibling-of="{{.ID}}" data-sibling-label="{{.Handle}} {{.Title}}" data-sibling-type="{{.Type}}"{{end}}{{end}} data-updated="{{$t.UpdatedAt}}"{{if $ro}} data-readonly{{end}}>
   {{if $t.ProjectArchived}}<p class="banner yt-banner">{{tr "iss.archived" $t.ProjectName}}{{if can "administer" $t.Project}} <a href="/settings/projects/{{$t.Project}}">{{tr "iss.projects_link"}}</a>.{{end}}</p>{{else if not (or (canOn "edit" $t.Project $t.AssigneeID $t.AuthorID) (canOn "transition" $t.Project $t.AssigneeID $t.AuthorID) (canOn "comment" $t.Project $t.AssigneeID $t.AuthorID) (canOn "plan" $t.Project $t.AssigneeID $t.AuthorID) (canOn "take" $t.Project $t.AssigneeID $t.AuthorID))}}<p class="banner yt-banner">{{tr "iss.read_only" $t.ProjectName}}</p>{{end}}
 
   <header class="yt-ihead">
@@ -47,7 +47,7 @@
     <section class="yt-block{{if not $.LinkCount}} yt-fold" data-fold="link{{end}}" aria-label="{{tr "iss.links"}}">
       <h3>{{tr "iss.links"}} <span>{{$.LinkCount}}</span></h3>
       {{if $.LinkCount}}<ul class="yt-links">
-        {{with .Parent}}{{template "link-row" (dict "R" . "Kind" (or (and (eq .Type "epic") (tr "iss.k_epic")) (tr "iss.k_parent")) "Type" "subtask_of" "RO" $ro)}}{{end}}
+        {{with .Parent}}{{template "link-row" (dict "R" . "Kind" (or (and (isTop .Type) (tr "iss.k_epic")) (tr "iss.k_parent")) "Type" "subtask_of" "RO" $ro)}}{{end}}
         {{range .BlockedBy}}{{template "link-row" (dict "R" . "Kind" (tr "iss.k_blocked_by") "Type" "blocked_by" "RO" $ro)}}{{end}}
         {{range .Blocks}}{{template "link-row" (dict "R" . "Kind" (tr "iss.k_blocks") "Type" "blocks" "RO" $ro)}}{{end}}
         {{range .RelatesTo}}{{template "link-row" (dict "R" . "Kind" (tr "iss.k_relates") "Type" "relates_to" "RO" $ro)}}{{end}}
@@ -67,8 +67,8 @@
       </details>{{end}}
     </section>
 
-    {{if .Subtasks}}<section class="yt-block" aria-label="{{if eq $t.Type "epic"}}{{tr "iss.in_epic"}}{{else}}{{tr "iss.subtasks"}}{{end}}">
-      <h3>{{if eq $t.Type "epic"}}{{tr "iss.in_epic"}}{{else}}{{tr "iss.subtasks"}}{{end}} <span>{{len .Subtasks}}</span>
+    {{if .Subtasks}}<section class="yt-block" aria-label="{{if isTop $t.Type}}{{tr "iss.in_epic"}}{{else}}{{tr "iss.subtasks"}}{{end}}">
+      <h3>{{if isTop $t.Type}}{{tr "iss.in_epic"}}{{else}}{{tr "iss.subtasks"}}{{end}} <span>{{len .Subtasks}}</span>
         {{with $t.Subtasks}}<span class="yt-prog" title="{{tr "iss.prog_hint"}}">
           <span class="bar"><i style="width:{{pct .Done .Total}}%"></i></span>{{tr "iss.prog" .Done .Total .DonePoints .Points}}{{if .Unestimated}}{{tr "iss.unest" .Unestimated}}{{end}}</span>{{end}}
       </h3>
@@ -93,7 +93,7 @@
     <div class="yt-addrow">
       {{if not $ro}}{{range $key := list "cf_dor" "cf_dod"}}{{with index $t.Fields $key}}{{if not .Items}}<button type="button" class="yt-btn" data-unfold="{{$key}}">+ {{if eq $key "cf_dor"}}{{tr "cl.dor"}}{{else}}{{tr "cl.dod"}}{{end}}</button>{{end}}{{end}}{{end}}
       <button type="button" class="yt-btn" data-unfold="link">+ {{tr "iss.add_link_short"}}</button>
-      {{if and (ne $t.Type "subtask") (can "create" $t.Project)}}<button type="button" class="yt-btn yt-add-btn" data-new="issue" data-parent="{{$t.ID}}" data-parent-label="{{$t.Handle}} {{$t.Title}}" data-parent-type="{{$t.Type}}" data-project="{{$t.Project}}" data-type="{{if eq $t.Type "epic"}}task{{else}}subtask{{end}}" data-title="{{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}">+ {{if eq $t.Type "epic"}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask_short"}}{{end}}</button>{{end}}
+      {{if and (not (isSub $t.Type)) (or (isTop $t.Type) (hasSub $.TypeSets $t.Project)) (can "create" $t.Project)}}<button type="button" class="yt-btn yt-add-btn" data-new="issue" data-parent="{{$t.ID}}" data-parent-label="{{$t.Handle}} {{$t.Title}}" data-parent-type="{{$t.Type}}" data-project="{{$t.Project}}" data-title="{{if isTop $t.Type}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask"}}{{end}}">+ {{if isTop $t.Type}}{{tr "iss.add_in_epic"}}{{else}}{{tr "iss.add_subtask_short"}}{{end}}</button>{{end}}
       <label class="yt-btn yt-attach" title="{{if .AttachMax}}{{tr "iss.attach_hint" (sizeEn .AttachMax)}}{{else}}{{tr "iss.attach_off"}}{{end}}">+ {{tr "iss.attach_short"}} <input type="file" multiple data-attach="{{$t.ID}}" aria-label="{{tr "iss.attach"}}"></label>
       {{if and $.ShowRefs (not $t.Refs)}}<button type="button" class="yt-btn" data-add-refs>+ {{tr "iss.add_refs_short"}}</button>{{end}}{{end}}
       {{if and .Code.Show (not .Code.Repos)}}<button type="button" class="yt-btn" data-unfold="code">+ {{tr "iss.add_repo"}}</button>{{end}}
@@ -218,8 +218,8 @@
     <div class="note">{{tr "fld.move_note"}}</div></template>{{end}}
 </div>
 {{else if eq $f.Key "type"}}<div class="fr" data-field="type" data-kind="list"{{if $ed}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
-  <span class="k">{{tr "fld.type"}}</span><span class="v">{{template "type-icon" $t.Type}}{{typeEn $t.Type}}</span>
-  {{if $ed}}<template>{{range .Types}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{typeEn .Key}}"{{template "opt-mark" (eq .Key $t.Type)}}>{{template "type-icon" .Key}}{{typeEn .Key}}</div>{{end}}</template>{{end}}
+  <span class="k">{{tr "fld.type"}}</span><span class="v">{{template "type-icon" $t.Type}}{{typeLabel $t.Type}}</span>
+  {{if $ed}}<template>{{range .TypeChoices}}<div class="opt" role="option" data-value="{{.Key}}" data-label="{{typeLabel .Key}}"{{template "opt-mark" (eq .Key $t.Type)}}>{{template "type-icon" .Key}}{{typeLabel .Key}}</div>{{end}}</template>{{end}}
 </div>
 {{else if eq $f.Key "status"}}<div class="fr" data-current="{{$t.Status}}" data-field="status" data-kind="list"{{if $tr}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.state"}}</span><span class="v">{{template "status-pill" $t.Task}}</span>
@@ -264,10 +264,10 @@
     {{else}}<div class="note">{{tr "fld.no_unreleased"}} <a href="/releases?project={{$t.Project}}">{{tr "fld.releases_link"}}</a>.</div>{{end}}
     {{if can "administer" $t.Project}}<div class="opt new" role="option" data-create="release" data-label="{{tr "fld.new_release"}}">{{tr "fld.new_release"}}</div>{{end}}</template>{{end}}
 </div>
-{{else if eq $f.Key "parent"}}<div class="fr" data-current="{{with $t.Relations.Parent}}{{.Handle}}{{end}}" data-field="parent" data-kind="list" data-search data-free="{{tr "fld.parent_free"}}"{{if and $ed (ne $t.Type "epic")}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
+{{else if eq $f.Key "parent"}}<div class="fr" data-current="{{with $t.Relations.Parent}}{{.Handle}}{{end}}" data-field="parent" data-kind="list" data-search data-free="{{tr "fld.parent_free"}}"{{if and $ed (not (isTop $t.Type))}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.parent"}}</span>
   <span class="v{{if not $t.Relations.Parent}} empty{{end}}">{{with $t.Relations.Parent}}{{template "tid" .}}{{else}}—{{end}}</span>
-  {{if and $ed (ne $t.Type "epic")}}<template>{{if $t.Relations.Parent}}<div class="opt" role="option" data-value="" data-label="{{tr "fld.none"}}"><span class="muted">{{tr "fld.no_parent"}}</span></div>{{end}}
+  {{if and $ed (not (isTop $t.Type))}}<template>{{if $t.Relations.Parent}}<div class="opt" role="option" data-value="" data-label="{{tr "fld.none"}}"><span class="muted">{{tr "fld.no_parent"}}</span></div>{{end}}
     {{range .Parents}}<div class="opt" role="option" data-value="{{.Handle}}" data-label="{{.Handle}} {{.Title}}"{{template "opt-mark" (and $t.Relations.Parent (eq .ID $t.Relations.Parent.ID))}}>{{template "type-icon" .Type}}<b>{{.Handle}}</b><span class="ot">{{.Title}}</span></div>{{end}}
     <div class="note">{{tr "fld.parent_note"}}</div></template>{{end}}
 </div>

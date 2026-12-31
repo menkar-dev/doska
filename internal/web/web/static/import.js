@@ -349,12 +349,13 @@
     $("[data-new-fields]").hidden = !isNew();
     $("[data-existing-fields]").hidden = isNew();
     chosen.statuses = {};
+    chosen.types = {};
     preview = null;
     footer();
     analyze();
   }));
   ["project", "workflow", "prefix"].forEach((n) => field(n).addEventListener("change", () => {
-    if (n !== "prefix") chosen.statuses = {};
+    if (n !== "prefix") { chosen.statuses = {}; chosen.types = {}; }
     preview = null;
     analyze();
   }));

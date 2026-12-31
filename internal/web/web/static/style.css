@@ -1860,6 +1860,18 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
 .settings .ps-sec h2 { font-size: var(--fs-l); margin: 0; }
 .ps-sec > header p { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-s); }
 .ps-sec > .body { padding: var(--s4); overflow-x: auto; }
+.ps-types { list-style: none; margin: 0 0 var(--s3); padding: 0; }
+.ps-types label.check { min-height: var(--ctl-h); overflow-wrap: anywhere; }
+.ps-types .ti { margin-right: 0; }
+.modal-form .f-icons { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ps-preview { display: flex; align-items: center; gap: var(--s2); min-height: 32px; margin-bottom: var(--s2); overflow-wrap: anywhere; }
+.ps-preview .ti, .ps-preview .ti svg { width: 28px; height: 28px; margin: 0; }
+.ps-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: var(--s1); }
+.ps-icons label { position: relative; display: grid; place-items: center; height: 36px; margin: 0; border: 1px solid var(--line-2); border-radius: 6px; cursor: pointer; }
+.ps-icons label:has(:checked) { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+.ps-icons label:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: 1px; }
+.modal-form .ps-icons input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ps-icons .ti, .ps-icons .ti svg { width: 20px; height: 20px; margin: 0; }
 .ps-fields, .ps-options { list-style: none; margin: 0; padding: 0; }
 .ps-fields li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line-2); }
 .ps-fields li:first-child { border-top: 0; padding-top: 0; }

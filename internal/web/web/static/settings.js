@@ -925,6 +925,168 @@
     paintRows();
   }
 
+  const projectTypes = root.querySelector("[data-project-types]");
+  if (projectTypes) projectTypeSettings(projectTypes);
+
+  function projectTypeSettings(sec) {
+    const save = sec.querySelector("[data-types-save]"), def = sec.querySelector("[data-type-default]");
+    const ticked = () => [...sec.querySelectorAll("[name=type]")].filter((i) => i.checked).map((i) => i.value);
+    // the default is chosen from the ticked ones
+    const offer = () => {
+      const on = ticked();
+      [...def.options].forEach((o) => { o.hidden = o.disabled = !on.includes(o.value); });
+      if (def.selectedOptions[0]?.disabled) def.value = [...def.options].find((o) => !o.disabled)?.value ?? def.value;
+    };
+    sec.addEventListener("change", offer);
+    offer();
+    if (save) save.addEventListener("click", async () => {
+      try {
+        // only the ticks changed here are applied: the set may have changed since the page was read
+        const at = "/api/v1/projects/" + encodeURIComponent(sec.dataset.projectTypes) + "/issue-types";
+        const set = await api("GET", at);
+        const changedTicks = [...sec.querySelectorAll("[name=type]")].filter((i) => valOf(i) !== i.dataset.orig);
+        const types = set.types.filter((t) => !changedTicks.some((i) => i.value === t))
+          .concat(changedTicks.filter((i) => i.checked).map((i) => i.value));
+        await api("PUT", at, { types, default: changed(def) || !types.includes(set.default) ? def.value : "" });
+        // the other sections list the types of the project
+        saved(sec);
+        location.reload();
+      } catch (e) { failIn(sec)(e); }
+    });
+  }
+
+  const typeList = root.querySelector("[data-types]");
+  if (typeList) typeSettings(typeList);
+
+  function typeSettings(list) {
+    const dlg = document.getElementById("dlg-type"), form = dlg.querySelector("form"), preview = dlg.querySelector("[data-preview]");
+    const url = (key) => "/api/v1/issue-types/" + encodeURIComponent(key);
+    const reload = () => { history.replaceState(null, "", location.pathname + location.search + "#types"); location.reload(); };
+    const scopeList = dlg.querySelector("[data-projects]");
+    const scope = () => form.querySelector("[name=scope]:checked")?.value;
+    const ticks = () => [...scopeList.querySelectorAll("input")];
+    const picked = () => form.querySelector("[name=icon]:checked");
+    const show = () => {
+      scopeList.hidden = scope() !== "chosen";
+      dlg.querySelector("[data-icons]").style.setProperty("--ti", form.elements.color.value);
+      const svg = picked()?.parentElement.querySelector("svg");
+      preview.replaceChildren(...(svg ? [svg.cloneNode(true)] : []));
+      dlg.querySelector("[data-preview-name]").textContent = form.elements.name.value;
+    };
+    form.addEventListener("input", show);
+    form.addEventListener("change", show);
+
+    // one project at a time: the set of each is saved whole
+    async function put(key, type, on) {
+      const at = "/api/v1/projects/" + encodeURIComponent(key) + "/issue-types";
+      try {
+        const set = await api("GET", at);
+        const types = set.types.filter((t) => t !== type);
+        await api("PUT", at, { types: on ? types.concat(type) : types });
+      } catch (e) {
+        const name = ticks().find((i) => i.value === key).parentElement.textContent.trim();
+        throw new Error(name + ": " + e.message);
+      }
+    }
+
+    async function edit(row) {
+      let key = row && row.dataset.type, had = row ? JSON.parse(row.dataset.projects) : [];
+      const was = row ? { name: row.dataset.name, color: row.dataset.color, level: row.dataset.level, icon: row.dataset.icon } : null;
+      let wrote = false;
+      await saving;
+      const done = await window.TB.formDialog(dlg, {
+        focus: "[name=name]",
+        prepare() {
+          dlg.querySelectorAll("[data-type-h]").forEach((n) => { n.hidden = n.dataset.typeH !== (row ? "edit" : "new"); });
+          form.elements.name.value = was ? was.name : "";
+          form.elements.color.value = was ? was.color : "#3d7be6";
+          form.elements.level.value = was ? was.level : "1";
+          form.querySelectorAll("[name=icon]").forEach((i) => { i.checked = i.value === (was ? was.icon : "list"); });
+          const all = had.length > 0 && had.length === ticks().length;
+          form.querySelectorAll("[name=scope]").forEach((i) => { i.checked = i.value === (all ? "all" : "chosen"); });
+          ticks().forEach((i) => { i.checked = had.includes(i.value); });
+          show();
+        },
+        async submit() {
+          const f = form.elements, body = {};
+          if (!was || f.name.value !== was.name) body.name = f.name.value;
+          if (!was || f.color.value !== was.color) body.color = f.color.value;
+          if (!was || f.level.value !== was.level) body.level = Number(f.level.value);
+          if (picked() && (!was || picked().value !== was.icon)) body.icon = picked().value;
+          // a retry after a refused project must not create the type twice
+          if (!key) { key = (await api("POST", "/api/v1/issue-types", body)).key; wrote = true; }
+          else if (Object.keys(body).length) { await api("PATCH", url(key), body); wrote = true; }
+          const want = ticks().filter((i) => scope() === "all" || i.checked).map((i) => i.value);
+          for (const p of new Set(had.concat(want))) {
+            if (had.includes(p) === want.includes(p)) continue;
+            await put(p, key, want.includes(p));
+            wrote = true;
+            had = want.includes(p) ? had.concat(p) : had.filter((x) => x !== p);
+          }
+        },
+      });
+      // a project may refuse after the type is saved
+      if (done || wrote) reload();
+    }
+
+    const active = () => [...list.querySelectorAll("li[data-type]:not(.archived)")];
+    let saving = Promise.resolve();
+    const saveOrder = () => {
+      saving = saving.then(() => api("PUT", "/api/v1/issue-types/order", { keys: active().map((li) => li.dataset.type) })).catch(fail);
+    };
+    list.addEventListener("click", async (e) => {
+      const b = e.target.closest("button"), li = b && b.closest("li");
+      if (!li) return;
+      try {
+        if (b.hasAttribute("data-type-mv")) {
+          const up = b.dataset.typeMv === "-1", other = up ? li.previousElementSibling : li.nextElementSibling;
+          if (!other || other.classList.contains("archived")) return;
+          list.insertBefore(up ? li : other, up ? other : li);
+          b.focus();
+          saveOrder();
+        } else if (b.hasAttribute("data-type-edit")) await edit(li);
+        else if (b.hasAttribute("data-type-archive")) {
+          if (!await yes(Tn("js.settings.type_archive", li.dataset.usage, li.dataset.name))) return;
+          await saving;
+          await api("PATCH", url(li.dataset.type), { archived: true });
+          reload();
+        } else if (b.hasAttribute("data-type-restore")) {
+          await saving;
+          await api("PATCH", url(li.dataset.type), { archived: false });
+          reload();
+        }
+      } catch (err) { fail(err); }
+    });
+    dragOrder(list, "type", saveOrder);
+    root.querySelector("[data-type-new]").addEventListener("click", () => edit(null).catch(fail));
+  }
+
+  // rows of a list are dragged into place; the archived ones stay last
+  function dragOrder(list, key, done) {
+    let dragged = null, before = [];
+    list.addEventListener("dragstart", (e) => {
+      before = [...list.children];
+      dragged = e.target.closest("li");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", dragged.dataset[key]);
+    });
+    list.addEventListener("dragover", (e) => {
+      const li = e.target.closest("li");
+      if (!dragged || !li || li.classList.contains("archived")) return;
+      e.preventDefault();
+      if (li === dragged) return;
+      const r = li.getBoundingClientRect();
+      const ref = e.clientY > r.top + r.height / 2 ? li.nextElementSibling : li;
+      if (ref !== dragged && dragged.nextElementSibling !== ref) list.insertBefore(dragged, ref);
+    });
+    list.addEventListener("drop", (e) => e.preventDefault());
+    list.addEventListener("dragend", (e) => {
+      dragged = null;
+      if (e.dataTransfer.dropEffect === "none") list.append(...before);
+      else done();
+    });
+  }
+
   const fieldList = root.querySelector("[data-fields]");
   if (fieldList) fieldSettings(fieldList);
 
@@ -1084,28 +1246,7 @@
         }
       } catch (err) { fail(err); }
     });
-    let dragged = null, before = [];
-    list.addEventListener("dragstart", (e) => {
-      before = [...list.children];
-      dragged = e.target.closest("li");
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", dragged.dataset.field);
-    });
-    list.addEventListener("dragover", (e) => {
-      const li = e.target.closest("li");
-      if (!dragged || !li || li.classList.contains("archived")) return;
-      e.preventDefault();
-      if (li === dragged) return;
-      const r = li.getBoundingClientRect();
-      const ref = e.clientY > r.top + r.height / 2 ? li.nextElementSibling : li;
-      if (ref !== dragged && dragged.nextElementSibling !== ref) list.insertBefore(dragged, ref);
-    });
-    list.addEventListener("drop", (e) => e.preventDefault());
-    list.addEventListener("dragend", (e) => {
-      dragged = null;
-      if (e.dataTransfer.dropEffect === "none") list.append(...before);
-      else saveOrder();
-    });
+    dragOrder(list, "field", saveOrder);
     root.querySelector("[data-field-new]").addEventListener("click", () => edit(null).catch(fail));
   }
 

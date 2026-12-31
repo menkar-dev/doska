@@ -139,7 +139,7 @@ func decide(ctx context.Context, tx Reads, cur *State, p Patch, warned *[]string
 	if r := strings.TrimSpace(p.Reason); r != "" {
 		u.reason = Paren{r}
 	}
-	for _, step := range []func(context.Context) error{u.fields, u.place, u.status, u.closedSprint, u.parent, u.checks} {
+	for _, step := range []func(context.Context) error{u.fields, u.place, u.status, u.closedSprint, u.parent, u.projectType, u.checks} {
 		if err := step(ctx); err != nil {
 			return nil, err
 		}
@@ -165,7 +165,11 @@ func (u *upd) fields(ctx context.Context) error {
 		}
 	}
 	if p.Type != nil {
-		v, err := NormType(*p.Type)
+		types, err := u.tx.Types(ctx)
+		if err != nil {
+			return err
+		}
+		v, err := types.Norm(*p.Type)
 		if err != nil {
 			return err
 		}
@@ -316,6 +320,23 @@ func (u *upd) fields(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// a type outside the set is refused only when the type or the project changes: the issues it already has stay editable
+func (u *upd) projectType(ctx context.Context) error {
+	cur, next := u.d.cur, u.d.next
+	if next.Type == cur.Type && next.Project == cur.Project {
+		return nil
+	}
+	types, err := u.tx.Types(ctx)
+	if err != nil {
+		return err
+	}
+	set, err := u.tx.ProjectTypes(ctx, next.Project)
+	if err != nil {
+		return err
+	}
+	return CheckProjectType(types, set, next.Project, next.Type)
 }
 
 // Without assign, take covers only a free issue for oneself and dropping one's own. Called inside the write

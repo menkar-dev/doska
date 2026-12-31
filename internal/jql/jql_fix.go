@@ -8,7 +8,6 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/nearest"
-	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -254,9 +253,11 @@ func (f *fixer) names(t sTok, se *SuggestError) {
 	case "err.jql.no_flag":
 		words = []string{"blocked"}
 	case "err.jql.type":
-		for _, k := range store.TaskTypes {
-			words = append(words, k.Key)
+		types, err := f.g.repo.Types(f.ctx)
+		if err != nil {
+			return
 		}
+		words = types.Keys()
 	case "err.jql.priority":
 		words = []string{"P0", "P1", "P2", "P3"}
 	case "err.jql.category":

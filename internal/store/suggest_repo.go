@@ -55,6 +55,8 @@ func (r suggestRepo) ValidateJQL(ctx context.Context, jql string) error {
 	return err
 }
 
+func (r suggestRepo) Types(ctx context.Context) (issue.Types, error) { return ReadTypes(ctx, r.q) }
+
 func (r suggestRepo) CustomFields(ctx context.Context) ([]issue.FieldDef, error) {
 	return CustomFieldDefs(ctx, r.q)
 }
@@ -348,7 +350,7 @@ func (r suggestRepo) VersionNames(ctx context.Context) ([]issue.SuggestVersion, 
 func (r suggestRepo) Issues(ctx context.Context, epicsOnly bool) ([]issue.SuggestIssue, error) {
 	where := sqlq.Const(`true`)
 	if epicsOnly {
-		where = sqlq.Const(`t.type = 'epic'`)
+		where = sqlq.Const(`t.type IN (SELECT key FROM issue_types WHERE level = 2)`)
 	}
 	vis := visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`t.project`), sqlq.Cat())
 	q := sqlq.Cat(sqlq.Const(`SELECT COALESCE(p.prefix || '-' || t.seq, '#' || t.id), t.title FROM tasks t

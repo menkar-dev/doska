@@ -36,8 +36,9 @@ func Build(dir string) (*Built, error) {
 	return BuildFiles(files)
 }
 
-// BuildFiles is Build for files held in memory; tests among them are left out.
-func BuildFiles(files []extension.File) (*Built, error) {
+// BuildFiles is Build for files held in memory; tests among them are left out. types are the issue types of the board
+// a check may name besides the standard ones.
+func BuildFiles(files []extension.File, types ...string) (*Built, error) {
 	files = slices.DeleteFunc(slices.Clone(files), func(f extension.File) bool { return extension.IsTest(f.Name) })
 	data, err := extension.Zip(files)
 	if err != nil {
@@ -47,6 +48,7 @@ func BuildFiles(files []extension.File) (*Built, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.Types = types
 	prog, err := p.Verify()
 	if err != nil {
 		return nil, err

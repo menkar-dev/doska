@@ -135,12 +135,16 @@ func TestCustomFieldDefinitions(t *testing.T) {
 		{"name": "cf_env", "type": "text", "key": "cf_other"},
 		{"name": "X", "type": "checklist"},
 		{"name": "X", "type": "text", "key": "plain"},
-		{"name": "Поле", "type": "text"},
 		{"name": "Y", "type": "text", "options": []map[string]any{{"name": "a"}}},
 		{"name": "Z", "type": "number", "min": 5, "max": 1},
 	} {
 		if code, out := admin.do(t, "POST", "/api/v1/fields", bad); code != 400 && code != 409 {
 			t.Errorf("%v: %d %s", bad, code, out)
+		}
+	}
+	for name, want := range map[string]string{"Площадка сборки": `"key":"cf_ploschadka_sborki"`, "環境": `"key":"cf_`} {
+		if out := string(admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": name, "type": "text"}, 201)); !strings.Contains(out, want) {
+			t.Errorf("%s: %s", name, out)
 		}
 	}
 	mia.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Mine", "type": "text"}, 403)

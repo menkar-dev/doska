@@ -281,8 +281,10 @@ func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(
 	d := FieldDef{Type: in.Type}
 	d.Key = strings.TrimSpace(in.Key)
 	if d.Key == "" {
-		if s := slug(*in.Name); s != "" {
+		if s := latinSlug(*in.Name); s != "" {
 			d.Key = "cf_" + s
+		} else if strings.TrimSpace(*in.Name) != "" {
+			d.Key = "cf_" + newItemID()
 		}
 	}
 	// "__" is kept for counters derived from a value

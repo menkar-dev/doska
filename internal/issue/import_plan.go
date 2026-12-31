@@ -198,6 +198,8 @@ type ImportFacts struct {
 	Versions []ImportVersion // читаются, только если в файле есть версии
 	Blocks   []ImportBlock   // читаются, только если в файле есть связи
 	Now      string          `json:"-"`
+	Types    Types           `json:"-"`
+	TypeSet  ProjectTypes    `json:",omitzero"`
 }
 
 // Тот же — и план тот же.
@@ -251,10 +253,21 @@ func KeepNumbers(b *intake.Batch, target string, next int64, kept bool) (prefix,
 func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *intake.Batch) (ImportFacts, error) {
 	f := ImportFacts{Next: 1, Now: r.Stamp()}
 	t.Key = strings.TrimSpace(t.Key)
+	var err error
+	if f.Types, err = r.Types(ctx); err != nil {
+		return f, err
+	}
+	if f.TypeSet, err = r.ProjectTypes(ctx, t.Key); err != nil {
+		return f, err
+	}
 	var wid int64
 	d, found, err := r.ProjectDetail(ctx, t.Key)
 	if err != nil {
 		return f, err
+	}
+	// the set a project the import creates will get
+	if !found {
+		f.TypeSet = NewProjectTypes(f.Types)
 	}
 	others, retired, err := r.UsedPrefixes(ctx, t.Key)
 	if err != nil {
@@ -571,12 +584,12 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 		}
 		out.Status, out.StatusLabel, out.Closed = st.Key, st.Label, workflow.IsClosed(st.Category)
 
-		typ, ok := spec.Types[it.Type]
-		if !ok || typ == "" {
-			typ = intake.Type(it.Type)
-		}
 		var err error
-		if out.Type, err = NormType(typ); err != nil {
+		if typ := spec.Types[it.Type]; typ == "" {
+			out.Type = SuggestType(f.Types, f.TypeSet, it.Type)
+		} else if out.Type, err = f.Types.Norm(typ); err != nil {
+			return nil, err
+		} else if err := CheckProjectType(f.Types, f.TypeSet, f.Target.Key, out.Type); err != nil {
 			return nil, err
 		}
 
@@ -878,11 +891,11 @@ func placeParents(p *ImportPlan, f ImportFacts, b *intake.Batch) {
 			kind = ImpParentCycle
 		case !found:
 			kind = ImpParentMissing
-		case out.Type == "epic":
+		case f.Types.Level(out.Type) == LevelTop:
 			kind = ImpParentEpic
-		case typ == "subtask":
+		case f.Types.Level(typ) == LevelSub:
 			kind = ImpParentSub
-		case out.Type == "subtask" && typ == "epic":
+		case f.Types.Level(out.Type) == LevelSub && f.Types.Level(typ) == LevelTop:
 			kind = ImpParentSubEpic
 		case idx >= 0 && reachesRow(p, idx, i):
 			kind = ImpParentCycle
@@ -903,4 +916,15 @@ func reachesRow(p *ImportPlan, from, to int) bool {
 		from = p.Issues[from].Parent
 	}
 	return false
+}
+
+// SuggestType reads a type of another tracker: a word of the dictionary, else the usual names; only of the set.
+func SuggestType(types Types, set ProjectTypes, source string) string {
+	for _, v := range []string{source, intake.Type(source)} {
+		key, err := types.Norm(v)
+		if t, _ := types.Find(key); err == nil && key != "" && set.Offers(t) {
+			return key
+		}
+	}
+	return ChildType(types, set, -1)
 }

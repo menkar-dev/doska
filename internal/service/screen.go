@@ -9,7 +9,11 @@ import (
 
 // scope answers for a hidden project as for a missing one; the project is nil for "any".
 func (s *FieldService) scope(ctx context.Context, project, typ string) (*ProjectDTO, string, error) {
-	typ, err := issue.NormType(typ)
+	types, err := s.reads.Types(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	typ, err = types.Norm(typ)
 	if err != nil || project == "" {
 		return nil, typ, err
 	}
@@ -57,14 +61,24 @@ func (s *FieldService) Offered(ctx context.Context, projects, fields []string) (
 	if err != nil {
 		return nil, err
 	}
+	types, err := s.reads.Types(ctx)
+	if err != nil {
+		return nil, err
+	}
 	custom, err := s.custom(ctx)
 	if err != nil {
 		return nil, err
 	}
+	sets := map[string]issue.ProjectTypes{}
+	for _, p := range projects {
+		if sets[p], err = s.reads.ProjectTypes(ctx, p); err != nil {
+			return nil, err
+		}
+	}
 	return slices.DeleteFunc(slices.Clone(fields), func(f string) bool {
 		i := slices.IndexFunc(custom, func(d issue.FieldDef) bool { return d.Key == f })
 		return i < 0 || !slices.ContainsFunc(projects, func(p string) bool {
-			return slices.ContainsFunc(issue.TaskTypes, func(typ issue.TaskType) bool { return !issue.FieldOff(rows, custom[i], p, typ.Key) })
+			return slices.ContainsFunc(sets[p].Filter(types), func(typ issue.TaskType) bool { return !issue.FieldOff(rows, custom[i], p, typ.Key) })
 		})
 	}), nil
 }

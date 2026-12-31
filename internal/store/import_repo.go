@@ -23,6 +23,12 @@ var _ issue.ImportTx = importTx{}
 
 func (s *Store) ImportReads() issue.ImportReads { return importReads{s, s.DB} }
 
+func (r importReads) Types(ctx context.Context) (issue.Types, error) { return ReadTypes(ctx, r.q) }
+
+func (r importReads) ProjectTypes(ctx context.Context, project string) (issue.ProjectTypes, error) {
+	return readProjectTypes(ctx, r.q, project)
+}
+
 func (r importReads) projects() projectRepo { return projectRepo{q: r.q} }
 
 func (r importReads) Workflow(ctx context.Context, id int64) (*workflow.Workflow, bool, error) {
@@ -184,7 +190,7 @@ func (t importTx) RemoveImportWatchers(ctx context.Context, ids []int64) error {
 }
 
 func (t importTx) InsertImportedLinks(ctx context.Context, links []issue.ImportLink) error {
-	return linkTx{linkRepo{t.tx}, t.tx, t.s.Stamp}.InsertImportedLinks(ctx, links)
+	return linkTx{linkRepo{t.tx, nil}, t.tx, t.s.Stamp}.InsertImportedLinks(ctx, links)
 }
 
 func (t importTx) SetNextNumber(ctx context.Context, project string, n int64) error {

@@ -30,6 +30,10 @@ type updTx struct {
 
 func (*updTx) ScreenRows(context.Context) ([]ScreenRow, error) { return nil, nil }
 
+func (*updTx) Types(context.Context) (Types, error) { return StandardTypes, nil }
+
+func (*updTx) ProjectTypes(context.Context, string) (ProjectTypes, error) { return ProjectTypes{}, nil }
+
 func (f *updTx) call(n string) { f.calls = append(f.calls, n) }
 
 func (f *updTx) Author(a string) string  { return a }

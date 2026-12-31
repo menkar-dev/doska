@@ -46,6 +46,7 @@ type ReportService struct {
 	versions reportVersions
 	now      func() time.Time
 	demo     *DemoService // nil — демо на доске не различают
+	types    issue.TypeReads
 }
 
 func NewReportService(repo issue.ReportRepo, statuses issue.Statuses, tasks reportTasks, sprints reportSprints, projects reportProjects,
@@ -441,3 +442,10 @@ func (s *ReportService) Burndown(ctx context.Context, ref string) (*BurndownRepo
 }
 
 func (s *Service) Reports() *ReportService { return s.reports }
+
+func (s *ReportService) typeDict(ctx context.Context) (issue.Types, error) {
+	if s.types == nil {
+		return issue.StandardTypes, nil
+	}
+	return s.types.Types(ctx)
+}

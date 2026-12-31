@@ -248,6 +248,9 @@ func (d *demoInsert) project(ctx context.Context) error {
 		key, name, p.Color, d.wid, d.set.Tasks[0].Created.UTC().Format(TimeLayout), prefix); err != nil {
 		return err
 	}
+	if err := newProjectTypes(ctx, d.tx, key); err != nil {
+		return err
+	}
 	// Настоящие агенты в участники не добавляются: демо-задачи не должны выглядеть для них работой.
 	if err := addKindMembers(ctx, d.tx, key, issue.KindOwner, issue.RoleKeyAdministrator); err != nil {
 		return err
