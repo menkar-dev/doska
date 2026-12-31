@@ -115,7 +115,7 @@ func (p *oidcProvider) OpenRoutes() []string {
 func (p *oidcProvider) Link() (path, label string) { return oidcStart, p.cfg.Label }
 
 func (p *oidcProvider) Routes(mux Mux, try tryGate, done func(http.ResponseWriter, *http.Request, *Identity)) {
-	mux.HandleFunc("GET "+oidcStart, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /login/oidc/start", func(w http.ResponseWriter, r *http.Request) {
 		next := safeNext(r.URL.Query().Get("next"))
 		// the cookie of this address would not come back to PUBLIC_URL; "moved" stops a circle behind a proxy that rewrites Host
 		if pub, err := url.Parse(p.cfg.PublicURL); err == nil && !strings.EqualFold(pub.Host, r.Host) && !r.URL.Query().Has("moved") {
@@ -138,7 +138,7 @@ func (p *oidcProvider) Routes(mux Mux, try tryGate, done func(http.ResponseWrite
 			"code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"},
 		}), http.StatusSeeOther)
 	})
-	mux.HandleFunc("GET "+oidcCallback, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /login/oidc/callback", func(w http.ResponseWriter, r *http.Request) {
 		pend, ok := p.pending(r)
 		p.setCookie(w, "", -1)
 		// any page can send a browser here: such an answer costs nothing and reaches nobody
