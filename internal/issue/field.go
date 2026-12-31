@@ -381,6 +381,9 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 			return "", nil, i18n.Invalid("err.field.unknown", k, OptStr(strings.Join(accepted, ", ")))
 		}
 		if d.Archived {
+			if strings.TrimSpace(string(values[k])) == "null" {
+				continue
+			}
 			return "", nil, i18n.Invalid("err.field.archived", k)
 		}
 		cur := custom[k]

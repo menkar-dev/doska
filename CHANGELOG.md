@@ -9,6 +9,7 @@
   address them by key or name (a saved filter keeps the key, so a rename does not break it), the list of the search page
   has them in "Columns" (off until chosen), and the bulk bar and commands set them. The issue page does not show them yet. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
   (migration 035): the previous version does not start on an updated database, so make a copy first.**
+- An empty column opened by hand stays open after a reload.
 - A column name in two lines no longer touches the edges of its heading.
 - On a board without groups the name of a collapsed column no longer ends below a short column: a collapsed column is at least 200 px tall, and a longer name ends with an ellipsis; the count stays, and the full name is in the tooltip.
 - A name at its limit stays in its box and ends with an ellipsis: a status, a label or a person on the dashboard, on the Status and Sprints pages, in the fields of an issue; in the card of a simple board the name of a person wraps. A long label in the backlog is no longer cut at its start, and a title of one long word wraps on the Sprints page.

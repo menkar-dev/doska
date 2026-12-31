@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strconv"
@@ -646,5 +647,20 @@ func (t taskTx) DetachAll(ctx context.Context, sprint int64) error {
 
 func setSearch(ctx context.Context, tx *sql.Tx, id int64, text string) error {
 	_, err := tx.ExecContext(ctx, `UPDATE tasks SET search = ? WHERE id = ?`, text, id)
+	return err
+}
+
+type searchRow struct {
+	ID   int64  `json:"id"`
+	Text string `json:"text"`
+}
+
+func setSearchRows(ctx context.Context, tx *sql.Tx, rows []searchRow) error {
+	b, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE tasks SET search = x.text FROM json_to_recordset(CAST(? AS json)) AS x(id bigint, text text)
+		WHERE tasks.id = x.id`, string(b))
 	return err
 }
