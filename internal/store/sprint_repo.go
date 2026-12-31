@@ -38,8 +38,11 @@ func (r sprintUnits) Write(ctx context.Context, fn func(issue.SprintUnit) error)
 	return r.s.Write(ctx, func(tx Tx) error { return fn(newSprintUnit(r.s, tx)) })
 }
 
-// The counts are over sprint_members m, grouped by s.id.
-const sprintCols = `s.id, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points,
+// sprints is a view: it has no primary key to group by alone.
+const sprintOwnCols = `s.id, s.name, s.goal, s.state, s.start_date, s.end_date, s.capacity, s.started_at, s.completed_at, s.committed, s.scope_points`
+
+// The counts are over sprint_members m, grouped by sprintOwnCols.
+const sprintCols = sprintOwnCols + `,
 	COUNT(*) FILTER (WHERE m.category <> 'cancelled'),
 	COUNT(*) FILTER (WHERE m.category = 'done'),
 	COALESCE(SUM(m.points) FILTER (WHERE m.category <> 'cancelled'), 0),
@@ -68,7 +71,7 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 	// vis belongs to ON: a sprint with no visible issue stays in the list
 	rows, err := q.QueryContext(ctx, `SELECT `+sprintCols+sprintPartial(cond)+
 		` FROM sprints s LEFT JOIN sprint_members m ON m.sprint_id = s.id`+vis+
-		` WHERE `+where+` GROUP BY s.id`+sprintOrder, slices.Concat(vargs, vargs, args)...)
+		` WHERE `+where+` GROUP BY `+sprintOwnCols+sprintOrder, slices.Concat(vargs, vargs, args)...)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +187,7 @@ func (r sprintRepo) SprintTasks(ctx context.Context, id int64, openOnly bool) ([
 }
 
 func (r sprintRepo) NextMarked(ctx context.Context, visibleOnly bool) ([]issue.Ref, error) {
-	where, args := `t.next_sprint = 1`, []any(nil)
+	where, args := `t.sprint = `+draftIDSQL, []any(nil)
 	if vis, va := VisSQL(ctx, "t.project"); visibleOnly && vis != "" {
 		where, args = where+" AND "+vis, va
 	}

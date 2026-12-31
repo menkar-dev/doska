@@ -36,7 +36,7 @@ func (r projectRepo) ModeCounts(ctx context.Context, key string) (issue.ModeCoun
 			(SELECT COUNT(DISTINCT g.tag) FROM task_tags g JOIN t ON t.id = g.task_id),
 			(SELECT COUNT(*) FROM entries e JOIN t ON t.id = e.task_id WHERE e.kind = 'comment' AND e.deleted_at IS NULL),
 			(SELECT COUNT(*) FROM attachments a JOIN t ON t.id = a.task_id),
-			(SELECT COUNT(*) FROM (SELECT sprint FROM t WHERE sprint IS NOT NULL
+			(SELECT COUNT(*) FROM (SELECT sprint FROM t WHERE sprint IN (SELECT id FROM sprints)
 				UNION SELECT m.sprint_id FROM sprint_tasks m JOIN t ON t.id = m.task_id) x),
 			(SELECT COUNT(*) FROM t WHERE points IS NOT NULL),
 			(SELECT COUNT(*) FROM t WHERE type = 'epic'),

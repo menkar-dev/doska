@@ -236,12 +236,16 @@ func (t taskTx) Insert(ctx context.Context, r issue.Row) (int64, error) {
 	if r.Start != "" {
 		start = r.Start
 	}
+	sprint, err := t.sprintValue(ctx, r.Sprint, r.NextSprint)
+	if err != nil {
+		return 0, err
+	}
 	return InsertID(ctx, t.tx, `INSERT INTO tasks
-		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, next_sprint, author_id)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(`+accountSQL+`))`,
+		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, author_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(`+accountSQL+`))`,
 		r.Title, r.Description, sid, nullStr(r.Project), r.Priority, NormAssignee(r.Assignee),
 		r.Refs, due, r.Points, r.Hours, r.Value, r.Rank,
-		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, r.Sprint, start, flagInt(r.NextSprint), r.Author)
+		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, sprint, start, r.Author)
 }
 
 // accountSQL is the account of a signature; a merged agent's one is its main.
@@ -374,11 +378,15 @@ func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 	if n.DoneAt != "" {
 		doneAt = n.DoneAt
 	}
+	sprint, err := t.sprintValue(ctx, n.SprintID, n.NextSprint)
+	if err != nil {
+		return err
+	}
 	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET title=?, description=?, status_id=?, project=?, priority=?, assignee=?, refs=?,
-		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=?, next_sprint=? WHERE id=?`,
+		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=? WHERE id=?`,
 		n.Title, n.Description, sid, nullStr(n.Project), n.Priority, n.Assignee, n.Refs,
 		due, n.Points, n.Hours, n.Value, searchText(n.Title, n.Description, n.Refs, n.Project),
-		t.stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, n.SprintID, n.ExplicitMin, start, n.Custom, flagInt(n.NextSprint), id)
+		t.stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, sprint, n.ExplicitMin, start, n.Custom, id)
 	return err
 }
 
@@ -583,16 +591,29 @@ func (t taskTx) TaskProject(ctx context.Context, task int64) (string, error) {
 }
 
 func (t taskTx) MoveTask(ctx context.Context, task int64, to *int64) error {
-	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = ?, next_sprint = 0, updated_at = ? WHERE id = ?`, to, t.stamp(), task)
+	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = ?, updated_at = ? WHERE id = ?`, to, t.stamp(), task)
 	return err
 }
 
+// The value of tasks.sprint: next means the draft.
+func (t taskTx) sprintValue(ctx context.Context, sprint *int64, next bool) (any, error) {
+	if !next {
+		return sprint, nil
+	}
+	return ensureDraft(ctx, t.tx, t.stamp())
+}
+
+// on — into the draft, off — into no sprint.
 func (t taskTx) SetNextSprint(ctx context.Context, task int64, on, touch bool) error {
-	if !touch {
-		_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET next_sprint = ? WHERE id = ?`, flagInt(on), task)
+	to, err := t.sprintValue(ctx, nil, on)
+	if err != nil {
 		return err
 	}
-	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET next_sprint = ?, updated_at = ? WHERE id = ?`, flagInt(on), t.stamp(), task)
+	if !touch {
+		_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = ? WHERE id = ?`, to, task)
+		return err
+	}
+	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = ?, updated_at = ? WHERE id = ?`, to, t.stamp(), task)
 	return err
 }
 

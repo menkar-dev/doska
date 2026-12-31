@@ -89,7 +89,6 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 			cat = queueCat
 		}
 		in.order = statusCatRank[cat]*1000 + len(keys)
-		in.Href = statusSearch("status = " + jql.QuoteJQL(in.Label) + scope)
 		if in.Category == "done" {
 			z := 0
 			in.N7, in.SP7 = &z, jql.PtrCount(0)
@@ -137,7 +136,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		}
 		return 0
 	}
-	// Ссылка ищет по подписи, а jqlStatus берёт все ключи с той же подписью: число складывается из них же, иначе расходится с поиском.
+	// статусы с одной подписью читаются как один: число и ссылка — по всем их ключам
 	feeds := map[string][]string{}
 	labels, err := s.statuses.All(ctx)
 	if err != nil {
@@ -147,10 +146,11 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		low := strings.ToLower(infos[k].Label)
 		set := []string{k}
 		for _, l := range labels {
-			if (l.Key == infos[k].Label || strings.ToLower(l.Label) == low) && !slices.Contains(set, l.Key) {
+			if strings.ToLower(l.Label) == low && !slices.Contains(set, l.Key) {
 				set = append(set, l.Key)
 			}
 		}
+		infos[k].Href = statusSearch(statusIs(set) + scope)
 		for _, sk := range set {
 			feeds[sk] = append(feeds[sk], k)
 		}
@@ -301,7 +301,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 				if rk != "none" {
 					base = "parent = " + jql.QuoteJQL(rowHandle[rk])
 				}
-				cell.Href = statusSearch(base + " AND status = " + jql.QuoteJQL(c.Label) + scope)
+				cell.Href = statusSearch(base + " AND " + statusIs([]string{c.Key}) + scope)
 			}
 			row.Cells = append(row.Cells, cell)
 			row.Total += n
@@ -420,6 +420,13 @@ const blockedJQL = "is: blocked AND category NOT IN (done, cancelled)"
 
 func isBlockedOpen(t *issue.Task) bool {
 	return t.Category != "done" && t.Category != "cancelled" && len(t.BlockedByOpen) > 0
+}
+
+func statusIs(keys []string) string {
+	if len(keys) == 1 {
+		return "status = " + jql.QuoteJQL(keys[0])
+	}
+	return "status IN " + jqlKeyList(keys)
 }
 
 func jqlKeyList(keys []string) string {
