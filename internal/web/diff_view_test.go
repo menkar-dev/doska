@@ -56,9 +56,10 @@ func TestHistoryDiff(t *testing.T) {
 	}
 	has(got[0], "same:first line;del:port [80];add:port [443];")
 	has(got[1], "&lt;script&gt;", "same:port 443;")
-	has(got[2], "same:alpha;del:[bravo];add:[charlie];")
+	has(got[2], "same:alpha;del:bravo;add:charlie;")
 	has(got[3], "del:alpha;del:charlie;add:short;")
-	has(got[4], "del:delta;del:echo;")
+	has(got[4], "del:short;add:delta;add:echo;")
+	has(got[5], "del:delta;del:echo;")
 
 	var c struct{ ID int64 }
 	if err := json.Unmarshal(s.want(t, "POST", issue+"/comments", map[string]any{"text": "Привет, мир"}, 201), &c); err != nil {

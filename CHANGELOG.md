@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The history of an issue shows what changed in a text, as in git: press "changed" for the description, the references or a long own text field, or "Show changes" for an edited comment. Removed and added lines, changed words marked, unchanged parts folded. The earlier text is still there, and changes made before the update have a diff too.
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
   issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are on the issue page,
   editable in place, and in the create form; which fields a project and issue type show, ask for, require and in what
