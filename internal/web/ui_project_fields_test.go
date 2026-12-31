@@ -116,7 +116,8 @@ func TestBrowserProjectFieldShots(t *testing.T) {
 		}{{"desktop", 1280, 900, false, ""}, {"phone", 390, 844, false, ""}, {"desktop-dark", 1280, 900, true, ""}, {"desktop-bug", 1280, 900, false, "bug"}} {
 			u.dark(v.dark)
 			u.viewport(v.w, v.h)
-			u.open("/settings/projects/demo")
+			// another page first: a change of the hash alone loads nothing
+			u.open("/dashboard")
 			u.open("/settings/projects/demo#fields")
 			u.wait("таблица", `!!document.querySelector(".fs-table input:not(:disabled)")`)
 			if v.issueType != "" {
