@@ -274,7 +274,7 @@ func TestEditorKnowsTheTypesOfTheBoard(t *testing.T) {
 	e := newExtEnv(t)
 	e.owner.want(t, "POST", "/api/v1/issue-types", map[string]any{"name": "Spike"}, 201)
 	files := map[string]any{"files": []edFile{
-		{"manifest.json", `{"id":"note","name":"Note","version":"1.0.0","api":1}`},
+		{"manifest.json", `{"id":"note","name":"Note","version":"1.0.0","api":1,"points":["validate"]}`},
 		{"main.lua", `doska.validate "spikes" { event = "create", type = "spike", need = { assignee = true }, say = "who?" }`},
 		{"tests/rule.lua", edCase},
 	}}
