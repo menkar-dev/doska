@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- On a board without groups the name of a collapsed column no longer ends below a short column: a collapsed column is at least 200 px tall, and a longer name ends with an ellipsis.
+- On a board without groups the name of a collapsed column no longer ends below a short column: a collapsed column is at least 200 px tall, and a longer name ends with an ellipsis; the count stays, and the full name is in the tooltip.
 - A name at its limit stays in its box and ends with an ellipsis: a status, a label or a person on the dashboard, on the Status and Sprints pages, in the fields of an issue; in the card of a simple board the name of a person wraps. A long label in the backlog is no longer cut at its start, and a title of one long word wraps on the Sprints page.
 - On the planning page a long name of a sprint is shortened on its tab and on the "add" button of a backlog row: the button no longer runs under the panel of the sprint.
 - A placeholder or a value too long for its field ends with an ellipsis. In the search results a long name of an assignee no longer pushes the last columns out of the window, and the heading of a group wraps instead of being cut on a phone.

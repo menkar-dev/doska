@@ -73,13 +73,15 @@ func TestBrowserLayoutGuardCatches(t *testing.T) {
 					u.Errorf("%s: nothing scrolls on the board", b.name)
 				}
 				was := map[string]bool{}
-				for _, f := range g.probe("", "", b.moved) {
+				before, _ := g.probe("", "", b.moved)
+				for _, f := range before {
 					was[f.String()] = true
 				}
 				u.js(`(() => { const s = document.createElement("style"); s.id = "layout-break"; s.textContent = `+jsq(b.css)+`; document.head.append(s); })()`, nil)
 				var said []string
 				caught := false
-				for _, f := range g.probe("", "", b.moved) {
+				after, _ := g.probe("", "", b.moved)
+				for _, f := range after {
 					if was[f.String()] {
 						continue
 					}
@@ -97,6 +99,17 @@ func TestBrowserLayoutGuardCatches(t *testing.T) {
 					u.Errorf("%s: the probe did not answer with %q at %q; it said:\n  %s", b.name, b.rule, b.where, strings.Join(said, "\n  "))
 				}
 			}
+		}
+		u.open("/sprints/999999")
+		_, texts := g.probe("", "", false)
+		if why := g.unfit(texts); why != "an error page" {
+			u.Errorf("an error page passes as a screen: %q", why)
+		}
+		u.open("/dashboard")
+		u.js(`document.body.textContent = ""`, nil)
+		_, texts = g.probe("", "", false)
+		if why := g.unfit(texts); why != "no text to look at" {
+			u.Errorf("an empty screen passes: %q", why)
 		}
 	})
 }

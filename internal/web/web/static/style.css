@@ -283,6 +283,8 @@ main { padding: var(--s4); max-width: 1560px; margin: 0 auto; }
 .ver.spr { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .meta .ver.left { opacity: .8; font-style: italic; }
 h1 .chip, h2 .chip, h2 .pill { font-weight: 600; vertical-align: 3px; margin-left: 4px; }
+/* a pill cuts its text, so its baseline is its bottom edge */
+h2 .pill { vertical-align: middle; }
 
 .tid { color: var(--ink-2); font-weight: 600; font-size: var(--fs-s); white-space: nowrap; letter-spacing: .01em; }
 a.tid:hover { color: var(--link); }
@@ -456,7 +458,9 @@ form.filters.yt-bform { display: contents; }
 .board:not([data-lanes="none"]) .colh[data-empty].collapsed .vt { max-height: 4em; overflow: hidden; text-overflow: ellipsis; }
 /* without groups the name hangs under the heading: the column is as tall as a name of usual length, a longer one ends with an ellipsis */
 .board[data-lanes="none"] .col.collapsed { min-height: 200px; }
-.board[data-lanes="none"] .colh.collapsed .vt { max-height: 184px; overflow: hidden; text-overflow: ellipsis; }
+.board[data-lanes="none"] .colh.collapsed .vt { display: flex; max-height: 184px; }
+.board[data-lanes="none"] .colh.collapsed .vt-t { min-height: 0; overflow: hidden; text-overflow: ellipsis; }
+.board[data-lanes="none"] .colh.collapsed .vt-n { flex: none; white-space: pre; }
 .col { background: var(--sunk); border-radius: 0 0 var(--r-panel) var(--r-panel); padding: 6px; min-height: 64px; min-width: 0; }
 .col.collapsed { padding: 0; }
 .col.collapsed > *, .board .col.collapsed > .card, .col.lane-off { display: none; }
@@ -1371,8 +1375,8 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .sp-head > .muted { display: none; }
   .sp-head .yt-tools { display: flex !important; flex-wrap: wrap; gap: 6px; }
   .sp-head .yt-tools > .yt-btn { flex: 1 1 auto; justify-content: center; min-height: 40px; }
-  .sp-head .yt-tools > nav { flex: 1 1 100%; display: flex; }
-  .sp-head .yt-tools > nav > a { flex: 1; min-width: 0; display: block; line-height: 36px; overflow: hidden; text-overflow: ellipsis; text-align: center; white-space: nowrap; }
+  .sp-head .yt-tools > nav { flex: 1 1 100%; display: flex; overflow-x: auto; }
+  .sp-head .yt-tools > nav > a { flex: 1; min-width: 7em; display: block; line-height: 36px; overflow: hidden; text-overflow: ellipsis; text-align: center; white-space: nowrap; }
   .sp-row, .sp-row.in { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 6px 10px; min-height: 52px; }
   .sp-row > .pick { order: 0; }
   .sp-row .t, .sp-row.in .t { order: 5; flex: 1 1 100%; white-space: normal; padding-left: 28px; }

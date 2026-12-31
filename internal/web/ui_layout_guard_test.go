@@ -4,7 +4,6 @@ package web
 
 import (
 	_ "embed"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -81,7 +80,7 @@ var layoutSkips = []layoutSkip{
 // layoutOpen are the faults the guard found in today's UI and its branch left as they are: each has a card of its own
 // and goes away with it. Other keeps a line narrow: it names the box or the other text.
 var layoutOpen = []layoutSkip{
-	{Rule: "overlap", Sel: "svg.chart text", Other: "svg.chart text", Why: "DOSKA-420: the dates under a narrow chart run into each other, they are drawn on the server"},
+	{Rule: "overlap", Sel: "svg.cfd text[text-anchor=middle]", Other: "svg.cfd text[text-anchor=middle]", Why: "DOSKA-420: the dates under a narrow chart run into each other, they are drawn on the server"},
 	{Rule: "cut", Sel: ".grp-h .grp-meta", Other: ".grp", Why: "DOSKA-421: on a phone the heading of a group does not fit, its count and progress are cut by the box of the group"},
 }
 
@@ -133,6 +132,10 @@ func layoutPages(w *layoutWorld) []layoutPage {
 		{name: "board long names, open", path: "/?project=" + w.Long + "&sprint=&lanes=epic", ready: cards, do: layoutFoldJS(false, long...)},
 		{name: "board long names, collapsed", path: "/?project=" + w.Long + "&sprint=&lanes=epic", ready: cards, do: layoutFoldJS(true, long...)},
 		{name: "board long names, collapsed, no groups", path: "/?project=" + w.Long + "&sprint=&lanes=none", ready: cards, do: layoutFoldJS(true, long...)},
+		{name: "board long names, an empty column opened", path: "/?project=" + w.Long + "&sprint=&lanes=none", ready: cards,
+			do: layoutFoldJS(false, long...) + ";" + layoutEmptyJS, then: `!!document.querySelector(".board .colh[data-empty]:not(.collapsed)")`},
+		{name: "board long names, an empty column opened, by epic", path: "/?project=" + w.Long + "&sprint=&lanes=epic", ready: cards,
+			do: layoutFoldJS(false, long...) + ";" + layoutEmptyJS, then: `!!document.querySelector(".board .colh[data-empty]:not(.collapsed)")`},
 		{name: "board of a new project", path: "/?project=" + w.Blank, ready: `!!document.querySelector(".board .colh")`},
 		{name: "board of a new project, by epic", path: "/?project=" + w.Blank + "&lanes=epic", ready: `!!document.querySelector(".board .colh")`},
 		{name: "board filters", path: "/" + demo + "&sprint=active", ready: cards, do: `document.querySelector("details.yt-filters").open = true`, over: ".menu-box"},
@@ -186,9 +189,10 @@ func layoutFoldJS(on bool, keys ...string) string {
   h.querySelector(on ? ".cc" : ".vt").click(); } })(%s, %t)`, k, on)
 }
 
-// opens the strips of the empty columns, or makes them strips again
-const layoutEmptyJS = `((open) => { for (const h of document.querySelectorAll(".board .colh[data-empty]"))
-  if (h.classList.contains("collapsed") === open) h.querySelector(open ? ".vt" : ".cc").click(); })(%t)`
+// opens the strips of the empty columns
+const layoutEmptyJS = `(() => { const all = document.querySelectorAll(".board .colh[data-empty]");
+  if (!all.length) throw new Error("no empty column");
+  for (const h of all) if (h.classList.contains("collapsed")) h.querySelector(".vt").click(); })()`
 
 // Every area a reader can scroll, a little way down and right, or back. A page whose body hides its overflow does not
 // scroll, whatever sticks out of it.
@@ -220,9 +224,6 @@ type layoutGuard struct {
 	used   map[int]bool
 	probes int
 	texts  int
-	inJS   int
-	slow   []string
-	took   []string
 }
 
 func newLayoutGuard(u *U, skips []layoutSkip) *layoutGuard {
@@ -293,7 +294,7 @@ func (g *layoutGuard) state(name string) string {
 
 // probe runs the probe on the page as it is. root narrows it to a dialog, over names what lies over the page by design,
 // moved says that the areas are scrolled and a sticky heading may hide a line.
-func (g *layoutGuard) probe(root, over string, moved bool) []layoutFault {
+func (g *layoutGuard) probe(root, over string, moved bool) ([]layoutFault, int) {
 	u := g.u
 	// nothing is under the pointer: a hovered card shows its tools over its priority
 	u.cdp("Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": g.width - 2, "y": 2})
@@ -306,20 +307,26 @@ func (g *layoutGuard) probe(root, over string, moved bool) []layoutFault {
 		Faults []layoutFault `json:"faults"`
 		Used   []int         `json:"used"`
 		Texts  int           `json:"texts"`
-		MS     int           `json:"ms"`
 	}
-	// after a frame: what watches the size of things has answered
-	u.js("Promise.race([new Promise(requestAnimationFrame), new Promise((r) => setTimeout(r, 80))]).then(() => ("+layoutProbeJS+")("+string(opts)+"))", &res)
+	// after two frames: a ResizeObserver answers after the callbacks of the first
+	u.js("Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 100))]).then(() => ("+layoutProbeJS+")("+string(opts)+"))", &res)
 	g.probes++
 	g.texts += res.Texts
-	g.inJS += res.MS
-	if res.MS > 300 {
-		g.slow = append(g.slow, fmt.Sprintf("%d ms for %d texts", res.MS, res.Texts))
-	}
 	for _, i := range res.Used {
 		g.used[i] = true
 	}
-	return res.Faults
+	return res.Faults, res.Texts
+}
+
+// unfit says why a probe of this page proves nothing: an error page has its places right too.
+func (g *layoutGuard) unfit(texts int) string {
+	if g.u.jsBool(`!!document.querySelector(".errpage")`) {
+		return "an error page"
+	}
+	if texts == 0 {
+		return "no text to look at"
+	}
+	return ""
 }
 
 var layoutVolatile = regexp.MustCompile(`\[[^\]]*\]|\.(p[0-9]|is-blocked|unest|on|over|filtered)\b`)
@@ -327,7 +334,12 @@ var layoutVolatile = regexp.MustCompile(`\[[^\]]*\]|\.(p[0-9]|is-blocked|unest|o
 // check probes a state and keeps what it found: one finding for a fault met in many states.
 func (g *layoutGuard) check(name, root, over string, moved bool) {
 	state := g.state(name)
-	for _, f := range g.probe(root, over, moved) {
+	faults, texts := g.probe(root, over, moved)
+	if why := g.unfit(texts); why != "" {
+		g.u.Errorf("%s: %s at %s", state, why, g.u.url())
+		return
+	}
+	for _, f := range faults {
 		key := f.Rule + " " + layoutVolatile.ReplaceAllString(f.El, "") + " " + layoutVolatile.ReplaceAllString(f.Box, "") + " " + f.Side
 		fd := g.found[key]
 		if fd == nil {
@@ -343,8 +355,7 @@ func (g *layoutGuard) check(name, root, over string, moved bool) {
 	}
 }
 
-// UI_SHOTS=<folder> keeps a picture of every fault; UI_SHOTS=log writes them into the test log as base64, for a run in a
-// container.
+// UI_SHOTS=<folder> keeps a picture of every fault.
 var layoutShots = os.Getenv("UI_SHOTS")
 
 // picture is the place of a fault as the reader sees it, the text outlined.
@@ -378,10 +389,6 @@ func (g *layoutGuard) picture(f layoutFault, n int) string {
 		u.Fatalf("the picture: %v", err)
 	}
 	name := fmt.Sprintf("layout-%03d-%s.png", n, f.Rule)
-	if layoutShots == "log" {
-		u.Logf("PICTURE %s %s", name, base64.StdEncoding.EncodeToString(out.Data))
-		return name
-	}
 	os.MkdirAll(layoutShots, 0o755)
 	if err := os.WriteFile(filepath.Join(layoutShots, name), out.Data, 0o644); err != nil {
 		u.Fatalf("the picture: %v", err)
@@ -392,7 +399,6 @@ func (g *layoutGuard) picture(f layoutFault, n int) string {
 // page opens a screen in both languages and probes it in the six looks.
 func (g *layoutGuard) page(p layoutPage) {
 	u := g.u
-	started := time.Now()
 	for _, lang := range []string{"en", "ru"} {
 		g.setLang(lang)
 		opened := false
@@ -414,7 +420,6 @@ func (g *layoutGuard) page(p layoutPage) {
 			}
 		}
 	}
-	g.took = append(g.took, fmt.Sprintf("%s %v", p.name, time.Since(started).Round(10*time.Millisecond)))
 }
 
 func (g *layoutGuard) moved(name string) {
@@ -436,11 +441,10 @@ var layoutBoardStates = [3][2]struct {
 }
 
 // board is the board of a project in its own states: they are switched on the page, a reload only for the language and
-// the grouping. The backlog panel is collapsed in every second state; once in a load the areas are scrolled and the
-// strips of the empty columns are opened.
+// the grouping. The backlog panel is collapsed in half of the states, with open and with collapsed columns; once in a
+// load the areas are scrolled.
 func (g *layoutGuard) board(name, query string, lanes, cols []string) {
 	u := g.u
-	started := time.Now()
 	load := 0
 	for _, lang := range []string{"en", "ru"} {
 		g.setLang(lang)
@@ -466,32 +470,33 @@ func (g *layoutGuard) board(name, query string, lanes, cols []string) {
 						state += ", collapsed"
 					}
 					if !g.do(state, fmt.Sprintf(`document.querySelector("button[data-size=%s]").click()`, st.size)) ||
-						!g.do(state, layoutFoldJS(st.folded, cols...)) || !g.do(state, layoutFoldJS(i%2 == 0, "panel:backlog")) {
+						!g.do(state, layoutFoldJS(st.folded, cols...)) || !g.do(state, layoutFoldJS((look+i)%2 == 0, "panel:backlog")) {
 						continue
 					}
 					g.check(state, "", "", false)
 					if look == load%3 && !st.folded {
 						g.moved(state)
-						if g.do(state, fmt.Sprintf(layoutEmptyJS, true)) {
-							g.check(state+", an empty column opened", "", "", false)
-							g.do(state, fmt.Sprintf(layoutEmptyJS, false))
-						}
 					}
 				}
 			}
 			load++
 		}
 	}
-	g.took = append(g.took, fmt.Sprintf("%s %v", name, time.Since(started).Round(10*time.Millisecond)))
 }
 
 func (g *layoutGuard) report() {
 	u := g.u
-	u.Logf("layout guard: %d probes of %d texts, %d ms in the page; slow: %s\n%s", g.probes, g.texts, g.inJS, strings.Join(g.slow, "; "), strings.Join(g.took, "; "))
+	u.Logf("layout guard: %d probes of %d texts", g.probes, g.texts)
 	for i, k := range g.skips {
-		if !g.used[i] {
-			u.Errorf("the line %s %s (%s) met nothing: remove it from layoutSkips or layoutOpen", k.Rule, k.Sel, k.Why)
+		if g.used[i] {
+			continue
 		}
+		// what meets a line depends on the fonts: only the machine of the full run judges the lists
+		say := u.Logf
+		if os.Getenv("UI_REQUIRE_CHROME") != "" {
+			say = u.Errorf
+		}
+		say("the line %s %s (%s) met nothing: remove it from layoutSkips or layoutOpen", k.Rule, k.Sel, k.Why)
 	}
 	if len(g.found) == 0 {
 		return
@@ -518,20 +523,16 @@ func (g *layoutGuard) report() {
 // window and things a state hides.
 func TestBrowserLayoutGuard(t *testing.T) {
 	uiTest(t, func(u *U) {
-		started := time.Now()
 		w := u.layoutWorld()
 		u.login()
 		u.slowRefresh()
 		g := newLayoutGuard(u, append(append([]layoutSkip{}, layoutSkips...), layoutOpen...))
 		// also when a step stops the test: what was found until then is told
 		defer g.report()
-		g.took = append(g.took, fmt.Sprintf("the world %v", time.Since(started).Round(10*time.Millisecond)))
-
 		g.board("board", "project="+w.Demo+"&sprint=active", []string{"none", "epic", "assignee"},
 			[]string{"ready", "in_progress", "review", "waiting_owner", "done"})
 		for _, p := range layoutPages(w) {
 			g.page(p)
 		}
-		g.took = append(g.took, fmt.Sprintf("all %v", time.Since(started).Round(10*time.Millisecond)))
 	})
 }
