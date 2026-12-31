@@ -13,7 +13,8 @@ import (
 type ScreenRow struct {
 	Project, Type, Field       string
 	OnCreate, OnView, Required bool
-	Pos                        int // 0 — the default place
+	Pos                        int      // 0 — the default place
+	Simple                     []string // projects in the simple mode: no line is about them
 }
 
 // ScreenField is what holds for one field of the issues of one project and type.
@@ -90,7 +91,7 @@ func builtinScreen(custom []FieldDef) Screen {
 
 // specificity of a row for a project and type: 0 — not about them
 func (r ScreenRow) specificity(project, typ string) (int, string) {
-	if r.Project != "" && r.Project != project || r.Type != "" && r.Type != typ {
+	if r.Project != "" && r.Project != project || r.Type != "" && r.Type != typ || slices.Contains(r.Simple, project) {
 		return 0, ""
 	}
 	switch {
@@ -162,7 +163,7 @@ func (f ScreenField) label() any {
 	return f.Key
 }
 
-// requiredScreen is nil when nothing is configured, so a board without a configuration reads no more than before.
+// requiredScreen is nil while no line requires a field.
 func requiredScreen(ctx context.Context, r ValueReads, project, typ string) (Screen, error) {
 	rows, err := r.ScreenRows(ctx)
 	if err != nil || !slices.ContainsFunc(rows, func(x ScreenRow) bool { return x.Required }) {
@@ -233,10 +234,6 @@ func (u *upd) emptied(key string) bool {
 }
 
 func (u *upd) required(ctx context.Context) error {
-	// a simple project keeps its own card
-	if u.nextWF.Project != "" {
-		return nil
-	}
 	screen, err := requiredScreen(ctx, u.tx, u.d.next.Project, u.d.next.Type)
 	if err != nil {
 		return err
