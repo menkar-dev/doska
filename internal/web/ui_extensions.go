@@ -21,6 +21,7 @@ type extensionList struct {
 type projectExtensions struct {
 	Project          string
 	ReadOnly, AllOff bool
+	Asleep           bool // the project is in the simple mode
 	MaxFails         int
 	List             []service.ProjectExtensionDTO
 }

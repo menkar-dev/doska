@@ -19,7 +19,8 @@ import (
 const extensionErrorsShown = 20
 
 type compiledRule struct {
-	program  extension.Program
+	program  extension.Program // nil when the tables answer without it
+	rules    extension.Rules
 	settings []extension.Setting
 }
 
@@ -89,17 +90,20 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			if c, err = compilePackage(v.Package); err != nil {
+			if c, err = compilePackage(v); err != nil {
 				// not cached: tried again after the next change of the packages
 				log.Printf("extension %s: %v", e.ID, err)
 				c.program = extension.Broken(err)
+				if c.rules, ok = extension.ReadStored(v.Checks); !ok {
+					c.rules.Status = true
+				}
 			} else {
 				compiled[e.Current] = c
 			}
 		} else {
 			compiled[e.Current] = c
 		}
-		rule := &extension.Rule{Version: e.Current, ID: e.ID, Name: e.Name, Program: c.program, Fails: e.Fails,
+		rule := &extension.Rule{Version: e.Current, ID: e.ID, Name: e.Name, Rules: c.rules, Program: c.program, Fails: e.Fails,
 			Projects: map[string]bool{}, Settings: map[string]map[string]any{}, Missing: map[string]string{}}
 		for _, u := range e.Uses {
 			rule.Projects[u.Project] = u.Strict
@@ -112,16 +116,22 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 	return nil
 }
 
-func compilePackage(data []byte) (c compiledRule, err error) {
-	p, err := extension.Read(data)
+// compilePackage does not run the code of a package that has only tables.
+func compilePackage(v *issue.ExtensionVersion) (c compiledRule, err error) {
+	p, err := extension.Read(v.Package)
 	if err != nil {
 		return c, err
+	}
+	c.settings = p.Settings
+	if rules, ok := extension.ReadStored(v.Checks); ok && !rules.NeedsScript() {
+		c.rules = rules
+		return c, nil
 	}
 	prog, err := p.Compile()
 	if err != nil {
 		return c, err
 	}
-	c.program, c.settings = prog, p.Settings
+	c.program, c.rules = prog, p.Rules
 	return c, nil
 }
 
@@ -148,15 +158,25 @@ func (s *ExtensionService) stored(ctx context.Context) (map[projectExtension]map
 
 // settingsOf the version in use; none when its package cannot be read.
 func (s *ExtensionService) settingsOf(ctx context.Context, e *issue.ExtensionRow) ([]extension.Setting, error) {
+	settings, _, err := s.inUse(ctx, e)
+	return settings, err
+}
+
+func (s *ExtensionService) inUse(ctx context.Context, e *issue.ExtensionRow) ([]extension.Setting, extension.Rules, error) {
 	v, err := s.repo.ExtensionVersion(ctx, e.Current)
 	if err != nil {
-		return nil, err
+		return nil, extension.Rules{}, err
 	}
 	p, err := extension.Read(v.Package)
 	if err != nil {
-		return nil, nil
+		return nil, extension.Rules{}, nil
 	}
-	return p.Settings, nil
+	// a version installed before the tables were kept has the one rule there was
+	rules, ok := extension.ReadStored(v.Checks)
+	if !ok {
+		rules.Status = true
+	}
+	return p.Settings, rules, nil
 }
 
 // Watch reads the packages again when another process of the board has changed them.
@@ -475,7 +495,7 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 				return err
 			}
 		} else if _, err := tx.AddExtensionVersion(ctx, issue.ExtensionVersion{Extension: p.ID, Version: p.Version, Name: p.Name,
-			Author: p.Author, Description: p.Description, Package: data, InstalledAt: s.stamp(), InstalledBy: author}); err != nil {
+			Author: p.Author, Description: p.Description, Package: data, Checks: p.Rules.Stored(), InstalledAt: s.stamp(), InstalledBy: author}); err != nil {
 			return err
 		}
 		key := "au.ext_installed"
@@ -591,6 +611,10 @@ func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]Pr
 	if err != nil {
 		return nil, err
 	}
+	w, err := s.statuses.ProjectModel(ctx, project)
+	if err != nil {
+		return nil, err
+	}
 	lang := i18n.LangOfCtx(ctx)
 	out := []ProjectExtensionDTO{}
 	for _, e := range rows {
@@ -600,7 +624,7 @@ func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]Pr
 				d.On, d.Strict = true, u.Strict
 			}
 		}
-		settings, err := s.settingsOf(ctx, e)
+		settings, rules, err := s.inUse(ctx, e)
 		if err != nil {
 			return nil, err
 		}
@@ -613,12 +637,26 @@ func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]Pr
 			}
 			d.Settings = append(d.Settings, one)
 		}
+		d.Rules = projectRules(e.ID, rules, extension.Speaker{Lang: lang, Workflow: w, Settings: settings}, values)
 		out = append(out, d)
 	}
 	slices.SortStableFunc(out, func(a, b ProjectExtensionDTO) int {
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
 	return out, nil
+}
+
+func projectRules(id string, rules extension.Rules, say extension.Speaker, stored map[string]any) []ProjectRuleDTO {
+	say.Values, _ = extension.Effective(say.Settings, stored)
+	var out []ProjectRuleDTO
+	if rules.Status {
+		out = append(out, ProjectRuleDTO{When: say.Script().When, Then: say.Script().Then})
+	}
+	for _, c := range rules.Checks {
+		x := say.Say(c)
+		out = append(out, ProjectRuleDTO{Name: x.Name, Rule: c.Rule(id), When: x.When, Then: x.Then})
+	}
+	return out
 }
 
 type settingChange struct {

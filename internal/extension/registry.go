@@ -9,6 +9,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/luarule"
 )
 
@@ -24,6 +25,8 @@ const (
 // Program is a compiled package.
 type Program interface {
 	Run(event, settings map[string]any, l luarule.Limits) (luarule.Verdict, error)
+	// RunCheck asks the function of the named check.
+	RunCheck(name string, event, settings map[string]any, l luarule.Limits) (luarule.Verdict, error)
 }
 
 // Broken is the program of an installed package that does not load: its rule stays and fails, as any broken one.
@@ -35,11 +38,16 @@ func (b broken) Run(map[string]any, map[string]any, luarule.Limits) (luarule.Ver
 	return luarule.Verdict{}, &luarule.Error{Text: b.err.Error()}
 }
 
+func (b broken) RunCheck(string, map[string]any, map[string]any, luarule.Limits) (luarule.Verdict, error) {
+	return b.Run(nil, nil, luarule.Limits{})
+}
+
 // Rule is one extension that is on somewhere.
 type Rule struct {
 	Version  int64
 	ID, Name string
-	Program  Program
+	Rules    Rules
+	Program  Program // nil when the tables answer without it
 	Fails    int
 	Projects map[string]bool // project -> strict
 	// by project: what doska.settings holds there, and a required setting that has no value
@@ -85,7 +93,7 @@ func (g *Registry) Begin() issue.RuleRun {
 	if len(rules) == 0 {
 		return nil
 	}
-	return &session{g: g, rules: rules, off: map[*Rule]bool{}}
+	return &session{g: g, rules: rules, off: map[*Rule]bool{}, broke: map[*Rule]bool{}, worked: map[*Rule]bool{}}
 }
 
 // session is one write: its share of time and what has to be stored after it.
@@ -93,6 +101,8 @@ type session struct {
 	g       *Registry
 	rules   []*Rule
 	off     map[*Rule]bool // turned off during this write
+	broke   map[*Rule]bool // failed in this write
+	worked  map[*Rule]bool // answered in this write by a function of a check
 	spent   time.Duration
 	preview bool
 	report  issue.RuleReport
@@ -104,12 +114,12 @@ func (s *session) Wants(project string) bool {
 	return slices.ContainsFunc(s.rules, func(r *Rule) bool { _, ok := r.Projects[project]; return ok && !s.off[r] })
 }
 
-func (s *session) Ask(project string, task int64, facts func() (map[string]any, error)) ([]issue.RuleAnswer, error) {
+func (s *session) Ask(e *issue.RuleEvent) ([]issue.RuleAnswer, error) {
 	var out []issue.RuleAnswer
-	var event map[string]any
+	project := e.Project()
 	for _, r := range s.rules {
 		strict, ok := r.Projects[project]
-		if !ok || s.off[r] {
+		if !ok || s.off[r] || !r.asks(e.Name) {
 			continue
 		}
 		a := issue.RuleAnswer{ID: r.ID, Name: r.Name, Strict: strict}
@@ -119,38 +129,97 @@ func (s *session) Ask(project string, task int64, facts func() (map[string]any, 
 			out = append(out, a)
 			continue
 		}
-		left := WriteTime - s.spent
-		if left < time.Millisecond {
-			a.Kind, a.Reason = issue.RuleBroken, issue.Ev("ev.ext.no_time", int(WriteTime/time.Millisecond))
-			out = append(out, a)
-			continue
-		}
-		if event == nil {
-			var err error
-			if event, err = facts(); err != nil {
+		if r.Rules.Status && e.Name == luaapi.EventStatus {
+			got, failed, err := s.run(r, "", e, a)
+			if err != nil {
 				return nil, err
 			}
-		}
-		limit := min(CallTime, left)
-		at := time.Now()
-		v, err := r.Program.Run(event, r.Settings[project], luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial})
-		s.spent += time.Since(at)
-		if err == nil {
-			s.succeeded(r)
-			if v.Kind != "" {
-				a.Kind, a.Text = v.Kind, v.Text
-				out = append(out, a)
+			if got.Kind != "" {
+				out = append(out, got)
 			}
-			continue
+			if failed {
+				s.failed(r, e.Task, got.Reason)
+			} else if got.Kind != issue.RuleBroken {
+				s.succeeded(r)
+			}
 		}
-		a.Kind, a.Reason = issue.RuleBroken, Reason(err)
-		out = append(out, a)
-		// a call cut short or not started because of the others says nothing about this rule
-		if !errors.Is(err, luarule.ErrBusy) && (!errors.Is(err, luarule.ErrTime) || limit == CallTime) {
-			s.failed(r, task, a.Reason)
+		for i := range r.Rules.Checks {
+			c := &r.Rules.Checks[i]
+			if s.off[r] {
+				break
+			}
+			got, err := s.check(r, c, e, a)
+			if err != nil {
+				return nil, err
+			}
+			if got.Kind != "" {
+				out = append(out, got)
+			}
 		}
 	}
 	return out, nil
+}
+
+// asks: something of the package is about this event.
+func (r *Rule) asks(event string) bool {
+	return r.Rules.Status && event == luaapi.EventStatus ||
+		slices.ContainsFunc(r.Rules.Checks, func(c Check) bool { return slices.Contains(c.Event, event) })
+}
+
+// check asks one doska.validate; an empty Kind lets the change pass.
+func (s *session) check(r *Rule, c *Check, e *issue.RuleEvent, a issue.RuleAnswer) (issue.RuleAnswer, error) {
+	settings := r.Settings[e.Project()]
+	a.Name, a.Rule = r.Name+" / "+c.Name, r.ID+"/"+c.Name
+	if ok, err := c.matches(e, settings); !ok || err != nil {
+		return issue.RuleAnswer{}, err
+	}
+	if !c.Run {
+		var err error
+		a.Kind, a.Text, a.Reason, err = c.answer(e, settings)
+		return a, err
+	}
+	got, failed, err := s.run(r, c.Name, e, a)
+	if err != nil {
+		return got, err
+	}
+	if failed {
+		s.broke[r] = true
+		s.failed(r, e.Task, issue.Ev("ev.ext.check", c.Name, got.Reason))
+	} else if got.Kind != issue.RuleBroken {
+		s.worked[r] = true
+	}
+	return got, nil
+}
+
+// run starts the engine, name "" for the status rule. failed: the error is to be counted.
+func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnswer) (_ issue.RuleAnswer, failed bool, _ error) {
+	left := WriteTime - s.spent
+	if left < time.Millisecond {
+		a.Kind, a.Reason = issue.RuleBroken, issue.Ev("ev.ext.no_time", int(WriteTime/time.Millisecond))
+		return a, false, nil
+	}
+	event, err := e.Facts()
+	if err != nil {
+		return a, false, err
+	}
+	limit := min(CallTime, left)
+	l := luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial}
+	settings := r.Settings[e.Project()]
+	at := time.Now()
+	var v luarule.Verdict
+	if name == "" {
+		v, err = r.Program.Run(event, settings, l)
+	} else {
+		v, err = r.Program.RunCheck(name, event, settings, l)
+	}
+	s.spent += time.Since(at)
+	if err == nil {
+		a.Kind, a.Text = v.Kind, v.Text
+		return a, false, nil
+	}
+	a.Kind, a.Reason = issue.RuleBroken, Reason(err)
+	// a call cut short or not started because of the others says nothing about this rule
+	return a, !errors.Is(err, luarule.ErrBusy) && (!errors.Is(err, luarule.ErrTime) || limit == CallTime), nil
 }
 
 func (s *session) Created(task int64) {
@@ -211,6 +280,12 @@ func (s *session) failed(r *Rule, task int64, reason i18n.M) {
 }
 
 func (s *session) End(ctx context.Context) {
+	// a package has many checks: one that works does not forgive another that fails in the same write
+	for r := range s.worked {
+		if !s.broke[r] && !s.off[r] {
+			s.succeeded(r)
+		}
+	}
 	if (len(s.report.Failures) > 0 || len(s.report.States) > 0) && s.g.Persist != nil {
 		s.g.Persist(ctx, s.report)
 	}

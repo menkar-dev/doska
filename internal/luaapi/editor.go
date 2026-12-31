@@ -17,6 +17,7 @@ type Item struct {
 	Values   string  `json:"values,omitempty"`
 	Params   []Param `json:"params,omitempty"`
 	Tests    bool    `json:"tests,omitempty"` // only in files under tests/
+	Old      bool    `json:"old,omitempty"`   // known and not offered
 }
 
 // Editor is this description as the editor on the board takes it: what is under each class, and the globals under "".
@@ -61,12 +62,27 @@ func ForEditor() Editor {
 		}
 		d.Classes[class] = append(d.Classes[class], Item{Name: name, Type: typ, Doc: doc})
 	}
+	old := func(class, name string) {
+		for i := range d.Classes[class] {
+			if d.Classes[class][i].Name == name {
+				d.Classes[class][i].Old = true
+			}
+		}
+	}
 	table("", classDoska, classDoska, "")
 	table(classDoska, Settings.Name, classSettings, Settings.Doc)
 	for _, p := range Points {
+		if p.Table != "" {
+			fn(classDoska, p.Register, p.Doc, "", false, Param{"name", "string"}, Param{"check", p.Table})
+			continue
+		}
 		group, name, _ := strings.Cut(p.Register, ".")
 		table(classDoska, group, classDoska+"."+group, "")
 		fn(classDoska+"."+group, name, p.Doc, "", false, Param{"rule", "fun(e: " + p.Event + ")"})
+		if p.Old != "" {
+			old(classDoska, group)
+			old(classDoska+"."+group, name)
+		}
 	}
 	for _, a := range Answers {
 		fn(classDoska, a.Name, a.Doc, "doska.Answer", false, Param{"text", "string"})

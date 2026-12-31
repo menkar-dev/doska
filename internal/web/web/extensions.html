@@ -33,6 +33,19 @@
   </form></dialog>{{end}}
 </section>{{end}}
 
+{{define "ext-rules"}}{{with .}}<details class="ext-rules" open><summary>{{tr "set.ext_rules"}}</summary><ul>
+        {{range .}}<li data-ext-rule="{{.Rule}}">{{if .Name}}<b>{{.Name}}</b> · {{end}}{{.When}} → {{.Then}}</li>{{end}}
+      </ul></details>{{end}}{{end}}
+
+{{define "ext-asleep"}}<section class="ps-sec" id="extensions" data-sec="extensions" data-ext-asleep aria-labelledby="h-extensions">
+  <header><h2 id="h-extensions">{{tr "set.ext_title"}}</h2><p>{{tr "set.ext_asleep"}}</p></header>
+  <div class="body">
+  {{range .List}}{{if .On}}<div class="ext-p" data-ext="{{.ID}}"><b>{{.Name}}</b>
+    <div class="ext-b"><p>{{.Description}}</p>{{template "ext-rules" .Rules}}</div>
+  </div>{{end}}{{end}}
+  </div>
+</section>{{end}}
+
 {{define "ext-project"}}<section class="ps-sec" id="extensions" data-sec="extensions" data-ext-project="{{.Project}}" aria-labelledby="h-extensions">
   <header><h2 id="h-extensions">{{tr "set.ext_title"}}</h2><p>{{tr "set.ext_psub"}}</p></header>
   {{template "ext-off-note" .AllOff}}
@@ -40,6 +53,7 @@
   {{range .List}}<div class="ext-p{{if ne .State "on"}} off{{end}}" data-ext="{{.ID}}">
     <label><input type="checkbox" data-track data-ext-use {{if .On}}checked{{end}} {{if or $.ReadOnly (ne .State "on")}}disabled{{end}}> <b>{{.Name}}</b></label>
     <div class="ext-b"><p>{{.Description}}</p><p><a href="/settings/extensions/{{.ID}}#code">{{tr "set.ext_code"}}</a></p>
+      {{template "ext-rules" .Rules}}
       {{if eq .State "on"}}<label class="ext-strict" {{if not .On}}hidden{{end}}><input type="checkbox" data-track data-ext-strict {{if .Strict}}checked{{end}} {{if $.ReadOnly}}disabled{{end}}> {{tr "set.ext_strict"}}</label>
       {{else if eq .State "errors"}}<p><span class="bad">{{tr "set.ext_self_project" $.MaxFails}}</span></p>
       {{else}}<p>{{tr "set.ext_off_project"}}</p>{{end}}

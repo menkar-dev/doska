@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -64,13 +65,23 @@ func ruled(rule string, err error) error {
 	return &RuledError{Rules: []string{rule}, Err: err}
 }
 
-// RulesOf names the standard rules that refused or warned; nil when none of them did.
+// RulesOf names the rules that refused or warned: of the standard process, and the checks of extensions with the id of
+// the extension before the name. nil when none of them did.
 func RulesOf(err error) []string {
 	var re *RuledError
 	if errors.As(err, &re) {
 		return re.Rules
 	}
 	var out []string
+	var ext *RefusedError
+	if errors.As(err, &ext) {
+		for _, r := range ext.List {
+			if r.Rule != "" {
+				out = append(out, r.Rule)
+			}
+		}
+		return out
+	}
 	for _, l := range UnmetOf(err) {
 		if l.Rule != "" && !slices.Contains(out, l.Rule) {
 			out = append(out, l.Rule)
@@ -95,8 +106,9 @@ var transitionRules = []transitionRule{
 }
 
 type ruleHit struct {
-	rule, field, label string // rule is "" for an extension
+	rule, field, label string
 	unmet              []string
+	event              string // of an extension: what it was asked about
 }
 
 // Структурой: в тексте пункта может быть «; ».
@@ -166,8 +178,11 @@ func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to
 	return block, warn, nil
 }
 
-// statusStep is one change of status put to the rules of one project.
-type statusStep struct {
+// ruleStep is one event put to the rules of one project. The standard ones are asked about a change of status only.
+type ruleStep struct {
+	event    string
+	sprint   string
+	why      string
 	state    *State            // the issue as the step leaves it, in the project whose rules are asked
 	from, to *workflow.WStatus // from is nil for an issue that is new to the project
 	fromCat  string
@@ -181,19 +196,32 @@ type stepsAsk struct {
 	custom   string
 	tags     []string // nil: read them
 	blockers []int64  // of a new issue, which has no links yet
+	parent   *int64   // nil: it does not change
+	comment  string
 	ack      bool
 	warned   *[]string
 }
 
+func movedKey(event, key string) string {
+	if event == luaapi.EventStatus {
+		return key
+	}
+	return key + "_other"
+}
+
 // askRules is the only place where a write asks the rules. A refusal of any step (400) comes before the warnings of
 // all of them (WarnError, without ack).
-func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []statusStep) ([]i18n.M, error) {
+func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []ruleStep) ([]i18n.M, error) {
 	var events []i18n.M
 	var warn []ruleHit
+	reads := &ruleReads{custom: a.custom, tags: a.tags, blockers: a.blockers, parent: a.parent}
 	for _, st := range steps {
-		block, soft, err := evalTransitionRules(ctx, tx, st.state.Project, a.custom, st.fromCat, st.to.Category)
-		if err != nil {
-			return nil, err
+		var block, soft []ruleHit
+		if st.event == luaapi.EventStatus {
+			var err error
+			if block, soft, err = evalTransitionRules(ctx, tx, st.state.Project, a.custom, st.fromCat, st.to.Category); err != nil {
+				return nil, err
+			}
 		}
 		if len(block) > 0 {
 			parts, names := make([]string, len(block)), make([]string, len(block))
@@ -202,7 +230,7 @@ func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []statusStep)
 			}
 			return nil, &RuledError{Rules: names, Err: i18n.Invalid("err.rules.unmet", a.handle, strings.Join(parts, " | "))}
 		}
-		answers, err := askExtensions(ctx, tx, a, st)
+		answers, err := askExtensions(ctx, tx, a, st, reads)
 		if err != nil {
 			return nil, err
 		}
@@ -210,20 +238,26 @@ func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []statusStep)
 		for _, x := range answers {
 			switch {
 			case x.Kind == RuleRefuse:
-				refused = append(refused, RuleRefusal{Name: x.Name, Text: x.Text})
+				refused = append(refused, RuleRefusal{Name: x.Name, Rule: x.Rule, Text: x.Text})
 			case x.Kind == RuleBroken && x.Strict:
-				refused = append(refused, RuleRefusal{Name: x.Name, Text: Ev("ev.ext_strict", x.Reason)})
+				refused = append(refused, RuleRefusal{Name: x.Name, Rule: x.Rule, Text: Ev("ev.ext_strict", x.Reason)})
 			case x.Kind == RuleBroken:
-				events = append(events, Ev("ev.ext_broke", x.Name, x.Reason))
+				events = append(events, Ev(movedKey(st.event, "ev.ext_broke"), x.Name, x.Reason))
 			case x.Kind == RuleWarn:
-				soft = append(soft, ruleHit{field: "ext:" + x.ID, label: x.Name, unmet: []string{x.Text}})
+				soft = append(soft, ruleHit{rule: x.Rule, field: "ext:" + x.ID, label: x.Name, unmet: []string{x.Text}, event: st.event})
 			}
 		}
 		if len(refused) > 0 {
-			return nil, &RefusedError{Handle: a.handle, To: st.to.Label, List: refused}
+			to := st.to.Label
+			if st.event == luaapi.EventSprintEnter || st.event == luaapi.EventSprintLeave {
+				to = st.sprint
+			}
+			return nil, &RefusedError{Event: st.event, Handle: a.handle, To: to, List: refused}
 		}
 		for _, h := range soft {
-			same := func(x ruleHit) bool { return x.field == h.field && slices.Equal(x.unmet, h.unmet) }
+			same := func(x ruleHit) bool {
+				return x.field == h.field && x.label == h.label && slices.Equal(x.unmet, h.unmet)
+			}
 			if !slices.ContainsFunc(warn, same) {
 				warn = append(warn, h)
 			}
@@ -238,8 +272,8 @@ func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []statusStep)
 		warnings = append(warnings, h.String())
 		lists = append(lists, UnmetList{Field: h.field, Label: h.label, Items: h.unmet, Rule: h.rule})
 		key := "ev.moved_unmet"
-		if h.rule == "" {
-			key = "ev.ext_warned"
+		if h.event != "" {
+			key = movedKey(h.event, "ev.ext_warned")
 		}
 		events = append(events, Ev(key, h.label, strings.Join(h.unmet, "; ")))
 	}
@@ -252,13 +286,13 @@ func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []statusStep)
 	return events, nil
 }
 
-func askExtensions(ctx context.Context, tx RuleFacts, a stepsAsk, st statusStep) ([]RuleAnswer, error) {
+func askExtensions(ctx context.Context, tx RuleFacts, a stepsAsk, st ruleStep, reads *ruleReads) ([]RuleAnswer, error) {
 	s := tx.Extensions()
 	if s == nil || st.simple || !s.Wants(st.state.Project) {
 		return nil, nil
 	}
-	m := moveAsk{task: a.task, who: a.who, state: st.state, from: st.from, to: st.to, tags: a.tags, blockers: a.blockers}
-	return m.answers(ctx, tx, s)
+	return s.Ask(&RuleEvent{Name: st.event, Task: a.task, Who: a.who, By: ByOf(ctx), State: st.state, From: st.from, To: st.to,
+		Comment: a.comment, Sprint: st.sprint, Why: st.why, ctx: ctx, tx: tx, reads: reads})
 }
 
 func UnmetOf(err error) []UnmetList {

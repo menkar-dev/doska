@@ -49,18 +49,18 @@ func TestBrowserLuaEditorFromTemplateToInstalled(t *testing.T) {
 		}
 
 		// a mistake is named at its line while typing, and goes with it
-		u.luaPut("return", " )")
+		u.luaPut("event =", " )")
 		u.wait("the mistake", `document.querySelector("[data-lua-state]").textContent.includes("main.lua:3") && !!document.querySelector(".cm-lintRange-error")`)
 		u.key("Backspace")
 		u.key("Backspace")
 		u.wait("no mistake", `document.querySelector("[data-lua-state]").textContent === "No mistakes" && !document.querySelector(".cm-lintRange-error")`)
 
 		// members of the event, then statuses of the board as values
-		u.luaPut(`"done" then`, "\n  local x = e.issue.")
+		u.luaPut("is not there", "\ndoska.validate \"x\" { event = \"status\", run = function(e) local x = e.issue.")
 		u.wait("fields", `[...document.querySelectorAll(".cm-completionLabel")].some((x) => x.textContent === "estimate") && document.querySelector(".cm-tooltip-autocomplete").textContent.includes("integer?")`)
 		u.typeText("estimate == nil and e.to.key == \"")
 		u.wait("statuses", `[...document.querySelectorAll(".cm-completionLabel")].some((x) => x.textContent === "in_progress")`)
-		u.typeText("done\"")
+		u.typeText("done\" end")
 		u.key("Escape")
 
 		u.clickUntil("[data-lua-run]", "the run", `!document.querySelector("[data-lua-out]").textContent.includes("will be here")`)
@@ -96,7 +96,7 @@ func TestBrowserLuaEditorKeyboardAndReaders(t *testing.T) {
 		u.login()
 		u.open("/settings/new-rule?id=keys&name=Keys")
 		u.wait("editor", luaReady)
-		u.luaPut("return", "")
+		u.luaPut("event", "")
 		u.key("Tab")
 		if !u.jsBool(`document.activeElement.classList.contains("cm-content")`) {
 			u.Errorf("Tab left the editor without Esc")

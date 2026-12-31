@@ -52,6 +52,7 @@ type File struct {
 type Package struct {
 	Manifest
 	Files []File // by name
+	Rules Rules  // known after Compile
 }
 
 var (
@@ -249,6 +250,9 @@ func (p *Package) Compile() (*luarule.Program, error) {
 	prog, err := luarule.Compile(append(files, main...), defaults, luarule.Limits{Time: CallTime, Memory: CallMemory})
 	if err != nil {
 		return nil, i18n.Invalid("err.ext.script", Reason(err))
+	}
+	if p.Rules, err = p.rules(prog); err != nil {
+		return nil, err
 	}
 	return prog, nil
 }

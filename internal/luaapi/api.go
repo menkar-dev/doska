@@ -17,6 +17,8 @@ type Field struct {
 	Doc        string
 	// Values names the set the editor offers for the text, "" when any text goes.
 	Values string
+	// Made: the board gives it, a test does not.
+	Made bool
 }
 
 // sets of values; statuses and labels are the board's own, the others are in ValueSets
@@ -45,6 +47,10 @@ type Point struct {
 	Register string // the function under doska that takes the rule
 	Event    string // the class the rule gets
 	Doc      string
+	// Table: the function takes a name and then a table of this class.
+	Table string
+	// Old: it works, and a new rule is written with the named one.
+	Old string
 }
 
 // Answer is a function under doska that makes the verdict a rule returns.
@@ -68,7 +74,9 @@ var Settings = Field{Name: "settings", Type: "table<string, string|number|boolea
 
 var Points = []Point{
 	{Name: RuleStatus, Register: "rule.status", Event: "doska.Event",
-		Doc: "Asked before the status of an issue changes. Return nothing to let it pass."},
+		Doc: "Asked before the status of an issue changes. Return nothing to let it pass.", Old: Validate},
+	{Name: Validate, Register: Validate, Event: "doska.Event", Table: ClassCheck,
+		Doc: "A check before a change: it lets it pass, warns or refuses, and changes nothing."},
 }
 
 var Answers = []Answer{
@@ -78,11 +86,17 @@ var Answers = []Answer{
 
 // Classes are what a rule sees.
 var Classes = []Class{
-	{Name: "doska.Event", Doc: "One change of status.", Fields: []Field{
+	{Name: "doska.Event", Doc: "One change of an issue.", Fields: []Field{
+		{Name: "event", Type: "string", Doc: "create, status, sprint.enter or sprint.leave.", Values: ValuesEvent},
 		{Name: "issue", Type: "doska.Issue", Doc: "The issue as it will be after the change."},
 		{Name: "from", Type: "doska.Status", Doc: "The status it leaves; key and label are empty for a new issue."},
-		{Name: "to", Type: "doska.Status", Doc: "The status it moves to."},
+		{Name: "to", Type: "doska.Status", Doc: "The status it moves to; the one it stays in when only the sprint changes."},
 		{Name: "who", Type: "string", Doc: "Name of the person or agent who makes the change."},
+		{Name: "by", Type: `"person"|"agent"|"extension"`, Doc: "Who makes the change, as the board knows it."},
+		{Name: "today", Type: "string", Doc: "Date of the board, YYYY-MM-DD."},
+		{Name: "comment", Type: "string", Doc: "The comment that comes with the change; empty when there is none."},
+		{Name: "sprint", Type: "string", Doc: "The sprint it enters or leaves; empty at other events."},
+		{Name: "why", Type: "string", Doc: "Why it leaves a sprint: removed, moved or postponed; empty at other events.", Values: ValuesWhy},
 	}},
 	{Name: "doska.Issue", Doc: "The issue. A text that is not set is empty; a number that is not set is nil.", Fields: []Field{
 		{Name: "key", Type: "string", Doc: "Like DEMO-12; empty for a new issue."},
@@ -105,6 +119,11 @@ var Classes = []Class{
 		{Name: "blockers_open", Type: "integer", Doc: "How many issues that block this one are not closed."},
 		{Name: "branches", Type: "string[]", Doc: "Git branches linked to the issue."},
 		{Name: "pulls", Type: "doska.Pull[]", Doc: "Pull requests linked to the issue."},
+		{Name: "status", Type: "doska.Status", Doc: "The status after the change, the same as e.to.", Made: true},
+		{Name: "closed", Type: "boolean", Doc: "That status is done or cancelled.", Made: true},
+		{Name: "parent", Type: "string", Doc: "Key of the parent; empty when there is none or it is in another project."},
+		{Name: "subtasks_open", Type: "integer", Doc: "How many subtasks are not closed."},
+		{Name: "url", Type: "string", Doc: "Address of the issue; empty when the board does not know its own.", Made: true},
 	}},
 	{Name: "doska.Status", Doc: "A status of the workflow.", Fields: []Field{
 		{Name: "key", Type: "string", Values: ValuesStatus},
@@ -131,17 +150,24 @@ var Classes = []Class{
 
 // TestClasses are what the files under tests/ give to test and board.
 var TestClasses = []Class{
-	{Name: "doska.Case", Doc: "One change of status to try and the answer expected.", Fields: []Field{
+	{Name: "doska.Case", Doc: "One change to try and the answer expected.", Fields: []Field{
+		{Name: "event", Type: "string", Optional: true, Doc: `"status" when not given.`, Values: ValuesEvent},
+		{Name: "rule", Type: "string", Optional: true, Doc: "Name of the only check to ask; all of them when not given."},
 		{Name: "issue", Type: "doska.CaseIssue", Optional: true, Doc: "What differs from an empty task."},
-		{Name: "from", Type: "string", Doc: `Key of the status it leaves; "" for a new issue.`, Values: ValuesStatus},
-		{Name: "to", Type: "string", Doc: "Key of the status it moves to.", Values: ValuesStatus},
+		{Name: "from", Type: "string", Doc: `Key of the status before; "" for a new issue.`, Values: ValuesStatus},
+		{Name: "to", Type: "string", Doc: "Key of the status after.", Values: ValuesStatus},
 		{Name: "who", Type: "string", Optional: true, Doc: `"tester" when not given.`},
+		{Name: "by", Type: `"person"|"agent"|"extension"`, Optional: true, Doc: `"person" when not given.`},
+		{Name: "comment", Type: "string", Optional: true, Doc: "The comment that comes with the change."},
+		{Name: "sprint", Type: "string", Optional: true, Doc: "The sprint it enters or leaves."},
+		{Name: "why", Type: "string", Optional: true, Doc: `Why it leaves a sprint; "removed" when not given.`, Values: ValuesWhy},
 		{Name: "settings", Type: Settings.Type, Optional: true, Doc: "Values of settings; the others have their defaults."},
 		{Name: "want", Type: `"pass"|"warn"|"refuse"`, Doc: "The answer expected."},
 		{Name: "text", Type: "string", Optional: true, Doc: "A part of the text of the warning or refusal."},
 	}},
 	{Name: "doska.Board", Doc: "The made-up board of a test file.", Fields: []Field{
 		{Name: "project", Type: "string", Optional: true, Doc: `"DEMO" when not given.`},
+		{Name: "today", Type: "string", Optional: true, Doc: "Date of the board, YYYY-MM-DD; the real one when not given."},
 		{Name: "statuses", Type: "doska.CaseStatus[]", Optional: true, Doc: "The statuses of the standard workflow when not given."},
 	}},
 }
@@ -162,6 +188,9 @@ func CaseClasses() []Class {
 		}
 		part := Class{Name: name, Doc: c.Doc + " In a test every field is optional."}
 		for _, f := range c.Fields {
+			if f.Made {
+				continue
+			}
 			f.Optional = true
 			elem, list := strings.CutSuffix(f.Type, "[]")
 			if to, ok := caseClasses[elem]; ok {
@@ -179,7 +208,7 @@ func CaseClasses() []Class {
 
 // All is every class of doska.lua.
 func All() []Class {
-	return slices.Concat(Classes, CaseClasses(), TestClasses)
+	return slices.Concat(Classes, TableClasses, CaseClasses(), TestClasses)
 }
 
 func Find(name string) (Class, bool) {

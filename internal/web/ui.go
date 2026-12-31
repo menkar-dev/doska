@@ -1846,16 +1846,15 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		c.Scripts = append(c.Scripts, "/static/launch.js")
 	}
 	var ext *projectExtensions
-	// a simple project keeps the rules it has, without their settings
-	if proj.Mode != "simple" {
-		list, err := a.svc.Extensions().ForProject(ctx, proj.Key)
-		if err != nil {
-			uiErr(w, r, err)
-			return
-		}
-		if len(list) > 0 {
-			ext = &projectExtensions{Project: proj.Key, ReadOnly: proj.Archived, AllOff: a.svc.Extensions().AllOff(), MaxFails: extension.MaxFails, List: list}
-		}
+	list, err := a.svc.Extensions().ForProject(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	// a simple project keeps the rules it has: they are named and not changed there
+	asleep := proj.Mode == "simple"
+	if len(list) > 0 && (!asleep || slices.ContainsFunc(list, func(e service.ProjectExtensionDTO) bool { return e.On })) {
+		ext = &projectExtensions{Asleep: asleep, Project: proj.Key, ReadOnly: proj.Archived, AllOff: a.svc.Extensions().AllOff(), MaxFails: extension.MaxFails, List: list}
 	}
 	a.render(w, r, a.pg(r).settings, struct {
 		common

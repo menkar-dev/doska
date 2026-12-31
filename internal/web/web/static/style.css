@@ -2252,6 +2252,9 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 .ext-p label { display: flex; gap: 8px; align-items: center; }
 .ext-p label[hidden] { display: none; }
 .ext-b { padding-left: 24px; }
+.ext-rules { margin: 6px 0 0; color: var(--ink-2); }
+.ext-rules summary { cursor: pointer; }
+.ext-rules ul { margin: 4px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 .ext-set { margin-top: var(--s3); }
 .ext-set[hidden] { display: none; }
 .ext-set .ps-form > label { display: block; overflow-wrap: anywhere; }

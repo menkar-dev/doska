@@ -15,10 +15,12 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/luaapi"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 type statusList interface {
 	AllStatuses(ctx context.Context) ([]StatusInfo, error)
+	ProjectModel(ctx context.Context, project string) (*workflow.Workflow, error)
 }
 
 type labelList interface {
@@ -337,7 +339,7 @@ func (s *ExtensionService) SaveVersion(ctx context.Context, id string, in []Exte
 		return &ExtensionVersionDTO{Seq: v.Seq, Version: v.Version, InstalledAt: v.InstalledAt, InstalledBy: v.InstalledBy}, nil
 	}
 	v := issue.ExtensionVersion{Extension: id, Version: p.Version, Name: p.Name, Author: p.Author, Description: p.Description,
-		Package: data, InstalledAt: s.stamp(), InstalledBy: issue.AuditWho(ctx)}
+		Package: data, Checks: p.Rules.Stored(), InstalledAt: s.stamp(), InstalledBy: issue.AuditWho(ctx)}
 	var seq int64
 	err = s.units.Write(ctx, func(tx issue.ExtensionTx) error {
 		if seq, err = tx.SaveExtensionVersion(ctx, v); err != nil {

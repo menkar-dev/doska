@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -750,27 +751,35 @@ func (u *upd) checks(ctx context.Context) error {
 		}
 	}
 	steps := u.steps()
+	// the standard process has no rule about the other events here
+	if u.tx.Extensions() != nil {
+		steps = u.withPlacing(steps)
+	}
 	if len(steps) == 0 {
 		return nil
+	}
+	var parent *int64
+	if d.parent.changed {
+		parent = &d.parent.new
 	}
 	tags, _ := ctx.Value(knownTagsKey{}).([]string)
 	if d.tagsChanged {
 		tags = append([]string{}, d.tags...) // none left is not "read them"
 	}
 	evs, err := askRules(ctx, u.tx, stepsAsk{handle: cur.Handle(), who: d.author, task: cur.ID, custom: next.Custom, tags: tags,
-		ack: u.p.AckWarnings, warned: u.warned}, steps)
+		parent: parent, comment: strings.TrimSpace(u.p.Comment), ack: u.p.AckWarnings, warned: u.warned}, steps)
 	d.events = append(d.events, evs...)
 	return err
 }
 
 // steps are the changes of status the rules are asked about.
-func (u *upd) steps() []statusStep {
+func (u *upd) steps() []ruleStep {
 	cur, next := u.d.cur, u.d.next
 	from, to := u.curWF.Status(cur.Status), u.nextWF.Status(next.Status)
-	step := func(from, to *workflow.WStatus, fromCat string) statusStep {
+	step := func(from, to *workflow.WStatus, fromCat string) ruleStep {
 		at := *next
 		at.Status, at.Category = to.Key, to.Category
-		return statusStep{state: &at, from: from, to: to, fromCat: fromCat, simple: u.nextWF.Project != ""}
+		return ruleStep{event: luaapi.EventStatus, state: &at, from: from, to: to, fromCat: fromCat, simple: u.nextWF.Project != ""}
 	}
 	if next.Project == cur.Project {
 		switch {
@@ -779,13 +788,13 @@ func (u *upd) steps() []statusStep {
 		case u.via != "":
 			// проход через очередь проверяется как два перехода
 			mid := u.nextWF.Status(u.via)
-			return []statusStep{step(from, mid, cur.Category), step(mid, to, mid.Category)}
+			return []ruleStep{step(from, mid, cur.Category), step(mid, to, mid.Category)}
 		}
-		return []statusStep{step(from, to, cur.Category)}
+		return []ruleStep{step(from, to, cur.Category)}
 	}
 	// Two projects: the one it leaves is asked about a change of category, the one it comes to as about a new issue
 	// that starts right where this one ends. So its rules hold whatever was done to the issue in another project.
-	var out []statusStep
+	var out []ruleStep
 	if next.Category != cur.Category {
 		left := step(from, to, cur.Category)
 		left.state.Project, left.state.Key, left.state.FixVersion = cur.Project, cur.Key, cur.FixVersion
@@ -799,6 +808,46 @@ func (u *upd) steps() []statusStep {
 		out = append(out, step(from, to, "backlog"))
 	}
 	return out
+}
+
+// withPlacing adds the coming to a project and the change of the sprint: they go before the status that follows from
+// them, after what the project the issue leaves is asked.
+func (u *upd) withPlacing(status []ruleStep) []ruleStep {
+	cur, next := u.d.cur, u.d.next
+	from, to := u.curWF.Status(cur.Status), u.nextWF.Status(next.Status)
+	moved := next.Project != cur.Project
+	at := *next
+	here := ruleStep{state: &at, from: from, to: to, simple: u.nextWF.Project != ""}
+	there := here
+	if moved {
+		left := *next
+		left.Project, left.Key, left.FixVersion = cur.Project, cur.Key, cur.FixVersion
+		there.state, there.simple = &left, u.curWF.Project != ""
+	}
+	var out []ruleStep
+	if moved && len(status) > 0 && status[0].state.Project == cur.Project {
+		out, status = append(out, status[0]), status[1:]
+	}
+	// a closed sprint is over: what is opened again only stops being a part of it
+	if cur.SprintID != nil && cur.SprintState != "closed" && OptID(next.SprintID) != OptID(cur.SprintID) {
+		there.event, there.sprint, there.why = luaapi.EventSprintLeave, cur.SprintName, luaapi.WhyRemoved
+		switch {
+		case next.SprintID != nil:
+			there.why = luaapi.WhyMoved
+		case next.NextSprint:
+			there.why = luaapi.WhyPostponed
+		}
+		out = append(out, there)
+	}
+	if moved {
+		here.event, here.from = luaapi.EventCreate, nil
+		out = append(out, here)
+	}
+	if next.SprintID != nil && (moved || OptID(next.SprintID) != OptID(cur.SprintID)) {
+		here.event, here.sprint = luaapi.EventSprintEnter, next.SprintName
+		out = append(out, here)
+	}
+	return append(out, status...)
 }
 
 func (u *upd) finish() error {

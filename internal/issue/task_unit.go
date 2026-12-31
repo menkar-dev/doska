@@ -105,6 +105,8 @@ type TaskUnit interface {
 	// Extensions is nil when no rule can be asked in this write.
 	Extensions() RuleSession
 	RuleGit(ctx context.Context, task int64, project string) (RuleGit, error)
+	RuleFamily(ctx context.Context, task int64, parent *int64, project string) (RuleFamily, error)
+	RuleBoard() RuleBoard
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 	Stamp() string
 }
@@ -185,6 +187,10 @@ func (s scope) Extensions() RuleSession                        { return s.u.Exte
 func (s scope) RuleGit(ctx context.Context, task int64, project string) (RuleGit, error) {
 	return s.u.RuleGit(ctx, task, project)
 }
+func (s scope) RuleFamily(ctx context.Context, task int64, parent *int64, project string) (RuleFamily, error) {
+	return s.u.RuleFamily(ctx, task, parent, project)
+}
+func (s scope) RuleBoard() RuleBoard          { return s.u.RuleBoard() }
 func (s scope) Author(a string) string        { return AuthorOr(a) }
 func (s scope) Stamp() string                 { return s.u.Stamp() }
 func (s scope) RankOverflow(rank string) bool { return RankOverflow(rank) }

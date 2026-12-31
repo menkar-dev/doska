@@ -130,6 +130,16 @@ type ProjectExtensionDTO struct {
 	Strict      bool   `json:"strict"`
 	// Settings of the version in use.
 	Settings []ProjectSettingDTO `json:"settings,omitempty"`
+	// Rules of the version in use, in the language of the request.
+	Rules []ProjectRuleDTO `json:"rules,omitempty"`
+}
+
+// ProjectRuleDTO is one rule in words. Name and Rule are empty for doska.rule.status.
+type ProjectRuleDTO struct {
+	Name string `json:"name,omitempty"`
+	Rule string `json:"rule,omitempty"` // as refusals and warnings name it
+	When string `json:"when"`
+	Then string `json:"then"`
 }
 
 // ProjectSettingDTO is one setting as the project has it. Value is nil while the default holds.

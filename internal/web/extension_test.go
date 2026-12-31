@@ -19,12 +19,17 @@ import (
 
 func extZip(t *testing.T, id, version, script string) []byte {
 	t.Helper()
-	var b bytes.Buffer
-	w := zip.NewWriter(&b)
-	for name, text := range map[string]string{
+	return zipOf(t, map[string]string{
 		"manifest.json": fmt.Sprintf(`{"id":%q,"name":"Rule %s","version":%q,"api":1,"author":"Thistlepaw Dev"}`, id, id, version),
 		"main.lua":      "doska.rule.status(function(e) " + script + " end)",
-	} {
+	})
+}
+
+func zipOf(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for name, text := range files {
 		f, err := w.Create(name)
 		store.Must(t, err)
 		f.Write([]byte(text))
@@ -159,7 +164,7 @@ return doska.refuse(keys(e) .. " / " .. keys(e.issue) .. " / " .. e.issue.blocke
 	e.owner.want(t, "POST", fmt.Sprintf("/api/v1/issues/%d/links", id), map[string]any{"type": "blocked_by", "to": blocker}, 200)
 	e.owner.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"tags": []string{"ui"}, "create_labels": true}, 200)
 	out := e.move(t, id, "in_progress", false, 400)
-	want := "from issue to who / assignee blockers_open branches checklists description due fields fix_version key labels priority project pulls sprint start_date title type / 1 1"
+	want := "by comment event from issue sprint to today who why / assignee blockers_open branches checklists closed description due fields fix_version key labels parent priority project pulls sprint start_date status subtasks_open title type url / 1 1"
 	if !strings.Contains(out, want) {
 		t.Errorf("a rule sees other than\n%s\n%s", want, out)
 	}
