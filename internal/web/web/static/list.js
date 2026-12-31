@@ -8,6 +8,8 @@
     get(k, d) { try { const v = localStorage.getItem("tb.list." + k); return v === null ? d : v; } catch (_) { return d; } },
     set(k, v) { try { localStorage.setItem("tb.list." + k, v); } catch (_) { /* приватный режим */ } },
   };
+  // columns of custom fields are off until chosen
+  const extraCols = () => { try { const v = JSON.parse(LS.get("cols", "[]")); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
   const table = () => main.querySelector("[data-list-table]");
   const hiddenCols = () => { try { const v = JSON.parse(LS.get("hidden", "[]")); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
   const boxes = () => [...main.querySelectorAll(".yt-tbl tbody:not(.collapsed) input.pick:not(:disabled)")];
@@ -25,6 +27,9 @@
     for (const b of main.querySelectorAll("[data-list-view]")) { const on = b.dataset.listView === view; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     for (const b of main.querySelectorAll("[data-list-dens]")) { const on = b.dataset.listDens === dens; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     for (const c of main.querySelectorAll("[data-list-col]")) c.checked = !hid.includes(c.dataset.listCol);
+    const on = extraCols();
+    for (const c of t.querySelectorAll("[data-col]")) c.hidden = !on.includes(c.dataset.col);
+    for (const c of main.querySelectorAll("[data-list-xcol]")) c.checked = on.includes(c.dataset.listXcol);
   }
   apply();
   TB.hooks.push({ save() { return null; }, restore: apply });
@@ -72,6 +77,14 @@
       const hid = hiddenCols().filter((k) => k !== col.dataset.listCol);
       if (!col.checked) hid.push(col.dataset.listCol);
       LS.set("hidden", JSON.stringify(hid));
+      apply();
+      return;
+    }
+    const x = e.target.closest("[data-list-xcol]");
+    if (x) {
+      const on = extraCols().filter((k) => k !== x.dataset.listXcol);
+      if (x.checked) on.push(x.dataset.listXcol);
+      LS.set("cols", JSON.stringify(on));
       apply();
       return;
     }

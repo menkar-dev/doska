@@ -1264,6 +1264,15 @@
     run(api("DELETE", "/api/v1/attachments/" + b.dataset.attachDelete), T("js.app.att_deleted"));
   }, true);
 
+  main.addEventListener("change", (e) => {
+    const pick = e.target.closest("form[data-bulk-fields] select[name=cf]");
+    if (!pick) return;
+    const input = pick.form.elements.cf_value;
+    input.value = "";
+    if (document.getElementById("bulk-" + pick.value)) input.setAttribute("list", "bulk-" + pick.value);
+    else input.removeAttribute("list");
+  });
+
   // всё или ничего
   main.addEventListener("submit", async (e) => {
     const f = e.target.closest("form[data-bulk-fields]");
@@ -1277,11 +1286,18 @@
     const what = [];
     // поля из реестра (fields.go): подпись и вид в data-атрибутах
     for (const el of f.elements) {
-      const v = el.name && d[el.name];
+      const v = el.name && el.name !== "cf" && el.name !== "cf_value" && d[el.name];
       if (!v) continue;
       if (el.dataset.list) { body[el.name] = v.split(",").map((x) => x.trim()).filter(Boolean); what.push(el.dataset.list + " " + body[el.name].join(", ")); continue; }
       body[el.name] = el.hasAttribute("data-clear") && /^[-—]$/.test(v) ? "" : v;
       what.push(T("js.app." + el.dataset.what, body[el.name] || T("js.app.bf_clear")));
+    }
+    const cf = f.elements.cf;
+    if (cf && cf.value && d.cf_value) {
+      const clear = /^[-—]$/.test(d.cf_value);
+      const value = cf.selectedOptions[0].dataset.type === "multiselect" ? (clear ? [] : d.cf_value.split(",").map((x) => x.trim()).filter(Boolean)) : (clear ? "" : d.cf_value);
+      body.fields = { [cf.value]: value };
+      what.push(cf.selectedOptions[0].textContent + " → " + (clear ? T("js.app.bf_clear") : d.cf_value));
     }
     if (!what.length) { say(T("js.app.fill_one"), true); return; }
     if (!await yes(Tn("js.app.bulk_confirm", ids.length, what.join("; ")))) return;

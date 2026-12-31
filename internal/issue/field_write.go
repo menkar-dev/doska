@@ -48,6 +48,8 @@ var fieldKeyRe = regexp.MustCompile(`^cf_[a-z0-9]([a-z0-9_]{0,38})$`)
 
 func FieldSubject(key string) string { return "field:" + key }
 
+func ValidFieldKey(key string) bool { return fieldKeyRe.MatchString(key) }
+
 func slug(s string) string {
 	var b strings.Builder
 	gap := false

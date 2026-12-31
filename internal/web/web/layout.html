@@ -197,6 +197,11 @@
       {{else}}<input name="{{.Name}}" size="{{.Size}}"{{if .List}} list="{{.List}}"{{end}} placeholder="{{tr .Ph}}" aria-label="{{tr .Aria}}"{{if .Hint}} title="{{tr .Hint}}"{{end}}{{if .What}} data-what="{{.What}}"{{end}}{{if .Sign}} data-list="{{.Sign}}"{{end}}{{if .Clear}} data-clear{{end}}>
       {{end}}{{end}}{{end}}
 
+{{/* one field and its value, whatever the number of fields; datalists by field */}}
+{{define "bulk-custom"}}{{if .Custom}}<select name="cf" aria-label="{{tr "bulk.custom_aria"}}"><option value="">{{tr "bulk.custom"}}</option>{{range .Custom}}<option value="{{.Key}}" data-type="{{.FieldType}}">{{.Name}}</option>{{end}}</select>
+      <input name="cf_value" size="14" placeholder="{{tr "bulk.custom_value"}}" aria-label="{{tr "bulk.custom_value"}}" title="{{tr "bulk.custom_hint"}}">
+      {{range .Custom}}{{if or (eq .FieldType "select") (eq .FieldType "multiselect")}}<datalist id="bulk-{{.Key}}">{{range .Options}}{{if not .Archived}}<option value="{{.Name}}"></option>{{end}}{{end}}</datalist>{{else if eq .FieldType "user"}}<datalist id="bulk-{{.Key}}">{{range $.Create.Assignees}}{{template "person-option" .}}{{end}}</datalist>{{end}}{{end}}{{end}}{{end}}
+
 {{define "bulk-bar"}}<div class="bulk" data-bulk hidden>
   <span data-bulk-count></span>
   <button data-bulk-status="category:active" title="{{tr "bulk.take_hint"}}">{{tr "bulk.take"}}</button>
@@ -210,6 +215,7 @@
     <summary>{{tr "bulk.fields"}}</summary>
     <form data-bulk-fields class="inline-form" title="{{tr "bulk.fields_hint"}}">
       {{template "bulk-field-inputs"}}
+      {{template "bulk-custom" .}}
       <button>{{tr "bulk.apply_selected"}}</button>
     </form>
     <datalist id="bulk-labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
@@ -230,6 +236,7 @@
     <summary class="yt-btn">{{tr "bulk.fields"}}</summary>
     <form data-bulk-fields class="inline-form" title="{{tr "bulk.fields_hint"}}">
       {{template "bulk-field-inputs"}}
+      {{template "bulk-custom" .}}
       <button class="yt-btn primary">{{tr "bulk.apply_selected"}}</button>
     </form>
     <datalist id="bulk-labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>

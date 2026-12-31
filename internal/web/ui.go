@@ -585,7 +585,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, service.FilterOf(res.Filter), res.JQL
-			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived)
+			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived, listCols(c.Custom))
 			data.Groups = a.groupTasks(ctx, res.Tasks, data.Group)
 			if res.Filter != nil {
 				data.Title = c.Tr("title.filter", res.Filter.Name)
@@ -642,6 +642,7 @@ type common struct {
 	ReadOnly     bool       // нигде нет права писать: кнопки изменения скрыты
 	SN           i18n.Names // имена статусов по ролям в процессе страницы
 	NoQueue      bool       // the workflow of the page has no queue: a sprint takes an issue as it is
+	Custom       []customColumn
 	// считается только для списков
 	GroupsCollapsed bool
 	Create          createForm // lists of the new issue dialog
@@ -728,7 +729,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	c := common{Create: a.createForm(r.Context(), projects, sprints), UsageOn: a.svc.Usage().Enabled(), GroupsCollapsed: collapsed, Nav: nav, TitleKey: title, OwnerNoPw: noPw, Backup: backup, SecondBackup: second, Query: r.URL.Query(), Projects: projects, Labels: labels, Versions: versions, Sprints: sprints,
 		People: people, Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, ShowArchived: show,
-		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
+		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI(), Custom: a.customColumns(r.Context(), people)}
 	// страница задачи берёт имена процесса задачи сама
 	if nav != "task" {
 		c.forWorkflow(a.svc.Workflows().PageModel(r.Context(), r.URL.Query().Get("project")))

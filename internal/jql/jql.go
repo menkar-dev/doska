@@ -185,6 +185,16 @@ func (c *jqlCompiler) compile(ctx context.Context, src string) (*store.JQLQuery,
 			}
 			col, ok := JqlOrder[strings.ToLower(t.S)]
 			if !ok {
+				d, err := c.custom(ctx, t.S)
+				if err != nil {
+					return nil, err
+				}
+				if d != nil {
+					c.storeKey(t, d)
+					col, ok = customOrder(*d), true
+				}
+			}
+			if !ok {
 				return nil, jqlErr(t.pos, "err.jql.no_sort", t.S, JqlOrderNames)
 			}
 			dir := ""
@@ -309,6 +319,16 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 		return store.OpenBlockerSQL, nil, nil
 	}
 	field, ok := JqlFields[strings.ToLower(ft.S)]
+	if !ok {
+		d, err := p.c.custom(ctx, ft.S)
+		if err != nil {
+			return "", nil, err
+		}
+		if d != nil {
+			p.c.storeKey(ft, d)
+			field, ok = customFilter(*d), true
+		}
+	}
 	if !ok {
 		return "", nil, jqlErr(ft.pos, "err.jql.no_field", ft.S, JqlFieldNames)
 	}
@@ -439,6 +459,9 @@ type jqlCompiler struct {
 	op jqlTok
 	// rule: the query is of a rule of an extension.
 	rule *ruleQuery
+	// the definitions of the custom fields, read on the first name that is not a system one
+	defs   []issue.FieldDef
+	loaded bool
 }
 
 func (c *jqlCompiler) note(fn func(*store.JQLFacts)) {

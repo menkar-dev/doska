@@ -55,6 +55,10 @@ func (r suggestRepo) ValidateJQL(ctx context.Context, jql string) error {
 	return err
 }
 
+func (r suggestRepo) CustomFields(ctx context.Context) ([]issue.FieldDef, error) {
+	return CustomFieldDefs(ctx, r.q)
+}
+
 func (r suggestRepo) TaskCounts(ctx context.Context, by string) (map[string]int, error) {
 	vis := visPart(ctx, sqlq.Const(` WHERE `), sqlq.Const(`project`), sqlq.Cat())
 	var q sqlq.Frag

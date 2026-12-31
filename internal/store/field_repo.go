@@ -84,6 +84,11 @@ func (r valueRepo) FieldPeople(ctx context.Context, project string) ([]issue.Fie
 
 func (s *Store) ValueReads() issue.ValueReads { return valueRepo{s.DB} }
 
+// CustomFieldDefs reads the definitions, archived ones included.
+func CustomFieldDefs(ctx context.Context, q Querier) ([]issue.FieldDef, error) {
+	return valueRepo{q}.CustomFields(ctx)
+}
+
 // fieldCache is what one operation has read of the definitions and of who may be named; the write lock keeps it true.
 type fieldCache struct {
 	loaded bool

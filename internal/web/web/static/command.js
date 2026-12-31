@@ -299,6 +299,12 @@
       span.append(show(b, after));
       out.push(span);
     }
+    for (const st of steps || []) {
+      if (!st.field.startsWith("cf_")) continue;
+      const span = el("span", "chg");
+      span.append(el("span", "f", st.word), " ", el("span", st.value ? "v" : "muted", st.value || T("js.command.none")));
+      out.push(span);
+    }
     // прогон отдаёт задачи без тегов: берём steps сервера
     const have = new Set((before && before.tags) || []);
     for (const st of steps || []) {

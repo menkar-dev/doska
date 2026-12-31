@@ -53,7 +53,7 @@ func sortQuery(t *testing.T, h ListHead) string {
 }
 
 func TestListHeads(t *testing.T) {
-	hs := ListHeads("project = doska ORDER BY priority", false)
+	hs := ListHeads("project = doska ORDER BY priority", false, nil)
 	pr := headByKey(hs, "priority")
 	if !pr.Sorted || pr.Desc {
 		t.Errorf("priority: %+v, ждали сортировку по возрастанию", pr)
@@ -67,7 +67,7 @@ func TestListHeads(t *testing.T) {
 	if q := sortQuery(t, headByKey(hs, "updated")); q != "project = doska ORDER BY updated DESC" {
 		t.Errorf("updated: %q", q)
 	}
-	hs = ListHeads("a = b ORDER BY updated DESC", true)
+	hs = ListHeads("a = b ORDER BY updated DESC", true, nil)
 	up := headByKey(hs, "updated")
 	if !up.Sorted || !up.Desc || !strings.HasSuffix(sortQuery(t, up), "ORDER BY updated") {
 		t.Errorf("updated desc: %+v %q", up, up.URL)
@@ -75,18 +75,18 @@ func TestListHeads(t *testing.T) {
 	if !strings.Contains(up.URL, "archived_projects=1") {
 		t.Errorf("архивные проекты потеряны: %q", up.URL)
 	}
-	for _, h := range ListHeads("project = doska", false) {
+	for _, h := range ListHeads("project = doska", false, nil) {
 		if h.Sorted {
 			t.Errorf("%s отмечен без ORDER BY", h.Key)
 		}
 	}
-	for _, h := range ListHeads(`text ~ "oops`, false) {
+	for _, h := range ListHeads(`text ~ "oops`, false, nil) {
 		if h.URL != "" {
 			t.Errorf("%s: ссылка у неразобранного запроса: %q", h.Key, h.URL)
 		}
 	}
 	st := store.NewTestStore(t)
-	for _, h := range ListHeads("project = infra AND status != done ORDER BY rank", false) {
+	for _, h := range ListHeads("project = infra AND status != done ORDER BY rank", false, nil) {
 		if h.URL == "" {
 			continue
 		}

@@ -2,6 +2,7 @@ package jql
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ type ListCol struct {
 	Num   bool
 	Hide  bool // на узком экране прячется
 	Fixed bool // не отключается в «Columns»
+	// a column of a custom field: named by its field, off until it is turned on in «Columns»
+	Custom bool
 }
 
 // ok=false — не разобрался или сортировки нет (тогда head — весь запрос).
@@ -51,11 +54,17 @@ type ListHead struct {
 }
 
 // даты — сначала по убыванию
-func ListHeads(src string, archived bool) []ListHead {
+func ListHeads(src string, archived bool, custom []ListCol) []ListHead {
 	head, cur, curDesc, hasOrder := jqlOrderSplit(src)
 	_, err := LexJQL(strings.TrimSpace(src))
-	out := make([]ListHead, len(ListCols))
-	for i, c := range ListCols {
+	for _, c := range custom {
+		if strings.EqualFold(cur, c.Label) {
+			cur = c.Key
+		}
+	}
+	cols := append(slices.Clone(ListCols), custom...)
+	out := make([]ListHead, len(cols))
+	for i, c := range cols {
 		h := ListHead{ListCol: c}
 		if c.Order != "" && err == nil {
 			h.Sorted = hasOrder && cur == orderAlias(c.Order)

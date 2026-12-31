@@ -328,6 +328,8 @@ const (
 	fcDateEmpty
 	FcNumber
 	fcBool
+	fcCustomText
+	fcCustomOrdered
 )
 
 type opDef struct{ text, insert, hint string }
@@ -363,6 +365,10 @@ func opsFor(c fieldClass) []opDef {
 		return []opDef{opGe, opLe, opGt, opLt, opEq, opNe, opEmpty, opFull}
 	case fcBool:
 		return []opDef{opEq, opNe}
+	case fcCustomText:
+		return []opDef{opEq, opNe, opHas, opNotHs, opIn, opNotIn, opEmpty, opFull}
+	case fcCustomOrdered:
+		return []opDef{opEq, opNe, opIn, opNotIn, opGe, opLe, opGt, opLt, opEmpty, opFull}
 	}
 	return nil
 }
@@ -437,6 +443,11 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 	res.Prefix = prefix
 	st := suggestWalk(before)
 	res.Field = st.field
+	defs, err := g.customFields(ctx)
+	if err != nil {
+		return nil, err
+	}
+	custom := findCustom(defs, st.field)
 
 	var items []SuggestItem
 	switch st.state {
@@ -448,16 +459,23 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 		for _, f := range SuggestFields {
 			items = append(items, SuggestItem{Text: f.Name, Insert: f.Name + " ", Kind: "field", Hint: f.hint})
 		}
+		for _, d := range defs {
+			items = append(items, SuggestItem{Text: d.Name, Insert: QuoteJQL(d.Name) + " ", Kind: "field", Hint: d.Key, Named: true, alt: d.Key})
+		}
 		items = append(items, SuggestItem{Text: "is: blocked", Insert: "is: blocked ", Kind: "field", Hint: "Has open blockers"})
 		if prefix != "" {
 			items = append(items, SuggestItem{Text: "NOT", Insert: "NOT ", Kind: "keyword", Hint: "Negate the next condition"})
 		}
 	case sOp:
 		res.Context = "operator"
-		for _, o := range opsFor(classOf(st.field)) {
+		class := classOf(st.field)
+		if custom != nil {
+			class = customClass(custom.Type)
+		}
+		for _, o := range opsFor(class) {
 			items = append(items, SuggestItem{Text: o.text, Insert: o.insert, Kind: "operator", Hint: o.hint})
 		}
-		if classOf(st.field) == fcUnknown {
+		if class == fcUnknown {
 			res.Context = "none"
 		}
 	case sNotKw:
@@ -475,9 +493,16 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 	case sIn:
 		res.Context = "value"
 		items = append([]SuggestItem{{Text: "(", Insert: "(", Kind: "keyword", Hint: "A list: (a, b)"}}, suggestFuncs(st.field)...)
+		if custom != nil && custom.Type == issue.TypeUser {
+			items = append(items, userFunc())
+		}
 	case sValue, sList:
 		res.Context = "value"
-		items, err = g.suggestValues(ctx, st, sepFor(st.state), queryProjects(toks))
+		if custom != nil {
+			items, err = g.suggestCustomValues(ctx, *custom, sepFor(st.state))
+		} else {
+			items, err = g.suggestValues(ctx, st, sepFor(st.state), queryProjects(toks))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -497,6 +522,9 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 		res.Context = "order"
 		for _, n := range strings.Split(JqlOrderNames, ", ") {
 			items = append(items, SuggestItem{Text: n, Insert: n + " ", Kind: "field"})
+		}
+		for _, d := range defs {
+			items = append(items, SuggestItem{Text: d.Name, Insert: QuoteJQL(d.Name) + " ", Kind: "field", Hint: d.Key, Named: true, alt: d.Key})
 		}
 	case sOrderDir:
 		res.Context = "order"
@@ -606,17 +634,25 @@ func splitJQLError(err error, shift int) *SuggestError {
 	return suggestErr(0, err)
 }
 
+func funcItem(name, hint string) SuggestItem {
+	return SuggestItem{Text: name + "()", Insert: name + "() ", Kind: "function", Hint: hint}
+}
+
+func userFunc() SuggestItem { return funcItem("currentUser", "You") }
+
+func dateFuncs() []SuggestItem {
+	return []SuggestItem{funcItem("now", "This moment"), funcItem("startOfDay", "Today 00:00"), funcItem("startOfWeek", "Monday 00:00"), funcItem("startOfMonth", "The 1st, 00:00")}
+}
+
 func suggestFuncs(field string) []SuggestItem {
-	fn := func(name, hint string) SuggestItem {
-		return SuggestItem{Text: name + "()", Insert: name + "() ", Kind: "function", Hint: hint}
-	}
+	fn := funcItem
 	switch classOf(field) {
 	case fcDate, fcDateEmpty:
-		return []SuggestItem{fn("now", "This moment"), fn("startOfDay", "Today 00:00"), fn("startOfWeek", "Monday 00:00"), fn("startOfMonth", "The 1st, 00:00")}
+		return dateFuncs()
 	}
 	switch valuesOf(field) {
 	case "assignee":
-		return []SuggestItem{fn("currentUser", "You"), fn("agents", "Agents, not people")}
+		return []SuggestItem{userFunc(), fn("agents", "Agents, not people")}
 	case "sprint":
 		return []SuggestItem{fn("openSprints", "The running sprint"), fn("futureSprints", "Planned sprints"), fn("closedSprints", "Finished sprints")}
 	case "version":

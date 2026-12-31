@@ -1425,6 +1425,8 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-tbl th.sorted, .yt-tbl th.sorted a { color: var(--ink); }
 .yt-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--line-2); vertical-align: middle; white-space: nowrap; }
 .yt-tbl td.sum { white-space: normal; width: 100%; min-width: 0; }
+.yt-tbl td.c-cf, .yt-tbl th.c-cf { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yt-cols-box label { overflow-wrap: anywhere; }
 .yt-tbl td.c-assignee { max-width: 18em; overflow: hidden; text-overflow: ellipsis; }
 .yt-tbl td.sum .stitle { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
 .yt-tbl td.sum .stitle:hover { color: var(--link); }

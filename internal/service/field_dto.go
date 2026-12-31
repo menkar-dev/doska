@@ -45,5 +45,8 @@ func customField(d issue.FieldDef) jql.ApiField {
 	for _, o := range d.Config.Options {
 		f.Options = append(f.Options, jql.ApiOption{ID: o.ID, Name: o.Name, Color: o.Color, Archived: o.Archived})
 	}
+	if !d.Archived {
+		f.Filter, f.Sort, f.Column, f.Command = true, []string{d.Key}, d.Key, []string{d.Key}
+	}
 	return f
 }

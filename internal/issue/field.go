@@ -214,6 +214,9 @@ func CheckFieldValue(ctx context.Context, r ValueReads, project string, d FieldD
 				ids = append(ids, o.ID)
 			}
 		}
+		if len(ids) == 0 {
+			return nil, nil
+		}
 		b, _ := json.Marshal(ids)
 		return b, nil
 	}
