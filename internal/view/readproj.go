@@ -213,15 +213,15 @@ func cutValues(t any, m map[string]any, max int) bool {
 	if !ok || !has {
 		return false
 	}
-	any := false
+	shortened := false
 	for _, k := range x.TextFields() {
 		if s, ok := values[k].(string); ok {
 			if c, cut := cutText(s, max); cut {
-				values[k], any = c, true
+				values[k], shortened = c, true
 			}
 		}
 	}
-	return any
+	return shortened
 }
 
 // ключ и пометки обрезки остаются всегда

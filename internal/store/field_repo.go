@@ -214,17 +214,26 @@ func (r fieldTx) ReindexField(ctx context.Context, key string) error {
 		return err
 	}
 	rows.Close()
+	type found struct {
+		ID   int64  `json:"id"`
+		Text string `json:"text"`
+	}
 	var known fieldCache
+	texts := make([]found, 0, len(docs))
 	for _, x := range docs {
 		text, err := known.searchDoc(ctx, r.tx, x.title, x.desc, x.refs, x.project, x.customs)
 		if err != nil {
 			return err
 		}
-		if err := setSearch(ctx, r.tx, x.id, text); err != nil {
-			return err
-		}
+		texts = append(texts, found{x.id, text})
 	}
-	return nil
+	b, err := json.Marshal(texts)
+	if err != nil {
+		return err
+	}
+	_, err = r.tx.ExecContext(ctx, `UPDATE tasks SET search = x.text FROM json_to_recordset(CAST(? AS json)) AS x(id bigint, text text)
+		WHERE tasks.id = x.id`, string(b))
+	return err
 }
 
 // searchDoc is searchText plus the values of the text fields that are not archived.
