@@ -778,7 +778,9 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-fields .cf-opt { border-left: 3px solid var(--c, var(--line)); padding-left: 5px; min-width: 0; overflow-wrap: anywhere; }
 .yt-pop textarea { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; }
 .yt-fields .fr .v { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--ink); font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
-.yt-fields .fr .v.sprs { flex-direction: column; align-items: flex-start; gap: 4px; }
+.yt-fields .fr .sprs { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.yt-fields .spr-n { color: var(--muted); font-weight: 400; white-space: nowrap; }
+.yt-fields .spr-all .sprs { margin-top: 4px; max-height: 240px; overflow-y: auto; }
 .yt-fields .fr .v.empty { color: var(--muted); font-weight: 400; font-style: italic; padding: 0; text-align: inherit; font-size: inherit; }
 .yt-fields .fr .v .muted { font-weight: 400; }
 .yt-fields .fr .v .ti { margin-right: -2px; }

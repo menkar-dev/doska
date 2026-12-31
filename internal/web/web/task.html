@@ -254,7 +254,7 @@
 </div>
 {{if .SprintPast}}<div class="fr ro" data-field="sprints">
   <span class="k">{{tr "fld.sprints"}}</span>
-  <span class="v sprs">{{range $t.Sprints}}<span data-sprint-past="{{.ID}}"><a href="{{if eq .State "closed"}}/sprints/{{.ID}}{{else}}/?sprint={{.ID}}{{end}}">{{.Name}}</a> {{if .Outcome}}<span class="chip{{if eq .Outcome "done"}} ok{{end}}">{{trk "fld.out." .Outcome}}</span>{{else}}<span class="muted">{{trk "pl.state." .State}}</span>{{end}}</span>{{end}}</span>
+  <div class="v sprs">{{with $.SprintMoves}}<details class="spr-all"><summary>{{with $.LastSprint}}{{.Name}}{{if ne .Outcome "carried_over"}} <span class="muted">{{if .Outcome}}{{trk "fld.out." .Outcome}}{{else}}{{trk "pl.state." .State}}{{end}}</span>{{end}}{{end}} <span class="spr-n">{{trn "fld.carried" .}}</span></summary><div class="sprs">{{template "sprint-rows" $t.Sprints}}</div></details>{{else}}{{template "sprint-rows" $t.Sprints}}{{end}}</div>
 </div>
 {{end}}{{else if eq $f.Key "fix_version"}}<div class="fr" data-current="{{with $t.FixVersionID}}{{.}}{{else}}none{{end}}" data-field="fix_version" data-kind="list" data-search{{if and $pl $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.fix_version"}}</span>
@@ -326,6 +326,8 @@
 </div>
 {{end}}{{end}}{{end}}
 {{end}}
+
+{{define "sprint-rows"}}{{range .}}<span data-sprint-past="{{.ID}}"><a href="{{if eq .State "closed"}}/sprints/{{.ID}}{{else}}/?sprint={{.ID}}{{end}}">{{.Name}}</a> {{if .Outcome}}<span class="chip{{if eq .Outcome "done"}} ok{{end}}">{{trk "fld.out." .Outcome}}</span>{{else}}<span class="muted">{{trk "pl.state." .State}}</span>{{end}}</span>{{end}}{{end}}
 
 {{define "custom-field"}}{{$c := .F}}<div class="fr cf" data-field="{{$c.Key}}" data-kind="{{$c.Kind}}"{{if eq $c.Kind "input"}} data-input="{{$c.Input}}" data-current="{{$c.Current}}"{{end}}{{if eq $c.Type "user"}} data-search{{end}}{{if .Ed}} tabindex="0" role="button" aria-haspopup="{{if eq $c.Kind "input"}}dialog{{else}}listbox{{end}}" aria-expanded="false"{{end}}>
   <span class="k">{{$c.Name}}</span>
