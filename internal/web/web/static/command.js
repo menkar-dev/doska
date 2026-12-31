@@ -504,6 +504,7 @@
         if (it.count != null) right.push(String(it.count));
         const note = right.length ? right.join(" · ") : (it.hint || "");
         if (note) o.append(el("span", "oh", note));
+        for (const n of o.children) n.title = n.textContent;
         list.append(o);
       });
       d.active = d.items.length ? 0 : -1;

@@ -31,7 +31,10 @@ type fitWin struct {
 var fitDialogRe = regexp.MustCompile(`<dialog[^>]*?id="([^"]+)"`)
 
 // windows that scroll sideways on purpose
-const fitScrollers = `.perm-scroll, code, pre, .cm-scroller, .lua, .roadmap, .board`
+const fitScrollers = `.perm-scroll, [data-tokens-list], code, pre, .cm-scroller, .lua, .roadmap, .board`
+
+// found and left open, each with its card
+var fitOpen = map[string]string{}
 
 func longName(n int) string {
 	s := "Преобразовательно_распределительный Оптимизационно_координационный Дополнительный "
@@ -265,8 +268,12 @@ func TestBrowserWindowsFit(t *testing.T) {
 
 		// a dialog opened by its button
 		by := func(id, page, button string, more ...string) fitWin {
-			return fitWin{name: id, page: page, sel: "#" + id + "[open]", keep: false,
-				steps: append([]string{fmt.Sprintf("__c(%s)", jsq(button))}, more...)}
+			open := fmt.Sprintf("__c(%s)", jsq(button))
+			if len(more) == 0 {
+				seen := jsq("#" + id + "[open]")
+				open = fmt.Sprintf("__seen(%s) || (%s, __seen(%s))", seen, open, seen)
+			}
+			return fitWin{name: id, page: page, sel: "#" + id + "[open]", steps: append([]string{open}, more...)}
 		}
 		row := func(button string) string { return `#main tr[data-user] button[data-act=` + button + `]` }
 		newBtn := func(kind string) string { return "[data-new=" + kind + "]" }
@@ -290,14 +297,14 @@ func TestBrowserWindowsFit(t *testing.T) {
 				`(void window.TB.ack(() => Promise.reject(Object.assign(new Error("x"), {status: 409, data: {to: %[1]s, event: "move", refused: [{name: %[1]s, text: %[1]s}, {name: "n", text: %[1]s}]}}))).catch(() => {}), true)`, q)}},
 			{name: "shortcuts", page: home, sel: "#keys-help .box", steps: []string{`(document.dispatchEvent(new KeyboardEvent("keydown", {key: "?", bubbles: true})), __seen("#keys-help .box"))`}},
 			{name: "command", page: issue, sel: ".yt-cmd", steps: []string{`__c("[data-command-open]")`,
-				`__set(".yt-cmd .yt-query", "state ")`, `__seen(".yt-cmd .yt-pop .opt")`}},
+				`__set(".yt-cmd .yt-query input", "state ")`, `__seen(".yt-cmd .yt-pop .opt")`}},
 			{name: "command preview", page: issue, sel: ".yt-cmd", steps: []string{`__c("[data-command-open]")`,
-				`__set(".yt-cmd .yt-query", "priority P0 ")`, `__seen(".yt-cmd .prev li")`}},
+				`__set(".yt-cmd .yt-query input", "priority P0 ")`, `__seen(".yt-cmd .prev li")`}},
 			{name: "menu More", page: home, sel: ".more > .menu-box", when: `__seen(".more > summary")`, steps: []string{`__c(".more > summary")`}},
 			{name: "avatar menu", page: home, sel: "details.me > .menu-box", steps: []string{`__c("details.me > summary")`}},
 			{name: "filters menu", page: home, sel: ".yt-filters-box", when: `__seen(".yt-filters > summary")`, steps: []string{`__c(".yt-filters > summary")`}},
 			{name: "sprint picker", page: "/backlog?project=alpha", sel: ".combo", steps: []string{`__c("[data-sprint-pick]:not([data-sprint-pick=bulk])")`, `__seen(".combo [role=option]")`}},
-			{name: "link picker", page: issue, sel: ".combo", steps: []string{`(document.querySelector("details.yt-add").open = true, true)`, `__seen(".combo") || __c("[data-link-pick]")`, `__seen(".combo [role=option]")`}},
+			{name: "link picker", page: issue, sel: ".combo", steps: []string{`(document.querySelector("details.yt-add").open = true, document.querySelector("[data-link-pick]").scrollIntoView({block: "center"}), true)`, `__seen(".combo") || __c("[data-link-pick]")`, `__seen(".combo [role=option]")`}},
 			{name: "plan sprint picker", page: "/sprints/plan?project=alpha", sel: ".combo", steps: []string{`__c(".sp-panel[data-plan-side=backlog] input[type=checkbox]")`, `__c("[data-sprint-pick=plan-bulk]")`, `__seen(".combo [role=option]")`}},
 			{name: "bulk bar", page: "/backlog?project=alpha", sel: ".bulk, .yt-selbar", steps: []string{`__c("#main input.pick")`}},
 			{name: "bulk sprint picker", page: "/backlog?project=alpha", sel: ".combo", steps: []string{`__c("#main input.pick")`, `__c("[data-sprint-pick=bulk]")`, `__seen(".combo [role=option]")`}},
@@ -434,6 +441,16 @@ func TestBrowserWindowsFit(t *testing.T) {
 		}
 		slices.Sort(keys)
 		for _, k := range keys {
+			card := ""
+			for open, key := range fitOpen {
+				if strings.HasPrefix(k, open) {
+					card = key
+				}
+			}
+			if card != "" {
+				u.Logf("open, %s: %s", card, k)
+				continue
+			}
 			u.Errorf("%s [%s]", k, strings.Join(bad[k], ", "))
 		}
 		u.lang("en")

@@ -1558,7 +1558,7 @@
   "js.issue.not_saved": "Not saved: %s",
   "js.issue.moved_to": "Moved to %s",
   "js.issue.removed_sprint": "Removed from sprint",
-  "js.issue.filter_new": "Filter or type a new value",
+  "js.issue.filter_new": "Filter or add new",
   "js.issue.filter": "Filter",
   "js.issue.filter_aria": "Filter %s",
   "js.issue.no_match": "Nothing found",
