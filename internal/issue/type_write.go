@@ -33,7 +33,7 @@ type TypeTx interface {
 	DeleteType(ctx context.Context, key string) error
 	// how many issues have the type and how many projects name it in their set
 	TypeUse(ctx context.Context, key string) (issues, projects int, err error)
-	// how many projects have the type as their default
+	// how many projects in use have the type as their default: the set of an archived one cannot be changed
 	DefaultOf(ctx context.Context, key string) (int, error)
 	SetProjectTypes(ctx context.Context, project string, set ProjectTypes) error
 }

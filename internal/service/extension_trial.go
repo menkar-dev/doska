@@ -36,10 +36,11 @@ func (s *ExtensionService) Trial(ctx context.Context, in ExtensionTrialIn) (*Ext
 		err   error
 	}
 	var r result
+	types := s.typeKeys(ctx)
 	err = issue.AskTrial(ctx, s.trials, move, func(events []*issue.RuleEvent) (err error) {
 		mine := stored[projectExtension{extdev.IDOf(files), events[0].Project()}]
 		r, err = onBench(&s.bench, "tests "+who, trialTime, func(context.Context) (r result) {
-			r.trial, r.err = extdev.Try(files, events, mine)
+			r.trial, r.err = extdev.Try(files, events, mine, types...)
 			return r
 		})
 		return err

@@ -29,9 +29,9 @@ type Problem struct {
 
 // Check says what `doska ext pack` says about the files, then looks at the test files the way `doska ext test` reads them.
 // The error is that of ctx: what is found by then comes with it.
-func Check(ctx context.Context, files []extension.File) ([]Problem, error) {
+func Check(ctx context.Context, files []extension.File, types ...string) ([]Problem, error) {
 	var out []Problem
-	if _, err := BuildFiles(files); err != nil {
+	if _, err := BuildFiles(files, types...); err != nil {
 		out = append(out, locate(files, err))
 	}
 	all := 0
@@ -77,8 +77,8 @@ var ErrNoTests = errors.New("no tests")
 
 // RunAll runs every case. It stops at the end of ctx, and after a case that ran out of time: the next ones would too.
 // all is how many cases there are.
-func RunAll(ctx context.Context, files []extension.File) (done []Outcome, all int, err error) {
-	b, err := BuildFiles(files)
+func RunAll(ctx context.Context, files []extension.File, types ...string) (done []Outcome, all int, err error) {
+	b, err := BuildFiles(files, types...)
 	if err != nil {
 		return nil, 0, err
 	}

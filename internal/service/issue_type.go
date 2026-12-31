@@ -101,14 +101,17 @@ func (s *TypeService) List(ctx context.Context) ([]IssueTypeDTO, error) {
 	return out, nil
 }
 
+// get answers a write with the row as the list gives it.
 func (s *TypeService) get(ctx context.Context, key string) (*IssueTypeDTO, error) {
-	all, err := s.reads.Types(ctx)
+	all, err := s.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	t, _ := all.Find(key)
-	d := typeDTO(ctx, t)
-	return &d, nil
+	i := slices.IndexFunc(all, func(d IssueTypeDTO) bool { return d.Key == key })
+	if i < 0 {
+		return nil, i18n.NotFound("err.type.not_found", key)
+	}
+	return &all[i], nil
 }
 
 func (s *TypeService) Create(ctx context.Context, in IssueTypeInputDTO) (*IssueTypeDTO, error) {
