@@ -23,8 +23,8 @@ type ScreenDTO struct {
 	// whether this very project and type has a configuration of its own
 	Own bool `json:"own"`
 	// the order differs from the built-in one
-	Ordered bool `json:"ordered"`
-	Fields []ScreenFieldDTO `json:"fields"`
+	Ordered bool             `json:"ordered"`
+	Fields  []ScreenFieldDTO `json:"fields"`
 }
 
 type ScreenInputDTO struct {
