@@ -9,7 +9,7 @@ import (
 
 type fakeRepo struct{ issue.SuggestRepo }
 
-func (fakeRepo) ValidateJQL(context.Context, string) error { return nil }
+func (fakeRepo) ValidateJQL(context.Context, string) error              { return nil }
 func (fakeRepo) CustomFields(context.Context) ([]issue.FieldDef, error) { return nil, nil }
 func (fakeRepo) TaskCounts(context.Context, string) (map[string]int, error) {
 	return map[string]int{}, nil
