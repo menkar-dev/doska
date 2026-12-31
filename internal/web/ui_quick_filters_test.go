@@ -20,8 +20,8 @@ func TestBrowserQuickFilters(t *testing.T) {
 		for _, x := range []struct{ title, typ, prio, status string }{
 			{"Checkout button does nothing", "bug", "P0", "in_progress"},
 			{"Draw the empty basket", "task", "P2", "in_progress"},
-			{"Search finds nothing by article", "bug", "P2", "todo"},
-			{"Send the receipt by mail", "story", "P1", "todo"},
+			{"Search finds nothing by article", "bug", "P2", "ready"},
+			{"Send the receipt by mail", "story", "P1", "ready"},
 		} {
 			u.task("shop", x.title, map[string]any{"type": x.typ, "priority": x.prio, "status": x.status, "sprint": "Sprint 12", "estimate": 3})
 		}
@@ -83,7 +83,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.wait("фокус на фильтре", `document.activeElement === `+item("Bugs"))
 		u.wait("объявлено", `[...document.querySelectorAll('.vh[role="status"]')].some((e) => e.textContent === "2 cards")`)
 		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
-		u.task("shop", "Fresh card from another tab", map[string]any{"type": "bug", "status": "todo", "sprint": "Sprint 12"})
+		u.task("shop", "Fresh card from another tab", map[string]any{"type": "bug", "status": "ready", "sprint": "Sprint 12"})
 		// an open popup holds the refresh back; once closed the board is redrawn and the focus stays
 		u.key("Escape")
 		u.wait("фокус переживает обновление доски", cards("3")+` && document.activeElement === document.querySelector(".yt-filters > summary")`)
