@@ -9,6 +9,7 @@
   only the issues whose status the sprint moves are written. REST and MCP answer as before; an issue whose status stays keeps its `updated_at` when its next sprint is planned. **The database is changed for
   good (migration 032 drops `tasks.next_sprint`): the previous version does not start on an updated database, so make a
   copy first.**
+- A collapsed column of the board hides its cards at size M again.
 - On the board, ticked cards have "To backlog" and "To another sprint…" instead of "Move to …", and a card (or all ticked ones) can be dragged onto the backlog panel.
 - Sprint planning has an optional strip of sprints (off by default): while you drag, every open sprint and "Next sprint" are targets over the header, each saying what it would come to.
 - Behaviour change, REST and MCP too: a started issue sent to the backlog now goes there through To Do in one step instead of being refused; it needs the right to change status.
