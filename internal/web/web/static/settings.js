@@ -830,6 +830,242 @@
   }
   side.forEach((a) => a.addEventListener("click", () => lit(a.getAttribute("href").slice(1))));
 
+  const screen = root.querySelector("[data-field-screen]");
+  if (screen) fieldScreen(screen);
+
+  // one row of the configuration is a whole row: a save sends every line set for the chosen scope
+  function fieldScreen(sec) {
+    const body = sec.querySelector("tbody"), type = sec.querySelector("[data-fs-type]"), all = sec.querySelector("[data-fs-reset-all]");
+    const readonly = sec.hasAttribute("data-readonly");
+    const rows = new Map([...body.rows].map((tr) => [tr.dataset.fs, tr]));
+    const url = (t) => "/api/v1/field-config?project=" + encodeURIComponent(sec.dataset.project) + "&type=" + encodeURIComponent(t);
+    let d = JSON.parse(sec.dataset.fieldScreen), pending = 0, chain = Promise.resolve();
+    const own = (f) => f.source === (d.type ? "project+type" : "project");
+    const field = (key) => d.fields.find((f) => f.key === key);
+    const entry = (f, pos) => (f.locked ? { key: f.key, pos } : { key: f.key, on_create: f.on_create, on_view: f.on_view, required: f.required, pos });
+    const kept = (without) => d.fields.filter((f) => own(f) && f.key !== without).map((f) => entry(f, d.ordered ? f.pos : 0));
+
+    function paintRows() {
+      const focus = document.activeElement;
+      d.fields.forEach((f, i) => {
+        const tr = rows.get(f.key);
+        if (!tr) return;
+        if (body.rows[i] !== tr) body.insertBefore(tr, body.rows[i] || null);
+        tr.classList.toggle("inh", !own(f));
+        const can = { on_create: f.creatable, on_view: true, required: f.requirable };
+        tr.querySelectorAll("[data-fs-flag]").forEach((c) => {
+          c.checked = f[c.dataset.fsFlag];
+          c.disabled = readonly || f.locked || !can[c.dataset.fsFlag];
+        });
+        tr.querySelectorAll("button").forEach((b) => { b.hidden = readonly; });
+        tr.querySelector("[data-fs-reset]").disabled = !own(f);
+      });
+      if (all) all.disabled = !d.own;
+      if (focus && body.contains(focus)) {
+        if (focus.disabled) focus.closest("tr").querySelector("button, input:not(:disabled)").focus();
+        else focus.focus();
+      }
+    }
+
+    // saves go one after another; the table is redrawn from the answer of the last one
+    function run(request) {
+      pending++;
+      chain = chain.then(request).then((next) => {
+        d = next;
+        if (!--pending) paintRows();
+      }).catch(async (e) => {
+        pending--;
+        fail(e);
+        d = await api("GET", url(type.value)).catch(() => d);
+        paintRows();
+      });
+      return chain;
+    }
+    const save = (fields) => run(async () => {
+      const next = await api("PUT", url(d.type), { fields: fields() });
+      paint(sec, "saved");
+      return next;
+    });
+
+    sec.addEventListener("change", (e) => {
+      if (e.target === type) {
+        const t = type.value;
+        body.inert = true;
+        run(() => api("GET", url(t))).then(() => { body.inert = false; });
+        return;
+      }
+      const flag = e.target.dataset.fsFlag, on = e.target.checked;
+      if (!flag) return;
+      const key = e.target.closest("tr").dataset.fs;
+      save(() => {
+        const f = { ...field(key), [flag]: on };
+        // what is required has to be on the create form
+        if (flag === "required" && on) f.on_create = true;
+        if (flag === "on_create" && !on) f.required = false;
+        return [...kept(key), entry(f, own(f) && d.ordered ? f.pos : 0)];
+      });
+    });
+    sec.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b === all) { save(() => []); return; }
+      const tr = b.closest("tr");
+      if (b.hasAttribute("data-fs-reset")) { save(() => kept(tr.dataset.fs)); return; }
+      const up = b.dataset.fsMv === "-1", other = up ? tr.previousElementSibling : tr.nextElementSibling;
+      if (!other) return;
+      body.insertBefore(up ? tr : other, up ? other : tr);
+      b.focus();
+      const order = [...body.rows].map((r) => r.dataset.fs);
+      // 9000 keeps the watchers after the fields added later
+      save(() => order.map((key, i) => {
+        const f = field(key), pos = key === "watchers" && i === order.length - 1 ? 9000 : (i + 1) * 10;
+        return own(f) ? entry(f, pos) : { key, pos };
+      }));
+    });
+    paintRows();
+  }
+
+  const fieldList = root.querySelector("[data-fields]");
+  if (fieldList) fieldSettings(fieldList);
+
+  function fieldSettings(list) {
+    const dlg = document.getElementById("dlg-field"), form = dlg.querySelector("form"), opts = dlg.querySelector("[data-options]");
+    const url = (key) => "/api/v1/fields/" + encodeURIComponent(key);
+    const reload = () => { history.replaceState(null, "", location.pathname + location.search + "#fields"); location.reload(); };
+    const showType = () => dlg.querySelectorAll("[data-for-type]").forEach((n) => { n.hidden = !n.dataset.forType.split(" ").includes(form.elements.type.value); });
+    const optionRow = (o) => {
+      const li = el("li", { "data-id": o.id || "", "data-color": o.color || "" },
+        el("button", { type: "button", "data-option-mv": "-1", "aria-label": T("js.settings.up"), text: "↑" }),
+        el("button", { type: "button", "data-option-mv": "1", "aria-label": T("js.settings.down"), text: "↓" }),
+        el("input", { value: o.name || "", maxlength: 60, "aria-label": T("js.settings.option_name"), autocomplete: "off" }));
+      if (o.id) li.append(el("label", { class: "check small" }, el("input", { type: "checkbox", checked: !!o.archived }), " " + T("js.settings.option_archived")));
+      li.append(el("button", { type: "button", "data-option-del": true, class: "danger", "aria-label": T("js.settings.option_remove"), title: T("js.settings.option_remove"), text: "×" }));
+      return li;
+    };
+    const options = () => [...opts.children].map((li) => {
+      const archived = li.querySelector("input[type=checkbox]");
+      return { id: li.dataset.id, color: li.dataset.color, name: li.querySelector("input:not([type=checkbox])").value.trim(), archived: !!archived && archived.checked };
+    }).filter((o) => o.id || o.name);
+    opts.addEventListener("click", (e) => {
+      const li = e.target.closest("li");
+      if (e.target.matches("[data-option-del]")) {
+        const next = li.nextElementSibling || li.previousElementSibling;
+        li.remove();
+        (next ? next.querySelector("input") : dlg.querySelector("[data-option-add]")).focus();
+      }
+      else if (e.target.matches("[data-option-mv]")) {
+        const up = e.target.dataset.optionMv === "-1", other = up ? li.previousElementSibling : li.nextElementSibling;
+        if (!other) return;
+        opts.insertBefore(up ? li : other, up ? other : li);
+        e.target.focus();
+      }
+    });
+    const addOption = () => { const li = optionRow({}); opts.append(li); li.querySelector("input").focus(); };
+    dlg.querySelector("[data-option-add]").addEventListener("click", addOption);
+    // Enter in a name asks for the next option, not for saving the field
+    opts.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); addOption(); } });
+    form.elements.type.addEventListener("change", showType);
+
+    async function edit(key) {
+      const load = async () => (await window.TB.apiAll("/api/v1/fields?archived=1")).find((x) => x.key === key);
+      const plain = (n) => (n == null ? "" : Number(n).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }));
+      const seenOf = (x) => ({ name: x.name, options: (x.options || []).map((o) => ({ id: o.id, name: o.name, color: o.color || "", archived: !!o.archived })),
+        min: plain(x.min), max: plain(x.max), multiline: !!x.multiline });
+      let f = null;
+      if (key) {
+        await saving;
+        f = await load();
+        if (!f) return reload();
+      }
+      let seen = f && seenOf(f);
+      const done = await window.TB.formDialog(dlg, {
+        focus: "[name=name]",
+        prepare() {
+          dlg.querySelectorAll("[data-field-h]").forEach((n) => { n.hidden = n.dataset.fieldH !== (f ? "edit" : "new"); });
+          form.elements.type.disabled = !!f;
+          opts.replaceChildren(...((f && f.options) || []).map(optionRow));
+          if (f) {
+            form.elements.name.value = f.name;
+            form.elements.type.value = f.type;
+            form.elements.multiline.checked = !!f.multiline;
+            form.elements.min.value = plain(f.min);
+            form.elements.max.value = plain(f.max);
+          }
+          showType();
+        },
+        submit() {
+          const type = form.elements.type.value, body = { name: form.elements.name.value };
+          if (!f) body.type = type;
+          if (type === "text") body.multiline = form.elements.multiline.checked;
+          if (type === "number") { body.min = form.elements.min.value.trim(); body.max = form.elements.max.value.trim(); }
+          if (type === "select" || type === "multiselect") body.options = options();
+          if (!f) return api("POST", "/api/v1/fields", body);
+          body.if_seen = seen;
+          return api("PATCH", url(f.key), body).catch(async (e) => {
+            if (!(e.data && e.data.code === "err.conflict.seen")) throw e;
+            const now = await load();
+            if (now) seen = seenOf(now);
+            throw new Error(T("js.settings.field_conflict"));
+          });
+        },
+      });
+      if (done) reload();
+    }
+
+    const active = () => [...list.querySelectorAll("li[data-field]:not(.archived)")];
+    // rows move in place, so the buttons stay under the pointer
+    let saving = Promise.resolve();
+    const saveOrder = () => {
+      saving = saving.then(() => api("PUT", "/api/v1/fields/order", { keys: active().map((li) => li.dataset.field) })).catch(fail);
+    };
+    list.addEventListener("click", async (e) => {
+      const b = e.target.closest("button"), li = b && b.closest("li");
+      if (!li) return;
+      try {
+        if (b.hasAttribute("data-field-mv")) {
+          const up = b.dataset.fieldMv === "-1", other = up ? li.previousElementSibling : li.nextElementSibling;
+          if (!other || other.classList.contains("archived")) return;
+          list.insertBefore(up ? li : other, up ? other : li);
+          b.focus();
+          saveOrder();
+        } else if (b.hasAttribute("data-field-edit")) await edit(li.dataset.field);
+        else if (b.hasAttribute("data-field-archive")) {
+          if (!await yes(Tn("js.settings.field_archive", li.dataset.usage, li.dataset.name))) return;
+          await saving;
+          await api("DELETE", url(li.dataset.field));
+          reload();
+        } else if (b.hasAttribute("data-field-restore")) {
+          await saving;
+          await api("PATCH", url(li.dataset.field), { archived: false });
+          reload();
+        }
+      } catch (err) { fail(err); }
+    });
+    let dragged = null, before = [];
+    list.addEventListener("dragstart", (e) => {
+      before = [...list.children];
+      dragged = e.target.closest("li");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", dragged.dataset.field);
+    });
+    list.addEventListener("dragover", (e) => {
+      const li = e.target.closest("li");
+      if (!dragged || !li || li.classList.contains("archived")) return;
+      e.preventDefault();
+      if (li === dragged) return;
+      const r = li.getBoundingClientRect();
+      const ref = e.clientY > r.top + r.height / 2 ? li.nextElementSibling : li;
+      if (ref !== dragged && dragged.nextElementSibling !== ref) list.insertBefore(dragged, ref);
+    });
+    list.addEventListener("drop", (e) => e.preventDefault());
+    list.addEventListener("dragend", (e) => {
+      dragged = null;
+      if (e.dataTransfer.dropEffect === "none") list.append(...before);
+      else saveOrder();
+    });
+    root.querySelector("[data-field-new]").addEventListener("click", () => edit(null).catch(fail));
+  }
+
   const { slug, keyedDialog: dlgOf } = window.TB;
   const C = window.TB.creators;
   C.project = async () => {

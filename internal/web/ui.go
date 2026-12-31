@@ -1876,6 +1876,14 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 	if len(list) > 0 && (!asleep || slices.ContainsFunc(list, func(e service.ProjectExtensionDTO) bool { return e.On })) {
 		ext = &projectExtensions{Asleep: asleep, Project: proj.Key, ReadOnly: proj.Archived, AllOff: a.svc.Extensions().AllOff(), MaxFails: extension.MaxFails, List: list}
 	}
+	var fields *projectFields
+	// a simple project keeps its own card
+	if proj.Mode != "simple" {
+		if fields, err = a.projectFields(ctx, proj.Key); err != nil {
+			uiErr(w, r, err)
+			return
+		}
+	}
 	a.render(w, r, a.pg(r).settings, struct {
 		common
 		AllProjects    []*service.ProjectDTO
@@ -1892,7 +1900,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		Quick          []service.QuickDTO
 		Perms          []string
 		Extensions     *projectExtensions
-	}{c, projects, proj, shared, cur, board.ShowBacklog, board.CollapseGroups, slots, len(labels), people, launch, gitView, quick, service.Permissions(), ext})
+		Fields         *projectFields
+	}{c, projects, proj, shared, cur, board.ShowBacklog, board.CollapseGroups, slots, len(labels), people, launch, gitView, quick, service.Permissions(), ext, fields})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
@@ -1972,6 +1981,11 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		log.Printf("usage statistics: %v", err)
 	}
 	recording := a.svc.Usage().Enabled()
+	fields, err := a.svc.Fields().Custom(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
@@ -1982,5 +1996,6 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		Git       []service.GitServerDTO
 		Ext       extensionList
 		Recording bool
-	}{c, wfs, cur, audit, demo, quick, servers, ext, recording})
+		Fields    []service.FieldRowDTO
+	}{c, wfs, cur, audit, demo, quick, servers, ext, recording, fields})
 }
