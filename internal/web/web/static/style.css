@@ -1741,8 +1741,12 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
 .grp-own .o { display: block; flex: none; padding: 6px 10px; border-radius: var(--r-ctl); color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grp-own .o:hover, .grp-own .o:focus-visible { background: var(--chip); }
 .grp-own .o.on { font-weight: 600; }
-@media (max-width: 640px) { .grp-own { width: 76px; } .grp-own > summary { height: 36px; } .grp-own .o { min-height: 36px; box-sizing: border-box; padding-block: 8px; } }
-/* no row has room for both: with own fields the fold button keeps its icon, as on the board */
+/* the place of the fold button is kept while it is away, or the row would break differently with and without groups */
+@media (min-width: 641px) { .grp-tools:has(.grp-own):not(:has(.grp-fold)):not(.yt-bform *) { padding-left: 42px; } }
+@media (max-width: 640px) { .grp-own > .menu-box { position: fixed; left: var(--s2); right: var(--s2); top: auto; width: auto; margin-top: 4px; } }
+@media (max-width: 640px) { .grp-own { width: 64px; } .grp-own > summary { gap: 2px; padding-inline: 4px; } .grp-tools:has(.grp-own) .yt-seg > a { padding-inline: 6px; } .grp-own > summary { height: 36px; } .grp-own .o { min-height: 36px; box-sizing: border-box; padding-block: 8px; } }
+/* no row has room for everything: with own fields the word of the switch goes and the fold button keeps its icon */
+.grp-tools:has(.grp-own) .yt-lbl { font-size: 0; gap: 0; }
 .grp-tools:has(.grp-own) .grp-fold { min-width: 0; padding: 0 8px; }
 .grp-tools:has(.grp-own) kbd { display: none; }
 .grp-tools:has(.grp-own) [data-fold-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

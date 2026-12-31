@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -66,9 +67,17 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 				for _, mode := range []string{"cf_platform", "cf_reviewer_of_the_release_notes"} {
 					choose(mode)
 					u.open(path)
+					if dir := shotDir(); dir != "" {
+						u.open(path)
+						u.shot(filepath.Join(dir, fmt.Sprintf("diag-%d-%s-%s-%s.png", w, view.lang, strings.NewReplacer("/", "_", "?", "_").Replace(path[:9]), mode)), w)
+						u.viewport(w, 800)
+					}
 					u.wait(path+": remembered", `document.querySelector("[data-group-current]").dataset.groupCurrent === "`+mode+`" && document.querySelectorAll("[data-group]").length > 1`)
 					if got := where(); got != want {
 						u.Errorf("%v %s, by %s: the buttons moved: %s, was %s", view, path, mode, got, want)
+					}
+					if u.jsBool(`document.querySelector("[data-group-fold]").getBoundingClientRect().right > document.documentElement.clientWidth + 1`) {
+						u.Errorf("%v %s, by %s: the fold button leaves the window", view, path, mode)
 					}
 					u.click("[data-group-fold]")
 					u.wait(fmt.Sprint(view, path, " by ", mode, ": folded"), `[...document.querySelectorAll("[data-group]")].every((g) => g.classList.contains("collapsed"))`)
