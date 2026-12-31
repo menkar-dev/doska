@@ -221,13 +221,13 @@
 
   const visibleOpts = (st) => [...st.list.querySelectorAll(".opt")].filter((o) => !o.hidden && o.getAttribute("aria-disabled") !== "true");
 
-  function setCur(st, opt) {
+  function setCur(st, opt, still) {
     st.list.querySelectorAll(".opt.cur").forEach((o) => o.classList.remove("cur"));
     st.cur = opt || null;
     if (!opt) { if (st.q) st.q.removeAttribute("aria-activedescendant"); return; }
     opt.classList.add("cur");
     if (st.q) st.q.setAttribute("aria-activedescendant", opt.id);
-    opt.scrollIntoView({ block: "nearest" });
+    if (!still) opt.scrollIntoView({ block: "nearest" });
   }
 
   // предлагает набранное как новое значение
@@ -413,6 +413,12 @@
   });
 
   // метки и поля ввода при этом применяются
+  // one highlight for the mouse and the keys; the list does not scroll under the mouse
+  main.addEventListener("mousemove", (e) => {
+    const opt = pop && pop.list && e.target.closest(".yt-pop .opt");
+    if (opt && opt !== pop.cur && opt.getAttribute("aria-disabled") !== "true") setCur(pop, opt, true);
+  });
+
   document.addEventListener("mousedown", (e) => {
     if (!pop || pop.el.contains(e.target) || pop.row.contains(e.target)) return;
     if (pop.kind === "multi") applyMulti(pop);

@@ -828,7 +828,6 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-pop .opt .oh { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; padding-left: 8px; }
 .yt-pop .opt .ot { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 .yt-pop .opt .ti { margin-right: 0; }
-.yt-pop .opt:hover { background: color-mix(in srgb, var(--ink) 5%, var(--panel)); }
 .yt-pop .opt.cur { background: color-mix(in srgb, var(--focus) 14%, var(--panel)); box-shadow: inset 2px 0 0 var(--focus); }
 .yt-pop .opt[aria-selected="true"]::after { content: "✓"; padding-left: 8px; color: var(--ink-2); font-weight: 700; }
 .yt-pop .opt[aria-selected="true"]:not(:has(.oh))::after { margin-left: auto; }
@@ -839,6 +838,7 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .fr[data-field=sprint] .yt-pop .opt[aria-selected="true"]::after { position: absolute; right: 8px; top: 6px; }
 .yt-pop .opt[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .yt-pop .opt.free { color: var(--link); }
+.yt-pop .opts:not(:has([style*="--c:"])) .cf-opt { border-left: 0; padding-left: 0; }
 .yt-pop .opt.wipe { position: relative; margin-bottom: 9px; }
 .yt-pop .opt.wipe::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; border-bottom: 1px solid var(--line); }
 /* names at their limit wrap inside a popup */
