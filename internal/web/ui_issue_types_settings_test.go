@@ -6,6 +6,7 @@ import "testing"
 
 func TestBrowserTypeSettings(t *testing.T) {
 	uiTest(t, func(u *U) {
+		u.login()
 		for _, lang := range []string{"en", "ru"} {
 			typeSettingsIn(u, lang)
 		}
@@ -17,7 +18,6 @@ func typeSettingsIn(u *U, lang string) {
 	u.project(p, "Alpha "+lang)
 	u.project(other, "Beta "+lang)
 	u.project(plain, "Plain "+lang)
-	u.login()
 	u.lang(lang)
 	u.api("PUT", "/api/v1/projects/"+plain+"/mode", map[string]any{"mode": "simple"}, nil)
 
