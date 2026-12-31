@@ -198,9 +198,12 @@ func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnsw
 		a.Kind, a.Reason = issue.RuleBroken, issue.Ev("ev.ext.no_time", int(WriteTime/time.Millisecond))
 		return a, false, nil
 	}
-	event, err := e.Facts()
-	if err != nil {
-		return a, false, err
+	var event map[string]any
+	var err error
+	if _, dead := r.Program.(broken); !dead { // it answers without them
+		if event, err = e.Facts(); err != nil {
+			return a, false, err
+		}
 	}
 	limit := min(CallTime, left)
 	l := luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial}

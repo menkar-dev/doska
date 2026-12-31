@@ -60,7 +60,7 @@ func TestBrowserLuaEditorFromTemplateToInstalled(t *testing.T) {
 		u.wait("fields", `[...document.querySelectorAll(".cm-completionLabel")].some((x) => x.textContent === "estimate") && document.querySelector(".cm-tooltip-autocomplete").textContent.includes("integer?")`)
 		u.typeText("estimate == nil and e.to.key == \"")
 		u.wait("statuses", `[...document.querySelectorAll(".cm-completionLabel")].some((x) => x.textContent === "in_progress")`)
-		u.typeText("done\" end")
+		u.typeText("done\" end }")
 		u.key("Escape")
 
 		u.clickUntil("[data-lua-run]", "the run", `!document.querySelector("[data-lua-out]").textContent.includes("will be here")`)

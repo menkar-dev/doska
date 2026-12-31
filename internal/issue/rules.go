@@ -202,11 +202,11 @@ type stepsAsk struct {
 	warned   *[]string
 }
 
-func movedKey(event, key string) string {
+func movedKey(event, status, other string) string {
 	if event == luaapi.EventStatus {
-		return key
+		return status
 	}
-	return key + "_other"
+	return other
 }
 
 // askRules is the only place where a write asks the rules. A refusal of any step (400) comes before the warnings of
@@ -242,7 +242,7 @@ func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []ruleStep) (
 			case x.Kind == RuleBroken && x.Strict:
 				refused = append(refused, RuleRefusal{Name: x.Name, Rule: x.Rule, Text: Ev("ev.ext_strict", x.Reason)})
 			case x.Kind == RuleBroken:
-				events = append(events, Ev(movedKey(st.event, "ev.ext_broke"), x.Name, x.Reason))
+				events = append(events, Ev(movedKey(st.event, "ev.ext_broke", "ev.ext_broke_other"), x.Name, x.Reason))
 			case x.Kind == RuleWarn:
 				soft = append(soft, ruleHit{rule: x.Rule, field: "ext:" + x.ID, label: x.Name, unmet: []string{x.Text}, event: st.event})
 			}
@@ -273,7 +273,7 @@ func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []ruleStep) (
 		lists = append(lists, UnmetList{Field: h.field, Label: h.label, Items: h.unmet, Rule: h.rule})
 		key := "ev.moved_unmet"
 		if h.event != "" {
-			key = movedKey(h.event, "ev.ext_warned")
+			key = movedKey(h.event, "ev.ext_warned", "ev.ext_warned_other")
 		}
 		events = append(events, Ev(key, h.label, strings.Join(h.unmet, "; ")))
 	}

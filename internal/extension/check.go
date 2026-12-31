@@ -137,13 +137,21 @@ func (r *reader) place(at ...string) string {
 func dotted(at []string) string { return strings.Join(at, ".") }
 
 // unknown names the nearest right word, or all of them when nothing is near.
-func (r *reader) unknown(key, word string, words []string, at ...string) error {
+func (r *reader) unknown(says misses, word string, words []string, at ...string) error {
 	word = printable(word, 40)
 	if near := nearest.Words(word, words, 1); len(near) > 0 {
-		return i18n.Invalid(key+"_near", r.place(at...), word, near[0])
+		return i18n.NewMsg(i18n.ErrInvalid, says.near.Key, []any{r.place(at...), word, near[0]})
 	}
-	return i18n.Invalid(key, r.place(at...), word, strings.Join(quoted(words), ", "))
+	return i18n.NewMsg(i18n.ErrInvalid, says.none.Key, []any{r.place(at...), word, strings.Join(quoted(words), ", ")})
 }
+
+type misses struct{ none, near i18n.K }
+
+var (
+	missWord    = misses{i18n.Key("err.ext.check.word"), i18n.Key("err.ext.check.word_near")}
+	missValue   = misses{i18n.Key("err.ext.check.value"), i18n.Key("err.ext.check.value_near")}
+	missSetting = misses{i18n.Key("err.ext.check.setting"), i18n.Key("err.ext.check.setting_near")}
+)
 
 func quoted(words []string) []string {
 	if len(words) == 0 {
@@ -171,7 +179,7 @@ func (r *reader) words(m map[string]any, class string, at ...string) error {
 	}
 	for _, k := range slices.Sorted(maps.Keys(m)) {
 		if !slices.Contains(known, k) {
-			return r.unknown("err.ext.check.word", k, known, append(slices.Clone(at), k)...)
+			return r.unknown(missWord, k, known, append(slices.Clone(at), k)...)
 		}
 	}
 	return nil
@@ -270,7 +278,7 @@ func (r *reader) answer(m map[string]any, c *Check) error {
 				return i18n.Invalid("err.ext.check.answer", r.place(luaapi.WordAnswer), key)
 			}
 		} else if values := luaapi.ValueSets[luaapi.ValuesAnswer]; !slices.Contains(values, s) {
-			return r.unknown("err.ext.check.value", s, values, luaapi.WordAnswer)
+			return r.unknown(missValue, s, values, luaapi.WordAnswer)
 		}
 		c.Answer = s
 	}
@@ -288,7 +296,7 @@ func (r *reader) answer(m map[string]any, c *Check) error {
 				return err
 			}
 		} else if !slices.Contains(luaapi.Places, x[1]) {
-			return r.unknown("err.ext.check.value", x[1], luaapi.Places, luaapi.WordSay)
+			return r.unknown(missValue, x[1], luaapi.Places, luaapi.WordSay)
 		}
 	}
 	c.Say = say
@@ -375,7 +383,7 @@ func (r *reader) texts(m map[string]any, values string, refs bool, at ...string)
 				return nil, err
 			}
 		case values != "" && !slices.Contains(luaapi.ValueSets[values], s):
-			return nil, r.unknown("err.ext.check.value", s, luaapi.ValueSets[values], at...)
+			return nil, r.unknown(missValue, s, luaapi.ValueSets[values], at...)
 		}
 		out = append(out, s)
 	}
@@ -393,7 +401,7 @@ func (r *reader) ref(s string, at ...string) error {
 	}
 	key, ok := strings.CutPrefix(s, luaapi.RefSetting)
 	if !ok {
-		return r.unknown("err.ext.check.value", s, words, at...)
+		return r.unknown(missValue, s, words, at...)
 	}
 	x, err := r.setting(key, at...)
 	if err == nil && x.Type != luaapi.SettingText && x.Type != luaapi.SettingChoice {
@@ -410,7 +418,7 @@ func (r *reader) setting(key string, at ...string) (Setting, error) {
 		}
 		keys = append(keys, s.Key)
 	}
-	return Setting{}, r.unknown("err.ext.check.setting", key, keys, at...)
+	return Setting{}, r.unknown(missSetting, key, keys, at...)
 }
 
 func (r *reader) statuses(m map[string]any, word string) ([]StatusIs, error) {
