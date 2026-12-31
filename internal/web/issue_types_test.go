@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"io"
@@ -301,10 +302,26 @@ func TestTypeOrderKeyAndIcon(t *testing.T) {
 	typeOf(t, srv, "klient_zhdet")
 	addTypes(t, srv, "infra", "razvedka", "klient_zhdet")
 	found := newIssueOf(t, srv, map[string]any{"title": "a", "type": "Разведка"})
-	for _, jql := range []string{"type = Разведка", "type = разведка", `type IN ("Клиент ждёт", Разведка)`} {
-		if out := string(call(t, srv, "GET", "/api/v1/search?jql="+url.QueryEscape(jql), nil, 200)); !strings.Contains(out, found.Key) {
+	bug := newIssueOf(t, srv, map[string]any{"title": "b", "type": "bug"})
+	search := func(jql, want, not string) {
+		out := string(call(t, srv, "GET", "/api/v1/search?jql="+url.QueryEscape(jql), nil, 200))
+		if !strings.Contains(out, `"`+want+`"`) || strings.Contains(out, `"`+not+`"`) {
 			t.Errorf("JQL %s: %s", jql, out)
 		}
+	}
+	for _, jql := range []string{"type = Разведка", "type = разведка", `type IN ("Клиент ждёт", Разведка)`} {
+		search(jql, found.Key, bug.Key)
+	}
+	search("type = Баг", bug.Key, found.Key)
+	// a renamed type is still found by the name it had, which no other type takes
+	call(t, srv, "PATCH", "/api/v1/issue-types/razvedka", map[string]any{"name": "Поиск фактов"}, 200)
+	search("type = Разведка", found.Key, bug.Key)
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "разведка"}, 409)
+	// a built-in type renamed back to its name in any language is translated again
+	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"name": "Дефект"}, 200)
+	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"name": "Баг"}, 200)
+	if out := string(call(t, srv, "GET", "/api/v1/issue-types", nil, 200)); !strings.Contains(out, `"name":"Bug"`) {
+		t.Errorf("built-in name: %s", out)
 	}
 	if out := string(call(t, srv, "GET", "/api/v1/jql/suggest?q="+url.QueryEscape("type = Разв"), nil, 200)); !strings.Contains(out, "razvedka") {
 		t.Errorf("suggest by name: %s", out)
@@ -332,14 +349,18 @@ func TestTypeOrderKeyAndIcon(t *testing.T) {
 }
 
 func TestTypeSettingsRights(t *testing.T) {
-	srv, _ := usersServer(t, "alpha")
+	srv, st := usersServer(t, "alpha", "hidden")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
-	_, mia := newUser(t, admin, "mia")
+	id, mia := newUser(t, admin, "mia")
+	other, _ := newUser(t, admin, "pat")
+	store.Must(t, st.SetMember(context.Background(), "alpha", id.ID, store.RoleEditor))
+	store.Must(t, st.SetMember(context.Background(), "hidden", other.ID, store.RoleEditor))
 	mia.want(t, "POST", "/api/v1/issue-types", map[string]any{"name": "Mine"}, 403)
 	mia.want(t, "PATCH", "/api/v1/issue-types/task", map[string]any{"name": "Mine"}, 403)
 	mia.want(t, "PUT", "/api/v1/issue-types/order", map[string]any{"keys": []string{"bug"}}, 403)
 	mia.want(t, "GET", "/settings/workspace", nil, 403)
-	if code, out := mia.do(t, "PUT", "/api/v1/projects/alpha/issue-types", map[string]any{"types": []string{"task"}}); code != 403 && code != 404 {
-		t.Errorf("set by a user: %d %s", code, out)
+	mia.want(t, "PUT", "/api/v1/projects/alpha/issue-types", map[string]any{"types": []string{"task"}}, 403)
+	if out := string(mia.want(t, "GET", "/api/v1/issue-types", nil, 200)); !strings.Contains(out, `"alpha"`) || strings.Contains(out, `"hidden"`) {
+		t.Errorf("projects of the types: %s", out)
 	}
 }

@@ -53,7 +53,7 @@ func (in TypeInput) apply(t *TaskType) error {
 		if err != nil {
 			return err
 		}
-		t.Label = name
+		t.Label = standardName(t.Key, name)
 	}
 	if in.Color != nil {
 		color, err := NormColor(*in.Color)
@@ -95,6 +95,30 @@ func (in TypeInput) apply(t *TaskType) error {
 		}
 	}
 	return nil
+}
+
+// standardName turns the name of a built-in type in any language into the stored one, which the catalog translates.
+func standardName(key, name string) string {
+	std, ok := StandardTypes.Find(key)
+	if !ok {
+		return name
+	}
+	for _, lang := range i18n.Langs {
+		if strings.EqualFold(name, std.Name(lang)) {
+			return std.Label
+		}
+	}
+	return name
+}
+
+// keepOldName makes the name a type had an alias of it, so that searches by it go on working. The words of a type are
+// its own, so no other type has it.
+func keepOldName(t *TaskType, old string) {
+	old = strings.ToLower(old)
+	if old == strings.ToLower(t.Label) || old == t.Key || slices.Contains(t.Aliases, old) || len(t.Aliases) >= maxAliases {
+		return
+	}
+	t.Aliases = append(t.Aliases, old)
 }
 
 // no word may name two types
@@ -166,10 +190,11 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 		if !ok {
 			return i18n.NotFound("err.type.not_found", key)
 		}
-		level, archived := t.Level, t.Archived
+		level, archived, label := t.Level, t.Archived, t.Label
 		if err := in.apply(&t); err != nil {
 			return err
 		}
+		keepOldName(&t, label)
 		if err := typeWordsFree(all, t); err != nil {
 			return err
 		}

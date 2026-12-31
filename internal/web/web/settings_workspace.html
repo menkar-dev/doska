@@ -65,7 +65,7 @@
   <header><h2 id="h-types">{{tr "set.types"}}</h2><p>{{tr "set.types_sub"}}</p></header>
   <div class="body">
     <ul class="ps-fields" data-types>
-    {{range .TypeList.Lines}}<li data-type="{{.Key}}" data-name="{{.Label}}" data-color="{{.Color}}" data-level="{{.Level}}" data-icon="{{.IconKey}}" data-usage="{{with .Issues}}{{.}}{{else}}0{{end}}" data-projects="{{.Data}}" {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
+    {{range .TypeList.Lines}}<li data-type="{{.Key}}" data-name="{{.Label}}" data-color="{{typeColor .Key}}" data-level="{{.Level}}" data-icon="{{.IconKey}}" data-usage="{{with .Issues}}{{.}}{{else}}0{{end}}" data-projects="{{.Data}}" {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
       <span class="mv">{{if not .Archived}}<button type="button" data-type-mv="-1" aria-label="{{tr "set.quick_up" .Label}}" title="{{tr "set.quick_up" .Label}}">↑</button><button type="button" data-type-mv="1" aria-label="{{tr "set.quick_down" .Label}}" title="{{tr "set.quick_down" .Label}}">↓</button>{{end}}</span>
       <span class="t">{{template "type-icon" .Key}}<b>{{.Label}}</b> <code>{{.Key}}</code>
         <span class="muted small">{{template "type-level" .Level}} · <span class="where">{{if .All}}{{tr "set.field_all"}}{{else if .Names}}{{range $i, $n := .Names}}{{if $i}}, {{end}}<span title="{{$n}}">{{$n}}</span>{{end}}{{if .More}} +{{.More}}{{end}}{{else}}{{tr "set.field_no_project"}}{{end}}</span></span></span>

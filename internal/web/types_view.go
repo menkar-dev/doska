@@ -133,6 +133,16 @@ func (a *app) typeSection(ctx context.Context, projects []*service.ProjectDTO) (
 	for _, p := range issue.Pictograms {
 		out.Pictograms = append(out.Pictograms, pictogramView{p.Key, store.TypeIcon(issue.TaskType{Icon: p.Body})})
 	}
+	// the archived ones stay last: the arrows move a row among the others
+	slices.SortStableFunc(types, func(a, b service.IssueTypeDTO) int {
+		if a.Archived == b.Archived {
+			return 0
+		}
+		if a.Archived {
+			return 1
+		}
+		return -1
+	})
 	for _, t := range types {
 		l := typeLine{IssueTypeDTO: t}
 		if i := slices.IndexFunc(issue.Pictograms, func(p issue.Pictogram) bool { return p.Body == t.Icon }); i >= 0 {

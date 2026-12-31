@@ -16,6 +16,8 @@ The rules go by the level, never by the key. A type with a standard name is tran
 | `GET /api/v1/projects/{key}/issue-types` | `{"types", "default"}` |
 | `PUT /api/v1/projects/{key}/issue-types` | `{"types", "default", "author"}`. Administrator of the project |
 
+A renamed type keeps its old name as an alias (no other type can take it).
+
 `icon` is the key of a ready pictogram (`list`, `dot`, `bookmark`, `bolt`, `flag`, `star` and others; a refusal lists
 them all); SVG of your own is not taken. An empty one draws the first letter of the name.
 

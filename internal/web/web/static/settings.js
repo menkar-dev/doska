@@ -941,8 +941,13 @@
     offer();
     if (save) save.addEventListener("click", async () => {
       try {
-        await api("PUT", "/api/v1/projects/" + encodeURIComponent(sec.dataset.projectTypes) + "/issue-types",
-          { types: ticked(), default: ticked().includes(def.value) ? def.value : "" });
+        // only the ticks changed here are applied: the set may have changed since the page was read
+        const at = "/api/v1/projects/" + encodeURIComponent(sec.dataset.projectTypes) + "/issue-types";
+        const set = await api("GET", at);
+        const changedTicks = [...sec.querySelectorAll("[name=type]")].filter((i) => valOf(i) !== i.dataset.orig);
+        const types = set.types.filter((t) => !changedTicks.some((i) => i.value === t))
+          .concat(changedTicks.filter((i) => i.checked).map((i) => i.value));
+        await api("PUT", at, { types, default: changed(def) || !types.includes(set.default) ? def.value : "" });
         // the other sections list the types of the project
         saved(sec);
         location.reload();
@@ -987,6 +992,7 @@
     async function edit(row) {
       let key = row && row.dataset.type, had = row ? JSON.parse(row.dataset.projects) : [];
       const was = row ? { name: row.dataset.name, color: row.dataset.color, level: row.dataset.level, icon: row.dataset.icon } : null;
+      let wrote = false;
       await saving;
       const done = await window.TB.formDialog(dlg, {
         focus: "[name=name]",
@@ -1008,18 +1014,19 @@
           if (!was || f.level.value !== was.level) body.level = Number(f.level.value);
           if (picked() && (!was || picked().value !== was.icon)) body.icon = picked().value;
           // a retry after a refused project must not create the type twice
-          if (!key) key = (await api("POST", "/api/v1/issue-types", body)).key;
-          else if (Object.keys(body).length) await api("PATCH", url(key), body);
+          if (!key) { key = (await api("POST", "/api/v1/issue-types", body)).key; wrote = true; }
+          else if (Object.keys(body).length) { await api("PATCH", url(key), body); wrote = true; }
           const want = ticks().filter((i) => scope() === "all" || i.checked).map((i) => i.value);
           for (const p of new Set(had.concat(want))) {
             if (had.includes(p) === want.includes(p)) continue;
             await put(p, key, want.includes(p));
+            wrote = true;
             had = want.includes(p) ? had.concat(p) : had.filter((x) => x !== p);
           }
         },
       });
-      // a new type may be saved while its projects were refused
-      if (done || !row && key) reload();
+      // a project may refuse after the type is saved
+      if (done || wrote) reload();
     }
 
     const active = () => [...list.querySelectorAll("li[data-type]:not(.archived)")];
