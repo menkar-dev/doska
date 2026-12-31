@@ -179,20 +179,23 @@ func TestFieldHistoryOfAHiddenField(t *testing.T) {
 			}
 		}
 	}
-	var page struct{ Log []struct{ ID int64 } }
+	var page struct {
+		Key string
+		Log []struct{ ID int64 }
+	}
 	store.Must(t, json.Unmarshal(admin.want(t, "GET", path, nil, 200), &page))
-	for _, q := range []string{path, "/api/v1/activity", "/api/v1/notifications", "/browse/" + store.Itoa(a.ID), "/activity", "/inbox"} {
+	for _, q := range []string{path, "/api/v1/activity", "/api/v1/notifications", "/browse/" + page.Key, "/activity", "/inbox"} {
 		leaks(q, bob.want(t, "GET", q, nil, 200))
 	}
 	for _, e := range page.Log {
 		for n := range 2 {
-			_, out := bob.do(t, "GET", "/browse/"+store.Itoa(a.ID)+"/diff/"+store.Itoa(e.ID)+"/"+strconv.Itoa(n), nil)
+			_, out := bob.do(t, "GET", "/browse/"+page.Key+"/diff/"+store.Itoa(e.ID)+"/"+strconv.Itoa(n), nil)
 			leaks("diff", out)
 		}
 	}
 	// the only project of the field deleted, bob sees every project there is and still not the field
 	admin.want(t, "DELETE", "/api/v1/projects/alpha", nil, 200)
-	for _, q := range []string{path, "/api/v1/activity", "/api/v1/notifications", "/browse/" + store.Itoa(a.ID)} {
+	for _, q := range []string{path, "/api/v1/activity", "/api/v1/notifications", "/browse/" + page.Key} {
 		leaks("without alpha "+q, bob.want(t, "GET", q, nil, 200))
 	}
 	// the administrator still reads it, so the check above is about rights
