@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -22,8 +23,43 @@ type toolShape struct {
 }
 
 type paramSpec struct {
-	Type any   `json:"type"`
-	Enum []any `json:"enum,omitempty"`
+	Type  any        `json:"type"`
+	Enum  []any      `json:"enum,omitempty"`
+	Items *paramSpec `json:"items,omitempty"`
+}
+
+// an empty schema is written as true
+func (p *paramSpec) UnmarshalJSON(raw []byte) error {
+	if string(raw) == "true" {
+		return nil
+	}
+	type plain paramSpec
+	return json.Unmarshal(raw, (*plain)(p))
+}
+
+func (p paramSpec) narrowed(to paramSpec) string {
+	if a, b := jsonOf(p.Type), jsonOf(to.Type); a != b && !(p.Type == "" && to.Type == nil) {
+		return fmt.Sprintf("was %s, is %s", a, b)
+	}
+	if p.Enum == nil && to.Enum != nil {
+		return fmt.Sprintf("now takes only %v", to.Enum)
+	}
+	for _, v := range p.Enum {
+		if to.Enum != nil && !slices.Contains(to.Enum, v) {
+			return fmt.Sprintf("no longer takes %v", v)
+		}
+	}
+	if p.Items != nil {
+		if to.Items == nil {
+			return ""
+		}
+		if d := p.Items.narrowed(*to.Items); d != "" {
+			return "items " + d
+		}
+	} else if to.Items != nil {
+		return "items are now described: " + jsonOf(to.Items)
+	}
+	return ""
 }
 
 func memClient(t *testing.T) (*mcp.ClientSession, *service.Service) {
@@ -69,7 +105,7 @@ func listed(t *testing.T, cs *mcp.ClientSession) map[string]*jsonschema.Schema {
 	return out
 }
 
-// testdata/tools_snapshot.json is what agents already send: a tool or a parameter may be added to it, never
+// testdata/tools_snapshot.json is what agents already send: a new tool or parameter is added to it, none is ever
 // removed or retyped. Removing one needs a deprecation note in its description for a release first.
 func TestToolsKeepTheSnapshot(t *testing.T) {
 	raw, err := os.ReadFile("testdata/tools_snapshot.json")
@@ -109,17 +145,25 @@ func TestToolsKeepTheSnapshot(t *testing.T) {
 			if err := json.Unmarshal(b, &spec); err != nil {
 				t.Fatal(err)
 			}
-			if a, b := jsonOf(p.Type), jsonOf(spec.Type); a != b && !(p.Type == "" && spec.Type == nil) {
-				t.Errorf("%s: %s was %s, is %s", name, param, a, b)
+			if d := p.narrowed(spec); d != "" {
+				t.Errorf("%s: %s %s", name, param, d)
 			}
-			for _, v := range p.Enum {
-				if !slices.Contains(spec.Enum, v) {
-					t.Errorf("%s: %s no longer takes %v", name, param, v)
-				}
+		}
+	}
+	for name, s := range now {
+		if _, ok := want[name]; !ok {
+			t.Errorf("new tool %s: add it to testdata/tools_snapshot.json", name)
+			continue
+		}
+		for param := range s.Properties {
+			if _, ok := want[name].Params[param]; !ok {
+				t.Errorf("%s: new parameter %s: add it to testdata/tools_snapshot.json", name, param)
 			}
 		}
 	}
 }
+
+func ptr(s string) *string { return &s }
 
 func jsonOf(v any) string {
 	b, _ := json.Marshal(v)
@@ -174,6 +218,16 @@ func TestCustomFieldsInToolDescriptions(t *testing.T) {
 		if strings.Contains(was, "cf_") || is != was+". Fields: cf_environment (Environment, select)" {
 			t.Errorf("%s: %q -> %q", tool, was, is)
 		}
+	}
+	// the projection takes a comma-separated list too
+	call(t, cs, "create_project", map[string]any{"key": "shop", "author": "claude"})
+	call(t, cs, "create_task", map[string]any{"title": "x", "project": "shop", "fields": map[string]any{}, "author": "claude"})
+	if _, err := svc.Fields().Create(context.Background(), service.FieldInputDTO{Name: ptr("Customer"), Type: "text"}); err != nil {
+		t.Fatal(err)
+	}
+	call(t, cs, "update_task", map[string]any{"id": 1, "fields": map[string]any{"cf_customer": "North Store"}, "author": "claude"})
+	if got := call(t, cs, "list_tasks", map[string]any{"fields": []string{"status, fields"}}); !strings.Contains(got, "North Store") {
+		t.Errorf("fields: a comma list lost the custom values: %s", got)
 	}
 	if got := now["list_tasks"].Properties["fields"].Description; got != before["list_tasks"].Properties["fields"].Description {
 		t.Errorf("list_tasks: its fields is a projection, got %q", got)

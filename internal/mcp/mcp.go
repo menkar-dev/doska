@@ -496,7 +496,7 @@ func compactOfDTO(t *service.TaskDTO) compact {
 
 // withValues adds the custom values when the projection names "fields"; checklists stay with get_task.
 func withValues(out []compact, ts []*service.TaskDTO, fields []string) {
-	if !slices.Contains(fields, "fields") {
+	if !slices.Contains(strings.Split(strings.ReplaceAll(strings.Join(fields, ","), " ", ""), ","), "fields") {
 		return
 	}
 	for i, t := range ts {
