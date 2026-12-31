@@ -41,19 +41,24 @@ func TestSuggestStatusLabelOfQueryProject(t *testing.T) {
 	}
 }
 
-// это поведение, а не дефект: jqlStatus сопоставляет и по ключу
-func TestInsertedLabelFindsOtherWorkflowTasks(t *testing.T) {
+// подпись — только статус своего процесса, ключ — статусы всех
+func TestInsertedLabelFindsItsOwnWorkflow(t *testing.T) {
 	s := store.NewTestStore(t)
 	qaWF(t, s, "pa", "QA A", "in_progress", "В работе")
 	qaWF(t, s, "pb", "QA B", "in_progress", "In Progress")
 	store.Mk(t, s, "a", func(n *store.NewTask) { n.Project = "pa" }, store.WithStatus("in_progress"))
 	store.Mk(t, s, "b", func(n *store.NewTask) { n.Project = "pb" }, store.WithStatus("in_progress"))
-	res, err := s.Search(context.Background(), store.SearchInput{JQL: `status = "В работе"`})
-	if err != nil {
-		t.Fatal(err)
+	for q, want := range map[string]int{`status = "В работе"`: 1, `status = in_progress`: 2} {
+		res, err := s.Search(context.Background(), store.SearchInput{JQL: q})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Total != want {
+			t.Errorf("%s: %d, ждали %d", q, res.Total, want)
+		}
 	}
-	if res.Total != 2 {
-		t.Fatalf("поиск по подписи процесса pa нашёл %d из 2", res.Total)
+	if it := find(sg(t, s, "status = |"), "В работе"); it == nil || *it.Count != 1 {
+		t.Errorf("подсказка обещает не то, что найдёт поиск: %+v", it)
 	}
 }
 

@@ -1842,7 +1842,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	wfs, err := a.svc.Workflows().Views(ctx)
+	wfs, err := a.svc.Workflows().Shared(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return

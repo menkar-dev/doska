@@ -89,7 +89,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 			cat = queueCat
 		}
 		in.order = statusCatRank[cat]*1000 + len(keys)
-		in.Href = statusSearch("status = " + jql.QuoteJQL(in.Label) + scope)
+		in.Href = statusSearch("status = " + jql.QuoteJQL(in.Key) + scope)
 		if in.Category == "done" {
 			z := 0
 			in.N7, in.SP7 = &z, jql.PtrCount(0)
@@ -301,7 +301,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 				if rk != "none" {
 					base = "parent = " + jql.QuoteJQL(rowHandle[rk])
 				}
-				cell.Href = statusSearch(base + " AND status = " + jql.QuoteJQL(c.Label) + scope)
+				cell.Href = statusSearch(base + " AND status = " + jql.QuoteJQL(c.Key) + scope)
 			}
 			row.Cells = append(row.Cells, cell)
 			row.Total += n

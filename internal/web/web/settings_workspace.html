@@ -33,7 +33,7 @@
   {{with .Current}}
   <div class="wf-editor" data-wf="{{.ID}}" data-default="{{.Default}}">
     <label>{{tr "set.wf_title"}} <input name="wf-name" value="{{.Name}}" maxlength="80"></label>
-    <p class="small muted">{{tr "set.wf_projects"}} {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/settings/projects/{{$p}}">{{$p}}</a>{{else}}{{tr "set.wf_none"}}{{end}}.{{with .KeptFor}} {{tr "set.wf_kept" (join . ", ")}}.{{end}}
+    <p class="small muted">{{tr "set.wf_projects"}} {{range $i, $p := .Projects}}{{if $i}}, {{end}}<a href="/settings/projects/{{$p}}">{{$p}}</a>{{else}}{{tr "set.wf_none"}}{{end}}.
       {{tr "set.wf_key_note"}}</p>
     <table class="set-table statuses">
       <thead><tr><th></th><th>{{tr "set.st_key"}}</th><th>{{tr "set.st_label"}}</th><th>{{tr "set.st_color"}}</th><th>{{tr "set.st_cat"}}</th><th title="{{tr "set.st_wait_hint"}}">{{tr "set.st_wait"}}</th><th>{{tr "set.st_wip"}}</th><th>{{tr "set.st_cards"}}</th><th></th></tr></thead>
@@ -46,7 +46,7 @@
     <div data-plan class="plan" aria-live="polite"></div>
   </div>
   {{if not .Default}}
-  <div class="ps-zone"><div><b>{{tr "set.delete_wf"}}</b><span>{{tr "set.delete_wf_hint"}}</span></div><button type="button" class="danger" data-act="delete-wf">{{tr "set.delete_dots"}}</button></div>
+  <div class="ps-zone"><div><b>{{tr "set.delete_wf"}}</b><span>{{with .KeptFor}}{{tr "set.wf_kept_why" (join . ", ")}}{{else}}{{tr "set.delete_wf_hint"}}{{end}}</span></div>{{if not .KeptFor}}<button type="button" class="danger" data-act="delete-wf">{{tr "set.delete_dots"}}</button>{{end}}</div>
   {{end}}
   {{end}}
   </div>

@@ -782,7 +782,7 @@ func queryProjects(toks []sTok) []string {
 
 // Без project общий ключ в двух процессах показал бы подпись первого по id. fallback — проект в запросе не найден.
 func (g *Suggester) suggestStatuses(ctx context.Context, st sPos, sep string, projects []string, fallback bool) ([]SuggestItem, error) {
-	counts, err := g.repo.TaskCounts(ctx, issue.CountByStatus)
+	counts, err := g.repo.TaskCounts(ctx, issue.CountByStatusID)
 	if err != nil {
 		return nil, err
 	}
@@ -793,18 +793,20 @@ func (g *Suggester) suggestStatuses(ctx context.Context, st sPos, sep string, pr
 	seen := map[string]int{}
 	var out []SuggestItem
 	for _, r := range sts {
+		n := counts[strconv.FormatInt(r.ID, 10)]
 		id := r.Key
 		if !fallback {
 			id += "\x00" + r.Label
 		}
 		if i, ok := seen[id]; ok {
+			*out[i].Count += n
 			if !strings.Contains(out[i].Hint, r.Workflow) {
 				out[i].Hint += ", " + r.Workflow
 			}
 			continue
 		}
 		seen[id] = len(out)
-		out = append(out, SuggestItem{Text: r.Label, Insert: QuoteJQL(r.Label) + sep, Kind: "value", Category: r.Category, Count: PtrCount(counts[r.Key]), Color: r.Color, Hint: r.Workflow, Named: true})
+		out = append(out, SuggestItem{Text: r.Label, Insert: QuoteJQL(r.Label) + sep, Kind: "value", Category: r.Category, Count: PtrCount(n), Color: r.Color, Hint: r.Workflow, Named: true})
 	}
 	if len(out) == 0 && len(projects) > 0 { // проекта нет или он недописан
 		return g.suggestStatuses(ctx, st, sep, nil, true)
