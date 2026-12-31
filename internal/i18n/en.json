@@ -3678,7 +3678,7 @@
   "err.field.option_used": "the option «%s» is used by %d issues: archive it instead of removing",
   "err.field.type": "unknown field type %q; types: %s",
   "err.field.name_required": "a field needs a name",
-  "err.field.key": "field key %q: cf_ and then lower-case latin letters, digits and single underscores; give the key when the name has none",
+  "err.field.key": "field key %q: cf_ and then lower-case latin letters, digits and single underscores",
   "err.field.name_reserved": "%q is taken by a system field or the query language",
   "err.field.too_many": "there can be at most %d fields: archive one that is not needed",
   "err.field.type_fixed": "%s: the type cannot be changed (it is %s)",

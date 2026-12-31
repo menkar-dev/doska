@@ -333,13 +333,9 @@ func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set Proje
 	})
 }
 
-var cyrillic = strings.NewReplacer("а", "a", "б", "b", "в", "v", "г", "g", "д", "d", "е", "e", "ё", "e", "ж", "zh", "з", "z",
-	"и", "i", "й", "y", "к", "k", "л", "l", "м", "m", "н", "n", "о", "o", "п", "p", "р", "r", "с", "s", "т", "t", "у", "u",
-	"ф", "f", "х", "kh", "ц", "ts", "ч", "ch", "ш", "sh", "щ", "sch", "ъ", "", "ы", "y", "ь", "", "э", "e", "ю", "yu", "я", "ya")
-
 // typeKeyOf is the key a name gives, "type" when it gives none.
 func typeKeyOf(name string) string {
-	key := slug(cyrillic.Replace(strings.ToLower(name)))
+	key := latinSlug(name)
 	if len(key) > 32 {
 		key = key[:32]
 	}

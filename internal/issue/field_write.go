@@ -92,6 +92,12 @@ func slug(s string) string {
 	return b.String()
 }
 
+var cyrillic = strings.NewReplacer("а", "a", "б", "b", "в", "v", "г", "g", "д", "d", "е", "e", "ё", "e", "ж", "zh", "з", "z",
+	"и", "i", "й", "y", "к", "k", "л", "l", "м", "m", "н", "n", "о", "o", "п", "p", "р", "r", "с", "s", "т", "t", "у", "u",
+	"ф", "f", "х", "kh", "ц", "ts", "ч", "ch", "ш", "sh", "щ", "sch", "ъ", "", "ы", "y", "ь", "", "э", "e", "ю", "yu", "я", "ya")
+
+func latinSlug(name string) string { return slug(cyrillic.Replace(strings.ToLower(name))) }
+
 func checkOptions(d FieldDef, in []FieldOptionInput) ([]FieldOption, error) {
 	if len(in) > maxOptions {
 		return nil, i18n.Invalid("err.field.options_many", d.Key, maxOptions)
@@ -281,8 +287,10 @@ func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(
 	d := FieldDef{Type: in.Type}
 	d.Key = strings.TrimSpace(in.Key)
 	if d.Key == "" {
-		if s := slug(*in.Name); s != "" {
+		if s := latinSlug(*in.Name); s != "" {
 			d.Key = "cf_" + s
+		} else if strings.TrimSpace(*in.Name) != "" {
+			d.Key = "cf_" + newItemID()
 		}
 	}
 	// "__" is kept for counters derived from a value
