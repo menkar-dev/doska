@@ -77,6 +77,13 @@ func TestBrowserCustomFieldsInline(t *testing.T) {
 		u.rowShows("cf_environment", "Production")
 
 		u.openRow("cf_areas")
+		// the highlight of the keys follows the mouse, and there is one
+		var at []float64
+		u.js(`(() => { const r = document.querySelectorAll(".yt-pop .opt")[1].getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]; })()`, &at)
+		u.cdp("Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": at[0], "y": at[1]})
+		u.wait("the highlight under the mouse", `(() => { const o = [...document.querySelectorAll(".yt-pop .opt")]; return o[1].classList.contains("cur") && o.filter((x) => x.classList.contains("cur")).length === 1; })()`)
+		u.cdp("Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": 2, "y": 2})
+		u.key("ArrowUp")
 		u.key(" ")
 		u.key("ArrowDown")
 		u.key(" ")

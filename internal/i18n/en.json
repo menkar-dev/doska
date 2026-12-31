@@ -985,6 +985,8 @@
   "fld.out.done": "done",
   "fld.out.carried_over": "carried over",
   "fld.out.cancelled": "cancelled",
+  "fld.carried.one": "carried over %d time",
+  "fld.carried.other": "carried over %d times",
   "fld.fix_version": "Fix version",
   "fld.parent": "Parent",
   "fld.estimation": "Estimation",

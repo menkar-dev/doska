@@ -6,6 +6,7 @@
 
 - Settings → Workspace → Fields: an archived custom field can be deleted for good, with its values in all issues; its name and key are then free. The history of the issues stays.
 - Update (migration 037): **the database is changed, the previous version does not start on an updated database, so make a copy first.** If an issue or a link holds a type, priority or link kind the board does not have, the update stops, names the rows and says how to correct them; the board starts after that. To go back to the previous version, restore the copy.
+- An issue carried over from sprint to sprint shows how many times in one line; a press opens the list of its sprints.
 - Settings → Workspace → Fields: an administrator adds, renames, orders, archives and restores custom fields and edits
   their options; each field shows how many issues hold a value of it. A field is in all projects or in the chosen ones
   (`projects` over REST).
