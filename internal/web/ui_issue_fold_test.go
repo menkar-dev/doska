@@ -2,56 +2,33 @@
 
 package web
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 // what is in sight: an element that is not laid out has no offsetParent
 func (u *U) seen(sel string) bool {
 	return u.jsBool(`[...document.querySelectorAll(` + jsq(sel) + `)].some((e) => e.getClientRects().length > 0)`)
 }
 
-// the empty fields of the issue are one press away
-func (u *U) unfoldFields() {
-	u.wait("кнопка пустых полей", `document.querySelector("[data-more-fields]")`)
-	if !u.jsBool(`document.querySelector("[data-more-fields]").getAttribute("aria-expanded") === "true"`) {
-		u.js(`document.querySelector("[data-more-fields]").click()`, nil)
-	}
-}
-
 const fieldRowsSeen = `[...document.querySelectorAll(".yt-fields .fr")].filter((r) => r.getClientRects().length).map((r) => r.dataset.field).join()`
 
-func TestBrowserIssueEmptyFieldsFold(t *testing.T) {
+func TestBrowserIssueFieldsInSight(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("fo", "Fold")
 		tk := u.task("fo", "Bare task", map[string]any{"estimate": 3})
 		u.login()
 		u.viewport(1440, 900)
 		u.open("/t/" + id(tk.ID))
-		if got := u.jsStr(fieldRowsSeen); got != "project,type,status,priority,reporter,estimate" {
-			u.Errorf("в виду: %s", got)
+		if hidden := u.jsStr(`[...document.querySelectorAll(".yt-fields .fr")].filter((r) => !r.getClientRects().length).map((r) => r.dataset.field).join()`); hidden != "" || !u.seen(".fr[data-field=value]") {
+			u.Errorf("спрятаны поля: %q", hidden)
 		}
-		if got := u.text("[data-more-fields] .wide"); !strings.HasSuffix(got, "empty fields") {
-			u.Errorf("кнопка: %q", got)
+		if u.seen("[data-more-fields]") {
+			u.Errorf("на компьютере осталась кнопка сворачивания полей")
 		}
-		// keyboard: one press unfolds, the next opens the field
-		u.js(`document.querySelector("[data-more-fields]").focus()`, nil)
-		u.key("Enter")
-		u.wait("развёрнуто", `document.querySelector(".fr[data-field=due]").getClientRects().length > 0`)
-		u.js(`document.querySelector(".fr[data-field=due]").focus()`, nil)
-		u.key("Enter")
+		u.click(".fr[data-field=due]")
 		u.wait("выбор даты", `document.querySelector(".fr[data-field=due] .yt-pop input")`)
 		u.setValue(`.fr[data-field=due] .yt-pop input`, "2030-01-02")
 		u.key("Enter")
 		u.wait("дата в панели", `document.querySelector(".fr[data-field=due] .v").textContent.includes("2030")`)
-		if !u.seen(".fr[data-field=value]") {
-			u.Errorf("после перечитывания поля свернулись")
-		}
-		u.open("/t/" + id(tk.ID))
-		if u.seen(".fr[data-field=value]") || !u.seen(".fr[data-field=due]") {
-			u.Errorf("новая страница: пустое свёрнуто, заполненное в виду")
-		}
 
 		u.viewport(390, 844)
 		u.open("/t/" + id(tk.ID))
@@ -106,7 +83,7 @@ func TestBrowserIssueEmptySectionsFold(t *testing.T) {
 	})
 }
 
-func TestBrowserIssueSprintKeysUnfold(t *testing.T) {
+func TestBrowserIssueSprintKeys(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("sk", "Keys")
 		cur := u.sprint("sk", "Sprint 1", nil)
@@ -115,9 +92,6 @@ func TestBrowserIssueSprintKeysUnfold(t *testing.T) {
 		u.login()
 		u.viewport(1440, 900)
 		u.open("/t/" + id(tk.ID))
-		if u.seen(".fr[data-field=sprint]") {
-			u.Fatalf("пустой спринт в виду")
-		}
 		u.js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "S", code: "KeyS", shiftKey: true, bubbles: true }))`, nil)
 		u.wait("выбор спринта открыт", `document.querySelector(".fr[data-field=sprint] .yt-pop .opt")`)
 		u.key("Escape")
