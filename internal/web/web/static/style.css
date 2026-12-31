@@ -1651,6 +1651,7 @@ dialog.modal::backdrop { background: rgba(15, 20, 30, .45); }
 .modal-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); padding: var(--s5); }
 .modal-form h2 { grid-column: 1 / -1; margin: 0; font-size: var(--fs-l, 1.15rem); }
 .modal-form label { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.modal-form label.check { flex-direction: row; align-items: center; gap: 6px; }
 .modal-form label > select { width: 100%; }
 .modal-form .f-ctl { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .modal-form .f-row { display: flex; align-items: center; gap: var(--s1); min-width: 0; min-height: var(--ctl-h); }
@@ -1866,6 +1867,12 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
 .ps-fields .gone { text-decoration: line-through; }
 .ps-fields .acts { margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s1); min-width: 190px; }
 .ps-fields li.archived .t { color: var(--muted); }
+.ps-fields .where span { display: inline-block; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.modal-form .f-projects { min-width: 0; margin: 0; padding: 0; border: 0; }
+.modal-form .f-projects > label.check, .modal-form .ps-projects label.check { min-height: var(--ctl-h); }
+.modal-form .f-projects input { width: auto; flex: none; }
+.ps-projects { list-style: none; margin: 0; padding: 0 0 0 var(--s5); max-height: 12em; overflow-y: auto; }
+.ps-projects label.check span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fs-table { width: 100%; border-collapse: collapse; margin-top: var(--s3); }
 .fs-table th, .fs-table td { padding: var(--s1) var(--s2); border-top: 1px solid var(--line-2); text-align: center; }
 .fs-table thead th, .fs-table thead td { border-top: 0; color: var(--muted); font-size: var(--fs-s); font-weight: 600; }
@@ -1880,7 +1887,6 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
 .fs-table label { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; min-height: 28px; }
 .ps-options li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin: var(--s1) 0; }
 .modal-form .ps-options input:not([type=checkbox]) { flex: 1 1 140px; width: auto; min-width: 0; }
-.modal-form .ps-options label.check { flex-direction: row; align-items: center; }
 .modal-form .ps-options input[type=checkbox] { width: auto; }
 .ps-sec > footer { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-top: 1px solid var(--line-2); background: var(--sunk); border-radius: 0 0 var(--r-panel) var(--r-panel); }
 .ps-state { font-size: var(--fs-s); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }

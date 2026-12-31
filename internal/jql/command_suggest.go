@@ -2,6 +2,7 @@ package jql
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -12,7 +13,8 @@ import (
 // Новую метку предлагает только явным пунктом «+ create label»: слово молча в метку не превращается.
 
 // pos в символах; <0 — в конце.
-func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Suggestion, error) {
+// projects are those of the issues the command is for, when the caller knows them.
+func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int, projects ...string) (*Suggestion, error) {
 	if len(q) > CmdMax {
 		return nil, i18n.Invalid("err.cmd.too_long", CmdMax)
 	}
@@ -37,6 +39,11 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 				res.Error = &SuggestError{Pos: ce.Offset + 1, Message: ce.Message, Key: ce.Key, Args: ce.Args}
 			}
 		}
+	}
+
+	// offered are the fields one of the projects has; the check above still knows the others
+	if len(projects) > 0 {
+		refs.custom = slices.DeleteFunc(slices.Clone(refs.custom), func(d issue.FieldDef) bool { return !slices.ContainsFunc(projects, d.In) })
 	}
 
 	toks := scanCommand(rs)

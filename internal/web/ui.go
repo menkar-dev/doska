@@ -599,7 +599,8 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, service.FilterOf(res.Filter), res.JQL
-			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived, listCols(c.Custom))
+			data.Custom = inChosen(c.Custom, c.Projects, jql.ChosenProjects(res.JQL)...)
+			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived, listCols(data.Custom))
 			offer = a.offered(ctx, gs, c.Projects, jql.ChosenProjects(res.JQL)...)
 			by = offer.choice(r, "search")
 			data.Groups = a.groupTasks(ctx, res.Tasks, by)
@@ -750,7 +751,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
 	// the lists with a bulk bar
 	if nav == "search" || nav == "backlog" || nav == "sprints" {
-		c.Custom = a.customColumns(r.Context(), people)
+		c.Custom = inChosen(a.customColumns(r.Context(), people), projects, r.URL.Query().Get("project"))
 	}
 	// страница задачи берёт имена процесса задачи сама
 	if nav != "task" {
@@ -1996,7 +1997,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		log.Printf("usage statistics: %v", err)
 	}
 	recording := a.svc.Usage().Enabled()
-	fields, err := a.svc.Fields().Custom(ctx)
+	fields, projects, err := a.fieldLines(ctx)
 	if err != nil {
 		uiErr(w, r, err)
 		return
@@ -2011,6 +2012,8 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		Git       []service.GitServerDTO
 		Ext       extensionList
 		Recording bool
-		Fields    []service.FieldRowDTO
-	}{c, wfs, cur, audit, demo, quick, servers, ext, recording, fields})
+		Fields    []fieldLine
+		// what the window of a field chooses from
+		FieldProjects []*service.ProjectDTO
+	}{c, wfs, cur, audit, demo, quick, servers, ext, recording, fields, projects})
 }

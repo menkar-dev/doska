@@ -25,7 +25,7 @@ type ScreenInput struct {
 	Author        string
 }
 
-func screenRows(rows []ScreenRow, custom []FieldDef, in ScreenInput) ([]ScreenRow, error) {
+func screenRows(rows []ScreenRow, custom []FieldDef, in ScreenInput, visible func(FieldDef) bool) ([]ScreenRow, error) {
 	inherited := slices.DeleteFunc(slices.Clone(rows), func(r ScreenRow) bool { return r.Project == in.Project && r.Type == in.Type })
 	base := map[string]ScreenField{}
 	for _, f := range ResolveScreen(inherited, custom, in.Project, in.Type) {
@@ -36,6 +36,10 @@ func screenRows(rows []ScreenRow, custom []FieldDef, in ScreenInput) ([]ScreenRo
 	for _, x := range in.Fields {
 		f, ok := base[x.Key]
 		if !ok {
+			// a field nobody may see in the project answers as no field
+			if slices.ContainsFunc(custom, func(d FieldDef) bool { return d.Key == x.Key && !d.Archived && !d.In(in.Project) && visible(d) }) {
+				return nil, i18n.Invalid("err.field.not_in_project", x.Key, in.Project)
+			}
 			return nil, i18n.Invalid("err.screen.unknown", x.Key)
 		}
 		if seen[x.Key] {
@@ -94,7 +98,7 @@ func SetScreen(ctx context.Context, r AdminRepo, in ScreenInput) error {
 		if err != nil {
 			return err
 		}
-		next, err := screenRows(rows, custom, in)
+		next, err := screenRows(rows, custom, in, func(d FieldDef) bool { return d.VisibleTo(ctx) })
 		if err != nil {
 			return err
 		}

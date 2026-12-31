@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -29,6 +30,23 @@ func (a *app) customColumns(ctx context.Context, people service.People) []custom
 		}
 	}
 	return out
+}
+
+// inChosen keeps the fields that one of the chosen projects has; with none chosen, all of them.
+func inChosen(cs []customColumn, visible []*service.ProjectDTO, chosen ...string) []customColumn {
+	var keys []string
+	for _, p := range visible {
+		if slices.ContainsFunc(chosen, func(c string) bool { return strings.EqualFold(c, p.Key) || strings.EqualFold(c, p.Name) }) {
+			keys = append(keys, p.Key)
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(cs), func(c customColumn) bool {
+		if c.Projects == nil {
+			return false
+		}
+		// a field of no project is offered nowhere
+		return len(*c.Projects) == 0 || len(keys) > 0 && !slices.ContainsFunc(keys, func(k string) bool { return slices.Contains(*c.Projects, k) })
+	})
 }
 
 func listCols(cs []customColumn) []jql.ListCol {

@@ -140,7 +140,7 @@ func ReadActivity(ctx context.Context, r EntryRepo, projects ProjectRepo, rights
 	if len(out) > 0 {
 		page.LastID = out[len(out)-1].ID
 	}
-	if !rights.SeesAll(ctx) {
+	if !rights.SeesAll(ctx) || mayMissFields(ctx) {
 		es := make([]Entry, len(out))
 		for i, a := range out {
 			es[i] = a.Entry

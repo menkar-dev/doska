@@ -32,7 +32,8 @@ func (m *made) RuleFamily(context.Context, int64, *int64, string) (issue.RuleFam
 	m.reads++
 	return m.family, nil
 }
-func (m *made) RuleBoard() issue.RuleBoard { return issue.RuleBoard{Today: "2030-01-02"} }
+func (m *made) RuleBoard() issue.RuleBoard                             { return issue.RuleBoard{Today: "2030-01-02"} }
+func (m *made) CustomFields(context.Context) ([]issue.FieldDef, error) { return nil, nil }
 func (m *made) ChecklistItems(_ context.Context, _, field string) ([]issue.ChecklistItemState, error) {
 	return m.lists[field], nil
 }

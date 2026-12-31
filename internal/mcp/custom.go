@@ -17,7 +17,8 @@ import (
 var customValueTools = map[string]bool{"create_task": true, "update_task": true, "bulk_update": true}
 
 const (
-	maxListedOptions = 8
+	maxListedOptions  = 8
+	maxListedProjects = 3
 	// every agent pays for the text in every session
 	maxFieldList = 600
 )
@@ -70,7 +71,8 @@ func fieldList(all []jql.ApiField) string {
 	var parts []string
 	size, left := 0, 0
 	for _, f := range all {
-		if f.Key == "" {
+		// a field of no project takes no value
+		if f.Key == "" || f.Projects != nil && len(*f.Projects) == 0 {
 			continue
 		}
 		var options []string
@@ -82,14 +84,22 @@ func fieldList(all []jql.ApiField) string {
 		if len(options) > maxListedOptions {
 			options = append(options[:maxListedOptions], "…")
 		}
-		s := fmt.Sprintf("%s (%s, %s", f.Key, f.Name, f.FieldType)
+		in := ""
+		if f.Projects != nil {
+			keys := *f.Projects
+			in = ", only in " + strings.Join(keys[:min(len(keys), maxListedProjects)], ", ")
+			if len(keys) > maxListedProjects {
+				in += fmt.Sprintf(" +%d", len(keys)-maxListedProjects)
+			}
+		}
+		s := fmt.Sprintf("%s (%s, %s%s", f.Key, f.Name, f.FieldType, in)
 		if len(options) > 0 {
 			s += ": " + strings.Join(options, " | ")
 		}
 		s += ")"
 		if size+len(s) > maxFieldList {
 			// without the options it may still fit
-			s = fmt.Sprintf("%s (%s, %s)", f.Key, f.Name, f.FieldType)
+			s = fmt.Sprintf("%s (%s, %s%s)", f.Key, f.Name, f.FieldType, in)
 		}
 		if size+len(s) > maxFieldList {
 			left++
