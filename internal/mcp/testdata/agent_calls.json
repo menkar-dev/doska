@@ -1,0 +1,17 @@
+[
+{"tool": "create_project", "args": {"key": "shop", "name": "Shop", "prefix": "SHP", "author": "claude"}, "want": "shop"},
+{"tool": "create_task", "args": {"title": "Coupons at checkout", "project": "shop", "type": "task", "priority": "P2", "estimate": 3, "value": 3, "description": "Apply a coupon code", "tags": ["ui"], "create_labels": true, "author": "claude"}, "want": "SHP-1"},
+{"tool": "create_task", "args": {"title": "Coupon rules", "project": "shop", "type": "bug", "priority": "P1", "estimate": 2, "author": "claude"}, "want": "SHP-2"},
+{"tool": "list_tasks", "args": {"project": "shop", "backlog": true}, "want": "SHP-1"},
+{"tool": "list_tasks", "args": {"fields": ["status", "assignee"], "include_done": true}, "want": "SHP-2"},
+{"tool": "link_tasks", "args": {"from": "SHP-1", "type": "blocked_by", "to": "SHP-2", "author": "claude"}, "want": "SHP-1"},
+{"tool": "update_task", "args": {"id": "SHP-2", "status": "in_progress", "assignee": "claude", "author": "claude"}, "want": "in_progress"},
+{"tool": "add_comment", "args": {"id": "SHP-2", "text": "Branch feature/coupons, 12 tests pass", "author": "claude"}, "want": "SHP-2"},
+{"tool": "update_task", "args": {"id": "SHP-2", "status": "done", "comment": "Done, checked on the stand", "author": "claude"}, "want": "done"},
+{"tool": "bulk_update", "args": {"ids": ["SHP-1"], "priority": "P0", "add_labels": ["ui"], "author": "claude"}, "want": "SHP-1"},
+{"tool": "search_tasks", "args": {"jql": "project = shop AND status != done ORDER BY priority"}, "want": "SHP-1"},
+{"tool": "search_tasks", "args": {"jql": "project = shop", "fields": ["title"], "limit": 10}, "want": "Coupon rules"},
+{"tool": "get_task", "args": {"id": "SHP-1", "view": "dev"}, "want": "Apply a coupon code"},
+{"tool": "get_task", "args": {"id": 2, "comments": 3, "max_text": 1500, "lang": "en"}, "want": "12 tests pass"},
+{"tool": "get_task", "args": {"id": "SHP-2", "fields": ["status", "assignee", "refs"]}, "want": "done"}
+]

@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Settings → Workspace → Fields: an administrator adds, renames, orders, archives and restores custom fields and edits
+  their options; each field shows how many issues hold a value of it.
+- Agents see the custom fields of the board in the descriptions of `create_task`, `update_task` and `bulk_update`, and
+  `list_tasks` and `search_tasks` return the values on request (`fields: ["fields"]`).
 - On an issue the window of a lower field (sprint, labels, dates, time) opens upwards when there is no room below. On a phone the fields of a simple card take a whole row each.
 - The history of an issue shows what changed in a text, as in git: press "changed" for the description, the references or a long own text field, or "Show changes" for an edited comment. Removed and added lines, changed words marked, unchanged parts folded. The earlier text is still there, and changes made before the update have a diff too.
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and

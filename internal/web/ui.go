@@ -1953,6 +1953,11 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		log.Printf("usage statistics: %v", err)
 	}
 	recording := a.svc.Usage().Enabled()
+	fields, err := a.svc.Fields().Custom(ctx)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
@@ -1963,5 +1968,6 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		Git       []service.GitServerDTO
 		Ext       extensionList
 		Recording bool
-	}{c, wfs, cur, audit, demo, quick, servers, ext, recording})
+		Fields    []service.FieldRowDTO
+	}{c, wfs, cur, audit, demo, quick, servers, ext, recording, fields})
 }

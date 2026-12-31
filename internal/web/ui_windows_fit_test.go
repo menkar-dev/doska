@@ -233,6 +233,12 @@ func fitSeed(u *U) fitWorld {
 	}
 	u.admin("POST", "/api/v1/users/2/tokens", map[string]any{"name": name(60)})
 
+	options := []map[string]any{}
+	for i := range 10 {
+		options = append(options, map[string]any{"name": name(58) + fmt.Sprint(i)})
+	}
+	u.admin("POST", "/api/v1/fields", map[string]any{"name": name(60), "key": "cf_long", "type": "select", "options": options})
+
 	u.api("POST", "/api/v1/projects", map[string]any{"key": "simp", "name": name(59), "mode": "simple"}, nil)
 	s := u.task("simp", name(198), map[string]any{"assignee": people[2], "tags": tags, "due": time.Now().Format(store.DateLayout), "description": name(400)})
 	w.simple = s.ID
@@ -316,6 +322,8 @@ func TestBrowserWindowsFit(t *testing.T) {
 			{name: "network error", page: home, sel: "#neterr", steps: []string{`(window.fetch = () => Promise.reject(new TypeError("offline")), TBErr.fetch("/inbox").catch(() => {}), true)`, `__seen("#neterr")`}},
 
 			by("dlg-launch", issue, "[data-launch]"),
+			by("dlg-field", wsp, "[data-field-new]"),
+			{name: "dlg-field (options)", page: wsp, sel: "#dlg-field[open]", steps: []string{`__c("[data-field-edit]")`, `__seen("#dlg-field [data-options] li")`}},
 			by("dlg-label", wsp, newBtn("label")),
 			by("dlg-workflow", wsp, newBtn("workflow")),
 			by("dlg-status", wsp+fmt.Sprintf("?wf=%d", w.wf), newBtn("status")),

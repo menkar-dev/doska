@@ -48,6 +48,9 @@ DOSKA_ISSUE_SECRET_FILE=~/.config/doska/issue.secret scripts/claude-setup.sh
 Scripts take a token with `scripts/agent-token.sh`. Any other MCP client: `http://127.0.0.1:8095/mcp` with the header
 `Authorization: Bearer <token>`.
 Add `?tools=dev` (`review`, `qa`, `lead`, …) to give an agent only the tools of its role: [tool sets](docs/setup.md#tool-sets-for-agents).
+`create_task`, `update_task` and `bulk_update` take `fields`, the values of [custom fields](docs/fields.md); their
+descriptions name the fields of your board. Updates of the board only add tools and parameters: what an agent sends today
+keeps working.
 
 The board listens on `127.0.0.1` only. It is meant for your machine or a private network: do not expose it to the
 internet yet.
