@@ -816,6 +816,7 @@ details.yt-add > .quick-form { padding: var(--s3); }
   border-radius: var(--r-panel); box-shadow: var(--shadow-pop); padding: 4px; font-size: var(--fs-m); cursor: default; font-weight: 400;
   max-height: min(420px, 70vh); overflow: auto; overscroll-behavior: contain; min-width: 220px;
 }
+.yt-pop.up { top: auto; bottom: calc(100% - 2px); }
 .yt-pop .grp { font-size: var(--fs-xs); color: var(--muted); padding: 6px 8px 2px; margin: 0; border: 0; border-radius: 0; background: none; }
 .yt-pop .note { font-size: var(--fs-xs); color: var(--muted); padding: 6px 8px; }
 .yt-pop .note[role=status] { font-size: var(--fs-s); overflow-wrap: anywhere; }
@@ -2251,6 +2252,7 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
   .cg { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "side" "main"; grid-template-rows: none; padding: var(--s2) var(--s4) var(--s5); }
   .cg > .yt-fields.cside { margin-bottom: var(--s4); }
   body.simple .cwin .frb { grid-template-columns: 88px minmax(0, 1fr); }
+  .cwin .yt-fields.cside { grid-template-columns: minmax(0, 1fr); }
   body.simple .spop.cpop { position: fixed; left: 0; right: 0; top: auto; bottom: 0; max-height: 70vh; border-radius: var(--s3) var(--s3) 0 0; padding: var(--s2) var(--s2) var(--s5); z-index: 40; box-shadow: 0 0 0 100vmax rgba(15, 20, 30, .45); }
   body.simple .cp.end > .cpop, body.simple .fr > .spop.cpop { left: 0; right: 0; }
   body.simple .spop.cpop .o { min-height: 44px; }

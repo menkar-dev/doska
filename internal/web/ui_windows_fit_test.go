@@ -35,7 +35,6 @@ const fitScrollers = `.perm-scroll, [data-tokens-list], code, pre, .cm-scroller,
 
 // found and left open, each with its card
 var fitOpen = map[*regexp.Regexp]string{
-	regexp.MustCompile(`^field (sprint|fix_version|value|tags|start_date|due|spent): last button out of reach`): "DOSKA-424",
 }
 
 func longName(n int) string {
