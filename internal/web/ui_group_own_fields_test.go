@@ -36,7 +36,7 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 			if i%3 == 0 {
 				fields["cf_reviewer_of_the_release_notes"] = "vera"
 			}
-			more := map[string]any{"estimate": i%5 + 1, "fields": fields, "assignee": []string{"ann", "bob"}[i%2]}
+			more := map[string]any{"estimate": []int{1, 2, 3, 5, 8}[i%5], "fields": fields, "assignee": []string{"ann", "bob"}[i%2]}
 			if i < 6 {
 				more["sprint"], more["status"] = sp.ID, []string{"ready", "in_progress", "review"}[i%3]
 			}
