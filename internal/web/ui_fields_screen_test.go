@@ -149,7 +149,7 @@ func TestBrowserCustomFieldsCreate(t *testing.T) {
 		u.js(`document.querySelector("#dlg-issue [data-cf=cf_environment] select").value = "staging"`, nil)
 		u.click("#dlg-issue button.primary")
 		u.wait("множественный выбор назван", `document.querySelector("#dlg-issue [data-dialog-err]").textContent.includes("Areas")`)
-		u.click("#dlg-issue [data-create-more]")
+		// the refusal has unfolded the rest
 		u.wait("все поля по типам", `[...document.querySelectorAll("#dlg-issue [data-cf]")].filter((e) => e.offsetParent).length === 8`)
 		u.js(`const q = (s) => document.querySelector("#dlg-issue " + s);
 			q("[data-cf=cf_areas] input[value=delivery]").checked = true; q("[data-cf=cf_build] input").value = "2.5.0";
