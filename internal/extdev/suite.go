@@ -37,12 +37,11 @@ type Board struct {
 
 // standard_workflow.json of the board; a test holds them together
 var StandardStatuses = []workflow.WStatus{
-	{Key: "todo", Label: "Backlog", Category: "backlog"},
-	{Key: "ready", Label: "To Do", Category: "active"},
+	{Key: "to_do", Label: "To Do", Category: "backlog"},
 	{Key: "in_progress", Label: "In Progress", Category: "active"},
 	{Key: "review", Label: "Code Review", Category: "active"},
 	{Key: "qa", Label: "Testing", Category: "active"},
-	{Key: "waiting_owner", Label: "Waiting for a decision", Category: "waiting"},
+	{Key: "waiting_owner", Label: "Waiting for Owner", Category: "waiting"},
 	{Key: "done", Label: "Done", Category: "done"},
 	{Key: "cancelled", Label: "Won't Do", Category: "cancelled"},
 }

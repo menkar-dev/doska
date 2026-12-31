@@ -130,14 +130,14 @@ func TestRunAllStops(t *testing.T) {
 
 // What a test file asks for is Go memory that the engine does not count: it has limits of its own.
 func TestCasesAreLimited(t *testing.T) {
-	const c = `local c = { from = "todo", to = "done", want = "pass" } `
+	const c = `local c = { from = "to_do", to = "done", want = "pass" } `
 	for name, x := range map[string]struct{ lua, want string }{
 		"calls without an end":  {c + `while true do test("x", c) end`, "too many cases"},
 		"the error is caught":   {c + `while true do pcall(test, "x", c) end`, "too many cases"},
 		"one table many times":  {`local t = {} for i = 1, 12 do t = { t, t, t, t, t, t, t, t } end test("x", { issue = { fields = t } })`, "too large"},
 		"one text many times":   {`local s, t = ("x"):rep(1 << 20), {} for i = 1, 1000 do t[i] = s end test("x", { issue = { labels = t } })`, "too large"},
-		"a number of blockers":  {`test("x", { from = "todo", to = "done", want = "pass", issue = { blockers_open = 2000000000 } })`, "blockers_open"},
-		"fewer blockers than 0": {`test("x", { from = "todo", to = "done", want = "pass", issue = { blockers_open = -1 } })`, "blockers_open"},
+		"a number of blockers":  {`test("x", { from = "to_do", to = "done", want = "pass", issue = { blockers_open = 2000000000 } })`, "blockers_open"},
+		"fewer blockers than 0": {`test("x", { from = "to_do", to = "done", want = "pass", issue = { blockers_open = -1 } })`, "blockers_open"},
 	} {
 		_, _, err := RunAll(context.Background(), with("tests/rule.lua", x.lua))
 		if err == nil || !strings.Contains(err.Error(), x.want) {

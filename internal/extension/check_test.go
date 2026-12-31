@@ -117,7 +117,7 @@ func TestTableWords(t *testing.T) {
 		{words: `stop = true, answer = "@settings.mode"`, want: "warn no"},
 		{words: `stop = true, answer = "@settings.mode"`, given: map[string]any{"mode": "pass"}},
 		{words: `stop = true, from = "review", to = "qa"`, want: "refuse no"},
-		{words: `stop = true, from = { "ready", { category = "active" } }`, want: "refuse no"},
+		{words: `stop = true, from = { "review", { category = "active" } }`, want: "refuse no"},
 		{words: `stop = true, from = { category = { "done", "backlog" } }`},
 		{words: `stop = true, from = { category = "backlog" }`, set: func(_ *made, c *issue.Change) { c.From = nil }, want: "refuse no"},
 		{words: `stop = true, to = "@settings.status"`, want: "refuse no"},

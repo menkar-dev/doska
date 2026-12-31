@@ -58,12 +58,10 @@ doska.validate "start" { event = "status", to = "in_progress", assignee = "@sett
 	e.owner.want(t, "PATCH", path, map[string]any{"sprint": "First", "ack_warnings": true, "tags": []string{"promised"}, "create_labels": true}, 200)
 	has(t, "history", e.history(t, id), "Made despite a warning of Flow / planned")
 
-	for name, body := range map[string]map[string]any{"moved": {"sprint": "Second"}, "removed": {"sprint": ""}, "backlog": {"status": "todo"}} {
+	for name, body := range map[string]map[string]any{"moved": {"sprint": "Second"}, "removed": {"sprint": ""}} {
 		body["ack_warnings"] = true
 		out = string(e.owner.want(t, "PATCH", path, body, 400))
-		if name != "backlog" { // the board has a rule of its own about that one
-			has(t, name, out, "cannot leave the sprint First", "was promised in First", `"rules":["flow/kept"]`)
-		}
+		has(t, name, out, "cannot leave the sprint First", "was promised in First", `"rules":["flow/kept"]`)
 	}
 	e.owner.want(t, "PATCH", path, map[string]any{"assignee": "owner"}, 200)
 	has(t, "start", e.move(t, id, "in_progress", false, 400), "owner starts nothing", `"rules":["flow/start"]`)

@@ -24,6 +24,11 @@ func usersServer(t *testing.T, projects ...string) (*httptest.Server, *store.Sto
 	if err != nil {
 		t.Fatal(err)
 	}
+	return usersServerOn(t, st, projects...), st
+}
+
+func usersServerOn(t *testing.T, st *store.Store, projects ...string) *httptest.Server {
+	t.Helper()
 	ctx := context.Background()
 	for _, p := range projects {
 		if _, err := st.CreateProject(ctx, store.ProjectInput{Key: p, Author: "test"}); err != nil {
@@ -39,7 +44,7 @@ func usersServer(t *testing.T, projects ...string) (*httptest.Server, *store.Sto
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(func() { srv.Close(); st.Close() })
-	return srv, st
+	return srv
 }
 
 type sess struct {

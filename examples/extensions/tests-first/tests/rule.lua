@@ -15,7 +15,7 @@ case("no pull request is warned about", move({}), "warn", "no pull request")
 case("an epic needs none", move({}, "epic"), "pass")
 
 test("other moves are not looked at", {
-  from = "ready",
+  from = "to_do",
   to = "in_progress",
   want = "pass",
 })

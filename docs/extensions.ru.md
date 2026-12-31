@@ -471,7 +471,7 @@ test("failed tests are refused", {
 })
 ```
 
-Без `board` проект — `DEMO`, а статусы — стандартного процесса: `todo`, `ready`, `in_progress`, `review`, `qa`,
+Без `board` проект — `DEMO`, а статусы — стандартного процесса новой доски: `to_do`, `in_progress`, `review`, `qa`,
 `waiting_owner`, `done`, `cancelled`.
 
 `settings` задаёт значения настроек для случая; у остальных значения по умолчанию, как в проекте, где ничего не
@@ -481,7 +481,7 @@ test("failed tests are refused", {
 test("a project may allow more", {
   settings = { max_points = 13 },
   issue = { estimate = 13 },
-  from = "ready",
+  from = "to_do",
   to = "in_progress",
   want = "pass",
 })
@@ -491,7 +491,8 @@ test("a project may allow more", {
 умолчанию задача — `task` с приоритетом `P2` и ключом `DEMO-1`, а запрос на слияние открыт (`open`).
 
 Новой задаче (`from = ""`) доска не даёт `key`, `fields`, `checklists`, `branches`, `pulls` и `subtasks_open`, поэтому в таком случае
-задавать их нельзя. Доска заводит новую задачу только в бэклоге или To Do.
+задавать их нельзя. Доска заводит новую задачу только в статусе бэклога, здесь это To Do, или в очереди, если она есть в
+процессе.
 
 #### `doska.Case`
 

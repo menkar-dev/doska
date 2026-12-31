@@ -470,7 +470,7 @@ test("failed tests are refused", {
 })
 ```
 
-Without `board` the project is `DEMO` and the statuses are those of the standard workflow: `todo`, `ready`,
+Without `board` the project is `DEMO` and the statuses are those of the standard workflow of a new board: `to_do`,
 `in_progress`, `review`, `qa`, `waiting_owner`, `done`, `cancelled`.
 
 `settings` gives values of settings for the case; the others have their defaults, as in a project where nothing is
@@ -480,7 +480,7 @@ filled in. A name that is not in the manifest and a value of another type are er
 test("a project may allow more", {
   settings = { max_points = 13 },
   issue = { estimate = 13 },
-  from = "ready",
+  from = "to_do",
   to = "in_progress",
   want = "pass",
 })
@@ -490,7 +490,8 @@ test("a project may allow more", {
 is empty. Without a word, an issue is a `task` of priority `P2` with the key `DEMO-1`, and a pull request is `open`.
 
 The board gives a new issue (`from = ""`) no `key`, `fields`, `checklists`, `branches`, `pulls` or `subtasks_open`, so a case with
-`from = ""` may not set them. The board starts a new issue only in Backlog or To Do.
+`from = ""` may not set them. The board starts a new issue only in the backlog status, here To Do, or in the queue if the
+workflow has one.
 
 #### `doska.Case`
 

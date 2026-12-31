@@ -46,6 +46,7 @@ func PgTestMain(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, noPGURL)
 		return 1
 	}
+	standardWorkflowJSON = previousStandardJSON
 	code := m.Run()
 	if pgTpl.admin != nil {
 		if pgTpl.name != "" {

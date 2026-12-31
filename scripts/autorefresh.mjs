@@ -73,7 +73,7 @@ const made = await ev(`fetch("/api/v1/projects", { method: "POST", headers: { "C
   body: JSON.stringify({ key: "autorefresh", name: "Autorefresh" }) }).then((r) => r.status)`);
 if (made !== 201 && made !== 409) throw new Error("проект не создан: " + made);
 const task = await rest("POST", "/api/tasks", { title: "автообновление " + Date.now(), project: "autorefresh", ...AUTHOR });
-for (const status of ["ready", "in_progress"]) await rest("PATCH", "/api/tasks/" + task.id, { status, ...AUTHOR });
+await rest("PATCH", "/api/tasks/" + task.id, { status: "in_progress", ...AUTHOR });
 
 await go("/");
 await ev(`document.activeElement.blur(); document.getElementById("main").append(Object.assign(document.createElement("i"), { id: "probe" }))`);
