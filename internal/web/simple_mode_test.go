@@ -386,6 +386,13 @@ func TestSimpleProjectRemembersTheNamedWorkflow(t *testing.T) {
 	if !strings.Contains(page, "Kept for simple projects: fair") {
 		t.Error("the list of workflows does not say what keeps it")
 	}
+	if !strings.Contains(page, "Not now: fair is in simple mode") || strings.Contains(page, `data-act="delete-wf"`) {
+		t.Error("the page offers to delete a workflow that is kept")
+	}
+	_, tabs, _ := strings.Cut(page, `<nav class="tabs">`)
+	if tabs, _, _ = strings.Cut(tabs, "</nav>"); !strings.Contains(tabs, "Kept") || strings.Contains(tabs, "simple)") {
+		t.Error("the project's own columns are in the list of workflows")
+	}
 	admin.want(t, "PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": "full"}, 200)
 	_, now := projectMode(t, projectJSON(t, admin, "fair"))
 	if now != wf.ID {

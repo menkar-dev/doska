@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The list of processes no longer shows the own columns of a simple project; a process kept for its way back to full mode says so instead of offering to delete it.
 - A status name in JQL finds only the issues whose own process calls their status so: `status = "To Do"` no longer brings the backlog of processes where the same key has another name. A filter saved earlier by such a name is corrected when it is saved again.
 - The next sprint that is not planned yet is now one hidden row of the sprints: "New sprint" gives it a name and dates, and
   only the issues whose status the sprint moves are written. REST and MCP answer as before; an issue whose status stays keeps its `updated_at` when its next sprint is planned. **The database is changed for
