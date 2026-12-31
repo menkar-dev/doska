@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+- Rules are written on the board: the page of an extension has an editor of Lua with completion, mistakes underlined
+  while you type, tests at a click, and versions to compare and put back. "New rule" starts from a template. Saving
+  installs nothing. For a board administrator; a project administrator reads the version in use. **A rule saved here
+  keeps its tests in the package, and 0.11 and earlier would run them as code and break the rule: do not install such a
+  package there.**
 - Refusals and warnings name the rule of the process behind them: `rules` over REST, `structuredContent` over MCP. The
   names, and the changes no rule is asked about, are in [docs/extensions.md](docs/extensions.md).
 - Behaviour changes, REST and MCP too:
