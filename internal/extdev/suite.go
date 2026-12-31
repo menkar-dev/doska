@@ -478,6 +478,7 @@ func (f *facts) RuleFamily(context.Context, int64, *int64, string) (issue.RuleFa
 	return f.family, nil
 }
 func (f *facts) RuleBoard() issue.RuleBoard    { return f.board }
+func (f *facts) CustomFields(context.Context) ([]issue.FieldDef, error) { return nil, nil }
 func (f *facts) Extensions() issue.RuleSession { return nil }
 func (f *facts) RuleGit(context.Context, int64, string) (issue.RuleGit, error) {
 	return f.git, nil

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -21,11 +22,11 @@ func fieldDef(key, name, typ, config string, pos int, archived bool) (issue.Fiel
 // decorateValues gives out the values of the fields that are on the screen of each issue.
 func decorateValues(ctx context.Context, q Querier, tasks []*Task, defs []issue.FieldDef) error {
 	var keys []string
-	texts := map[string]bool{}
+	byKey := map[string]issue.FieldDef{}
 	for _, d := range defs {
 		if !d.Archived {
 			keys = append(keys, d.Key)
-			texts[d.Key] = d.Type == issue.TypeText
+			byKey[d.Key] = d
 		}
 	}
 	if len(keys) == 0 {
@@ -50,14 +51,14 @@ func decorateValues(ctx context.Context, q Querier, tasks []*Task, defs []issue.
 		}
 		for _, k := range keys {
 			v, ok := custom[k]
-			if !ok || issue.FieldOff(rows, t.Project, t.Type, k) {
+			if !ok || issue.FieldOff(rows, byKey[k], t.Project, t.Type) {
 				continue
 			}
 			if t.Values == nil {
 				t.Values = map[string]json.RawMessage{}
 			}
 			t.Values[k] = v
-			if texts[k] {
+			if byKey[k].Type == issue.TypeText {
 				t.TextValues = append(t.TextValues, k)
 			}
 		}
@@ -140,26 +141,29 @@ func CustomFieldDefs(ctx context.Context, q Querier) ([]issue.FieldDef, error) {
 	return valueRepo{q}.CustomFields(ctx)
 }
 
-// FieldUsage counts the issues that hold a value of each field.
-func (s *Store) FieldUsage(ctx context.Context) (map[string]int, error) {
-	q := `SELECT k, COUNT(*) FROM tasks, jsonb_object_keys(custom) AS k`
+// FieldUsage counts the issues that hold a value of each field, by project.
+func (s *Store) FieldUsage(ctx context.Context) (map[string]map[string]int, error) {
+	q := `SELECT k, project, COUNT(*) FROM tasks, jsonb_object_keys(custom) AS k`
 	vis, args := VisSQL(ctx, "project")
 	if vis != "" {
 		q += " WHERE " + vis
 	}
-	rows, err := s.DB.QueryContext(ctx, q+" GROUP BY k", args...)
+	rows, err := s.DB.QueryContext(ctx, q+" GROUP BY k, project", args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]int{}
+	out := map[string]map[string]int{}
 	for rows.Next() {
-		var k string
+		var k, project string
 		var n int
-		if err := rows.Scan(&k, &n); err != nil {
+		if err := rows.Scan(&k, &project, &n); err != nil {
 			return nil, err
 		}
-		out[k] = n
+		if out[k] == nil {
+			out[k] = map[string]int{}
+		}
+		out[k][project] = n
 	}
 	return out, rows.Err()
 }
@@ -285,8 +289,39 @@ func (r fieldTx) FieldValues(ctx context.Context, key string) ([]json.RawMessage
 }
 
 func (r fieldTx) DropScreenProject(ctx context.Context, project string) error {
-	_, err := r.tx.ExecContext(ctx, `DELETE FROM field_config WHERE project = ?`, project)
-	return err
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM field_config WHERE project = ?`, project); err != nil {
+		return err
+	}
+	defs, err := r.CustomFields(ctx)
+	if err != nil {
+		return err
+	}
+	for _, d := range defs {
+		if i := slices.Index(d.Config.Projects, project); i >= 0 {
+			d.Config.Projects = slices.Delete(d.Config.Projects, i, i+1)
+			if err := r.SaveField(ctx, d); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (r fieldTx) ProjectKeys(ctx context.Context) ([]string, error) {
+	rows, err := r.tx.QueryContext(ctx, `SELECT key FROM projects`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		out = append(out, key)
+	}
+	return out, rows.Err()
 }
 
 // ReplaceScreen puts the rows of one scope instead of what it had.

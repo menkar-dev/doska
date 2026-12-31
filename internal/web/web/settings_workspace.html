@@ -64,10 +64,10 @@
   <header><h2 id="h-fields">{{tr "set.fields"}}</h2><p>{{tr "set.fields_sub"}}</p></header>
   <div class="body">
     <ul class="ps-fields" data-fields>
-    {{range .Fields}}<li data-field="{{.Key}}" data-name="{{.Name}}" data-usage="{{.Usage}}" {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
+    {{range .Fields}}<li data-field="{{.Key}}" data-name="{{.Name}}" data-usage="{{.Usage}}" data-used="{{.Used}}"{{if .Data}} data-projects="{{.Data}}"{{end}} {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
       <span class="mv">{{if not .Archived}}<button type="button" data-field-mv="-1" aria-label="{{tr "set.quick_up" .Name}}" title="{{tr "set.quick_up" .Name}}">↑</button><button type="button" data-field-mv="1" aria-label="{{tr "set.quick_down" .Name}}" title="{{tr "set.quick_down" .Name}}">↓</button>{{end}}</span>
       <span class="t"><b>{{.Name}}</b> <code>{{.Key}}</code>
-        <span class="muted small">{{template "field-type" .FieldType}}{{if .Multiline}} · {{tr "set.field_multiline"}}{{end}}{{if or .Min .Max}} · {{.Min}}…{{.Max}}{{end}}{{if .Options}}: {{range $i, $o := .Options}}{{if lt $i 8}}{{if $i}}, {{end}}<span {{if $o.Archived}}class="gone"{{end}}>{{$o.Name}}</span>{{end}}{{end}}{{if gt (len .Options) 8}}, …{{end}}{{end}}</span></span>
+        <span class="muted small">{{template "field-type" .FieldType}}{{if .Multiline}} · {{tr "set.field_multiline"}}{{end}}{{if or .Min .Max}} · {{.Min}}…{{.Max}}{{end}}{{if .Options}}: {{range $i, $o := .Options}}{{if lt $i 8}}{{if $i}}, {{end}}<span {{if $o.Archived}}class="gone"{{end}}>{{$o.Name}}</span>{{end}}{{end}}{{if gt (len .Options) 8}}, …{{end}}{{end}} · <span class="where">{{if not .Data}}{{tr "set.field_all"}}{{else if .Names}}{{range $i, $n := .Names}}{{if $i}}, {{end}}<span title="{{$n}}">{{$n}}</span>{{end}}{{if .More}} +{{.More}}{{end}}{{else}}{{tr "set.field_no_project"}}{{end}}</span></span></span>
       <span class="muted small n">{{tr "set.field_used" .Usage}}</span>
       <span class="acts">{{if .Archived}}<span class="muted small">{{tr "set.field_archived"}}</span> <button type="button" data-field-restore>{{tr "set.field_restore"}}</button>{{else}}<button type="button" data-field-edit>{{tr "set.quick_edit"}}</button> <button type="button" data-field-archive>{{tr "set.field_archive"}}</button>{{end}}</span>
     </li>
@@ -147,6 +147,14 @@
     <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="60" autocomplete="off"></label>
     <label class="f-wide"><span class="f-l">{{tr "set.field_type"}}</span><select name="type">
       <option value="text">{{tr "set.ftype_text"}}</option><option value="number">{{tr "set.ftype_number"}}</option><option value="date">{{tr "set.ftype_date"}}</option><option value="user">{{tr "set.ftype_user"}}</option><option value="select">{{tr "set.ftype_select"}}</option><option value="multiselect">{{tr "set.ftype_multiselect"}}</option><option value="link">{{tr "set.ftype_link"}}</option></select></label>
+    <fieldset class="f-wide f-projects"><legend class="f-l">{{tr "set.field_projects"}}</legend>
+      <label class="check"><input type="radio" name="scope" value="all"> {{tr "set.field_all"}}</label>
+      <label class="check"><input type="radio" name="scope" value="chosen"> {{tr "set.field_chosen"}}</label>
+      <ul class="ps-projects" data-projects hidden>
+      {{range .FieldProjects}}<li{{if .Archived}} data-archived{{end}}><label class="check"><input type="checkbox" name="project" value="{{.Key}}"><span title="{{.Name}}">{{.Name}}</span></label></li>{{end}}
+      </ul>
+      <p class="muted small" data-kept aria-live="polite" hidden></p>
+    </fieldset>
     <label class="f-wide check" data-for-type="text"><input type="checkbox" name="multiline"> {{tr "set.field_multiline"}}</label>
     <label data-for-type="number"><span class="f-l">{{tr "set.field_min"}}</span><input name="min" inputmode="decimal" autocomplete="off"></label>
     <label data-for-type="number"><span class="f-l">{{tr "set.field_max"}}</span><input name="max" inputmode="decimal" autocomplete="off"></label>

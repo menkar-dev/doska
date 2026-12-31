@@ -53,6 +53,9 @@ type FieldConfig struct {
 	Min       string        `json:"min,omitempty"`
 	Max       string        `json:"max,omitempty"`
 	Multiline bool          `json:"multiline,omitempty"`
+	// Limited with no Projects is a field of no project: deleting the last one must not give it to all.
+	Limited  bool     `json:"limited,omitempty"`
+	Projects []string `json:"projects,omitempty"`
 }
 
 type FieldDef struct {
@@ -60,6 +63,17 @@ type FieldDef struct {
 	Config          FieldConfig
 	Pos             int
 	Archived        bool
+}
+
+// In: the issues of the project have the field; "" is the scope of any project.
+func (d FieldDef) In(project string) bool {
+	return !d.Config.Limited || project == "" || slices.Contains(d.Config.Projects, project)
+}
+
+// VisibleTo: a reader who sees none of the projects of a field is not to learn that there is one.
+func (d FieldDef) VisibleTo(ctx context.Context) bool {
+	w := WriterOf(ctx)
+	return !d.Config.Limited || w == nil || w.Admin || slices.ContainsFunc(d.Config.Projects, w.CanSee)
 }
 
 func (d FieldDef) Option(ref string) (FieldOption, bool) {
@@ -360,7 +374,7 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 	var accepted []string
 	for _, d := range defs {
 		byKey[d.Key] = d
-		if !d.Archived {
+		if !d.Archived && d.In(in.Project) && d.VisibleTo(ctx) {
 			accepted = append(accepted, d.Key+" ("+d.Type+")")
 		}
 	}
@@ -383,7 +397,8 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 			return "", nil, i18n.Invalid("err.field.checklist", k)
 		}
 		d, ok := byKey[k]
-		if !ok {
+		_, asked := in.Values[k]
+		if !ok || asked && !d.VisibleTo(ctx) {
 			return "", nil, i18n.Invalid("err.field.unknown", k, OptStr(strings.Join(accepted, ", ")))
 		}
 		if d.Archived {
@@ -392,7 +407,10 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 			}
 			return "", nil, i18n.Invalid("err.field.archived", k)
 		}
-		if _, asked := in.Values[k]; asked && FieldOff(rows, in.Project, in.Type, k) {
+		if asked && !d.In(in.Project) {
+			return "", nil, i18n.Invalid("err.field.not_in_project", k, in.Project)
+		}
+		if asked && FieldOff(rows, d, in.Project, in.Type) {
 			return "", nil, i18n.Invalid("err.field.off", k)
 		}
 		cur := custom[k]
@@ -429,7 +447,7 @@ func withStrangers(ctx context.Context, r ValueReads, in ValueEdit, defs []Field
 	values := maps.Clone(in.Values)
 	for _, d := range defs {
 		who, ok := rawString(custom[d.Key])
-		if _, given := in.Values[d.Key]; given || !ok || d.Type != TypeUser || d.Archived {
+		if _, given := in.Values[d.Key]; given || !ok || d.Type != TypeUser || d.Archived || !d.In(in.Project) {
 			continue
 		}
 		people, err := r.FieldPeople(ctx, in.Project)

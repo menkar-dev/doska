@@ -23,6 +23,7 @@ func TestBrowserSettingsFields(t *testing.T) {
 
 		u.clickUntil("[data-field-new]", "dialog", `document.getElementById("dlg-field").open`)
 		u.fill("#dlg-field [name=name]", "Environment")
+		u.click("#dlg-field [name=scope][value=all]")
 		u.setValue("#dlg-field [name=type]", "select")
 		u.click("[data-option-add]")
 		u.fill("[data-options] li:nth-child(1) input", "Production")
@@ -33,6 +34,7 @@ func TestBrowserSettingsFields(t *testing.T) {
 
 		u.clickUntil("[data-field-new]", "dialog", `document.getElementById("dlg-field").open`)
 		u.fill("#dlg-field [name=name]", "Customer")
+		u.click("#dlg-field [name=scope][value=all]")
 		saveDialog()
 		rows("Environment,Customer")
 

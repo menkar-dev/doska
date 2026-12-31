@@ -966,11 +966,28 @@
     opts.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); addOption(); } });
     form.elements.type.addEventListener("change", showType);
 
+    const scopeList = dlg.querySelector("[data-projects]"), kept = dlg.querySelector("[data-kept]");
+    const scope = () => form.querySelector("[name=scope]:checked")?.value;
+    const ticks = () => [...scopeList.querySelectorAll("input")];
+    // what the field was opened with: its projects (null — all) and the issues holding a value in each
+    let had = null, used = {};
+    const showScope = () => {
+      scopeList.hidden = scope() !== "chosen";
+      const on = new Set(ticks().filter((i) => i.checked).map((i) => i.value));
+      const lost = scope() !== "chosen" ? 0 : Object.entries(used)
+        .filter(([p]) => (!had || had.includes(p)) && !on.has(p)).reduce((n, [, c]) => n + c, 0);
+      kept.hidden = !lost;
+      kept.textContent = lost ? T("js.settings.field_kept", lost) : "";
+    };
+    dlg.querySelector(".f-projects").addEventListener("change", showScope);
+
     async function edit(key) {
       const load = async () => (await window.TB.apiAll("/api/v1/fields?archived=1")).find((x) => x.key === key);
       const plain = (n) => (n == null ? "" : Number(n).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }));
       const seenOf = (x) => ({ name: x.name, options: (x.options || []).map((o) => ({ id: o.id, name: o.name, color: o.color || "", archived: !!o.archived })),
-        min: plain(x.min), max: plain(x.max), multiline: !!x.multiline });
+        min: plain(x.min), max: plain(x.max), multiline: !!x.multiline,
+        // a field whose projects are all deleted has none to compare: an empty list would mean all
+        projects: x.projects && !x.projects.length ? undefined : x.projects || [] });
       let f = null;
       if (key) {
         await saving;
@@ -984,6 +1001,16 @@
           dlg.querySelectorAll("[data-field-h]").forEach((n) => { n.hidden = n.dataset.fieldH !== (f ? "edit" : "new"); });
           form.elements.type.disabled = !!f;
           opts.replaceChildren(...((f && f.options) || []).map(optionRow));
+          const row = f && list.querySelector('li[data-field="' + f.key + '"]');
+          had = f ? f.projects || null : null;
+          used = row ? JSON.parse(row.dataset.used) || {} : {};
+          form.querySelectorAll("[name=scope]").forEach((i) => { i.checked = !!f && (i.value === "chosen") === !!had; });
+          ticks().forEach((i) => {
+            i.checked = !!had && had.includes(i.value);
+            // an archived project is offered only to the field that already has it
+            i.closest("li").hidden = i.closest("li").hasAttribute("data-archived") && !i.checked;
+          });
+          showScope();
           if (f) {
             form.elements.name.value = f.name;
             form.elements.type.value = f.type;
@@ -996,6 +1023,9 @@
         submit() {
           const type = form.elements.type.value, body = { name: form.elements.name.value };
           if (!f) body.type = type;
+          const chosen = ticks().filter((i) => i.checked).map((i) => i.value);
+          if (!scope() || scope() === "chosen" && !chosen.length) return Promise.reject(new Error(T("js.settings.field_pick")));
+          body.projects = scope() === "all" ? [] : chosen;
           if (type === "text") body.multiline = form.elements.multiline.checked;
           if (type === "number") { body.min = form.elements.min.value.trim(); body.max = form.elements.max.value.trim(); }
           if (type === "select" || type === "multiselect") body.options = options();

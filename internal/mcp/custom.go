@@ -82,14 +82,18 @@ func fieldList(all []jql.ApiField) string {
 		if len(options) > maxListedOptions {
 			options = append(options[:maxListedOptions], "…")
 		}
-		s := fmt.Sprintf("%s (%s, %s", f.Key, f.Name, f.FieldType)
+		in := ""
+		if f.Projects != nil {
+			in = ", only in " + strings.Join(*f.Projects, ", ")
+		}
+		s := fmt.Sprintf("%s (%s, %s%s", f.Key, f.Name, f.FieldType, in)
 		if len(options) > 0 {
 			s += ": " + strings.Join(options, " | ")
 		}
 		s += ")"
 		if size+len(s) > maxFieldList {
 			// without the options it may still fit
-			s = fmt.Sprintf("%s (%s, %s)", f.Key, f.Name, f.FieldType)
+			s = fmt.Sprintf("%s (%s, %s%s)", f.Key, f.Name, f.FieldType, in)
 		}
 		if size+len(s) > maxFieldList {
 			left++

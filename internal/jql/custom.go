@@ -44,7 +44,7 @@ func (c *jqlCompiler) custom(ctx context.Context, t jqlTok) (*issue.FieldDef, er
 		if err != nil {
 			return nil, err
 		}
-		c.defs, c.loaded = defs, true
+		c.defs, c.loaded = slices.DeleteFunc(defs, func(d issue.FieldDef) bool { return !d.VisibleTo(ctx) }), true
 	}
 	d := findCustom(c.defs, t.S)
 	if a := matchCustom(c.defs, t.S, true); d == nil && a != nil {
@@ -219,7 +219,7 @@ func optionNames(d issue.FieldDef) string {
 
 func (g *Suggester) customFields(ctx context.Context) ([]issue.FieldDef, error) {
 	all, err := g.repo.CustomFields(ctx)
-	return slices.DeleteFunc(slices.Clone(all), func(d issue.FieldDef) bool { return d.Archived }), err
+	return slices.DeleteFunc(slices.Clone(all), func(d issue.FieldDef) bool { return d.Archived || !d.VisibleTo(ctx) }), err
 }
 
 func customClass(typ string) fieldClass {
