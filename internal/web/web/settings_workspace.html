@@ -68,7 +68,7 @@
     {{range .TypeList.Lines}}<li data-type="{{.Key}}" data-name="{{.Label}}" data-color="{{.Color}}" data-level="{{.Level}}" data-icon="{{.IconKey}}" data-usage="{{with .Issues}}{{.}}{{else}}0{{end}}" data-projects="{{.Data}}" {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
       <span class="mv">{{if not .Archived}}<button type="button" data-type-mv="-1" aria-label="{{tr "set.quick_up" .Label}}" title="{{tr "set.quick_up" .Label}}">↑</button><button type="button" data-type-mv="1" aria-label="{{tr "set.quick_down" .Label}}" title="{{tr "set.quick_down" .Label}}">↓</button>{{end}}</span>
       <span class="t">{{template "type-icon" .Key}}<b>{{.Label}}</b> <code>{{.Key}}</code>
-        <span class="muted small">{{template "type-level" .Level}} · <span class="where">{{if .Names}}{{range $i, $n := .Names}}{{if $i}}, {{end}}<span title="{{$n}}">{{$n}}</span>{{end}}{{if .More}} +{{.More}}{{end}}{{else}}{{tr "set.field_no_project"}}{{end}}</span></span></span>
+        <span class="muted small">{{template "type-level" .Level}} · <span class="where">{{if .All}}{{tr "set.field_all"}}{{else if .Names}}{{range $i, $n := .Names}}{{if $i}}, {{end}}<span title="{{$n}}">{{$n}}</span>{{end}}{{if .More}} +{{.More}}{{end}}{{else}}{{tr "set.field_no_project"}}{{end}}</span></span></span>
       <span class="muted small n">{{with .Issues}}{{tr "set.field_used" .}}{{end}}</span>
       <span class="acts">{{if .Archived}}<span class="muted small">{{tr "set.type_archived"}}</span> <button type="button" data-type-restore>{{tr "set.field_restore"}}</button>{{else}}<button type="button" data-type-edit>{{tr "set.quick_edit"}}</button> <button type="button" data-type-archive>{{tr "set.field_archive"}}</button>{{end}}</span>
     </li>{{end}}

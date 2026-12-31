@@ -25,7 +25,6 @@ var Pictograms = func() []Pictogram {
 	return []Pictogram{
 		std("list", "task"), std("dot", "bug"), std("bookmark", "story"), std("bolt", "epic"), std("subtasks", "subtask"),
 		stroke("check", "M3.5 7.5 6 10l4.5-6"),
-		stroke("plus", "M7 3.5v7M3.5 7h7"),
 		solid("star", "M7 2.8 8.3 5.5l3 .4-2.2 2.1.6 3L7 9.5 4.3 11l.6-3-2.2-2.1 3-.4z"),
 		stroke("flag", "M4 11.5V3h6L8.6 5 10 7H4"),
 		solid("heart", "M7 11 3.4 7.6C2 6.2 2.6 3.6 4.7 3.6c1 0 1.8.6 2.3 1.4.5-.8 1.3-1.4 2.3-1.4 2.1 0 2.7 2.6 1.3 4z"),

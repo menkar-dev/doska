@@ -102,6 +102,7 @@ type typeLine struct {
 	IconKey string
 	Names   []string // of the first projects that have the type
 	More    int
+	All     bool
 	Data    string // the keys of the projects, for the window
 }
 
@@ -143,6 +144,7 @@ func (a *app) typeSection(ctx context.Context, projects []*service.ProjectDTO) (
 				keys, l.Names = append(keys, p.Key), append(l.Names, p.Name)
 			}
 		}
+		l.All = len(keys) > 0 && len(keys) == len(out.Projects)
 		if len(l.Names) > fieldNames {
 			l.Names, l.More = l.Names[:fieldNames], len(l.Names)-fieldNames
 		}

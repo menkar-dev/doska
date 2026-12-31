@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -247,17 +248,30 @@ func TestFieldsOfATypeAddedToAProject(t *testing.T) {
 
 func TestTypeOrderKeyAndIcon(t *testing.T) {
 	srv := newTestServer(t)
-	// a name in other letters gives the type a made-up key
+	// a key is made of a name in Russian letters; a name that gives none gets a number
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Разведка", "icon": "flask"}, 201)
-	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Поиск"}, 201)
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Разведка"}, 409)
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "研究"}, 201)
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Клиент ждёт"}, 201)
+	typeOf(t, srv, "razvedka")
 	typeOf(t, srv, "type_1")
-	typeOf(t, srv, "type_2")
-	call(t, srv, "PATCH", "/api/v1/issue-types/type_1", map[string]any{"icon": "star"}, 200)
-	call(t, srv, "PATCH", "/api/v1/issue-types/type_1", map[string]any{"icon": `<circle cx="1" cy="1" r="1"/>`}, 400)
-	call(t, srv, "PUT", "/api/v1/issue-types/order", map[string]any{"keys": []string{"type_2", "bug"}}, 200)
+	typeOf(t, srv, "klient_zhdet")
+	addTypes(t, srv, "infra", "razvedka", "klient_zhdet")
+	found := newIssueOf(t, srv, map[string]any{"title": "a", "type": "Разведка"})
+	for _, jql := range []string{"type = Разведка", "type = разведка", `type IN ("Клиент ждёт", Разведка)`} {
+		if out := string(call(t, srv, "GET", "/api/v1/search?jql="+url.QueryEscape(jql), nil, 200)); !strings.Contains(out, found.Key) {
+			t.Errorf("JQL %s: %s", jql, out)
+		}
+	}
+	if out := string(call(t, srv, "GET", "/api/v1/jql/suggest?q="+url.QueryEscape("type = Разв"), nil, 200)); !strings.Contains(out, "razvedka") {
+		t.Errorf("suggest by name: %s", out)
+	}
+	call(t, srv, "PATCH", "/api/v1/issue-types/razvedka", map[string]any{"icon": "star"}, 200)
+	call(t, srv, "PATCH", "/api/v1/issue-types/razvedka", map[string]any{"icon": `<circle cx="1" cy="1" r="1"/>`}, 400)
+	call(t, srv, "PUT", "/api/v1/issue-types/order", map[string]any{"keys": []string{"type_1", "bug"}}, 200)
 	var list []typeRow
 	store.Must(t, json.Unmarshal(call(t, srv, "GET", "/api/v1/issue-types", nil, 200), &list))
-	if got := []string{list[0].Key, list[1].Key, list[2].Key}; !slices.Equal(got, []string{"type_2", "bug", "task"}) {
+	if got := []string{list[0].Key, list[1].Key, list[2].Key}; !slices.Equal(got, []string{"type_1", "bug", "task"}) {
 		t.Errorf("order: %v", got)
 	}
 	call(t, srv, "PUT", "/api/v1/issue-types/order", map[string]any{"keys": []string{"nope"}}, 404)

@@ -776,7 +776,9 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 			return nil, err
 		}
 		for _, t := range types {
-			out = append(out, val(t.Key, "type", counts[t.Key]))
+			it := val(t.Key, "type", counts[t.Key])
+			it.Hint, it.Named, it.alt = t.Label, true, t.Label
+			out = append(out, it)
 		}
 		return out, nil
 	case "category":

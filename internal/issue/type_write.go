@@ -118,12 +118,9 @@ func CreateType(ctx context.Context, r AdminRepo, in TypeInput) (string, error) 
 	if in.Name == nil {
 		return "", i18n.Invalid("err.type.name_required")
 	}
-	// a name in other letters gives no key: one is made up inside the write
-	derived := false
-	if t.Key == "" {
-		if t.Key = slug(*in.Name); !typeKeyRe.MatchString(t.Key) {
-			t.Key, derived = "type", true
-		}
+	derived := t.Key == ""
+	if derived {
+		t.Key = typeKeyOf(*in.Name)
 	}
 	if !typeKeyRe.MatchString(t.Key) {
 		return "", i18n.Invalid("err.type.key", t.Key)
@@ -138,7 +135,7 @@ func CreateType(ctx context.Context, r AdminRepo, in TypeInput) (string, error) 
 			return err
 		}
 		if derived {
-			t.Key = freeTypeKey(all)
+			t.Key = freeTypeKey(all, t)
 		}
 		if _, ok := all.Find(t.Key); ok {
 			return i18n.Conflict("err.conflict.type_exists", t.Key)
@@ -311,9 +308,29 @@ func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set Proje
 	})
 }
 
-func freeTypeKey(all Types) string {
+var cyrillic = strings.NewReplacer("а", "a", "б", "b", "в", "v", "г", "g", "д", "d", "е", "e", "ё", "e", "ж", "zh", "з", "z",
+	"и", "i", "й", "y", "к", "k", "л", "l", "м", "m", "н", "n", "о", "o", "п", "p", "р", "r", "с", "s", "т", "t", "у", "u",
+	"ф", "f", "х", "kh", "ц", "ts", "ч", "ch", "ш", "sh", "щ", "sch", "ъ", "", "ы", "y", "ь", "", "э", "e", "ю", "yu", "я", "ya")
+
+// typeKeyOf is the key a name gives, "type" when it gives none.
+func typeKeyOf(name string) string {
+	key := slug(cyrillic.Replace(strings.ToLower(name)))
+	if len(key) > 32 {
+		key = key[:32]
+	}
+	if !typeKeyRe.MatchString(key) {
+		return "type"
+	}
+	return key
+}
+
+// freeTypeKey numbers a made-up key that another type has. The same name twice stays a conflict.
+func freeTypeKey(all Types, t TaskType) string {
+	if o, taken := all.Find(t.Key); t.Key != "type" && (!taken || strings.EqualFold(o.Label, t.Label)) {
+		return t.Key
+	}
 	for n := 1; ; n++ {
-		key := "type_" + strconv.Itoa(n)
+		key := t.Key[:min(len(t.Key), 28)] + "_" + strconv.Itoa(n)
 		if _, ok := all.Find(key); !ok {
 			return key
 		}
