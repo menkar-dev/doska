@@ -2,6 +2,7 @@ package extdev
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,6 +19,15 @@ import (
 func with(name, text string) []extension.File {
 	files := slices.DeleteFunc(Template("sample", ""), func(f extension.File) bool { return f.Name == name })
 	return append(files, extension.File{Name: name, Text: text})
+}
+
+func checked(t *testing.T, files []extension.File) []Problem {
+	t.Helper()
+	found, err := Check(context.Background(), files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
 }
 
 const manifestText = `{
@@ -59,7 +69,7 @@ func TestCheckAnswersAsPack(t *testing.T) {
 		"title of a setting": {manifest(`"title": "One"`, `"title": ""`), "manifest.json", 7, 20},
 		"file name":          {with("notes.txt", "x"), "notes.txt", 0, 0},
 	} {
-		got := Check(c.files)
+		got := checked(t, c.files)
 		if len(got) != 1 {
 			t.Errorf("%s: %d problems: %v", name, len(got), got)
 			continue
@@ -81,10 +91,10 @@ func TestCheckAnswersAsPack(t *testing.T) {
 			t.Errorf("%s: pack says %v, the editor %v", name, err, got[0].Err)
 		}
 	}
-	if got := Check(Template("sample", `A "quoted" name`)); len(got) != 0 {
+	if got := checked(t, Template("sample", `A "quoted" name`)); len(got) != 0 {
 		t.Errorf("the template: %v", got)
 	}
-	if got := Check(with("tests/rule.lua", "\ntest('x', { from = 'nowhere', to = 'done', want = 'pass' })")); len(got) != 1 || got[0].File != "tests/rule.lua" || got[0].Line != 2 {
+	if got := checked(t, with("tests/rule.lua", "\ntest('x', { from = 'nowhere', to = 'done', want = 'pass' })")); len(got) != 1 || got[0].File != "tests/rule.lua" || got[0].Line != 2 {
 		t.Errorf("a test file: %v", got)
 	}
 }
@@ -110,6 +120,37 @@ func TestRunAllStops(t *testing.T) {
 	cancel()
 	if done, _, err := RunAll(ctx, Template("sample", "")); len(done) != 0 || err == nil {
 		t.Errorf("cancelled: %v %v", done, err)
+	}
+}
+
+// What a test file asks for is Go memory that the engine does not count: it has limits of its own.
+func TestCasesAreLimited(t *testing.T) {
+	const c = `local c = { from = "todo", to = "done", want = "pass" } `
+	for name, x := range map[string]struct{ lua, want string }{
+		"calls without an end":  {c + `while true do test("x", c) end`, "too many cases"},
+		"the error is caught":   {c + `while true do pcall(test, "x", c) end`, "too many cases"},
+		"one table many times":  {`local t = {} for i = 1, 12 do t = { t, t, t, t, t, t, t, t } end test("x", { issue = { fields = t } })`, "too large"},
+		"one text many times":   {`local s, t = ("x"):rep(1 << 20), {} for i = 1, 1000 do t[i] = s end test("x", { issue = { labels = t } })`, "too large"},
+		"a number of blockers":  {`test("x", { from = "todo", to = "done", want = "pass", issue = { blockers_open = 2000000000 } })`, "blockers_open"},
+		"fewer blockers than 0": {`test("x", { from = "todo", to = "done", want = "pass", issue = { blockers_open = -1 } })`, "blockers_open"},
+	} {
+		_, _, err := RunAll(context.Background(), with("tests/rule.lua", x.lua))
+		if err == nil || !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	many := with("tests/rule.lua", c+`for i = 1, 300 do test("x", c) end`)
+	many = append(many, extension.File{Name: "tests/more.lua", Text: c + `for i = 1, 300 do test("x", c) end`})
+	if _, _, err := RunAll(context.Background(), many); !errors.Is(err, luarule.ErrCalls) {
+		t.Errorf("two files together: %v", err)
+	}
+	if found, err := Check(context.Background(), many); err != nil || len(found) != 1 || !errors.Is(found[0].Err, luarule.ErrCalls) {
+		t.Errorf("two files together, checked: %v %v", found, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Check(ctx, many); err == nil {
+		t.Error("a check goes on after its time")
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/menkar-dev/doska/internal/extension"
+	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
 // ExtensionDTO is one installed extension as the lists show it.
@@ -157,3 +158,23 @@ func (d ProjectSettingDTO) Checked() bool {
 
 func (d ProjectSettingDTO) Shown() string        { return extension.Display(d.Value) }
 func (d ProjectSettingDTO) DefaultShown() string { return extension.Display(d.Default) }
+
+// ExtensionAPIDTO is what the editor completes.
+type ExtensionAPIDTO struct {
+	Version int `json:"version"`
+	luaapi.Editor
+	Statuses     []ExtensionStatusDTO `json:"statuses"`
+	TestStatuses []ExtensionStatusDTO `json:"test_statuses"` // of the made-up board of a test
+	Labels       []ExtensionLabelDTO  `json:"labels"`
+}
+
+type ExtensionStatusDTO struct {
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	Category string `json:"category"`
+}
+
+type ExtensionLabelDTO struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}

@@ -81,7 +81,7 @@ func (a *app) pageExtension(w http.ResponseWriter, r *http.Request) {
 
 // pageNewRule keeps nothing: the rule is there from its first saved version.
 func (a *app) pageNewRule(w http.ResponseWriter, r *http.Request) {
-	id, name := r.URL.Query().Get("id"), r.URL.Query().Get("name")
+	id, name := cmp.Or(r.URL.Query().Get("id"), "my-rule"), r.URL.Query().Get("name")
 	files, err := a.svc.Extensions().Template(r.Context(), id, name)
 	if err != nil {
 		uiErr(w, r, err)

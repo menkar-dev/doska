@@ -67,19 +67,20 @@ func New(st *store.Store, opts ...Option) *Service {
 	reports.demo, comments.demo = demos, demos
 	git := NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), st.UserRepo(), acl, func() time.Time { return st.Now() })
 	tasks.pullURL = git.pullURL
-	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), st.ExtensionDrafts(), st.Stamp)
+	workflows, labels := NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl), NewLabelService(st.LabelRepo(), st.AdminRepo(), acl)
+	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), workflows, labels, st.Stamp)
 	extensions.disabled = o.extensionsOff
 	st.SetRules(extensions.Rules())
 	if err := extensions.Load(context.Background()); err != nil {
 		log.Printf("extensions: %v", err)
 	}
 	return &Service{extensions: extensions, st: st, demo: demos, imports: NewImportService(st.ImportReads(), st.AdminRepo()),
-		workflows:     NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl),
+		workflows:     workflows,
 		versions:      versions,
 		filters:       NewFilterService(st.FilterRepo(), st.AdminRepo(), acl, st),
 		git:           git,
 		quick:         NewQuickService(st.QuickRepo(), st.ProjectRepo(), st.AdminRepo(), acl),
-		labels:        NewLabelService(st.LabelRepo(), st.AdminRepo(), acl),
+		labels:        labels,
 		projects:      projects,
 		sprints:       sprints,
 		users:         NewUserService(st.UserRepo(), st.UserUnits(), hasher, st.ProjectRepo(), acl),

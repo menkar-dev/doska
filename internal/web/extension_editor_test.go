@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -136,27 +137,71 @@ func TestEditorChecksAndRunsTests(t *testing.T) {
 	}
 }
 
-// Code that does not end is cut by the limit, and the board goes on writing meanwhile.
+// Code that does not end is cut by the limit. The board goes on writing meanwhile, a second run of the same person is
+// refused.
 func TestHangingTestsDoNotHoldTheBoard(t *testing.T) {
 	e := newExtEnv(t)
 	id := e.card(t, "x")
-	done := make(chan string, 1)
-	go func() {
-		_, out := e.owner.do(t, "POST", "/api/v1/extensions/test", map[string]any{"files": edFiles("1", "return", `while true do end`)})
-		done <- string(out)
-	}()
-	for start := time.Now(); time.Since(start) < 10*time.Second; {
-		e.owner.want(t, "PATCH", "/api/v1/issues/"+strconv.FormatInt(id, 10), map[string]any{"title": time.Now().String()}, 200)
+	type answer struct {
+		code int
+		out  string
+	}
+	run := func(files []edFile) chan answer {
+		done := make(chan answer, 1)
+		go func() {
+			code, out := e.owner.do(t, "POST", "/api/v1/extensions/test", map[string]any{"files": files})
+			done <- answer{code, string(out)}
+		}()
+		return done
+	}
+	write := func() {
+		t.Helper()
+		at := time.Now()
+		e.owner.want(t, "PATCH", "/api/v1/issues/"+strconv.FormatInt(id, 10), map[string]any{"title": at.String()}, 200)
+		if d := time.Since(at); d > time.Second {
+			t.Errorf("a write waited %v", d)
+		}
+	}
+	// a test file has a second: the two runs of a pair meet
+	hanging := edFiles("1", "return", `while true do end`)
+	first, second := run(hanging), run(hanging)
+	var got []answer
+	for writes, end := 0, time.Now().Add(10*time.Second); len(got) < 2; writes++ {
+		if time.Now().After(end) {
+			t.Fatal("the run did not end")
+		}
+		write()
 		select {
-		case out := <-done:
-			if !strings.Contains(out, `"problem":{`) {
-				t.Errorf("a hanging test: %s", out)
+		case a := <-first:
+			got = append(got, a)
+		case a := <-second:
+			got = append(got, a)
+		case <-time.After(20 * time.Millisecond):
+		}
+		if len(got) == 2 && writes < 3 {
+			t.Errorf("%d writes in the time of the run", writes)
+		}
+	}
+	// the refused one is back first
+	if got[0].code != http.StatusConflict || got[1].code != 200 || !strings.Contains(got[1].out, `"problem":{`) {
+		t.Errorf("two runs at once: %+v", got)
+	}
+
+	greedy := edFiles("1", "return", "")[:2]
+	for i := range 8 {
+		greedy = append(greedy, edFile{"tests/" + strconv.Itoa(i) + ".lua", "local s = ('x'):rep(1 << 20) for i = 1, 1e9 do local a = s .. i end"})
+	}
+	for done := run(greedy); ; {
+		write()
+		select {
+		case a := <-done:
+			if a.code != 200 || !strings.Contains(a.out, `"problem":{`) {
+				t.Errorf("tests that eat memory: %+v", a)
 			}
 			return
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
-	t.Error("the run did not end")
 }
 
 func TestOnlyAPersonWhoAdministersTheBoardEdits(t *testing.T) {
@@ -195,6 +240,48 @@ func TestOnlyAPersonWhoAdministersTheBoardEdits(t *testing.T) {
 	lead.want(t, "GET", "/api/v1/extension-api", nil, 200)
 	for _, at := range []string{"/settings/extensions/note", "/api/v1/extensions/note", "/api/v1/extensions/note/versions/" + seq, "/api/v1/extension-api"} {
 		mem.want(t, "GET", at, nil, 403)
+	}
+
+	// what is saved and not installed is for who installs: neither a project administrator nor the shared token reads it
+	e.save(t, edFiles("1.1.0", "return", edCase), false, 201)
+	draft := edFiles("0.1.0", "return", edCase)
+	draft[0].Text = strings.Replace(draft[0].Text, `"note"`, `"draft"`, 1)
+	e.owner.want(t, "POST", "/api/v1/extensions/draft/versions", map[string]any{"files": draft, "new": true}, 201)
+	shared := func(_ *testing.T, at string) (int, string) {
+		code, out := asAgent(t, e.srv, "GET", at, nil)
+		return code, string(out)
+	}
+	for who, get := range map[string]func(*testing.T, string) (int, string){
+		"a project administrator": func(t *testing.T, at string) (int, string) {
+			code, out := lead.do(t, "GET", at, nil)
+			return code, string(out)
+		},
+		"the shared token": shared,
+	} {
+		for at, want := range map[string]int{"/api/v1/extensions/note": 200, "/api/v1/extensions/note/versions/" + seq: 200, "/api/v1/extension-api": 200,
+			"/api/v1/extensions/note/versions/" + e.seq(t, "1.1.0"): 404, "/api/v1/extensions/draft": 404} {
+			if code, out := get(t, at); code != want || strings.Contains(out, "1.1.0") {
+				t.Errorf("%s, %s: %d, want %d: %s", who, at, code, want, out)
+			}
+		}
+	}
+	if code, out := shared(t, "/api/v1/extensions"); code != 200 || !strings.Contains(out, `"note"`) || strings.Contains(out, `"draft"`) {
+		t.Errorf("the list for the shared token: %d %s", code, out)
+	}
+	e.owner.want(t, "PUT", "/api/v1/extensions/draft", map[string]any{"enabled": false}, 404)
+
+	// a process of a project out of sight is not offered either
+	var wf struct{ ID int64 }
+	store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "Hidden", "statuses": []map[string]any{
+		{"key": "todo", "label": "To do", "category": "backlog"}, {"key": "secretly", "label": "Secretly", "category": "active"},
+		{"key": "done", "label": "Done", "category": "done"}, {"key": "cancelled", "label": "No", "category": "cancelled"}}}, 201), &wf))
+	e.owner.want(t, "POST", "/api/v1/projects", map[string]any{"key": "hidden", "prefix": "HID", "name": "Hidden", "workflow_id": wf.ID}, 201)
+	setRole(t, e.owner, "hidden", int64(e.count(t, `SELECT id FROM users WHERE username = 'lead'`)), "")
+	if got := string(e.owner.want(t, "GET", "/api/v1/extension-api", nil, 200)); !strings.Contains(got, "secretly") {
+		t.Errorf("the owner is not offered the status: %s", got)
+	}
+	if got := string(lead.want(t, "GET", "/api/v1/extension-api", nil, 200)); strings.Contains(got, "secretly") {
+		t.Error("a status of a project out of sight")
 	}
 }
 

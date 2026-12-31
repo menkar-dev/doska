@@ -29,7 +29,8 @@ type projectExtension struct{ id, project string }
 type ExtensionService struct {
 	repo     issue.ExtensionReads
 	units    issue.ExtensionUnits
-	drafts   extensionDrafts
+	statuses statusList
+	labels   labelList
 	bench    bench
 	stamp    func() string
 	registry *extension.Registry
@@ -42,8 +43,8 @@ type ExtensionService struct {
 	compiled map[int64]compiledRule // by version
 }
 
-func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, drafts extensionDrafts, stamp func() string) *ExtensionService {
-	s := &ExtensionService{repo: repo, units: units, drafts: drafts, stamp: stamp, registry: &extension.Registry{}, compiled: map[int64]compiledRule{}}
+func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, statuses statusList, labels labelList, stamp func() string) *ExtensionService {
+	s := &ExtensionService{repo: repo, units: units, statuses: statuses, labels: labels, stamp: stamp, registry: &extension.Registry{}, compiled: map[int64]compiledRule{}}
 	s.registry.Persist = s.persist
 	return s
 }
@@ -250,7 +251,7 @@ func (s *ExtensionService) findAny(ctx context.Context, id string) (*issue.Exten
 	if err == nil || !errors.Is(err, i18n.ErrNotFound) {
 		return e, err
 	}
-	rows, err2 := s.drafts.Drafts(ctx)
+	rows, err2 := s.repo.ExtensionDrafts(ctx)
 	if err2 != nil {
 		return nil, err2
 	}
@@ -345,7 +346,10 @@ func (s *ExtensionService) List(ctx context.Context) ([]ExtensionDTO, error) {
 		}
 		out = append(out, d)
 	}
-	drafts, err := s.drafts.Drafts(ctx)
+	if !CanManageTokens(ctx) {
+		return out, nil
+	}
+	drafts, err := s.repo.ExtensionDrafts(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -355,15 +359,15 @@ func (s *ExtensionService) List(ctx context.Context) ([]ExtensionDTO, error) {
 	return out, nil
 }
 
-// Get gives an administrator of a project the code and the versions of what is installed, without where it is on and
-// what failed there.
+// Get gives who does not install the version in use only, and who does not administer the board nothing of where it is
+// on and what failed there.
 func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetailDTO, error) {
 	e, err := s.readable(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	d := &ExtensionDetailDTO{ExtensionDTO: extensionDTO(ctx, e)}
-	versions, err := s.repo.ExtensionVersions(ctx, id)
+	versions, err := s.versionsFor(ctx, e)
 	if err != nil {
 		return nil, err
 	}
@@ -551,6 +555,9 @@ func (s *ExtensionService) Use(ctx context.Context, id string, seq int64) (Needs
 // Switch turns an extension off or on for the whole board; turning it on forgets the errors.
 func (s *ExtensionService) Switch(ctx context.Context, id string, on bool) error {
 	return s.change(ctx, id, func(tx issue.ExtensionTx, e *issue.ExtensionRow) (i18n.M, error) {
+		if e.Current == 0 {
+			return i18n.M{}, i18n.NotFound("err.ext.not_found", id)
+		}
 		if on {
 			return issue.Ev("au.ext_on", e.Name), tx.SetExtensionState(ctx, id, "", 0)
 		}

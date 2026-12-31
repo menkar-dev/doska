@@ -4,10 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/menkar-dev/doska/internal/extdev"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
-	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/service"
 )
 
@@ -162,53 +160,7 @@ func (a *app) apiExtensionTest(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-type editorStatus struct {
-	Key      string `json:"key"`
-	Label    string `json:"label"`
-	Category string `json:"category"`
-}
-
-type editorLabel struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
-}
-
-// apiExtensionAPI is what the editor completes: the description of the API and the board's own statuses and labels.
 func (a *app) apiExtensionAPI(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	if err := a.svc.Extensions().CanReadCode(ctx); err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	out := struct {
-		Version int `json:"version"`
-		luaapi.Editor
-		Statuses     []editorStatus `json:"statuses"`
-		TestStatuses []editorStatus `json:"test_statuses"` // of the made-up board of a test
-		Labels       []editorLabel  `json:"labels"`
-	}{Version: luaapi.Version, Editor: luaapi.ForEditor(), Statuses: []editorStatus{}, Labels: []editorLabel{}}
-	statuses, err := a.svc.Workflows().AllStatuses(ctx)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	seen := map[string]bool{}
-	for _, s := range statuses {
-		if !seen[s.Key] {
-			seen[s.Key] = true
-			out.Statuses = append(out.Statuses, editorStatus{s.Key, s.Label, s.Category})
-		}
-	}
-	for _, s := range extdev.StandardStatuses {
-		out.TestStatuses = append(out.TestStatuses, editorStatus{s.Key, s.Label, s.Category})
-	}
-	labels, err := a.svc.Labels().List(ctx)
-	if err != nil {
-		writeErr(w, r, err)
-		return
-	}
-	for _, l := range labels {
-		out.Labels = append(out.Labels, editorLabel{l.Key, l.Name})
-	}
-	writeJSON(w, http.StatusOK, out)
+	v, err := a.svc.Extensions().EditorAPI(r.Context())
+	reply(w, r, http.StatusOK, v, err)
 }

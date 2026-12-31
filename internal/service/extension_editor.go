@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"log"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"sync"
@@ -12,18 +14,21 @@ import (
 	"github.com/menkar-dev/doska/internal/extension"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
-// extensionDrafts keeps versions that nobody has installed yet.
-type extensionDrafts interface {
-	Drafts(ctx context.Context) ([]*issue.ExtensionRow, error)
-	SaveVersion(ctx context.Context, v issue.ExtensionVersion, subject string, ev i18n.M) (int64, error)
+type statusList interface {
+	AllStatuses(ctx context.Context) ([]StatusInfo, error)
+}
+
+type labelList interface {
+	List(ctx context.Context) ([]*LabelDTO, error)
 }
 
 const (
 	checkTime = 3 * time.Second
 	testsTime = 5 * time.Second
-	benchMax  = 4 // checks and runs of tests at once, of everybody
+	benchMax  = 2 // checks and runs of tests at once, of everybody: the rules of live writes need the processor too
 )
 
 // bench runs the code of the editor, one piece at a time for a person. What does not end in time keeps its place until
@@ -46,7 +51,11 @@ func onBench[T any](b *bench, who string, limit time.Duration, run func(context.
 	b.busy[who] = true
 	b.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
-	done := make(chan T, 1)
+	type end struct {
+		v   T
+		err error
+	}
+	done := make(chan end, 1)
 	go func() {
 		defer cancel()
 		defer func() {
@@ -54,22 +63,30 @@ func onBench[T any](b *bench, who string, limit time.Duration, run func(context.
 			delete(b.busy, who)
 			b.mu.Unlock()
 		}()
-		done <- run(ctx)
+		var e end
+		defer func() {
+			if p := recover(); p != nil {
+				log.Printf("extension editor: %v\n%s", p, debug.Stack())
+				e.err = i18n.Invalid("err.ext.editor_broke")
+			}
+			done <- e
+		}()
+		e.v = run(ctx)
 	}()
 	// a little longer than ctx, for the case that is running to end by its own limit
 	timer := time.NewTimer(limit + time.Second)
 	defer timer.Stop()
 	select {
-	case v := <-done:
-		return v, nil
+	case e := <-done:
+		return e.v, e.err
 	case <-timer.C:
 		return none, i18n.Invalid("err.ext.editor_time", int(limit/time.Second))
 	}
 }
 
-// readable: an administrator of the board reads everything, one of a project what is installed.
+// readable: who installs reads everything, who may administer a project the version in use.
 func (s *ExtensionService) readable(ctx context.Context, id string) (*issue.ExtensionRow, error) {
-	if IsAdmin(ctx) {
+	if CanManageTokens(ctx) {
 		return s.findAny(ctx, id)
 	}
 	if err := requireReader(ctx); err != nil {
@@ -85,15 +102,52 @@ func requireReader(ctx context.Context) error {
 	return RequireAdmin(ctx)
 }
 
-// CanReadCode of extensions and what the editor offers.
-func (s *ExtensionService) CanReadCode(ctx context.Context) error { return requireReader(ctx) }
+// versionsFor leaves out what the reader may not read.
+func (s *ExtensionService) versionsFor(ctx context.Context, e *issue.ExtensionRow) ([]issue.ExtensionVersion, error) {
+	versions, err := s.repo.ExtensionVersions(ctx, e.ID)
+	if err != nil || CanManageTokens(ctx) {
+		return versions, err
+	}
+	return slices.DeleteFunc(versions, func(v issue.ExtensionVersion) bool { return v.Seq != e.Current }), nil
+}
+
+// EditorAPI is what the editor completes: the description of the API and the board's own statuses and labels.
+func (s *ExtensionService) EditorAPI(ctx context.Context) (*ExtensionAPIDTO, error) {
+	if err := requireReader(ctx); err != nil {
+		return nil, err
+	}
+	d := &ExtensionAPIDTO{Version: luaapi.Version, Editor: luaapi.ForEditor(), Statuses: []ExtensionStatusDTO{}, Labels: []ExtensionLabelDTO{}}
+	statuses, err := s.statuses.AllStatuses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, x := range statuses {
+		if !seen[x.Key] {
+			seen[x.Key] = true
+			d.Statuses = append(d.Statuses, ExtensionStatusDTO{x.Key, x.Label, x.Category})
+		}
+	}
+	for _, x := range extdev.StandardStatuses {
+		d.TestStatuses = append(d.TestStatuses, ExtensionStatusDTO{x.Key, x.Label, x.Category})
+	}
+	labels, err := s.labels.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range labels {
+		d.Labels = append(d.Labels, ExtensionLabelDTO{l.Key, l.Name})
+	}
+	return d, nil
+}
 
 // Source is the code of one version, tests included.
 func (s *ExtensionService) Source(ctx context.Context, id string, seq int64) (*ExtensionSourceDTO, error) {
-	if _, err := s.readable(ctx, id); err != nil {
+	e, err := s.readable(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	versions, err := s.repo.ExtensionVersions(ctx, id)
+	versions, err := s.versionsFor(ctx, e)
 	if err != nil {
 		return nil, err
 	}
@@ -172,12 +226,22 @@ func (s *ExtensionService) Check(ctx context.Context, in []ExtensionFileDTO) ([]
 	if err != nil {
 		return nil, err
 	}
-	found, err := onBench(&s.bench, "check "+who, checkTime, func(context.Context) []extdev.Problem { return extdev.Check(files) })
+	type result struct {
+		found []extdev.Problem
+		err   error
+	}
+	r, err := onBench(&s.bench, "check "+who, checkTime, func(ctx context.Context) (r result) {
+		r.found, r.err = extdev.Check(ctx, files)
+		return r
+	})
 	if err != nil {
 		return nil, err
 	}
+	if r.err != nil {
+		return nil, i18n.Invalid("err.ext.editor_time", int(checkTime/time.Second))
+	}
 	out := []ExtensionProblemDTO{}
-	for _, p := range found {
+	for _, p := range r.found {
 		out = append(out, problemDTO(ctx, p))
 	}
 	return out, nil
@@ -274,7 +338,13 @@ func (s *ExtensionService) SaveVersion(ctx context.Context, id string, in []Exte
 	}
 	v := issue.ExtensionVersion{Extension: id, Version: p.Version, Name: p.Name, Author: p.Author, Description: p.Description,
 		Package: data, InstalledAt: s.stamp(), InstalledBy: issue.AuditWho(ctx)}
-	seq, err := s.drafts.SaveVersion(ctx, v, extensionSubject(id), issue.Ev("au.ext_saved", p.Name, p.Version))
+	var seq int64
+	err = s.units.Write(ctx, func(tx issue.ExtensionTx) error {
+		if seq, err = tx.SaveExtensionVersion(ctx, v); err != nil {
+			return err
+		}
+		return tx.Audit(ctx, v.InstalledBy, extensionSubject(id), issue.Ev("au.ext_saved", p.Name, p.Version))
+	})
 	if err != nil {
 		return nil, err
 	}

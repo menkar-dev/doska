@@ -25,6 +25,8 @@ import (
 // what a test file may take to build its cases
 var testLimits = luarule.Limits{Time: time.Second, Memory: 64 << 20}
 
+const maxBlockers = 1000 // each becomes a link of the made-up issue
+
 // Board is the made-up board of one test file.
 type Board struct {
 	Project  string
@@ -330,6 +332,9 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 	}
 	// as the board does inside one repository: the highest number first
 	slices.SortStableFunc(f.git.Pulls, func(a, b *issue.GitPullRow) int { return b.Number - a.Number })
+	if in.Blockers < 0 || in.Blockers > maxBlockers {
+		return nil, change, fmt.Errorf("case.issue.blockers_open: from 0 to %d", maxBlockers)
+	}
 	for i := range in.Blockers {
 		f.blockers = append(f.blockers, int64(i+2))
 	}

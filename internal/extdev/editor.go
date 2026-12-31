@@ -28,17 +28,26 @@ type Problem struct {
 }
 
 // Check says what `doska ext pack` says about the files, then looks at the test files the way `doska ext test` reads them.
-func Check(files []extension.File) []Problem {
+// The error is that of ctx: what is found by then comes with it.
+func Check(ctx context.Context, files []extension.File) ([]Problem, error) {
 	var out []Problem
 	if _, err := BuildFiles(files); err != nil {
 		out = append(out, locate(files, err))
 	}
+	all := 0
 	for _, f := range testFiles(files) {
-		if _, err := casesOf(f); err != nil {
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		cases, err := casesOf(f)
+		if all += len(cases); err == nil && all > luarule.MaxCalls {
+			return append(out, Problem{File: f.Name, Err: luarule.ErrCalls}), nil
+		}
+		if err != nil {
 			out = append(out, locate(files, err))
 		}
 	}
-	return out
+	return out, nil
 }
 
 func testFiles(files []extension.File) []luarule.File {
@@ -79,7 +88,9 @@ func RunAll(ctx context.Context, files []extension.File) (done []Outcome, all in
 		if err != nil {
 			return nil, 0, err
 		}
-		cases = append(cases, list...)
+		if cases = append(cases, list...); len(cases) > luarule.MaxCalls {
+			return nil, 0, fmt.Errorf("%s:%d: %w", f.Name, list[0].Line, luarule.ErrCalls)
+		}
 	}
 	if len(cases) == 0 {
 		return nil, 0, ErrNoTests

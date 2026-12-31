@@ -70,6 +70,25 @@ func (r extensionRepo) Extensions(ctx context.Context) ([]*issue.ExtensionRow, e
 	return out, uses.Err()
 }
 
+func (r extensionRepo) ExtensionDrafts(ctx context.Context) ([]*issue.ExtensionRow, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT e.id, v.name, v.version, v.author, v.description FROM extensions e
+		JOIN extension_versions v ON v.seq = (SELECT MAX(x.seq) FROM extension_versions x WHERE x.extension = e.id)
+		WHERE e.current = 0 ORDER BY e.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*issue.ExtensionRow
+	for rows.Next() {
+		e := &issue.ExtensionRow{}
+		if err := rows.Scan(&e.ID, &e.Name, &e.Version, &e.Author, &e.Description); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 func (r extensionRepo) ExtensionVersions(ctx context.Context, id string) ([]issue.ExtensionVersion, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT seq, extension, version, name, author, description, installed_at, installed_by
 		FROM extension_versions WHERE extension = ? ORDER BY installed_at DESC, seq DESC`, id)
@@ -187,15 +206,15 @@ func (t extensionTx) touch(ctx context.Context) error {
 }
 
 func (t extensionTx) AddExtensionVersion(ctx context.Context, v issue.ExtensionVersion) (int64, error) {
-	seq, err := t.saveVersion(ctx, v)
+	seq, err := t.SaveExtensionVersion(ctx, v)
 	if err != nil {
 		return 0, err
 	}
 	return seq, t.SetExtensionCurrent(ctx, v.Extension, seq)
 }
 
-// saveVersion leaves the version in use as it is; an extension with none in use has current 0.
-func (t extensionTx) saveVersion(ctx context.Context, v issue.ExtensionVersion) (int64, error) {
+// SaveExtensionVersion leaves the version in use as it is; an extension with none in use has current 0.
+func (t extensionTx) SaveExtensionVersion(ctx context.Context, v issue.ExtensionVersion) (int64, error) {
 	if _, err := t.tx.ExecContext(ctx, `INSERT INTO extensions(id, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING`, v.Extension, v.InstalledAt); err != nil {
 		return 0, err
 	}

@@ -6,7 +6,9 @@
 
 - Rules are written on the board: the page of an extension has an editor of Lua with completion, mistakes underlined
   while you type, tests at a click, and versions to compare and put back. "New rule" starts from a template. Saving
-  installs nothing. For a board administrator; a project administrator reads the code.
+  installs nothing. For a board administrator; a project administrator reads the version in use. **A rule saved here
+  keeps its tests in the package, and 0.11 and earlier would run them as code and break the rule: do not install such a
+  package there.**
 - The name of a collapsed column of the board starts under its coloured heading, not on it; on a grouped board it has room above and below.
 - On a computer an issue shows all its fields at once, empty ones too. On a phone four are in sight and the rest are one press away, as before.
 - The list of processes no longer shows the own columns of a simple project; a process kept for its way back to full mode says so instead of offering to delete it.

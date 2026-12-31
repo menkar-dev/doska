@@ -359,14 +359,16 @@ transitions, rights, DoR or DoD: only your rule.
 
 ### On the board
 
-The page of an extension shows its files. A board administrator, signed in as a person, edits them there; a project
-administrator reads the installed ones; an agent and the shared token do neither. On a phone the code is read only.
+The page of an extension shows its files. Only a board administrator signed in as a person edits, checks and runs them;
+an agent and the shared token never do. Whoever may open the settings of a project, a person or an agent, and the shared
+token read the version in use. What is saved and not installed is seen only by those who edit. On a phone the code is
+read only.
 
 - `Ctrl+Space` completes the API, the keys of tables, your settings, statuses and labels. `Ctrl+F` searches. `Tab`
   indents; `Esc`, then `Tab` leaves the editor.
 - A mistake is underlined while you type, with the text `doska ext pack` would give.
 - **Run the tests** (`Ctrl+Enter`) runs `tests/` as `doska ext test` does, one run at a time for a person, at most
-  5 seconds.
+  5 seconds. A package has at most 500 cases, `blockers_open` is at most 1000.
 - **Save** (`Ctrl+S`) keeps a new version with the next free number and installs nothing: projects go on with the version
   in use until you press "Install" in the list of versions. Any earlier version can be put back there.
 - "Compare with" shows what has changed since another version.

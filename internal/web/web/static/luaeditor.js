@@ -85,6 +85,7 @@
   const phrases = () => ({
     Find: T("find"), Replace: T("replace"), next: T("next"), previous: T("previous"), all: T("all"), "match case": T("match_case"), "by word": T("by_word"),
     regexp: T("regexp"), replace: T("replace"), "replace all": T("replace_all"), close: T("close"), "Go to line": T("goto"), go: T("go"),
+    Diagnostics: T("mistakes"), "No diagnostics": T("no_problems"), Completions: T("completions"),
   });
   const about = () => ({ inTests: isTest(current), settings });
   function source(ctx) {
@@ -156,8 +157,12 @@
   }
   // a column of the server counts bytes
   const place = (text, column) => {
-    let i = 0;
-    for (let left = (column || 1) - 1; left > 0 && i < text.length; i++) left -= new TextEncoder().encode(text[i]).length;
+    let i = 0, left = (column || 1) - 1;
+    for (const ch of text) {
+      if (left <= 0) break;
+      left -= new TextEncoder().encode(ch).length;
+      i += ch.length;
+    }
     return i;
   };
 
@@ -269,7 +274,11 @@
       seq = String(r.seq);
       say(T("saved", r.version));
       await readPage();
-    } catch (e) { say(e.message, true); }
+    } catch (e) {
+      say(e.message, true);
+      // somebody has saved this number: the list knows the next free one
+      if (e.status === 409 && !isNew) await readPage().catch(() => {});
+    }
     draw();
   }
   // the list of versions as the server draws it; the editor keeps its cursor and its history

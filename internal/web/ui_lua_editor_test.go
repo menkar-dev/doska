@@ -77,11 +77,16 @@ func TestBrowserLuaEditorFromTemplateToInstalled(t *testing.T) {
 		// the next version takes the next number by itself and waits to be installed
 		u.luaPut("Nobody is assigned to", " the issue")
 		u.wait("next number", `document.querySelector("[data-lua-save]").textContent.includes("0.1.1") && !document.querySelector("[data-lua-save]").disabled`)
-		u.clickUntil("[data-lua-save]", "two versions", `document.querySelectorAll("#versions [data-version]").length === 2 && document.querySelector("#versions [data-ext-version]").textContent === "Install"`)
+		// somebody else has taken the number: refused once, then the next one is offered
+		u.js(`(async () => {
+			const files = [...document.querySelectorAll("pre[data-name]")].map((p) => ({name: p.dataset.name, text: p.textContent.replace('"0.1.0"', '"0.1.1"')}));
+			await TB.api("POST", "/api/v1/extensions/asks-for-a-reviewer/versions", {files}); return 1; })()`, nil)
+		u.clickUntil("[data-lua-save]", "the next number", `document.querySelector("[data-lua-save]").textContent.includes("0.1.2")`)
+		u.clickUntil("[data-lua-save]", "three versions", `document.querySelectorAll("#versions [data-version]").length === 3 && document.querySelector("#versions [data-ext-version]").textContent === "Install"`)
 		if !strings.Contains(u.text("#versions .ext-line:last-child"), "In use") {
 			u.Errorf("the installed version has changed: %q", u.text("#versions"))
 		}
-		u.js(`(() => { const s = document.querySelector("[data-lua-compare]"); s.selectedIndex = 2; s.dispatchEvent(new Event("change")); })()`, nil)
+		u.js(`(() => { const s = document.querySelector("[data-lua-compare]"); s.selectedIndex = 3; s.dispatchEvent(new Event("change")); })()`, nil)
 		u.wait("the difference", `!!document.querySelector(".cm-deletedChunk") && !!document.querySelector(".cm-changedLine")`)
 	})
 }
@@ -119,7 +124,7 @@ func TestBrowserLuaEditorKeyboardAndReaders(t *testing.T) {
 		u.js(pick, nil)
 		u.wait("as saved", `!!document.querySelector("[data-file='tests/rule.lua']") && !document.querySelector("[data-file='words.lua']") && document.querySelector("[data-lua-save]").disabled`)
 
-		if d := strings.Join(u.dialogs(), "|"); !strings.Contains(d, "Name of the file") {
+		if d := strings.Join(u.dialogs(), "|"); !strings.Contains(d, "Name of the file") || !strings.Contains(d, "Leave them?") {
 			u.Errorf("the questions asked: %q", d)
 		}
 
