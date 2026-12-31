@@ -830,6 +830,130 @@
   }
   side.forEach((a) => a.addEventListener("click", () => lit(a.getAttribute("href").slice(1))));
 
+  const fieldList = root.querySelector("[data-fields]");
+  if (fieldList) fieldSettings(fieldList);
+
+  function fieldSettings(list) {
+    const dlg = document.getElementById("dlg-field"), form = dlg.querySelector("form"), opts = dlg.querySelector("[data-options]");
+    const url = (key) => "/api/v1/fields/" + encodeURIComponent(key);
+    const reload = () => { history.replaceState(null, "", location.pathname + location.search + "#fields"); location.reload(); };
+    const showType = () => dlg.querySelectorAll("[data-for-type]").forEach((n) => { n.hidden = !n.dataset.forType.split(" ").includes(form.elements.type.value); });
+    const optionRow = (o) => {
+      const li = el("li", { "data-id": o.id || "", "data-color": o.color || "" },
+        el("button", { type: "button", "data-option-mv": "-1", "aria-label": T("js.settings.up"), text: "↑" }),
+        el("button", { type: "button", "data-option-mv": "1", "aria-label": T("js.settings.down"), text: "↓" }),
+        el("input", { value: o.name || "", maxlength: 60, "aria-label": T("js.settings.option_name"), autocomplete: "off" }));
+      if (o.id) li.append(el("label", { class: "check small" }, el("input", { type: "checkbox", checked: !!o.archived }), " " + T("js.settings.option_archived")));
+      li.append(el("button", { type: "button", "data-option-del": true, class: "danger", "aria-label": T("js.settings.option_remove"), title: T("js.settings.option_remove"), text: "×" }));
+      return li;
+    };
+    const options = () => [...opts.children].map((li) => {
+      const archived = li.querySelector("input[type=checkbox]");
+      return { id: li.dataset.id, color: li.dataset.color, name: li.querySelector("input:not([type=checkbox])").value.trim(), archived: !!archived && archived.checked };
+    }).filter((o) => o.id || o.name);
+    opts.addEventListener("click", (e) => {
+      const li = e.target.closest("li");
+      if (e.target.matches("[data-option-del]")) li.remove();
+      else if (e.target.matches("[data-option-mv]")) {
+        const up = e.target.dataset.optionMv === "-1", other = up ? li.previousElementSibling : li.nextElementSibling;
+        if (!other) return;
+        opts.insertBefore(up ? li : other, up ? other : li);
+        e.target.focus();
+      }
+    });
+    const addOption = () => { const li = optionRow({}); opts.append(li); li.querySelector("input").focus(); };
+    dlg.querySelector("[data-option-add]").addEventListener("click", addOption);
+    // Enter in a name asks for the next option, not for saving the field
+    opts.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); addOption(); } });
+    form.elements.type.addEventListener("change", showType);
+
+    async function edit(key) {
+      let f = null;
+      if (key) {
+        const all = await window.TB.apiAll("/api/v1/fields?archived=1");
+        f = all.find((x) => x.key === key);
+        if (!f) return reload();
+      }
+      const done = await window.TB.formDialog(dlg, {
+        focus: "[name=name]",
+        prepare() {
+          dlg.querySelectorAll("[data-field-h]").forEach((n) => { n.hidden = n.dataset.fieldH !== (f ? "edit" : "new"); });
+          form.elements.type.disabled = !!f;
+          opts.replaceChildren(...((f && f.options) || []).map(optionRow));
+          if (f) {
+            form.elements.name.value = f.name;
+            form.elements.type.value = f.type;
+            form.elements.multiline.checked = !!f.multiline;
+            form.elements.min.value = f.min == null ? "" : f.min;
+            form.elements.max.value = f.max == null ? "" : f.max;
+          }
+          showType();
+        },
+        submit() {
+          const type = form.elements.type.value, body = { name: form.elements.name.value };
+          if (!f) body.type = type;
+          if (type === "text") body.multiline = form.elements.multiline.checked;
+          if (type === "number") { body.min = form.elements.min.value.trim(); body.max = form.elements.max.value.trim(); }
+          if (type === "select" || type === "multiselect") body.options = options();
+          return f ? api("PATCH", url(f.key), body) : api("POST", "/api/v1/fields", body);
+        },
+      });
+      if (done) reload();
+    }
+
+    const active = () => [...list.querySelectorAll("li[data-field]:not(.archived)")];
+    // rows move in place, so the buttons stay under the pointer
+    let saving = Promise.resolve();
+    const saveOrder = () => {
+      saving = saving.then(async () => {
+        for (const [i, li] of active().entries()) {
+          if (li.dataset.pos === String(i + 1)) continue;
+          await api("PATCH", url(li.dataset.field), { pos: i + 1 });
+          li.dataset.pos = String(i + 1);
+        }
+      }).catch(fail);
+    };
+    list.addEventListener("click", async (e) => {
+      const b = e.target.closest("button"), li = b && b.closest("li");
+      if (!li) return;
+      try {
+        if (b.hasAttribute("data-field-mv")) {
+          const up = b.dataset.fieldMv === "-1", other = up ? li.previousElementSibling : li.nextElementSibling;
+          if (!other || other.classList.contains("archived")) return;
+          list.insertBefore(up ? li : other, up ? other : li);
+          b.focus();
+          saveOrder();
+        } else if (b.hasAttribute("data-field-edit")) await edit(li.dataset.field);
+        else if (b.hasAttribute("data-field-archive")) {
+          if (!await yes(Tn("js.settings.field_archive", li.dataset.usage, li.dataset.name))) return;
+          await api("DELETE", url(li.dataset.field));
+          reload();
+        } else if (b.hasAttribute("data-field-restore")) {
+          await api("PATCH", url(li.dataset.field), { archived: false });
+          reload();
+        }
+      } catch (err) { fail(err); }
+    });
+    let dragged = null;
+    list.addEventListener("dragstart", (e) => {
+      dragged = e.target.closest("li");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", dragged.dataset.field);
+    });
+    list.addEventListener("dragover", (e) => {
+      const li = e.target.closest("li");
+      if (!dragged || !li || li.classList.contains("archived")) return;
+      e.preventDefault();
+      if (li === dragged) return;
+      const r = li.getBoundingClientRect();
+      const ref = e.clientY > r.top + r.height / 2 ? li.nextElementSibling : li;
+      if (ref !== dragged && dragged.nextElementSibling !== ref) list.insertBefore(dragged, ref);
+    });
+    list.addEventListener("drop", (e) => e.preventDefault());
+    list.addEventListener("dragend", () => { dragged = null; saveOrder(); });
+    root.querySelector("[data-field-new]").addEventListener("click", () => edit(null).catch(fail));
+  }
+
   const { slug, keyedDialog: dlgOf } = window.TB;
   const C = window.TB.creators;
   C.project = async () => {

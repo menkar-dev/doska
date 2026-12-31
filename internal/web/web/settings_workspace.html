@@ -13,6 +13,7 @@
   <a href="#quick">{{tr "set.quick_title"}}</a>
   {{if .Git}}<a href="#git-servers">{{tr "wsgit.title"}}</a>{{end}}
   <a href="#extensions">{{tr "set.ext_title"}}</a>
+  <a href="#fields">{{tr "set.fields"}}<span class="n">{{len .Fields}}</span></a>
   <a href="#labels">{{tr "set.labels"}}<span class="n">{{len .Labels}}</span></a>
   <a href="/settings/import">{{tr "set.import"}}</a>
   <a href="#demo">{{tr "set.demo"}}</a>
@@ -58,6 +59,23 @@
 {{if .Git}}{{template "git-servers" .Git}}{{end}}
 
 {{template "ext-list" .Ext}}
+
+<section class="ps-sec" id="fields" data-sec="fields" aria-labelledby="h-fields">
+  <header><h2 id="h-fields">{{tr "set.fields"}}</h2><p>{{tr "set.fields_sub"}}</p></header>
+  <div class="body">
+    <ul class="ps-fields" data-fields>
+    {{range .Fields}}<li data-field="{{.Key}}" data-name="{{.Name}}" data-usage="{{.Usage}}" data-pos="{{.Pos}}" {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
+      <span class="mv">{{if not .Archived}}<button type="button" data-field-mv="-1" aria-label="{{tr "set.quick_up" .Name}}" title="{{tr "set.quick_up" .Name}}">↑</button><button type="button" data-field-mv="1" aria-label="{{tr "set.quick_down" .Name}}" title="{{tr "set.quick_down" .Name}}">↓</button>{{end}}</span>
+      <span class="t"><b>{{.Name}}</b> <code>{{.Key}}</code>
+        <span class="muted small">{{template "field-type" .FieldType}}{{if .Multiline}} · {{tr "set.field_multiline"}}{{end}}{{if or .Min .Max}} · {{.Min}}…{{.Max}}{{end}}{{if .Options}}: {{range $i, $o := .Options}}{{if $i}}, {{end}}<span {{if $o.Archived}}class="gone"{{end}}>{{$o.Name}}</span>{{end}}{{end}}</span></span>
+      <span class="muted small n">{{tr "set.field_used" .Usage}}</span>
+      <span class="acts">{{if .Archived}}<span class="muted small">{{tr "set.field_archived"}}</span> <button type="button" data-field-restore>{{tr "set.field_restore"}}</button>{{else}}<button type="button" data-field-edit>{{tr "set.quick_edit"}}</button> <button type="button" data-field-archive>{{tr "set.field_archive"}}</button>{{end}}</span>
+    </li>
+    {{else}}<li class="muted small">{{tr "set.fields_empty"}}</li>{{end}}
+    </ul>
+  </div>
+  <footer><button type="button" class="primary" data-field-new>{{tr "set.field_new"}}</button></footer>
+</section>
 
 <section class="ps-sec" id="labels" data-sec="labels" aria-labelledby="h-labels">
   <header><h2 id="h-labels">{{tr "set.labels"}}</h2><p>{{tr "set.labels_sub"}}</p></header>
@@ -120,4 +138,25 @@
 </div>
 {{end}}
 
-{{define "dialogs"}}{{template "dlg-label" .}}{{template "dlg-workflow" .}}{{template "dlg-status" .}}{{template "dlg-wf-move" .}}{{end}}
+{{define "field-type"}}{{if eq . "text"}}{{tr "set.ftype_text"}}{{else if eq . "number"}}{{tr "set.ftype_number"}}{{else if eq . "date"}}{{tr "set.ftype_date"}}{{else if eq . "user"}}{{tr "set.ftype_user"}}{{else if eq . "select"}}{{tr "set.ftype_select"}}{{else if eq . "multiselect"}}{{tr "set.ftype_multiselect"}}{{else}}{{tr "set.ftype_link"}}{{end}}{{end}}
+
+{{define "dlg-field"}}
+<dialog class="modal" id="dlg-field" aria-labelledby="dlg-field-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-field-h"><span data-field-h="new">{{tr "set.field_new"}}</span><span data-field-h="edit">{{tr "set.field_edit"}}</span></h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="60" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.field_type"}}</span><select name="type">
+      <option value="text">{{tr "set.ftype_text"}}</option><option value="number">{{tr "set.ftype_number"}}</option><option value="date">{{tr "set.ftype_date"}}</option><option value="user">{{tr "set.ftype_user"}}</option><option value="select">{{tr "set.ftype_select"}}</option><option value="multiselect">{{tr "set.ftype_multiselect"}}</option><option value="link">{{tr "set.ftype_link"}}</option></select></label>
+    <label class="f-wide check" data-for-type="text"><input type="checkbox" name="multiline"> {{tr "set.field_multiline"}}</label>
+    <label data-for-type="number"><span class="f-l">{{tr "set.field_min"}}</span><input name="min" inputmode="decimal" autocomplete="off"></label>
+    <label data-for-type="number"><span class="f-l">{{tr "set.field_max"}}</span><input name="max" inputmode="decimal" autocomplete="off"></label>
+    <div class="f-wide" data-for-type="select multiselect"><span class="f-l">{{tr "set.field_options"}}</span>
+      <ul class="ps-options" data-options></ul>
+      <button type="button" data-option-add>{{tr "set.field_option_add"}}</button></div>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.field_save"}}</button></div>
+  </form>
+</dialog>
+{{end}}
+
+{{define "dialogs"}}{{template "dlg-field" .}}{{template "dlg-label" .}}{{template "dlg-workflow" .}}{{template "dlg-status" .}}{{template "dlg-wf-move" .}}{{end}}

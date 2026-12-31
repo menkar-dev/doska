@@ -84,6 +84,25 @@ func (r valueRepo) FieldPeople(ctx context.Context, project string) ([]issue.Fie
 
 func (s *Store) ValueReads() issue.ValueReads { return valueRepo{s.DB} }
 
+// FieldUsage counts the issues that hold a value of each field.
+func (s *Store) FieldUsage(ctx context.Context) (map[string]int, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT k, COUNT(*) FROM tasks, jsonb_object_keys(custom) AS k GROUP BY k`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var k string
+		var n int
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		out[k] = n
+	}
+	return out, rows.Err()
+}
+
 // fieldCache is what one operation has read of the definitions and of who may be named; the write lock keeps it true.
 type fieldCache struct {
 	loaded bool

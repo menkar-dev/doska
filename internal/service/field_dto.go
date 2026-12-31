@@ -21,6 +21,12 @@ func (b *FieldBoundDTO) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+// FieldRowDTO is a line of the list of fields in the settings.
+type FieldRowDTO struct {
+	jql.ApiField
+	Usage int
+}
+
 type FieldInputDTO struct {
 	Key       string                    `json:"key"`
 	Type      string                    `json:"type"`

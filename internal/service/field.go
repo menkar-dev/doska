@@ -2,19 +2,25 @@ package service
 
 import (
 	"context"
+	"slices"
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/jql"
 )
 
+type fieldUsage interface {
+	FieldUsage(ctx context.Context) (map[string]int, error)
+}
+
 type FieldService struct {
+	usage fieldUsage
 	reads issue.ValueReads
 	units issue.AdminRepo
 	acl   Access
 }
 
-func NewFieldService(reads issue.ValueReads, units issue.AdminRepo, acl Access) *FieldService {
-	return &FieldService{reads: reads, units: units, acl: acl}
+func NewFieldService(reads issue.ValueReads, usage fieldUsage, units issue.AdminRepo, acl Access) *FieldService {
+	return &FieldService{reads: reads, usage: usage, units: units, acl: acl}
 }
 
 func (s *Service) Fields() *FieldService { return s.fields }
@@ -39,6 +45,35 @@ func (s *FieldService) Registry(ctx context.Context, archived bool) ([]jql.ApiFi
 		if !d.Archived || archived {
 			out = append(out, customField(d))
 		}
+	}
+	return out, nil
+}
+
+// Custom is the custom fields with the number of issues holding each, archived fields last; for administrators.
+func (s *FieldService) Custom(ctx context.Context) ([]FieldRowDTO, error) {
+	if err := s.requireAdmin(ctx); err != nil {
+		return nil, err
+	}
+	defs, err := s.reads.CustomFields(ctx)
+	if err != nil {
+		return nil, err
+	}
+	used, err := s.usage.FieldUsage(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(defs, func(a, b issue.FieldDef) int {
+		if a.Archived != b.Archived {
+			if a.Archived {
+				return 1
+			}
+			return -1
+		}
+		return 0
+	})
+	out := make([]FieldRowDTO, len(defs))
+	for i, d := range defs {
+		out[i] = FieldRowDTO{ApiField: customField(d), Usage: used[d.Key]}
 	}
 	return out, nil
 }
