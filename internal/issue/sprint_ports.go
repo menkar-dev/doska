@@ -37,6 +37,8 @@ type SprintPast interface {
 type SprintTx interface {
 	SprintRepo
 	InsertSprint(ctx context.Context, name string, sp Sprint) (int64, error)
+	// Makes the draft a planned sprint; its issues stay in it.
+	FillDraft(ctx context.Context, name string, sp Sprint) (id int64, found bool, err error)
 	SaveSprint(ctx context.Context, id int64, sp *Sprint) error
 	// Даты, цель, ёмкость и обещанные SP берутся из sp.
 	Activate(ctx context.Context, id int64, sp *Sprint) error
@@ -64,7 +66,7 @@ type SprintUnit interface {
 	ResolveSprint(ctx context.Context, ref string) (*int64, bool, error)
 	// Та же транзакция.
 	Tasks() Tx
-	// touch — сдвинуть updated_at.
+	// on — into the draft, off — into no sprint; touch — сдвинуть updated_at.
 	SetNextSprint(ctx context.Context, task int64, on, touch bool) error
 	SprintTx() SprintTx
 	Audit(ctx context.Context, author, subject string, e i18n.M) error

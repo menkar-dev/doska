@@ -61,6 +61,8 @@ func (r suggestRepo) TaskCounts(ctx context.Context, by string) (map[string]int,
 	switch by {
 	case issue.CountByStatus:
 		q = sqlq.Cat(sqlq.Const(`SELECT st.status_key, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id`), vis, sqlq.Const(` GROUP BY st.status_key`))
+	case issue.CountByStatusID:
+		q = sqlq.Cat(sqlq.Const(`SELECT st.status_id, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id`), vis, sqlq.Const(` GROUP BY st.status_id`))
 	case issue.CountByPriority:
 		q = sqlq.Cat(sqlq.Const(`SELECT priority, COUNT(*) FROM tasks`), vis, sqlq.Const(` GROUP BY priority`))
 	case issue.CountByType:
@@ -139,7 +141,7 @@ func (r suggestRepo) Statuses(ctx context.Context, projects []string) ([]issue.S
 	var out []issue.SuggestStatus
 	for _, s := range all {
 		if name, ok := names[s.WorkflowID]; ok {
-			out = append(out, issue.SuggestStatus{Key: s.Key, Label: s.Label, Category: s.Category, Color: s.Color, Workflow: name})
+			out = append(out, issue.SuggestStatus{ID: s.ID, Key: s.Key, Label: s.Label, Category: s.Category, Color: s.Color, Workflow: name})
 		}
 	}
 	return out, nil

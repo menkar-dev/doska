@@ -67,14 +67,24 @@ func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) erro
 }
 
 func Apply(ctx context.Context, tx Tx, id int64, p Patch, warned *[]string) error {
+	return apply(ctx, tx, id, p, warned, false)
+}
+
+// fromDraft: the sprint of p is the draft the issue waited in, now planned. The move is decided as from "next", and the
+// row is written only if the status changes with it.
+func apply(ctx context.Context, tx Tx, id int64, p Patch, warned *[]string, fromDraft bool) error {
 	cur, err := tx.Current(ctx, id)
 	if err != nil {
 		return err
+	}
+	if fromDraft {
+		cur.SprintID, cur.SprintName, cur.SprintState, cur.NextSprint = nil, "", "", true
 	}
 	d, err := decide(ctx, tx, cur, p, warned)
 	if err != nil || d.noop {
 		return err
 	}
+	d.unsaved = fromDraft && d.next.Status == cur.Status && d.next.Category == cur.Category
 	return d.write(ctx, tx, id)
 }
 
@@ -95,6 +105,7 @@ type decision struct {
 	comment     string
 	relink      bool
 	effects     []effect
+	unsaved     bool // the events are all there is to write
 }
 
 type parentChange struct {
@@ -717,8 +728,10 @@ func (u *upd) finish() error {
 // Решений здесь нет.
 func (d *decision) write(ctx context.Context, tx Tx, id int64) error {
 	if len(d.events) > 0 {
-		if err := tx.Save(ctx, id, *d.next); err != nil {
-			return err
+		if !d.unsaved {
+			if err := tx.Save(ctx, id, *d.next); err != nil {
+				return err
+			}
 		}
 		if d.relink {
 			if err := tx.LinkAssignee(ctx, id); err != nil {

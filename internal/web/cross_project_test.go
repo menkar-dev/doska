@@ -153,7 +153,7 @@ func TestNewSprintLeavesForeignMarkedIssues(t *testing.T) {
 			}
 			state := func() string {
 				var s string
-				q := fmt.Sprintf(`SELECT CAST(next_sprint AS TEXT) || ':' || CAST(COALESCE(sprint, 0) AS TEXT) || ':' || CAST(updated_at AS TEXT) ||
+				q := fmt.Sprintf(`SELECT COALESCE((SELECT state FROM sprint_rows WHERE id = tasks.sprint), '') || ':' || CAST(updated_at AS TEXT) ||
 					':' || CAST((SELECT COUNT(*) FROM entries WHERE task_id = %d) AS TEXT) FROM tasks WHERE id = %d`, foreign, foreign)
 				store.Must(t, e.st.DB.QueryRow(q).Scan(&s))
 				return s
@@ -191,7 +191,7 @@ func TestNewSprintLeavesForeignMarkedIssues(t *testing.T) {
 			for _, id := range []int64{viewed, foreign} {
 				e.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"sprint": "next"}, 200)
 			}
-			if n := e.count(t, `SELECT COUNT(*) FROM tasks WHERE sprint IS NOT NULL AND next_sprint = 0`); n != 3 {
+			if n := e.count(t, `SELECT COUNT(*) FROM tasks WHERE sprint IN (SELECT id FROM sprints)`); n != 3 {
 				t.Errorf("in the sprint: %d", n)
 			}
 			if e.count(t, fmt.Sprintf(`SELECT COUNT(*) FROM tasks WHERE id = %d AND sprint IS NOT NULL`, mine)) != 1 {

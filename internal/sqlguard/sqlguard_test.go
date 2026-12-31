@@ -78,7 +78,7 @@ var exceptions = map[string]exception{
 	"internal/store/project_repo.go:PrefixKnown":                  {"e53a64b4", "AndVis — ключи проектов проверенного вида; префикс — плейсхолдером"},
 	"internal/store/sprint_repo.go:BurndownTasks":                 {"8432e68c", "литералы с `?` и VisSQL"},
 	"internal/store/sprint_repo.go:SprintLoads":                   {"eaeae29d", "литералы с `?` и VisSQL"},
-	"internal/store/sprint_repo.go:scanSprints":                   {"b6040b37", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintCols/sprintOrder — литералы"},
+	"internal/store/sprint_repo.go:scanSprints":                   {"9326b219", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintCols/sprintOwnCols/sprintOrder — литералы"},
 	"internal/store/standard_workflow.go:column":                  {"da906461", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/task_repo.go:CardCounts":                      {"6a697dce", "of — литерал с `?` и AndVis (предикат видимости из принципала), project идёт плейсхолдером"},
 	"internal/store/task_repo.go:List":                            {"2bba11ad", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), MineSQL — literals with `?`, ORDER BY из словаря, LIMIT — int"},

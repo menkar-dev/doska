@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+- On a computer an issue shows all its fields at once, empty ones too. On a phone four are in sight and the rest are one press away, as before.
+- The list of processes no longer shows the own columns of a simple project; a process kept for its way back to full mode says so instead of offering to delete it.
+- A status name in JQL finds only the issues whose own process calls their status so: `status = "To Do"` no longer brings the backlog of processes where the same key has another name. A filter saved earlier by such a name is corrected when it is saved again.
+- The next sprint that is not planned yet is now one hidden row of the sprints: "New sprint" gives it a name and dates, and
+  only the issues whose status the sprint moves are written. REST and MCP answer as before; an issue whose status stays keeps its `updated_at` when its next sprint is planned. **The database is changed for
+  good (migration 032 drops `tasks.next_sprint`): the previous version does not start on an updated database, so make a
+  copy first.**
 - A collapsed column of the board hides its cards at size M again.
 - On the board, ticked cards have "To backlog" and "To another sprint…" instead of "Move to …", and a card (or all ticked ones) can be dragged onto the backlog panel.
 - Sprint planning has an optional strip of sprints (off by default): while you drag, every open sprint and "Next sprint" are targets over the header, each saying what it would come to.

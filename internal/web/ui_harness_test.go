@@ -645,7 +645,7 @@ func (u *U) point(sel string) (float64, float64) {
 }
 
 func (u *U) click(sel string) {
-	// an empty field of the issue is folded: one more press, which ui_issue_fold_test.go is about
+	// on a phone most fields of the issue are folded: one more press, which ui_issue_fold_test.go is about
 	if strings.Contains(sel, "[data-field=") || strings.Contains(sel, "[data-sprint-past") {
 		u.js(`(() => { const r = document.querySelector(`+jsq(sel)+`), b = document.querySelector("[data-more-fields]");
   if (r && b && !r.getClientRects().length && b.getAttribute("aria-expanded") !== "true") b.click(); })()`, nil)

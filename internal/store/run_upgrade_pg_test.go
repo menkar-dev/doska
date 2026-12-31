@@ -41,7 +41,7 @@ func TestPgUpgradeToLaunch(t *testing.T) {
 			Must(t, err)
 			defer s.Close()
 			for _, q := range []string{
-				`SELECT COUNT(next_sprint) FROM tasks`, `SELECT COUNT(*) FROM task_imports`,
+				`SELECT COUNT(*) FROM task_imports`,
 				`SELECT COUNT(*) FROM agent_runs`, `SELECT COUNT(*) FROM launch_home`, `SELECT COUNT(*) FROM runner_projects`,
 			} {
 				var n int
