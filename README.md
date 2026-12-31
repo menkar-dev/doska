@@ -127,8 +127,6 @@ Everything the board can do: [docs/features.md](docs/features.md).
 
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
-Write your own rule before a status change, in Lua: [docs/extensions.md](docs/extensions.md).
-
 Settings, access, backups and [moving from SQLite](docs/setup.md#coming-from-sqlite): [docs/setup.md](docs/setup.md).
 
 ## License

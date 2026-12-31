@@ -13,6 +13,9 @@ type extensionList struct {
 	MaxFails   int
 }
 
+// Shown: a board started without extensions speaks of them only when it has some.
+func (l extensionList) Shown() bool { return !l.AllOff || len(l.List) > 0 }
+
 type projectExtensions struct {
 	Project          string
 	ReadOnly, AllOff bool
