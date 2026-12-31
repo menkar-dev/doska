@@ -2325,6 +2325,7 @@
   "hint.next_sprint": "Следующий спринт, заведён он или нет",
   "hint.leave_sprint": "Убрать из спринта",
   "hint.clear_release": "Снять релиз",
+  "hint.clear_value": "Очистить значение",
   "hint.clear_estimate": "Снять оценку",
   "hint.clear_parent": "Снять родителя",
   "hint.create_label": "+ создать метку «%s»",

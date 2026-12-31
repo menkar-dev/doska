@@ -2288,6 +2288,7 @@
   "hint.next_sprint": "The next sprint, created or not",
   "hint.leave_sprint": "Take out of the sprint",
   "hint.clear_release": "Clear the release",
+  "hint.clear_value": "Clear the value",
   "hint.clear_estimate": "Clear the estimate",
   "hint.clear_parent": "Clear the parent",
   "hint.create_label": "+ create label «%s»",
