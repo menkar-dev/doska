@@ -374,6 +374,11 @@ func TestBrowserWindowsFit(t *testing.T) {
 						u.open(win.page)
 						page = win.page
 					}
+					if shots != "" {
+						f, _ := os.OpenFile(filepath.Join(shots, "progress.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+						fmt.Fprintf(f, "%s %s %s\n", time.Now().Format("15:04:05.000"), at, win.name)
+						f.Close()
+					}
 					failed := ""
 					for i, step := range win.steps {
 						if !u.fitTry(step) {
@@ -392,6 +397,11 @@ func TestBrowserWindowsFit(t *testing.T) {
 						if shots != "" {
 							u.fitShot(filepath.Join(shots, strings.NewReplacer(" ", "_", "(", "", ")", "").Replace(win.name)+fmt.Sprintf("-%s-%d.png", lang, width)), win.sel)
 						}
+					}
+					if shots != "" && len(found) > 0 {
+						f, _ := os.OpenFile(filepath.Join(shots, "progress.txt"), os.O_APPEND|os.O_WRONLY, 0o644)
+						fmt.Fprintf(f, "   FOUND %q\n", found)
+						f.Close()
 					}
 					for _, f := range found {
 						key := win.name + ": " + f
