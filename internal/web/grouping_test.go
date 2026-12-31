@@ -78,10 +78,10 @@ func TestGroupingByOwnFields(t *testing.T) {
 			t.Errorf("%s: a person of a hidden project is shown", p)
 		}
 	}
-	head := string(admin.want(t, "GET", "/backlog?group=cf_env", nil, 200))
+	head := string(admin.want(t, "GET", "/search?jql="+url.QueryEscape("project = alpha")+"&group=cf_env", nil, 200))
 	for _, want := range []string{`>Prod</span>`, `--c:#00ff00`, `>No value</span>`, "2 issues · 10 SP"} {
 		if !strings.Contains(head, want) {
-			t.Errorf("the backlog groups have no %q", want)
+			t.Errorf("the groups have no %q", want)
 		}
 	}
 	if lane := string(admin.want(t, "GET", "/?sprint=&lanes=cf_env", nil, 200)); !strings.Contains(lane, "data-lanes-field") {
