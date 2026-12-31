@@ -12,7 +12,7 @@
   <a href="#workflows" class="on">{{tr "set.workflows"}}</a>
   <a href="#quick">{{tr "set.quick_title"}}</a>
   {{if .Git}}<a href="#git-servers">{{tr "wsgit.title"}}</a>{{end}}
-  <a href="#extensions">{{tr "set.ext_title"}}</a>
+  {{if .Ext.Shown}}<a href="#extensions">{{tr "set.ext_title"}}</a>{{end}}
   <a href="#labels">{{tr "set.labels"}}<span class="n">{{len .Labels}}</span></a>
   <a href="/settings/import">{{tr "set.import"}}</a>
   <a href="#demo">{{tr "set.demo"}}</a>
@@ -57,7 +57,7 @@
 
 {{if .Git}}{{template "git-servers" .Git}}{{end}}
 
-{{template "ext-list" .Ext}}
+{{if .Ext.Shown}}{{template "ext-list" .Ext}}{{end}}
 
 <section class="ps-sec" id="labels" data-sec="labels" aria-labelledby="h-labels">
   <header><h2 id="h-labels">{{tr "set.labels"}}</h2><p>{{tr "set.labels_sub"}}</p></header>

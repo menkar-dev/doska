@@ -926,7 +926,7 @@
     },
   });
 
-  // Empty fields and sections are folded; what was unfolded stays so across refreshes of the page.
+  // Empty sections are folded, on a phone all fields but four too; what was unfolded stays so across refreshes of the page.
   const unfolded = new Set();
   const PRIMARY = ["status", "priority", "assignee", "sprint"]; // the four in sight on a phone
   function applyFold() {
@@ -934,32 +934,25 @@
     for (const b of main.querySelectorAll("[data-unfold]")) b.setAttribute("aria-expanded", unfolded.has(b.dataset.unfold) ? "true" : "false");
     const aside = main.querySelector(".yt-issue > .yt-fields");
     if (!aside) return;
-    let empty = 0, extra = 0;
+    let extra = 0;
     for (const row of aside.querySelectorAll(".fr")) {
-      const f = row.dataset.field, watchers = f === "watchers";
-      const isEmpty = watchers || !!row.querySelector(":scope > .v.empty"), isExtra = !PRIMARY.includes(f);
-      row.classList.toggle("f-empty", isEmpty);
+      const f = row.dataset.field, isExtra = !PRIMARY.includes(f);
       row.classList.toggle("f-extra", isExtra);
-      if (!watchers && isEmpty) empty++;
-      if (!watchers && isExtra) extra++;
+      if (f !== "watchers" && isExtra) extra++;
     }
     const all = unfolded.has("fields");
     aside.classList.toggle("all", all);
-    aside.classList.toggle("none-empty", !empty);
     let b = aside.querySelector("[data-more-fields]");
     if (!b) {
       b = document.createElement("button");
       b.type = "button";
       b.className = "yt-more";
       b.dataset.moreFields = "";
-      b.append(document.createElement("span"), document.createElement("span"));
+      b.append(document.createElement("span"));
       aside.append(b);
     }
     b.setAttribute("aria-expanded", all ? "true" : "false");
-    b.firstChild.className = "wide";
-    b.lastChild.className = "narrow";
-    b.firstChild.textContent = all ? T("js.issue.fields_less") : window.tn("js.issue.fields_empty", empty);
-    b.lastChild.textContent = all ? T("js.issue.fields_less") : window.tn("js.issue.fields_more", extra);
+    b.firstChild.textContent = all ? T("js.issue.fields_less") : window.tn("js.issue.fields_more", extra);
   }
   function unfold(what) {
     unfolded.add(what);

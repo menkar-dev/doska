@@ -30,6 +30,8 @@
     shared token.
   - Rules of extensions sleep while a project is in the simple mode. A project with extensions on is switched to
     it only by a person who administers the project.
+- The name of a collapsed column of the board starts under its coloured heading, not on it; on a grouped board it has room above and below.
+- On a computer an issue shows all its fields at once, empty ones too. On a phone four are in sight and the rest are one press away, as before.
 - The list of processes no longer shows the own columns of a simple project; a process kept for its way back to full mode says so instead of offering to delete it.
 - A status name in JQL finds only the issues whose own process calls their status so: `status = "To Do"` no longer brings the backlog of processes where the same key has another name. A filter saved earlier by such a name is corrected when it is saved again.
 - The next sprint that is not planned yet is now one hidden row of the sprints: "New sprint" gives it a name and dates, and

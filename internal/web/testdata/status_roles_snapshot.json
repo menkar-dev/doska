@@ -64,7 +64,7 @@
     "color": "#3b5bdb",
     "n": 3,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22In+Progress%22"
+    "href": "/search?jql=status+%3D+in_progress"
    },
    {
     "key": "review",
@@ -73,7 +73,7 @@
     "color": "#0c8599",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Code+Review%22"
+    "href": "/search?jql=status+%3D+review"
    },
    {
     "key": "qa",
@@ -82,7 +82,7 @@
     "color": "#5f3dc4",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+Testing"
+    "href": "/search?jql=status+%3D+qa"
    },
    {
     "key": "testing",
@@ -90,7 +90,7 @@
     "category": "active",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+Verification"
+    "href": "/search?jql=status+%3D+testing"
    },
    {
     "key": "waiting_owner",
@@ -99,7 +99,7 @@
     "color": "#b54708",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Waiting+for+a+decision%22"
+    "href": "/search?jql=status+%3D+waiting_owner"
    },
    {
     "key": "waiting_device",
@@ -107,7 +107,7 @@
     "category": "waiting",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Wait+device%22"
+    "href": "/search?jql=status+%3D+waiting_device"
    },
    {
     "key": "blocked",
@@ -124,7 +124,7 @@
     "color": "#495057",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22To+Do%22"
+    "href": "/search?jql=status+%3D+ready"
    },
    {
     "key": "todo",
@@ -133,7 +133,7 @@
     "color": "#868e96",
     "n": 2,
     "sp": 0,
-    "href": "/search?jql=status+%3D+Backlog"
+    "href": "/search?jql=status+%3D+todo"
    },
    {
     "key": "done",
@@ -144,7 +144,7 @@
     "sp": 2,
     "n_7d": 1,
     "sp_7d": 2,
-    "href": "/search?jql=status+%3D+Done"
+    "href": "/search?jql=status+%3D+done"
    },
    {
     "key": "cancelled",
@@ -153,7 +153,7 @@
     "color": "#adb5bd",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22Won%27t+Do%22"
+    "href": "/search?jql=status+%3D+cancelled"
    }
   ],
   "epics": [
@@ -344,7 +344,7 @@
     "color": "#3b5bdb",
     "n": 1,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22In+Progress%22+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+in_progress+AND+project+%3D+infra"
    },
    {
     "key": "review",
@@ -353,7 +353,7 @@
     "color": "#0c8599",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22Code+Review%22+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+review+AND+project+%3D+infra"
    },
    {
     "key": "qa",
@@ -362,7 +362,7 @@
     "color": "#5f3dc4",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+Testing+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+qa+AND+project+%3D+infra"
    },
    {
     "key": "waiting_owner",
@@ -371,7 +371,7 @@
     "color": "#b54708",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22Waiting+for+a+decision%22+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+waiting_owner+AND+project+%3D+infra"
    },
    {
     "key": "blocked",
@@ -388,7 +388,7 @@
     "color": "#495057",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22To+Do%22+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+ready+AND+project+%3D+infra"
    },
    {
     "key": "todo",
@@ -397,7 +397,7 @@
     "color": "#868e96",
     "n": 1,
     "sp": 0,
-    "href": "/search?jql=status+%3D+Backlog+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+todo+AND+project+%3D+infra"
    },
    {
     "key": "done",
@@ -408,7 +408,7 @@
     "sp": 0,
     "n_7d": 0,
     "sp_7d": 0,
-    "href": "/search?jql=status+%3D+Done+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+done+AND+project+%3D+infra"
    },
    {
     "key": "cancelled",
@@ -417,7 +417,7 @@
     "color": "#adb5bd",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+%22Won%27t+Do%22+AND+project+%3D+infra"
+    "href": "/search?jql=status+%3D+cancelled+AND+project+%3D+infra"
    }
   ],
   "epics": [
@@ -548,7 +548,7 @@
     "category": "active",
     "n": 2,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22In+Progress%22+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+in_progress+AND+project+%3D+w"
    },
    {
     "key": "testing",
@@ -556,7 +556,7 @@
     "category": "active",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+Verification+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+testing+AND+project+%3D+w"
    },
    {
     "key": "review",
@@ -564,7 +564,7 @@
     "category": "active",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+Review+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+review+AND+project+%3D+w"
    },
    {
     "key": "waiting_owner",
@@ -572,7 +572,7 @@
     "category": "waiting",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Wait+owner%22+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+waiting_owner+AND+project+%3D+w"
    },
    {
     "key": "waiting_device",
@@ -580,7 +580,7 @@
     "category": "waiting",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+%22Wait+device%22+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+waiting_device+AND+project+%3D+w"
    },
    {
     "key": "blocked",
@@ -596,7 +596,7 @@
     "category": "active",
     "n": 1,
     "sp": 2,
-    "href": "/search?jql=status+%3D+Ready+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+ready+AND+project+%3D+w"
    },
    {
     "key": "todo",
@@ -604,7 +604,7 @@
     "category": "backlog",
     "n": 1,
     "sp": 0,
-    "href": "/search?jql=status+%3D+Backlog+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+todo+AND+project+%3D+w"
    },
    {
     "key": "done",
@@ -614,7 +614,7 @@
     "sp": 2,
     "n_7d": 1,
     "sp_7d": 2,
-    "href": "/search?jql=status+%3D+Done+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+done+AND+project+%3D+w"
    },
    {
     "key": "cancelled",
@@ -622,7 +622,7 @@
     "category": "cancelled",
     "n": 0,
     "sp": 0,
-    "href": "/search?jql=status+%3D+Cancelled+AND+project+%3D+w"
+    "href": "/search?jql=status+%3D+cancelled+AND+project+%3D+w"
    }
   ],
   "epics": [

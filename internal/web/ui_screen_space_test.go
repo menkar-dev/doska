@@ -21,7 +21,11 @@ func (u *U) screenSeed() (blocker, held int64) {
 	}
 	for _, st := range laneStatuses[:4] {
 		for i := 0; i < 6; i++ {
-			u.task("spc", "Show the nearest rack with a free slot when the ride ends", extra(st.Key))
+			x := extra(st.Key)
+			if st.Category == "backlog" {
+				delete(x, "sprint")
+			}
+			u.task("spc", "Show the nearest rack with a free slot when the ride ends", x)
 		}
 	}
 	m := extra("ready")
