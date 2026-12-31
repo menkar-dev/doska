@@ -14,6 +14,8 @@ type Identity struct {
 	Provider string
 	Subject  string
 	Name     string
+	// where to go after an external sign-in; empty — the board
+	Next string
 }
 
 // Форма называет провайдера полем provider; без него — встроенный. Ответ один на все отказы. Identity.Provider ставит доска, а не провайдер.
@@ -27,6 +29,24 @@ type RedirectProvider interface {
 	IdentityProvider
 	Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity))
 	OpenRoutes() []string
+	// Link is the address and the name for the button of the sign-in page.
+	Link() (path, label string)
+}
+
+// An answer of an external sign-in costs a try, as a wrong password does, and gives it back when it is good.
+type triedMux struct {
+	Mux
+	c Config
+}
+
+func (m triedMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	m.Mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/callback") && m.c.Limiter != nil && !m.c.Limiter.Acquire(limitKey(m.c.clientIP(r))) {
+			tooMany(w, r)
+			return
+		}
+		h(w, r)
+	})
 }
 
 var errBadLogin = errors.New("bad login")

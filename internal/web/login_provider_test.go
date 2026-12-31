@@ -33,6 +33,8 @@ type fakeRedirect struct{ fakeTicket }
 
 func (fakeRedirect) Name() string { return "fake" }
 
+func (fakeRedirect) Link() (string, string) { return "/login/fake/start", "Fake" }
+
 func (fakeRedirect) OpenRoutes() []string { return []string{"GET /login/fake/callback"} }
 
 func (fakeRedirect) Routes(mux Mux, done func(http.ResponseWriter, *http.Request, *Identity)) {

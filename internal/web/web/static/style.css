@@ -945,6 +945,8 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .login .bad { color: var(--ink); background: var(--bad-bg); border-left: 3px solid var(--bad); padding: 8px 10px; border-radius: var(--r-ctl); margin: 0; }
 .login button { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
 /* as specific as the rule that paints the buttons of forms */
+.login .sso { display: block; margin-top: var(--s3); padding: 8px 12px; text-align: center; color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-ctl); font-weight: 600; text-decoration: none; }
+.login .sso:hover { background: var(--bg); }
 main.login form button.quiet:not([type=button]):not(.x) { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 400; }
 .login.second { max-width: 420px; margin-block: 6vh; }
 .login.second h2 { font-size: var(--fs-m); margin: var(--s5) 0 var(--s3); }

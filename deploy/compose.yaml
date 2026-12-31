@@ -47,6 +47,11 @@ services:
       SECOND_STEP: ${SECOND_STEP:-false}
       DOSKA_EXTENSIONS: ${DOSKA_EXTENSIONS:-on}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # Вход через внешнего провайдера, OpenID Connect; пустой OIDC_ISSUER — его нет.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_NAME: ${OIDC_NAME:-}
       HTTPS_ONLY: ${HTTPS_ONLY:-false}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1:8096,localhost:8096}
     volumes:

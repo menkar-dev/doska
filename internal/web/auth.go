@@ -759,18 +759,28 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
   {{if .Bad}}<p class="bad">{{.Bad}}</p>{{end}}
   <button>{{call .T "login.submit"}}</button>
 </form>
-<form class="lang" method="get" action="/login"><input type="hidden" name="next" value="{{.Next}}"><button name="lang" value="{{.Other}}" title="{{call .T "top.lang.hint" (call .T (printf "lang.%s" .Other))}}">{{.OtherUpper}}</button></form>
+{{range .Links}}<a class="sso" href="{{.URL}}">{{call $.T "login.sso" .Label}}</a>
+{{end}}<form class="lang" method="get" action="/login"><input type="hidden" name="next" value="{{.Next}}"><button name="lang" value="{{.Other}}" title="{{call .T "top.lang.hint" (call .T (printf "lang.%s" .Other))}}">{{.OtherUpper}}</button></form>
 <p class="muted small">{{call .T "login.note"}}</p>
 <p class="small"><a href="https://github.com/menkar-dev/doska" target="_blank" rel="noopener noreferrer">{{call .T "foot.source"}}</a></p>
 </main></body></html>`))
 
-func loginData(r *http.Request, next, bad string) map[string]any {
+type loginLink struct{ URL, Label string }
+
+func (c Config) loginData(r *http.Request, next, bad string) map[string]any {
+	var links []loginLink
+	for _, p := range c.Providers {
+		if rp, ok := p.(RedirectProvider); ok {
+			path, label := rp.Link()
+			links = append(links, loginLink{path + "?next=" + url.QueryEscape(next), label})
+		}
+	}
 	lang := langOf(r)
 	other := i18n.LangRU
 	if lang == i18n.LangRU {
 		other = i18n.LangEN
 	}
-	return map[string]any{"Next": next, "Bad": bad, "Lang": lang,
+	return map[string]any{"Next": next, "Bad": bad, "Links": links, "Lang": lang,
 		"Other": other, "OtherUpper": strings.ToUpper(other),
 		"T": func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
 }
@@ -840,17 +850,20 @@ func (c Config) setSessionCookie(w http.ResponseWriter, r *http.Request, id stri
 func (c Config) routesLogin(mux Mux) {
 	for _, p := range c.Providers {
 		if rp, ok := p.(RedirectProvider); ok {
-			rp.Routes(mux, func(w http.ResponseWriter, r *http.Request, id *Identity) {
+			rp.Routes(triedMux{mux, c}, func(w http.ResponseWriter, r *http.Request, id *Identity) {
 				u := c.resolve(r, rp, id)
 				if u == nil {
-					w.Header().Set("Content-Type", "text/html; charset=utf-8")
-					w.WriteHeader(http.StatusUnauthorized)
-					if err := loginPage.Execute(w, loginData(r, "/", i18n.Tr(langOf(r), "login.bad"))); err != nil {
-						log.Printf("страница входа: %v", err)
+					msg := i18n.Tr(langOf(r), "login.sso_failed")
+					if id != nil {
+						msg = i18n.Tr(langOf(r), "login.sso_unlinked", rp.Name(), id.Subject)
 					}
+					renderSecond(w, http.StatusUnauthorized, loginPage, c.loginData(r, "/", msg))
 					return
 				}
-				c.startSession(w, r, u, "/", nil)
+				if c.Limiter != nil {
+					c.Limiter.Refund(limitKey(c.clientIP(r)))
+				}
+				c.startSession(w, r, u, safeNext(id.Next), nil)
 			})
 		}
 	}
@@ -866,7 +879,7 @@ func (c Config) routesLogin(mux Mux) {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		loginPage.Execute(w, loginData(r, safeNext(r.URL.Query().Get("next")), ""))
+		loginPage.Execute(w, c.loginData(r, safeNext(r.URL.Query().Get("next")), ""))
 	})
 	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
@@ -878,7 +891,7 @@ func (c Config) routesLogin(mux Mux) {
 		page := func(code int, msg string) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(code)
-			loginPage.Execute(w, loginData(r, next, msg))
+			loginPage.Execute(w, c.loginData(r, next, msg))
 		}
 		// до проверки пароля: хэш считать незачем
 		if _, allowed := c.sessionCookieName(r); !allowed {
