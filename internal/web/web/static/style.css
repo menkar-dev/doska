@@ -816,6 +816,11 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-pop .opt.cur { background: color-mix(in srgb, var(--focus) 14%, var(--panel)); box-shadow: inset 2px 0 0 var(--focus); }
 .yt-pop .opt[aria-selected="true"]::after { content: "✓"; padding-left: 8px; color: var(--ink-2); font-weight: 700; }
 .yt-pop .opt[aria-selected="true"]:not(:has(.oh))::after { margin-left: auto; }
+/* the dates of a sprint go under a name that leaves them no place */
+.fr[data-field=sprint] .yt-pop .opt { position: relative; flex-wrap: wrap; gap: 0 8px; overflow-wrap: anywhere; }
+.fr[data-field=sprint] .yt-pop .opt .oh { white-space: normal; padding-left: 0; }
+.fr[data-field=sprint] .yt-pop .opt[aria-selected="true"] { padding-right: 26px; }
+.fr[data-field=sprint] .yt-pop .opt[aria-selected="true"]::after { position: absolute; right: 8px; top: 6px; }
 .yt-pop .opt[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .yt-pop .opt.free { color: var(--link); }
 .yt-pop .q { width: 100%; min-height: 30px; margin: 2px 0 4px; font-size: var(--fs-s); }

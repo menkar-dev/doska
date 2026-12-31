@@ -20,7 +20,8 @@ func TestBrowserIssueFieldWindowsFit(t *testing.T) {
 				u.wait("the panel", `document.querySelector(".yt-fields .fr[data-field=spent][tabindex]")`)
 				var bad []string
 				u.js(`(() => {
-					const bad = [], seen = [];
+					const bad = [], seen = [], more = document.querySelector(".yt-fields:not(.all) > .yt-more");
+					if (more && more.offsetParent) (more.querySelector("button") || more).click();
 					for (const field of [...document.querySelectorAll(".yt-fields .fr[aria-haspopup]")].map((r) => r.dataset.field)) {
 						const row = document.querySelector('.yt-fields .fr[data-field="' + field + '"]');
 						if (!row || !row.offsetParent) continue;
@@ -35,7 +36,7 @@ func TestBrowserIssueFieldWindowsFit(t *testing.T) {
 						if (day && day.offsetWidth < 125) bad.push(field + ": the date has " + day.offsetWidth);
 						row.click();
 					}
-					for (const must of ["status", "spent", "due_date"]) if (!seen.includes(must)) bad.push(must + ": did not open");
+					for (const must of ["status", "spent", "due", "sprint"]) if (!seen.includes(must)) bad.push(must + ": did not open");
 					return bad;
 				})()`, &bad)
 				if len(bad) > 0 {
