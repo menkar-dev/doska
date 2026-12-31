@@ -12,6 +12,8 @@ curl -X PATCH http://127.0.0.1:8095/api/v1/issues/TSK-12 -d '{"fields": {"cf_env
 
 Добавьте заголовки `Authorization` и `Content-Type: application/json`.
 
+То же делается в самой доске: «Настройки» → «Рабочее пространство» → «Поля».
+
 ## Типы
 
 | `type` | Значение | Настройки |

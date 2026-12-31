@@ -12,6 +12,8 @@ curl -X PATCH http://127.0.0.1:8095/api/v1/issues/TSK-12 -d '{"fields": {"cf_env
 
 Add the headers `Authorization` and `Content-Type: application/json`.
 
+In the board the same is done in Settings → Workspace → Fields.
+
 ## Types
 
 | `type` | Value | Settings |

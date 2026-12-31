@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Settings → Workspace → Fields: an administrator adds, renames, orders, archives and restores custom fields and edits
+  their options; each field shows how many issues hold a value of it.
 - Agents see the custom fields of the board in the descriptions of `create_task`, `update_task` and `bulk_update`, and
   `list_tasks` and `search_tasks` return the values on request (`fields: ["fields"]`).
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
