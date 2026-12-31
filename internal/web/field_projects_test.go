@@ -156,24 +156,24 @@ func TestFieldHistoryOfAHiddenField(t *testing.T) {
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	bobUser, bob := newUser(t, admin, "bob")
 	setRole(t, admin, "beta", bobUser.ID, "developer")
-	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Stand", "type": "text", "projects": []string{"alpha"}}, 201)
+	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Quayside", "type": "text", "projects": []string{"alpha"}}, 201)
 	var a struct{ ID int64 }
 	store.Must(t, json.Unmarshal(admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "A", "project": "alpha"}, 201), &a))
 	path := "/api/v1/issues/" + store.Itoa(a.ID)
 	bob.want(t, "GET", path, nil, 404)
 	for _, v := range []string{"firstsecret", "secondsecret"} {
-		admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_stand": v}}, 200)
+		admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_quayside": v}}, 200)
 	}
 	admin.want(t, "PATCH", path, map[string]any{"project": "beta"}, 200)
 	// bob watches the issue, so whatever is written to it next reaches his notifications
 	bob.want(t, "POST", path+"/watch", map[string]any{}, 200)
 	admin.want(t, "PATCH", path, map[string]any{"project": "alpha"}, 200)
-	admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_stand": "thirdsecret"}}, 200)
+	admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_quayside": "thirdsecret"}}, 200)
 	admin.want(t, "PATCH", path, map[string]any{"project": "beta"}, 200)
 
 	leaks := func(where string, out []byte) {
 		t.Helper()
-		for _, word := range []string{"Stand", "secret", "cf_stand"} {
+		for _, word := range []string{"Quayside", "secret", "cf_quayside"} {
 			if strings.Contains(string(out), word) {
 				t.Errorf("%s names %q", where, word)
 			}
