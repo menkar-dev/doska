@@ -128,6 +128,24 @@ func TestBrowserCustomFieldsInline(t *testing.T) {
 		u.js(`document.querySelector(".yt-pop input").value = ""`, nil)
 		u.key("Enter")
 		u.rowShows("cf_build", "—")
+
+		// a choice is taken back with the first line of its list, which says so
+		for _, key := range []string{"cf_environment", "cf_tester"} {
+			u.openRow(key)
+			var says string
+			u.js(`document.querySelector('.yt-pop .opt[data-value=""]').textContent.trim()`, &says)
+			if says != "× Clear" {
+				u.Errorf("%s: the line that clears says %q", key, says)
+			}
+			u.click(`.yt-pop .opt[data-value=""]`)
+			u.rowShows(key, "—")
+		}
+		b, _ = json.Marshal(u.get(w.id).Fields)
+		for _, gone := range []string{`"production"`, `"mia"`} {
+			if strings.Contains(string(b), gone) {
+				u.Errorf("%s is still in %s", gone, b)
+			}
+		}
 	})
 }
 
