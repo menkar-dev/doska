@@ -265,7 +265,8 @@ func TestPgJQLCustomFieldNames(t *testing.T) {
 	if got := searchIDs(t, s, stored); !slices.Equal(got, before) {
 		t.Errorf("after the rename: %v, was %v", got, before)
 	}
-	store.Must(t, issue.UpdateField(ctx, s.AdminRepo(), "cf_note", issue.FieldInput{Archived: store.Ptr(true), Author: "test"}, Reserved))
+	yes := true
+	store.Must(t, issue.UpdateField(ctx, s.AdminRepo(), "cf_note", issue.FieldInput{Archived: &yes, Author: "test"}, Reserved))
 	for _, q := range []string{`cf_note is empty`, `Note is empty`, `ORDER BY Note`} {
 		if _, err := s.Search(ctx, store.SearchInput{JQL: q}); err == nil {
 			t.Errorf("an archived field is known: %q", q)
