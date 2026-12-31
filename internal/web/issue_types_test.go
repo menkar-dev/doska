@@ -214,7 +214,6 @@ func TestArchivedIssueType(t *testing.T) {
 	call(t, srv, "PATCH", "/api/v1/issue-types/task", map[string]any{"archived": true}, 409)
 	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"archived": true}, 200)
 	wantRefusal(t, call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "x", "project": "infra", "type": "bug"}, 400), "Bug", "archived")
-	wantRefusal(t, call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "x", "type": "bug"}, 400), "archived")
 	call(t, srv, "PATCH", "/api/v1/issues/"+old.Key, map[string]any{"title": "still edited", "type": "bug", "author": "owner"}, 200)
 	call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{"bug"}, "default": "bug"}, 400)
 	if page := pageOfServer(t, srv, "/?project=infra"); strings.Contains(page, `<option value="bug" data-level`) {

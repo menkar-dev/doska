@@ -145,7 +145,7 @@ func (ts Types) choice() any {
 	return i18n.M{Key: i18n.Key("err.type.or").Key, Args: []any{strings.Join(keys[:len(keys)-1], ", "), keys[len(keys)-1]}}
 }
 
-// ProjectTypes is the set of a project. Empty only for an issue without a project, which takes any type.
+// ProjectTypes is the set of a project; an empty one allows every type.
 type ProjectTypes struct {
 	Types   []string `json:"types"`
 	Default string   `json:"default,omitempty"`

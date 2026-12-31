@@ -26,7 +26,7 @@ gets task, bug, story, epic and subtask; a type created later is in no project u
 
 A project refuses a new issue, a move into it or a change of type with a type outside its set, and names the allowed ones.
 Issues that have such a type stay readable and editable. The type settings of the project's fields offer the types of the
-set, and import keeps to it. An issue without a project takes any type.
+set, and import keeps to it.
 
 ## Archive
 

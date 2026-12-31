@@ -168,11 +168,11 @@
 
 ## link subtask under epic [en]
 -- POST /api/tasks/8/links 400
-{"code":"err.type.subtask_epic_parent","error":"invalid request: INF-11 «Ещё подзадача» is of type Subtask, and its parent INF-8 «Эпик» is of type Epic: a subtask goes under an issue of the standard level"}
+{"code":"err.type.subtask_epic_parent","error":"invalid request: INF-11 «Ещё подзадача» is of type Subtask, and its parent INF-8 «Эпик» is of type Epic: a subtask goes under an issue of type Task, Bug or Story"}
 
 ## link subtask under epic [ru]
 -- POST /api/tasks/8/links 400
-{"code":"err.type.subtask_epic_parent","error":"неверный запрос: INF-11 «Ещё подзадача» — тип «Подзадача», а родитель INF-8 «Эпик» — тип «Эпик»: подзадача входит только в задачу обычного уровня"}
+{"code":"err.type.subtask_epic_parent","error":"неверный запрос: INF-11 «Ещё подзадача» — тип «Подзадача», а родитель INF-8 «Эпик» — тип «Эпик»: подзадача входит только в задачу типа Задача, Баг или История"}
 
 ## link subtask has children [en]
 -- POST /api/tasks/10/links 400

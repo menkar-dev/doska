@@ -31,7 +31,7 @@ var unfiltered = reasons(map[string][]string{
 		"store/field_repo.go:fieldTx.ReindexField",
 	},
 	"how many issues hold a type, administrator only, for refusing to remove it or change its level": {"store/type_repo.go:typeTx.TypeUse"},
-	"the type of the parent a new issue goes under, for its default type: nothing about it goes out": {"store/type_repo.go:parentType"},
+	"how many issues hold each type, for the administrator's list of types":                          {"store/type_repo.go:Store.TypeCounts"},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",
 		"store/label_repo.go:labelSelect",
