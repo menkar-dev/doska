@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -125,32 +126,70 @@ func TestHostileScripts(t *testing.T) {
 // drain waits for the engine to end what was left behind, so that the next test does not meet the cap.
 func drain(t *testing.T) {
 	t.Helper()
-	for at := time.Now(); abandoned.Load() > 0; time.Sleep(10 * time.Millisecond) {
+	for at := time.Now(); abandoned.Load()+abandonedTrial.Load() > 0; time.Sleep(10 * time.Millisecond) {
 		if time.Since(at) > time.Minute {
 			t.Fatal("the engine does not end what was left behind")
 		}
 	}
 }
 
-func TestAbandonedCallsAreBounded(t *testing.T) {
-	drain(t)
-	defer drain(t)
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`))}}, nil, test)
+const endless = `local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`
+
+func compiled(t *testing.T, body string) *Program {
+	t.Helper()
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(body))}}, nil, test)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 3 * maxAbandoned {
-		p.Run(map[string]any{}, nil, test)
+	return p
+}
+
+func TestAbandonedCallsAreBounded(t *testing.T) {
+	drain(t)
+	defer drain(t)
+	trial := test
+	trial.Trial = true
+	for _, c := range []struct {
+		limits Limits
+		left   *atomic.Int32
+		most   int32
+	}{{test, &abandoned, maxAbandoned}, {trial, &abandonedTrial, maxTrial}} {
+		drain(t)
+		programs := make([]*Program, 3*c.most)
+		for i := range programs {
+			programs[i] = compiled(t, endless)
+		}
+		for _, p := range programs {
+			p.Run(map[string]any{}, nil, c.limits)
+		}
+		last := programs[len(programs)-1]
+		if n := c.left.Load(); n > c.most {
+			t.Errorf("%d calls left behind", n)
+		}
+		at := time.Now()
+		if _, err := last.Run(map[string]any{}, nil, c.limits); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTime) {
+			t.Error(err)
+		}
+		if n, d := c.left.Load(), time.Since(at); n == c.most && d > 20*time.Millisecond {
+			t.Errorf("over the cap a call still waited %v", d)
+		}
 	}
-	if n := abandoned.Load(); n > maxAbandoned {
-		t.Errorf("%d calls left behind", n)
-	}
-	at := time.Now()
-	if _, err := p.Run(map[string]any{}, nil, test); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTime) {
-		t.Error(err)
-	}
-	if n, d := abandoned.Load(), time.Since(at); n == maxAbandoned && d > 20*time.Millisecond {
-		t.Errorf("over the cap a call still waited %v", d)
+}
+
+// Calls that never end, of the editor and of one extension, leave a place for the rule of another.
+func TestLeftBehindCallsLeaveAPlace(t *testing.T) {
+	drain(t)
+	defer drain(t)
+	bad, good := compiled(t, endless), compiled(t, `return doska.warn("asked")`)
+	trial := test
+	trial.Trial = true
+	for name, l := range map[string]Limits{"editor": trial, "one extension": test} {
+		for range 2 * maxAbandoned {
+			bad.Run(map[string]any{}, nil, l)
+		}
+		if v, err := good.Run(map[string]any{}, nil, test); err != nil || v.Text != "asked" {
+			t.Errorf("after calls of %s: %v %v", name, v, err)
+		}
 	}
 }
 

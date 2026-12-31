@@ -232,7 +232,7 @@ func askRule(b *Built, c *Case) (Answer, i18n.M, error) {
 		return Answer{}, none, err
 	}
 	change.From, change.To = from, to
-	g := &extension.Registry{}
+	g := &extension.Registry{Trial: true}
 	g.Set([]*extension.Rule{{ID: b.Package.ID, Name: b.Package.Name, Program: b.Program,
 		Projects: map[string]bool{change.State.Project: false},
 		Settings: map[string]map[string]any{change.State.Project: values},

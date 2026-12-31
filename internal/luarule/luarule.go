@@ -36,6 +36,7 @@ type File struct {
 type Limits struct {
 	Time   time.Duration
 	Memory uint64
+	Trial  bool // not a live change: a call left behind takes no place of the live ones
 }
 
 // Verdict of a rule; an empty Kind lets the change pass.
@@ -57,7 +58,10 @@ type Error struct{ Text string }
 func (e *Error) Error() string { return e.Text }
 
 // Program is the compiled form of a package. It is shared between calls and never changes.
-type Program struct{ units []*code.Unit }
+type Program struct {
+	units []*code.Unit
+	left  atomic.Int32 // its calls left behind
+}
 
 var compileLimits = Limits{Time: time.Second, Memory: 64 << 20}
 
@@ -82,6 +86,7 @@ func Compile(files []File, settings map[string]any, trial Limits) (*Program, err
 	if err != nil {
 		return nil, err
 	}
+	trial.Trial = true
 	if _, err := p.bounded(nil, settings, trial); err != nil {
 		return nil, err
 	}
@@ -100,15 +105,21 @@ func (p *Program) Run(event, settings map[string]any, l Limits) (Verdict, error)
 // The engine looks at its clock once in 10 000 steps, and one step may compare two strings of megabytes. So the call
 // has its own goroutine, left behind at the limit; the engine ends it at its next look.
 const (
-	maxAbandoned = 4
+	maxAbandoned = 4 // of live changes, all programs together
+	maxTrial     = 2 // of the editor, tests and packing
+	maxOfOne     = 2 // of one program: the others keep their places
 	graceTime    = 10 * time.Millisecond
 )
 
-var abandoned atomic.Int32
+var abandoned, abandonedTrial atomic.Int32
 
 // bounded touches nothing of the caller after it returns: the goroutine only reads the program and the event.
 func (p *Program) bounded(event, settings map[string]any, l Limits) (Verdict, error) {
-	if abandoned.Load() >= maxAbandoned {
+	all, most := &abandoned, int32(maxAbandoned)
+	if l.Trial {
+		all, most = &abandonedTrial, maxTrial
+	}
+	if all.Load() >= most || p.left.Load() >= maxOfOne {
 		return Verdict{}, ErrBusy
 	}
 	type result struct {
@@ -120,7 +131,8 @@ func (p *Program) bounded(event, settings map[string]any, l Limits) (Verdict, er
 	go func() {
 		v, err := p.run(event, settings, l)
 		if !settled.CompareAndSwap(false, true) {
-			abandoned.Add(-1)
+			all.Add(-1)
+			p.left.Add(-1)
 		}
 		done <- result{v, err}
 	}()
@@ -132,7 +144,8 @@ func (p *Program) bounded(event, settings map[string]any, l Limits) (Verdict, er
 	case <-timer.C:
 	}
 	if settled.CompareAndSwap(false, true) {
-		abandoned.Add(1)
+		all.Add(1)
+		p.left.Add(1)
 		return Verdict{}, ErrTime
 	}
 	r := <-done
