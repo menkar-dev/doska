@@ -48,6 +48,9 @@ In the board the same is done in Settings → Workspace → Fields.
 Which fields an issue shows, asks for and in what order is set per project and issue type. Nothing set: system fields
 are on the page and, where the form has them, on the create form; custom fields are on the page only.
 
+The same is done in the board: Settings → Project → Fields, a row per field, for all issue types or for one. A row set
+for the chosen scope stands out from an inherited one and can be returned to it. A simple project has no such section.
+
 | REST | What it does |
 |---|---|
 | `GET /api/v1/field-config?project=&type=` | What holds there: `fields` in order with `on_create`, `on_view`, `required`, `pos`, and what may be changed (`locked`, `creatable`, `requirable`). `source` says where a line comes from; `own` — whether this very scope has lines of its own |

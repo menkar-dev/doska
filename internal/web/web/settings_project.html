@@ -22,7 +22,8 @@
   <a href="#workflow">{{tr "set.workflow"}}</a>
   <a href="#board">{{tr "set.board_title"}}</a>
   <a href="#quick">{{tr "set.quick_title"}}</a>
-  <a href="#checklists">{{tr "cl.set_title"}}</a>
+  {{if .Fields}}<a href="#fields">{{tr "set.fields"}}</a>
+  {{end}}<a href="#checklists">{{tr "cl.set_title"}}</a>
   <a href="#git">{{tr "git.title"}}</a>
   {{if .Extensions}}<a href="#extensions">{{tr "set.ext_title"}}</a>
   {{end}}  {{if .Launch}}<a href="#launch">{{tr "lch.title"}}</a>
@@ -136,7 +137,29 @@
 
 {{template "quick-filters" (dict "Project" .Project.Key "Items" .Quick "ReadOnly" .Project.Archived)}}
 
-<section class="ps-sec" id="checklists" data-sec="checklists" data-checklists aria-labelledby="h-cl">
+{{with .Fields}}<section class="ps-sec" id="fields" data-field-screen="{{.Data}}" data-project="{{$.Project.Key}}"{{if $.Project.Archived}} data-readonly{{end}} aria-labelledby="h-fields">
+  <header><h2 id="h-fields">{{tr "set.fields"}}</h2></header>
+  <div class="body">
+    <div class="ps-wfline"><label for="fs-type">{{tr "set.fs_type"}}</label>
+      <select id="fs-type" data-fs-type><option value="">{{tr "f.all_types"}}</option>{{range $.Types}}<option value="{{.Key}}">{{typeEn .Key}}</option>{{end}}</select></div>
+    <table class="fs-table">
+      <thead><tr><td></td><th scope="col">{{tr "set.fs_field"}}</th><th scope="col">{{tr "set.fs_create"}}</th><th scope="col">{{tr "set.fs_view"}}</th><th scope="col">{{tr "set.fs_required"}}</th><td></td></tr></thead>
+      <tbody>
+      {{range .Rows}}{{$n := .Name}}{{if not $n}}{{$n = tr .LabelKey}}{{end}}<tr data-fs="{{.Key}}">
+        <td class="mv"><button type="button" data-fs-mv="-1" aria-label="{{tr "set.quick_up" $n}}" title="{{tr "set.quick_up" $n}}">↑</button><button type="button" data-fs-mv="1" aria-label="{{tr "set.quick_down" $n}}" title="{{tr "set.quick_down" $n}}">↓</button></td>
+        <th scope="row">{{$n}}</th>
+        <td class="fl"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{else if not .Creatable}} title="{{tr "err.screen.not_on_create" $n}}"{{end}}><input type="checkbox" data-fs-flag="on_create" aria-label="{{$n}}: {{tr "set.fs_create"}}" disabled> <span class="vh">{{tr "set.fs_create"}}</span></label></td>
+        <td class="fl"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{end}}><input type="checkbox" data-fs-flag="on_view" aria-label="{{$n}}: {{tr "set.fs_view"}}" disabled> <span class="vh">{{tr "set.fs_view"}}</span></label></td>
+        <td class="fl"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{else if not .Requirable}} title="{{tr "err.screen.not_requirable" $n}}"{{end}}><input type="checkbox" data-fs-flag="required" aria-label="{{$n}}: {{tr "set.fs_required"}}" disabled> <span class="vh">{{tr "set.fs_required"}}</span></label></td>
+        <td class="rs"><button type="button" data-fs-reset aria-label="{{tr "set.fs_reset_one" $n}}" title="{{tr "set.fs_reset_one" $n}}">↺</button></td>
+      </tr>{{end}}
+      </tbody>
+    </table>
+  </div>
+  {{if not $.Project.Archived}}<footer><button type="button" data-fs-reset-all disabled>{{tr "set.fs_reset"}}</button><span class="ps-state" role="status" aria-live="polite" data-state></span></footer>{{end}}
+</section>
+
+{{end}}<section class="ps-sec" id="checklists" data-sec="checklists" data-checklists aria-labelledby="h-cl">
   <header><h2 id="h-cl">{{tr "cl.set_title"}}</h2><p>{{tr "set.cl_sub"}}</p></header>
   <div class="body">
     <div data-cl-editors></div>

@@ -830,6 +830,101 @@
   }
   side.forEach((a) => a.addEventListener("click", () => lit(a.getAttribute("href").slice(1))));
 
+  const screen = root.querySelector("[data-field-screen]");
+  if (screen) fieldScreen(screen);
+
+  // one row of the configuration is a whole row: a save sends every line set for the chosen scope
+  function fieldScreen(sec) {
+    const body = sec.querySelector("tbody"), type = sec.querySelector("[data-fs-type]"), all = sec.querySelector("[data-fs-reset-all]");
+    const readonly = sec.hasAttribute("data-readonly");
+    const rows = new Map([...body.rows].map((tr) => [tr.dataset.fs, tr]));
+    const url = (t) => "/api/v1/field-config?project=" + encodeURIComponent(sec.dataset.project) + "&type=" + encodeURIComponent(t);
+    let d = JSON.parse(sec.dataset.fieldScreen), pending = 0, chain = Promise.resolve();
+    const own = (f) => f.source === (d.type ? "project+type" : "project");
+    const field = (key) => d.fields.find((f) => f.key === key);
+    const entry = (f, pos) => (f.locked ? { key: f.key, pos } : { key: f.key, on_create: f.on_create, on_view: f.on_view, required: f.required, pos });
+    const kept = (without) => d.fields.filter((f) => own(f) && f.key !== without).map((f) => entry(f, d.ordered ? f.pos : 0));
+
+    function paintRows() {
+      const focus = document.activeElement;
+      d.fields.forEach((f, i) => {
+        const tr = rows.get(f.key);
+        if (!tr) return;
+        if (body.rows[i] !== tr) body.insertBefore(tr, body.rows[i] || null);
+        tr.classList.toggle("inh", !own(f));
+        const can = { on_create: f.creatable, on_view: true, required: f.requirable };
+        tr.querySelectorAll("[data-fs-flag]").forEach((c) => {
+          c.checked = f[c.dataset.fsFlag];
+          c.disabled = readonly || f.locked || !can[c.dataset.fsFlag];
+        });
+        tr.querySelectorAll("button").forEach((b) => { b.hidden = readonly; });
+        tr.querySelector("[data-fs-reset]").disabled = !own(f);
+      });
+      if (all) all.disabled = !d.own;
+      if (focus && body.contains(focus)) {
+        if (focus.disabled) focus.closest("tr").querySelector("button, input:not(:disabled)").focus();
+        else focus.focus();
+      }
+    }
+
+    // saves go one after another; the table is redrawn from the answer of the last one
+    function run(request) {
+      pending++;
+      chain = chain.then(request).then((next) => {
+        d = next;
+        if (!--pending) paintRows();
+      }).catch(async (e) => {
+        pending--;
+        fail(e);
+        d = await api("GET", url(type.value)).catch(() => d);
+        paintRows();
+      });
+      return chain;
+    }
+    const save = (fields) => run(async () => {
+      const next = await api("PUT", url(d.type), { fields: fields() });
+      paint(sec, "saved");
+      return next;
+    });
+
+    sec.addEventListener("change", (e) => {
+      if (e.target === type) {
+        const t = type.value;
+        body.inert = true;
+        run(() => api("GET", url(t))).then(() => { body.inert = false; });
+        return;
+      }
+      const flag = e.target.dataset.fsFlag, on = e.target.checked;
+      if (!flag) return;
+      const key = e.target.closest("tr").dataset.fs;
+      save(() => {
+        const f = { ...field(key), [flag]: on };
+        // what is required has to be on the create form
+        if (flag === "required" && on) f.on_create = true;
+        if (flag === "on_create" && !on) f.required = false;
+        return [...kept(key), entry(f, own(f) && d.ordered ? f.pos : 0)];
+      });
+    });
+    sec.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b === all) { save(() => []); return; }
+      const tr = b.closest("tr");
+      if (b.hasAttribute("data-fs-reset")) { save(() => kept(tr.dataset.fs)); return; }
+      const up = b.dataset.fsMv === "-1", other = up ? tr.previousElementSibling : tr.nextElementSibling;
+      if (!other) return;
+      body.insertBefore(up ? tr : other, up ? other : tr);
+      b.focus();
+      const order = [...body.rows].map((r) => r.dataset.fs);
+      // 9000 keeps the watchers after the fields added later
+      save(() => order.map((key, i) => {
+        const f = field(key), pos = key === "watchers" && i === order.length - 1 ? 9000 : (i + 1) * 10;
+        return own(f) ? entry(f, pos) : { key, pos };
+      }));
+    });
+    paintRows();
+  }
+
   const fieldList = root.querySelector("[data-fields]");
   if (fieldList) fieldSettings(fieldList);
 
