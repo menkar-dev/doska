@@ -73,7 +73,7 @@ func TestBrowserFieldProjectShots(t *testing.T) {
 			u.lang(lang)
 			for name, size := range map[string][2]int{"computer": {1280, 900}, "phone": {390, 844}} {
 				u.viewport(size[0], size[1])
-				u.open("/settings/workspace#fields")
+				u.open("/settings/workspace?shot=" + name + lang + "#fields")
 				u.wait("list", `!!document.querySelector('[data-field="cf_supplier"]')`)
 				u.js(`document.getElementById("fields").scrollIntoView()`, nil)
 				time.Sleep(300 * time.Millisecond)
