@@ -27,7 +27,7 @@ type simpleView struct {
 	Labels   int
 	Archived int // cards the board hides as old
 	Showing  bool
-	Card     *cardWindow // the card open over the board
+	Card     *cardWindow    // the card open over the board
 	All      map[string]int // cards per column, hidden ones included
 }
 

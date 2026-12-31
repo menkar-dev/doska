@@ -64,8 +64,8 @@ type Config struct {
 	// попытки с меткой знакомого браузера, по метке
 	knownLimiter *Limiter
 	// часы метки; nil — time.Now
-	now func() time.Time
-	runnerPing   time.Duration
+	now        func() time.Time
+	runnerPing time.Duration
 	// опрашиваются после встроенных
 	Providers []IdentityProvider
 	// пустой — /healthz отвечает 404 всем
