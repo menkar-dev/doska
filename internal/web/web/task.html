@@ -144,8 +144,8 @@
           <ul class="yt-changes">{{range .Changes}}<li>
             {{- if .Text}}<span class="entry-text">{{.Text}}</span>
             {{- else if or .Old .Added}}<span class="f">{{if .Key}}{{.Field}}{{else}}{{trk "fld.h." .Field}}{{end}}</span> {{if .Added}}{{tr "iss.added"}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
-              {{- else}}<details class="diff" data-diff="/browse/{{if $t.Key}}{{$t.Key}}{{else}}{{$t.ID}}{{end}}/diff/{{.Entry}}/{{.N}}"><summary>{{tr "iss.changed"}}</summary><div data-diff-body></div>
-                <details class="was-text"><summary>{{tr "iss.prev_text"}}</summary><pre>{{.Old}}</pre></details></details>{{with .Note}} <span class="muted">({{.}})</span>{{end}}
+              {{- else}}<details class="diff" data-diff="/browse/{{if $t.Key}}{{$t.Key}}{{else}}{{$t.ID}}{{end}}/diff/{{.Entry}}/{{.N}}"><summary>{{tr "iss.changed"}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}</summary><div data-diff-body></div>
+                <details class="was-text"><summary>{{tr "iss.prev_text"}}</summary><pre>{{.Old}}</pre></details></details>
               {{- end}}
             {{- else}}{{$p := eq .Field "Assignee"}}<span class="f">{{trk "fld.h." .Field}}:</span> {{if emptyVal .From}}<span class="muted">{{tr "iss.none"}}</span>{{else if $p}}<s{{whoAttr .From}}>{{who .From}}</s>{{else}}<s>{{.From}}</s>{{end}} <span aria-hidden="true">→</span> {{if emptyVal .To}}<span class="muted">{{tr "iss.none"}}</span>{{else if $p}}<b{{whoAttr .To}}>{{who .To}}</b>{{else}}<b>{{.To}}</b>{{end}}{{with .Note}} <span class="muted">({{.}})</span>{{end}}
             {{- end}}</li>{{end}}</ul>
