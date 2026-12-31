@@ -11,6 +11,7 @@
 - A placeholder or a value too long for its field ends with an ellipsis. In the search results a long name of an assignee no longer pushes the last columns out of the window, and the heading of a group wraps instead of being cut on a phone.
 - In Activity and in the inbox a title of one long word wraps instead of widening the page on a phone. On the roadmap the label of the last month stays inside the panel, and the table scrolls in its own box on a phone.
 - The matrix of transitions leaves room at both ends of a vertical status name; on a phone the arrow of a group that has no tick box is no longer on the edge of the group.
+- Windows, menus and pickers show names at their limit whole: the options of an issue's fields, the sprint and parent pickers, the time log, the menu and the card popups of a simple board, the list of tokens no longer scroll sideways or leave the screen.
 
 ## 0.11.0 - 31 December 2026, issued again
 
