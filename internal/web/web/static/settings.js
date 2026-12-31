@@ -970,7 +970,8 @@
     const scope = () => form.querySelector("[name=scope]:checked")?.value;
     const ticks = () => [...scopeList.querySelectorAll("input")];
     // what the field was opened with: its projects (null — all) and the issues holding a value in each
-    let had = null, used = {};
+    let had = null, used = {}, opened = "";
+    const choice = () => JSON.stringify([scope() || "", ticks().filter((i) => i.checked).map((i) => i.value)]);
     const showScope = () => {
       scopeList.hidden = scope() !== "chosen";
       const on = new Set(ticks().filter((i) => i.checked).map((i) => i.value));
@@ -986,8 +987,7 @@
       const plain = (n) => (n == null ? "" : Number(n).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }));
       const seenOf = (x) => ({ name: x.name, options: (x.options || []).map((o) => ({ id: o.id, name: o.name, color: o.color || "", archived: !!o.archived })),
         min: plain(x.min), max: plain(x.max), multiline: !!x.multiline,
-        // a field whose projects are all deleted has none to compare: an empty list would mean all
-        projects: x.projects && !x.projects.length ? undefined : x.projects || [] });
+        projects: x.projects || null });
       let f = null;
       if (key) {
         await saving;
@@ -1010,6 +1010,7 @@
             // an archived project is offered only to the field that already has it
             i.closest("li").hidden = i.closest("li").hasAttribute("data-archived") && !i.checked;
           });
+          opened = choice();
           showScope();
           if (f) {
             form.elements.name.value = f.name;
@@ -1023,14 +1024,19 @@
         submit() {
           const type = form.elements.type.value, body = { name: form.elements.name.value };
           if (!f) body.type = type;
-          const chosen = ticks().filter((i) => i.checked).map((i) => i.value);
-          if (!scope() || scope() === "chosen" && !chosen.length) return Promise.reject(new Error(T("js.settings.field_pick")));
-          body.projects = scope() === "all" ? [] : chosen;
+          // an untouched choice is not sent: the page may not know a project the field has got since
+          if (!f || choice() !== opened) {
+            const chosen = ticks().filter((i) => i.checked).map((i) => i.value);
+            if (!scope() || scope() === "chosen" && !chosen.length) return Promise.reject(new Error(T("js.settings.field_pick")));
+            const unlisted = (had || []).filter((p) => !ticks().some((i) => i.value === p));
+            body.projects = scope() === "all" ? null : chosen.concat(unlisted);
+          }
           if (type === "text") body.multiline = form.elements.multiline.checked;
           if (type === "number") { body.min = form.elements.min.value.trim(); body.max = form.elements.max.value.trim(); }
           if (type === "select" || type === "multiselect") body.options = options();
           if (!f) return api("POST", "/api/v1/fields", body);
-          body.if_seen = seen;
+          body.if_seen = { ...seen };
+          if (!("projects" in body)) delete body.if_seen.projects;
           return api("PATCH", url(f.key), body).catch(async (e) => {
             if (!(e.data && e.data.code === "err.conflict.seen")) throw e;
             const now = await load();

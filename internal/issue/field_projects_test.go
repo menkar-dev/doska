@@ -34,7 +34,7 @@ func TestFieldOfChosenProjects(t *testing.T) {
 		t.Error("off in its own project")
 	}
 
-	member := WithPrincipal(context.Background(), &Principal{Rights: &Rights{}})
+	member := WithPrincipal(context.Background(), &Principal{Rights: &Rights{projects: []string{"alpha", "beta"}}})
 	if custom[0].VisibleTo(member) || custom[2].VisibleTo(member) || !custom[1].VisibleTo(member) {
 		t.Error("a reader of none of the projects")
 	}

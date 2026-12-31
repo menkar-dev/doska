@@ -388,7 +388,7 @@ func (c *fieldCache) searchDoc(ctx context.Context, q Querier, title, desc, refs
 	}
 	for _, d := range c.defs {
 		var v string
-		if d.Type == issue.TypeText && !d.Archived && json.Unmarshal(values[d.Key], &v) == nil {
+		if d.Type == issue.TypeText && !d.Archived && d.In(project) && json.Unmarshal(values[d.Key], &v) == nil {
 			text += "\n" + strings.ToLower(v)
 		}
 	}

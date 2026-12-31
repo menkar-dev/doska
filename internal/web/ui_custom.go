@@ -40,11 +40,12 @@ func inChosen(cs []customColumn, visible []*service.ProjectDTO, chosen ...string
 			keys = append(keys, p.Key)
 		}
 	}
-	if len(keys) == 0 {
-		return cs
-	}
 	return slices.DeleteFunc(slices.Clone(cs), func(c customColumn) bool {
-		return c.Projects != nil && !slices.ContainsFunc(keys, func(k string) bool { return slices.Contains(*c.Projects, k) })
+		if c.Projects == nil {
+			return false
+		}
+		// a field of no project is offered nowhere
+		return len(*c.Projects) == 0 || len(keys) > 0 && !slices.ContainsFunc(keys, func(k string) bool { return slices.Contains(*c.Projects, k) })
 	})
 }
 

@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -113,6 +114,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 		admin.want(t, "PATCH", "/api/v1/fields/cf_stand", body, 200)
 	}
 	patch([]string{"beta"}, []string{"alpha"})
+	admin.want(t, "PATCH", "/api/v1/fields/cf_stand", map[string]any{"projects": []string{}}, 400)
 	admin.want(t, "PATCH", "/api/v1/fields/cf_stand", map[string]any{"projects": []string{}, "if_seen": map[string]any{"projects": []string{"alpha"}}}, 409)
 	if got := held(); got["cf_stand"] != "" {
 		t.Errorf("shown in a project without the field: %v", got)
@@ -144,5 +146,52 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 	if ok, _ := fieldProjects(t, bob, "cf_stand"); ok {
 		t.Error("bob sees a field of no project")
 	}
+	admin.want(t, "PATCH", "/api/v1/fields/cf_stand", map[string]any{"projects": []string{}}, 400)
 	admin.want(t, "PATCH", pb, set, 400)
+}
+
+// A moved issue keeps its history; who may not learn of the field reads none of it.
+func TestFieldHistoryOfAHiddenField(t *testing.T) {
+	srv, _ := usersServer(t, "alpha", "beta")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	bobUser, bob := newUser(t, admin, "bob")
+	setRole(t, admin, "beta", bobUser.ID, "developer")
+	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Stand", "type": "text", "projects": []string{"alpha"}}, 201)
+	var a struct{ ID int64 }
+	store.Must(t, json.Unmarshal(admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "A", "project": "alpha"}, 201), &a))
+	path := "/api/v1/issues/" + store.Itoa(a.ID)
+	bob.want(t, "GET", path, nil, 404)
+	for _, v := range []string{"firstsecret", "secondsecret"} {
+		admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_stand": v}}, 200)
+	}
+	admin.want(t, "PATCH", path, map[string]any{"project": "beta"}, 200)
+	// bob watches the issue, so whatever is written to it next reaches his notifications
+	bob.want(t, "POST", path+"/watch", nil, 200)
+	admin.want(t, "PATCH", path, map[string]any{"project": "alpha"}, 200)
+	admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_stand": "thirdsecret"}}, 200)
+	admin.want(t, "PATCH", path, map[string]any{"project": "beta"}, 200)
+
+	leaks := func(where string, out []byte) {
+		t.Helper()
+		for _, word := range []string{"Stand", "secret", "cf_stand"} {
+			if strings.Contains(string(out), word) {
+				t.Errorf("%s names %q", where, word)
+			}
+		}
+	}
+	var page struct{ Log []struct{ ID int64 } }
+	store.Must(t, json.Unmarshal(admin.want(t, "GET", path, nil, 200), &page))
+	for _, q := range []string{path, "/api/v1/activity", "/api/v1/notifications", "/browse/" + store.Itoa(a.ID), "/activity", "/inbox"} {
+		leaks(q, bob.want(t, "GET", q, nil, 200))
+	}
+	for _, e := range page.Log {
+		for n := range 2 {
+			_, out := bob.do(t, "GET", "/browse/"+store.Itoa(a.ID)+"/diff/"+store.Itoa(e.ID)+"/"+strconv.Itoa(n), nil)
+			leaks("diff", out)
+		}
+	}
+	// the administrator still reads it, so the check above is about rights
+	if out := string(admin.want(t, "GET", "/api/v1/activity", nil, 200)); !strings.Contains(out, "secondsecret") {
+		t.Errorf("activity of the administrator: %s", out)
+	}
 }

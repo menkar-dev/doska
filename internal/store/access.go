@@ -149,6 +149,10 @@ func (s *Store) RedactLog(ctx context.Context, entries []Entry) ([]Entry, error)
 	if issue.SeesAll(ctx) {
 		return entries, nil
 	}
+	entries, err := s.dropHiddenFields(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
 	h, err := s.newHiddenView(ctx)
 	if err != nil {
 		return nil, err

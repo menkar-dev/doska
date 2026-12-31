@@ -533,7 +533,8 @@
       d.askSel = sel;
       let res;
       try {
-        const r = await fetch("/api/v1/command/suggest?q=" + encodeURIComponent(q) + "&pos=" + toRunes(q, sel), { signal: d.ctl.signal, headers: { Accept: "application/json" } });
+        const r = await fetch("/api/v1/command/suggest?q=" + encodeURIComponent(q) + "&pos=" + toRunes(q, sel) +
+          [...new Set([...d.before.values()].map((t) => t.project))].filter(Boolean).map((p) => "&project=" + encodeURIComponent(p)).join(""), { signal: d.ctl.signal, headers: { Accept: "application/json" } });
         if (!r.ok) throw new Error(String(r.status));
         res = await r.json();
       } catch (e) {

@@ -30,7 +30,7 @@ type FieldInput struct {
 	Multiline *bool
 	Pos       *int
 	Archived  *bool
-	// an empty list is all projects
+	// nil — keep; a nil list is all projects
 	Projects *[]string
 	Author   string
 	// what the editor was opened with, keys as FieldSeen gives them; empty — no check
@@ -203,6 +203,10 @@ func (in FieldInput) apply(d *FieldDef) error {
 func setProjects(ctx context.Context, ft FieldTx, d *FieldDef, in *[]string) error {
 	if in == nil {
 		return nil
+	}
+	// an answer says [] of a field of no project: sent back it must not give the field to all
+	if *in != nil && len(*in) == 0 && d.Config.Limited {
+		return i18n.Invalid("err.field.projects_empty", d.Key)
 	}
 	var keys []string
 	if len(*in) > 0 {
@@ -419,6 +423,26 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 		}
 		if err := ft.SaveField(ctx, d); err != nil {
 			return err
+		}
+		if old.Config.Limited != d.Config.Limited || !slices.Equal(old.Config.Projects, d.Config.Projects) {
+			if d.Type == TypeText && d.Archived == old.Archived {
+				if err := ft.ReindexField(ctx, key); err != nil {
+					return err
+				}
+			}
+			moved := Ev("au.field_projects_all", d.Name)
+			if d.Config.Limited {
+				moved = Ev("au.field_projects", d.Name, OptStr(strings.Join(d.Config.Projects, ", ")))
+			}
+			if err := tx.Audit(ctx, in.Author, FieldSubject(key), moved); err != nil {
+				return err
+			}
+			// nothing else to tell of
+			same := old
+			same.Config.Limited, same.Config.Projects = d.Config.Limited, d.Config.Projects
+			if b, _ := json.Marshal(same); string(b) == string(after) {
+				return nil
+			}
 		}
 		ev := Ev("au.field_changed", d.Name)
 		if d.Archived != old.Archived {

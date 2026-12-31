@@ -44,7 +44,7 @@ func (c *jqlCompiler) custom(ctx context.Context, t jqlTok) (*issue.FieldDef, er
 		if err != nil {
 			return nil, err
 		}
-		c.defs, c.loaded = slices.DeleteFunc(defs, func(d issue.FieldDef) bool { return !d.VisibleTo(ctx) }), true
+		c.defs, c.loaded = slices.DeleteFunc(slices.Clone(defs), func(d issue.FieldDef) bool { return !d.VisibleTo(ctx) }), true
 	}
 	d := findCustom(c.defs, t.S)
 	if a := matchCustom(c.defs, t.S, true); d == nil && a != nil {
