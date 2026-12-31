@@ -314,7 +314,7 @@ func TestBrowserWindowsFit(t *testing.T) {
 			{name: "search error", page: "/search", sel: ".jql-err", steps: []string{`__set("#main input[name=jql]", "nosuchfield = 1")`,
 				`(document.querySelector("#main input[name=jql]").form.requestSubmit(), true)`, `__seen(".jql-err, .jql-problem")`}},
 			{name: "stale mark and toast", page: home, sel: "#toast.show", steps: []string{`(window.TB.say(` + q + `, true), true)`}},
-			{name: "network error", page: home, sel: "#neterr", steps: []string{`(TBErr.fetch("http://127.0.0.1:1/").catch(() => {}), true)`, `__seen("#neterr")`}},
+			{name: "network error", page: home, sel: "#neterr", steps: []string{`(window.fetch = () => Promise.reject(new TypeError("offline")), TBErr.fetch("/inbox").catch(() => {}), true)`, `__seen("#neterr")`}},
 
 			by("dlg-launch", issue, "[data-launch]"),
 			by("dlg-label", wsp, newBtn("label")),
