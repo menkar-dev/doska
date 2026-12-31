@@ -157,7 +157,7 @@ func CreateProject(ctx context.Context, r AdminRepo, in ProjectInput) (string, e
 			return err
 		}
 		if mode == ModeSimple {
-			pid, err := newColumns(ctx, wf, key, wf.SimpleTemplate())
+			pid, err := newColumns(ctx, wf, key, wf.SimpleTemplate(w))
 			if err != nil {
 				return err
 			}

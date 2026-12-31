@@ -21,6 +21,7 @@ type app struct {
 	svc     *service.Service
 	pages   map[string]*pages
 	limiter *Limiter
+	bench   *Limiter // checks and tests of the editor of extensions
 	// пусто — токена у сервиса нет
 	sharedMode SharedTokenMode
 	// внешнее имя без HTTPS_ONLY
@@ -37,7 +38,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 	if err != nil {
 		return nil, fmt.Errorf("шаблоны: %w", err)
 	}
-	a := &app{store: st, svc: svc, pages: p, limiter: cfg.Limiter, pingEvery: cfg.runnerPing, issueGen: service.SecretGen(cfg.IssueSecret),
+	a := &app{store: st, svc: svc, pages: p, limiter: cfg.Limiter, bench: NewLimiter(30, 500*time.Millisecond), pingEvery: cfg.runnerPing, issueGen: service.SecretGen(cfg.IssueSecret),
 		plainExternal: !cfg.HTTPSOnly && ExternalHosts(cfg.AllowedHosts), backup: newBackupWatch(cfg.BackupStateFile, cfg.now),
 		second: newBackupWatch(cfg.SecondStateFile, cfg.now)}
 	if cfg.Token != "" {

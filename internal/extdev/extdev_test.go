@@ -48,7 +48,17 @@ func newExt(t *testing.T) string {
 	if code, out := run("new", dir); code != exitOK {
 		t.Fatal(out)
 	}
+	raw, err := os.ReadFile(filepath.Join(dir, manifestFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, manifestFile, bothPoints(string(raw)))
 	return dir
+}
+
+// bothPoints: a test may put a rule in the earlier form into the template.
+func bothPoints(manifest string) string {
+	return strings.Replace(manifest, `["validate"]`, `["validate", "rule.status"]`, 1)
 }
 
 func TestExamples(t *testing.T) {
@@ -73,7 +83,7 @@ func TestNewTestPack(t *testing.T) {
 		if code, out := run("pack", "-o", f, dir); code != exitOK {
 			t.Fatal(out)
 		}
-		put(t, dir, "main.lua", template("x")[1].text)
+		put(t, dir, "main.lua", template("x", "")[1].text)
 	}
 	first, _ := os.ReadFile(a)
 	second, _ := os.ReadFile(b)
@@ -140,25 +150,25 @@ func TestPackRefusesWhatTheBoardWould(t *testing.T) {
 
 func TestFailureNamesFileAndLine(t *testing.T) {
 	for name, c := range map[string]struct{ file, text, want string }{
-		"wrong answer":     {"tests/x.lua", "\ntest(\"n\", {\n  from = \"todo\",\n  to = \"ready\",\n  want = \"warn\",\n})", "tests/x.lua:2: FAIL n: want warn, got pass"},
-		"typo":             {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={titel="x"}})`, `tests/x.lua:1: case.issue has no field "titel"`},
-		"deep typo":        {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={pulls={{test="x"}}}})`, `case.issue.pulls[1] has no field "test"`},
-		"wrong type":       {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={estimate="3"}})`, "case.issue.estimate must be integer"},
-		"new: key":         {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={key="DEMO-9"}})`, "case.issue.key: a new issue has none"},
-		"new: fields":      {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={fields={cf_x=1}}})`, "case.issue.fields: a new issue has none"},
-		"new: checklists":  {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={checklists={}}})`, "case.issue.checklists: a new issue has none"},
-		"new: branches":    {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={branches={"b"}}})`, "case.issue.branches: a new issue has none"},
-		"new: pulls":       {"tests/x.lua", `test("n", {from="", to="ready", want="pass", issue={pulls={{}}}})`, "tests/x.lua:1: case.issue.pulls: a new issue has none"},
-		"unknown type":     {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", issue={type="feature"}})`, "feature"},
+		"wrong answer":     {"tests/x.lua", "\ntest(\"n\", {\n  from = \"to_do\",\n  to = \"in_progress\",\n  want = \"warn\",\n})", "tests/x.lua:2: FAIL n: want warn, got pass"},
+		"typo":             {"tests/x.lua", `test("n", {from="to_do", to="done", want="pass", issue={titel="x"}})`, `tests/x.lua:1: case.issue has no field "titel"`},
+		"deep typo":        {"tests/x.lua", `test("n", {from="to_do", to="done", want="pass", issue={pulls={{test="x"}}}})`, `case.issue.pulls[1] has no field "test"`},
+		"wrong type":       {"tests/x.lua", `test("n", {from="to_do", to="done", want="pass", issue={estimate="3"}})`, "case.issue.estimate must be integer"},
+		"new: key":         {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={key="DEMO-9"}})`, "case.issue.key: a new issue has none"},
+		"new: fields":      {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={fields={cf_x=1}}})`, "case.issue.fields: a new issue has none"},
+		"new: checklists":  {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={checklists={}}})`, "case.issue.checklists: a new issue has none"},
+		"new: branches":    {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={branches={"b"}}})`, "case.issue.branches: a new issue has none"},
+		"new: pulls":       {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={pulls={{}}}})`, "tests/x.lua:1: case.issue.pulls: a new issue has none"},
+		"unknown type":     {"tests/x.lua", `test("n", {from="to_do", to="done", want="pass", issue={type="feature"}})`, "feature"},
 		"no statuses":      {"tests/x.lua", `board { statuses = {} }`, "tests/x.lua:1: statuses is empty"},
-		"wrong want":       {"tests/x.lua", `test("n", {from="todo", to="done", want="refused"})`, "case.want must be"},
-		"no status":        {"tests/x.lua", `test("n", {from="todo", to="shipped", want="pass"})`, `no status "shipped"`},
-		"through a helper": {"tests/x.lua", "local function t(want)\n  test(\"n\", {from=\"todo\", to=\"done\", want=want})\nend\n\nt(\"pass\")", "tests/x.lua:5: FAIL"},
+		"wrong want":       {"tests/x.lua", `test("n", {from="to_do", to="done", want="refused"})`, "case.want must be"},
+		"no status":        {"tests/x.lua", `test("n", {from="to_do", to="shipped", want="pass"})`, `no status "shipped"`},
+		"through a helper": {"tests/x.lua", "local function t(want)\n  test(\"n\", {from=\"to_do\", to=\"done\", want=want})\nend\n\nt(\"pass\")", "tests/x.lua:5: FAIL"},
 		"lua fault":        {"tests/x.lua", "local x\nx.y = 1", "tests/x.lua:2:"},
 		"endless":          {"tests/x.lua", "while true do end", "tests/x.lua: it did not finish"},
 		"rule fault":       {"main.lua", "doska.rule.status(function(e)\n  return e.nothing.x\nend)", "main.lua:2:"},
-		"unknown setting":  {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", settings={require_asignee=true}})`, "tests/x.lua:1: case.settings.require_asignee: the manifest has no such setting"},
-		"setting type":     {"tests/x.lua", `test("n", {from="todo", to="done", want="pass", settings={require_assignee="yes"}})`, "case.settings.require_assignee: not a value of a boolean setting"},
+		"unknown setting":  {"tests/x.lua", `test("n", {from="to_do", to="done", want="pass", settings={require_asignee=true}})`, "tests/x.lua:1: case.settings.require_asignee: the manifest has no such setting"},
+		"setting type":     {"tests/x.lua", `test("n", {from="to_do", to="done", want="pass", settings={require_assignee="yes"}})`, "case.settings.require_assignee: not a value of a boolean setting"},
 		"manifest setting": {"manifest.json", `{"id":"ab","name":"n","version":"1","api":1,"settings":[{"key":"a","title":"A","type":"date"}]}`, "setting a: the type is one of"},
 		"rule endless":     {"main.lua", "doska.rule.status(function(e) while true do end end)", "got broken \"it did not finish within 50 ms"},
 	} {
@@ -174,9 +184,9 @@ func TestFailureNamesFileAndLine(t *testing.T) {
 func TestTypeAndKeyOfACase(t *testing.T) {
 	dir := newExt(t)
 	put(t, dir, "main.lua", "doska.rule.status(function(e) return doska.refuse(e.issue.type .. \" \" .. e.issue.key) end)")
-	put(t, dir, "tests/rule.lua", `test("n", { from = "todo", to = "done", want = "refuse", text = "bug ZOO-1", issue = { type = "Bug", project = "ZOO" } })
-test("n", { from = "todo", to = "done", want = "refuse", text = "task DEMO-1", issue = { type = "" } })
-test("n", { from = "todo", to = "done", want = "refuse", text = "subtask ZOO-7", issue = { type = "sub-task", key = "ZOO-7" } })`)
+	put(t, dir, "tests/rule.lua", `test("n", { from = "to_do", to = "done", want = "refuse", text = "bug ZOO-1", issue = { type = "Bug", project = "ZOO" } })
+test("n", { from = "to_do", to = "done", want = "refuse", text = "task DEMO-1", issue = { type = "" } })
+test("n", { from = "to_do", to = "done", want = "refuse", text = "subtask ZOO-7", issue = { type = "sub-task", key = "ZOO-7" } })`)
 	if code, out := run("test", dir); code != exitOK {
 		t.Error(out)
 	}
@@ -241,14 +251,14 @@ type capture struct {
 	event map[string]any
 }
 
-func (c *capture) Ask(_ string, _ int64, facts func() (map[string]any, error)) (_ []issue.RuleAnswer, err error) {
-	c.event, err = facts()
+func (c *capture) Ask(e *issue.RuleEvent) (_ []issue.RuleAnswer, err error) {
+	c.event, err = e.Facts()
 	return nil, err
 }
 
 // The event the board builds holds what the description says, and nothing else.
 func TestEventMatchesTheDescription(t *testing.T) {
-	c := &Case{Board: &Board{Project: "DEMO", Statuses: standardStatuses}, From: "todo", To: "done", Issue: map[string]any{
+	c := &Case{Board: &Board{Project: "DEMO", Statuses: StandardStatuses}, From: "to_do", To: "done", Issue: map[string]any{
 		"estimate": int64(1), "estimate_hours": 1.5, "value": int64(2), "labels": []any{"a"}, "branches": []any{"b"},
 		"fields": map[string]any{"cf_x": "y"}, "pulls": []any{map[string]any{}},
 		"checklists": map[string]any{"dor": []any{map[string]any{"text": "a"}}, "dod": []any{map[string]any{"text": "b"}}},
@@ -317,8 +327,8 @@ func TestStandardStatuses(t *testing.T) {
 		}
 		return out
 	}
-	if !slices.Equal(short(w.Statuses), short(standardStatuses)) {
-		t.Errorf("%v\n%v", short(w.Statuses), short(standardStatuses))
+	if !slices.Equal(short(w.Statuses), short(StandardStatuses)) {
+		t.Errorf("%v\n%v", short(w.Statuses), short(StandardStatuses))
 	}
 }
 
@@ -346,6 +356,12 @@ func TestBindingFollowsTheDescription(t *testing.T) {
 	for _, a := range luaapi.Answers {
 		want = append(want, a.Name)
 	}
+	for _, h := range luaapi.Helpers {
+		want = append(want, h.Name)
+	}
+	for _, f := range luaapi.Reads {
+		want = append(want, f.Name)
+	}
 	slices.Sort(want)
 	dir := newExt(t)
 	put(t, dir, "main.lua", `local names = {}
@@ -354,7 +370,7 @@ for k, v in pairs(doska) do
 end
 table.sort(names)
 doska.rule.status(function() return doska.refuse(table.concat(names, " ")) end)`)
-	put(t, dir, "tests/rule.lua", `test("n", { from = "todo", to = "done", want = "refuse", text = "`+strings.Join(want, " ")+`" })`)
+	put(t, dir, "tests/rule.lua", `test("n", { from = "to_do", to = "done", want = "refuse", text = "`+strings.Join(want, " ")+`" })`)
 	if code, out := run("test", dir); code != exitOK {
 		t.Error(out)
 	}
@@ -364,7 +380,7 @@ doska.rule.status(function() return doska.refuse(table.concat(names, " ")) end)`
 func TestDocsFollowTheDescription(t *testing.T) {
 	heading := regexp.MustCompile("^####? `(doska\\.[A-Za-z]+)`$")
 	row := regexp.MustCompile("^\\| `([a-z_]+\\??)` \\| `((?:[^`\\\\]|\\\\.)*)` \\|")
-	described := slices.Concat(luaapi.Classes, luaapi.TestClasses)
+	described := slices.Concat(luaapi.Classes, luaapi.TableClasses, luaapi.TestClasses, luaapi.ReadClasses(), []luaapi.Class{luaapi.BoardIssueClass()})
 	for _, file := range []string{"../../docs/extensions.md", "../../docs/extensions.ru.md"} {
 		raw, err := os.ReadFile(file)
 		if err != nil {
@@ -396,7 +412,7 @@ func TestDocsFollowTheDescription(t *testing.T) {
 		for _, limit := range []string{
 			fmt.Sprint(extension.CallTime.Milliseconds()), fmt.Sprint(extension.WriteTime.Milliseconds()),
 			fmt.Sprint(extension.CallMemory >> 20), fmt.Sprint(extension.MaxSource >> 10),
-			fmt.Sprint(extension.MaxFiles), fmt.Sprint(luarule.MaxText), fmt.Sprint(extension.MaxFails),
+			fmt.Sprint(extension.MaxFiles), fmt.Sprint(luarule.MaxText), fmt.Sprint(luaapi.MaxReads), fmt.Sprint(luaapi.MaxFound), fmt.Sprint(extension.MaxFails),
 		} {
 			if !regexp.MustCompile(`\| ` + limit + `( \S+)? \|`).Match(raw) {
 				t.Errorf("%s: no limit %s in the table", file, limit)

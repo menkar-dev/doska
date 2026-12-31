@@ -137,10 +137,11 @@ func Main() {
 		log.Fatalf("база postgres: %v", err)
 	}
 	defer st.Close()
+	st.BoardURL = cfg.PublicURL
 	var opts []service.Option
-	// a trial: whoever wants it asks for it
-	if env("DOSKA_EXTENSIONS", "off") != "on" {
+	if env("DOSKA_EXTENSIONS", "on") == "off" {
 		opts = append(opts, service.WithoutExtensions())
+		log.Print("extensions are turned off by DOSKA_EXTENSIONS=off")
 	}
 	svc := service.New(st, opts...)
 	if err := st.DropChecklistTemplates(context.Background()); err != nil {
@@ -337,6 +338,7 @@ func Main() {
 	if err := svc.Usage().Flush(context.Background()); err != nil {
 		log.Printf("usage statistics: %v", err)
 	}
+	svc.Extensions().FlushAnswers(context.Background())
 	log.Print("остановлен")
 }
 

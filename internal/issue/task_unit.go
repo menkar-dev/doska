@@ -105,6 +105,9 @@ type TaskUnit interface {
 	// Extensions is nil when no rule can be asked in this write.
 	Extensions() RuleSession
 	RuleGit(ctx context.Context, task int64, project string) (RuleGit, error)
+	RuleFamily(ctx context.Context, task int64, parent *int64, project string) (RuleFamily, error)
+	RuleBoard() RuleBoard
+	Neighbours() NeighbourReads
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 	Stamp() string
 }
@@ -168,12 +171,13 @@ type scope struct {
 	Sink
 	LinkTx
 	Lists
+	NeighbourReads
 	u TaskUnit
 }
 
 // Ни запросов, ни решений, только раздача по репозиториям.
 func NewScope(u TaskUnit) Tx {
-	return scope{TaskTx: u.Tasks(), Rules: UnitRules(u), WorkflowReader: u.Workflows(), Sink: u, LinkTx: u.Links(), Lists: u.Checklists(), u: u}
+	return scope{TaskTx: u.Tasks(), Rules: UnitRules(u), WorkflowReader: u.Workflows(), Sink: u, LinkTx: u.Links(), Lists: u.Checklists(), NeighbourReads: u.Neighbours(), u: u}
 }
 
 func (s scope) ParentOf(ctx context.Context, id int64) (int64, error) {
@@ -185,6 +189,10 @@ func (s scope) Extensions() RuleSession                        { return s.u.Exte
 func (s scope) RuleGit(ctx context.Context, task int64, project string) (RuleGit, error) {
 	return s.u.RuleGit(ctx, task, project)
 }
+func (s scope) RuleFamily(ctx context.Context, task int64, parent *int64, project string) (RuleFamily, error) {
+	return s.u.RuleFamily(ctx, task, parent, project)
+}
+func (s scope) RuleBoard() RuleBoard          { return s.u.RuleBoard() }
 func (s scope) Author(a string) string        { return AuthorOr(a) }
 func (s scope) Stamp() string                 { return s.u.Stamp() }
 func (s scope) RankOverflow(rank string) bool { return RankOverflow(rank) }

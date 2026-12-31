@@ -179,9 +179,15 @@ func pgApplyStandardStep(t *testing.T, db *sql.DB) {
 		if err != nil {
 			return err
 		}
-		if err := standardWorkflowPG(ctx, tx); err != nil {
-			tx.Rollback(ctx)
-			return err
+		for _, step := range []func() error{
+			func() error { _, err := tx.Exec(ctx, `CREATE TABLE fresh_init(x INTEGER)`); return err },
+			func() error { return standardWorkflowPG(ctx, tx) },
+			func() error { _, err := tx.Exec(ctx, `DROP TABLE fresh_init`); return err },
+		} {
+			if err := step(); err != nil {
+				tx.Rollback(ctx)
+				return err
+			}
 		}
 		return tx.Commit(ctx)
 	})

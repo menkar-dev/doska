@@ -3,8 +3,7 @@
 "workflow": {
  "name": "Vet web delivery",
  "statuses": [
-  {"key": "todo", "label": "Backlog", "color": "#868e96", "category": "backlog"},
-  {"key": "ready", "label": "To Do", "color": "#495057", "category": "active", "queue": true},
+  {"key": "to_do", "label": "To Do", "color": "#495057", "category": "backlog"},
   {"key": "in_progress", "label": "In Progress", "color": "#3b5bdb", "category": "active", "wip": 4},
   {"key": "review", "label": "Code Review", "color": "#0c8599", "category": "active", "wip": 3},
   {"key": "qa", "label": "Testing", "color": "#5f3dc4", "category": "active", "wip": 3},
@@ -14,15 +13,14 @@
   {"key": "cancelled", "label": "Won't Do", "color": "#adb5bd", "category": "cancelled"}
  ],
  "transitions": {
-  "todo": ["ready", "waiting_owner", "cancelled"],
-  "ready": ["todo", "in_progress", "waiting_owner", "cancelled"],
-  "in_progress": ["ready", "review", "waiting_owner", "waiting_device", "cancelled"],
-  "review": ["ready", "in_progress", "qa", "waiting_owner"],
-  "qa": ["ready", "waiting_owner", "waiting_device", "done"],
-  "waiting_owner": ["todo", "ready", "in_progress", "review", "qa", "done", "cancelled"],
-  "waiting_device": ["ready", "qa", "done", "cancelled"],
-  "done": ["todo", "ready"],
-  "cancelled": ["todo"]
+  "to_do": ["in_progress", "waiting_owner", "cancelled"],
+  "in_progress": ["to_do", "review", "waiting_owner", "waiting_device", "cancelled"],
+  "review": ["to_do", "in_progress", "qa", "waiting_owner"],
+  "qa": ["to_do", "waiting_owner", "waiting_device", "done"],
+  "waiting_owner": ["to_do", "in_progress", "review", "qa", "done", "cancelled"],
+  "waiting_device": ["to_do", "qa", "done", "cancelled"],
+  "done": ["to_do"],
+  "cancelled": ["to_do"]
  }
 },
 "users": [
@@ -141,7 +139,7 @@
  {"ref": "m6", "epic": "ep-admin", "title": "Holiday banner", "points": 2, "pri": 2, "who": "nina", "labels": ["ui"], "sprints": [7], "work": [6], "status": "in_progress", "due": -1},
  {"ref": "m7", "epic": "ep-admin", "title": "Export visits to CSV", "points": 3, "pri": 2, "who": "priya", "labels": ["api"], "age": 6, "due": 4},
  {"ref": "p10", "epic": "ep-platform", "type": "bug", "title": "Memory leak in PDF export", "points": 3, "pri": 0, "who": "atlas-dev", "labels": ["performance"], "sprints": [7], "added": 6, "work": [6], "status": "review"},
- {"ref": "p11", "epic": "ep-platform", "title": "Virtual threads for web", "points": 2, "pri": 3, "who": "atlas-dev", "labels": ["performance"], "sprints": [7], "status": "ready"},
+ {"ref": "p11", "epic": "ep-platform", "title": "Virtual threads for web", "points": 2, "pri": 3, "who": "atlas-dev", "labels": ["performance"], "sprints": [7], "status": "to_do"},
  {"ref": "b11", "epic": "ep-booking", "title": "Waiting list for full days", "points": 3, "pri": 2, "who": "", "labels": ["api"], "age": 16},
  {"ref": "a8", "epic": "ep-admin", "title": "Two owners for one pet", "points": 3, "pri": 2, "who": "nina", "labels": ["db"], "sprints": [7], "status": "waiting_owner", "work": [3], "desc": "Divorced owners both want the reminders. Who may cancel a visit?"},
 
@@ -157,14 +155,14 @@
  {"ref": "p12", "epic": "ep-platform", "title": "Metrics to Grafana", "points": 3, "pri": 2, "who": "", "labels": ["ci"], "age": 33},
  {"ref": "p13", "epic": "ep-platform", "type": "bug", "title": "Login page N+1", "points": 2, "pri": 2, "who": "", "labels": ["performance", "db"], "age": 4},
  {"ref": "b12", "epic": "ep-booking", "title": "Book for two pets at once", "points": 5, "pri": 2, "who": "", "labels": ["ui"], "age": 18},
- {"ref": "b13", "epic": "ep-booking", "type": "bug", "title": "Back button books twice", "points": 3, "pri": 1, "who": "", "labels": ["ui"], "age": 3, "status": "todo"},
+ {"ref": "b13", "epic": "ep-booking", "type": "bug", "title": "Back button books twice", "points": 3, "pri": 1, "who": "", "labels": ["ui"], "age": 3, "status": "to_do"},
  {"ref": "z1", "title": "Dark mode for the night shift", "points": 3, "pri": 3, "who": "", "labels": ["ui"], "age": 50},
  {"ref": "z2", "title": "Accessibility audit", "points": 5, "pri": 2, "who": "", "labels": ["ui", "tests"], "age": 12, "due": 25},
  {"ref": "z3", "title": "Cat or dog: which page first?", "pri": 3, "who": "maya", "age": 7},
 
  {"ref": "s1", "parent": "y2", "type": "subtask", "title": "Payment intent endpoint", "points": 2, "who": "atlas-dev", "sprints": [7], "work": [2, 5]},
  {"ref": "s2", "parent": "y2", "type": "subtask", "title": "Card form on the site", "points": 3, "who": "nova-dev", "sprints": [7], "work": [4], "status": "in_progress"},
- {"ref": "s3", "parent": "y2", "type": "subtask", "title": "3-D Secure redirect", "points": 2, "who": "atlas-dev", "sprints": [7], "status": "ready"},
+ {"ref": "s3", "parent": "y2", "type": "subtask", "title": "3-D Secure redirect", "points": 2, "who": "atlas-dev", "sprints": [7], "status": "to_do"},
  {"ref": "s4", "parent": "v6", "type": "subtask", "title": "Reminder e-mail text", "points": 1, "who": "maya", "sprints": [6], "work": [1, 3], "v": "1.1"},
  {"ref": "s5", "parent": "v6", "type": "subtask", "title": "One-tap booking link", "points": 3, "who": "nova-dev", "sprints": [6], "work": [2, 6], "v": "1.1"},
  {"ref": "s6", "parent": "h2", "type": "subtask", "title": "Dosage validation", "points": 2, "who": "atlas-dev", "sprints": [6], "work": [5, 9], "v": "1.1"}

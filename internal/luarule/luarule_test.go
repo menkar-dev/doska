@@ -2,8 +2,11 @@ package luarule
 
 import (
 	"errors"
+	"fmt"
+	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -123,32 +126,70 @@ func TestHostileScripts(t *testing.T) {
 // drain waits for the engine to end what was left behind, so that the next test does not meet the cap.
 func drain(t *testing.T) {
 	t.Helper()
-	for at := time.Now(); abandoned.Load() > 0; time.Sleep(10 * time.Millisecond) {
+	for at := time.Now(); abandoned.Load()+abandonedTrial.Load() > 0; time.Sleep(10 * time.Millisecond) {
 		if time.Since(at) > time.Minute {
 			t.Fatal("the engine does not end what was left behind")
 		}
 	}
 }
 
-func TestAbandonedCallsAreBounded(t *testing.T) {
-	drain(t)
-	defer drain(t)
-	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(`local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`))}}, nil, test)
+const endless = `local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`
+
+func compiled(t *testing.T, body string) *Program {
+	t.Helper()
+	p, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(body))}}, nil, test)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 3 * maxAbandoned {
-		p.Run(map[string]any{}, nil, test)
+	return p
+}
+
+func TestAbandonedCallsAreBounded(t *testing.T) {
+	drain(t)
+	defer drain(t)
+	trial := test
+	trial.Trial = true
+	for _, c := range []struct {
+		limits Limits
+		left   *atomic.Int32
+		most   int32
+	}{{test, &abandoned, maxAbandoned}, {trial, &abandonedTrial, maxTrial}} {
+		drain(t)
+		programs := make([]*Program, 3*c.most)
+		for i := range programs {
+			programs[i] = compiled(t, endless)
+		}
+		for _, p := range programs {
+			p.Run(map[string]any{}, nil, c.limits)
+		}
+		last := programs[len(programs)-1]
+		if n := c.left.Load(); n > c.most {
+			t.Errorf("%d calls left behind", n)
+		}
+		at := time.Now()
+		if _, err := last.Run(map[string]any{}, nil, c.limits); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTime) {
+			t.Error(err)
+		}
+		if n, d := c.left.Load(), time.Since(at); n == c.most && d > 20*time.Millisecond {
+			t.Errorf("over the cap a call still waited %v", d)
+		}
 	}
-	if n := abandoned.Load(); n > maxAbandoned {
-		t.Errorf("%d calls left behind", n)
-	}
-	at := time.Now()
-	if _, err := p.Run(map[string]any{}, nil, test); !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTime) {
-		t.Error(err)
-	}
-	if n, d := abandoned.Load(), time.Since(at); n == maxAbandoned && d > 20*time.Millisecond {
-		t.Errorf("over the cap a call still waited %v", d)
+}
+
+// Calls that never end, of the editor and of one extension, leave a place for the rule of another.
+func TestLeftBehindCallsLeaveAPlace(t *testing.T) {
+	drain(t)
+	defer drain(t)
+	bad, good := compiled(t, endless), compiled(t, `return doska.warn("asked")`)
+	trial := test
+	trial.Trial = true
+	for name, l := range map[string]Limits{"editor": trial, "one extension": test} {
+		for range 2 * maxAbandoned {
+			bad.Run(map[string]any{}, nil, l)
+		}
+		if v, err := good.Run(map[string]any{}, nil, test); err != nil || v.Text != "asked" {
+			t.Errorf("after calls of %s: %v %v", name, v, err)
+		}
 	}
 }
 
@@ -186,8 +227,9 @@ func TestStateIsNotKeptBetweenCalls(t *testing.T) {
 
 func TestEveryGlobalName(t *testing.T) {
 	r, env := newRuntime()
-	var h rt.Value
-	registerAPI(r, env, nil, &h, map[*rt.Table]Verdict{})
+	registerAPI(r, env, nil, newLoaded(), map[*rt.Table]Verdict{})
+	registerReads(r, env, newLoaded(), Limits{}, nil)
+	registerGlobals(r, env, nil, nil)
 	var names []string
 	walk := func(prefix string, tb *rt.Table, f func(string, rt.Value)) {
 		k := rt.NilValue
@@ -209,8 +251,51 @@ func TestEveryGlobalName(t *testing.T) {
 	})
 	slices.Sort(names)
 	got := strings.Join(names, " ")
-	const want = "_G _VERSION assert doska doska.refuse doska.rule doska.settings doska.warn error getmetatable ipairs math math.abs math.acos math.asin math.atan math.ceil math.cos math.deg math.exp math.floor math.fmod math.frexp math.huge math.ldexp math.log math.max math.maxinteger math.min math.mininteger math.modf math.pi math.rad math.random math.randomseed math.sin math.sqrt math.tan math.tointeger math.type math.ult next pairs pcall rawequal rawget rawlen rawset select setmetatable string string.byte string.char string.find string.format string.gmatch string.gsub string.len string.lower string.match string.pack string.packsize string.rep string.reverse string.sub string.unpack string.upper table table.concat table.create table.insert table.move table.pack table.remove table.sort table.unpack tonumber tostring type utf8 utf8.char utf8.charpattern utf8.codepoint utf8.codes utf8.len utf8.offset xpcall"
+	const want = "_G _VERSION assert doska doska.date_add doska.date_diff doska.issue doska.pick doska.refuse doska.related doska.rule doska.search doska.settings doska.validate doska.warn error getmetatable ipairs math math.abs math.acos math.asin math.atan math.ceil math.cos math.deg math.exp math.floor math.fmod math.frexp math.huge math.ldexp math.log math.max math.maxinteger math.min math.mininteger math.modf math.pi math.rad math.random math.randomseed math.sin math.sqrt math.tan math.tointeger math.type math.ult next pairs pcall print rawequal rawget rawlen rawset require select setmetatable string string.byte string.char string.find string.format string.gmatch string.gsub string.len string.lower string.match string.pack string.packsize string.rep string.reverse string.sub string.unpack string.upper table table.concat table.create table.insert table.move table.pack table.remove table.sort table.unpack tonumber tostring type utf8 utf8.char utf8.charpattern utf8.codepoint utf8.codes utf8.len utf8.offset xpcall"
 	if got != want {
 		t.Fatalf("the names a script sees changed:\n%s", got)
+	}
+}
+
+// A short piece of a large text must not keep the large one alive.
+func TestShortTextsDoNotHoldLargeOnes(t *testing.T) {
+	const n, large = 20, 10 << 20
+	limits := Limits{Time: 5 * time.Second, Memory: 16 << 20}
+	big := fmt.Sprintf("local s = ('x'):rep(%d) ", large)
+	refuse, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(big + "return doska.refuse(s:sub(1, 8))"))}}, nil, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, one := range map[string]func() (any, error){
+		"answer": func() (any, error) { return refuse.Run(map[string]any{}, nil, limits) },
+		"error": func() (any, error) {
+			_, err := Record(File{Name: "tests/a.lua", Source: []byte(big + "error(s:sub(1, 8), 0)")}, []string{"test"}, limits)
+			if err == nil || !strings.Contains(err.Error(), "xxxxxxxx") {
+				return nil, fmt.Errorf("the error of the script: %v", err)
+			}
+			return err, nil
+		},
+		"name of a case": func() (any, error) {
+			return Record(File{Name: "tests/a.lua", Source: []byte(big + "test(s:sub(1, 8))")}, []string{"test"}, limits)
+		},
+		"key of a table": func() (any, error) {
+			return Record(File{Name: "tests/a.lua", Source: []byte(big + "test({[s:sub(1, 8)] = 1})")}, []string{"test"}, limits)
+		},
+	} {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		held := make([]any, n)
+		for i := range held {
+			if held[i], err = one(); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		runtime.GC()
+		runtime.ReadMemStats(&after)
+		if grew := int64(after.HeapAlloc) - int64(before.HeapAlloc); grew > 3*large {
+			t.Errorf("%s: %d answers hold %d MB", name, n, grew>>20)
+		}
+		runtime.KeepAlive(held)
 	}
 }

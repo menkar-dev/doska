@@ -19,12 +19,17 @@ import (
 
 func extZip(t *testing.T, id, version, script string) []byte {
 	t.Helper()
-	var b bytes.Buffer
-	w := zip.NewWriter(&b)
-	for name, text := range map[string]string{
+	return zipOf(t, map[string]string{
 		"manifest.json": fmt.Sprintf(`{"id":%q,"name":"Rule %s","version":%q,"api":1,"author":"Thistlepaw Dev"}`, id, id, version),
 		"main.lua":      "doska.rule.status(function(e) " + script + " end)",
-	} {
+	})
+}
+
+func zipOf(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for name, text := range files {
 		f, err := w.Create(name)
 		store.Must(t, err)
 		f.Write([]byte(text))
@@ -58,7 +63,7 @@ func (e *extEnv) use(t *testing.T, id, project string, strict bool) {
 func (e *extEnv) card(t *testing.T, title string) int64 {
 	t.Helper()
 	var v struct{ ID int64 }
-	store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": title, "project": "infra", "status": "todo"}, 201), &v))
+	store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": title, "project": "infra"}, 201), &v))
 	return v.ID
 }
 
@@ -159,7 +164,7 @@ return doska.refuse(keys(e) .. " / " .. keys(e.issue) .. " / " .. e.issue.blocke
 	e.owner.want(t, "POST", fmt.Sprintf("/api/v1/issues/%d/links", id), map[string]any{"type": "blocked_by", "to": blocker}, 200)
 	e.owner.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"tags": []string{"ui"}, "create_labels": true}, 200)
 	out := e.move(t, id, "in_progress", false, 400)
-	want := "from issue to who / assignee blockers_open branches checklists description due fields fix_version key labels priority project pulls sprint start_date title type / 1 1"
+	want := "by comment event from issue sprint to today who why / assignee blockers_open branches checklists closed description due fields fix_version key labels parent priority project pulls sprint start_date status subtasks_open title type url / 1 1"
 	if !strings.Contains(out, want) {
 		t.Errorf("a rule sees other than\n%s\n%s", want, out)
 	}
@@ -450,28 +455,6 @@ func TestExtensionStartFlag(t *testing.T) {
 	e.move(t, id, "review", false, 200)
 	if !strings.Contains(string(e.owner.want(t, "GET", "/settings/workspace", nil, 200)), "DOSKA_EXTENSIONS") {
 		t.Error("the page does not say why nothing runs")
-	}
-}
-
-func TestABoardWithoutExtensionsDoesNotMentionThem(t *testing.T) {
-	st, err := store.OpenMem(t, 7*24*time.Hour)
-	store.Must(t, err)
-	t.Cleanup(func() { st.Close() })
-	_, err = st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"})
-	store.Must(t, err)
-	store.Must(t, st.SetPassword(context.Background(), store.OwnerUser, "owner-password-1"))
-	h, err := newEnrollingHandlerWith(st, service.New(st, service.WithoutExtensions()), Config{AllowedHosts: []string{"*"}, Token: usersToken})
-	store.Must(t, err)
-	srv := httptest.NewServer(h)
-	t.Cleanup(srv.Close)
-	owner := mustLogin(t, srv, "owner", "owner-password-1")
-	for _, at := range []string{"/settings/workspace", "/settings/projects/infra"} {
-		page := string(owner.want(t, "GET", at, nil, 200))
-		for _, bad := range []string{`href="#extensions"`, `id="extensions"`, "DOSKA_EXTENSIONS"} {
-			if strings.Contains(page, bad) {
-				t.Errorf("%s has %s", at, bad)
-			}
-		}
 	}
 }
 

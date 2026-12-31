@@ -31,7 +31,7 @@ type WorkflowTx interface {
 	// an empty workflow owned by the project, under a free name
 	InsertPrivateWorkflow(ctx context.Context, project string) (int64, error)
 	// the columns a new simple project starts with
-	SimpleTemplate() []workflow.WStatus
+	SimpleTemplate(full *workflow.Workflow) []workflow.WStatus
 	// Удалённые статусы к этому моменту уже без карточек.
 	WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error
 	// За пределами порядка, чтобы карточки было куда перевезти.

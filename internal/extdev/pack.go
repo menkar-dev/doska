@@ -3,8 +3,6 @@
 package extdev
 
 import (
-	"archive/zip"
-	"bytes"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -35,31 +33,25 @@ func Build(dir string) (*Built, error) {
 	if err != nil {
 		return nil, err
 	}
-	var buf bytes.Buffer
-	w := zip.NewWriter(&buf)
-	for _, f := range files {
-		h := &zip.FileHeader{Name: f.Name, Method: zip.Deflate}
-		h.SetMode(0o644)
-		out, err := w.CreateHeader(h)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := out.Write([]byte(f.Text)); err != nil {
-			return nil, err
-		}
-	}
-	if err := w.Close(); err != nil {
-		return nil, err
-	}
-	p, err := extension.Read(buf.Bytes())
+	return BuildFiles(files)
+}
+
+// BuildFiles is Build for files held in memory; tests among them are left out.
+func BuildFiles(files []extension.File) (*Built, error) {
+	files = slices.DeleteFunc(slices.Clone(files), func(f extension.File) bool { return extension.IsTest(f.Name) })
+	data, err := extension.Zip(files)
 	if err != nil {
 		return nil, err
 	}
-	prog, err := p.Compile()
+	p, err := extension.Read(data)
 	if err != nil {
 		return nil, err
 	}
-	return &Built{buf.Bytes(), p, prog}, nil
+	prog, err := p.Verify()
+	if err != nil {
+		return nil, err
+	}
+	return &Built{data, p, prog}, nil
 }
 
 // collect takes every file but what is the author's own: hidden ones, tests/, types/ and packed zips.

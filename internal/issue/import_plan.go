@@ -352,6 +352,12 @@ func SuggestImportStatus(w *workflow.Workflow, value string, resolved bool) stri
 			return s.Key
 		}
 	}
+	// the workflow may call its backlog status otherwise: To Do
+	if strings.EqualFold(value, "backlog") {
+		if s := w.InitialStatus(); s != nil {
+			return s.Key
+		}
+	}
 	if value == "" {
 		if s := w.InitialStatus(); s != nil {
 			return s.Key

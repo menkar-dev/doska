@@ -303,7 +303,11 @@ func (a *app) routesUI(mux Mux) {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-cache")
+		cache := "no-cache"
+		if r.URL.RawQuery != "" && r.URL.RequestURI() == editorScript { // its address changes with its content
+			cache = "public, max-age=31536000, immutable"
+		}
+		w.Header().Set("Cache-Control", cache)
 		files.ServeHTTP(w, r)
 	}))
 	mux.HandleFunc("GET /{$}", a.pageBoard)
@@ -314,6 +318,7 @@ func (a *app) routesUI(mux Mux) {
 	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)
 	mux.HandleFunc("GET /settings/workspace", a.pageSettingsWorkspace)
 	mux.HandleFunc("GET /settings/extensions/{id}", a.pageExtension)
+	mux.HandleFunc("GET /settings/new-rule", a.pageNewRule)
 	mux.HandleFunc("GET /settings/import", a.pageImport)
 	mux.HandleFunc("GET /settings/users", a.pageUsers)
 	mux.HandleFunc("GET /settings/permissions", a.pagePermissions)
@@ -1841,16 +1846,15 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		c.Scripts = append(c.Scripts, "/static/launch.js")
 	}
 	var ext *projectExtensions
-	// a simple project keeps the rules it has, without their settings
-	if proj.Mode != "simple" {
-		list, err := a.svc.Extensions().ForProject(ctx, proj.Key)
-		if err != nil {
-			uiErr(w, r, err)
-			return
-		}
-		if len(list) > 0 {
-			ext = &projectExtensions{Project: proj.Key, ReadOnly: proj.Archived, AllOff: a.svc.Extensions().AllOff(), MaxFails: extension.MaxFails, List: list}
-		}
+	list, err := a.svc.Extensions().ForProject(ctx, proj.Key)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
+	// a simple project keeps the rules it has: they are named and not changed there
+	asleep := proj.Mode == "simple"
+	if len(list) > 0 && (!asleep || slices.ContainsFunc(list, func(e service.ProjectExtensionDTO) bool { return e.On })) {
+		ext = &projectExtensions{Asleep: asleep, Project: proj.Key, ReadOnly: proj.Archived, AllOff: a.svc.Extensions().AllOff(), MaxFails: extension.MaxFails, List: list}
 	}
 	a.render(w, r, a.pg(r).settings, struct {
 		common

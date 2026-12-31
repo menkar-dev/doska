@@ -2,6 +2,7 @@
 # Публикует образ версии из internal/view/version.go: <REPO>:<версия> и :latest, для amd64 и arm64 (образ публичный).
 # Собирает из свежего клона тега v<версия>, взятого с origin: файлы рабочей копии в образ не попадают.
 #   PUBLISH_LATEST=0    — без latest
+#   REISSUE=<тег>      — выпустить уже опубликованную версию заново; прежний образ сначала получает этот тег
 #   CHECKED=<полный sha> — тесты и govulncheck на этом коммите уже прошли в другом месте; иначе они идут здесь
 # Нужны docker login и buildx.
 set -euo pipefail
@@ -25,8 +26,19 @@ grep -q "^const release = \"$ver\"" internal/view/version.go || { echo "в те�
 
 # «нет такого тега» и «реестр не ответил» — разное: иначе сбой сети дал бы переписать выпущенное
 if out=$(docker buildx imagetools inspect "$REPO:$ver" 2>&1); then
-	echo "$REPO:$ver уже опубликован" >&2
-	exit 1
+	if [ -z "${REISSUE:-}" ]; then
+		echo "$REPO:$ver уже опубликован" >&2
+		exit 1
+	fi
+	# второй прогон не должен записать в запасной тег уже новый образ
+	if kept=$(docker buildx imagetools inspect "$REPO:$REISSUE" 2>&1); then
+		echo "прежний образ уже сохранён: $REPO:$REISSUE"
+	elif grep -qi "not found" <<<"$kept"; then
+		docker buildx imagetools create -t "$REPO:$REISSUE" "$REPO:$ver"
+	else
+		echo "реестр не ответил: $kept" >&2
+		exit 1
+	fi
 elif ! grep -qi "not found" <<<"$out"; then
 	echo "реестр не ответил: $out" >&2
 	exit 1
