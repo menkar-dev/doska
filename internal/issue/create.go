@@ -287,8 +287,17 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	}
 	custom := ""
 	if len(n.Values) > 0 {
-		if custom, _, err = ApplyValues(ctx, tx, ValueEdit{Project: n.Project, Values: n.Values}); err != nil {
+		if custom, _, err = ApplyValues(ctx, tx, ValueEdit{Project: n.Project, Type: typ, Values: n.Values}); err != nil {
 			return 0, err
+		}
+	}
+	screen, err := requiredScreen(ctx, tx, n.Project, typ)
+	if err != nil {
+		return 0, err
+	}
+	for _, f := range screen {
+		if !filledNew(n, custom, f.Key) {
+			return 0, requiredError(f)
 		}
 	}
 

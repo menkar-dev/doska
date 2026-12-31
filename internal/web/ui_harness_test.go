@@ -722,6 +722,7 @@ var keyDefs = map[string]struct {
 	vk, mod         int
 }{
 	"Enter":          {"Enter", "Enter", "\r", 13, 0},
+	"Ctrl+Enter":     {"Enter", "Enter", "", 13, 2},
 	"Escape":         {"Escape", "Escape", "", 27, 0},
 	"Backspace":      {"Backspace", "Backspace", "", 8, 0},
 	"Tab":            {"Tab", "Tab", "", 9, 0},
@@ -732,6 +733,7 @@ var keyDefs = map[string]struct {
 	"Alt+ArrowDown":  {"ArrowDown", "ArrowDown", "", 40, 1},
 	"Alt+ArrowLeft":  {"ArrowLeft", "ArrowLeft", "", 37, 1},
 	"Alt+ArrowRight": {"ArrowRight", "ArrowRight", "", 39, 1},
+	" ":              {" ", "Space", " ", 32, 0},
 	"?":              {"?", "Slash", "?", 191, 8},
 	"/":              {"/", "Slash", "/", 191, 0},
 	"Delete":         {"Delete", "Delete", "", 46, 0},

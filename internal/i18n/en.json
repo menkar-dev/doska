@@ -3680,5 +3680,17 @@
   "js.luatrial.save": "Save as a test",
   "js.luatrial.saved": "%s is added: check it and save the version",
   "js.luatrial.differs": "With names and texts replaced the rule answers otherwise: check the test.",
-  "js.luatrial.running": "Asking…"
+  "js.luatrial.running": "Asking…",
+  "err.field.required": "%s is required for this issue",
+  "err.field.off": "%s is not on the screen of this project and issue type",
+  "err.screen.unknown": "unknown field %q",
+  "err.screen.twice": "field %s is listed twice",
+  "err.screen.locked": "%s cannot be hidden or made optional",
+  "err.screen.not_on_create": "%s is not a field of the create form",
+  "err.screen.not_requirable": "%s cannot be required",
+  "err.screen.required_off_create": "%s is required, so it has to be on the create form",
+  "err.screen.simple": "project %s is in the simple mode and has no field configuration",
+  "au.screen_changed": "Field configuration changed (project %s, type %s)",
+  "js.issue.h_save_long": "Ctrl+Enter save",
+  "js.app.field_required": "Fill in: %s"
 }

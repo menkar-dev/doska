@@ -18,7 +18,8 @@ func fieldDef(key, name, typ, config string, pos int, archived bool) (issue.Fiel
 	return d, nil
 }
 
-func decorateValues(tasks []*Task, defs []issue.FieldDef) error {
+// decorateValues gives out the values of the fields that are on the screen of each issue.
+func decorateValues(ctx context.Context, q Querier, tasks []*Task, defs []issue.FieldDef) error {
 	var keys []string
 	texts := map[string]bool{}
 	for _, d := range defs {
@@ -30,9 +31,18 @@ func decorateValues(tasks []*Task, defs []issue.FieldDef) error {
 	if len(keys) == 0 {
 		return nil
 	}
+	var rows []issue.ScreenRow
+	read := false
 	for _, t := range tasks {
 		if t.Custom == "" || t.Custom == "{}" {
 			continue
+		}
+		if !read {
+			var err error
+			if rows, err = (valueRepo{q}).ScreenRows(ctx); err != nil {
+				return err
+			}
+			read = true
 		}
 		custom, err := issue.ParseCustom(t.Custom)
 		if err != nil {
@@ -40,7 +50,7 @@ func decorateValues(tasks []*Task, defs []issue.FieldDef) error {
 		}
 		for _, k := range keys {
 			v, ok := custom[k]
-			if !ok {
+			if !ok || issue.FieldOff(rows, t.Project, t.Type, k) {
 				continue
 			}
 			if t.Values == nil {
@@ -82,6 +92,47 @@ func (r valueRepo) FieldPeople(ctx context.Context, project string) ([]issue.Fie
 	return out, rows.Err()
 }
 
+func (r valueRepo) ScreenRows(ctx context.Context) ([]issue.ScreenRow, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT project, issue_type, field, on_create, on_view, required, pos FROM field_config`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.ScreenRow
+	for rows.Next() {
+		var x issue.ScreenRow
+		if err := rows.Scan(&x.Project, &x.Type, &x.Field, &x.OnCreate, &x.OnView, &x.Required, &x.Pos); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	if err := rows.Err(); err != nil || len(out) == 0 {
+		return out, err
+	}
+	simple, err := r.simpleProjects(ctx)
+	for i := range out {
+		out[i].Simple = simple
+	}
+	return out, err
+}
+
+func (r valueRepo) simpleProjects(ctx context.Context) ([]string, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT key FROM projects WHERE mode = 'simple'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		out = append(out, key)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) ValueReads() issue.ValueReads { return valueRepo{s.DB} }
 
 // fieldCache is what one operation has read of the definitions and of who may be named; the write lock keeps it true.
@@ -90,6 +141,8 @@ type fieldCache struct {
 	lists  map[string]*checklistField
 	defs   []issue.FieldDef
 	people map[string][]issue.FieldPerson
+	screen []issue.ScreenRow
+	asked  bool // screen is read
 }
 
 func (c *fieldCache) load(ctx context.Context, q Querier) (err error) {
@@ -103,6 +156,17 @@ func (c *fieldCache) load(ctx context.Context, q Querier) (err error) {
 func (t taskTx) CustomFields(ctx context.Context) ([]issue.FieldDef, error) {
 	err := t.known.load(ctx, t.q)
 	return t.known.defs, err
+}
+
+func (t taskTx) ScreenRows(ctx context.Context) ([]issue.ScreenRow, error) {
+	if !t.known.asked {
+		rows, err := valueRepo{t.q}.ScreenRows(ctx)
+		if err != nil {
+			return nil, err
+		}
+		t.known.screen, t.known.asked = rows, true
+	}
+	return t.known.screen, nil
 }
 
 func (t taskTx) FieldPeople(ctx context.Context, project string) ([]issue.FieldPerson, error) {
@@ -189,6 +253,25 @@ func (r fieldTx) FieldValues(ctx context.Context, key string) ([]json.RawMessage
 		out = append(out, custom[key])
 	}
 	return out, rows.Err()
+}
+
+func (r fieldTx) DropScreenProject(ctx context.Context, project string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM field_config WHERE project = ?`, project)
+	return err
+}
+
+// ReplaceScreen puts the rows of one scope instead of what it had.
+func (r fieldTx) ReplaceScreen(ctx context.Context, project, typ string, rows []issue.ScreenRow) error {
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM field_config WHERE project = ? AND issue_type = ?`, project, typ); err != nil {
+		return err
+	}
+	for _, x := range rows {
+		if _, err := r.tx.ExecContext(ctx, `INSERT INTO field_config(project, issue_type, field, on_create, on_view, required, pos)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, project, typ, x.Field, x.OnCreate, x.OnView, x.Required, x.Pos); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r fieldTx) ReindexField(ctx context.Context, key string) error {

@@ -21,6 +21,8 @@ type fakeTx struct {
 	wf    *workflow.Workflow
 }
 
+func (*fakeTx) ScreenRows(context.Context) ([]ScreenRow, error) { return nil, nil }
+
 func (f *fakeTx) ProjectWritable(context.Context, string) error {
 	f.calls = append(f.calls, "project")
 	return nil
@@ -103,7 +105,7 @@ type denyRepo struct {
 
 func (d *denyRepo) CheckWrite(context.Context, string, int64, []int64) error { return d.err }
 func (d *denyRepo) CheckUpdate(context.Context, int64, Patch) error          { return d.err }
-func (d *denyRepo) CheckTargets(context.Context, Patch, ...int64) error                { return d.err }
+func (d *denyRepo) CheckTargets(context.Context, Patch, ...int64) error      { return d.err }
 func (d *denyRepo) CheckIDs(context.Context, []string, ...int64) error       { return d.err }
 
 func ptr(v int) *int { return &v }

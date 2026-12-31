@@ -8,13 +8,14 @@ import (
 )
 
 type FieldService struct {
-	reads issue.ValueReads
-	units issue.AdminRepo
-	acl   Access
+	reads    issue.ValueReads
+	units    issue.AdminRepo
+	projects *ProjectService
+	acl      Access
 }
 
-func NewFieldService(reads issue.ValueReads, units issue.AdminRepo, acl Access) *FieldService {
-	return &FieldService{reads: reads, units: units, acl: acl}
+func NewFieldService(reads issue.ValueReads, units issue.AdminRepo, projects *ProjectService, acl Access) *FieldService {
+	return &FieldService{reads: reads, units: units, projects: projects, acl: acl}
 }
 
 func (s *Service) Fields() *FieldService { return s.fields }
