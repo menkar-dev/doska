@@ -15,7 +15,7 @@ type World struct {
 	Token string
 	// Tokens are accepted besides Token; a list limits one to those repositories, nil does not.
 	Tokens map[string][]string
-	Repos map[string]*Repo // by path
+	Repos  map[string]*Repo // by path
 	// Denied permissions of the token (gitserver.Perm… values).
 	Denied map[string]bool
 	// Mode is "" or one of: "token" (refused), "closed" (the repositories refuse the token), "limit", "broken" (no usable answer), "redirect" (to another host).
@@ -62,7 +62,9 @@ type Pull struct {
 }
 
 // New makes a world whose stub accepts @token.
-func New(token string) *World { return &World{Token: token, Repos: map[string]*Repo{}, Denied: map[string]bool{}, Tokens: map[string][]string{}} }
+func New(token string) *World {
+	return &World{Token: token, Repos: map[string]*Repo{}, Denied: map[string]bool{}, Tokens: map[string][]string{}}
+}
 
 // SHA is the id of the n-th commit of a test.
 func SHA(n int) string { return fmt.Sprintf("%040x", n) }

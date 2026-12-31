@@ -133,7 +133,7 @@ Reporter заводит задачи и работает только со св�
 
 Запуск агентов на своём компьютере прямо из карточки: [docs/runner.ru.md](docs/runner.ru.md).
 
-Свои поля задачи, через REST: [docs/fields.ru.md](docs/fields.ru.md).
+Свои поля задачи: [docs/fields.ru.md](docs/fields.ru.md).
 
 Своё правило перед сменой статуса на Lua: [docs/extensions.ru.md](docs/extensions.ru.md).
 

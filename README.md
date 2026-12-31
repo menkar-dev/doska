@@ -130,7 +130,7 @@ Everything the board can do: [docs/features.md](docs/features.md).
 
 Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
-Your own fields of an issue, defined over REST: [docs/fields.md](docs/fields.md).
+Your own fields of an issue: [docs/fields.md](docs/fields.md).
 
 Write your own rule before a status change, in Lua: [docs/extensions.md](docs/extensions.md).
 
