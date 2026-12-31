@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Update (migration 037): **the database is changed, the previous version does not start on an updated database, so make a copy first.** If an issue or a link holds a type, priority or link kind the board does not have, the update stops, names the rows and leaves the database untouched.
 - Settings → Workspace → Fields: an administrator adds, renames, orders, archives and restores custom fields and edits
   their options; each field shows how many issues hold a value of it.
 - Settings → Project → Fields: an administrator of a project chooses what the create form asks for, what an issue shows,
