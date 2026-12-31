@@ -269,16 +269,15 @@ func (r fieldTx) ReindexField(ctx context.Context, key string) error {
 	}
 	rows.Close()
 	var known fieldCache
+	texts := make([]searchRow, 0, len(docs))
 	for _, x := range docs {
 		text, err := known.searchDoc(ctx, r.tx, x.title, x.desc, x.refs, x.project, x.customs)
 		if err != nil {
 			return err
 		}
-		if err := setSearch(ctx, r.tx, x.id, text); err != nil {
-			return err
-		}
+		texts = append(texts, searchRow{x.id, text})
 	}
-	return nil
+	return setSearchRows(ctx, r.tx, texts)
 }
 
 // searchDoc is searchText plus the values of the text fields that are not archived.

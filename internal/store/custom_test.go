@@ -23,7 +23,7 @@ func TestPgUpgradeToCustomFields(t *testing.T) {
 	url := PgDBURL(raw, db)
 
 	// what 0.11.0 brings a database to
-	PgMigrations = all[:slices.Index(all, "schema_pg_028_second_step.sql")]
+	PgMigrations = all[:slices.Index(all, "schema_pg_035_custom_fields.sql")]
 	Must(t, MigratePG(ctx, url))
 	old, err := openPGDB(url)
 	Must(t, err)
