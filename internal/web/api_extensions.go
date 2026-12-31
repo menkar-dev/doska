@@ -27,6 +27,7 @@ func (a *app) routesExtensions(mux *router) {
 	mux.api("POST /extensions/{id}/versions", a.apiExtensionSave)
 	mux.api("POST /extensions/check", a.apiExtensionCheck)
 	mux.api("POST /extensions/test", a.apiExtensionTest)
+	mux.api("POST /extensions/trial", a.apiExtensionTrial)
 	mux.api("GET /extension-api", a.apiExtensionAPI)
 	mux.api("DELETE /extensions/{id}", func(w http.ResponseWriter, r *http.Request) {
 		err := a.svc.Extensions().Remove(r.Context(), r.PathValue("id"))
@@ -129,7 +130,7 @@ func (a *app) apiExtensionSave(w http.ResponseWriter, r *http.Request) {
 }
 
 // onBench reads the files and holds a person to a pace; false: the answer is written.
-func (a *app) onBench(w http.ResponseWriter, r *http.Request, in *extensionFiles) bool {
+func (a *app) onBench(w http.ResponseWriter, r *http.Request, in any) bool {
 	if p := issue.PrincipalOf(r.Context()); p != nil && !a.bench.Acquire(strconv.FormatInt(p.UserID, 10)) {
 		w.Header().Set("Retry-After", "1")
 		writeKey(w, r, http.StatusTooManyRequests, "err.ext.editor_busy")
@@ -157,6 +158,15 @@ func (a *app) apiExtensionTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := a.svc.Extensions().Test(r.Context(), in.Files)
+	reply(w, r, http.StatusOK, v, err)
+}
+
+func (a *app) apiExtensionTrial(w http.ResponseWriter, r *http.Request) {
+	var in service.ExtensionTrialIn
+	if !a.onBench(w, r, &in) {
+		return
+	}
+	v, err := a.svc.Extensions().Trial(r.Context(), in)
 	reply(w, r, http.StatusOK, v, err)
 }
 

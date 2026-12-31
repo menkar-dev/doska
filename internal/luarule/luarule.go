@@ -36,7 +36,8 @@ type File struct {
 type Limits struct {
 	Time   time.Duration
 	Memory uint64
-	Trial  bool // not a live change: a call left behind takes no place of the live ones
+	Trial  bool    // not a live change: a call left behind takes no place of the live ones
+	Print  *Output // what print writes to; nil: nowhere, as on a working board
 }
 
 // Verdict of a rule; an empty Kind lets the change pass.
@@ -113,7 +114,7 @@ const (
 
 var abandoned, abandonedTrial atomic.Int32
 
-// bounded touches nothing of the caller after it returns: the goroutine only reads the program and the event.
+// bounded touches nothing of the caller after it returns but Output: the goroutine only reads the program and the event.
 func (p *Program) bounded(event, settings map[string]any, l Limits) (Verdict, error) {
 	all, most := &abandoned, int32(maxAbandoned)
 	if l.Trial {
@@ -164,10 +165,11 @@ func (p *Program) run(event, settings map[string]any, l Limits) (v Verdict, err 
 	var handler rt.Value
 	verdicts := map[*rt.Table]Verdict{}
 	registerAPI(r, env, settings, &handler, verdicts)
+	files := registerGlobals(r, env, p.units, l.Print)
 	err = guard(r, l, func() error {
 		t := r.MainThread()
 		for _, u := range p.units {
-			if _, err := rt.Call1(t, rt.FunctionValue(r.LoadLuaUnit(u, rt.TableValue(env)))); err != nil {
+			if _, err := files.load(t, u.Source); err != nil {
 				return err
 			}
 		}
@@ -317,7 +319,16 @@ func registerAPI(r *rt.Runtime, env *rt.Table, settings map[string]any, handler 
 			return c.PushingNext1(t.Runtime, rt.TableValue(tb)), nil
 		}, 1, false))
 	}
+	fns = append(fns, registerHelpers(r, doska)...)
 	rt.SolemnlyDeclareCompliance(rt.ComplyCpuSafe|rt.ComplyMemSafe|rt.ComplyIoSafe|rt.ComplyTimeSafe, fns...)
+}
+
+// registerGlobals gives a rule what a test file has not.
+func registerGlobals(r *rt.Runtime, env *rt.Table, units []*code.Unit, out *Output) *modules {
+	files := newModules(env, units)
+	rt.SolemnlyDeclareCompliance(rt.ComplyCpuSafe|rt.ComplyMemSafe|rt.ComplyIoSafe|rt.ComplyTimeSafe,
+		registerPrint(r, env, out), files.register(r))
+	return files
 }
 
 // toValue copies plain Go data into Lua. The data is the board's own and already bounded.

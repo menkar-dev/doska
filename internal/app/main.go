@@ -337,6 +337,7 @@ func Main() {
 	if err := svc.Usage().Flush(context.Background()); err != nil {
 		log.Printf("usage statistics: %v", err)
 	}
+	svc.Extensions().FlushAnswers(context.Background())
 	log.Print("остановлен")
 }
 

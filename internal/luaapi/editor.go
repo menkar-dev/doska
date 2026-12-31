@@ -17,6 +17,7 @@ type Item struct {
 	Values   string  `json:"values,omitempty"`
 	Params   []Param `json:"params,omitempty"`
 	Tests    bool    `json:"tests,omitempty"` // only in files under tests/
+	Rules    bool    `json:"rules,omitempty"` // only in the other files
 }
 
 // Editor is this description as the editor on the board takes it: what is under each class, and the globals under "".
@@ -70,6 +71,14 @@ func ForEditor() Editor {
 	}
 	for _, a := range Answers {
 		fn(classDoska, a.Name, a.Doc, "doska.Answer", false, Param{"text", "string"})
+	}
+	for _, h := range Helpers {
+		fn(classDoska, h.Name, h.Doc, h.Returns, false, h.Params...)
+	}
+	for _, g := range Globals {
+		fn("", g.Name, g.Doc, g.Returns, false, g.Params...)
+		list := d.Classes[""]
+		list[len(list)-1].Rules = true
 	}
 	for _, t := range TestFunctions {
 		fn("", t.Name, t.Doc, "", true, t.Params...)

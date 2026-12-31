@@ -69,6 +69,9 @@ type Outcome struct {
 	Passed bool
 }
 
+// maxPrinted of all the cases of a run together, in bytes.
+const maxPrinted = 256 << 10
+
 // ErrNoTests: there is nothing to run.
 var ErrNoTests = errors.New("no tests")
 
@@ -95,6 +98,7 @@ func RunAll(ctx context.Context, files []extension.File) (done []Outcome, all in
 	if len(cases) == 0 {
 		return nil, 0, ErrNoTests
 	}
+	printed := 0
 	for _, c := range cases {
 		if ctx.Err() != nil {
 			break
@@ -102,6 +106,9 @@ func RunAll(ctx context.Context, files []extension.File) (done []Outcome, all in
 		got, broken, err := askRule(b, c)
 		if err != nil {
 			return nil, 0, fmt.Errorf("%s:%d: %w", c.File, c.Line, err)
+		}
+		if printed += len(got.Printed); printed > maxPrinted {
+			got.Printed = luarule.PrintCut
 		}
 		done = append(done, Outcome{Case: c, Got: got, Broken: broken, Passed: c.passed(got)})
 		if broken.Key == "ev.ext.time" || broken.Key == "ev.ext.busy" {
@@ -127,6 +134,8 @@ func locate(files []extension.File, err error) Problem {
 	if errors.As(err, &me) {
 		if me.Key == "err.ext.script" {
 			p.File, text = "main.lua", scriptText(me.Args)
+		} else if me.Key == "err.ext.name" || me.Key == "err.ext.name_near" {
+			text = fmt.Sprint(me.Args[0], ": ")
 		} else if i := slices.IndexFunc(files, func(f extension.File) bool { return f.Name == manifestFile }); i >= 0 {
 			if path, ok := manifestPath(me); ok {
 				p.File = manifestFile

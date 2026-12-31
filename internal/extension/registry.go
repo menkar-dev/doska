@@ -49,11 +49,14 @@ type Rule struct {
 
 // Registry keeps the compiled rules in memory, so that a write reads nothing about them.
 type Registry struct {
-	Trial bool // the rules are asked by the editor or a test, not by a change
+	Trial bool            // the rules are asked by the editor or a test, not by a change
+	Print *luarule.Output // where the rules of a trial print
 	mu    sync.Mutex
 	rules []*Rule
 	// Persist stores a report; it is called after the write, outside its lock.
 	Persist func(ctx context.Context, r issue.RuleReport)
+	// Answered takes the answers of a write, called as Persist is. It must not wait.
+	Answered func([]issue.ExtensionAnswer)
 }
 
 var _ issue.RuleSource = (*Registry)(nil)
@@ -96,6 +99,7 @@ type session struct {
 	spent   time.Duration
 	preview bool
 	report  issue.RuleReport
+	answers []issue.ExtensionAnswer
 }
 
 func (s *session) Preview() { s.preview = true }
@@ -133,8 +137,10 @@ func (s *session) Ask(project string, task int64, facts func() (map[string]any, 
 		}
 		limit := min(CallTime, left)
 		at := time.Now()
-		v, err := r.Program.Run(event, r.Settings[project], luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial})
-		s.spent += time.Since(at)
+		v, err := r.Program.Run(event, r.Settings[project], luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial, Print: s.g.Print})
+		took := time.Since(at)
+		s.spent += took
+		s.note(r, task, event, v.Kind, took, err)
 		if err == nil {
 			s.succeeded(r)
 			if v.Kind != "" {
@@ -157,6 +163,11 @@ func (s *session) Created(task int64) {
 	for i := range s.report.Failures {
 		if s.report.Failures[i].Task == 0 {
 			s.report.Failures[i].Task = task
+		}
+	}
+	for i := range s.answers {
+		if s.answers[i].Task == 0 {
+			s.answers[i].Task = task
 		}
 	}
 }
@@ -214,4 +225,26 @@ func (s *session) End(ctx context.Context) {
 	if (len(s.report.Failures) > 0 || len(s.report.States) > 0) && s.g.Persist != nil {
 		s.g.Persist(ctx, s.report)
 	}
+	if len(s.answers) > 0 {
+		s.g.Answered(s.answers)
+	}
+}
+
+func (s *session) note(r *Rule, task int64, event map[string]any, kind string, took time.Duration, err error) {
+	if s.preview || s.g.Answered == nil {
+		return
+	}
+	switch {
+	case err != nil:
+		kind = issue.RuleBroken
+	case kind == "":
+		kind = issue.RulePass
+	}
+	key := func(end string) string {
+		st, _ := event[end].(map[string]any)
+		k, _ := st["key"].(string)
+		return k
+	}
+	who, _ := event["who"].(string)
+	s.answers = append(s.answers, issue.ExtensionAnswer{Extension: r.ID, Who: who, Task: task, From: key("from"), To: key("to"), Kind: kind, Took: took})
 }

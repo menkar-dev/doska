@@ -95,6 +95,8 @@ var exceptions = map[string]exception{
 	"internal/store/demo_repo.go:demoRemoveUser":                  {"a3b63bcf", "литералы из таблицы в самой функции"},
 	"internal/store/demo_repo.go:exists":                          {"e4db10a7", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/demo_repo.go:freeName":                        {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+
+	"internal/store/extension_answers_repo.go:LatestExtensionAnswers": {"a47288a6", "AndVis — ключи проектов проверенного вида; расширение и предел — плейсхолдерами"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}
