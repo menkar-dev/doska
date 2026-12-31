@@ -19,7 +19,7 @@ const testToken = "test-token-0123456789abcdef"
 
 const (
 	testOwnerPassword = "owner-password-1"
-	ownerLoginForm         = "username=owner&password=" + testOwnerPassword
+	ownerLoginForm    = "username=owner&password=" + testOwnerPassword
 )
 
 var testSessionKey = []byte("invented-session-signing-key-of-the-tests")
