@@ -216,15 +216,6 @@ func (e *RuleEvent) Facts() (map[string]any, error) {
 	if err := json.Unmarshal([]byte(e.reads.fields()), &fields); err != nil {
 		fields = map[string]any{}
 	}
-	defs, err := e.tx.CustomFields(e.ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, d := range defs {
-		if !d.In(e.State.Project) {
-			delete(fields, d.Key)
-		}
-	}
 	lists := map[string]any{}
 	for field, name := range map[string]string{FieldDoR: "dor", FieldDoD: "dod"} {
 		items, err := e.Checklist(field)
@@ -237,6 +228,18 @@ func (e *RuleEvent) Facts() (map[string]any, error) {
 		}
 		lists[name] = out
 		delete(fields, field)
+	}
+	// an issue without values costs no read
+	if len(fields) > 0 {
+		defs, err := e.tx.CustomFields(e.ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range defs {
+			if !d.In(e.State.Project) {
+				delete(fields, d.Key)
+			}
+		}
 	}
 	iss["fields"], iss["checklists"] = fields, lists
 
