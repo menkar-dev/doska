@@ -72,6 +72,8 @@ var unfiltered = reasons(map[string][]string{
 	},
 	"правило расширения видит свой проект, о чужой задаче — только закрыта ли она": {
 		"store/extension_repo.go:ruleFamily",
+		"store/rule_read_repo.go:ruleIssueCols",
+		"store/rule_read_repo.go:ruleReadRepo.RuleRelated",
 	},
 	"невидимые концы связей скрывает decorateIn и сценарий": {
 		"store/task_repo.go:taskRepo.Links",

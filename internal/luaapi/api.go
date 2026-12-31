@@ -153,7 +153,7 @@ var TestClasses = []Class{
 	{Name: "doska.Case", Doc: "One change to try and the answer expected.", Fields: []Field{
 		{Name: "event", Type: "string", Optional: true, Doc: `"status" when not given.`, Values: ValuesEvent},
 		{Name: "rule", Type: "string", Optional: true, Doc: "Name of the only check to ask; all of them when not given."},
-		{Name: "issue", Type: "doska.CaseIssue", Optional: true, Doc: "What differs from an empty task."},
+		{Name: "issue", Type: "doska.CaseIssue|string", Optional: true, Doc: "What differs from an empty task, or the key of an issue of the board."},
 		{Name: "from", Type: "string", Doc: `Key of the status before; "" for a new issue.`, Values: ValuesStatus},
 		{Name: "to", Type: "string", Doc: "Key of the status after.", Values: ValuesStatus},
 		{Name: "who", Type: "string", Optional: true, Doc: `"tester" when not given.`},
@@ -169,6 +169,7 @@ var TestClasses = []Class{
 		{Name: "project", Type: "string", Optional: true, Doc: `"DEMO" when not given.`},
 		{Name: "today", Type: "string", Optional: true, Doc: "Date of the board, YYYY-MM-DD; the real one when not given."},
 		{Name: "statuses", Type: "doska.CaseStatus[]", Optional: true, Doc: "The statuses of the standard workflow when not given."},
+		{Name: "issues", Type: ClassBoardIssue + "[]", Optional: true, Doc: "What the reads of a rule find."},
 	}},
 }
 
@@ -208,7 +209,7 @@ func CaseClasses() []Class {
 
 // All is every class of doska.lua.
 func All() []Class {
-	return slices.Concat(Classes, TableClasses, CaseClasses(), TestClasses)
+	return slices.Concat(Classes, ReadClasses(), TableClasses, CaseClasses(), TestClasses, []Class{BoardIssueClass()})
 }
 
 func Find(name string) (Class, bool) {

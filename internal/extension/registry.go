@@ -212,7 +212,7 @@ func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnsw
 		}
 	}
 	limit := min(CallTime, left)
-	l := luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial, Print: s.g.Print}
+	l := luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial, Print: s.g.Print, Read: readerOf(e)}
 	settings := r.Settings[e.Project()]
 	at := time.Now()
 	var v luarule.Verdict
@@ -224,6 +224,10 @@ func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnsw
 	took := time.Since(at)
 	s.spent += took
 	s.took += took
+	var lost *luarule.LostError
+	if errors.As(err, &lost) {
+		return a, false, lost.Err
+	}
 	if err == nil {
 		s.kinds = append(s.kinds, v.Kind)
 		a.Kind, a.Text = v.Kind, v.Text
@@ -233,6 +237,26 @@ func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnsw
 	a.Kind, a.Reason = issue.RuleBroken, Reason(err)
 	// a call cut short or not started because of the others says nothing about this rule
 	return a, !errors.Is(err, luarule.ErrBusy) && (!errors.Is(err, luarule.ErrTime) || limit == CallTime), nil
+}
+
+// readerOf answers what the rule reads of the board while it runs.
+func readerOf(e *issue.RuleEvent) luarule.Reader {
+	return func(name string, args []any, left time.Duration) (any, error) {
+		v, total, err := e.Read(name, args, left)
+		var lost *issue.RuleLostError
+		switch {
+		case errors.As(err, &lost):
+			return nil, &luarule.LostError{Err: lost.Err}
+		case errors.Is(err, issue.ErrRuleTime):
+			return nil, luarule.ErrTime
+		case err != nil:
+			return nil, err
+		}
+		if list, ok := v.([]any); ok && name == luaapi.ReadSearch {
+			return luarule.List{Items: list, Total: total}, nil
+		}
+		return v, nil
+	}
 }
 
 func (s *session) Created(task int64) {

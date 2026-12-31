@@ -31,6 +31,7 @@ func (e *NameError) Error() string { return fmt.Sprintf("%s: there is no %s", e.
 var apiNames = sync.OnceValue(func() map[string]bool {
 	r, env := newRuntime()
 	registerAPI(r, env, nil, newLoaded(), map[*rt.Table]Verdict{})
+	registerReads(r, env, newLoaded(), Limits{}, nil)
 	names := map[string]bool{}
 	var walk func(string, *rt.Table)
 	walk = func(prefix string, tb *rt.Table) {

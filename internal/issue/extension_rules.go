@@ -46,6 +46,7 @@ type RuleFacts interface {
 	// RuleFamily counts what is not closed and takes the parent as it will be, or reads it when nil; a new issue is task 0.
 	RuleFamily(ctx context.Context, task int64, parent *int64, project string) (RuleFamily, error)
 	RuleBoard() RuleBoard
+	NeighbourReads
 }
 
 // RuleGit is what the board knows from git about an issue.

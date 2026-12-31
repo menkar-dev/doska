@@ -359,6 +359,9 @@ func TestBindingFollowsTheDescription(t *testing.T) {
 	for _, h := range luaapi.Helpers {
 		want = append(want, h.Name)
 	}
+	for _, f := range luaapi.Reads {
+		want = append(want, f.Name)
+	}
 	slices.Sort(want)
 	dir := newExt(t)
 	put(t, dir, "main.lua", `local names = {}
@@ -377,7 +380,7 @@ doska.rule.status(function() return doska.refuse(table.concat(names, " ")) end)`
 func TestDocsFollowTheDescription(t *testing.T) {
 	heading := regexp.MustCompile("^####? `(doska\\.[A-Za-z]+)`$")
 	row := regexp.MustCompile("^\\| `([a-z_]+\\??)` \\| `((?:[^`\\\\]|\\\\.)*)` \\|")
-	described := slices.Concat(luaapi.Classes, luaapi.TableClasses, luaapi.TestClasses)
+	described := slices.Concat(luaapi.Classes, luaapi.TableClasses, luaapi.TestClasses, luaapi.ReadClasses(), []luaapi.Class{luaapi.BoardIssueClass()})
 	for _, file := range []string{"../../docs/extensions.md", "../../docs/extensions.ru.md"} {
 		raw, err := os.ReadFile(file)
 		if err != nil {
@@ -409,7 +412,7 @@ func TestDocsFollowTheDescription(t *testing.T) {
 		for _, limit := range []string{
 			fmt.Sprint(extension.CallTime.Milliseconds()), fmt.Sprint(extension.WriteTime.Milliseconds()),
 			fmt.Sprint(extension.CallMemory >> 20), fmt.Sprint(extension.MaxSource >> 10),
-			fmt.Sprint(extension.MaxFiles), fmt.Sprint(luarule.MaxText), fmt.Sprint(extension.MaxFails),
+			fmt.Sprint(extension.MaxFiles), fmt.Sprint(luarule.MaxText), fmt.Sprint(luaapi.MaxReads), fmt.Sprint(luaapi.MaxFound), fmt.Sprint(extension.MaxFails),
 		} {
 			if !regexp.MustCompile(`\| ` + limit + `( \S+)? \|`).Match(raw) {
 				t.Errorf("%s: no limit %s in the table", file, limit)

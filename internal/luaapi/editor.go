@@ -91,6 +91,9 @@ func ForEditor() Editor {
 	for _, h := range Helpers {
 		fn(classDoska, h.Name, h.Doc, h.Returns, false, h.Params...)
 	}
+	for _, f := range Reads {
+		fn(classDoska, f.Name, f.Doc, f.Returns, false, f.Params...)
+	}
 	for _, g := range Globals {
 		fn("", g.Name, g.Doc, g.Returns, false, g.Params...)
 		list := d.Classes[""]

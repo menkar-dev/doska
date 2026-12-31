@@ -64,6 +64,11 @@
       return list ? { type: list[1].replace(/^\(|\)$/g, ""), values: x.values } : null;
     }
 
+    result(x) {
+      const m = x && (x.type || "").match(/^fun\(.*\): (.+)$/);
+      return m ? { type: m[1] } : null;
+    }
+
     // the type of the chain that starts at token i, and the token after it
     chain(i, stop) {
       const first = this.tokens[i];
@@ -75,7 +80,7 @@
         if ((isOp(t, ".") || isOp(t, ":")) && n && n.t === "name" && j + 1 < stop) { x = this.member(x, n.v) || null; j += 2; } else if (isOp(t, "[") || isOp(t, "(")) {
           const end = this.close(j, stop);
           if (end < 0) break;
-          x = isOp(t, "[") ? this.element(x) : null;
+          x = isOp(t, "[") ? this.element(x) : this.result(x);
           j = end + 1;
         } else break;
       }
