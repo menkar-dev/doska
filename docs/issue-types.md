@@ -19,6 +19,8 @@ The rules go by the level, never by the key. A type with a standard name is tran
 `icon` is the key of a ready pictogram (`list`, `dot`, `bookmark`, `bolt`, `flag`, `star` and others; a refusal lists
 them all); SVG of your own is not taken. An empty one draws the first letter of the name.
 
+The same is done in Settings → Workspace → Issue types (the dictionary) and Settings → Project → Issue types (the set).
+
 ## Types of a project
 
 A project has its own set of types with one default, never an empty one. A new project, like every project at the update,
