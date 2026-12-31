@@ -50,6 +50,8 @@ func typeSettingsIn(u *U, lang string) {
 	u.wait("order saved", `fetch("/api/v1/issue-types").then((r) => r.json()).then((d) => { const k = (d.items || d).map((t) => t.key); return k.indexOf("`+key+`") < k.length - 1 })`)
 
 	u.task(p, "Look first", map[string]any{"type": key})
+	// the same address with a hash would not load the page again
+	u.open("/activity")
 	u.open("/settings/workspace#types")
 	u.wait("count", `document.querySelector('[data-types] li[data-type="`+key+`"]').dataset.usage === "1"`)
 	u.nav(func() { u.click(`[data-types] li[data-type="` + key + `"] [data-type-archive]`) })
