@@ -28,7 +28,7 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 			u.Fatalf("member: %s", got)
 		}
 		var ids []int64
-		for i, p := range []string{"web", "android", "", "web", "desktop-application-for-the-warehouse-terminals", "android", "", "web"} {
+		for i, p := range []string{"web", "android", "", "web", "desktop_application_for_the_warehous", "android", "", "web"} {
 			fields := map[string]any{}
 			if p != "" {
 				fields["cf_platform"] = p
