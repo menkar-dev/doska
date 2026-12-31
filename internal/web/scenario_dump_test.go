@@ -54,6 +54,7 @@ func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 		switch {
 		case c == "id" && name == "workflow_statuses":
 		case c == "status_id" && name == "tasks":
+		case c == "link_type" && name == "task_links": // generated from kind
 		case c == "description" && name == "tasks":
 			// порядок status_id — от вставки
 			cols, keep = append(cols, c, "status"), append(keep, i, len(all))
