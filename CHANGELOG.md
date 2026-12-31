@@ -12,6 +12,10 @@
   there. A type taken away stays on its issues, which are edited as before; no issue can be given it in that project.
   Import keeps to the set: a type chosen for a column that the project does not have is refused, one guessed from the
   file falls back to a type of the set.
+- Settings → Workspace → Issue types: an administrator adds, renames, orders, archives and restores types, picks an icon from
+  24 ready pictograms, a colour, the behaviour and the projects. Settings → Project → Issue types: the types of the project and
+  its default. A type takes only a ready pictogram (its key over the API), not SVG of your own; `PUT /api/v1/issue-types/order`
+  orders the types.
 - Import reads "User Story" and "Issue" as Story and Task (before, "User Story" became Task).
 - Update (migration 038): the database is changed, the previous version does not start on it.
 - Update (migration 037): **the database is changed, the previous version does not start on an updated database, so make a copy first.** If an issue or a link holds a type, priority or link kind the board does not have, the update stops, names the rows and says how to correct them; the board starts after that. To go back to the previous version, restore the copy.

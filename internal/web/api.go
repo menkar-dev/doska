@@ -43,6 +43,7 @@ func (a *app) routesAPI(mux *router) {
 	mux.api("DELETE /fields/{key}", a.apiFieldArchive)
 	mux.api("GET /issue-types", a.apiTypes)
 	mux.api("POST /issue-types", a.apiTypeCreate)
+	mux.api("PUT /issue-types/order", a.apiTypeOrder)
 	mux.api("PATCH /issue-types/{key}", a.apiTypeUpdate)
 	mux.api("DELETE /issue-types/{key}", a.apiTypeDelete)
 	mux.api("GET /projects/{key}/issue-types", a.apiProjectTypes)

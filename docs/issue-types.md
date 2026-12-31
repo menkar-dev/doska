@@ -11,12 +11,13 @@ The rules go by the level, never by the key. A type with a standard name is tran
 | `GET /api/v1/issue-types` | The dictionary in order: `archived`, `projects` whose set has the type (those you see), and for an administrator `issues` |
 | `POST /api/v1/issue-types` | `{"key", "name", "level", "color", "icon", "aliases", "pos", "author"}`; only `name` is required. Administrator |
 | `PATCH /api/v1/issue-types/{key}` | What is given changes, `archived` too. The level changes only while no issue has the type. Administrator |
+| `PUT /api/v1/issue-types/order` | `{"keys", "author"}`: these first, in this order, the others after them. Administrator |
 | `DELETE /api/v1/issue-types/{key}?author=` | Only a type that no issue has and no project set names. Administrator |
 | `GET /api/v1/projects/{key}/issue-types` | `{"types", "default"}` |
 | `PUT /api/v1/projects/{key}/issue-types` | `{"types", "default", "author"}`. Administrator of the project |
 
-`icon` is the inside of a 14×14 SVG drawn in white over the colour: `path`, `circle`, `rect`, `line`, `polyline`,
-`polygon`, `ellipse` only. Without one the first letter of the name is drawn.
+`icon` is the key of a ready pictogram (`list`, `dot`, `bookmark`, `bolt`, `flag`, `star` and others; a refusal lists
+them all); SVG of your own is not taken. An empty one draws the first letter of the name.
 
 ## Types of a project
 

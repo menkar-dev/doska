@@ -2,11 +2,9 @@ package issue
 
 import (
 	"context"
-	"encoding/xml"
-	"errors"
-	"io"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -43,66 +41,11 @@ type TypeTx interface {
 const (
 	maxTypeName = 40
 	maxAliases  = 10
-	maxIcon     = 2000
 )
 
 var typeKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 
 func TypeSubject(key string) string { return "type:" + key }
-
-var iconElements = []string{"path", "circle", "rect", "line", "polyline", "polygon", "ellipse"}
-
-var iconAttrs = []string{"d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "width", "height", "points",
-	"fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "transform"}
-
-var iconValueRe = regexp.MustCompile(`^[#A-Za-z0-9 .,()+-]*$`)
-
-// CheckIcon accepts plain shapes only: the icon goes into the pages as markup.
-func CheckIcon(body string) error {
-	bad := i18n.Invalid("err.type.icon", strings.Join(iconElements, ", "))
-	if len(body) > maxIcon {
-		return bad
-	}
-	d := xml.NewDecoder(strings.NewReader(body))
-	var open string
-	for {
-		tok, err := d.RawToken()
-		if errors.Is(err, io.EOF) {
-			if open != "" {
-				return bad
-			}
-			return nil
-		}
-		if err != nil {
-			return bad
-		}
-		switch x := tok.(type) {
-		case xml.StartElement:
-			if open != "" || x.Name.Space != "" || !slices.Contains(iconElements, x.Name.Local) {
-				return bad
-			}
-			open = x.Name.Local
-			for _, a := range x.Attr {
-				if a.Name.Space != "" || !slices.Contains(iconAttrs, a.Name.Local) || !iconValueRe.MatchString(a.Value) ||
-					strings.Contains(strings.ToLower(a.Value), "url") {
-					return bad
-				}
-			}
-		case xml.EndElement:
-			// RawToken does not match the two tags
-			if x.Name.Space != "" || x.Name.Local != open {
-				return bad
-			}
-			open = ""
-		case xml.CharData:
-			if strings.TrimSpace(string(x)) != "" {
-				return bad
-			}
-		default:
-			return bad
-		}
-	}
-}
 
 func (in TypeInput) apply(t *TaskType) error {
 	if in.Name != nil {
@@ -120,8 +63,8 @@ func (in TypeInput) apply(t *TaskType) error {
 		t.Color = color
 	}
 	if in.Icon != nil {
-		body := strings.TrimSpace(*in.Icon)
-		if err := CheckIcon(body); err != nil {
+		body, err := iconOf(strings.TrimSpace(*in.Icon), t.Icon)
+		if err != nil {
 			return err
 		}
 		t.Icon = body
@@ -175,9 +118,11 @@ func CreateType(ctx context.Context, r AdminRepo, in TypeInput) (string, error) 
 	if in.Name == nil {
 		return "", i18n.Invalid("err.type.name_required")
 	}
+	// a name in other letters gives no key: one is made up inside the write
+	derived := false
 	if t.Key == "" {
-		if s := slug(*in.Name); s != "" {
-			t.Key = s
+		if t.Key = slug(*in.Name); !typeKeyRe.MatchString(t.Key) {
+			t.Key, derived = "type", true
 		}
 	}
 	if !typeKeyRe.MatchString(t.Key) {
@@ -191,6 +136,9 @@ func CreateType(ctx context.Context, r AdminRepo, in TypeInput) (string, error) 
 		all, err := tx.Types(ctx)
 		if err != nil {
 			return err
+		}
+		if derived {
+			t.Key = freeTypeKey(all)
 		}
 		if _, ok := all.Find(t.Key); ok {
 			return i18n.Conflict("err.conflict.type_exists", t.Key)
@@ -360,5 +308,51 @@ func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set Proje
 			return err
 		}
 		return atx.Audit(ctx, author, ProjectSubject(project), Ev("au.project_types", strings.Join(keys, ", ")))
+	})
+}
+
+func freeTypeKey(all Types) string {
+	for n := 1; ; n++ {
+		key := "type_" + strconv.Itoa(n)
+		if _, ok := all.Find(key); !ok {
+			return key
+		}
+	}
+}
+
+// OrderTypes puts the named types first, in the order given; the others follow as they were.
+func OrderTypes(ctx context.Context, r AdminRepo, keys []string, author string) error {
+	return r.Write(ctx, func(atx AdminTx) error {
+		tx := atx.TypeTx()
+		all, err := tx.Types(ctx)
+		if err != nil {
+			return err
+		}
+		next := make(Types, 0, len(all))
+		for _, k := range keys {
+			t, ok := all.Find(k)
+			if !ok {
+				return i18n.NotFound("err.type.not_found", k)
+			}
+			if !slices.Contains(next.Keys(), k) {
+				next = append(next, t)
+			}
+		}
+		for _, t := range all {
+			if !slices.Contains(keys, t.Key) {
+				next = append(next, t)
+			}
+		}
+		if slices.Equal(next.Keys(), all.Keys()) {
+			return nil
+		}
+		names := make([]string, len(next))
+		for i, t := range next {
+			names[i] = t.Label
+			if err := tx.SaveType(ctx, t, i); err != nil {
+				return err
+			}
+		}
+		return atx.Audit(ctx, author, "type", Ev("au.types_ordered", strings.Join(names, ", ")))
 	})
 }

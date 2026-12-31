@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -86,7 +88,7 @@ func typeOf(t *testing.T, srv *httptest.Server, key string) typeRow {
 	return typeRow{}
 }
 
-const spikeIcon = `<path d="M3 11 7 3l4 8z" fill="#fff"/>`
+var spikeIcon = issue.Pictograms[5].Body
 
 func TestNewIssueType(t *testing.T) {
 	srv := newTestServer(t)
@@ -241,4 +243,46 @@ func TestFieldsOfATypeAddedToAProject(t *testing.T) {
 	// the field is not of the other project, whatever the type
 	call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "o", "project": "other", "type": "spike"}, 201)
 	call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "o", "project": "other", "type": "spike", "fields": map[string]any{"cf_stand": "a"}}, 400)
+}
+
+func TestTypeOrderKeyAndIcon(t *testing.T) {
+	srv := newTestServer(t)
+	// a name in other letters gives the type a made-up key
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Разведка", "icon": "flask"}, 201)
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Поиск"}, 201)
+	typeOf(t, srv, "type_1")
+	typeOf(t, srv, "type_2")
+	call(t, srv, "PATCH", "/api/v1/issue-types/type_1", map[string]any{"icon": "star"}, 200)
+	call(t, srv, "PATCH", "/api/v1/issue-types/type_1", map[string]any{"icon": `<circle cx="1" cy="1" r="1"/>`}, 400)
+	call(t, srv, "PUT", "/api/v1/issue-types/order", map[string]any{"keys": []string{"type_2", "bug"}}, 200)
+	var list []typeRow
+	store.Must(t, json.Unmarshal(call(t, srv, "GET", "/api/v1/issue-types", nil, 200), &list))
+	if got := []string{list[0].Key, list[1].Key, list[2].Key}; !slices.Equal(got, []string{"type_2", "bug", "task"}) {
+		t.Errorf("order: %v", got)
+	}
+	call(t, srv, "PUT", "/api/v1/issue-types/order", map[string]any{"keys": []string{"nope"}}, 404)
+
+	seen := map[string]bool{}
+	for _, p := range issue.Pictograms {
+		var svg struct {
+			XMLName xml.Name
+		}
+		if err := xml.Unmarshal([]byte("<svg>"+p.Body+"</svg>"), &svg); err != nil || seen[p.Key] || seen[p.Body] {
+			t.Errorf("pictogram %s: %v", p.Key, err)
+		}
+		seen[p.Key], seen[p.Body] = true, true
+	}
+}
+
+func TestTypeSettingsRights(t *testing.T) {
+	srv, _ := usersServer(t, "alpha")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	_, mia := newUser(t, admin, "mia")
+	mia.want(t, "POST", "/api/v1/issue-types", map[string]any{"name": "Mine"}, 403)
+	mia.want(t, "PATCH", "/api/v1/issue-types/task", map[string]any{"name": "Mine"}, 403)
+	mia.want(t, "PUT", "/api/v1/issue-types/order", map[string]any{"keys": []string{"bug"}}, 403)
+	mia.want(t, "GET", "/settings/workspace", nil, 403)
+	if code, out := mia.do(t, "PUT", "/api/v1/projects/alpha/issue-types", map[string]any{"types": []string{"task"}}); code != 403 && code != 404 {
+		t.Errorf("set by a user: %d %s", code, out)
+	}
 }

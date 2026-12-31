@@ -11,12 +11,13 @@
 | `GET /api/v1/issue-types` | Словарь по порядку: `archived`, `projects` — в чьих наборах тип (из видимых вам), администратору ещё `issues` |
 | `POST /api/v1/issue-types` | `{"key", "name", "level", "color", "icon", "aliases", "pos", "author"}`; обязательно только `name`. Администратор |
 | `PATCH /api/v1/issue-types/{key}` | Меняется присланное, в том числе `archived`. Уровень меняется, пока тип не занят задачами. Администратор |
+| `PUT /api/v1/issue-types/order` | `{"keys", "author"}`: эти первыми и в этом порядке, остальные следом. Администратор |
 | `DELETE /api/v1/issue-types/{key}?author=` | Только тип, которого нет ни в задачах, ни в наборах проектов. Администратор |
 | `GET /api/v1/projects/{key}/issue-types` | `{"types", "default"}` |
 | `PUT /api/v1/projects/{key}/issue-types` | `{"types", "default", "author"}`. Администратор проекта |
 
-`icon` — содержимое SVG 14×14, рисуется белым поверх цвета: только `path`, `circle`, `rect`, `line`, `polyline`,
-`polygon`, `ellipse`. Без значка рисуется первая буква имени.
+`icon` — ключ готовой пиктограммы (`list`, `dot`, `bookmark`, `bolt`, `flag`, `star` и другие; отказ перечисляет
+все); свой SVG не принимается. С пустым значением рисуется первая буква имени.
 
 ## Типы проекта
 

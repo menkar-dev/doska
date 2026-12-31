@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"log"
 	"maps"
+	"slices"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -93,4 +94,91 @@ func (a *app) typesOfPage(ctx context.Context, projects []*service.ProjectDTO) (
 		}
 	}
 	return types, out
+}
+
+// typeLine is a row of the list of types; IconKey is empty for an icon that is no ready pictogram.
+type typeLine struct {
+	service.IssueTypeDTO
+	IconKey string
+	Names   []string // of the first projects that have the type
+	More    int
+	Data    string // the keys of the projects, for the window
+}
+
+type pictogramView struct {
+	Key  string
+	Icon template.HTML
+}
+
+type typeSection struct {
+	Lines []typeLine
+	// the projects the window of a type chooses from
+	Projects   []*service.ProjectDTO
+	Pictograms []pictogramView
+}
+
+func (a *app) typeSection(ctx context.Context, projects []*service.ProjectDTO) (*typeSection, error) {
+	types, err := a.svc.Types().List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &typeSection{}
+	// a simple project shows nothing of types, an archived one takes no change
+	for _, p := range projects {
+		if p.Mode != "simple" && !p.Archived {
+			out.Projects = append(out.Projects, p)
+		}
+	}
+	for _, p := range issue.Pictograms {
+		out.Pictograms = append(out.Pictograms, pictogramView{p.Key, store.TypeIcon(issue.TaskType{Icon: p.Body})})
+	}
+	for _, t := range types {
+		l := typeLine{IssueTypeDTO: t}
+		if i := slices.IndexFunc(issue.Pictograms, func(p issue.Pictogram) bool { return p.Body == t.Icon }); i >= 0 {
+			l.IconKey = issue.Pictograms[i].Key
+		}
+		keys := []string{}
+		for _, p := range out.Projects {
+			if slices.Contains(t.Projects, p.Key) {
+				keys, l.Names = append(keys, p.Key), append(l.Names, p.Name)
+			}
+		}
+		if len(l.Names) > fieldNames {
+			l.Names, l.More = l.Names[:fieldNames], len(l.Names)-fieldNames
+		}
+		data, err := json.Marshal(keys)
+		if err != nil {
+			return nil, err
+		}
+		l.Data = string(data)
+		out.Lines = append(out.Lines, l)
+	}
+	return out, nil
+}
+
+type projectTypeRow struct {
+	Key               string
+	Checked, Archived bool
+	Default           bool
+}
+
+// projectTypeRows are the types on offer and the archived ones the project still names.
+func (a *app) projectTypeRows(ctx context.Context, project string) ([]projectTypeRow, error) {
+	set, err := a.svc.Types().Project(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	types, err := a.svc.Types().List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []projectTypeRow
+	for _, t := range types {
+		in := slices.Contains(set.Types, t.Key)
+		if t.Archived && !in {
+			continue
+		}
+		out = append(out, projectTypeRow{t.Key, in, t.Archived, t.Key == set.Default})
+	}
+	return out, nil
 }

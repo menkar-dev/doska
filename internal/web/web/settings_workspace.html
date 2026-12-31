@@ -13,6 +13,7 @@
   <a href="#quick">{{tr "set.quick_title"}}</a>
   {{if .Git}}<a href="#git-servers">{{tr "wsgit.title"}}</a>{{end}}
   <a href="#extensions">{{tr "set.ext_title"}}</a>
+  <a href="#types">{{tr "set.types"}}<span class="n">{{len .TypeList.Lines}}</span></a>
   <a href="#fields">{{tr "set.fields"}}<span class="n">{{len .Fields}}</span></a>
   <a href="#labels">{{tr "set.labels"}}<span class="n">{{len .Labels}}</span></a>
   <a href="/settings/import">{{tr "set.import"}}</a>
@@ -59,6 +60,22 @@
 {{if .Git}}{{template "git-servers" .Git}}{{end}}
 
 {{template "ext-list" .Ext}}
+
+<section class="ps-sec" id="types" aria-labelledby="h-types">
+  <header><h2 id="h-types">{{tr "set.types"}}</h2><p>{{tr "set.types_sub"}}</p></header>
+  <div class="body">
+    <ul class="ps-fields" data-types>
+    {{range .TypeList.Lines}}<li data-type="{{.Key}}" data-name="{{.Label}}" data-color="{{.Color}}" data-level="{{.Level}}" data-icon="{{.IconKey}}" data-usage="{{with .Issues}}{{.}}{{else}}0{{end}}" data-projects="{{.Data}}" {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
+      <span class="mv">{{if not .Archived}}<button type="button" data-type-mv="-1" aria-label="{{tr "set.quick_up" .Label}}" title="{{tr "set.quick_up" .Label}}">↑</button><button type="button" data-type-mv="1" aria-label="{{tr "set.quick_down" .Label}}" title="{{tr "set.quick_down" .Label}}">↓</button>{{end}}</span>
+      <span class="t">{{template "type-icon" .Key}}<b>{{.Label}}</b> <code>{{.Key}}</code>
+        <span class="muted small">{{template "type-level" .Level}} · <span class="where">{{if .Names}}{{range $i, $n := .Names}}{{if $i}}, {{end}}<span title="{{$n}}">{{$n}}</span>{{end}}{{if .More}} +{{.More}}{{end}}{{else}}{{tr "set.field_no_project"}}{{end}}</span></span></span>
+      <span class="muted small n">{{with .Issues}}{{tr "set.field_used" .}}{{end}}</span>
+      <span class="acts">{{if .Archived}}<span class="muted small">{{tr "set.type_archived"}}</span> <button type="button" data-type-restore>{{tr "set.field_restore"}}</button>{{else}}<button type="button" data-type-edit>{{tr "set.quick_edit"}}</button> <button type="button" data-type-archive>{{tr "set.field_archive"}}</button>{{end}}</span>
+    </li>{{end}}
+    </ul>
+  </div>
+  <footer><button type="button" class="primary" data-type-new>{{tr "set.type_new"}}</button></footer>
+</section>
 
 <section class="ps-sec" id="fields" data-sec="fields" aria-labelledby="h-fields">
   <header><h2 id="h-fields">{{tr "set.fields"}}</h2><p>{{tr "set.fields_sub"}}</p></header>
@@ -140,6 +157,35 @@
 
 {{define "field-type"}}{{if eq . "text"}}{{tr "set.ftype_text"}}{{else if eq . "number"}}{{tr "set.ftype_number"}}{{else if eq . "date"}}{{tr "set.ftype_date"}}{{else if eq . "user"}}{{tr "set.ftype_user"}}{{else if eq . "select"}}{{tr "set.ftype_select"}}{{else if eq . "multiselect"}}{{tr "set.ftype_multiselect"}}{{else}}{{tr "set.ftype_link"}}{{end}}{{end}}
 
+{{define "type-level"}}{{if eq . 2}}{{tr "set.type_like_epic"}}{{else if eq . 0}}{{tr "set.type_like_sub"}}{{else}}{{tr "set.type_like_standard"}}{{end}}{{end}}
+
+{{define "dlg-type"}}
+<dialog class="modal" id="dlg-type" aria-labelledby="dlg-type-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-type-h"><span data-type-h="new">{{tr "set.type_new"}}</span><span data-type-h="edit">{{tr "set.type_edit"}}</span></h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="40" autocomplete="off"></label>
+    <fieldset class="f-wide f-icons" data-icons><legend class="f-l">{{tr "set.type_icon"}}</legend>
+      <div class="ps-preview" aria-hidden="true"><span class="ti" data-preview></span><b data-preview-name></b></div>
+      <div class="ps-icons">{{range .TypeList.Pictograms}}<label title="{{trk "pic." .Key}}"><input type="radio" name="icon" value="{{.Key}}" aria-label="{{trk "pic." .Key}}"><span class="ti">{{.Icon}}</span></label>{{end}}</div>
+    </fieldset>
+    <label><span class="f-l">{{tr "set.color"}}</span><input type="color" name="color"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.type_behaviour"}}</span><select name="level">
+      <option value="1">{{tr "set.type_like_standard"}}</option><option value="2">{{tr "set.type_like_epic"}}</option><option value="0">{{tr "set.type_like_sub"}}</option></select>
+      <span class="muted small" data-level-hint>{{tr "set.type_behaviour_hint"}}</span></label>
+    <fieldset class="f-wide f-projects"><legend class="f-l">{{tr "set.field_projects"}}</legend>
+      <label class="check"><input type="radio" name="scope" value="all"> {{tr "set.type_all"}}</label>
+      <label class="check"><input type="radio" name="scope" value="chosen"> {{tr "set.field_chosen"}}</label>
+      <ul class="ps-projects" data-projects hidden>
+      {{range .TypeList.Projects}}<li><label class="check"><input type="checkbox" name="project" value="{{.Key}}"><span title="{{.Name}}">{{.Name}}</span></label></li>{{end}}
+      </ul>
+      <p class="muted small">{{tr "set.type_new_hint"}}</p>
+    </fieldset>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.field_save"}}</button></div>
+  </form>
+</dialog>
+{{end}}
+
 {{define "dlg-field"}}
 <dialog class="modal" id="dlg-field" aria-labelledby="dlg-field-h">
   <form class="modal-form" method="dialog">
@@ -167,4 +213,4 @@
 </dialog>
 {{end}}
 
-{{define "dialogs"}}{{template "dlg-field" .}}{{template "dlg-label" .}}{{template "dlg-workflow" .}}{{template "dlg-status" .}}{{template "dlg-wf-move" .}}{{end}}
+{{define "dialogs"}}{{template "dlg-type" .}}{{template "dlg-field" .}}{{template "dlg-label" .}}{{template "dlg-workflow" .}}{{template "dlg-status" .}}{{template "dlg-wf-move" .}}{{end}}

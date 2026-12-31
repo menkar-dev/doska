@@ -1899,8 +1899,13 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		ext = &projectExtensions{Asleep: asleep, Project: proj.Key, ReadOnly: proj.Archived, AllOff: a.svc.Extensions().AllOff(), MaxFails: extension.MaxFails, List: list}
 	}
 	var fields *projectFields
+	var typeRows []projectTypeRow
 	// a simple project keeps its own card
 	if proj.Mode != "simple" {
+		if typeRows, err = a.projectTypeRows(ctx, proj.Key); err != nil {
+			uiErr(w, r, err)
+			return
+		}
 		if fields, err = a.projectFields(ctx, proj.Key); err != nil {
 			uiErr(w, r, err)
 			return
@@ -1923,7 +1928,8 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		Perms          []string
 		Extensions     *projectExtensions
 		Fields         *projectFields
-	}{c, projects, proj, shared, cur, board.ShowBacklog, board.CollapseGroups, slots, len(labels), people, launch, gitView, quick, service.Permissions(), ext, fields})
+		TypeRows       []projectTypeRow
+	}{c, projects, proj, shared, cur, board.ShowBacklog, board.CollapseGroups, slots, len(labels), people, launch, gitView, quick, service.Permissions(), ext, fields, typeRows})
 }
 
 func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
@@ -2008,6 +2014,11 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
+	types, err := a.typeSection(ctx, projects)
+	if err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
 		Workflows []service.WorkflowView
@@ -2021,5 +2032,6 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		Fields    []fieldLine
 		// what the window of a field chooses from
 		FieldProjects []*service.ProjectDTO
-	}{c, wfs, cur, audit, demo, quick, servers, ext, recording, fields, projects})
+		TypeList      *typeSection
+	}{c, wfs, cur, audit, demo, quick, servers, ext, recording, fields, projects, types})
 }

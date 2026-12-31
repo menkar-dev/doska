@@ -139,6 +139,18 @@ func (s *TypeService) Delete(ctx context.Context, key, author string) error {
 	return issue.DeleteType(ctx, s.units, key, author)
 }
 
+type TypeOrderDTO struct {
+	Keys   []string `json:"keys"`
+	Author string   `json:"author"`
+}
+
+func (s *TypeService) Order(ctx context.Context, in TypeOrderDTO) error {
+	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
+		return err
+	}
+	return issue.OrderTypes(ctx, s.units, in.Keys, in.Author)
+}
+
 // Project is the set of a project, empty while it has every type.
 func (s *TypeService) Project(ctx context.Context, project string) (*ProjectTypesDTO, error) {
 	p, err := s.projects.Get(ctx, project)

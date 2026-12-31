@@ -534,6 +534,15 @@ func (a *app) apiTypeUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, t, err)
 }
 
+func (a *app) apiTypeOrder(w http.ResponseWriter, r *http.Request) {
+	var in service.TypeOrderDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	reply(w, r, http.StatusOK, map[string]any{"keys": in.Keys}, a.svc.Types().Order(r.Context(), in))
+}
+
 func (a *app) apiTypeDelete(w http.ResponseWriter, r *http.Request) {
 	err := a.svc.Types().Delete(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, okReply, err)
