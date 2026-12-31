@@ -61,6 +61,10 @@ func TestBrowserBoardCollapsedColsOverLanes(t *testing.T) {
 				}
 				u.open("/?project=l250&sprint=&lanes=none&size=" + size)
 				u.wait("без дорожек", `document.querySelectorAll(".col.collapsed .card").length === 5`)
+				shot(fmt.Sprintf("408-%s-%s", theme, size))
+				if on := u.jsStr(`[...document.querySelectorAll('.colh.collapsed')].filter((h) => h.querySelector('.vt').getBoundingClientRect().top < h.getBoundingClientRect().bottom).map((h) => h.dataset.col).join()`); on != "" {
+					u.Errorf("%s/%s: подпись лежит на цветном заголовке: %s", theme, size, on)
+				}
 				if u.js(shown, &n); n != 0 {
 					u.Errorf("%s/%s без дорожек: в свёрнутых колонках видно карточек: %d", theme, size, n)
 				}
