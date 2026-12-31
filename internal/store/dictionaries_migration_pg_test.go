@@ -132,7 +132,7 @@ func TestPgMigrationDictionariesNamesBadRows(t *testing.T) {
 	}
 	MustExec(t, db, `UPDATE tasks SET type = 'Bug' WHERE id = 2`)
 	MustExec(t, db, `UPDATE tasks SET priority = 7 WHERE id = 3`)
-	refused("issue id 2 has type 'Bug'", "issue id 3 has type 'story' and priority 7", "untouched", "task, bug, story, epic, subtask", "0, 1, 2, 3")
+	refused("issue id 2 has type 'Bug'", "issue id 3 has type 'story' and priority 7", "this step changed nothing", "task, bug, story, epic, subtask", "0, 1, 2, 3")
 	MustExec(t, db, `UPDATE tasks SET type = 'bug' WHERE id = 2`)
 	MustExec(t, db, `UPDATE tasks SET priority = 2 WHERE id = 3`)
 

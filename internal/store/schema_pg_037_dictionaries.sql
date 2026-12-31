@@ -3,6 +3,8 @@
 
 -- Writers wait for the commit instead of meeting the migration half-way (same lock as beginWrite).
 SELECT pg_advisory_xact_lock(727502);
+-- A long reader (a running copy) must not hold everybody up: the start fails and is tried again.
+SET LOCAL lock_timeout = '30s';
 
 CREATE TABLE IF NOT EXISTS issue_types (
 	key   text    PRIMARY KEY CHECK (key <> ''),
@@ -13,7 +15,7 @@ CREATE TABLE IF NOT EXISTS issue_types (
 	pos   integer NOT NULL
 );
 CREATE TABLE IF NOT EXISTS priorities (
-	id         bigint  PRIMARY KEY,
+	id         integer PRIMARY KEY,
 	key        text    NOT NULL UNIQUE CHECK (key <> ''),
 	name       text    NOT NULL CHECK (name <> ''),
 	color      text    NOT NULL DEFAULT '' CHECK (color = '' OR color ~ '^#[0-9a-f]{6}$'),
@@ -61,7 +63,7 @@ BEGIN
 			OR NOT EXISTS (SELECT 1 FROM priorities p WHERE p.id = t.priority)
 		ORDER BY t.id LIMIT 20) x;
 	IF bad IS NOT NULL THEN
-		RAISE EXCEPTION 'the database is untouched: some issues have a type or a priority that does not exist (first 20 shown): %. Set tasks.type to one of % and tasks.priority to one of % (for example UPDATE tasks SET type = ''task'' WHERE id = ...), then run the migration again',
+		RAISE EXCEPTION 'this step changed nothing, but earlier steps of the update may have run, so correct the rows rather than go back to the previous version: some issues have a type or a priority that does not exist (first 20 shown): %. Set tasks.type to one of % and tasks.priority to one of % (for example UPDATE tasks SET type = ''task'' WHERE id = ...), then run the migration again',
 			bad, (SELECT string_agg(key, ', ' ORDER BY pos) FROM issue_types), (SELECT string_agg(id::text, ', ' ORDER BY pos) FROM priorities);
 	END IF;
 
@@ -70,7 +72,7 @@ BEGIN
 		WHERE l.kind <> 'parent' AND NOT EXISTS (SELECT 1 FROM link_types d WHERE d.key = l.kind)
 		ORDER BY l.id LIMIT 20) x;
 	IF bad IS NOT NULL THEN
-		RAISE EXCEPTION 'the database is untouched: some links have a kind that does not exist (first 20 shown): %. Change task_links.kind to parent or one of %, or delete those rows, then run the migration again',
+		RAISE EXCEPTION 'this step changed nothing, but earlier steps of the update may have run, so correct the rows rather than go back to the previous version: some links have a kind that does not exist (first 20 shown): %. Change task_links.kind to parent or one of %, or delete those rows, then run the migration again',
 			bad, (SELECT string_agg(key, ', ' ORDER BY key) FROM link_types);
 	END IF;
 END
@@ -102,7 +104,7 @@ BEGIN
 	SELECT string_agg(conname, ', ') INTO left_over FROM pg_constraint
 		WHERE conrelid = 'task_links'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%duplicates%';
 	IF left_over IS NOT NULL THEN
-		RAISE EXCEPTION 'the database is untouched: task_links still has a fixed list of link types (constraint %). Drop it with ALTER TABLE task_links DROP CONSTRAINT, then run the migration again', left_over;
+		RAISE EXCEPTION 'this step changed nothing, but earlier steps of the update may have run, so correct the rows rather than go back to the previous version: task_links still has a fixed list of link types (constraint %). Drop it with ALTER TABLE task_links DROP CONSTRAINT, then run the migration again', left_over;
 	END IF;
 END
 $$;
