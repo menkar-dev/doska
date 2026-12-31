@@ -2,12 +2,14 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
@@ -267,6 +269,112 @@ func (r fieldTx) SaveField(ctx context.Context, d issue.FieldDef) error {
 	return err
 }
 
+// In the history lines of a deleted field its key becomes "-<id>:<projects>", "-<id>:*" for a field of all projects:
+// who may read them stays, the name of the key is free and opens nothing.
+const goneMark = "-"
+
+// goneRef tells the id and the readers of such a key.
+func goneRef(key string) (id, projects string, ok bool) {
+	if !strings.HasPrefix(key, goneMark) {
+		return "", "", false
+	}
+	id, projects, ok = strings.Cut(key, ":")
+	return id, projects, ok
+}
+
+func (r fieldTx) DeleteField(ctx context.Context, d issue.FieldDef) (int, error) {
+	readers := "*"
+	if d.Config.Limited {
+		readers = strings.Join(d.Config.Projects, ",")
+	}
+	gone := goneMark + rand.Text() + ":" + readers
+	err := r.rewriteFieldKeys(ctx, `"`+d.Key+`"`, func(k string) string {
+		if k == d.Key {
+			return gone
+		}
+		return k
+	})
+	if err != nil {
+		return 0, err
+	}
+	res, err := r.tx.ExecContext(ctx, `UPDATE tasks SET custom = custom - CAST(? AS text) WHERE jsonb_exists(custom, ?)`, d.Key, d.Key)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM field_config WHERE field = ?`, d.Key); err != nil {
+		return 0, err
+	}
+	_, err = r.tx.ExecContext(ctx, `DELETE FROM fields WHERE key = ?`, d.Key)
+	return int(n), err
+}
+
+// rewriteFieldKeys changes the field key of the history lines whose arguments contain part.
+func (r fieldTx) rewriteFieldKeys(ctx context.Context, part string, next func(string) string) error {
+	rows, err := r.tx.QueryContext(ctx, `SELECT id, key, args FROM entries
+		WHERE key IN ('ev.cf', 'ev.cf_text', ?) AND strpos(args, ?) > 0`, i18n.EvJoinKey, part)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type line struct {
+		id        int64
+		key, args string
+	}
+	var lines []line
+	for rows.Next() {
+		var l line
+		if err := rows.Scan(&l.id, &l.key, &l.args); err != nil {
+			return err
+		}
+		lines = append(lines, l)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	for _, l := range lines {
+		var args []any
+		dec := json.NewDecoder(strings.NewReader(l.args))
+		dec.UseNumber()
+		if err := dec.Decode(&args); err != nil {
+			return fmt.Errorf("entries.args of %d: %w", l.id, err)
+		}
+		renameFieldKeys(l.key, args, next)
+		b, err := json.Marshal(args)
+		if err != nil {
+			return err
+		}
+		if _, err := r.tx.ExecContext(ctx, `UPDATE entries SET args = ? WHERE id = ?`, string(b), l.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// the key is the last argument of both field events; a joined event holds them encoded
+func renameFieldKeys(event string, args []any, next func(string) string) {
+	switch event {
+	case "ev.cf", "ev.cf_text":
+		if n := len(args); n > 0 {
+			if key, ok := args[n-1].(string); ok {
+				args[n-1] = next(key)
+			}
+		}
+	case i18n.EvJoinKey:
+		for _, a := range args {
+			if m, ok := a.(map[string]any); ok && m["$"] == "m" {
+				sub, _ := m["k"].(string)
+				list, _ := m["a"].([]any)
+				renameFieldKeys(sub, list, next)
+			}
+		}
+	}
+}
+
 func (r fieldTx) FieldValues(ctx context.Context, key string) ([]json.RawMessage, error) {
 	rows, err := r.tx.QueryContext(ctx, `SELECT custom FROM tasks WHERE jsonb_exists(custom, ?)`, key)
 	if err != nil {
@@ -304,7 +412,15 @@ func (r fieldTx) DropScreenProject(ctx context.Context, project string) error {
 			}
 		}
 	}
-	return nil
+	// a project made again with the key does not open the lines of a deleted field
+	return r.rewriteFieldKeys(ctx, `"`+goneMark, func(k string) string {
+		id, readers, ok := goneRef(k)
+		if !ok || readers == "*" {
+			return k
+		}
+		left := slices.DeleteFunc(strings.Split(readers, ","), func(p string) bool { return p == project })
+		return id + ":" + strings.Join(left, ",")
+	})
 }
 
 func (r fieldTx) ProjectKeys(ctx context.Context) ([]string, error) {

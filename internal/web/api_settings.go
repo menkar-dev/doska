@@ -487,8 +487,15 @@ func (a *app) apiFieldOrder(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"keys": in.Keys}, a.svc.Fields().Order(r.Context(), in))
 }
 
+// apiFieldArchive archives the field; with forever=1 it deletes an archived one.
 func (a *app) apiFieldArchive(w http.ResponseWriter, r *http.Request) {
-	f, err := a.svc.Fields().Archive(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
+	key, author := r.PathValue("key"), r.URL.Query().Get("author")
+	if r.URL.Query().Get("forever") == "1" {
+		n, err := a.svc.Fields().Delete(r.Context(), key, author)
+		reply(w, r, http.StatusOK, map[string]any{"key": key, "issues": n}, err)
+		return
+	}
+	f, err := a.svc.Fields().Archive(r.Context(), key, author)
 	reply(w, r, http.StatusOK, f, err)
 }
 

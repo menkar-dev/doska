@@ -69,7 +69,7 @@
       <span class="t"><b>{{.Name}}</b> <code>{{.Key}}</code>
         <span class="muted small">{{template "field-type" .FieldType}}{{if .Multiline}} · {{tr "set.field_multiline"}}{{end}}{{if or .Min .Max}} · {{.Min}}…{{.Max}}{{end}}{{if .Options}}: {{range $i, $o := .Options}}{{if lt $i 8}}{{if $i}}, {{end}}<span {{if $o.Archived}}class="gone"{{end}}>{{$o.Name}}</span>{{end}}{{end}}{{if gt (len .Options) 8}}, …{{end}}{{end}} · <span class="where">{{if not .Data}}{{tr "set.field_all"}}{{else if .Names}}{{range $i, $n := .Names}}{{if $i}}, {{end}}<span title="{{$n}}">{{$n}}</span>{{end}}{{if .More}} +{{.More}}{{end}}{{else}}{{tr "set.field_no_project"}}{{end}}</span></span></span>
       <span class="muted small n">{{tr "set.field_used" .Usage}}</span>
-      <span class="acts">{{if .Archived}}<span class="muted small">{{tr "set.field_archived"}}</span> <button type="button" data-field-restore>{{tr "set.field_restore"}}</button>{{else}}<button type="button" data-field-edit>{{tr "set.quick_edit"}}</button> <button type="button" data-field-archive>{{tr "set.field_archive"}}</button>{{end}}</span>
+      <span class="acts">{{if .Archived}}<span class="muted small">{{tr "set.field_archived"}}</span> <button type="button" data-field-restore>{{tr "set.field_restore"}}</button> <button type="button" class="danger" data-field-delete>{{tr "set.delete"}}</button>{{else}}<button type="button" data-field-edit>{{tr "set.quick_edit"}}</button> <button type="button" data-field-archive>{{tr "set.field_archive"}}</button>{{end}}</span>
     </li>
     {{else}}<li class="muted small">{{tr "set.fields_empty"}}</li>{{end}}
     </ul>
