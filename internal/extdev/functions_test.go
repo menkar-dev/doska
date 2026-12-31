@@ -31,7 +31,7 @@ func TestPrintIsShownWithTheCases(t *testing.T) {
 	put(t, dir, "lib/say.lua", `return { hello = function(e) print("moves to", e.to.key) end }`)
 	put(t, dir, "main.lua", `local say = require "lib.say"
 doska.rule.status(function(e) say.hello(e) print("two") end)`)
-	put(t, dir, "tests/rule.lua", `test("passes", { from = "todo", to = "done", want = "pass" })`)
+	put(t, dir, "tests/rule.lua", `test("passes", { from = "to_do", to = "done", want = "pass" })`)
 	if code, out := run("test", dir); code != exitOK || !strings.Contains(out, "tests/rule.lua:1: passes prints:\n  moves to\tdone\n  two\n") {
 		t.Errorf("%d %s", code, out)
 	}
@@ -39,7 +39,7 @@ doska.rule.status(function(e) say.hello(e) print("two") end)`)
 	many := with("main.lua", `doska.rule.status(function() print(("x"):rep(20000)) end)`)
 	for i := range many {
 		if many[i].Name == "tests/rule.lua" {
-			many[i].Text = `for i = 1, 40 do test("n" .. i, { from = "todo", to = "done", want = "pass" }) end`
+			many[i].Text = `for i = 1, 40 do test("n" .. i, { from = "to_do", to = "done", want = "pass" }) end`
 		}
 	}
 	done, _, err := RunAll(context.Background(), many)
