@@ -377,14 +377,14 @@ func (r taskUnits) PrefetchRuleGit(ctx context.Context, ids []int64) map[int64]i
 	return out
 }
 
-// RuleFamily counts the subtasks of every project and names the parent of the same one only.
-func (u taskUnit) RuleFamily(ctx context.Context, task int64, parent *int64, project string) (issue.RuleFamily, error) {
+// ruleFamily counts the subtasks of every project and names the parent of the same one only.
+func ruleFamily(ctx context.Context, q Querier, task int64, parent *int64, project string) (issue.RuleFamily, error) {
 	var out issue.RuleFamily
 	var known any
 	if parent != nil {
 		known = *parent
 	}
-	err := u.q.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM task_links l JOIN task_state s ON s.task_id = l.dst
+	err := q.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM task_links l JOIN task_state s ON s.task_id = l.dst
 			WHERE l.kind = 'parent' AND l.src = ? AND s.category NOT IN (`+closedCategoriesSQL+`)),
 		(SELECT COUNT(*) FROM task_links l JOIN task_state s ON s.task_id = l.src
 			WHERE l.kind = 'blocks' AND l.dst = ? AND s.category NOT IN (`+closedCategoriesSQL+`)),
@@ -392,6 +392,10 @@ func (u taskUnit) RuleFamily(ctx context.Context, task int64, parent *int64, pro
 			WHERE t.id = COALESCE(CAST(? AS bigint), (SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?)) AND t.project = ?), '')`,
 		task, task, known, task, project).Scan(&out.SubtasksOpen, &out.BlockersOpen, &out.Parent)
 	return out, err
+}
+
+func (u taskUnit) RuleFamily(ctx context.Context, task int64, parent *int64, project string) (issue.RuleFamily, error) {
+	return ruleFamily(ctx, u.q, task, parent, project)
 }
 
 func (u taskUnit) RuleBoard() issue.RuleBoard {
