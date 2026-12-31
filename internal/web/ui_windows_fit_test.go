@@ -4,6 +4,7 @@ package web
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -153,6 +154,14 @@ type fitWorld struct {
 	wf           int64
 }
 
+// users are managed from the UI session only
+func (u *U) admin(method, path string, body any) {
+	b, _ := json.Marshal(body)
+	if got := u.send(method, path, string(b)); got[0] != '2' {
+		u.Fatalf("%s %s: %s", method, path, got)
+	}
+}
+
 func fitSeed(u *U) fitWorld {
 	var w fitWorld
 	name := func(n int) string { return longName(n) }
@@ -180,10 +189,10 @@ func fitSeed(u *U) fitWorld {
 	var people []string
 	for i := range 6 {
 		login := fmt.Sprintf("%s%d", strings.Repeat("abcdefghij", 3), i)
-		u.api("POST", "/api/v1/users", map[string]any{"username": login, "name": name(79) + fmt.Sprint(i), "password": "long-password-1"}, nil)
+		u.admin("POST", "/api/v1/users", map[string]any{"username": login, "name": name(79) + fmt.Sprint(i), "password": "long-password-1"}, nil)
 		people = append(people, login)
 		bot := fmt.Sprintf("bot-%s-%d", strings.Repeat("abcdefghij", 4), i)
-		u.api("POST", "/api/v1/users", map[string]any{"kind": "agent", "name": bot, "display_name": name(78) + fmt.Sprint(i), "agent_role": strings.Repeat("r", 30)}, nil)
+		u.admin("POST", "/api/v1/users", map[string]any{"kind": "agent", "name": bot, "display_name": name(78) + fmt.Sprint(i), "agent_role": strings.Repeat("r", 30)}, nil)
 	}
 	var tags []string
 	for i := range 6 {
@@ -211,7 +220,7 @@ func fitSeed(u *U) fitWorld {
 		u.api("POST", "/api/v1/filters", map[string]any{"name": name(58) + fmt.Sprint(i), "jql": "project = alpha", "description": name(300)}, nil)
 		u.api("POST", "/api/v1/quick-filters", map[string]any{"project": "alpha", "name": name(38) + fmt.Sprint(i), "jql": "priority = P1", "description": name(190)}, nil)
 	}
-	u.api("POST", "/api/v1/users/2/tokens", map[string]any{"name": name(60)}, nil)
+	u.admin("POST", "/api/v1/users/2/tokens", map[string]any{"name": name(60)}, nil)
 
 	u.api("POST", "/api/v1/projects", map[string]any{"key": "simp", "name": name(59), "mode": "simple"}, nil)
 	s := u.task("simp", name(198), map[string]any{"assignee": people[2], "tags": tags, "due": time.Now().Format(store.DateLayout), "description": name(400)})
@@ -228,8 +237,9 @@ func TestBrowserWindowsFit(t *testing.T) {
 		if shots != "" {
 			os.MkdirAll(shots, 0o755)
 		}
-		w := fitSeed(u)
 		u.login()
+		u.open("/inbox")
+		w := fitSeed(u)
 		if err := u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": fitPrelude}, nil); err != nil {
 			u.Fatalf("%v", err)
 		}
@@ -344,8 +354,8 @@ func TestBrowserWindowsFit(t *testing.T) {
 		fitListed(u, wins)
 
 		u.open(sproj)
-		u.api("PUT", "/api/v1/projects/alpha/launch", map[string]any{"enabled": true, "limit": 2}, nil)
-		u.api("POST", "/api/v1/projects/alpha/runners", map[string]any{"name": longName(60)}, nil)
+		u.admin("PUT", "/api/v1/projects/alpha/launch", map[string]any{"enabled": true, "limit": 2}, nil)
+		u.admin("POST", "/api/v1/projects/alpha/runners", map[string]any{"name": longName(60)}, nil)
 
 		bad := map[string][]string{}
 		for _, lang := range []string{"en", "ru"} {
