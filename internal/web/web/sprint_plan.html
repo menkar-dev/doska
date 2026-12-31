@@ -84,7 +84,7 @@
       <p class="cap-warn" data-cap-warn{{if not .Over}} hidden{{end}}>{{if .Over}}{{tr "pl.over" .Points (num .Capacity) (sub .Points (num .Capacity))}}{{end}}</p>
     </div>
   </header>
-  <div class="sp-drop" data-plan-drop hidden>{{tr "pl.drop" .Name}}</div>
+  <div class="sp-drop" data-plan-drop hidden>{{if $.NoQueue}}{{tr "pl.drop_noqueue" .Name}}{{else}}{{tr "pl.drop" .Name}}{{end}}</div>
   {{if $.RowGroups}}<div class="sp-groups" data-plan-list="sprint">{{range $.RowGroups}}<section class="grp" data-group="s:{{.G.Key}}">
     {{template "group-head" (dict "G" .G "Mode" $.Group)}}
     <ol class="sp-list grp-body">{{range .Rows}}{{template "plan-srow" (dict "R" . "Sel" $.Sel)}}{{end}}</ol>
@@ -93,7 +93,7 @@
   {{range $.Rows}}{{template "plan-srow" (dict "R" . "Sel" $.Sel)}}
   {{else}}<li class="empty">{{tr "pl.sprint_empty"}}</li>{{end}}
   </ol>{{end}}
-  <p class="sp-rule">{{tr "pl.rule"}}</p>
+  <p class="sp-rule">{{if $.NoQueue}}{{tr "pl.rule_noqueue"}}{{else}}{{tr "pl.rule"}}{{end}}</p>
 </section>
 {{else}}
 <section class="sp-panel" aria-label="{{tr "pl.no_sprint"}}">

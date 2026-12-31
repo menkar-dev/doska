@@ -205,7 +205,7 @@
   </select>
   <button data-bulk-apply>{{tr "bulk.apply"}}</button>
   <button type="button" data-sprint-pick="bulk" aria-haspopup="listbox" aria-expanded="false" title="{{tr "bulk.add_sprint_hint"}}">{{tr "bulk.add_sprint"}}</button>
-  <button type="button" data-bulk-sprint-remove title="{{tr "bulk.remove_sprint_hint"}}">{{tr "bulk.remove_sprint"}}</button>
+  <button type="button" data-bulk-sprint-remove title="{{if .NoQueue}}{{tr "bulk.remove_sprint_hint_noqueue"}}{{else}}{{tr "bulk.remove_sprint_hint"}}{{end}}">{{tr "bulk.remove_sprint"}}</button>
   <details class="bulk-fields">
     <summary>{{tr "bulk.fields"}}</summary>
     <form data-bulk-fields class="inline-form" title="{{tr "bulk.fields_hint"}}">
@@ -225,7 +225,7 @@
   </select>
   <button type="button" class="yt-btn" data-bulk-apply>{{tr "bulk.apply"}}</button>
   <button type="button" class="yt-btn" data-sprint-pick="bulk" aria-haspopup="listbox" aria-expanded="false" title="{{tr "bulk.add_sprint_hint"}}">{{tr "bulk.add_sprint"}}</button>
-  <button type="button" class="yt-btn" data-bulk-sprint-remove title="{{tr "bulk.remove_sprint_hint"}}">{{tr "bulk.remove_sprint"}}</button>
+  <button type="button" class="yt-btn" data-bulk-sprint-remove title="{{if .NoQueue}}{{tr "bulk.remove_sprint_hint_noqueue"}}{{else}}{{tr "bulk.remove_sprint_hint"}}{{end}}">{{tr "bulk.remove_sprint"}}</button>
   <details class="bulk-fields">
     <summary class="yt-btn">{{tr "bulk.fields"}}</summary>
     <form data-bulk-fields class="inline-form" title="{{tr "bulk.fields_hint"}}">

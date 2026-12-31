@@ -4,6 +4,18 @@
 
 ## Unreleased
 
+- A process may have no queue status: then its backlog status, To Do for example, holds an issue both outside a sprint
+  and inside one. For such a process:
+  - "+" of the column on a sprint's board adds to that sprint, and the column stays on the board while the sprint is
+    empty. With no sprint chosen, the board shows there what waits in the open sprints, and the panel the rest.
+  - The project settings list the column as shown by default. Unchecked, its issues are counted as hidden, also
+    those of an open sprint on the board without a sprint.
+  - A sprint and that status are taken together in an edit, a bulk change, a command, REST and MCP. An issue that waits
+    in a sprint moves to another project with its sprint: into the same kind of status, or into the queue where the
+    other process has one.
+  - The hints of the board, the lists and planning no longer name a queue the process does not have.
+
+  A process with a queue and simple projects work as before.
 - Refusals and warnings name the rule of the process behind them: `rules` over REST, `structuredContent` over MCP. The
   names, and the changes no rule is asked about, are in [docs/extensions.md](docs/extensions.md).
 - Behaviour changes, REST and MCP too:

@@ -7,16 +7,18 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-func colStatuses(pairs ...string) []workflow.WStatus {
-	var out []workflow.WStatus
+// "key:category", and ":q" after it for the queue of sprints
+func colStatuses(pairs ...string) *workflow.Workflow {
+	w := &workflow.Workflow{}
 	for _, p := range pairs {
 		k, cat, _ := strings.Cut(p, ":")
-		out = append(out, workflow.WStatus{Key: k, Category: cat})
+		cat, queue, _ := strings.Cut(cat, ":")
+		w.Statuses = append(w.Statuses, workflow.WStatus{Key: k, Category: cat, Queue: queue == "q"})
 	}
-	return out
+	return w
 }
 
-var colFlow = colStatuses("bl:backlog", "todo:active", "wip:active", "done:done", "no:cancelled")
+var colFlow = colStatuses("bl:backlog", "todo:active:q", "wip:active", "done:done", "no:cancelled")
 
 func drawn(layout []ColumnSlot, backlog, cancelled bool) string {
 	var out []string
@@ -91,7 +93,7 @@ func TestBoardLayoutNewStatusFirst(t *testing.T) {
 }
 
 func TestBoardLayoutUnlistedBacklog(t *testing.T) {
-	s := BoardLayout(colStatuses("bl:backlog", "todo:active", "no:cancelled"), []BoardColumn{{"todo", true}})
+	s := BoardLayout(colStatuses("bl:backlog", "todo:active:q", "no:cancelled"), []BoardColumn{{"todo", true}})
 	bl, no := s[0], s[2]
 	if !bl.Hidden(false, false, false) {
 		t.Error("undrawn and no panel: counted")
@@ -106,13 +108,42 @@ func TestBoardLayoutUnlistedBacklog(t *testing.T) {
 
 func TestCheckBoardColumns(t *testing.T) {
 	for _, bad := range [][]BoardColumn{{{"zz", true}}, {{"todo", true}, {"todo", false}}, {{"todo", false}}} {
-		if CheckBoardColumns(bad, colFlow) == nil {
+		if CheckBoardColumns(bad, colFlow.Statuses) == nil {
 			t.Errorf("accepted %v", bad)
 		}
 	}
 	for _, ok := range [][]BoardColumn{nil, {{"todo", true}, {"bl", false}}} {
-		if err := CheckBoardColumns(ok, colFlow); err != nil {
+		if err := CheckBoardColumns(ok, colFlow.Statuses); err != nil {
 			t.Errorf("%v: %v", ok, err)
 		}
+	}
+}
+
+// Without a queue the backlog status is where a sprint starts: it is on the board by default, the list the settings
+// send keeps it, and unchecked it is counted, but for what the panel holds.
+func TestBoardLayoutQueueOfSprints(t *testing.T) {
+	flat := colStatuses("todo:backlog", "wip:active", "done:done")
+	l := BoardLayout(flat, nil)
+	if todo := l[0]; !todo.Queue || !todo.ByDefault() || !todo.Shown {
+		t.Errorf("no queue: %+v", todo)
+	}
+	if bl := BoardLayout(colFlow, nil)[0]; bl.Queue || bl.ByDefault() || bl.Shown {
+		t.Errorf("a queue behind the backlog: %+v", bl)
+	}
+	var sent []BoardColumn
+	for _, s := range l {
+		sent = append(sent, BoardColumn{s.Status.Key, s.Shown})
+	}
+	if got := drawn(BoardLayout(flat, sent), true, false); got != "todo wip done" {
+		t.Errorf("the list as the settings send it, on the board of a sprint: %q", got)
+	}
+	sent[0].Shown = false
+	todo := BoardLayout(flat, sent)[0]
+	if todo.Drawn(true, false) || !todo.Hidden(true, false, false) {
+		t.Errorf("unchecked, on the board of a sprint: %+v", todo)
+	}
+	// without a sprint the panel holds what stands in no open sprint, and only that
+	if todo.Hidden(false, false, true) || !todo.Hidden(false, false, false) {
+		t.Errorf("unchecked, without a sprint: %+v", todo)
 	}
 }

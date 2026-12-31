@@ -182,6 +182,9 @@ One package registers one rule.
 Before the status of an issue changes. A new issue is asked about only when it is created outside the backlog, for
 example straight into a sprint. The screen, REST, MCP, a bulk edit and a command ask the same way.
 
+A workflow may have no queue status for sprints. Then a sprint takes an issue as it is: the issue waits for its start in
+the backlog status, inside the sprint, and nothing is asked at that moment.
+
 An issue that comes from another project is asked about as a new one: from the backlog (`from.key` is `""`) to the status
 it ends in; if that is the backlog, nothing is asked. The project it leaves is asked too when the category of the status
 changes on the way.
@@ -211,7 +214,7 @@ A refusal or a warning of a rule of the standard process names it, over REST in 
 | `start.dor` | DoR when work starts |
 | `close.dod` | DoD when an issue is closed |
 | `move.graph` | The move is in the workflow |
-| `sprint.enter.no_backlog` | An issue in a sprint is not in the backlog |
+| `sprint.enter.no_backlog` | An issue in a sprint is not in the backlog, unless the workflow has no queue status |
 | `sprint.leave.finished` | Finished work stays in the running sprint |
 | `sprint.leave.status` | Started work leaves a sprint for the backlog |
 | `sprint.postpone.status` | Started work is not put off to the next sprint; an issue put there earlier may be started and stays there |

@@ -379,6 +379,9 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		}
 		in("st.category", f.Category)
 	}
+	if f.Queued {
+		where = append(where, "(st.category <> 'backlog' OR sp.state IN ('planned', 'active'))")
+	}
 	if len(f.Type) > 0 {
 		for i, v := range f.Type {
 			t, err := NormType(v)

@@ -549,7 +549,7 @@ func (u *upd) status(ctx context.Context) error {
 			if cur.SprintState == "active" && workflow.IsClosed(tc) {
 				return ruled(RuleSprintFinished, i18n.Invalid("err.task.in_active_sprint", cur.Handle(), cur.SprintName))
 			}
-			if next.SprintID != nil && tc == "backlog" && !workflow.IsClosed(cur.Category) {
+			if next.SprintID != nil && tc == "backlog" && !nextWF.SprintQueue(nextWF.Status(target)) && !workflow.IsClosed(cur.Category) {
 				lb := nextWF.Status(target).Label
 				return ruled(RuleSprintNoBacklog, i18n.Invalid("err.task.sprint_status", cur.Handle(), lb, lb))
 			}
@@ -560,6 +560,10 @@ func (u *upd) status(ctx context.Context) error {
 	} else {
 		// Явный статус — тот, куда отвёл бы переезд, или один разрешённый шаг от него. Шаг со сменой категории должен разрешать и старый процесс: иначе «уйти в свободный процесс и вернуться» обходило бы строгий.
 		mapped := nextWF.MapTo(*curSt)
+		// what waited for its start inside a sprint goes on waiting: in the queue, where the new process has one
+		if next.SprintID != nil && curWF.SprintQueue(curSt) && nextWF.OutOfSprint(nextWF.Status(mapped)) {
+			mapped = nextWF.SprintEnterStatus(mapped)
+		}
 		if p.Status == nil || *p.Status == "" {
 			target = mapped
 		}
@@ -568,8 +572,7 @@ func (u *upd) status(ctx context.Context) error {
 			return nextWF.UnknownStatusErr(target)
 		}
 		// Backlog-задача не живёт в спринте, и после переезда тоже.
-		// a simple project moves no card for its sprint, so any of its columns may hold one
-		if next.SprintID != nil && ts.Category == "backlog" && nextWF.Project == "" && !workflow.IsClosed(cur.Category) {
+		if next.SprintID != nil && nextWF.OutOfSprint(ts) && !workflow.IsClosed(cur.Category) {
 			return ruled(RuleSprintNoBacklog, i18n.Invalid("err.task.sprint_status_new", cur.Handle(), ts.Label, ts.Label))
 		}
 		if target != mapped && !nextWF.CanMove(mapped, target) {

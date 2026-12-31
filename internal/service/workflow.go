@@ -175,16 +175,21 @@ func (s *WorkflowService) AllStatuses(ctx context.Context) ([]StatusInfo, error)
 	return out, nil
 }
 
-// "", неизвестный или скрытый проект — процесс по умолчанию
-func (s *WorkflowService) StatusNames(ctx context.Context, project, lang string) i18n.Names {
+// PageModel is the workflow whose words a page speaks: the project's, or the default one for "", an unknown or a hidden
+// project. nil when there is none.
+func (s *WorkflowService) PageModel(ctx context.Context, project string) *workflow.Workflow {
 	w, err := s.ofProject(ctx, project)
 	if err != nil && project != "" {
 		w, err = s.ofProject(ctx, "")
 	}
 	if err != nil {
-		return i18n.FallbackNames(lang)
+		return nil
 	}
-	return workflow.NamesOfWorkflow(w, lang)
+	return w
+}
+
+func (s *WorkflowService) StatusNames(ctx context.Context, project, lang string) i18n.Names {
+	return workflow.NamesOfWorkflow(s.PageModel(ctx, project), lang)
 }
 
 func (s *WorkflowService) DefaultRoles(ctx context.Context) (string, workflow.StatusRoles, error) {
