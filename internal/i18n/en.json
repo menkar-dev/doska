@@ -1023,7 +1023,7 @@
   "fld.time_hint": "1h 30m, 45m, 1.5h, 1d (= 8h)",
   "fld.day": "Day",
   "fld.what": "What was done",
-  "fld.remaining_ph": "Remaining after, h (optional)",
+  "fld.remaining_ph": "Remaining after, h",
   "fld.remaining_aria": "Remaining after, hours",
   "fld.remaining_hint": "Empty: remaining goes down by the time logged",
   "fld.log_work": "Log work",

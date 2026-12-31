@@ -34,7 +34,9 @@ var fitDialogRe = regexp.MustCompile(`<dialog[^>]*?id="([^"]+)"`)
 const fitScrollers = `.perm-scroll, [data-tokens-list], code, pre, .cm-scroller, .lua, .roadmap, .board`
 
 // found and left open, each with its card
-var fitOpen = map[string]string{}
+var fitOpen = map[*regexp.Regexp]string{
+	regexp.MustCompile(`^field (sprint|value|tags|start_date|due|spent): last button out of reach`): "DOSKA-424",
+}
 
 func longName(n int) string {
 	s := "Преобразовательно_распределительный Оптимизационно_координационный Дополнительный "
@@ -304,7 +306,7 @@ func TestBrowserWindowsFit(t *testing.T) {
 			{name: "avatar menu", page: home, sel: "details.me > .menu-box", steps: []string{`__c("details.me > summary")`}},
 			{name: "filters menu", page: home, sel: ".yt-filters-box", when: `__seen(".yt-filters > summary")`, steps: []string{`__c(".yt-filters > summary")`}},
 			{name: "sprint picker", page: "/backlog?project=alpha", sel: ".combo", steps: []string{`__c("[data-sprint-pick]:not([data-sprint-pick=bulk])")`, `__seen(".combo [role=option]")`}},
-			{name: "link picker", page: issue, sel: ".combo", steps: []string{`(document.querySelector("details.yt-add").open = true, document.querySelector("[data-link-pick]").scrollIntoView({block: "center"}), true)`, `__seen(".combo") || __c("[data-link-pick]")`, `__seen(".combo [role=option]")`}},
+			{name: "link picker", page: issue, sel: ".combo", steps: []string{`(document.querySelector("details.yt-add").open = true, document.querySelector("[data-link-pick]").scrollIntoView({block: "center"}), true)`, `__seen(".combo [role=option]") || (__seen(".combo") || __c("[data-link-pick]"), __seen(".combo [role=option]"))`}},
 			{name: "plan sprint picker", page: "/sprints/plan?project=alpha", sel: ".combo", steps: []string{`__c(".sp-panel[data-plan-side=backlog] input[type=checkbox]")`, `__c("[data-sprint-pick=plan-bulk]")`, `__seen(".combo [role=option]")`}},
 			{name: "bulk bar", page: "/backlog?project=alpha", sel: ".bulk, .yt-selbar", steps: []string{`__c("#main input.pick")`}},
 			{name: "bulk sprint picker", page: "/backlog?project=alpha", sel: ".combo", steps: []string{`__c("#main input.pick")`, `__c("[data-sprint-pick=bulk]")`, `__seen(".combo [role=option]")`}},
@@ -443,7 +445,7 @@ func TestBrowserWindowsFit(t *testing.T) {
 		for _, k := range keys {
 			card := ""
 			for open, key := range fitOpen {
-				if strings.HasPrefix(k, open) {
+				if open.MatchString(k) {
 					card = key
 				}
 			}
