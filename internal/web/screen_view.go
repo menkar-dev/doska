@@ -8,7 +8,6 @@ import (
 
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/jql"
-	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -43,19 +42,16 @@ func (a *app) customDefs(ctx context.Context) []jql.ApiField {
 
 // issueFields are the rows of the page in the order of the screen, and which of the body sections are on it.
 func (a *app) issueFields(ctx context.Context, d *store.TaskDetail) (rows []fieldRow, desc, refs bool) {
-	screen, err := a.svc.Fields().Screen(ctx, d.Project, d.Type)
-	if err != nil {
-		screen = &service.ScreenDTO{}
-		for _, f := range issue.ResolveScreen(nil, nil, d.Project, d.Type) {
-			screen.Fields = append(screen.Fields, service.ScreenFieldDTO{Key: f.Key, OnView: true})
-		}
+	screen := d.Resolved
+	if screen == nil {
+		screen = issue.ResolveScreen(nil, nil, d.Project, d.Type)
 	}
 	defs := map[string]jql.ApiField{}
 	for _, f := range a.customDefs(ctx) {
 		defs[f.Key] = f
 	}
 	var people []string
-	for _, f := range screen.Fields {
+	for _, f := range screen {
 		switch {
 		case !f.OnView || f.Key == "title":
 		case f.Key == "description":

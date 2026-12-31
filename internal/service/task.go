@@ -89,12 +89,13 @@ func (s *TaskService) Detail(ctx context.Context, id int64) (*store.TaskDetail, 
 		}
 	}
 	var screen []string
+	var fields issue.Screen
 	if s.fields != nil {
-		if screen, _, err = s.fields.screenOf(ctx, t.Project, t.Type); err != nil {
+		if screen, fields, err = s.fields.screenOf(ctx, t.Project, t.Type); err != nil {
 			return nil, err
 		}
 	}
-	return &store.TaskDetail{Screen: screen, Git: git, Task: *t, Sprints: issue.SprintPath(past, t), Relations: issue.GroupLinks(links, s.canSee(ctx)), Log: x.Log,
+	return &store.TaskDetail{Screen: screen, Resolved: fields, Git: git, Task: *t, Sprints: issue.SprintPath(past, t), Relations: issue.GroupLinks(links, s.canSee(ctx)), Log: x.Log,
 		Allowed: issue.AllowedFrom(w, t), Worklog: ws, Attachments: x.Attachments, Watchers: x.Watchers}, nil
 }
 

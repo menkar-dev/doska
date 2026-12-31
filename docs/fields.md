@@ -69,7 +69,8 @@ for the chosen scope stands out from an inherited one and can be returned to it.
 - A custom field that is neither on the page nor on the form is refused on write and left out of answers; its values stay.
 - `GET /api/v1/issues/{id}` carries `screen`, the keys of the fields shown, once custom fields or screens exist.
 - The board administrator sets the lines for any project; the administrator of a project sets those of that project.
-  A project in the simple mode has no screens.
+  A project in the simple mode has no screens: no line reaches it.
+- A `PUT` also drops the scope's line for an archived field; restored, the field inherits.
 
 ## In issues
 

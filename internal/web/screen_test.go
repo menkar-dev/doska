@@ -12,15 +12,17 @@ import (
 
 // Every name and value here is made up.
 
+type screenField struct {
+	Key      string `json:"key"`
+	OnCreate bool   `json:"on_create"`
+	OnView   bool   `json:"on_view"`
+	Required bool   `json:"required"`
+	Source   string `json:"source"`
+}
+
 type screenJSON struct {
-	Own    bool `json:"own"`
-	Fields []struct {
-		Key      string `json:"key"`
-		OnCreate bool   `json:"on_create"`
-		OnView   bool   `json:"on_view"`
-		Required bool   `json:"required"`
-		Source   string `json:"source"`
-	} `json:"fields"`
+	Own    bool          `json:"own"`
+	Fields []screenField `json:"fields"`
 }
 
 func TestFieldConfigREST(t *testing.T) {
@@ -37,15 +39,7 @@ func TestFieldConfigREST(t *testing.T) {
 
 	var s screenJSON
 	json.Unmarshal(admin.want(t, "GET", "/api/v1/field-config?project=alpha&type=task", nil, 200), &s)
-	i := slices.IndexFunc(s.Fields, func(f struct {
-		Key      string `json:"key"`
-		OnCreate bool   `json:"on_create"`
-		OnView   bool   `json:"on_view"`
-		Required bool   `json:"required"`
-		Source   string `json:"source"`
-	}) bool {
-		return f.Key == "cf_env"
-	})
+	i := slices.IndexFunc(s.Fields, func(f screenField) bool { return f.Key == "cf_env" })
 	if s.Own || i < 0 || !s.Fields[i].OnView || s.Fields[i].OnCreate || s.Fields[i].Source != "builtin" {
 		t.Fatalf("%+v", s)
 	}
@@ -185,4 +179,117 @@ func TestProjectSettingsFieldsSection(t *testing.T) {
 		t.Errorf("a simple project has the section")
 	}
 	mustLogin(t, srv, "mia", "mia-password-1").want(t, "GET", "/settings/projects/alpha", nil, 403)
+}
+
+func scrIssue(t *testing.T, c *sess, body map[string]any) int64 {
+	t.Helper()
+	return writtenID(t, c.want(t, "POST", "/api/v1/issues", body, 201))
+}
+
+func TestSimpleProjectHasNoScreens(t *testing.T) {
+	srv, _ := usersServer(t, "alpha", "beta")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Env", "type": "text"}, 201)
+	epic := scrIssue(t, admin, map[string]any{"title": "E", "project": "alpha", "type": "epic"})
+	child := scrIssue(t, admin, map[string]any{"title": "C", "project": "alpha", "parent": epic, "due": "2026-03-01"})
+	admin.want(t, "PUT", "/api/v1/field-config?project=alpha", map[string]any{"fields": []any{map[string]any{"key": "value", "required": true}}}, 200)
+	admin.want(t, "PUT", "/api/v1/field-config", map[string]any{"fields": []any{
+		map[string]any{"key": "due", "required": true}, map[string]any{"key": "parent", "required": true},
+		map[string]any{"key": "cf_env", "on_view": false, "on_create": false}}}, 200)
+	admin.want(t, "PUT", "/api/v1/projects/alpha/mode", map[string]any{"mode": "simple"}, 200)
+
+	var s screenJSON
+	json.Unmarshal(admin.want(t, "GET", "/api/v1/field-config?project=alpha&type=task", nil, 200), &s)
+	if s.Own {
+		t.Errorf("own: %+v", s)
+	}
+	for _, f := range s.Fields {
+		if f.Source != "builtin" || !f.OnView || f.Required && !slices.Contains([]string{"title", "project", "type", "status"}, f.Key) {
+			t.Errorf("a line reaches a simple project: %+v", f)
+		}
+	}
+	scrIssue(t, admin, map[string]any{"title": "Bare", "project": "alpha"})
+	path := "/api/v1/issues/" + store.Itoa(child)
+	admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_env": "prod"}}, 200)
+	if body := string(admin.want(t, "GET", path, nil, 200)); !strings.Contains(body, `"prod"`) {
+		t.Errorf("value: %s", body)
+	}
+	admin.want(t, "PATCH", path, map[string]any{"due": ""}, 200)
+	admin.want(t, "DELETE", path+"/links?type=child_of&to="+store.Itoa(epic), nil, 200)
+	admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "Still asked", "project": "beta"}, 400)
+}
+
+func TestFieldConfigRights(t *testing.T) {
+	srv, _ := usersServer(t, "alpha")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	u, mia := newUser(t, admin, "mia")
+	body := map[string]any{"fields": []any{map[string]any{"key": "due", "required": true}}}
+
+	setRole(t, admin, "alpha", u.ID, "developer")
+	mia.want(t, "PUT", "/api/v1/field-config?project=alpha", body, 403)
+	mia.want(t, "PUT", "/api/v1/field-config", body, 403)
+
+	setRole(t, admin, "alpha", u.ID, "administrator")
+	mia.want(t, "PUT", "/api/v1/field-config", body, 403)
+	mia.want(t, "PUT", "/api/v1/field-config?project=alpha", body, 200)
+}
+
+func TestRequiredParentUnlink(t *testing.T) {
+	srv, _ := usersServer(t, "alpha")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	epic := scrIssue(t, admin, map[string]any{"title": "E", "project": "alpha", "type": "epic"})
+	child := scrIssue(t, admin, map[string]any{"title": "C", "project": "alpha", "parent": epic})
+	admin.want(t, "PUT", "/api/v1/field-config?project=alpha", map[string]any{"fields": []any{map[string]any{"key": "parent", "required": true}}}, 200)
+
+	link := "/api/v1/issues/" + store.Itoa(child) + "/links?type=child_of&to=" + store.Itoa(epic)
+	if got := string(admin.want(t, "DELETE", link, nil, 400)); !strings.Contains(got, "parent is required") {
+		t.Errorf("%s", got)
+	}
+	// an epic is not asked for a parent
+	scrIssue(t, admin, map[string]any{"title": "Top", "project": "alpha", "type": "epic"})
+	admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "Orphan", "project": "alpha"}, 400)
+}
+
+func TestRequiredOnMoveTypeChangeAndMCPCreate(t *testing.T) {
+	srv, _ := usersServer(t, "alpha", "beta")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	u, _ := newUser(t, admin, "mia")
+	setRole(t, admin, "alpha", u.ID, "developer")
+	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Env", "type": "text"}, 201)
+	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Tester", "type": "user"}, 201)
+	admin.want(t, "PUT", "/api/v1/field-config?project=beta", map[string]any{"fields": []any{
+		map[string]any{"key": "cf_env", "required": true}, map[string]any{"key": "cf_tester", "required": true}}}, 200)
+	admin.want(t, "PUT", "/api/v1/field-config?type=bug", map[string]any{"fields": []any{map[string]any{"key": "due", "required": true}}}, 200)
+
+	bare := scrIssue(t, admin, map[string]any{"title": "Bare", "project": "alpha"})
+	admin.want(t, "PATCH", "/api/v1/issues/"+store.Itoa(bare), map[string]any{"type": "bug"}, 200)
+	admin.want(t, "PATCH", "/api/v1/issues/"+store.Itoa(bare), map[string]any{"project": "beta"}, 200)
+
+	held := scrIssue(t, admin, map[string]any{"title": "Held", "project": "alpha", "fields": map[string]any{"cf_tester": "mia"}})
+	got := string(admin.want(t, "PATCH", "/api/v1/issues/"+store.Itoa(held), map[string]any{"project": "beta"}, 400))
+	if !strings.Contains(got, "cf_tester") || !strings.Contains(got, "required") {
+		t.Errorf("a move that drops a required value: %s", got)
+	}
+
+	ok, said := mcpTool(t, srv, usersToken, "create_task", map[string]any{"author": "dev", "title": "Over MCP", "project": "beta"})
+	if ok || !strings.Contains(said, "cf_env") || !strings.Contains(said, "required") {
+		t.Errorf("MCP: %s", said)
+	}
+}
+
+func TestDeletedProjectLeavesNoScreen(t *testing.T) {
+	srv, _ := usersServer(t, "alpha")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	for _, q := range []string{"?project=alpha", "?project=alpha&type=bug"} {
+		admin.want(t, "PUT", "/api/v1/field-config"+q, map[string]any{"fields": []any{map[string]any{"key": "due", "required": true}}}, 200)
+	}
+	admin.want(t, "DELETE", "/api/v1/projects/alpha", nil, 200)
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "alpha"}, 201)
+	for _, q := range []string{"?project=alpha", "?project=alpha&type=bug"} {
+		var s screenJSON
+		json.Unmarshal(admin.want(t, "GET", "/api/v1/field-config"+q, nil, 200), &s)
+		if s.Own || slices.ContainsFunc(s.Fields, func(f screenField) bool { return f.Key == "due" && f.Required }) {
+			t.Errorf("%s: %+v", q, s)
+		}
+	}
 }
