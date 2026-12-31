@@ -40,6 +40,7 @@ func TestFieldDeleteForever(t *testing.T) {
 	set := map[string]any{"cf_platform": "web", "cf_build": "2.5"}
 	open, done, gone := newIssueIn(t, admin, "alpha", set), newIssueIn(t, admin, "alpha", set), newIssueIn(t, admin, "beta", set)
 	bare := newIssueIn(t, admin, "alpha", nil)
+	admin.want(t, "PATCH", "/api/v1/issues/"+store.Itoa(open), map[string]any{"fields": map[string]any{"cf_platform": "android"}}, 200)
 	admin.want(t, "PATCH", "/api/v1/issues/"+store.Itoa(done), map[string]any{"status": "done", "ack_warnings": true}, 200)
 	admin.want(t, "POST", "/api/v1/projects/beta/archive", map[string]any{"confirm": true}, 200)
 	admin.want(t, "POST", "/api/v1/filters", map[string]any{"name": "On the web", "jql": "cf_platform = web"}, 201)
@@ -125,7 +126,7 @@ func TestFieldDeleteForever(t *testing.T) {
 	store.Must(t, json.Unmarshal(admin.want(t, "GET", "/api/v1/issues/"+store.Itoa(open), nil, 200), &d))
 	key = d.Key
 	for _, path := range []string{"/", "/?group=cf_platform", "/backlog?group=cf_platform", "/search?jql=" + url.QueryEscape("project = alpha"),
-		"/search?jql=" + url.QueryEscape("cf_platform = web"), "/settings/workspace", "/settings/project/alpha", "/browse/" + key, "/activity"} {
+		"/search?jql=" + url.QueryEscape("cf_platform = web"), "/settings/workspace", "/settings/projects/alpha", "/browse/" + key, "/activity"} {
 		admin.want(t, "GET", path, nil, 200)
 	}
 
