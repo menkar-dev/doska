@@ -68,6 +68,10 @@ func TestTrialAnswersAboutARealIssueAndChangesNothing(t *testing.T) {
 	if got := e.try(t, e.owner, map[string]any{"files": slip, "issue": fmt.Sprint(id), "to": "review"}, 200); !strings.Contains(got, `"problem":{"file":"main.lua"`) {
 		t.Errorf("a slip: %s", got)
 	}
+	e.owner.want(t, "PUT", "/api/v1/projects/infra/mode", map[string]any{"mode": "simple"}, 200)
+	if got := e.try(t, e.owner, map[string]any{"files": files, "issue": fmt.Sprint(id), "to": "review"}, 400); !strings.Contains(got, "simple mode") {
+		t.Errorf("in the simple mode: %s", got)
+	}
 }
 
 func TestTrialKeepsProjectsOutOfSight(t *testing.T) {
