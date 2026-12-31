@@ -1,4 +1,4 @@
-{{define "search-row"}}
+{{define "search-row"}}{{$t := .T}}{{$cols := .Cols}}{{with .T}}
       <tr class="yt-row{{if .ProjectArchived}} readonly{{end}}" data-id="{{.ID}}" data-handle="{{.Handle}}" data-points="{{num .Points}}">
         <td class="c-pick">{{if or .ProjectArchived (canOn "edit" .Project .AssigneeID .AuthorID) (canOn "plan" .Project .AssigneeID .AuthorID) (canOn "take" .Project .AssigneeID .AuthorID) (canOn "transition" .Project .AssigneeID .AuthorID)}}<input type="checkbox" class="pick" value="{{.ID}}" data-project="{{.Project}}" aria-label="{{tr "bulk.pick_aria" .Handle}}" {{if .ProjectArchived}}disabled{{end}}>{{end}}</td>
         <td class="c-id">{{template "tid" .}}</td>
@@ -8,8 +8,10 @@
         <td class="c-assignee hide-s">{{if .Assignee}}<span class="yt-ava{{if isAgent .Assignee}} agent{{end}}" title="{{whoTitle .Assignee}}{{if isAgent .Assignee}}{{tr "srch.agent"}}{{end}}">{{initials (who .Assignee)}}</span> <span{{whoAttr .Assignee}}>{{who .Assignee}}</span>{{else}}<span class="muted">{{tr "srch.unassigned"}}</span>{{end}}</td>
         <td class="c-sp num hide-s">{{if .Points}}{{pts .Points}}{{else if .Subtasks}}<span title="{{tr "srch.sum_hint"}}">Σ {{.Subtasks.Points}}</span>{{else}}<span class="muted" title="{{tr "srch.no_est"}}">–</span>{{end}}</td>
         <td class="c-updated upd hide-s" title="{{.UpdatedAt}}">{{ago .UpdatedAt}}</td>
+        {{- range $cols}}{{$v := .Cell $t}}
+        <td class="c-cf hide-s{{if eq .FieldType "number"}} num{{end}}" data-col="{{.Key}}" {{if $v}}title="{{$v}}" {{end}}hidden>{{if and $v (eq .FieldType "link")}}<a href="{{$v}}" rel="noopener noreferrer" target="_blank">{{$v}}</a>{{else}}{{$v}}{{end}}</td>{{end}}
       </tr>
-{{end}}
+{{end}}{{end}}
 
 {{define "main"}}
 <section class="search-page">
@@ -41,7 +43,7 @@
       <details class="yt-cols">
         <summary class="yt-btn">{{tr "srch.columns"}}</summary>
         <div class="yt-cols-box" role="group" aria-label="{{tr "srch.columns_aria"}}">
-          {{range .Heads}}{{if not .Fixed}}<label><input type="checkbox" data-list-col="{{.Key}}" checked> {{trk "col." .Key}}</label>{{end}}{{end}}
+          {{range .Heads}}{{if .Custom}}<label><input type="checkbox" data-list-xcol="{{.Key}}"> {{.Label}}</label>{{else if not .Fixed}}<label><input type="checkbox" data-list-col="{{.Key}}" checked> {{trk "col." .Key}}</label>{{end}}{{end}}
         </div>
       </details>
     </div>
@@ -49,17 +51,17 @@
   <table class="yt-tbl search-results" data-list-table data-groups="search">
     <thead><tr>
       <th class="c-pick">{{if not .ReadOnly}}<input type="checkbox" data-pick-all aria-label="{{tr "srch.select_all"}}">{{end}}</th>
-      {{range .Heads}}<th class="c-{{.Key}}{{if .Num}} num{{end}}{{if .Hide}} hide-s{{end}}{{if .Sorted}} sorted{{end}}"{{if .Sorted}} aria-sort="{{if .Desc}}descending{{else}}ascending{{end}}"{{end}}>{{if .URL}}<a href="{{.URL}}" title="{{tr "srch.sort_by" (trk "col." .Key)}}">{{trk "col." .Key}}{{if .Sorted}}<span class="arrow" aria-hidden="true">{{if .Desc}} ↓{{else}} ↑{{end}}</span>{{end}}</a>{{else}}{{trk "col." .Key}}{{end}}</th>{{end}}
+      {{range .Heads}}{{$label := .Label}}{{if not .Custom}}{{$label = trk "col." .Key}}{{end}}<th class="c-{{if .Custom}}cf{{else}}{{.Key}}{{end}}{{if .Num}} num{{end}}{{if .Hide}} hide-s{{end}}{{if .Sorted}} sorted{{end}}"{{if .Custom}} data-col="{{.Key}}" title="{{.Label}}" hidden{{end}}{{if .Sorted}} aria-sort="{{if .Desc}}descending{{else}}ascending{{end}}"{{end}}>{{if .URL}}<a href="{{.URL}}" title="{{tr "srch.sort_by" $label}}">{{$label}}{{if .Sorted}}<span class="arrow" aria-hidden="true">{{if .Desc}} ↓{{else}} ↑{{end}}</span>{{end}}</a>{{else}}{{$label}}{{end}}</th>{{end}}
     </tr></thead>
     <tbody>
     {{if and (ne .Group "none") .Groups}}</tbody>
     {{range .Groups}}<tbody class="grp" data-group="{{.Key}}">
       <tr class="grp-row"><td colspan="{{inc (len $.Heads)}}">{{template "group-head" (dict "G" . "Mode" $.Group)}}</td></tr>
-      {{range .Tasks}}{{template "search-row" .}}{{end}}
+      {{range .Tasks}}{{template "search-row" (dict "T" . "Cols" $.Custom)}}{{end}}
     </tbody>{{end}}
     <tbody>
     {{else}}
-    {{range .Result.Tasks}}{{template "search-row" .}}
+    {{range .Result.Tasks}}{{template "search-row" (dict "T" . "Cols" $.Custom)}}
     {{else}}
       <tr class="empty"><td colspan="8">{{tr "srch.nothing"}}</td></tr>
     {{end}}

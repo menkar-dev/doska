@@ -294,6 +294,15 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	return &p, nil
 }
 
+// fieldMemoMux makes every page read the field definitions once.
+type fieldMemoMux struct{ Mux }
+
+func (m fieldMemoMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	m.Mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		h(w, r.WithContext(store.WithFieldMemo(r.Context())))
+	})
+}
+
 func (a *app) routesUI(mux Mux) {
 	static, _ := fs.Sub(webFS, "web/static")
 	// встроенные файлы без даты и ETag: без no-cache браузер держит старый JS при новой разметке
@@ -310,6 +319,7 @@ func (a *app) routesUI(mux Mux) {
 		w.Header().Set("Cache-Control", cache)
 		files.ServeHTTP(w, r)
 	}))
+	mux = fieldMemoMux{mux}
 	mux.HandleFunc("GET /{$}", a.pageBoard)
 	mux.HandleFunc("GET /backlog", a.pageBacklog)
 	mux.HandleFunc("GET /browse/{key}", a.pageBrowse)
@@ -589,7 +599,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, service.FilterOf(res.Filter), res.JQL
-			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived)
+			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived, listCols(c.Custom))
 			offer = a.offered(ctx, gs, c.Projects, jql.ChosenProjects(res.JQL)...)
 			by = offer.choice(r, "search")
 			data.Groups = a.groupTasks(ctx, res.Tasks, by)
@@ -649,6 +659,7 @@ type common struct {
 	ReadOnly     bool       // нигде нет права писать: кнопки изменения скрыты
 	SN           i18n.Names // имена статусов по ролям в процессе страницы
 	NoQueue      bool       // the workflow of the page has no queue: a sprint takes an issue as it is
+	Custom       []customColumn
 	// считается только для списков
 	GroupsCollapsed bool
 	GroupFields     groupings  // the own fields of the switch, on the screens that have it
@@ -737,6 +748,10 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		People: people, Me: me, IsAdmin: service.IsAdmin(r.Context()), ReadOnly: a.readOnly(r.Context()), ctx: r.Context(),
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: store.TaskTypes, Owner: ownerName, ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
+	// the lists with a bulk bar
+	if nav == "search" || nav == "backlog" || nav == "sprints" {
+		c.Custom = a.customColumns(r.Context(), people)
+	}
 	// страница задачи берёт имена процесса задачи сама
 	if nav != "task" {
 		c.forWorkflow(a.svc.Workflows().PageModel(r.Context(), r.URL.Query().Get("project")))

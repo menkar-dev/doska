@@ -2,6 +2,7 @@ package jql
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"strings"
 	"unicode"
@@ -110,6 +111,7 @@ type CmdWord struct {
 	free    bool
 	numeric bool
 	Pos     int `json:"-"`
+	custom  *issue.FieldDef
 }
 
 func CmdWordOf(s string) *CmdWord {
@@ -144,10 +146,37 @@ type cmdRefs struct {
 	assignees []cmdVal
 	labels    []cmdVal
 	epics     []cmdVal
+	custom    []issue.FieldDef
+}
+
+// word is a system word, else a custom field by key or name; only a custom name may be quoted.
+func (r *cmdRefs) word(t cmdTok) *CmdWord {
+	if !t.quoted {
+		if w := CmdWordOf(t.s); w != nil {
+			return w
+		}
+	}
+	d := findCustom(r.custom, t.s)
+	if d == nil {
+		return nil
+	}
+	return &CmdWord{Name: d.Name, Field: d.Key, custom: d, free: d.Type != issue.TypeSelect && d.Type != issue.TypeMultiselect}
+}
+
+func (r *cmdRefs) words() []string {
+	out := cmdWordNames()
+	for _, d := range r.custom {
+		out = append(out, d.Key)
+	}
+	return out
 }
 
 func (g *Suggester) loadCmdRefs(ctx context.Context) (*cmdRefs, error) {
 	r := &cmdRefs{}
+	var err error
+	if r.custom, err = g.customFields(ctx); err != nil {
+		return nil, err
+	}
 	counts, err := g.repo.TaskCounts(ctx, issue.CountByStatus)
 	if err != nil {
 		return nil, err
@@ -214,7 +243,27 @@ func staticVal(text, value, hint string, accept ...string) cmdVal {
 	return cmdVal{text: text, value: value, hint: hint, accept: append([]string{text}, accept...)}
 }
 
+func (r *cmdRefs) customValues(d *issue.FieldDef) []cmdVal {
+	none := staticVal("none", "", "Clear the value")
+	switch d.Type {
+	case issue.TypeSelect, issue.TypeMultiselect:
+		out := []cmdVal{none}
+		for _, o := range d.Config.Options {
+			if !o.Archived {
+				out = append(out, cmdVal{text: o.Name, accept: []string{o.Name, o.ID}, value: o.ID, color: o.Color, named: true})
+			}
+		}
+		return out
+	case issue.TypeUser:
+		return append([]cmdVal{staticVal("me", "me", "You"), none}, r.assignees...)
+	}
+	return []cmdVal{none}
+}
+
 func (r *cmdRefs) values(w *CmdWord) []cmdVal {
+	if w.custom != nil {
+		return r.customValues(w.custom)
+	}
 	switch w.Name {
 	case "state":
 		return r.statuses
@@ -325,7 +374,7 @@ func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, a
 	rs := []rune(text)
 	toks := scanCommand(rs)
 	if len(toks) == 0 {
-		return nil, cmdError(0, 0, cmdWordNames(), "err.cmd.empty")
+		return nil, cmdError(0, 0, refs.words(), "err.cmd.empty")
 	}
 	me := store.NormAssignee(author)
 	if strings.TrimSpace(author) == "" {
@@ -338,9 +387,9 @@ func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, a
 	used := map[string]bool{}
 	for i := 0; i < len(toks); {
 		wt := toks[i]
-		w := CmdWordOf(wt.s)
-		if w == nil || wt.quoted {
-			return nil, cmdError(wt.start, wt.end-wt.start, cmdWordNames(), "err.cmd.unknown_word", wt.s)
+		w := refs.word(wt)
+		if w == nil {
+			return nil, cmdError(wt.start, wt.end-wt.start, refs.words(), "err.cmd.unknown_word", wt.s)
 		}
 		if i+1 >= len(toks) {
 			return nil, cmdError(len(rs), 0, expectedOf(refs.values(w)), "err.cmd.need_value", w.Name)
@@ -354,7 +403,24 @@ func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, a
 		n, v := matchValue(toks, i+1, vals)
 		vt := toks[i+1]
 		var value, shown string
+		var list []string // of a multiselect written as a,b
+		if v == nil && w.custom != nil && w.custom.Type == issue.TypeMultiselect {
+			for _, part := range strings.Split(vt.s, ",") {
+				if o, ok := w.custom.Option(strings.TrimSpace(part)); ok && !o.Archived {
+					list = append(list, o.ID)
+				} else {
+					list = nil
+					break
+				}
+			}
+		}
+		// a quoted value of a free custom field is taken as written: "none" is a text too
+		if w.custom != nil && w.free && vt.quoted {
+			v = nil
+		}
 		switch {
+		case list != nil:
+			n, value, shown = 1, vt.s, vt.s
 		case v != nil:
 			value, shown = v.value, v.text
 		case w.isNumber(vt.s):
@@ -375,6 +441,25 @@ func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, a
 		}
 		end := toks[i+n].end
 		step := CommandStep{Word: w.Name, Value: shown, Field: w.Field, Offset: wt.start, Length: end - wt.start}
+		if d := w.custom; d != nil {
+			var raw any = value
+			switch {
+			case d.Type == issue.TypeMultiselect && list != nil:
+				raw = list
+			case d.Type == issue.TypeMultiselect && value != "":
+				raw = []string{value}
+			case d.Type == issue.TypeUser && strings.EqualFold(value, "me"):
+				raw = me
+			}
+			b, err := json.Marshal(raw)
+			if err != nil {
+				return nil, err
+			}
+			if pc.In.Fields == nil {
+				pc.In.Fields = map[string]json.RawMessage{}
+			}
+			pc.In.Fields[d.Key] = b
+		}
 		switch w.Field {
 		case "status":
 			pc.In.Status = value

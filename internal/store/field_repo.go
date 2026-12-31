@@ -135,6 +135,11 @@ func (r valueRepo) simpleProjects(ctx context.Context) ([]string, error) {
 
 func (s *Store) ValueReads() issue.ValueReads { return valueRepo{s.DB} }
 
+// CustomFieldDefs reads the definitions, archived ones included.
+func CustomFieldDefs(ctx context.Context, q Querier) ([]issue.FieldDef, error) {
+	return valueRepo{q}.CustomFields(ctx)
+}
+
 // FieldUsage counts the issues that hold a value of each field.
 func (s *Store) FieldUsage(ctx context.Context) (map[string]int, error) {
 	q := `SELECT k, COUNT(*) FROM tasks, jsonb_object_keys(custom) AS k`

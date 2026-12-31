@@ -34,8 +34,7 @@ var fitDialogRe = regexp.MustCompile(`<dialog[^>]*?id="([^"]+)"`)
 const fitScrollers = `.perm-scroll, [data-tokens-list], code, pre, .cm-scroller, .lua, .roadmap, .board`
 
 // found and left open, each with its card
-var fitOpen = map[*regexp.Regexp]string{
-}
+var fitOpen = map[*regexp.Regexp]string{}
 
 func longName(n int) string {
 	s := "Преобразовательно_распределительный Оптимизационно_координационный Дополнительный "

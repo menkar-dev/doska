@@ -68,8 +68,8 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 	i := 0
 	for i < len(before) {
 		if word == nil {
-			w := CmdWordOf(before[i].s)
-			if w == nil || before[i].quoted {
+			w := refs.word(before[i])
+			if w == nil {
 				res.Context = "none"
 				return res, nil
 			}
@@ -96,6 +96,13 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 		res.Context = "word"
 		for _, w := range CmdWords {
 			items = append(items, SuggestItem{Text: w.Name, Insert: w.Name + " ", Kind: "field", Hint: w.Hint})
+		}
+		for _, d := range refs.custom {
+			insert := QuoteJQL(d.Name)
+			if CmdWordOf(d.Name) != nil {
+				insert = d.Key // the name reads as the system word
+			}
+			items = append(items, SuggestItem{Text: d.Name, Insert: insert + " ", Kind: "field", Hint: d.Key, Named: true, alt: d.Key})
 		}
 	} else {
 		res.Context = "value"
@@ -124,7 +131,7 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 	res.Items = finishSuggest(items, prefix, rs, from, to, sPos{})
 
 	// место ему оставлено
-	if word != nil && word.Name == "tag" {
+	if word != nil && word.custom == nil && word.Name == "tag" {
 		if tags := issue.NormTags([]string{strings.TrimSpace(prefix)}); len(tags) == 1 && !strings.ContainsFunc(prefix, unicode.IsSpace) {
 			exists := false
 			for _, l := range refs.labels {

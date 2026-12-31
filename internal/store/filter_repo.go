@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"database/sql"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,7 +56,7 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 	return r.narrow(ctx, out, func(*issue.SavedFilter) bool { return false })
 }
 
-// Сломанный для всех фильтр участнику не показывается.
+// A query that no longer compiles for anybody stays with its author only, to be repaired.
 func (r filterRepo) narrow(ctx context.Context, fs []*issue.SavedFilter, inProject func(*issue.SavedFilter) bool) ([]*issue.SavedFilter, error) {
 	sight, err := statusRepo{q: r.q}.sight(ctx)
 	if err != nil {
@@ -63,11 +65,17 @@ func (r filterRepo) narrow(ctx context.Context, fs []*issue.SavedFilter, inProje
 	me := issue.WriterOf(ctx)
 	seen := fs[:0]
 	for _, f := range fs {
+		own := me != nil && f.Author != "" && (f.Author == me.Author || f.Author == me.Name)
 		jql, facts, err := NarrowJQLStatuses(ctx, r.q, f.JQL, r.now(), sight)
 		if err != nil {
+			// only a query broken for everybody: one that fails for this reader alone keeps its project hidden
+			if _, broken := RewriteJQLStatuses(issue.WithPrincipal(ctx, nil), r.q, f.JQL, r.now(), true); own && broken != nil {
+				f.JQL = hideStatuses(f.JQL, sight)
+				seen = append(seen, f)
+			}
 			continue
 		}
-		if own := me != nil && f.Author != "" && (f.Author == me.Author || f.Author == me.Name); !own {
+		if !own {
 			facts.NamesProject = facts.NamesProject || inProject(f)
 			ok, err := r.showsForeign(ctx, facts)
 			if err != nil {
@@ -81,6 +89,22 @@ func (r filterRepo) narrow(ctx context.Context, fs []*issue.SavedFilter, inProje
 		seen = append(seen, f)
 	}
 	return seen, nil
+}
+
+var storedStatus = regexp.MustCompile(`#[0-9]+(/[0-9]+)*`)
+
+// hideStatuses swaps the numbers of statuses the reader does not see, so showing the query names none of them.
+func hideStatuses(jql string, sight func(int64) (int64, bool)) string {
+	return storedStatus.ReplaceAllStringFunc(jql, func(lit string) string {
+		ids := strings.Split(lit[1:], "/")
+		for i, s := range ids {
+			id, err := strconv.ParseInt(s, 10, 64)
+			if vis, exists := sight(id); err == nil && exists && vis != id {
+				ids[i] = strconv.FormatInt(vis, 10)
+			}
+		}
+		return "#" + strings.Join(ids, "/")
+	})
 }
 
 // Несуществующая версия или задача не отличается от скрытой; свободные значения (text, assignee) — только с явно названным видимым проектом.

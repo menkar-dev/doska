@@ -15,7 +15,10 @@
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
   issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are on the issue page,
   editable in place, and in the create form; which fields a project and issue type show, ask for, require and in what
-  order is set over REST (`/api/v1/field-config`). `title`, `status`, `project` and `type` cannot be hidden. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
+  order is set over REST (`/api/v1/field-config`). `title`, `status`, `project` and `type` cannot be hidden. Queries and
+  sorting address them by key or name (a saved filter keeps the key and the chosen option, so a rename does not break it),
+  the list of the search page has them in "Columns" (off until chosen), and the bulk bar and commands set them. An issue
+  without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
   (migrations 035 and 036): the previous version does not start on an updated database, so make a copy first.**
 - The board, backlog, search, sprints and planning group issues by a custom field with one option or a person: the fields stand in the "Field" list after the grouping buttons. A drop into another lane on the board changes the status only.
 - An empty column opened by hand stays open after a reload.

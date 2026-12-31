@@ -57,7 +57,7 @@ type ModePlan struct {
 type modeSwitch struct {
 	state     ModeState
 	cur, next *workflow.Workflow
-	moves []Move
+	moves     []Move
 	// of them, those applied to a whole status at once
 	bulk   []Move
 	parked []ParkedCard

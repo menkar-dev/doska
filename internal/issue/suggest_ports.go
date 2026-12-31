@@ -46,6 +46,8 @@ type (
 // Видимость проектов — предикат из принципала в самих запросах.
 type SuggestRepo interface {
 	ValidateJQL(ctx context.Context, jql string) error
+	// every custom field, archived ones included
+	CustomFields(ctx context.Context) ([]FieldDef, error)
 	// by: статус (ключ), приоритет (число строкой), тип, категория.
 	TaskCounts(ctx context.Context, by string) (map[string]int, error)
 	// projects — ключ, префикс или имя; пусто — все.
