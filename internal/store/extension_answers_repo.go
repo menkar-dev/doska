@@ -53,6 +53,7 @@ func (r extensionAnswers) AddExtensionAnswers(ctx context.Context, list []issue.
 }
 
 func (r extensionAnswers) LatestExtensionAnswers(ctx context.Context, id string, limit int) ([]issue.ExtensionAnswerRow, error) {
+	// #nosec G202 -- AndVis: only project keys of a checked form
 	rows, err := r.q.QueryContext(ctx, `SELECT a.extension, a.at, a.who, a.task_id, a.from_key, a.to_key, a.answer, a.took_us,
 			COALESCE(t.project, ''), t.seq, COALESCE(sf.label, a.from_key), COALESCE(st.label, a.to_key)
 		FROM extension_answers a
