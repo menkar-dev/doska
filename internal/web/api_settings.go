@@ -478,6 +478,15 @@ func (a *app) apiFieldUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, f, err)
 }
 
+func (a *app) apiFieldOrder(w http.ResponseWriter, r *http.Request) {
+	var in service.FieldOrderDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	reply(w, r, http.StatusOK, map[string]any{"keys": in.Keys}, a.svc.Fields().Order(r.Context(), in))
+}
+
 func (a *app) apiFieldArchive(w http.ResponseWriter, r *http.Request) {
 	f, err := a.svc.Fields().Archive(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, f, err)

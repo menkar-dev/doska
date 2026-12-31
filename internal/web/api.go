@@ -38,6 +38,7 @@ func (a *app) routesAPI(mux *router) {
 	mux.api("GET /meta", a.apiMeta)
 	mux.api("GET /fields", a.apiFields)
 	mux.api("POST /fields", a.apiFieldCreate)
+	mux.api("PUT /fields/order", a.apiFieldOrder)
 	mux.api("PATCH /fields/{key}", a.apiFieldUpdate)
 	mux.api("DELETE /fields/{key}", a.apiFieldArchive)
 	a.routesSettings(mux)

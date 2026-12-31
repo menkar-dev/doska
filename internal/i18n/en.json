@@ -3645,6 +3645,7 @@
   "ev.cf_text": "%s changed%s",
   "au.field_created": "Field created: «%s» (%s)",
   "au.field_changed": "Field «%s» changed",
+  "au.fields_ordered": "Order of fields: %s",
   "au.field_archived": "Field «%s» archived",
   "au.field_restored": "Field «%s» restored",
   "set.ext_trial": "Try it on an issue",
@@ -3704,8 +3705,9 @@
   "set.ftype_select": "One option",
   "set.ftype_multiselect": "Several options",
   "set.ftype_link": "Link",
+  "js.settings.field_conflict": "The field was changed by someone else meanwhile. What you typed is kept: save again to write over it, or close the window and open it again.",
   "js.settings.option_name": "Option name",
-  "js.settings.option_archived": "In archive",
+  "js.settings.option_archived": "Archived",
   "js.settings.option_remove": "Remove option",
   "js.settings.field_archive.one": "%s issue holds a value of “%s”. Archive the field? The value stays, the field is no longer shown.",
   "js.settings.field_archive.other": "%s issues hold a value of “%s”. Archive the field? The values stay, the field is no longer shown."

@@ -66,10 +66,28 @@ func TestBrowserSettingsFields(t *testing.T) {
 		u.nav(func() { u.click(`[data-field="cf_environment"] [data-field-restore]`) })
 		u.wait("restored", `!!document.querySelector('[data-field="cf_environment"]:not(.archived)')`)
 
+		// someone else renames the field while the window is open: nothing is overwritten unseen
 		u.open("/settings/workspace")
+		u.clickUntil(`[data-field="cf_environment"] [data-field-edit]`, "dialog", `document.getElementById("dlg-field").open`)
+		u.api("PATCH", "/api/v1/fields/cf_environment", map[string]any{"name": "Stand"}, nil)
+		u.fill("#dlg-field [name=name]", "Machine")
+		u.click("#dlg-field button.primary")
+		u.wait("changed meanwhile", `!document.querySelector("#dlg-field [data-dialog-err]").hidden`)
+		if got := u.jsStr(`document.querySelector("#dlg-field [name=name]").value`); got != "Machine" {
+			u.Errorf("typed name: %q", got)
+		}
+		saveDialog()
+		rows("Customer,Machine")
+
 		u.viewport(360, 800)
-		if got := u.jsInt(`document.documentElement.scrollWidth`); got > 360 {
-			u.Errorf("phone: page is %d wide", got)
+		wide := `(() => { const b = document.querySelector("#fields > .body"), d = document.getElementById("dlg-field");
+			return Math.max(document.documentElement.scrollWidth - 360, b.scrollWidth - b.clientWidth, d.open ? d.scrollWidth - d.clientWidth : 0); })()`
+		if got := u.jsInt(wide); got > 0 {
+			u.Errorf("phone: the list is %d px too wide", got)
+		}
+		u.clickUntil(`[data-field="cf_environment"] [data-field-edit]`, "dialog", `document.getElementById("dlg-field").open`)
+		if got := u.jsInt(wide); got > 0 {
+			u.Errorf("phone: the window is %d px too wide", got)
 		}
 	})
 }

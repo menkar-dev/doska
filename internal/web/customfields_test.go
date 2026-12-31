@@ -204,6 +204,38 @@ func TestCustomFieldDefinitions(t *testing.T) {
 	}
 }
 
+func TestCustomFieldSeenAndOrder(t *testing.T) {
+	srv, _ := usersServer(t, "alpha")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	for _, name := range []string{"One", "Two", "Three"} {
+		admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": name, "type": "select", "options": []map[string]any{{"name": "a"}}}, 201)
+	}
+	seen := map[string]any{"name": "One", "options": []map[string]any{{"id": "a", "name": "a"}}}
+	admin.want(t, "PATCH", "/api/v1/fields/cf_one", map[string]any{"options": []map[string]any{{"id": "a", "name": "a"}, {"name": "b"}}}, 200)
+	body := admin.want(t, "PATCH", "/api/v1/fields/cf_one", map[string]any{"options": []map[string]any{{"id": "a", "name": "z"}}, "if_seen": seen}, 409)
+	if !strings.Contains(string(body), "err.conflict.seen") {
+		t.Errorf("stale definition: %s", body)
+	}
+	admin.want(t, "PATCH", "/api/v1/fields/cf_one", map[string]any{"name": "First", "if_seen": map[string]any{"name": "One"}}, 200)
+
+	admin.want(t, "PUT", "/api/v1/fields/order", map[string]any{"keys": []string{"cf_three", "cf_one"}}, 200)
+	var list struct {
+		Items []struct {
+			Key string
+			Pos int
+		}
+	}
+	json.Unmarshal(admin.want(t, "GET", "/api/v1/fields", nil, 200), &list)
+	got := map[string]int{}
+	for _, f := range list.Items {
+		got[f.Key] = f.Pos
+	}
+	if got["cf_three"] != 1 || got["cf_one"] != 2 || got["cf_two"] != 3 {
+		t.Errorf("order: %v", got)
+	}
+	admin.want(t, "PUT", "/api/v1/fields/order", map[string]any{"keys": []string{"cf_none"}}, 404)
+}
+
 func TestCustomFieldWrites(t *testing.T) {
 	_, srv := checklistBoard(t)
 	for _, d := range fieldDefs {

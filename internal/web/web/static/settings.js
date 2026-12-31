@@ -853,7 +853,11 @@
     }).filter((o) => o.id || o.name);
     opts.addEventListener("click", (e) => {
       const li = e.target.closest("li");
-      if (e.target.matches("[data-option-del]")) li.remove();
+      if (e.target.matches("[data-option-del]")) {
+        const next = li.nextElementSibling || li.previousElementSibling;
+        li.remove();
+        (next ? next.querySelector("input") : dlg.querySelector("[data-option-add]")).focus();
+      }
       else if (e.target.matches("[data-option-mv]")) {
         const up = e.target.dataset.optionMv === "-1", other = up ? li.previousElementSibling : li.nextElementSibling;
         if (!other) return;
@@ -868,12 +872,17 @@
     form.elements.type.addEventListener("change", showType);
 
     async function edit(key) {
+      const load = async () => (await window.TB.apiAll("/api/v1/fields?archived=1")).find((x) => x.key === key);
+      const plain = (n) => (n == null ? "" : Number(n).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }));
+      const seenOf = (x) => ({ name: x.name, options: (x.options || []).map((o) => ({ id: o.id, name: o.name, color: o.color || "", archived: !!o.archived })),
+        min: plain(x.min), max: plain(x.max), multiline: !!x.multiline });
       let f = null;
       if (key) {
-        const all = await window.TB.apiAll("/api/v1/fields?archived=1");
-        f = all.find((x) => x.key === key);
+        await saving;
+        f = await load();
         if (!f) return reload();
       }
+      let seen = f && seenOf(f);
       const done = await window.TB.formDialog(dlg, {
         focus: "[name=name]",
         prepare() {
@@ -884,8 +893,8 @@
             form.elements.name.value = f.name;
             form.elements.type.value = f.type;
             form.elements.multiline.checked = !!f.multiline;
-            form.elements.min.value = f.min == null ? "" : f.min;
-            form.elements.max.value = f.max == null ? "" : f.max;
+            form.elements.min.value = plain(f.min);
+            form.elements.max.value = plain(f.max);
           }
           showType();
         },
@@ -895,7 +904,14 @@
           if (type === "text") body.multiline = form.elements.multiline.checked;
           if (type === "number") { body.min = form.elements.min.value.trim(); body.max = form.elements.max.value.trim(); }
           if (type === "select" || type === "multiselect") body.options = options();
-          return f ? api("PATCH", url(f.key), body) : api("POST", "/api/v1/fields", body);
+          if (!f) return api("POST", "/api/v1/fields", body);
+          body.if_seen = seen;
+          return api("PATCH", url(f.key), body).catch(async (e) => {
+            if (!(e.data && e.data.code === "err.conflict.seen")) throw e;
+            const now = await load();
+            if (now) seen = seenOf(now);
+            throw new Error(T("js.settings.field_conflict"));
+          });
         },
       });
       if (done) reload();
@@ -905,13 +921,7 @@
     // rows move in place, so the buttons stay under the pointer
     let saving = Promise.resolve();
     const saveOrder = () => {
-      saving = saving.then(async () => {
-        for (const [i, li] of active().entries()) {
-          if (li.dataset.pos === String(i + 1)) continue;
-          await api("PATCH", url(li.dataset.field), { pos: i + 1 });
-          li.dataset.pos = String(i + 1);
-        }
-      }).catch(fail);
+      saving = saving.then(() => api("PUT", "/api/v1/fields/order", { keys: active().map((li) => li.dataset.field) })).catch(fail);
     };
     list.addEventListener("click", async (e) => {
       const b = e.target.closest("button"), li = b && b.closest("li");
@@ -926,16 +936,19 @@
         } else if (b.hasAttribute("data-field-edit")) await edit(li.dataset.field);
         else if (b.hasAttribute("data-field-archive")) {
           if (!await yes(Tn("js.settings.field_archive", li.dataset.usage, li.dataset.name))) return;
+          await saving;
           await api("DELETE", url(li.dataset.field));
           reload();
         } else if (b.hasAttribute("data-field-restore")) {
+          await saving;
           await api("PATCH", url(li.dataset.field), { archived: false });
           reload();
         }
       } catch (err) { fail(err); }
     });
-    let dragged = null;
+    let dragged = null, before = [];
     list.addEventListener("dragstart", (e) => {
+      before = [...list.children];
       dragged = e.target.closest("li");
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", dragged.dataset.field);
@@ -950,7 +963,11 @@
       if (ref !== dragged && dragged.nextElementSibling !== ref) list.insertBefore(dragged, ref);
     });
     list.addEventListener("drop", (e) => e.preventDefault());
-    list.addEventListener("dragend", () => { dragged = null; saveOrder(); });
+    list.addEventListener("dragend", (e) => {
+      dragged = null;
+      if (e.dataTransfer.dropEffect === "none") list.append(...before);
+      else saveOrder();
+    });
     root.querySelector("[data-field-new]").addEventListener("click", () => edit(null).catch(fail));
   }
 

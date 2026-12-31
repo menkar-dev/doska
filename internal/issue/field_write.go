@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -30,6 +31,14 @@ type FieldInput struct {
 	Pos       *int
 	Archived  *bool
 	Author    string
+	// what the editor was opened with, keys as FieldSeen gives them; empty — no check
+	Seen map[string]string
+}
+
+// FieldSeen is a definition in the form two states of it are compared in.
+func FieldSeen(name string, c FieldConfig) map[string]string {
+	options, _ := json.Marshal(append([]FieldOption{}, c.Options...))
+	return map[string]string{"name": name, "options": string(options), "min": c.Min, "max": c.Max, "multiline": strconv.FormatBool(c.Multiline)}
 }
 
 type FieldTx interface {
@@ -329,6 +338,9 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 		if in.Key != "" && in.Key != key {
 			return i18n.Invalid("err.field.key_fixed", key)
 		}
+		if err := CheckSeen(in.Seen, FieldSeen(old.Name, old.Config)); err != nil {
+			return err
+		}
 		d := old
 		d.Config.Options = slices.Clone(old.Config.Options)
 		if err := in.apply(&d); err != nil {
@@ -379,5 +391,52 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 			}
 		}
 		return tx.Audit(ctx, in.Author, FieldSubject(key), ev)
+	})
+}
+
+// OrderFields puts the named active fields first, in that order; the others keep theirs after them.
+func OrderFields(ctx context.Context, r AdminRepo, keys []string, author string) error {
+	return r.Write(ctx, func(tx AdminTx) error {
+		ft := tx.FieldTx()
+		defs, err := ft.CustomFields(ctx)
+		if err != nil {
+			return err
+		}
+		active := map[string]FieldDef{}
+		for _, d := range defs {
+			if !d.Archived {
+				active[d.Key] = d
+			}
+		}
+		next := make([]FieldDef, 0, len(active))
+		for _, k := range keys {
+			d, ok := active[k]
+			if !ok {
+				return i18n.NotFound("err.nf.field", k)
+			}
+			delete(active, k)
+			next = append(next, d)
+		}
+		for _, d := range defs {
+			if _, ok := active[d.Key]; ok {
+				next = append(next, d)
+			}
+		}
+		changed := false
+		names := make([]string, len(next))
+		for i, d := range next {
+			names[i] = d.Name
+			if d.Pos == i+1 {
+				continue
+			}
+			d.Pos, changed = i+1, true
+			if err := ft.SaveField(ctx, d); err != nil {
+				return err
+			}
+		}
+		if !changed {
+			return nil
+		}
+		return tx.Audit(ctx, author, "field", Ev("au.fields_ordered", strings.Join(names, ", ")))
 	})
 }

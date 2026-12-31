@@ -38,11 +38,62 @@ type FieldInputDTO struct {
 	Pos       *int                      `json:"pos"`
 	Archived  *bool                     `json:"archived"`
 	Author    string                    `json:"author"`
+	// the definition as the editor saw it; a part that was changed since refuses the write
+	IfSeen *FieldSeenDTO `json:"if_seen"`
+}
+
+type FieldSeenDTO struct {
+	Name      *string                   `json:"name"`
+	Options   *[]issue.FieldOptionInput `json:"options"`
+	Min       *FieldBoundDTO            `json:"min"`
+	Max       *FieldBoundDTO            `json:"max"`
+	Multiline *bool                     `json:"multiline"`
+}
+
+// only the parts that were given are compared
+func (s *FieldSeenDTO) model() map[string]string {
+	if s == nil {
+		return nil
+	}
+	var name string
+	var c issue.FieldConfig
+	if s.Name != nil {
+		name = *s.Name
+	}
+	if s.Options != nil {
+		for _, o := range *s.Options {
+			c.Options = append(c.Options, issue.FieldOption(o))
+		}
+	}
+	bound := func(b *FieldBoundDTO) string {
+		if b == nil {
+			return ""
+		}
+		n, ok := issue.CanonNumber(string(*b))
+		if !ok {
+			return string(*b)
+		}
+		return n
+	}
+	c.Min, c.Max = bound(s.Min), bound(s.Max)
+	c.Multiline = s.Multiline != nil && *s.Multiline
+	all := issue.FieldSeen(name, c)
+	for key, given := range map[string]bool{"name": s.Name != nil, "options": s.Options != nil, "min": s.Min != nil, "max": s.Max != nil, "multiline": s.Multiline != nil} {
+		if !given {
+			delete(all, key)
+		}
+	}
+	return all
+}
+
+type FieldOrderDTO struct {
+	Keys   []string `json:"keys"`
+	Author string   `json:"author"`
 }
 
 func (in FieldInputDTO) model() issue.FieldInput {
 	return issue.FieldInput{Key: in.Key, Type: in.Type, Name: in.Name, Options: in.Options, Min: (*string)(in.Min),
-		Max: (*string)(in.Max), Multiline: in.Multiline, Pos: in.Pos, Archived: in.Archived, Author: in.Author}
+		Max: (*string)(in.Max), Multiline: in.Multiline, Pos: in.Pos, Archived: in.Archived, Author: in.Author, Seen: in.IfSeen.model()}
 }
 
 func customField(d issue.FieldDef) jql.ApiField {
