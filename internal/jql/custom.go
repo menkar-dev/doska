@@ -13,17 +13,21 @@ import (
 // A custom field is named by its key or its name. System names are refused to it, and names are unique,
 // so the order system name, key, name is never ambiguous.
 func findCustom(defs []issue.FieldDef, name string) *issue.FieldDef {
+	return matchCustom(defs, name, false)
+}
+
+func matchCustom(defs []issue.FieldDef, name string, archived bool) *issue.FieldDef {
 	low := strings.ToLower(name)
 	if fieldByName[low] != nil || fieldBySort[low] != nil {
 		return nil
 	}
 	for i := range defs {
-		if !defs[i].Archived && defs[i].Key == low {
+		if defs[i].Archived == archived && defs[i].Key == low {
 			return &defs[i]
 		}
 	}
 	for i := range defs {
-		if !defs[i].Archived && strings.EqualFold(defs[i].Name, name) {
+		if defs[i].Archived == archived && strings.EqualFold(defs[i].Name, name) {
 			return &defs[i]
 		}
 	}
@@ -31,7 +35,7 @@ func findCustom(defs []issue.FieldDef, name string) *issue.FieldDef {
 }
 
 // custom is nil for a rule of an extension: its grammar has the system fields only.
-func (c *jqlCompiler) custom(ctx context.Context, name string) (*issue.FieldDef, error) {
+func (c *jqlCompiler) custom(ctx context.Context, t jqlTok) (*issue.FieldDef, error) {
 	if c.rule != nil || c.q == nil {
 		return nil, nil
 	}
@@ -42,7 +46,14 @@ func (c *jqlCompiler) custom(ctx context.Context, name string) (*issue.FieldDef,
 		}
 		c.defs, c.loaded = defs, true
 	}
-	d := findCustom(c.defs, name)
+	d := findCustom(c.defs, t.S)
+	if a := matchCustom(c.defs, t.S, true); d == nil && a != nil {
+		// a broken saved query is still shown with names, not with what it stores
+		if c.rw == nil || c.rw.toID || c.rw.sight != nil {
+			return nil, jqlErr(t.pos, "err.jql.field_archived", a.Name)
+		}
+		d = a
+	}
 	// the key is the only part of a definition that goes into the SQL text
 	if d != nil && !issue.ValidFieldKey(d.Key) {
 		return nil, nil
@@ -54,6 +65,19 @@ func (c *jqlCompiler) custom(ctx context.Context, name string) (*issue.FieldDef,
 func (c *jqlCompiler) storeKey(t jqlTok, d *issue.FieldDef) {
 	if c.rw != nil && c.rw.toID && t.S != d.Key {
 		c.rw.edits = append(c.rw.edits, edit{t.pos - 1, t.end, d.Key})
+	}
+}
+
+// A saved query keeps a chosen option by id, as it keeps a status: a rename does not break it.
+const storedOption = "#opt:"
+
+func (c *jqlCompiler) storeOption(v jqlVal, o issue.FieldOption, stored bool) {
+	switch {
+	case c.rw == nil || c.rw.sight != nil:
+	case c.rw.toID && !stored:
+		c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, storedOption + o.ID})
+	case !c.rw.toID && stored:
+		c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, QuoteJQL(o.Name)})
 	}
 }
 
@@ -86,10 +110,15 @@ func customFilter(d issue.FieldDef) jqlFieldFn {
 				return refuse()
 			}
 			return anyOf(op, vals, func(v jqlVal) (string, []any, error) {
-				o, ok := d.Option(v.s)
+				ref, stored := v.s, false
+				if !v.quoted && !v.fn {
+					ref, stored = strings.CutPrefix(v.s, storedOption)
+				}
+				o, ok := d.Option(ref)
 				if !ok {
 					return "", nil, jqlErr(v.pos, "err.jql.custom_option", name, v.s, optionNames(d))
 				}
+				c.storeOption(v, o, stored)
 				if d.Type == issue.TypeMultiselect {
 					return contains([]string{o.ID})
 				}
@@ -111,6 +140,11 @@ func customFilter(d issue.FieldDef) jqlFieldFn {
 			})
 		case issue.TypeText, issue.TypeLink:
 			c.note(func(f *store.JQLFacts) { f.Free = true })
+			for _, v := range vals {
+				if v.fn {
+					return "", nil, jqlErr(v.pos, "err.jql.custom_func", name, v.s)
+				}
+			}
 			switch {
 			case op == "~" || op == "!~":
 				s := strings.ToLower(strings.TrimSpace(vals[0].s))

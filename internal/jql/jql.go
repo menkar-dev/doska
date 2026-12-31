@@ -185,7 +185,7 @@ func (c *jqlCompiler) compile(ctx context.Context, src string) (*store.JQLQuery,
 			}
 			col, ok := JqlOrder[strings.ToLower(t.S)]
 			if !ok {
-				d, err := c.custom(ctx, t.S)
+				d, err := c.custom(ctx, t)
 				if err != nil {
 					return nil, err
 				}
@@ -320,7 +320,7 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 	}
 	field, ok := JqlFields[strings.ToLower(ft.S)]
 	if !ok {
-		d, err := p.c.custom(ctx, ft.S)
+		d, err := p.c.custom(ctx, ft)
 		if err != nil {
 			return "", nil, err
 		}

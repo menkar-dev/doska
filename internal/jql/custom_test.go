@@ -311,4 +311,45 @@ func TestPgJQLCustomFieldNames(t *testing.T) {
 	if got := searchIDs(t, s, `cf_cost = 7 and Where = Zeta and Phase = "Mid one" and cf_ship_on is empty and key = `+strconv.FormatInt(id, 10)); len(got) != 1 {
 		t.Errorf("after the command: %v", got)
 	}
+	// an option is kept like a status: by id, shown by its name of today
+	chosen, err := s.FilterRepo().StoreJQL(ctx, `Phase = "Mid one" or Where in (Alpha, "Mid one")`)
+	store.Must(t, err)
+	if strings.Contains(chosen, "Mid") || strings.Contains(chosen, "Alpha") {
+		t.Fatalf("stored %q", chosen)
+	}
+	before = searchIDs(t, s, chosen)
+	defs, err := store.CustomFieldDefs(ctx, s.DB)
+	store.Must(t, err)
+	for _, d := range defs {
+		if d.Key != "cf_stage" && d.Key != "cf_where" {
+			continue
+		}
+		var opts []issue.FieldOptionInput
+		for _, o := range d.Config.Options {
+			opts = append(opts, issue.FieldOptionInput{ID: o.ID, Name: o.Name + " 2"})
+		}
+		store.Must(t, issue.UpdateField(ctx, s.AdminRepo(), d.Key, issue.FieldInput{Options: &opts, Author: "test"}, Reserved))
+	}
+	if got := searchIDs(t, s, chosen); !slices.Equal(got, before) {
+		t.Errorf("after the option rename: %v, was %v", got, before)
+	}
+	if got, want := s.FilterRepo().ShowJQL(ctx, chosen), `cf_stage = "Mid one 2" or cf_where in ("Alpha 2", "Mid one 2")`; got != want {
+		t.Errorf("shown %q, want %q", got, want)
+	}
+	for _, q := range []string{`Note = now()`, `Page ~ currentUser()`} {
+		if _, err := s.Search(ctx, store.SearchInput{JQL: q}); err == nil {
+			t.Errorf("%q passed", q)
+		}
+	}
+	if _, err := s.Search(ctx, store.SearchInput{JQL: `Note = a`}); err == nil || !strings.Contains(err.Error(), "archived") {
+		t.Errorf("an archived field: %v", err)
+	}
+	// a field named as a system word of commands is offered by its key
+	_, err = issue.CreateField(ctx, s.AdminRepo(), issue.FieldInput{Type: "text", Name: store.Ptr("State"), Author: "test"}, Reserved)
+	store.Must(t, err)
+	res, err := g.CommandSuggest(ctx, "", -1)
+	store.Must(t, err)
+	if !slices.ContainsFunc(res.Items, func(it SuggestItem) bool { return it.Text == "State" && it.Insert == "cf_state " && it.Hint == "cf_state" }) {
+		t.Errorf("the command words: %+v", res.Items)
+	}
 }

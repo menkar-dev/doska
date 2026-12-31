@@ -98,7 +98,11 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int) (*Sug
 			items = append(items, SuggestItem{Text: w.Name, Insert: w.Name + " ", Kind: "field", Hint: w.Hint})
 		}
 		for _, d := range refs.custom {
-			items = append(items, SuggestItem{Text: d.Name, Insert: QuoteJQL(d.Name) + " ", Kind: "field", Hint: d.Key, Named: true, alt: d.Key})
+			insert := QuoteJQL(d.Name)
+			if CmdWordOf(d.Name) != nil {
+				insert = d.Key // the name reads as the system word
+			}
+			items = append(items, SuggestItem{Text: d.Name, Insert: insert + " ", Kind: "field", Hint: d.Key, Named: true, alt: d.Key})
 		}
 	} else {
 		res.Context = "value"
