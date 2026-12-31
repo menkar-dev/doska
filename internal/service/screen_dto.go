@@ -21,7 +21,9 @@ type ScreenDTO struct {
 	Project string `json:"project"`
 	Type    string `json:"type"`
 	// whether this very project and type has a configuration of its own
-	Own    bool             `json:"own"`
+	Own bool `json:"own"`
+	// the order differs from the built-in one
+	Ordered bool `json:"ordered"`
 	Fields []ScreenFieldDTO `json:"fields"`
 }
 

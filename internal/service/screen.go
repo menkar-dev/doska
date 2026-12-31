@@ -34,8 +34,25 @@ func (s *FieldService) Screen(ctx context.Context, project, typ string) (*Screen
 	if err != nil {
 		return nil, err
 	}
-	own := slices.ContainsFunc(rows, func(r issue.ScreenRow) bool { return r.Project == project && r.Type == typ })
-	return screenDTO(project, typ, own, issue.ResolveScreen(rows, custom, project, typ)), nil
+	out := screenDTO(project, typ, slices.ContainsFunc(rows, func(r issue.ScreenRow) bool { return r.Project == project && r.Type == typ }),
+		issue.ResolveScreen(rows, custom, project, typ))
+	out.Ordered = !slices.EqualFunc(out.Fields, issue.ResolveScreen(nil, custom, project, typ), func(a ScreenFieldDTO, b issue.ScreenField) bool { return a.Key == b.Key })
+	return out, nil
+}
+
+// Configured: is there any line of a field configuration.
+func (s *FieldService) Configured(ctx context.Context) (bool, error) {
+	rows, err := s.reads.ScreenRows(ctx)
+	return len(rows) > 0, err
+}
+
+// People are those a user field of the project may name.
+func (s *FieldService) People(ctx context.Context, project string) ([]issue.FieldPerson, error) {
+	if !s.acl.CanSee(ctx, project) {
+		return nil, nil
+	}
+	all, err := s.reads.FieldPeople(ctx, project)
+	return slices.DeleteFunc(all, func(p issue.FieldPerson) bool { return p.Disabled }), err
 }
 
 // SetScreen needs the administer right of the project, for any project an administrator of the board.

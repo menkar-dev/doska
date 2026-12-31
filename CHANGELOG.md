@@ -5,9 +5,10 @@
 ## Unreleased
 
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
-  issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are not on the screens
-  yet. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
-  (migration 035): the previous version does not start on an updated database, so make a copy first.**
+  issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are on the issue page,
+  editable in place, and in the create form; which fields a project and issue type show, ask for, require and in what
+  order is set over REST (`/api/v1/field-config`). `title`, `status`, `project` and `type` cannot be hidden. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
+  (migrations 035 and 036): the previous version does not start on an updated database, so make a copy first.**
 - A column name in two lines no longer touches the edges of its heading.
 - On a board without groups the name of a collapsed column no longer ends below a short column: a collapsed column is at least 200 px tall, and a longer name ends with an ellipsis; the count stays, and the full name is in the tooltip.
 - A name at its limit stays in its box and ends with an ellipsis: a status, a label or a person on the dashboard, on the Status and Sprints pages, in the fields of an issue; in the card of a simple board the name of a person wraps. A long label in the backlog is no longer cut at its start, and a title of one long word wraps on the Sprints page.

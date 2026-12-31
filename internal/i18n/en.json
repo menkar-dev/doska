@@ -3690,5 +3690,7 @@
   "err.screen.not_requirable": "%s cannot be required",
   "err.screen.required_off_create": "%s is required, so it has to be on the create form",
   "err.screen.simple": "project %s is in the simple mode and has no field configuration",
-  "au.screen_changed": "Field configuration changed (project %s, type %s)"
+  "au.screen_changed": "Field configuration changed (project %s, type %s)",
+  "js.issue.h_save_long": "Ctrl+Enter save",
+  "js.app.field_required": "Fill in: %s"
 }

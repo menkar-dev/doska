@@ -3743,5 +3743,7 @@
   "err.screen.not_requirable": "Поле %s нельзя сделать обязательным",
   "err.screen.required_off_create": "Поле %s обязательно, поэтому должно быть в форме создания",
   "err.screen.simple": "Проект %s в простом режиме, настройки полей у него нет",
-  "au.screen_changed": "Изменена настройка полей (проект %s, тип %s)"
+  "au.screen_changed": "Изменена настройка полей (проект %s, тип %s)",
+  "js.issue.h_save_long": "Ctrl+Enter — сохранить",
+  "js.app.field_required": "Заполните поле «%s»"
 }
