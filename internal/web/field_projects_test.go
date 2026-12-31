@@ -137,7 +137,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 	}
 
 	// the last project deleted does not make it a field of all
-	admin.want(t, "DELETE", "/api/v1/projects/alpha?delete_tasks=2", nil, 200)
+	admin.want(t, "DELETE", "/api/v1/projects/alpha?delete_tasks=1", nil, 200)
 	if ok, p := fieldProjects(t, admin, "cf_stand"); !ok || p == nil || len(p) != 0 {
 		t.Errorf("after the delete: %v %#v", ok, p)
 	}
