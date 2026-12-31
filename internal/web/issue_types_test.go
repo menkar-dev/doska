@@ -278,7 +278,7 @@ func TestEditorKnowsTheTypesOfTheBoard(t *testing.T) {
 		{"main.lua", `doska.validate "spikes" { event = "create", type = "spike", need = { assignee = true }, say = "who?" }`},
 		{"tests/rule.lua", edCase},
 	}}
-	if got := string(e.owner.want(t, "POST", "/api/v1/extensions/check", files, 200)); strings.TrimSpace(got) != "[]" {
+	if got := string(e.owner.want(t, "POST", "/api/v1/extensions/check", files, 200)); strings.TrimSpace(got) != `{"problems":[]}` {
 		t.Errorf("check: %s", got)
 	}
 	if got := string(e.owner.want(t, "POST", "/api/v1/extensions/test", files, 200)); strings.Contains(got, `"problem"`) {
