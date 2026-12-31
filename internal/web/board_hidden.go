@@ -11,17 +11,18 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// issues of the board's own selection that stand in hidden columns
-func hiddenOnBoard(tasks []*store.Task, layout []service.ColumnSlot, backlog, cancelled, panel bool) []*store.Task {
-	off := map[string]bool{}
+// issues of the board's own selection that stand in hidden columns; onBoard are those a column shows all the same
+func hiddenOnBoard(tasks []*store.Task, layout []service.ColumnSlot, backlog, cancelled, panel bool, onBoard map[int64]bool) []*store.Task {
+	slots := map[string]service.ColumnSlot{}
 	for _, s := range layout {
-		if s.Hidden(backlog, cancelled, panel) {
-			off[s.Status.Key] = true
-		}
+		slots[s.Status.Key] = s
 	}
 	var away []*store.Task
 	for _, t := range tasks {
-		if off[t.Status] {
+		s, known := slots[t.Status]
+		// the panel does not hold an issue of an open sprint
+		inPanel := panel && (t.SprintID == nil || t.SprintState == "closed")
+		if known && !onBoard[t.ID] && s.Hidden(backlog, cancelled, inPanel) {
 			away = append(away, t)
 		}
 	}

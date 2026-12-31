@@ -18,16 +18,19 @@ type ColumnSlot struct {
 	Pos    int // place in the workflow
 	Listed bool
 	Shown  bool // for an unlisted status, the default
+	Queue  bool // workflow.SprintQueue: the issues of a sprint wait in this backlog status
 }
 
 // Done, waiting and active columns are on the board unless something says otherwise; backlog and cancelled are not.
+// A queue of sprints is: it is where the sprint starts.
 func (s ColumnSlot) ByDefault() bool {
-	return s.Status.Category != "backlog" && s.Status.Category != "cancelled"
+	return s.Queue || s.Status.Category != "backlog" && s.Status.Category != "cancelled"
 }
 
 // BoardLayout puts the statuses of a workflow in board order: the saved ones as saved, each other one after
 // its predecessor in the workflow. Saved statuses the workflow no longer has are dropped.
-func BoardLayout(statuses []workflow.WStatus, saved []BoardColumn) []ColumnSlot {
+func BoardLayout(w *workflow.Workflow, saved []BoardColumn) []ColumnSlot {
+	statuses := w.Statuses
 	at := map[string]int{}
 	for i, st := range statuses {
 		at[st.Key] = i
@@ -37,7 +40,7 @@ func BoardLayout(statuses []workflow.WStatus, saved []BoardColumn) []ColumnSlot 
 	for _, c := range saved {
 		if i, ok := at[c.Status]; ok && !listed[c.Status] {
 			listed[c.Status] = true
-			out = append(out, ColumnSlot{Status: statuses[i], Pos: i, Listed: true, Shown: c.Shown})
+			out = append(out, ColumnSlot{Status: statuses[i], Pos: i, Listed: true, Shown: c.Shown, Queue: w.SprintQueue(&statuses[i])})
 		}
 	}
 	prev := -1
@@ -46,7 +49,7 @@ func BoardLayout(statuses []workflow.WStatus, saved []BoardColumn) []ColumnSlot 
 			prev = slices.IndexFunc(out, func(s ColumnSlot) bool { return s.Status.Key == st.Key })
 			continue
 		}
-		s := ColumnSlot{Status: st, Pos: i}
+		s := ColumnSlot{Status: st, Pos: i, Queue: w.SprintQueue(&st)}
 		s.Shown = s.ByDefault()
 		prev++
 		out = slices.Insert(out, prev, s)
@@ -70,7 +73,8 @@ func (s ColumnSlot) Drawn(backlog, cancelled bool) bool {
 
 // Hidden says whether the issues of the status are to be counted on a board that has a column setting. A backlog
 // status is counted even without a choice of its own: with the side panel gone it would be nowhere. With the
-// panel on a board without a sprint the backlog is in sight there.
+// panel on a board without a sprint the backlog is in sight there. The panel holds only what stands in no open
+// sprint: for an issue of one, panel is false.
 func (s ColumnSlot) Hidden(backlog, cancelled, panel bool) bool {
 	if s.Drawn(backlog, cancelled) {
 		return false

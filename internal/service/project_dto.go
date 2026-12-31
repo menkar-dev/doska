@@ -67,8 +67,8 @@ type BoardColumnDTO struct {
 type ColumnSlot = issue.ColumnSlot
 
 // BoardLayout and BacklogInColumns are the board rules of issue, for the pages.
-func BoardLayout(statuses []workflow.WStatus, saved []issue.BoardColumn) []ColumnSlot {
-	return issue.BoardLayout(statuses, saved)
+func BoardLayout(w *workflow.Workflow, saved []issue.BoardColumn) []ColumnSlot {
+	return issue.BoardLayout(w, saved)
 }
 
 func BacklogInColumns(layout []ColumnSlot, sprint bool) bool {

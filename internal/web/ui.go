@@ -827,6 +827,8 @@ type column struct {
 	Chosen   bool // shown by the saved column setting
 	// the status holds the issues of a sprint though its category is backlog: workflow.SprintQueue
 	SprintQueue bool
+	// on the board without a sprint: of the status only what waits in an open sprint is in the column
+	sprintOnly bool
 	// разные лимиты на один ключ — числа нет
 	wipMixed bool
 	seen     int  // сколько процессов описывают этот ключ
@@ -953,7 +955,6 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	// No sprint is chosen: the board of them all. A queue of sprints (workflow.SprintQueue) holds there what waits in an
 	// open sprint, the panel the rest. A column chosen for the board holds everything, as on any board.
 	allSprints := !simple && f.Sprint == ""
-	sprintOnly := func(c *column) bool { return allSprints && c.Category == "backlog" && !c.Chosen }
 	type wfStatus struct {
 		wf  int64
 		key string
@@ -983,16 +984,15 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 			uiErr(w, r, err)
 			return
 		}
-		layout = service.BoardLayout(wf.Statuses, saved)
+		layout = service.BoardLayout(wf, saved)
 		for _, slot := range layout {
 			st := slot.Status
-			queue := wf.SprintQueue(&st)
-			queues[wfStatus{wf.ID, st.Key}] = queue
-			if !slot.Drawn(backlogToo || allSprints && queue, f.IncludeArchived || simple) {
+			queues[wfStatus{wf.ID, st.Key}] = slot.Queue
+			if !slot.Drawn(backlogToo || allSprints && slot.Queue, f.IncludeArchived || simple) {
 				continue
 			}
 			c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, Category: st.Category,
-				Chosen: slot.Listed && slot.Shown, SprintQueue: queue}
+				Chosen: slot.Listed && slot.Shown, SprintQueue: slot.Queue}
 			cols = append(cols, c)
 			byKey[st.Key] = c
 		}
@@ -1014,6 +1014,10 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 				}
 				if c := byKey[st.Key]; c != nil {
 					c.SprintQueue = c.SprintQueue || queue
+					// the key is a status of another kind in this workflow: its issues are on the board whatever the sprint
+					if allSprints && c.Category == "backlog" && st.Category != "backlog" {
+						c.Category = st.Category
+					}
 					// лимит только если все процессы с этим ключом согласны
 					c.seen++
 					if (c.WIP == nil) != (st.WIP == nil) || (c.WIP != nil && *c.WIP != *st.WIP) {
@@ -1038,6 +1042,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		if c.wipMixed {
 			c.WIP = nil
 		}
+		c.sprintOnly = allSprints && c.Category == "backlog" && !c.Chosen
 	}
 	waits := func(t *store.Task) bool {
 		return queues[wfStatus{t.WorkflowID, t.Status}] && t.SprintID != nil && t.SprintState != "closed"
@@ -1047,7 +1052,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	}
 	for _, cd := range a.cards(r, tasks) {
 		c := byKey[cd.Status]
-		if c == nil || sprintOnly(c) && !waits(cd.Task) {
+		if c == nil || c.sprintOnly && !waits(cd.Task) {
 			continue
 		}
 		c.Cards = append(c.Cards, cd)
@@ -1072,7 +1077,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	a.markAddable(r.Context(), cols, f.Project, sprint)
 	for _, c := range cols {
 		// a new issue has no sprint here, so it would go to the panel
-		c.Add = c.Add && !sprintOnly(c)
+		c.Add = c.Add && !c.sprintOnly
 	}
 	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
 	c := a.common(r, "board", "title.board")
@@ -1084,17 +1089,13 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		for _, col := range cols {
 			shown += len(col.Cards)
 		}
-		away := hiddenOnBoard(tasks, layout, backlogToo, f.IncludeArchived, showPanel && !sprintBoard)
-		// hiddenOnBoard goes by status, and of a queue of sprints a part is on the board
-		if allSprints {
-			onBoard := map[int64]bool{}
-			for _, col := range cols {
-				for _, cd := range col.Cards {
-					onBoard[cd.ID] = true
-				}
+		onBoard := map[int64]bool{}
+		for _, col := range cols {
+			for _, cd := range col.Cards {
+				onBoard[cd.ID] = true
 			}
-			away = slices.DeleteFunc(away, func(t *store.Task) bool { return onBoard[t.ID] })
 		}
+		away := hiddenOnBoard(tasks, layout, backlogToo, f.IncludeArchived, showPanel && !sprintBoard, onBoard)
 		if hidden = len(away); hidden > 0 {
 			hiddenURL = hiddenSearchURL(f, away)
 		}
@@ -1158,20 +1159,32 @@ func narrowed(f store.Filter) bool {
 
 // Лимит WIP и его цвет — по всем карточкам колонки, а не по видимым.
 func countColumns(ctx context.Context, list func(context.Context, store.Filter) ([]*store.Task, error), cols []*column, f store.Filter) error {
-	var keys []string
+	var keys, waiting []string // waiting: the columns that hold only what waits in a sprint, when f does not say so itself
 	for _, c := range cols {
 		c.Total = len(c.Cards)
-		if c.WIP != nil {
+		switch {
+		case c.WIP == nil:
+		case c.sprintOnly && !f.Queued:
+			waiting = append(waiting, c.Key)
+		default:
 			keys = append(keys, c.Key)
 		}
 	}
-	if len(keys) == 0 || !narrowed(f) {
+	if len(keys)+len(waiting) == 0 || !narrowed(f) {
 		return nil
 	}
 	n := map[string]int{}
-	if _, err := list(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Queued: f.Queued, Status: keys,
-		IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject, CountByStatus: n}); err != nil {
-		return err
+	for _, q := range []struct {
+		keys   []string
+		queued bool
+	}{{keys, f.Queued}, {waiting, true}} {
+		if len(q.keys) == 0 {
+			continue
+		}
+		if _, err := list(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Queued: q.queued, Status: q.keys,
+			IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject, CountByStatus: n}); err != nil {
+			return err
+		}
 	}
 	for _, c := range cols {
 		if c.WIP != nil {
@@ -1794,7 +1807,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		}
-		slots = service.BoardLayout(model.Statuses, saved)
+		slots = service.BoardLayout(model, saved)
 	}
 	people, err := a.svc.Permissions().ProjectPeople(ctx, proj.Key)
 	if err != nil {
