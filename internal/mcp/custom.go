@@ -87,7 +87,11 @@ func fieldList(all []jql.ApiField) string {
 			s += ": " + strings.Join(options, " | ")
 		}
 		s += ")"
-		if left > 0 || size+len(s) > maxFieldList {
+		if size+len(s) > maxFieldList {
+			// without the options it may still fit
+			s = fmt.Sprintf("%s (%s, %s)", f.Key, f.Name, f.FieldType)
+		}
+		if size+len(s) > maxFieldList {
 			left++
 			continue
 		}
@@ -96,7 +100,7 @@ func fieldList(all []jql.ApiField) string {
 	}
 	out := strings.Join(parts, "; ")
 	if left > 0 {
-		out = strings.TrimPrefix(fmt.Sprintf("%s; %d more — see get_fields", out, left), "; ")
+		out = strings.TrimPrefix(fmt.Sprintf("%s; %d more — get_fields (?tools=all) lists them", out, left), "; ")
 	}
 	return out
 }

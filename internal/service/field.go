@@ -114,6 +114,13 @@ func (s *FieldService) Update(ctx context.Context, key string, in FieldInputDTO)
 	return s.get(ctx, key)
 }
 
+func (s *FieldService) Order(ctx context.Context, in FieldOrderDTO) error {
+	if err := s.requireAdmin(ctx); err != nil {
+		return err
+	}
+	return issue.OrderFields(ctx, s.units, in.Keys, in.Author)
+}
+
 // Archive hides the field; the values stay.
 func (s *FieldService) Archive(ctx context.Context, key, author string) (*jql.ApiField, error) {
 	yes := true
