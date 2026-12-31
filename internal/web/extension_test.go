@@ -58,7 +58,7 @@ func (e *extEnv) use(t *testing.T, id, project string, strict bool) {
 func (e *extEnv) card(t *testing.T, title string) int64 {
 	t.Helper()
 	var v struct{ ID int64 }
-	store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": title, "project": "infra", "status": "todo"}, 201), &v))
+	store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": title, "project": "infra"}, 201), &v))
 	return v.ID
 }
 
