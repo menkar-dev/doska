@@ -49,7 +49,8 @@ type Rule struct {
 
 // Registry keeps the compiled rules in memory, so that a write reads nothing about them.
 type Registry struct {
-	Trial bool // the rules are asked by the editor or a test, not by a change
+	Trial bool            // the rules are asked by the editor or a test, not by a change
+	Print *luarule.Output // where the rules of a trial print
 	mu    sync.Mutex
 	rules []*Rule
 	// Persist stores a report; it is called after the write, outside its lock.
@@ -133,7 +134,7 @@ func (s *session) Ask(project string, task int64, facts func() (map[string]any, 
 		}
 		limit := min(CallTime, left)
 		at := time.Now()
-		v, err := r.Program.Run(event, r.Settings[project], luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial})
+		v, err := r.Program.Run(event, r.Settings[project], luarule.Limits{Time: limit, Memory: CallMemory, Trial: s.g.Trial, Print: s.g.Print})
 		s.spent += time.Since(at)
 		if err == nil {
 			s.succeeded(r)

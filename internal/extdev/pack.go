@@ -47,7 +47,7 @@ func BuildFiles(files []extension.File) (*Built, error) {
 	if err != nil {
 		return nil, err
 	}
-	prog, err := p.Compile()
+	prog, err := p.Verify()
 	if err != nil {
 		return nil, err
 	}

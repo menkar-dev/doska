@@ -232,6 +232,7 @@
           li.append(mk("i", "", c.passed ? "✓" : "✗"), b);
           const said = (k, t) => k + (t ? " “" + t + "”" : "");
           if (!c.passed) li.append(mk("span", "ext-meta", T("want_got", said(c.want, c.want_text), said(c.got, c.text))));
+          if (c.printed) li.append(mk("pre", "", c.printed));
           ul.append(li);
         }
         rows.push(ul);

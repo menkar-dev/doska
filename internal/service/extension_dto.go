@@ -98,6 +98,7 @@ type ExtensionCaseDTO struct {
 	Text   string `json:"text,omitempty"` // of the answer, or why there was none
 	// WantText is the part of the text the case asks for.
 	WantText string `json:"want_text,omitempty"`
+	Printed  string `json:"printed,omitempty"` // by print of the rule
 }
 
 // ExtensionTestsDTO has either cases or the problem that kept them from running.

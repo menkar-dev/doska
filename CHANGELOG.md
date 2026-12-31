@@ -57,6 +57,9 @@ is kept as `grinevr/doska:0.11.0-20261230`.
   type, tests at a click, and versions to compare and put back. "New rule" starts from a template. Saving installs nothing.
 - An extension may have settings: text, a number, yes or no, a choice. A project administrator fills them in where it is
   turned on. They are not for secrets.
+- A rule has functions for lists and dates, working days among them: `doska.pick`, `date_add`, `date_diff`. `require` takes
+  another file of the package, and what `print` writes is shown with the tests. A misspelled `doska.*` is refused with its
+  line and the nearest right name.
 - A rule that breaks lets the move pass and says so in the issue; five failures in a row turn it off. Rules sleep while a
   project is in the simple mode. When an issue changes project, the rules of both projects are asked.
 - For authors with an editor of their own: `doska ext new`, `test` and `pack`, types and two examples.

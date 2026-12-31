@@ -3,11 +3,11 @@ package jql
 import (
 	"context"
 	"slices"
-	"sort"
 	"strings"
 	"unicode"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/nearest"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -274,7 +274,7 @@ func (f *fixer) names(t sTok, se *SuggestError) {
 	default:
 		return
 	}
-	for _, w := range nearest(t.s, words) {
+	for _, w := range nearest.Words(t.s, words, fixMax) {
 		if quote {
 			w = QuoteJQL(w)
 		}
@@ -291,7 +291,7 @@ func (f *fixer) structure(toks []sTok, at int, key string) {
 		if !word(i) || isKeyword(toks[i], fixKeywords...) {
 			continue
 		}
-		for _, w := range nearest(toks[i].s, fixKeywords) {
+		for _, w := range nearest.Words(toks[i].s, fixKeywords, fixMax) {
 			f.replace(toks[i].start, toks[i].end, w)
 		}
 	}
@@ -329,71 +329,4 @@ func (f *fixer) structure(toks []sTok, at int, key string) {
 			f.remove(toks[i-1].start, toks[i].end)
 		}
 	}
-}
-
-// ближние первыми, без учёта регистра
-func nearest(s string, words []string) []string {
-	ls := []rune(strings.ToLower(s))
-	limit := 1
-	switch {
-	case len(ls) >= 10:
-		limit = 3
-	case len(ls) >= 5:
-		limit = 2
-	}
-	type hit struct {
-		w string
-		d int
-	}
-	var hits []hit
-	seen := map[string]bool{}
-	for _, w := range words {
-		lw := []rune(strings.ToLower(w))
-		if seen[string(lw)] {
-			continue
-		}
-		seen[string(lw)] = true
-		d := distance(ls, lw)
-		if d > 0 && d <= limit && d < len(ls) {
-			hits = append(hits, hit{w, d})
-		} else if len(ls) >= 4 && len(lw) > len(ls) && strings.HasPrefix(string(lw), string(ls)) {
-			hits = append(hits, hit{w, limit + 1})
-		}
-	}
-	sort.SliceStable(hits, func(i, j int) bool { return hits[i].d < hits[j].d })
-	var out []string
-	for _, h := range hits {
-		if len(out) < fixMax && h.d <= hits[0].d+1 {
-			out = append(out, h.w)
-		}
-	}
-	return out
-}
-
-// Дамерау–Левенштейн: перестановка соседних букв — одна правка.
-func distance(a, b []rune) int {
-	if d := len(a) - len(b); d > 3 || d < -3 {
-		return 4
-	}
-	var prev2 []int
-	prev := make([]int, len(b)+1)
-	for j := range prev {
-		prev[j] = j
-	}
-	for i := 1; i <= len(a); i++ {
-		cur := make([]int, len(b)+1)
-		cur[0] = i
-		for j := 1; j <= len(b); j++ {
-			cost := 1
-			if a[i-1] == b[j-1] {
-				cost = 0
-			}
-			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
-			if i > 1 && j > 1 && a[i-1] == b[j-2] && a[i-2] == b[j-1] {
-				cur[j] = min(cur[j], prev2[j-2]+1)
-			}
-		}
-		prev2, prev = prev, cur
-	}
-	return prev[len(b)]
 }

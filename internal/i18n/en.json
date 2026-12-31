@@ -3360,6 +3360,8 @@
   "err.ext.key": "manifest.json: unknown key %s; the keys are %s",
   "err.ext.point": "manifest.json: unknown point %s in API %d",
   "err.ext.script": "the script does not load: %s",
+  "err.ext.name": "%s: there is no %s in the API",
+  "err.ext.name_near": "%s: there is no %s in the API; perhaps %s",
   "err.ext.version_taken": "version %s is already installed with other content: give the package a new version",
   "err.ext.all_off": "extensions are turned off by DOSKA_EXTENSIONS=off: nothing is installed until the board is started without it",
   "err.ext.project_person": "only a person who administers the project turns its extensions on and off, not an agent or the shared token",

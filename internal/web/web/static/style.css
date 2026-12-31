@@ -2407,6 +2407,7 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 .lua-out li i { width: 12px; font-style: normal; color: var(--ok); }
 .lua-out li.fail i { color: var(--bad); }
 .lua-out .link { color: var(--ink); text-align: left; }
+.lua-out li pre { flex-basis: 100%; margin: 0 0 var(--s1) 20px; color: var(--ink-2); white-space: pre-wrap; }
 .lua-foot { flex-wrap: wrap; }
 .lua-foot .grow { flex: 1; }
 

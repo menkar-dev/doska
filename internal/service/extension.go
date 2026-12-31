@@ -430,7 +430,7 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	if err != nil {
 		return nil, err
 	}
-	if _, err := p.Compile(); err != nil {
+	if _, err := p.Verify(); err != nil {
 		return nil, err
 	}
 	s.installing.Lock()
