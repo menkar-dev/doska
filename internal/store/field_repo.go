@@ -106,6 +106,30 @@ func (r valueRepo) ScreenRows(ctx context.Context) ([]issue.ScreenRow, error) {
 		}
 		out = append(out, x)
 	}
+	if err := rows.Err(); err != nil || len(out) == 0 {
+		return out, err
+	}
+	simple, err := r.simpleProjects(ctx)
+	for i := range out {
+		out[i].Simple = simple
+	}
+	return out, err
+}
+
+func (r valueRepo) simpleProjects(ctx context.Context) ([]string, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT key FROM projects WHERE mode = 'simple'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		out = append(out, key)
+	}
 	return out, rows.Err()
 }
 
@@ -229,6 +253,11 @@ func (r fieldTx) FieldValues(ctx context.Context, key string) ([]json.RawMessage
 		out = append(out, custom[key])
 	}
 	return out, rows.Err()
+}
+
+func (r fieldTx) DropScreenProject(ctx context.Context, project string) error {
+	_, err := r.tx.ExecContext(ctx, `DELETE FROM field_config WHERE project = ?`, project)
+	return err
 }
 
 // ReplaceScreen puts the rows of one scope instead of what it had.

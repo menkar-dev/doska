@@ -43,6 +43,7 @@ type FieldTx interface {
 	// rebuilds the search text of the tasks that hold the key
 	ReindexField(ctx context.Context, key string) error
 	ReplaceScreen(ctx context.Context, project, typ string, rows []ScreenRow) error
+	DropScreenProject(ctx context.Context, project string) error
 }
 
 var fieldKeyRe = regexp.MustCompile(`^cf_[a-z0-9]([a-z0-9_]{0,38})$`)

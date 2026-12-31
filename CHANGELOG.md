@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- On an issue the window of a lower field (sprint, labels, dates, time) opens upwards when there is no room below. On a phone the fields of a simple card take a whole row each.
 - The history of an issue shows what changed in a text, as in git: press "changed" for the description, the references or a long own text field, or "Show changes" for an edited comment. Removed and added lines, changed words marked, unchanged parts folded. The earlier text is still there, and changes made before the update have a diff too.
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
   issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are on the issue page,
@@ -18,6 +19,7 @@
 - A placeholder or a value too long for its field ends with an ellipsis. In the search results a long name of an assignee no longer pushes the last columns out of the window, and the heading of a group wraps instead of being cut on a phone.
 - In Activity and in the inbox a title of one long word wraps instead of widening the page on a phone. On the roadmap the label of the last month stays inside the panel, and the table scrolls in its own box on a phone.
 - The matrix of transitions leaves room at both ends of a vertical status name; on a phone the arrow of a group that has no tick box is no longer on the edge of the group.
+- Windows, menus and pickers show names at their limit whole: the options of an issue's fields, the sprint and parent pickers, the time log, the menu and the card popups of a simple board, the list of tokens no longer scroll sideways or leave the screen.
 
 ## 0.11.0 - 31 December 2026, issued again
 

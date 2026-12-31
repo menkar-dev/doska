@@ -185,6 +185,8 @@
     : key === "reporter" ? f.querySelector(".f-reporter") : key === "parent" ? f.querySelector(".f-parent") : f.elements[key]?.closest("label, .f-ctl");
   async function applyScreen(f) {
     if (!f.hasAttribute("data-screens")) return;
+    // a user field offers the people of the chosen project
+    for (const i of f.querySelectorAll('[data-type="user"] input')) i.setAttribute("list", "cf-people-" + f.elements.project.value);
     const q = new URLSearchParams({ project: f.elements.project.value, type: f.elements.type.value }), mine = ++asked;
     let s = screens.get(String(q));
     if (!s) {
@@ -201,7 +203,7 @@
       const on = !!x && x.on_create, req = on && x.required && !x.locked;
       el.classList.toggle("f-off", !on);
       el.classList.toggle("f-req", req);
-      for (const c of el.querySelectorAll("input:not([type=hidden]):not([type=checkbox]), textarea, select")) if (key !== "priority") c.required = req;
+      for (const c of el.querySelectorAll("input:not([type=hidden]):not([type=checkbox]), textarea, select")) c.required = req;
       if (el.dataset.cf) {
         el.hidden = !on;
         if (el.tagName === "FIELDSET") el.disabled = !on;
@@ -238,7 +240,7 @@
         continue;
       }
       let v = el.querySelector("input, textarea, select").value.trim();
-      if (el.dataset.type === "user" && v) v = signatureOf(f.elements.assignee.list, v);
+      if (el.dataset.type === "user" && v) v = signatureOf(el.querySelector("input").list, v);
       if (v) out[key] = v;
     }
     return out;

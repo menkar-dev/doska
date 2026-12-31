@@ -75,6 +75,8 @@ type TaskDetail struct {
 	Git         []*issue.GitWork
 	// the fields the page shows, in order; nil while it is the built-in screen
 	Screen []string
+	// the resolved screen of the project and type
+	Resolved issue.Screen
 }
 
 type (
