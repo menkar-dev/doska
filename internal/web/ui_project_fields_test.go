@@ -89,7 +89,7 @@ func TestBrowserProjectFieldSettings(t *testing.T) {
 		}
 		u.viewport(1280, 900)
 
-		u.api("PATCH", "/api/v1/projects/demo", map[string]any{"mode": "simple"}, nil)
+		u.api("PUT", "/api/v1/projects/demo/mode", map[string]any{"mode": "simple"}, nil)
 		u.press(fsBox("due", "on_view"), " ")
 		u.waitToast("simple mode", true)
 		u.open("/settings/projects/demo")
