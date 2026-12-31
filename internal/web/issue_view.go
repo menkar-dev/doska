@@ -79,8 +79,6 @@ func (p *issuePage) SprintMoves() int {
 	return n
 }
 
-func (p *issuePage) LastSprint() any { return p.T.Sprints[len(p.T.Sprints)-1] }
-
 func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *issuePage {
 	p := &issuePage{common: c, T: d, AttachMax: a.attachMax(), Activity: store.BuildActivity(d.Log, d.Worklog)}
 	if wf, err := a.svc.Workflows().Model(ctx, d.WorkflowID); err == nil {

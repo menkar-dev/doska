@@ -254,7 +254,7 @@
 </div>
 {{if .SprintPast}}<div class="fr ro" data-field="sprints">
   <span class="k">{{tr "fld.sprints"}}</span>
-  <div class="v sprs">{{with $.SprintMoves}}<details class="spr-all"><summary>{{with $.LastSprint}}{{.Name}}{{if ne .Outcome "carried_over"}} <span class="muted">{{if .Outcome}}{{trk "fld.out." .Outcome}}{{else}}{{trk "pl.state." .State}}{{end}}</span>{{end}}{{end}} <span class="spr-n">{{trn "fld.carried" .}}</span></summary><div class="sprs">{{template "sprint-rows" $t.Sprints}}</div></details>{{else}}{{template "sprint-rows" $t.Sprints}}{{end}}</div>
+  <div class="v sprs">{{with $.SprintMoves}}<details class="spr-all"><summary>{{trn "fld.carried" .}}</summary><div class="sprs">{{template "sprint-rows" $t.Sprints}}</div></details>{{else}}{{template "sprint-rows" $t.Sprints}}{{end}}</div>
 </div>
 {{end}}{{else if eq $f.Key "fix_version"}}<div class="fr" data-current="{{with $t.FixVersionID}}{{.}}{{else}}none{{end}}" data-field="fix_version" data-kind="list" data-search{{if and $pl $t.Project}} tabindex="0" role="button" aria-haspopup="listbox" aria-expanded="false"{{end}}>
   <span class="k">{{tr "fld.fix_version"}}</span>

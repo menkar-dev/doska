@@ -29,7 +29,7 @@ func TestBrowserSprintPath(t *testing.T) {
 			u.Errorf("спринты: %q, ждали %q", got, want)
 		}
 		line := `document.querySelector('[data-field="sprints"] summary').textContent.trim().replace(/\s+/g, " ")`
-		if got, want := u.jsStr(line), "Third planned carried over 2 times"; got != want {
+		if got, want := u.jsStr(line), "carried over 2 times"; got != want {
 			u.Errorf("folded sprints: %q, want %q", got, want)
 		}
 		if u.jsBool(`document.querySelector('[data-field="sprints"] [data-sprint-past]').checkVisibility()`) {
