@@ -322,8 +322,6 @@ func (u *upd) fields(ctx context.Context) error {
 	return nil
 }
 
-// Without assign, take covers only a free issue for oneself and dropping one's own. Called inside the write
-// transaction, so of two takes at once one wins.
 // a type outside the set is refused only when the type or the project changes: the issues it already has stay editable
 func (u *upd) projectType(ctx context.Context) error {
 	cur, next := u.d.cur, u.d.next
@@ -341,6 +339,8 @@ func (u *upd) projectType(ctx context.Context) error {
 	return CheckProjectType(types, set, next.Project, next.Type)
 }
 
+// Without assign, take covers only a free issue for oneself and dropping one's own. Called inside the write
+// transaction, so of two takes at once one wins.
 func (u *upd) mayAssign(ctx context.Context, to string) error {
 	w, cur := WriterOf(ctx), u.d.cur
 	if w == nil || w.Can(PermAssign, cur.Project) {

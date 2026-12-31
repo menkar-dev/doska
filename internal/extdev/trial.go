@@ -47,8 +47,8 @@ func IDOf(files []extension.File) string {
 var ErrNoRule = errors.New("no rule is asked about this change")
 
 // Try asks the rules of the files about the events of one change, with what the project has filled in of its settings.
-func Try(files []extension.File, events []*issue.RuleEvent, stored map[string]any) (*Trial, error) {
-	b, err := BuildFiles(files)
+func Try(files []extension.File, events []*issue.RuleEvent, stored map[string]any, types ...string) (*Trial, error) {
+	b, err := BuildFiles(files, types...)
 	if err != nil {
 		return nil, err
 	}

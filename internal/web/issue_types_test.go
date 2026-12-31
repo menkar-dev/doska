@@ -242,3 +242,46 @@ func TestFieldsOfATypeAddedToAProject(t *testing.T) {
 	call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "o", "project": "other", "type": "spike"}, 201)
 	call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "o", "project": "other", "type": "spike", "fields": map[string]any{"cf_stand": "a"}}, 400)
 }
+
+func TestTypeWritesAnswerTheRow(t *testing.T) {
+	srv := newTestServer(t)
+	if got := string(call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"color": "#aa5500"}, 200)); !strings.Contains(got, `"projects":["infra"]`) {
+		t.Errorf("PATCH: %s", got)
+	}
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Old", "archived": true}, 201)
+	if !typeOf(t, srv, "old").Archived {
+		t.Error("POST dropped archived")
+	}
+
+	// the set of an archived project cannot be changed, so it holds nothing
+	call(t, srv, "POST", "/api/v1/projects", map[string]any{"key": "gone", "author": "owner"}, 201)
+	call(t, srv, "PUT", "/api/v1/projects/gone/issue-types", map[string]any{"types": []string{"bug"}, "default": "bug"}, 200)
+	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"archived": true}, 409)
+	call(t, srv, "POST", "/api/v1/projects/gone/archive", map[string]any{"author": "owner"}, 200)
+	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"archived": true}, 200)
+}
+
+func TestImportIntoANewProjectOffersItsTypes(t *testing.T) {
+	srv := newTestServer(t)
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Spike"}, 201)
+	code, out := (importCall{path: "/api/v1/imports/analyze", options: importOptions("fresh"), data: []byte("Summary,Issue Type\nFirst,Spike\n")}).do(t, srv)
+	if code != 200 || !strings.Contains(string(out), `"task"`) || strings.Contains(string(out), `"spike"`) {
+		t.Errorf("a type the new project will not have is offered: %d %s", code, out)
+	}
+}
+
+func TestEditorKnowsTheTypesOfTheBoard(t *testing.T) {
+	e := newExtEnv(t)
+	e.owner.want(t, "POST", "/api/v1/issue-types", map[string]any{"name": "Spike"}, 201)
+	files := map[string]any{"files": []edFile{
+		{"manifest.json", `{"id":"note","name":"Note","version":"1.0.0","api":1}`},
+		{"main.lua", `doska.validate "spikes" { event = "create", type = "spike", need = { assignee = true }, say = "who?" }`},
+		{"tests/rule.lua", edCase},
+	}}
+	if got := string(e.owner.want(t, "POST", "/api/v1/extensions/check", files, 200)); strings.TrimSpace(got) != "[]" {
+		t.Errorf("check: %s", got)
+	}
+	if got := string(e.owner.want(t, "POST", "/api/v1/extensions/test", files, 200)); strings.Contains(got, `"problem"`) {
+		t.Errorf("tests: %s", got)
+	}
+}

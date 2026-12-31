@@ -700,7 +700,8 @@ A search on a made-up board knows `status`, `statusCategory`, `type`, `priority`
 `fixVersion`, `project`, `key`, `parent`, `estimate`, `due` and `start`; the list keeps the order of `issues`. Another
 field is an error.
 
-A case takes the five standard issue types only. A rule may name a type added on the board, but a case cannot give
+`doska ext pack` and `check` on your computer have no board and take the five standard issue types only; the editor on
+the board also takes the types added there. A case takes the five standard issue types only. A rule may name a type added on the board, but a case cannot give
 it to its issue, and a case made from a trial on such an issue is refused.
 
 A case is one event. When several checks answer, a refusal goes before the warnings; texts of the same answer are joined.

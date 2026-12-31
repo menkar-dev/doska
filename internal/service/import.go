@@ -229,6 +229,10 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 	if err != nil {
 		return nil, err
 	}
+	// the project the import creates will get the set of a new one
+	if target.New {
+		set = issue.NewProjectTypes(types)
+	}
 	for _, ty := range set.Filter(types) {
 		out.TypeList = append(out.TypeList, ImportOptionDTO{ty.Key, ty.Name(lang)})
 	}

@@ -108,8 +108,8 @@ func (t typeTx) InsertType(ctx context.Context, v issue.TaskType, pos int) error
 			return err
 		}
 	}
-	_, err := t.tx.ExecContext(ctx, `INSERT INTO issue_types(key, name, icon, color, level, pos, aliases) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		v.Key, v.Label, v.Icon, v.Color, v.Level, pos, aliasesText(v.Aliases))
+	_, err := t.tx.ExecContext(ctx, `INSERT INTO issue_types(key, name, icon, color, level, pos, aliases, archived)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, v.Key, v.Label, v.Icon, v.Color, v.Level, pos, aliasesText(v.Aliases), v.Archived)
 	return err
 }
 
@@ -135,7 +135,8 @@ func (t typeTx) TypeUse(ctx context.Context, key string) (issues, projects int, 
 }
 
 func (t typeTx) DefaultOf(ctx context.Context, key string) (n int, err error) {
-	err = t.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM project_issue_types WHERE type = ? AND is_default`, key).Scan(&n)
+	err = t.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM project_issue_types s JOIN projects p ON p.key = s.project
+		WHERE s.type = ? AND s.is_default AND p.archived_at IS NULL`, key).Scan(&n)
 	return n, err
 }
 
