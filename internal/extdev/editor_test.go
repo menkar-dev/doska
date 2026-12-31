@@ -181,7 +181,7 @@ func TestEditorDataFollowsDescriptionAndEngine(t *testing.T) {
 			if x := d.Classes[c.Name][i]; x.Name != f.Name || x.Type != f.Type || x.Doc != f.Doc || x.Optional != f.Optional || x.Values != f.Values {
 				t.Errorf("%s.%s: %+v", c.Name, f.Name, x)
 			}
-			if elem := strings.TrimSuffix(f.Type, "[]"); strings.HasPrefix(elem, "doska.") && d.Classes[elem] == nil {
+			if elem, _, _ := strings.Cut(strings.TrimSuffix(f.Type, "[]"), "|"); strings.HasPrefix(elem, "doska.") && d.Classes[elem] == nil {
 				t.Errorf("%s.%s: no class %s", c.Name, f.Name, elem)
 			}
 			if v := f.Values; v != "" && v != luaapi.ValuesStatus && v != luaapi.ValuesLabel && d.Values[v] == nil {

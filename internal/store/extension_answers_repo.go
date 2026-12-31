@@ -101,6 +101,7 @@ type trialFacts struct {
 	taskTx
 	checklistRepo
 	workflowRepo
+	ruleReadRepo
 	u taskUnit
 }
 
@@ -125,5 +126,5 @@ func (r extensionTrials) ReadTrial(ctx context.Context, fn func(issue.TrialFacts
 	}
 	defer tx.Rollback()
 	u := newTaskUnit(r.s, tx)
-	return fn(trialFacts{r.s.taskTx(tx, tx), checklistRepo{tx}, workflowRepo{q: tx}, u})
+	return fn(trialFacts{r.s.taskTx(tx, tx), checklistRepo{tx}, workflowRepo{q: tx}, ruleReadRepo{tx, r.s.Now}, u})
 }

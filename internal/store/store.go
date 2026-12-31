@@ -26,6 +26,10 @@ const (
 
 // Подставляет пакет jql (init): реестр полей живёт выше хранилища.
 var (
+	// CompileRuleJQL is for the query of a rule in one project.
+	CompileRuleJQL = func(context.Context, Querier, string, []string, time.Time) (*JQLQuery, error) {
+		panic(hookUnset("CompileRuleJQL", "rule_query.go"))
+	}
 	CompileJQL = func(context.Context, Querier, string, time.Time) (*JQLQuery, error) {
 		panic(hookUnset("CompileJQL", "jql.go"))
 	}

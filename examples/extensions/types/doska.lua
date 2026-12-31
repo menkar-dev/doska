@@ -68,6 +68,32 @@
 ---@field tests ""|"running"|"passed"|"failed" Result of the checks; empty when there are none.
 ---@field branch string Empty for a branch of a fork.
 
+---An issue the board found. One of another project has only hidden and closed.
+---@class (exact) doska.Found
+---@field hidden boolean It is in another project: nothing is known but closed.
+---@field key string Like DEMO-12.
+---@field type string task, bug, story, epic or subtask.
+---@field title string
+---@field project string Key of the project.
+---@field priority string P0 (highest) to P3.
+---@field assignee string
+---@field due string Date, YYYY-MM-DD.
+---@field start_date string Date, YYYY-MM-DD.
+---@field sprint string Name of the sprint.
+---@field fix_version string Name of the release.
+---@field estimate? integer Story points.
+---@field estimate_hours? number Estimate in hours.
+---@field value? integer Value of the issue.
+---@field labels string[]
+---@field status doska.Status Its status now.
+---@field closed boolean That status is done or cancelled.
+---@field parent string Key of the parent; empty when there is none or it is in another project.
+---@field url string Address of the issue; empty when the board does not know its own.
+
+---What a search gives besides its list.
+---@class (exact) doska.FoundList
+---@field total integer How many match, also beyond the first 50.
+
 ---One check: first when it is asked, then what it asks for. It changes nothing.
 ---@class (exact) doska.Validate
 ---@field event string|string[] create, status, sprint.enter or sprint.leave.
@@ -154,7 +180,7 @@
 ---@class (exact) doska.Case
 ---@field event? string "status" when not given.
 ---@field rule? string Name of the only check to ask; all of them when not given.
----@field issue? doska.CaseIssue What differs from an empty task.
+---@field issue? doska.CaseIssue|string What differs from an empty task, or the key of an issue of the board.
 ---@field from string Key of the status before; "" for a new issue.
 ---@field to string Key of the status after.
 ---@field who? string "tester" when not given.
@@ -171,6 +197,29 @@
 ---@field project? string "DEMO" when not given.
 ---@field today? string Date of the board, YYYY-MM-DD; the real one when not given.
 ---@field statuses? doska.CaseStatus[] The statuses of the standard workflow when not given.
+---@field issues? doska.BoardIssue[] What the reads of a rule find.
+
+---An issue of the made-up board, for the reads of a rule.
+---@class (exact) doska.BoardIssue
+---@field key string Like DEMO-12.
+---@field type? string task, bug, story, epic or subtask.
+---@field title? string
+---@field project? string The project of the board when not given; one of another project is hidden.
+---@field priority? string P0 (highest) to P3.
+---@field assignee? string
+---@field due? string Date, YYYY-MM-DD.
+---@field start_date? string Date, YYYY-MM-DD.
+---@field sprint? string Name of the sprint.
+---@field fix_version? string Name of the release.
+---@field estimate? integer Story points.
+---@field estimate_hours? number Estimate in hours.
+---@field value? integer Value of the issue.
+---@field labels? string[]
+---@field status string Key of its status.
+---@field parent? string Key of the parent; empty when there is none or it is in another project.
+---@field blocks? string[] Keys of issues.
+---@field relates_to? string[] Keys of issues.
+---@field duplicates? string[] Keys of issues.
 
 ---The verdict made by doska.warn or doska.refuse.
 ---@class doska.Answer
@@ -222,6 +271,23 @@ function doska.date_add(date, n, unit) end
 ---@param unit? "work"
 ---@return integer
 function doska.date_diff(from, to, unit) end
+
+---An issue of the same project; nil when there is none.
+---@param key string
+---@return doska.Found|nil
+function doska.issue(key) end
+
+---The neighbours of an issue, the ones not closed first, at most 50.
+---@param issue doska.Issue|doska.Found
+---@param kind "subtasks"|"blocks"|"blocked_by"|"relates_to"|"duplicates"|"duplicated_by"
+---@return doska.Found[]
+function doska.related(issue, kind) end
+
+---Issues of the same project by JQL, at most 50. Every ? stands for the next value.
+---@param jql string
+---@param ... string|number|boolean
+---@return doska.FoundList|doska.Found[]
+function doska.search(jql, ...) end
 
 ---What another file of the package returned: require "lib.text" is lib/text.lua. Every file runs once.
 ---@param name string

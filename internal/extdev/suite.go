@@ -33,6 +33,7 @@ type Board struct {
 	Project  string
 	Today    string
 	Statuses []workflow.WStatus
+	issues   []*neighbour
 }
 
 // standard_workflow.json of the board; a test holds them together
@@ -157,7 +158,14 @@ func casesOf(f luarule.File) ([]*Case, error) {
 			return nil, at(err)
 		}
 		one.Text, _ = m["text"].(string)
-		one.Issue, _ = m["issue"].(map[string]any)
+		switch v := m["issue"].(type) {
+		case map[string]any:
+			one.Issue = v
+		case string:
+			if one.Issue, err = board.asCase(v); err != nil {
+				return nil, at(err)
+			}
+		}
 		one.Settings, _ = m["settings"].(map[string]any)
 		if one.From == "" {
 			for _, k := range []string{"key", "fields", "checklists", "branches", "pulls", "subtasks_open"} {
@@ -216,10 +224,15 @@ func (b *Board) set(m map[string]any) error {
 	if p, ok := m["project"].(string); ok {
 		b.Project = p
 	}
-	v, given := m["statuses"]
-	if !given {
-		return nil
+	if v, given := m["statuses"]; given {
+		if err := b.setStatuses(v); err != nil {
+			return err
+		}
 	}
+	return b.setIssues(m["issues"])
+}
+
+func (b *Board) setStatuses(v any) error {
 	list, _ := v.([]any)
 	if len(list) == 0 {
 		return errors.New("statuses is empty: give at least one, or leave it out for the standard workflow")
@@ -372,7 +385,7 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 	if in.Subtasks < 0 {
 		return nil, change, errors.New("case.issue.subtasks_open: from 0")
 	}
-	f := &facts{git: issue.RuleGit{Project: in.Project}, family: issue.RuleFamily{Parent: in.Parent, SubtasksOpen: in.Subtasks},
+	f := &facts{made: c.Board, git: issue.RuleGit{Project: in.Project}, family: issue.RuleFamily{Parent: in.Parent, SubtasksOpen: in.Subtasks},
 		board: issue.RuleBoard{Today: cmp.Or(c.Board.Today, time.Now().Format(time.DateOnly))}}
 	// an empty Lua table arrives as {}: only a list is read
 	list := func(raw json.RawMessage, into any) error {
@@ -437,6 +450,7 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 
 // facts answers the board's questions about one made-up issue.
 type facts struct {
+	made     *Board
 	tags     []string
 	blockers []int64
 	git      issue.RuleGit

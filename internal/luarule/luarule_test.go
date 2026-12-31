@@ -228,6 +228,7 @@ func TestStateIsNotKeptBetweenCalls(t *testing.T) {
 func TestEveryGlobalName(t *testing.T) {
 	r, env := newRuntime()
 	registerAPI(r, env, nil, newLoaded(), map[*rt.Table]Verdict{})
+	registerReads(r, env, newLoaded(), Limits{}, nil)
 	registerGlobals(r, env, nil, nil)
 	var names []string
 	walk := func(prefix string, tb *rt.Table, f func(string, rt.Value)) {
@@ -250,7 +251,7 @@ func TestEveryGlobalName(t *testing.T) {
 	})
 	slices.Sort(names)
 	got := strings.Join(names, " ")
-	const want = "_G _VERSION assert doska doska.date_add doska.date_diff doska.pick doska.refuse doska.rule doska.settings doska.validate doska.warn error getmetatable ipairs math math.abs math.acos math.asin math.atan math.ceil math.cos math.deg math.exp math.floor math.fmod math.frexp math.huge math.ldexp math.log math.max math.maxinteger math.min math.mininteger math.modf math.pi math.rad math.random math.randomseed math.sin math.sqrt math.tan math.tointeger math.type math.ult next pairs pcall print rawequal rawget rawlen rawset require select setmetatable string string.byte string.char string.find string.format string.gmatch string.gsub string.len string.lower string.match string.pack string.packsize string.rep string.reverse string.sub string.unpack string.upper table table.concat table.create table.insert table.move table.pack table.remove table.sort table.unpack tonumber tostring type utf8 utf8.char utf8.charpattern utf8.codepoint utf8.codes utf8.len utf8.offset xpcall"
+	const want = "_G _VERSION assert doska doska.date_add doska.date_diff doska.issue doska.pick doska.refuse doska.related doska.rule doska.search doska.settings doska.validate doska.warn error getmetatable ipairs math math.abs math.acos math.asin math.atan math.ceil math.cos math.deg math.exp math.floor math.fmod math.frexp math.huge math.ldexp math.log math.max math.maxinteger math.min math.mininteger math.modf math.pi math.rad math.random math.randomseed math.sin math.sqrt math.tan math.tointeger math.type math.ult next pairs pcall print rawequal rawget rawlen rawset require select setmetatable string string.byte string.char string.find string.format string.gmatch string.gsub string.len string.lower string.match string.pack string.packsize string.rep string.reverse string.sub string.unpack string.upper table table.concat table.create table.insert table.move table.pack table.remove table.sort table.unpack tonumber tostring type utf8 utf8.char utf8.charpattern utf8.codepoint utf8.codes utf8.len utf8.offset xpcall"
 	if got != want {
 		t.Fatalf("the names a script sees changed:\n%s", got)
 	}

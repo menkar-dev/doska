@@ -107,6 +107,7 @@ type TaskUnit interface {
 	RuleGit(ctx context.Context, task int64, project string) (RuleGit, error)
 	RuleFamily(ctx context.Context, task int64, parent *int64, project string) (RuleFamily, error)
 	RuleBoard() RuleBoard
+	Neighbours() NeighbourReads
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 	Stamp() string
 }
@@ -170,12 +171,13 @@ type scope struct {
 	Sink
 	LinkTx
 	Lists
+	NeighbourReads
 	u TaskUnit
 }
 
 // Ни запросов, ни решений, только раздача по репозиториям.
 func NewScope(u TaskUnit) Tx {
-	return scope{TaskTx: u.Tasks(), Rules: UnitRules(u), WorkflowReader: u.Workflows(), Sink: u, LinkTx: u.Links(), Lists: u.Checklists(), u: u}
+	return scope{TaskTx: u.Tasks(), Rules: UnitRules(u), WorkflowReader: u.Workflows(), Sink: u, LinkTx: u.Links(), Lists: u.Checklists(), NeighbourReads: u.Neighbours(), u: u}
 }
 
 func (s scope) ParentOf(ctx context.Context, id int64) (int64, error) {

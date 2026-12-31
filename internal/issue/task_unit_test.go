@@ -190,16 +190,17 @@ func (u unitSprints) SprintName(context.Context, int64) string {
 
 type fakeUnit struct{ log *unitLog }
 
-func (f fakeUnit) Tasks() TaskTx             { return unitTasks{log: f.log} }
-func (f fakeUnit) Workflows() WorkflowReader { return nil }
-func (f fakeUnit) Projects() ProjectNumbers  { return unitProjects{log: f.log} }
-func (f fakeUnit) Versions() VersionNames    { return unitVersions{log: f.log} }
-func (f fakeUnit) Sprints() TaskSprints      { return unitSprints{log: f.log} }
-func (f fakeUnit) Labels() LabelTx           { return nil }
-func (f fakeUnit) Links() LinkTx             { return unitLinks{log: f.log} }
-func (f fakeUnit) Checklists() Lists         { return nil }
-func (f fakeUnit) Extensions() RuleSession   { return nil }
-func (f fakeUnit) RuleBoard() RuleBoard      { return RuleBoard{} }
+func (f fakeUnit) Tasks() TaskTx              { return unitTasks{log: f.log} }
+func (f fakeUnit) Workflows() WorkflowReader  { return nil }
+func (f fakeUnit) Projects() ProjectNumbers   { return unitProjects{log: f.log} }
+func (f fakeUnit) Versions() VersionNames     { return unitVersions{log: f.log} }
+func (f fakeUnit) Sprints() TaskSprints       { return unitSprints{log: f.log} }
+func (f fakeUnit) Labels() LabelTx            { return nil }
+func (f fakeUnit) Links() LinkTx              { return unitLinks{log: f.log} }
+func (f fakeUnit) Checklists() Lists          { return nil }
+func (f fakeUnit) Extensions() RuleSession    { return nil }
+func (f fakeUnit) RuleBoard() RuleBoard       { return RuleBoard{} }
+func (u fakeUnit) Neighbours() NeighbourReads { return nil }
 func (f fakeUnit) RuleFamily(context.Context, int64, *int64, string) (RuleFamily, error) {
 	return RuleFamily{}, nil
 }

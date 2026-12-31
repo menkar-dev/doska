@@ -78,6 +78,7 @@ func Stub() string {
 	for _, h := range Helpers {
 		function("doska.", h)
 	}
+	stubReads(line)
 	for _, g := range Globals {
 		function("", g)
 	}

@@ -7,7 +7,7 @@ refuse it with their own words. The screen, REST, MCP, commands and bulk edit an
 
 > **Trial API.** This is version 1 of the API, and it is a trial one until Doska 1.0.
 
-A rule sees one issue, the move and the settings of the project. It writes nothing and has no files, network or secrets.
+A rule sees one issue, the move and the settings of the project, and may read other issues of the same project. It writes nothing and has no files, network or secrets.
 
 ## From nothing to a working rule
 
@@ -266,6 +266,60 @@ doska.validate "one_reviewer" {
 
 A function cannot change the issue. Tables and functions live in one package side by side.
 
+### Reading other issues
+
+A function of a check may ask the board about the neighbours of the issue. A table without `run` reads none of them.
+
+| Function | Gives | When there is nothing |
+|---|---|---|
+| `doska.issue(key)` | One issue | `nil` |
+| `doska.related(issue, kind)` | A list; `kind` is `subtasks`, `blocks`, `blocked_by`, `relates_to`, `duplicates` or `duplicated_by` | An empty list |
+| `doska.search(jql, ...)` | A list with `total`: how many match in all | An empty list, `total` is 0 |
+
+```lua
+doska.validate "work_limit" {
+  event = "status",
+  to = "in_progress",
+  run = function(e)
+    local who = e.issue.assignee
+    if who == "" then return end
+    local busy = doska.search("status = ? AND assignee = ?", e.to.key, who)
+    if busy.total >= 3 then
+      return doska.refuse(who .. " already has " .. busy.total .. " issues in progress")
+    end
+  end,
+}
+
+doska.validate "subtasks_first" {
+  event = "status",
+  to = { category = "done" },
+  run = function(e)
+    local open = 0
+    for _, i in ipairs(doska.related(e.issue, "subtasks")) do
+      if not i.closed then
+        if i.priority == "P0" then return doska.refuse("Close " .. i.key .. " first") end
+        open = open + 1
+      end
+    end
+    if open > 0 then return doska.warn("Subtasks not closed: " .. open) end
+  end,
+}
+```
+
+- **Only the project of the issue is seen.** An issue of another project is `nil` for `issue` and is not found by
+  `search`. Among the related ones it is `{ hidden = true, closed = false }` and nothing else: check `hidden` before you
+  name it.
+- **Values go in place of `?`,** one for each: do not join them into the text. A value is never a word of JQL: `"me"` is
+  a name.
+- A list has at most 50 issues. `related` puts those not closed first; `search` goes by age unless there is an `ORDER BY`.
+- The board is seen as it was before this change. In a bulk edit every issue sees the ones changed before it.
+- A search by text (`~`) is an error. So are an unknown status, a wrong kind and more than 10 reads in one call; the
+  last one cannot be caught by `pcall`.
+- Reads count in the 50 ms of the call. Measured in a project of 5000 issues: `issue` and an empty `related` take
+  about 0.2 ms, `related` with 40 issues 2 ms, a `search` that finds a few 3 to 4 ms, one that fits every issue 11 ms.
+- A bulk edit has 250 ms for all its issues together: with one `search` in each that was enough for about 70 of 100.
+- They work inside a function, not while the file loads.
+
 ### The earlier form
 
 ```lua
@@ -398,6 +452,40 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 - `fields` holds custom fields. The board cannot add any yet, so it is empty (the checklists are in `checklists`). A
   number there is a float: `4` prints as `4.0`.
 - Dates are texts of one form, so `e.issue.due < e.today` tells that the day has passed (an empty `due` is less than any).
+
+#### `doska.Found`
+
+What `doska.issue`, `doska.related` and `doska.search` give. It has no description, custom fields, checklists or git facts.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `hidden` | `boolean` | It is in another project: only `closed` is there besides |
+| `key` | `string` | |
+| `type` | `string` | |
+| `title` | `string` | |
+| `project` | `string` | |
+| `priority` | `string` | `P0` (highest) to `P3` |
+| `assignee` | `string` | |
+| `due` | `string` | |
+| `start_date` | `string` | |
+| `sprint` | `string` | |
+| `fix_version` | `string` | |
+| `estimate?` | `integer` | |
+| `estimate_hours?` | `number` | |
+| `value?` | `integer` | |
+| `labels` | `string[]` | |
+| `status` | `doska.Status` | Its status now |
+| `closed` | `boolean` | |
+| `parent` | `string` | Key; empty when it is in another project |
+| `url` | `string` | |
+
+#### `doska.FoundList`
+
+The field of the list that `doska.search` gives.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `total` | `integer` | How many match, also beyond the first 50 |
 
 #### `doska.Status`
 
@@ -544,7 +632,7 @@ workflow has one.
 |---|---|---|
 | `event?` | `string` | `status` when not given |
 | `rule?` | `string` | Name of the only check to ask; all of them when not given |
-| `issue?` | `doska.CaseIssue` | The fields of `doska.Issue`, each one optional; not `status`, `closed` and `url` |
+| `issue?` | `doska.CaseIssue\|string` | The key of an issue of the board, or the fields of `doska.Issue`, each one optional; not `status`, `closed` and `url` |
 | `from` | `string` | Key of the status before; `""` for a new issue |
 | `to` | `string` | Key of the status after |
 | `who?` | `string` | `tester` when not given |
@@ -563,6 +651,52 @@ workflow has one.
 | `project?` | `string` | Key of the project |
 | `today?` | `string` | Date of the board; the real one when not given |
 | `statuses?` | `doska.CaseStatus[]` | The fields of `doska.Status`; `label` may be left out |
+| `issues?` | `doska.BoardIssue[]` | The issues a rule can read |
+
+#### `doska.BoardIssue`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `key` | `string` | |
+| `type?` | `string` | |
+| `title?` | `string` | |
+| `project?` | `string` | The project of the board when not given; an issue of another one is hidden |
+| `priority?` | `string` | |
+| `assignee?` | `string` | |
+| `due?` | `string` | |
+| `start_date?` | `string` | |
+| `sprint?` | `string` | |
+| `fix_version?` | `string` | |
+| `estimate?` | `integer` | |
+| `estimate_hours?` | `number` | |
+| `value?` | `integer` | |
+| `labels?` | `string[]` | |
+| `status` | `string` | Key of its status |
+| `parent?` | `string` | Key of the parent |
+| `blocks?` | `string[]` | Keys of the issues it blocks |
+| `relates_to?` | `string[]` | Keys |
+| `duplicates?` | `string[]` | Keys |
+
+```lua
+board {
+  issues = {
+    { key = "DEMO-1", status = "in_progress" },
+    { key = "DEMO-2", status = "review", parent = "DEMO-1", priority = "P0" },
+  },
+}
+
+test("a subtask is open", {
+  issue = "DEMO-1",                      -- or a table, as before
+  from = "in_progress",
+  to = "done",
+  want = "refuse",
+  text = "DEMO-2",
+})
+```
+
+A search on a made-up board knows `status`, `statusCategory`, `type`, `priority`, `assignee`, `label`, `sprint`,
+`fixVersion`, `project`, `key`, `parent`, `estimate`, `due` and `start`; the list keeps the order of `issues`. Another
+field is an error.
 
 A case is one event. When several checks answer, a refusal goes before the warnings; texts of the same answer are joined.
 
@@ -590,7 +724,8 @@ read only.
 **Try it on an issue** asks the rule in the editor about a real issue: name the issue, the statuses and, if it matters,
 who moves it. You see the answer, the time, what `print` wrote and all the rule got. Nothing is written, counted or
 sent, the issue is read with your rights, and the moves of others do not wait. Both the status rule and `doska.validate`
-are asked, at `status` and, for a new issue, at `create`; `sprint.enter` and `sprint.leave` are for the tests. "Save as a test" adds the same case to
+are asked, at `status` and, for a new issue, at `create`; `sprint.enter` and `sprint.leave` are for the tests.
+The neighbours of the issue are read from the board, but the test does not get them: describe them in `board`. "Save as a test" adds the same case to
 `tests/`: names, titles and other texts are replaced, while types, labels, statuses, dates and numbers stay, with the
 keys of your fields, the names of your statuses and the numbers of pull requests. Look through it before you save the
 version.
@@ -624,6 +759,8 @@ made by `doska ext new`.
 | One call of a rule | 50 ms |
 | All rules in one write, a bulk edit included | 250 ms |
 | Memory of a call | 16 MB |
+| Reads of other issues in one call | 10 |
+| Issues in one list | 50 |
 | Package, packed and unpacked | 1 MB |
 | One `.lua` file | 64 KB |
 | Files in a package | 32 |
@@ -658,7 +795,7 @@ In `doska ext test` a broken rule fails the case and shows the reason.
 - Settings were added to version 1 this way: a package without them behaves as before. A board that has no settings yet
   refuses a package with them and names the unknown key `settings`. So does a board without `doska.validate`: it refuses
   the unknown point `validate`.
-- `pick`, `date_add`, `date_diff`, `print` and `require` were added to version 1 too. A board that is older than them
+- `issue`, `related`, `search`, `pick`, `date_add`, `date_diff`, `print` and `require` were added to version 1 too. A board that is older than them
   installs the package, and the rule breaks where it calls them.
 - The board refuses a package of a version it does not know, and says which one it speaks.
 - Until Doska 1.0 the API is a trial one: it may still change, and the release notes will say how.

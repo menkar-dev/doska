@@ -38,6 +38,7 @@ type Limits struct {
 	Memory uint64
 	Trial  bool    // not a live change: a call left behind takes no place of the live ones
 	Print  *Output // what print writes to; nil: nowhere, as on a working board
+	Read   Reader
 }
 
 // Verdict of a rule; an empty Kind lets the change pass.
@@ -108,12 +109,12 @@ func (p *Program) Run(event, settings map[string]any, l Limits) (Verdict, error)
 
 // load runs the files and asks nothing.
 func (p *Program) load(settings map[string]any, l Limits) (*loaded, error) {
-	r, err := p.wait(l, func() (result, error) { return p.run("", nil, settings, l) })
+	r, err := p.wait(l, func(read reader) (result, error) { return p.run("", nil, settings, l, read) })
 	return r.loaded, err
 }
 
 func (p *Program) bounded(name string, event, settings map[string]any, l Limits) (Verdict, error) {
-	r, err := p.wait(l, func() (result, error) { return p.run(name, event, settings, l) })
+	r, err := p.wait(l, func(read reader) (result, error) { return p.run(name, event, settings, l, read) })
 	return r.verdict, err
 }
 
@@ -133,8 +134,9 @@ const (
 
 var abandoned, abandonedTrial atomic.Int32
 
-// wait touches nothing of the caller after it returns but Output: the goroutine only reads the program and the event.
-func (p *Program) wait(l Limits, run func() (result, error)) (result, error) {
+// wait touches nothing of the caller after it returns but Output: the goroutine only reads the program and the event. What
+// the rule reads of the board is read here, on the goroutine of the write, so a call left behind never holds its transaction.
+func (p *Program) wait(l Limits, run func(reader) (result, error)) (result, error) {
 	all, most := &abandoned, int32(maxAbandoned)
 	if l.Trial {
 		all, most = &abandonedTrial, maxTrial
@@ -148,8 +150,10 @@ func (p *Program) wait(l Limits, run func() (result, error)) (result, error) {
 	}
 	done := make(chan end, 1)
 	var settled atomic.Bool // by whoever comes first: the end of the call or the end of the waiting
+	asks, gone, until := make(chan boardAsk), make(chan struct{}), time.Now().Add(l.Time)
+	defer close(gone)
 	go func() {
-		v, err := run()
+		v, err := run(func(name string, args []any) (any, error) { return askFor(asks, gone, name, args) })
 		if !settled.CompareAndSwap(false, true) {
 			all.Add(-1)
 			p.left.Add(-1)
@@ -158,10 +162,19 @@ func (p *Program) wait(l Limits, run func() (result, error)) (result, error) {
 	}()
 	timer := time.NewTimer(l.Time + graceTime)
 	defer timer.Stop()
-	select {
-	case e := <-done:
-		return e.result, e.err
-	case <-timer.C:
+	for waiting := true; waiting; {
+		select {
+		case e := <-done:
+			return e.result, e.err
+		case a := <-asks:
+			v, err := l.Read(a.name, a.args, time.Until(until))
+			a.got <- boardAnswer{v, err}
+			if isLost(err) {
+				return result{}, err // the goroutine stops at once: the reader takes the error for its last
+			}
+		case <-timer.C:
+			waiting = false
+		}
 	}
 	if settled.CompareAndSwap(false, true) {
 		all.Add(1)
@@ -173,7 +186,7 @@ func (p *Program) wait(l Limits, run func() (result, error)) (result, error) {
 }
 
 // run with a nil event only loads the package; name is that of the check to ask, "" for the status rule.
-func (p *Program) run(name string, event, settings map[string]any, l Limits) (res result, err error) {
+func (p *Program) run(name string, event, settings map[string]any, l Limits, read reader) (res result, err error) {
 	// this goroutine has nobody above it to catch a panic
 	defer func() {
 		if p := recover(); p != nil {
@@ -184,6 +197,7 @@ func (p *Program) run(name string, event, settings map[string]any, l Limits) (re
 	got := newLoaded()
 	verdicts := map[*rt.Table]Verdict{}
 	registerAPI(r, env, settings, got, verdicts)
+	reads := registerReads(r, env, got, l, read)
 	files := registerGlobals(r, env, p.units, l.Print)
 	err = guard(r, l, func() error {
 		t := r.MainThread()
@@ -215,6 +229,9 @@ func (p *Program) run(name string, event, settings map[string]any, l Limits) (re
 		}
 		return &Error{Text: "the rule must return nothing, doska.warn(text) or doska.refuse(text)"}
 	})
+	if reads.stop != nil {
+		err = reads.stop
+	}
 	if err != nil {
 		res = result{}
 	}
@@ -372,6 +389,10 @@ func toValue(r *rt.Runtime, v any) rt.Value {
 		return rt.IntValue(x)
 	case float64:
 		return rt.FloatValue(x)
+	case List:
+		t := toValue(r, x.Items)
+		r.SetTable(t.AsTable(), rt.StringValue("total"), rt.IntValue(int64(x.Total)))
+		return t
 	case []any:
 		t := rt.NewTable()
 		for i, e := range x {

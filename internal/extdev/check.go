@@ -55,6 +55,14 @@ func check(v any, typ, at string) error {
 		if _, ok := v.(map[string]any); !ok {
 			return wrong()
 		}
+	case strings.Contains(typ, "|"):
+		for _, one := range strings.Split(typ, "|") {
+			err := check(v, one, at)
+			if _, table := v.(map[string]any); err == nil || table && strings.Contains(one, ".") {
+				return err
+			}
+		}
+		return wrong()
 	default:
 		c, ok := luaapi.Find(typ)
 		m, isMap := v.(map[string]any)
