@@ -11,7 +11,7 @@
     via: r.dataset.via, sp: Number(r.dataset.sp || 0), title: r.dataset.title, handle: r.dataset.handle, status: r.dataset.status, label: r.dataset.statusLabel, updated: r.dataset.updated });
   const rowOf = (id) => main.querySelector('[data-at][data-id="' + id + '"]');
   const isSprint = (to) => /^\d+$/.test(to);
-  const isTop = (t) => (document.body.dataset.topTypes || "").split(" ").includes(t);
+  const isTop = (t) => window.TB.isTop(t);
   const standsFor = (it, to) => isTop(it.type) && it.at === "" && (isSprint(to) || to === "next");
   const movable = (it, to) => to === "backlog" ? it.at !== "" : to.startsWith("from:") ? it.at === to.slice(5) : it.at !== to;
 

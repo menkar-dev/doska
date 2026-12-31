@@ -130,7 +130,7 @@ func (p *issuePage) typeChoices(d *store.TaskDetail) issue.Types {
 	set := p.TypeSets[d.Project]
 	out := issue.Types{}
 	for _, t := range p.Types {
-		if t.Key == d.Type || (issue.ProjectTypes{Types: set.Types}).Allows(t.Key) {
+		if t.Key == d.Type || set.Offers(t) {
 			out = append(out, t)
 		}
 	}

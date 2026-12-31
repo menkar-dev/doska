@@ -167,7 +167,10 @@ func (r projectRepo) ProjectTaskCount(ctx context.Context, project string) int {
 func (r projectTx) InsertProject(ctx context.Context, key, name, color string, wid int64, prefix string) error {
 	_, err := r.tx.ExecContext(ctx, `INSERT INTO projects(key, name, color, workflow_id, created_at, prefix) VALUES (?,?,?,?,?,?)`,
 		key, name, color, wid, r.stamp(), prefix)
-	return err
+	if err != nil {
+		return err
+	}
+	return newProjectTypes(ctx, r.tx, key)
 }
 
 func (r projectTx) AddKindMembers(ctx context.Context, project, kind, role string) error {

@@ -106,7 +106,7 @@
       {{template "tid" .}}
       <span class="t" title="{{.Title}}">{{.Title}}</span>
       <span class="prio p{{.Priority}}" title="{{tr "brd.priority"}}">{{.PriorityLabel}}</span>
-      {{if and $.Sprint $ed}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="{{if eq (typeLevel .Type) 2}}{{tr "pick.quick_epic" .Handle $.Sprint.Name}}{{else if $.NoQueue}}{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}{{else}}{{tr "brd.bl_add_hint" .Handle $.Sprint.Name}}{{end}}" aria-label="{{if eq (typeLevel .Type) 2}}{{tr "pick.quick_epic" .Handle $.Sprint.Name}}{{else}}{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}{{end}}">→</button>{{end}}
+      {{if and $.Sprint $ed}}<button type="button" class="bl-add" data-backlog-add="{{.ID}}" title="{{if isTop .Type}}{{tr "pick.quick_epic" .Handle $.Sprint.Name}}{{else if $.NoQueue}}{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}{{else}}{{tr "brd.bl_add_hint" .Handle $.Sprint.Name}}{{end}}" aria-label="{{if isTop .Type}}{{tr "pick.quick_epic" .Handle $.Sprint.Name}}{{else}}{{tr "brd.bl_add_aria" .Handle $.Sprint.Name}}{{end}}">→</button>{{end}}
     </div>
   {{else}}<p class="empty">{{tr "brd.bl_empty"}}</p>{{end}}
   </div>

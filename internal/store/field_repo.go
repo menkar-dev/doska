@@ -68,7 +68,7 @@ func decorateValues(ctx context.Context, q Querier, tasks []*Task, defs []issue.
 
 type valueRepo struct{ q Querier }
 
-func (r valueRepo) Types(ctx context.Context) (issue.Types, error) { return readTypes(ctx, r.q) }
+func (r valueRepo) Types(ctx context.Context) (issue.Types, error) { return ReadTypes(ctx, r.q) }
 
 func (r valueRepo) ProjectTypes(ctx context.Context, project string) (issue.ProjectTypes, error) {
 	return readProjectTypes(ctx, r.q, project)
@@ -174,7 +174,7 @@ func (s *Store) FieldUsage(ctx context.Context) (map[string]map[string]int, erro
 	return out, rows.Err()
 }
 
-// fieldCache is what one operation has read of the definitions and of who may be named; the write lock keeps it true.
+// fieldCache is what one operation has read of the dictionaries and of who may be named; the write lock keeps it true.
 type fieldCache struct {
 	loaded bool
 	lists  map[string]*checklistField
@@ -182,6 +182,23 @@ type fieldCache struct {
 	people map[string][]issue.FieldPerson
 	screen []issue.ScreenRow
 	asked  bool // screen is read
+	types  issue.Types
+	sets   map[string]issue.ProjectTypes
+}
+
+// dictionary reads the issue types once; a nil cache reads them every time.
+func (c *fieldCache) dictionary(ctx context.Context, q Querier) (issue.Types, error) {
+	if c == nil {
+		return ReadTypes(ctx, q)
+	}
+	if c.types == nil {
+		types, err := ReadTypes(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		c.types = types
+	}
+	return c.types, nil
 }
 
 func (c *fieldCache) load(ctx context.Context, q Querier) (err error) {

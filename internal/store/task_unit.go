@@ -54,7 +54,7 @@ func (u taskUnit) Sprints() issue.TaskSprints { return taskSprints{sprintRefs{u.
 
 func (u taskUnit) Labels() issue.LabelTx { return labelTx{labelRepo{u.q}, u.tx, u.s.Stamp} }
 
-func (u taskUnit) Links() issue.LinkTx { return linkTx{linkRepo{u.q}, u.tx, u.s.Stamp} }
+func (u taskUnit) Links() issue.LinkTx { return linkTx{linkRepo{u.q, u.known}, u.tx, u.s.Stamp} }
 
 func (u taskUnit) Checklists() issue.Lists { return checklistRepo{u.q, u.known} }
 

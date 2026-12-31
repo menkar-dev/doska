@@ -139,13 +139,32 @@ func (t taskTx) OpenBlockers(ctx context.Context, id int64) ([]int64, error) {
 }
 
 func (t taskTx) ParentType(ctx context.Context, parent int64) (string, error) {
-	return parentType(ctx, t.q, parent)
+	if parent == 0 {
+		return "", nil
+	}
+	var pt string
+	err := t.q.QueryRowContext(ctx, `SELECT type FROM tasks WHERE id = ?`, parent).Scan(&pt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", taskNotFound(parent)
+	}
+	return pt, err
 }
 
-func (t taskTx) Types(ctx context.Context) (issue.Types, error) { return readTypes(ctx, t.q) }
+func (t taskTx) Types(ctx context.Context) (issue.Types, error) { return t.known.dictionary(ctx, t.q) }
 
 func (t taskTx) ProjectTypes(ctx context.Context, project string) (issue.ProjectTypes, error) {
-	return readProjectTypes(ctx, t.q, project)
+	if set, ok := t.known.sets[project]; ok {
+		return set, nil
+	}
+	set, err := readProjectTypes(ctx, t.q, project)
+	if err != nil {
+		return set, err
+	}
+	if t.known.sets == nil {
+		t.known.sets = map[string]issue.ProjectTypes{}
+	}
+	t.known.sets[project] = set
+	return set, nil
 }
 
 func (t taskTx) SprintOf(ctx context.Context, id int64) (*int64, bool, error) {

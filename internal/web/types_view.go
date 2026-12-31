@@ -13,11 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-type typeSet struct {
-	Types   []string `json:"types"`
-	Default string   `json:"default,omitempty"`
-}
-
 func init() {
 	maps.Copy(funcs, typeFuncs(i18n.DefaultLng, issue.StandardTypes))
 }
@@ -35,20 +30,27 @@ func typeFuncs(lang string, types issue.Types) template.FuncMap {
 	}
 	return template.FuncMap{
 		"typeLabel": label,
-		"typeEn":    label,
 		"typeIcon":  func(key string) template.HTML { return store.TypeIcon(find(key)) },
 		"typeColor": func(key string) string { return store.TypeColor(find(key)) },
-		"typeLevel": types.Level,
+		"isTop": func(key string) bool { return types.Level(key) == issue.LevelTop },
+		"isSub": func(key string) bool { return types.Level(key) == issue.LevelSub },
+		// whether the project has a type for subtasks
+		"hasSub": func(sets map[string]issue.ProjectTypes, project string) bool {
+			return len(sets[project].Filter(types).At(issue.LevelSub)) > 0
+		},
+		// the types of the project, every one without a project
+		"typesOf": func(sets map[string]issue.ProjectTypes, project string) issue.Types {
+			return sets[project].Filter(types)
+		},
 		"firstStandard": func() string {
-			if keys := types.OfLevel(issue.LevelStandard); len(keys) > 0 {
+			if keys := (issue.ProjectTypes{}).Filter(types).OfLevel(issue.LevelStandard); len(keys) > 0 {
 				return keys[0]
 			}
 			return ""
 		},
 		// the first top type the project has; empty when it has none
-		"topType": func(sets map[string]typeSet, project string) string {
-			set := sets[project]
-			own := issue.ProjectTypes{Types: set.Types}.Filter(types).OfLevel(issue.LevelTop)
+		"topType": func(sets map[string]issue.ProjectTypes, project string) string {
+			own := sets[project].Filter(types).OfLevel(issue.LevelTop)
 			if len(own) == 0 {
 				return ""
 			}
@@ -57,7 +59,7 @@ func typeFuncs(lang string, types issue.Types) template.FuncMap {
 	}
 }
 
-func setsJSON(sets map[string]typeSet) string {
+func setsJSON(sets map[string]issue.ProjectTypes) string {
 	if len(sets) == 0 {
 		return ""
 	}
@@ -66,7 +68,7 @@ func setsJSON(sets map[string]typeSet) string {
 }
 
 // typesOfPage reads the dictionary once for a page, with the sets of the projects the page lists and of no others.
-func (a *app) typesOfPage(ctx context.Context, projects []*service.ProjectDTO) (issue.Types, map[string]typeSet) {
+func (a *app) typesOfPage(ctx context.Context, projects []*service.ProjectDTO) (issue.Types, map[string]issue.ProjectTypes) {
 	types, err := a.store.Types(ctx)
 	if err != nil {
 		if !i18n.Abandoned(ctx, err) {
@@ -81,13 +83,13 @@ func (a *app) typesOfPage(ctx context.Context, projects []*service.ProjectDTO) (
 		}
 		return types, nil
 	}
-	var out map[string]typeSet
+	var out map[string]issue.ProjectTypes
 	for _, p := range projects {
 		if set, ok := all[p.Key]; ok {
 			if out == nil {
-				out = map[string]typeSet{}
+				out = map[string]issue.ProjectTypes{}
 			}
-			out[p.Key] = typeSet{set.Types, set.Default}
+			out[p.Key] = set
 		}
 	}
 	return types, out

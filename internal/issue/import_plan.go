@@ -265,6 +265,10 @@ func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *inta
 	if err != nil {
 		return f, err
 	}
+	// the set a project the import creates will get
+	if !found {
+		f.TypeSet = NewProjectTypes(f.Types)
+	}
 	others, retired, err := r.UsedPrefixes(ctx, t.Key)
 	if err != nil {
 		return f, err
@@ -917,7 +921,8 @@ func reachesRow(p *ImportPlan, from, to int) bool {
 // SuggestType reads a type of another tracker: a word of the dictionary, else the usual names; only of the set.
 func SuggestType(types Types, set ProjectTypes, source string) string {
 	for _, v := range []string{source, intake.Type(source)} {
-		if key, err := types.Norm(v); err == nil && key != "" && set.Allows(key) {
+		key, err := types.Norm(v)
+		if t, _ := types.Find(key); err == nil && key != "" && set.Offers(t) {
 			return key
 		}
 	}

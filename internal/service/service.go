@@ -73,9 +73,8 @@ func New(st *store.Store, opts ...Option) *Service {
 	git := NewGitService(st.GitRepo(), st.ProjectRepo(), st.AdminRepo(), st.UserRepo(), acl, func() time.Time { return st.Now() })
 	tasks.pullURL = git.pullURL
 	workflows, labels := NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl), NewLabelService(st.LabelRepo(), st.AdminRepo(), acl)
-	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), workflows, labels, st.Stamp)
+	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), workflows, labels, st.Stamp, st.Types)
 	extensions.disabled = o.extensionsOff
-	extensions.types = st.Types
 	extensions.trials, extensions.resolve = st.ExtensionTrials(), tasks.Resolve
 	extensions.answers.repo, extensions.registry.Answered = st.ExtensionAnswers(), extensions.answers.add
 	projects.extended = extensions.usedIn

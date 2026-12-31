@@ -4,11 +4,16 @@
 
 ## Unreleased
 
-- Issue types are data: an administrator adds, renames, recolours and removes them over the API (`/api/v1/issue-types`),
-  and a project may narrow the types it uses (`/api/v1/projects/{key}/issue-types`). The hierarchy goes by the level of a
-  type (epic, standard, subtask), so a second type of the epic level behaves like an epic everywhere. The error texts
-  about the hierarchy name the types. Update (migration 038): the database is changed, the previous version does not
-  start on it.
+- Issue types are data: an administrator adds, renames, recolours, archives and removes them over the API
+  (`/api/v1/issue-types`). The hierarchy goes by the level of a type (epic, standard, subtask), so a second type of the
+  epic level behaves like an epic everywhere. The error texts about the hierarchy name the types.
+- Every project has its own set of issue types with one default (`/api/v1/projects/{key}/issue-types`). The update and a
+  new project give it task, bug, story, epic and subtask; a type created later is in a project only once it is added
+  there. A type taken away stays on its issues, which are edited as before; no issue can be given it in that project.
+  Import keeps to the set: a type chosen for a column that the project does not have is refused, one guessed from the
+  file falls back to a type of the set.
+- Import reads "User Story" and "Issue" as Story and Task (before, "User Story" became Task).
+- Update (migration 038): the database is changed, the previous version does not start on it.
 - Update (migration 037): **the database is changed, the previous version does not start on an updated database, so make a copy first.** If an issue or a link holds a type, priority or link kind the board does not have, the update stops, names the rows and says how to correct them; the board starts after that. To go back to the previous version, restore the copy.
 - Settings → Workspace → Fields: an administrator adds, renames, orders, archives and restores custom fields and edits
   their options; each field shows how many issues hold a value of it. A field is in all projects or in the chosen ones

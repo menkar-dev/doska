@@ -178,7 +178,7 @@
         if (add) { e.preventDefault(); add.click(); }
         else if (window.TB && a && a.dataset.siblingOf && !a.hasAttribute("data-readonly")) {
           e.preventDefault();
-          window.TB.creators.issue({ dataset: { project: a.dataset.project, parent: a.dataset.siblingOf, parentLabel: a.dataset.siblingLabel, parentType: a.dataset.siblingType, type: (document.body.dataset.subTypes || "").split(" ")[0] } });
+          window.TB.creators.issue({ dataset: { project: a.dataset.project, parent: a.dataset.siblingOf, parentLabel: a.dataset.siblingLabel, parentType: a.dataset.siblingType } });
         }
         else if (top) { e.preventDefault(); top.click(); }
         return;

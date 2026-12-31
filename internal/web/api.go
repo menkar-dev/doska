@@ -267,10 +267,13 @@ var (
 
 // без явного sort с JQL — порядок самого запроса; вне постраничности sort и limit хранилищу не передаются
 func (a *app) taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, load func() ([]*store.Task, error), wrap func(pageOf, []*store.Task) any) {
-	types, err := a.store.Types(r.Context())
-	if err != nil {
-		writeErr(w, r, err)
-		return
+	var types issue.Types
+	if q.Get("type") != "" {
+		var err error
+		if types, err = a.store.Types(r.Context()); err != nil {
+			writeErr(w, r, err)
+			return
+		}
 	}
 	if err := firstErr(enumParam(q, "type", types.Keys()...), enumParam(q, "category", taskCategories...)); err != nil {
 		writeErr(w, r, err)

@@ -391,7 +391,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 			}
 			if types == nil {
 				var err error
-				if types, err = readTypes(ctx, r.q); err != nil {
+				if types, err = ReadTypes(ctx, r.q); err != nil {
 					return nil, err
 				}
 			}

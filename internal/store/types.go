@@ -14,14 +14,13 @@ import (
 
 type TaskType = issue.TaskType
 
-func taskIcon() TaskType { return issue.StandardTypes[0] }
 
 // TypeColor and TypeIcon draw a row of the dictionary; a row without them gets the color of a task and its initial.
 func TypeColor(t issue.TaskType) string {
 	if t.Color != "" {
 		return t.Color
 	}
-	return taskIcon().Color
+	return issue.StandardTypes[0].Color
 }
 
 // The body was checked when it was written: the HTML is trusted.

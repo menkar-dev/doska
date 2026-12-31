@@ -9,6 +9,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -21,7 +22,7 @@ func typeList(ctx context.Context, st *store.Store) *strings.Replacer {
 		}
 		return nil
 	}
-	list := strings.Join(types.Keys(), ", ")
+	list := strings.Join(issue.ProjectTypes{}.Filter(types).Keys(), ", ")
 	if list == standardTypes {
 		return nil
 	}

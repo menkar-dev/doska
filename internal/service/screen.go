@@ -69,10 +69,16 @@ func (s *FieldService) Offered(ctx context.Context, projects, fields []string) (
 	if err != nil {
 		return nil, err
 	}
+	sets := map[string]issue.ProjectTypes{}
+	for _, p := range projects {
+		if sets[p], err = s.reads.ProjectTypes(ctx, p); err != nil {
+			return nil, err
+		}
+	}
 	return slices.DeleteFunc(slices.Clone(fields), func(f string) bool {
 		i := slices.IndexFunc(custom, func(d issue.FieldDef) bool { return d.Key == f })
 		return i < 0 || !slices.ContainsFunc(projects, func(p string) bool {
-			return slices.ContainsFunc(types, func(typ issue.TaskType) bool { return !issue.FieldOff(rows, custom[i], p, typ.Key) })
+			return slices.ContainsFunc(sets[p].Filter(types), func(typ issue.TaskType) bool { return !issue.FieldOff(rows, custom[i], p, typ.Key) })
 		})
 	}), nil
 }

@@ -11,7 +11,10 @@ import (
 
 var LinkTypes = issue.LinkTypes
 
-type linkRepo struct{ q Querier }
+type linkRepo struct {
+	q     Querier
+	known *fieldCache
+}
 
 type linkTx struct {
 	linkRepo
@@ -49,7 +52,8 @@ type linkUnit struct {
 var _ issue.LinkScope = linkUnit{}
 
 func newLinkUnit(s *Store, tx *sql.Tx) linkUnit {
-	return linkUnit{s.taskTx(tx, tx), linkTx{linkRepo{tx}, tx, s.Stamp}, s, tx}
+	t := s.taskTx(tx, tx)
+	return linkUnit{t, linkTx{linkRepo{tx, t.known}, tx, s.Stamp}, s, tx}
 }
 
 func (u linkUnit) Emit(ctx context.Context, e issue.Event) error {
@@ -114,11 +118,12 @@ func (r linkRepo) TypeFacts(ctx context.Context, id int64) (issue.TypeFacts, err
 	if err := r.q.QueryRowContext(ctx, `SELECT type FROM tasks WHERE id = ?`, id).Scan(&key); err != nil {
 		return f, err
 	}
-	types, err := readTypes(ctx, r.q)
+	types, err := r.known.dictionary(ctx, r.q)
 	if err != nil {
 		return f, err
 	}
 	f.Type, _ = types.Find(key)
+	f.Standard = issue.ProjectTypes{}.Filter(types).At(issue.LevelStandard)
 	var parent string
 	err = r.q.QueryRowContext(ctx, `SELECT p.id, p.type FROM task_links l JOIN tasks p ON p.id = l.src
 		WHERE l.kind = 'parent' AND l.dst = ?`, id).Scan(&f.Parent, &parent)

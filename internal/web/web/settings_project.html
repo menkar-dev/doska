@@ -141,7 +141,7 @@
   <header><h2 id="h-fields">{{tr "set.fields"}}</h2></header>
   <div class="body">
     <div class="ps-wfline"><label for="fs-type">{{tr "set.fs_type"}}</label>
-      <select id="fs-type" data-fs-type><option value="">{{tr "f.all_types"}}</option>{{range $.Types}}<option value="{{.Key}}">{{typeEn .Key}}</option>{{end}}</select></div>
+      <select id="fs-type" data-fs-type><option value="">{{tr "f.all_types"}}</option>{{range typesOf $.TypeSets .Project.Key}}<option value="{{.Key}}">{{typeLabel .Key}}</option>{{end}}</select></div>
     <table class="fs-table">
       <thead><tr><td></td><th scope="col">{{tr "set.fs_field"}}</th><th scope="col">{{tr "set.fs_create"}}</th><th scope="col">{{tr "set.fs_view"}}</th><th scope="col">{{tr "set.fs_required"}}</th><td></td></tr></thead>
       <tbody>

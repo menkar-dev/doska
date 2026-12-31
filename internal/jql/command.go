@@ -292,7 +292,11 @@ func (r *cmdRefs) values(w *CmdWord) []cmdVal {
 	case "type":
 		var out []cmdVal
 		for _, t := range r.types {
-			out = append(out, staticVal(t.Key, t.Key, t.Label, t.Label, t.Name(i18n.LangRU)))
+			if t.Archived {
+				continue
+			}
+			words := append([]string{t.Label, t.Name(i18n.LangRU)}, t.Aliases...)
+			out = append(out, staticVal(t.Key, t.Key, t.Label, words...))
 		}
 		return out
 	case "estimate":

@@ -136,7 +136,7 @@
     });
     sel.closest("label").hidden = !sel.options.length;
   }
-  const levelTypes = (name) => (document.body.dataset[name] || "").split(" ");
+  const levelTypes = (name) => (document.body.dataset[name] || "").split(" ").filter(Boolean);
   const isTop = (t) => levelTypes("topTypes").includes(t), isSub = (t) => levelTypes("subTypes").includes(t);
   // only the projects that narrow the types are listed
   const typeSetOf = (f) => JSON.parse(f.elements.type.dataset.sets || "{}")[f.elements.project.value];
@@ -144,6 +144,7 @@
     const set = typeSetOf(f), all = [...f.elements.type.options].filter((o) => !set || set.types.includes(o.value));
     return ((set && all.find((o) => o.value === set.default)) || all.find((o) => o.dataset.level === "1") || all[0] || {}).value;
   }
+  const subType = (f) => [...f.elements.type.options].find((o) => o.dataset.level === "0" && (!typeSetOf(f) || typeSetOf(f).types.includes(o.value)))?.value;
   function syncParent() {
     const f = issueForm(), type = f.elements.type, set = typeSetOf(f), has = !!f.elements.parent.value, epic = has && isTop(f.dataset.parentType);
     for (const o of type.options) {
@@ -187,8 +188,8 @@
       },
       choose(o) {
         const t = found.get(o.dataset.value);
-        const sub = [...f.elements.type.options].find((o) => !o.hidden && o.dataset.level === "0");
-        if (!isTop(t.type) && f.elements.type.value === defaultType(f) && sub) f.elements.type.value = sub.value;
+        const sub = subType(f);
+        if (!isTop(t.type) && f.elements.type.value === defaultType(f) && sub) f.elements.type.value = sub;
         setParent(o.dataset.value, o.firstChild.textContent, t.type);
       },
     });
@@ -270,9 +271,12 @@
   issueDlg.addEventListener("change", (e) => {
     if (e.target.name === "status") wantState = e.target.value;
     if (e.target.name === "project" || e.target.name === "sprint") syncStates();
+    if (e.target.name === "type") issueForm().dataset.typePicked = "1";
     if (e.target.name === "project") {
-      const f = issueForm();
-      if (typeSetOf(f)) f.elements.type.value = defaultType(f);
+      const f = issueForm(), type = f.elements.type, set = typeSetOf(f);
+      // a type chosen by hand, or for a parent, stays while the project has it
+      const kept = set && set.types.includes(type.value) && (f.dataset.typePicked || f.elements.parent.value);
+      if (set && !kept) type.value = defaultType(f);
       syncParent();
     }
     if (e.target.name === "project" || e.target.name === "type") applyScreen(issueForm());
@@ -381,7 +385,9 @@
         if (here !== undefined) choose(f.elements.project, here);
         else if (!new URLSearchParams(location.search).get("project")) choose(f.elements.project, storage(LAST_PROJECT) || undefined);
         f.elements.title.value = o.summary || "";
-        f.elements.type.value = o.type || defaultType(f);
+        // a child of an issue below the top level is a subtask when the project has a type for one
+        f.elements.type.value = o.type || (o.parent && o.parent !== "0" && !isTop(o.parentType) && subType(f)) || defaultType(f);
+        f.dataset.typePicked = o.type ? "1" : "";
         f.elements.assignee.value = o.assignee || "";
         const sp = o.inSprint && [...f.elements.sprint.options].find((x) => x.value === o.inSprint || x.dataset.id === o.inSprint);
         if (sp) sp.selected = true;
@@ -2042,7 +2048,7 @@
     main.querySelectorAll(".drop-col").forEach((x) => lit.includes(x) || x.classList.remove("drop-col"));
     lit.forEach((x) => x.classList.add("drop-col"));
   };
-  window.TB = { markDrop, undoMove, yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
+  window.TB = { markDrop, undoMove, yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, isTop, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }

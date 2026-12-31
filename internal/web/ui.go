@@ -639,7 +639,7 @@ type common struct {
 	Types        issue.Types
 	TopTypes     string // keys of the top and of the subtask level, for the scripts
 	SubTypes     string
-	TypeSets     map[string]typeSet // the narrowed sets of the projects the page lists
+	TypeSets     map[string]issue.ProjectTypes // the narrowed sets of the projects the page lists
 	SetsJSON     string
 	Owner        string
 	ShowArchived bool

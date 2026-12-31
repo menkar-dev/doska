@@ -16,11 +16,15 @@ import (
 
 // TypeInput: nil — keep.
 type TypeInput struct {
-	Key               string
-	Name, Icon, Color *string
-	Level, Pos        *int
-	Aliases           *[]string
-	Author            string
+	Key      string    `json:"key"`
+	Name     *string   `json:"name"`
+	Icon     *string   `json:"icon"`
+	Color    *string   `json:"color"`
+	Level    *int      `json:"level"`
+	Pos      *int      `json:"pos"`
+	Aliases  *[]string `json:"aliases"`
+	Archived *bool     `json:"archived"`
+	Author   string    `json:"author"`
 }
 
 type TypeTx interface {
@@ -31,6 +35,8 @@ type TypeTx interface {
 	DeleteType(ctx context.Context, key string) error
 	// how many issues have the type and how many projects name it in their set
 	TypeUse(ctx context.Context, key string) (issues, projects int, err error)
+	// how many projects have the type as their default
+	DefaultOf(ctx context.Context, key string) (int, error)
 	SetProjectTypes(ctx context.Context, project string, set ProjectTypes) error
 }
 
@@ -58,11 +64,11 @@ func CheckIcon(body string) error {
 		return bad
 	}
 	d := xml.NewDecoder(strings.NewReader(body))
-	open := false
+	var open string
 	for {
 		tok, err := d.RawToken()
 		if errors.Is(err, io.EOF) {
-			if open {
+			if open != "" {
 				return bad
 			}
 			return nil
@@ -72,10 +78,10 @@ func CheckIcon(body string) error {
 		}
 		switch x := tok.(type) {
 		case xml.StartElement:
-			if open || x.Name.Space != "" || !slices.Contains(iconElements, x.Name.Local) {
+			if open != "" || x.Name.Space != "" || !slices.Contains(iconElements, x.Name.Local) {
 				return bad
 			}
-			open = true
+			open = x.Name.Local
 			for _, a := range x.Attr {
 				if a.Name.Space != "" || !slices.Contains(iconAttrs, a.Name.Local) || !iconValueRe.MatchString(a.Value) ||
 					strings.Contains(strings.ToLower(a.Value), "url") {
@@ -83,10 +89,11 @@ func CheckIcon(body string) error {
 				}
 			}
 		case xml.EndElement:
-			if !open {
+			// RawToken does not match the two tags
+			if x.Name.Space != "" || x.Name.Local != open {
 				return bad
 			}
-			open = false
+			open = ""
 		case xml.CharData:
 			if strings.TrimSpace(string(x)) != "" {
 				return bad
@@ -127,6 +134,9 @@ func (in TypeInput) apply(t *TaskType) error {
 	}
 	if in.Pos != nil && (*in.Pos < 0 || *in.Pos > 1_000_000) {
 		return i18n.Invalid("err.field.pos")
+	}
+	if in.Archived != nil {
+		t.Archived = *in.Archived
 	}
 	if in.Aliases != nil {
 		t.Aliases = []string{}
@@ -211,7 +221,7 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 		if !ok {
 			return i18n.NotFound("err.type.not_found", key)
 		}
-		level := t.Level
+		level, archived := t.Level, t.Archived
 		if err := in.apply(&t); err != nil {
 			return err
 		}
@@ -227,8 +237,17 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 			if issues > 0 {
 				return i18n.Conflict("err.conflict.type_used", t, issues)
 			}
-			if level == LevelStandard && len(all.OfLevel(LevelStandard)) == 1 {
-				return i18n.Conflict("err.conflict.type_last_standard", t)
+		}
+		if level == LevelStandard && (t.Level != level || t.Archived && !archived) && all.lastStandard(key) {
+			return i18n.Conflict("err.conflict.type_last_standard", t)
+		}
+		if t.Archived && !archived {
+			projects, err := tx.DefaultOf(ctx, key)
+			if err != nil {
+				return err
+			}
+			if projects > 0 {
+				return i18n.Conflict("err.conflict.type_is_default", t, projects)
 			}
 		}
 		pos := -1
@@ -238,7 +257,16 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 		if err := tx.SaveType(ctx, t, pos); err != nil {
 			return err
 		}
-		return atx.Audit(ctx, in.Author, TypeSubject(key), Ev("au.type_changed", key))
+		e := Ev("au.type_changed", key)
+		switch {
+		case t.Level != level:
+			e = Ev("au.type_level", key, level, t.Level)
+		case t.Archived && !archived:
+			e = Ev("au.type_archived", key)
+		case archived && !t.Archived:
+			e = Ev("au.type_restored", key)
+		}
+		return atx.Audit(ctx, in.Author, TypeSubject(key), e)
 	})
 }
 
@@ -264,7 +292,7 @@ func DeleteType(ctx context.Context, r AdminRepo, key, author string) error {
 		if projects > 0 {
 			return i18n.Conflict("err.conflict.type_in_set", t, projects)
 		}
-		if t.Level == LevelStandard && len(all.OfLevel(LevelStandard)) == 1 {
+		if t.Level == LevelStandard && all.lastStandard(key) {
 			return i18n.Conflict("err.conflict.type_last_standard", t)
 		}
 		if err := tx.DeleteType(ctx, key); err != nil {
@@ -274,7 +302,7 @@ func DeleteType(ctx context.Context, r AdminRepo, key, author string) error {
 	})
 }
 
-// SetProjectTypes replaces the set of a project; an empty one brings every type back.
+// SetProjectTypes replaces the set of a project. One type at least stays in it, with one default.
 func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set ProjectTypes, author string) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		ptx := atx.ProjectTx()
@@ -300,6 +328,13 @@ func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set Proje
 			}
 		}
 		set.Types = keys
+		if len(keys) == 0 {
+			return i18n.Invalid("err.type.set_empty")
+		}
+		if len(set.Filter(all)) == 0 {
+			t, _ := all.Find(keys[0])
+			return i18n.Invalid("err.type.archived", t)
+		}
 		if set.Default != "" {
 			if set.Default, err = all.Norm(set.Default); err != nil {
 				return err
@@ -307,14 +342,23 @@ func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set Proje
 			if !slices.Contains(keys, set.Default) {
 				return i18n.Invalid("err.type.default_outside", set.Default)
 			}
+		} else {
+			was, err := tx.ProjectTypes(ctx, project)
+			if err != nil {
+				return err
+			}
+			if !slices.Contains(keys, was.Default) {
+				t, _ := all.Find(was.Default)
+				return i18n.Invalid("err.type.default_required", t)
+			}
+			set.Default = was.Default
+		}
+		if t, _ := all.Find(set.Default); t.Archived {
+			return i18n.Invalid("err.type.archived", t)
 		}
 		if err := tx.SetProjectTypes(ctx, project, set); err != nil {
 			return err
 		}
-		list := strings.Join(keys, ", ")
-		if list == "" {
-			list = "—"
-		}
-		return atx.Audit(ctx, author, ProjectSubject(project), Ev("au.project_types", list))
+		return atx.Audit(ctx, author, ProjectSubject(project), Ev("au.project_types", strings.Join(keys, ", ")))
 	})
 }

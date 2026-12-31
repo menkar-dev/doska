@@ -55,7 +55,7 @@ func (r suggestRepo) ValidateJQL(ctx context.Context, jql string) error {
 	return err
 }
 
-func (r suggestRepo) Types(ctx context.Context) (issue.Types, error) { return readTypes(ctx, r.q) }
+func (r suggestRepo) Types(ctx context.Context) (issue.Types, error) { return ReadTypes(ctx, r.q) }
 
 func (r suggestRepo) CustomFields(ctx context.Context) ([]issue.FieldDef, error) {
 	return CustomFieldDefs(ctx, r.q)

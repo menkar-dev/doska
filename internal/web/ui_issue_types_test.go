@@ -21,6 +21,10 @@ func TestBrowserCreateFormOfTypes(t *testing.T) {
 		if _, err := svc.Types().Create(ctx, service.IssueTypeInputDTO{Name: &name, Level: &level}); err != nil {
 			t.Fatal(err)
 		}
+		all := []string{"task", "bug", "story", "epic", "subtask", "initiative"}
+		if _, err := svc.Types().SetProject(ctx, "ty", service.ProjectTypesInputDTO{ProjectTypesDTO: service.ProjectTypesDTO{Types: all}}); err != nil {
+			t.Fatal(err)
+		}
 		set := service.ProjectTypesInputDTO{ProjectTypesDTO: service.ProjectTypesDTO{Types: []string{"story", "initiative"}, Default: "story"}}
 		if _, err := svc.Types().SetProject(ctx, "tz", set); err != nil {
 			t.Fatal(err)
@@ -45,7 +49,14 @@ func TestBrowserCreateFormOfTypes(t *testing.T) {
 		if got := u.jsStr(offered); got != "story,initiative" {
 			u.Errorf("types of the set: %s", got)
 		}
-		if got := u.jsStr(`document.querySelector("#dlg-issue select[name=type]").value`); got != "story" {
+		const chosen = `document.querySelector("#dlg-issue select[name=type]").value`
+		if got := u.jsStr(chosen); got != "initiative" {
+			u.Errorf("a type both projects have is kept: %s", got)
+		}
+		pick("project", "ty")
+		pick("type", "bug")
+		pick("project", "tz")
+		if got := u.jsStr(chosen); got != "story" {
 			u.Errorf("default of the project: %s", got)
 		}
 	})

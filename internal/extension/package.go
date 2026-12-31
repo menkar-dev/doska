@@ -54,6 +54,8 @@ type Package struct {
 	Files []File   // by name
 	Rules Rules    // known after Compile
 	Types []string // keys of issue types a check may name besides the standard ones
+	// an installed package was checked then; a type deleted since must not break it
+	AnyTypes bool
 }
 
 var (

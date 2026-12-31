@@ -6,9 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 type issueRef struct {
@@ -54,11 +57,46 @@ func wantRefusal(t *testing.T, body []byte, words ...string) {
 	}
 }
 
+// addTypes puts types into the set of a project.
+func addTypes(t *testing.T, srv *httptest.Server, project string, types ...string) {
+	t.Helper()
+	path := "/api/v1/projects/" + project + "/issue-types"
+	var set struct{ Types []string }
+	store.Must(t, json.Unmarshal(call(t, srv, "GET", path, nil, 200), &set))
+	call(t, srv, "PUT", path, map[string]any{"types": append(set.Types, types...)}, 200)
+}
+
+type typeRow struct {
+	Key      string
+	Projects []string
+	Issues   int
+	Archived bool
+}
+
+func typeOf(t *testing.T, srv *httptest.Server, key string) typeRow {
+	t.Helper()
+	var list []typeRow
+	store.Must(t, json.Unmarshal(call(t, srv, "GET", "/api/v1/issue-types", nil, 200), &list))
+	for _, v := range list {
+		if v.Key == key {
+			return v
+		}
+	}
+	t.Fatalf("no type %s", key)
+	return typeRow{}
+}
+
 const spikeIcon = `<path d="M3 11 7 3l4 8z" fill="#fff"/>`
 
 func TestNewIssueType(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Spike", "color": "#aa5500", "icon": spikeIcon, "aliases": []string{"Research"}}, 201)
+	// a new type is in no project until it is added there
+	if got := typeOf(t, srv, "spike").Projects; len(got) != 0 {
+		t.Errorf("a new type is in %v", got)
+	}
+	wantRefusal(t, call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "x", "project": "infra", "type": "spike"}, 400), "Spike", "task, bug, story, epic, subtask")
+	addTypes(t, srv, "infra", "spike")
 	spike := newIssueOf(t, srv, map[string]any{"title": "a", "type": "research"})
 	if spike.Type != "spike" {
 		t.Fatalf("type %q", spike.Type)
@@ -84,7 +122,7 @@ func TestNewIssueType(t *testing.T) {
 
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "spike"}, 409)
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Other", "aliases": []string{"баг"}}, 409)
-	for _, icon := range []string{`<script>x</script>`, `<path d="M0" onload="x"/>`, `<path fill="url(#a)"/>`, `<circle r="1"/></svg>`} {
+	for _, icon := range []string{`<script>x</script>`, `<path d="M0" onload="x"/>`, `<path fill="url(#a)"/>`, `<circle r="1"/></svg>`, `<path d="M0"></svg>`, `<path></div>`, `<g:path></path>`} {
 		call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Bad", "icon": icon}, 400)
 	}
 	call(t, srv, "DELETE", "/api/v1/issue-types/spike", nil, 409)
@@ -97,6 +135,7 @@ func TestNewIssueType(t *testing.T) {
 func TestSecondTopTypeIsAnEpic(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Initiative", "level": 2}, 201)
+	addTypes(t, srv, "infra", "initiative")
 	top := newIssueOf(t, srv, map[string]any{"title": "Big one", "type": "initiative"})
 	other := newIssueOf(t, srv, map[string]any{"title": "other", "type": "epic"})
 	kid := newIssueOf(t, srv, map[string]any{"title": "kid", "parent": top.ID})
@@ -158,6 +197,49 @@ func TestProjectTypeSet(t *testing.T) {
 	if rm := pageOfServer(t, srv, "/roadmap?project=infra"); strings.Contains(rm, `data-type="epic"`) {
 		t.Error("new epic offered in a project without epics")
 	}
-	call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{}}, 200)
-	newIssueOf(t, srv, map[string]any{"title": "again", "type": "bug"})
+	wantRefusal(t, call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{}}, 400), "at least one")
+	wantRefusal(t, call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{"bug"}}, 400), "default", "Task")
+	call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{"bug", "task"}}, 200)
+	if got := string(call(t, srv, "GET", "/api/v1/projects/infra/issue-types", nil, 200)); !strings.Contains(got, `"default":"task"`) {
+		t.Errorf("the default is not kept: %s", got)
+	}
+	if got := typeOf(t, srv, "bug"); !slices.Equal(got.Projects, []string{"infra", "other"}) || got.Issues != 1 {
+		t.Errorf("bug: %+v", got)
+	}
+}
+
+func TestArchivedIssueType(t *testing.T) {
+	srv := newTestServer(t)
+	old := newIssueOf(t, srv, map[string]any{"title": "old", "type": "bug"})
+	call(t, srv, "PATCH", "/api/v1/issue-types/task", map[string]any{"archived": true}, 409)
+	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"archived": true}, 200)
+	wantRefusal(t, call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "x", "project": "infra", "type": "bug"}, 400), "Bug", "archived")
+	wantRefusal(t, call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "x", "type": "bug"}, 400), "archived")
+	call(t, srv, "PATCH", "/api/v1/issues/"+old.Key, map[string]any{"title": "still edited", "type": "bug", "author": "owner"}, 200)
+	call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{"bug"}, "default": "bug"}, 400)
+	if page := pageOfServer(t, srv, "/?project=infra"); strings.Contains(page, `<option value="bug" data-level`) {
+		t.Error("the create form offers an archived type")
+	}
+	if got := typeOf(t, srv, "bug"); !got.Archived {
+		t.Errorf("list: %+v", got)
+	}
+	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"archived": false}, 200)
+	newIssueOf(t, srv, map[string]any{"title": "back", "type": "bug"})
+}
+
+func TestFieldsOfATypeAddedToAProject(t *testing.T) {
+	srv := newTestServer(t)
+	call(t, srv, "POST", "/api/v1/projects", map[string]any{"key": "other", "author": "owner"}, 201)
+	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Spike"}, 201)
+	addTypes(t, srv, "infra", "spike")
+	addTypes(t, srv, "other", "spike")
+	call(t, srv, "POST", "/api/v1/fields", map[string]any{"name": "Stand", "type": "text", "projects": []string{"infra"}}, 201)
+	call(t, srv, "PUT", "/api/v1/field-config?project=infra&type=spike", map[string]any{"fields": []any{map[string]any{"key": "cf_stand", "on_view": true, "on_create": true, "required": true}}}, 200)
+
+	wantRefusal(t, call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "s", "project": "infra", "type": "spike"}, 400), "Stand")
+	newIssueOf(t, srv, map[string]any{"title": "s", "type": "spike", "fields": map[string]any{"cf_stand": "a"}})
+	newIssueOf(t, srv, map[string]any{"title": "t", "type": "task"})
+	// the field is not of the other project, whatever the type
+	call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "o", "project": "other", "type": "spike"}, 201)
+	call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "o", "project": "other", "type": "spike", "fields": map[string]any{"cf_stand": "a"}}, 400)
 }

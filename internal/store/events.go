@@ -187,7 +187,7 @@ func (s *Store) renderer(ctx context.Context) *evRender { return newRenderer(ctx
 
 func newRenderer(ctx context.Context, q Querier) *evRender {
 	r := &evRender{lang: i18n.LangOfCtx(ctx), wfs: map[int64]*workflow.Workflow{}, sts: map[int64]issue.Status{}}
-	r.types, _ = readTypes(ctx, q)
+	r.types, _ = ReadTypes(ctx, q)
 	if all, err := (statusRepo{q: q}).All(ctx); err == nil {
 		for _, s := range all {
 			r.sts[s.ID] = s

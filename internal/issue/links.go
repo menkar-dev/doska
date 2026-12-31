@@ -139,7 +139,7 @@ func CheckTypes(ctx context.Context, tx LinkScope, id int64) error {
 			return i18n.Invalid("err.type.epic_parent", tx.TaskLabel(ctx, id), f.Type, seenLabel(ctx, tx, f.Parent))
 		}
 		if len(f.SubKids) > 0 {
-			return i18n.Invalid("err.type.epic_subtasks", tx.TaskLabel(ctx, id), f.Type, labelList(ctx, tx, f.SubKids))
+			return i18n.Invalid("err.type.epic_subtasks", tx.TaskLabel(ctx, id), f.Type, labelList(ctx, tx, f.SubKids), f.Standard.either())
 		}
 	case LevelSub:
 		if f.Kids > 0 {
@@ -147,7 +147,7 @@ func CheckTypes(ctx context.Context, tx LinkScope, id int64) error {
 		}
 		// a parent of the subtask level is refused by its own check, as it has no children
 		if f.Parent != 0 && f.ParentType.Level == LevelTop {
-			return i18n.Invalid("err.type.subtask_epic_parent", tx.TaskLabel(ctx, id), f.Type, seenLabel(ctx, tx, f.Parent), f.ParentType)
+			return i18n.Invalid("err.type.subtask_epic_parent", tx.TaskLabel(ctx, id), f.Type, seenLabel(ctx, tx, f.Parent), f.ParentType, f.Standard.either())
 		}
 	}
 	return nil
