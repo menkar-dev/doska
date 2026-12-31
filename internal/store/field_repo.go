@@ -140,6 +140,30 @@ func CustomFieldDefs(ctx context.Context, q Querier) ([]issue.FieldDef, error) {
 	return valueRepo{q}.CustomFields(ctx)
 }
 
+// FieldUsage counts the issues that hold a value of each field.
+func (s *Store) FieldUsage(ctx context.Context) (map[string]int, error) {
+	q := `SELECT k, COUNT(*) FROM tasks, jsonb_object_keys(custom) AS k`
+	vis, args := VisSQL(ctx, "project")
+	if vis != "" {
+		q += " WHERE " + vis
+	}
+	rows, err := s.DB.QueryContext(ctx, q+" GROUP BY k", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var k string
+		var n int
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		out[k] = n
+	}
+	return out, rows.Err()
+}
+
 // fieldCache is what one operation has read of the definitions and of who may be named; the write lock keeps it true.
 type fieldCache struct {
 	loaded bool

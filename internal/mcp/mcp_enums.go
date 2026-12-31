@@ -52,6 +52,7 @@ func mcpEnums() *strings.Replacer {
 		"{links}", strings.Join(links, ", "),
 		"{points}", strings.Join(points, ", "),
 		"{priorities}", orList(prios),
+		"{priorityrange}", prios[0]+"–"+prios[len(prios)-1],
 		"{prioritynames}", strings.Join(prioNames, ", "),
 	)
 }
