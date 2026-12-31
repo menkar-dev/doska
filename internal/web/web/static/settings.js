@@ -1074,7 +1074,8 @@
           const n = li.dataset.usage;
           const lost = n === "0" ? T("js.settings.field_delete_unused") : Tn("js.settings.field_delete", n);
           if (!await yes(T("js.settings.field_delete_ask", li.dataset.name) + " " + lost, { danger: true })) return;
-          await api("DELETE", url(li.dataset.field) + "?forever=1");
+          await saving;
+          await api("DELETE", url(li.dataset.field) + "?forever=1&type=" + li.dataset.type + "&issues=" + n);
           reload();
         } else if (b.hasAttribute("data-field-restore")) {
           await saving;

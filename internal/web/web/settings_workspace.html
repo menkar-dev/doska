@@ -64,7 +64,7 @@
   <header><h2 id="h-fields">{{tr "set.fields"}}</h2><p>{{tr "set.fields_sub"}}</p></header>
   <div class="body">
     <ul class="ps-fields" data-fields>
-    {{range .Fields}}<li data-field="{{.Key}}" data-name="{{.Name}}" data-usage="{{.Usage}}" data-used="{{.Used}}"{{if .Data}} data-projects="{{.Data}}"{{end}} {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
+    {{range .Fields}}<li data-field="{{.Key}}" data-type="{{.Type}}" data-name="{{.Name}}" data-usage="{{.Usage}}" data-used="{{.Used}}"{{if .Data}} data-projects="{{.Data}}"{{end}} {{if .Archived}}class="archived"{{else}}draggable="true"{{end}}>
       <span class="mv">{{if not .Archived}}<button type="button" data-field-mv="-1" aria-label="{{tr "set.quick_up" .Name}}" title="{{tr "set.quick_up" .Name}}">↑</button><button type="button" data-field-mv="1" aria-label="{{tr "set.quick_down" .Name}}" title="{{tr "set.quick_down" .Name}}">↓</button>{{end}}</span>
       <span class="t"><b>{{.Name}}</b> <code>{{.Key}}</code>
         <span class="muted small">{{template "field-type" .FieldType}}{{if .Multiline}} · {{tr "set.field_multiline"}}{{end}}{{if or .Min .Max}} · {{.Min}}…{{.Max}}{{end}}{{if .Options}}: {{range $i, $o := .Options}}{{if lt $i 8}}{{if $i}}, {{end}}<span {{if $o.Archived}}class="gone"{{end}}>{{$o.Name}}</span>{{end}}{{end}}{{if gt (len .Options) 8}}, …{{end}}{{end}} · <span class="where">{{if not .Data}}{{tr "set.field_all"}}{{else if .Names}}{{range $i, $n := .Names}}{{if $i}}, {{end}}<span title="{{$n}}">{{$n}}</span>{{end}}{{if .More}} +{{.More}}{{end}}{{else}}{{tr "set.field_no_project"}}{{end}}</span></span></span>

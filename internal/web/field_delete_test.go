@@ -61,6 +61,15 @@ func TestFieldDeleteForever(t *testing.T) {
 		refused(admin, "/api/v1/fields/"+key+"?forever=1", 404, "err.nf.field")
 	}
 
+	// what the window did not tell of is not deleted
+	refused(admin, "/api/v1/fields/cf_platform?forever=true", 400, "err.field.forever")
+	refused(admin, del+"&type=select", 400, "err.field.seen")
+	refused(admin, del+"&type=multiselect&issues=3", 409, "err.conflict.field_stale")
+	refused(admin, del+"&type=select&issues=2", 409, "err.conflict.field_stale")
+	if n := strings.Count(string(admin.want(t, "GET", "/api/v1/issues/"+store.Itoa(open), nil, 200)), "2.5"); n == 0 {
+		t.Error("a refused deletion touched the issue")
+	}
+
 	// the name and the key are said to be an archived field's
 	for _, c := range []struct{ body, code string }{
 		{`{"name":"platform","type":"multiselect"}`, "err.conflict.field_name_archived"},

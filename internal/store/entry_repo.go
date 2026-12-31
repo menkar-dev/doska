@@ -336,6 +336,9 @@ func (r fieldTx) rewriteFieldKeys(ctx context.Context, part string, next func(st
 		if err != nil {
 			return err
 		}
+		if string(b) == l.args {
+			continue
+		}
 		if _, err := r.tx.ExecContext(ctx, `UPDATE entries SET args = ? WHERE id = ?`, string(b), l.id); err != nil {
 			return err
 		}

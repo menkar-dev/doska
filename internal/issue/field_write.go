@@ -483,9 +483,16 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 	})
 }
 
+// FieldTold is what the window of the deletion told about the field.
+type FieldTold struct {
+	Type   string
+	Issues int
+}
+
 // DeleteField removes an archived field for good and returns how many issues lost a value. The issues are not
 // marked as changed: nobody was shown the value of an archived field.
-func DeleteField(ctx context.Context, r AdminRepo, key, author string) (int, error) {
+// With seen, a field that is not the one its author was asked about stays.
+func DeleteField(ctx context.Context, r AdminRepo, key, author string, seen *FieldTold) (int, error) {
 	n := 0
 	err := r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FieldTx()
@@ -498,6 +505,9 @@ func DeleteField(ctx context.Context, r AdminRepo, key, author string) (int, err
 		}
 		if n, err = ft.DeleteField(ctx, d); err != nil {
 			return err
+		}
+		if seen != nil && (seen.Type != d.Type || seen.Issues != n) {
+			return i18n.Conflict("err.conflict.field_stale", d.Name)
 		}
 		return tx.Audit(ctx, author, FieldSubject(key), Ev("au.field_deleted", d.Name, key, n))
 	})
