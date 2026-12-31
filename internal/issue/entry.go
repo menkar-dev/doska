@@ -40,6 +40,10 @@ type EntryChange struct {
 	Text  string
 	Added bool   // появились впервые
 	Rule  string // of an extension whose rule did not work
+	Key   string // of an own field
+	// the record and the place in it, set for the page
+	Entry int64
+	N     int
 }
 
 type Revision struct {

@@ -28,6 +28,8 @@ type updTx struct {
 	cfgOf    map[string]map[string]ChecklistCfg // by project, instead of cfg
 }
 
+func (*updTx) ScreenRows(context.Context) ([]ScreenRow, error) { return nil, nil }
+
 func (f *updTx) call(n string) { f.calls = append(f.calls, n) }
 
 func (f *updTx) Author(a string) string  { return a }

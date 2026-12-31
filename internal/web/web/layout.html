@@ -54,7 +54,7 @@
   </form>
 </dialog>
 <dialog class="modal dlg-issue" id="dlg-issue" aria-labelledby="dlg-issue-h">
-  <form class="modal-form issue-fields" method="dialog" data-issue-create data-states="{{.Create.States}}">
+  <form class="modal-form issue-fields" method="dialog" data-issue-create data-states="{{.Create.States}}"{{if .Create.Screens}} data-screens{{end}}>
     <h2 id="dlg-issue-h" data-dlg-title data-default="{{.Tr "ic.title"}}">{{.Tr "ic.title"}}</h2>
     {{template "issue-create-fields" .}}
     <p class="form-err" data-dialog-err role="alert" hidden></p>
@@ -267,9 +267,16 @@
   <label><span class="f-l">{{tr "ic.value"}}</span><select name="value"><option value="">{{tr "ic.value_q"}}</option>{{range seq 5}}<option>{{.}}</option>{{end}}</select></label>
   <label><span class="f-l">{{tr "ic.due"}}</span><input type="date" name="due"></label>
   <label><span class="f-l">{{tr "ic.labels"}}</span><input name="tags" list="labels" placeholder="{{tr "ic.labels_ph"}}" autocomplete="off"></label>
+  {{range .Create.Custom}}{{template "create-custom" .}}{{end}}
   <div class="f-ctl f-wide f-link" hidden><label class="f-l" for="ic-link">{{tr "ic.link"}}</label><span class="f-row"><select name="link_type" id="ic-link"><option value="">{{tr "ic.link_none"}}</option>{{template "link-type-options"}}</select> <span data-create-link-to></span></span></div>
   <datalist id="labels">{{range .Labels}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</datalist>
-  <datalist id="assignees">{{range .Create.Assignees}}{{template "person-option" .}}{{end}}</datalist>{{end}}
+  <datalist id="assignees">{{range .Create.Assignees}}{{template "person-option" .}}{{end}}</datalist>
+  {{range $project, $people := .Create.People}}<datalist id="cf-people-{{$project}}">{{range $people}}{{template "person-option" .}}{{end}}</datalist>{{end}}{{end}}
+
+{{/* off until the screen of the chosen project and type has the field */}}
+{{define "create-custom"}}{{if eq .Type "multiselect"}}<fieldset class="f-cf f-wide" data-cf="{{.Key}}" data-type="{{.Type}}" disabled hidden><legend class="f-l">{{.Name}}</legend><div class="f-checks">{{range .Options}}<label class="check"><input type="checkbox" name="{{$.Key}}" value="{{.Value}}"> {{.Label}}</label>{{end}}</div></fieldset>
+{{else}}<label class="f-cf{{if .Multiline}} f-wide{{end}}" data-cf="{{.Key}}" data-type="{{.Type}}" hidden><span class="f-l">{{.Name}}</span>{{if eq .Type "select"}}<select name="{{.Key}}" disabled><option value=""></option>{{range .Options}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>{{else if .Multiline}}<textarea name="{{.Key}}" rows="4" disabled></textarea>{{else}}<input name="{{.Key}}" disabled{{if eq .Type "date"}} type="date"{{else if eq .Type "link"}} type="url"{{else if eq .Type "number"}} inputmode="decimal"{{end}} autocomplete="off">{{end}}</label>
+{{end}}{{end}}
 
 {{/* the value is the signature the API gets */}}
 {{define "person-option"}}<option value="{{.}}"{{if ne (who .) .}} label="{{whoTitle .}}" data-name="{{who .}}"{{end}}></option>{{end}}

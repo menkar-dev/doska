@@ -295,6 +295,9 @@ func zqRequests() []zqReq {
 		c("/api/v1/summary?archived_projects=true"),
 		b("/api/v1/meta"),
 		c("/api/v1/fields"),
+		c("/api/v1/field-config"),
+		c("/api/v1/field-config?project=infra"),
+		e("/api/v1/field-config?project=zqhid"),
 		c("/api/v1/labels"),
 		b("/api/v1/projects"),
 		c("/api/v1/projects/infra/board"),
@@ -441,7 +444,7 @@ func TestEveryPageIsCheckedForForeignProject(t *testing.T) {
 // ключ возвращает эхо: сверяются код и равенство с миром без такого проекта
 var zqPagesForeign = func() []string {
 	out := []string{"/settings/projects/zqhid", "/search?jql=priority+%3D+P2+ORDER+BY+key&project=zqhid", "/?project=zqhid&sprint=",
-		"/?project=zqhid&archived_projects=1", "/browse/INF-2?project=zqhid", "/backlog?project=zqhid&group=status"}
+		"/?project=zqhid&archived_projects=1", "/browse/INF-2?project=zqhid", "/browse/ZQH-2/diff/1/0", "/backlog?project=zqhid&group=status"}
 	for _, p := range []string{"/", "/backlog", "/search", "/inbox", "/sprints", "/sprints/plan", "/reports", "/releases", "/roadmap",
 		"/activity", "/status", "/account"} {
 		out = append(out, p+"?project=zqhid")

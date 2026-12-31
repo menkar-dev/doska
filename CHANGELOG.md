@@ -4,11 +4,16 @@
 
 ## Unreleased
 
+- On an issue the window of a lower field (sprint, labels, dates, time) opens upwards when there is no room below. On a phone the fields of a simple card take a whole row each.
+- The history of an issue shows what changed in a text, as in git: press "changed" for the description, the references or a long own text field, or "Show changes" for an edited comment. Removed and added lines, changed words marked, unchanged parts folded. The earlier text is still there, and changes made before the update have a diff too.
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
-  issues hold the values in `fields`, over REST and MCP, with history, notifications and search. Queries and sorting
-  address them by key or name (a saved filter keeps the key, so a rename does not break it), the list of the search page
-  has them in "Columns" (off until chosen), and the bulk bar and commands set them. The issue page does not show them yet. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
-  (migration 035): the previous version does not start on an updated database, so make a copy first.**
+  issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are on the issue page,
+  editable in place, and in the create form; which fields a project and issue type show, ask for, require and in what
+  order is set over REST (`/api/v1/field-config`). `title`, `status`, `project` and `type` cannot be hidden. Queries and
+  sorting address them by key or name (a saved filter keeps the key and the chosen option, so a rename does not break it),
+  the list of the search page has them in "Columns" (off until chosen), and the bulk bar and commands set them. An issue
+  without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
+  (migrations 035 and 036): the previous version does not start on an updated database, so make a copy first.**
 - An empty column opened by hand stays open after a reload.
 - A column name in two lines no longer touches the edges of its heading.
 - On a board without groups the name of a collapsed column no longer ends below a short column: a collapsed column is at least 200 px tall, and a longer name ends with an ellipsis; the count stays, and the full name is in the tooltip.
@@ -17,6 +22,7 @@
 - A placeholder or a value too long for its field ends with an ellipsis. In the search results a long name of an assignee no longer pushes the last columns out of the window, and the heading of a group wraps instead of being cut on a phone.
 - In Activity and in the inbox a title of one long word wraps instead of widening the page on a phone. On the roadmap the label of the last month stays inside the panel, and the table scrolls in its own box on a phone.
 - The matrix of transitions leaves room at both ends of a vertical status name; on a phone the arrow of a group that has no tick box is no longer on the edge of the group.
+- Windows, menus and pickers show names at their limit whole: the options of an issue's fields, the sprint and parent pickers, the time log, the menu and the card popups of a simple board, the list of tokens no longer scroll sideways or leave the screen.
 
 ## 0.11.0 - 31 December 2026, issued again
 

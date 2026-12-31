@@ -15,6 +15,8 @@ type rankTx struct {
 	events []*EntryAppended
 }
 
+func (*rankTx) ScreenRows(context.Context) ([]ScreenRow, error) { return nil, nil }
+
 func (f *rankTx) Current(ctx context.Context, id int64) (*State, error) {
 	if t := f.tasks[id]; t != nil {
 		c := *t
