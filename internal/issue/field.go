@@ -409,9 +409,10 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 		}
 		from, to := shown(d, cur), shown(d, next)
 		if long(from) || long(to) {
-			events = append(events, Ev("ev.cf_text", d.Name, reason))
+			// the old text and the key are kept for the diff; the catalogue prints neither
+			events = append(events, Ev("ev.cf_text", d.Name, reason, from, k))
 		} else {
-			events = append(events, Ev("ev.cf", d.Name, OptStr(from), OptStr(to), reason))
+			events = append(events, Ev("ev.cf", d.Name, OptStr(from), OptStr(to), reason, k))
 		}
 		if next == nil {
 			delete(custom, k)
