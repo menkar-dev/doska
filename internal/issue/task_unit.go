@@ -351,7 +351,7 @@ var patchRights = map[string]string{
 	"Assignee": PermTake,
 	"Status":   PermTransition,
 	"Comment":  PermComment,
-	"Author":   "", "Reason": "", "IfUpdatedAt": "", "AckWarnings": "", "LeaveStarted": "", "CreateLabels": "",
+	"Author":   "", "Reason": "", "IfUpdatedAt": "", "AckWarnings": "", "CreateLabels": "",
 }
 
 func PatchPerms(p Patch) []string {

@@ -184,12 +184,10 @@ func TestPlanCorpus(t *testing.T) {
 	const seen = "2026-12-01T10:00:00.000Z"
 	const stale = "2020-01-01T00:00:00.000Z"
 	both("remove started without undo", ap, plan(nil, []int64{started}, nil))
-	both("undo without if_updated_at", ap, plan(nil, []int64{started}, map[string]any{"undo": true}))
-	both("undo stale", ap, plan(nil, []int64{started}, map[string]any{"undo": true, "if_updated_at": map[string]string{fmt.Sprint(started): stale}}))
+	both("undo in a plan", ap, plan(nil, []int64{started}, map[string]any{"undo": true, "if_updated_at": map[string]string{fmt.Sprint(started): seen}}))
+	both("remove stale", pp, plan(nil, []int64{a}, map[string]any{"if_updated_at": map[string]string{fmt.Sprint(a): stale}}))
 	both("if_updated_at for foreign task", ap, plan(nil, []int64{started}, map[string]any{"if_updated_at": map[string]string{fmt.Sprint(a): seen}}))
 	both("if_updated_at bad key", ap, plan(nil, []int64{started}, map[string]any{"if_updated_at": map[string]string{"NOPE-1": seen}}))
-	rest("undo dry", ap, plan(nil, []int64{started}, map[string]any{"undo": true, "dry_run": true, "if_updated_at": map[string]string{fmt.Sprint(started): seen}}), "en")
-	rest("undo ok", ap, plan(nil, []int64{started}, map[string]any{"undo": true, "if_updated_at": map[string]string{fmt.Sprint(started): seen}}), "en")
 	rest("add if_updated_at ok", pp, plan([]int64{started}, nil, map[string]any{"if_updated_at": map[string]string{fmt.Sprint(started): seen}}), "en")
 	both("add if_updated_at stale", pp, plan([]int64{e}, nil, map[string]any{"if_updated_at": map[string]string{fmt.Sprint(e): stale}}))
 

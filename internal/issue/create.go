@@ -182,8 +182,8 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	}
 	// Иначе создание было бы переходом в обход процесса. Свои колонки проекта свободны: карточку заводят в любой.
 	if st.Category != "backlog" && w.Project == "" {
-		return 0, i18n.Invalid("err.task.create_backlog",
-			workflow.StatusNames(w.InitialStatuses()), st.Label, workflow.CategoryLabel(st.Category))
+		return 0, ruled(RuleCreateBacklog, i18n.Invalid("err.task.create_backlog",
+			workflow.StatusNames(w.InitialStatuses()), st.Label, workflow.CategoryLabel(st.Category)))
 	}
 	// The first column of a simple project needs only create; any other is a move there.
 	placed := w.Project != "" && st.Key != w.InitialStatus().Key
@@ -257,10 +257,10 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		to, err := SprintMoveStatus(w, Placed{Status: st.Key, StatusLabel: st.Label, Category: st.Category, Handle: n.Title}, nil)
 		if err == nil && to != "" && !w.CanMove(st.Key, to) {
 			via, _ := w.SprintLeaveVia(st.Key)
-			err = i18n.Invalid("err.sprint.move_first", n.Title, st.Label, w.Status(via).Label)
+			err = ruled(RuleSprintPostpone, i18n.Invalid("err.sprint.move_first", n.Title, st.Label, w.Status(via).Label))
 		}
 		if err != nil {
-			return 0, err
+			return 0, postponed(err)
 		}
 		if to != "" {
 			n.Status, st = to, w.Status(to)
@@ -289,8 +289,9 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		if rules && fixv != nil {
 			fresh.FixVersion = tx.VersionName(ctx, *fixv)
 		}
-		ask := askRules(tx, &moveAsk{who: author, state: fresh, to: st, simple: w.Project != "", tags: NormTags(n.Tags), blockers: n.BlockedBy})
-		if checkEvents, err = CheckTransition(ctx, tx, n.AckWarnings, warned, n.Project, "{}", "backlog", st.Category, i18n.Key("err.rules.new_issue"), ask); err != nil {
+		ask := stepsAsk{handle: i18n.Key("err.rules.new_issue"), who: author, custom: "{}", tags: NormTags(n.Tags), blockers: n.BlockedBy, ack: n.AckWarnings, warned: warned}
+		step := statusStep{state: fresh, to: st, fromCat: "backlog", simple: w.Project != ""}
+		if checkEvents, err = askRules(ctx, tx, ask, []statusStep{step}); err != nil {
 			return 0, err
 		}
 	}

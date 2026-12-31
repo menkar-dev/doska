@@ -33,6 +33,10 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 	if before.State == "closed" {
 		return nil, i18n.Invalid("err.sprint.frozen", before.Name)
 	}
+	// refused, not ignored: without it started work would go to the backlog
+	if in.Undo {
+		return nil, i18n.Invalid("err.sprint.undo_moved")
+	}
 	if len(in.Add)+len(in.Remove) == 0 {
 		return nil, i18n.Invalid("err.sprint.nothing_to_do")
 	}
@@ -52,19 +56,6 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 	inBatch := map[int64]bool{}
 	for _, id := range ids {
 		inBatch[id] = true
-	}
-	if in.Undo {
-		for _, id := range in.Remove {
-			covered := false
-			for k := range in.IfUpdatedAt {
-				if rid, err := r.TaskRef(ctx, k); err == nil && rid == id {
-					covered = true
-				}
-			}
-			if !covered {
-				return nil, i18n.Invalid("err.sprint.undo_need", id)
-			}
-		}
 	}
 	keys := make([]string, 0, len(in.IfUpdatedAt))
 	for k := range in.IfUpdatedAt {
@@ -106,7 +97,6 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 			to = ""
 		}
 		p.Sprint = &to
-		p.LeaveStarted = in.Undo && isRemove[cur.ID]
 		return p
 	}})
 	if err != nil {

@@ -109,9 +109,9 @@ func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 	write("notes.txt", old)             // чужой файл
 	write(strings.Repeat("g", 64), old) // не наш формат (не hex)
 	store.Must(t, os.Mkdir(filepath.Join(dir, "sub"), 0o750))
-	write(hexName("a"), old)        // давняя сирота — уходит
+	write(hexName("a"), old) // давняя сирота — уходит
 	orphan(hexName("a"), old)
-	write(hexName("d"), old) // старый файл, который уборка видит впервые: срок с этой встречи
+	write(hexName("d"), old)        // старый файл, который уборка видит впервые: срок с этой встречи
 	write(hexName("b"), time.Now()) // свежий файл без строки: как после восстановления старой базы
 	write(".upload-123", old)       // недописанная загрузка
 	if n, err := s.GCFiles(context.Background(), time.Hour); err != nil || n != 2 {

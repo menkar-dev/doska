@@ -1361,7 +1361,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		Name:        "complete_sprint",
 		Annotations: closedW,
 		Description: "Complete the running sprint. Unfinished issues must be sent explicitly: move_unfinished_to=next (the nearest planned sprint; none planned — they are marked next_sprint), new (a new sprint; a new sprint takes marked issues as create_sprint does), " +
-			"backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Only when the user asks.",
+			"backlog or the number/name of a planned one; without a choice, unfinished issues cause a rejection with a list. Issues of archived projects stay as they are (archived_kept). Only when the user asks.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in sprintActIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err

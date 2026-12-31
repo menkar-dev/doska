@@ -84,7 +84,9 @@ type CompleteResult struct {
 	MovedTo string
 	// запланированного нет: хвост помечен отметкой
 	NextSprint bool
-	Adopted    Adopted
+	// Unfinished issues of archived projects: read-only, so they stay in the closed sprint.
+	Archived []Ref
+	Adopted  Adopted
 }
 
 type PlanInput struct {
@@ -93,8 +95,7 @@ type PlanInput struct {
 	DryRun      bool
 	Author      string
 	IfUpdatedAt map[string]string // updated_at, которые видел клиент, по номеру задачи
-	// Принимается только с if_updated_at на каждую задачу из remove: сервер убеждается, что с добавления её не трогали.
-	Undo        bool
+	Undo        bool              // refused: see UndoMove
 	AckWarnings bool
 }
 

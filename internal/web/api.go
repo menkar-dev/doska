@@ -62,6 +62,9 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	logFailure(r, code, err)
 	lang := apiLang(r)
 	body := map[string]any{"error": i18n.ErrText(lang, err), "code": i18n.ErrKey(err)}
+	if rules := issue.RulesOf(err); len(rules) > 0 {
+		body["rules"] = rules
+	}
 	var be *store.BulkError
 	if errors.As(err, &be) {
 		body["failures"] = be.LocalFailures(lang)
@@ -73,7 +76,7 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	var re *issue.RefusedError
 	if errors.As(err, &re) {
-		body["refused"], body["to"], body["simple"] = re.Items(lang), re.To, re.Simple
+		body["refused"], body["to"], body["simple"] = re.Items(lang), re.To, false
 	}
 	var ce *store.ConfirmError
 	if errors.As(err, &ce) {

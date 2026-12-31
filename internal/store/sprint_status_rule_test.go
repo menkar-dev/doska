@@ -62,7 +62,10 @@ func TestSprintStatusRule(t *testing.T) {
 		t.Fatalf("next: %v %+v", err, tk)
 	}
 	y := D46Task(t, s, "y", "in_progress", cur)
-	if tk, err := s.Update(ctx, y, Patch{Sprint: Ptr(""), Status: Ptr("ready"), Author: "test"}); err != nil || tk.Status != "ready" || tk.SprintID != nil {
+	if tk, err := s.Update(ctx, y, Patch{Sprint: Ptr(""), Status: Ptr("ready"), Author: "test"}); !errors.Is(err, i18n.ErrInvalid) {
+		t.Fatalf("explicit status outside the backlog: %v %+v", err, tk)
+	}
+	if tk, err := s.Update(ctx, y, Patch{Sprint: Ptr(""), Status: Ptr("backlog"), Author: "test"}); err != nil || tk.Status != "backlog" || tk.SprintID != nil {
 		t.Fatalf("явный статус: %v %+v", err, tk)
 	}
 	c, err := s.Create(ctx, NewTask{Title: "c", Project: "doska", Sprint: "current", Author: "test"})

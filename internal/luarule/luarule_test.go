@@ -2,6 +2,8 @@ package luarule
 
 import (
 	"errors"
+	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -212,5 +214,48 @@ func TestEveryGlobalName(t *testing.T) {
 	const want = "_G _VERSION assert doska doska.refuse doska.rule doska.settings doska.warn error getmetatable ipairs math math.abs math.acos math.asin math.atan math.ceil math.cos math.deg math.exp math.floor math.fmod math.frexp math.huge math.ldexp math.log math.max math.maxinteger math.min math.mininteger math.modf math.pi math.rad math.random math.randomseed math.sin math.sqrt math.tan math.tointeger math.type math.ult next pairs pcall rawequal rawget rawlen rawset select setmetatable string string.byte string.char string.find string.format string.gmatch string.gsub string.len string.lower string.match string.pack string.packsize string.rep string.reverse string.sub string.unpack string.upper table table.concat table.create table.insert table.move table.pack table.remove table.sort table.unpack tonumber tostring type utf8 utf8.char utf8.charpattern utf8.codepoint utf8.codes utf8.len utf8.offset xpcall"
 	if got != want {
 		t.Fatalf("the names a script sees changed:\n%s", got)
+	}
+}
+
+// A short piece of a large text must not keep the large one alive.
+func TestShortTextsDoNotHoldLargeOnes(t *testing.T) {
+	const n, large = 20, 10 << 20
+	limits := Limits{Time: 5 * time.Second, Memory: 16 << 20}
+	big := fmt.Sprintf("local s = ('x'):rep(%d) ", large)
+	refuse, err := Compile([]File{{Name: "main.lua", Source: []byte(rule(big + "return doska.refuse(s:sub(1, 8))"))}}, nil, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, one := range map[string]func() (any, error){
+		"answer": func() (any, error) { return refuse.Run(map[string]any{}, nil, limits) },
+		"error": func() (any, error) {
+			_, err := Record(File{Name: "tests/a.lua", Source: []byte(big + "error(s:sub(1, 8), 0)")}, []string{"test"}, limits)
+			if err == nil || !strings.Contains(err.Error(), "xxxxxxxx") {
+				return nil, fmt.Errorf("the error of the script: %v", err)
+			}
+			return err, nil
+		},
+		"name of a case": func() (any, error) {
+			return Record(File{Name: "tests/a.lua", Source: []byte(big + "test(s:sub(1, 8))")}, []string{"test"}, limits)
+		},
+		"key of a table": func() (any, error) {
+			return Record(File{Name: "tests/a.lua", Source: []byte(big + "test({[s:sub(1, 8)] = 1})")}, []string{"test"}, limits)
+		},
+	} {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		held := make([]any, n)
+		for i := range held {
+			if held[i], err = one(); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		runtime.GC()
+		runtime.ReadMemStats(&after)
+		if grew := int64(after.HeapAlloc) - int64(before.HeapAlloc); grew > 3*large {
+			t.Errorf("%s: %d answers hold %d MB", name, n, grew>>20)
+		}
+		runtime.KeepAlive(held)
 	}
 }

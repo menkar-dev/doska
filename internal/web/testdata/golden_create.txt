@@ -43,7 +43,7 @@
 
 ## status not backlog
 -- POST /api/tasks 400
-{"code":"err.task.create_backlog","error":"invalid request: a new issue is created in a backlog status («Backlog» (todo)), but \"Done\" is in category \"Done\"; move it after creating"}
+{"code":"err.task.create_backlog","error":"invalid request: a new issue is created in a backlog status («Backlog» (todo)), but \"Done\" is in category \"Done\"; move it after creating","rules":["create.status.backlog"]}
 
 ## unknown status
 -- POST /api/tasks 400
@@ -115,7 +115,7 @@
 
 ## bad status and bad priority
 -- POST /api/tasks 400
-{"code":"err.task.create_backlog","error":"invalid request: a new issue is created in a backlog status («Backlog» (todo)), but \"Done\" is in category \"Done\"; move it after creating"}
+{"code":"err.task.create_backlog","error":"invalid request: a new issue is created in a backlog status («Backlog» (todo)), but \"Done\" is in category \"Done\"; move it after creating","rules":["create.status.backlog"]}
 
 ## archived project and bad title
 -- POST /api/tasks 400

@@ -237,7 +237,7 @@ func (s *ExtensionService) Check(ctx context.Context, in []ExtensionFileDTO) ([]
 	if err != nil {
 		return nil, err
 	}
-	if r.err != nil {
+	if r.err != nil && len(r.found) == 0 {
 		return nil, i18n.Invalid("err.ext.editor_time", int(checkTime/time.Second))
 	}
 	out := []ExtensionProblemDTO{}

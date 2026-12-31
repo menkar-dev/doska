@@ -16,7 +16,7 @@ import (
 )
 
 type sweepFixture struct {
-	mine, other, free, theirs, child, comment, attachment, worklog, version, ownVersion, quick int64
+	mine, other, free, queued, theirs, child, comment, attachment, worklog, version, ownVersion, quick int64
 	// records of the actor itself in its project, by actor index
 	own   []sweepOwn
 	names []string
@@ -36,7 +36,7 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	store.Must(t, err)
 	e.st.Files = files
 	f.mine, f.other = e.card(t, "infra", "mine"), e.card(t, "infra", "mine too")
-	f.free = e.card(t, "infra", "mine in the backlog")
+	f.free, f.queued = e.card(t, "infra", "mine in the backlog"), e.card(t, "infra", "mine queued")
 	f.theirs = e.card(t, "zebra", "walrus one")
 	f.child = e.card(t, "zebra", "walrus child")
 	ids := map[string]int64{}
@@ -70,7 +70,7 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	// closing "mine too" writes into the journal of the zebra issue
 	store.Must(t, e.st.Link(ctx, f.other, "blocks", f.child, "test"))
 	// and the zebra blocker closed and reopened writes into the journal of "mine"
-	for _, status := range []string{"done", "todo"} {
+	for _, status := range []string{"done", "in_progress"} {
 		e.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", f.theirs), map[string]any{"status": status}, 200)
 	}
 	f.ownVersion = writtenID(t, e.admin.want(t, "POST", "/api/v1/projects/infra/versions", map[string]any{"name": "1.0"}, 201))
@@ -162,7 +162,7 @@ func (f sweepFixture) overrides(actor int) map[string][2]any {
 		"delete_filter.filter":      {"mine of " + f.names[actor], "1"}, "complete_sprint.sprint": {"S1", "S1"},
 		"quick_filters.action": {"list", "save"}, "quick_filters.id": {0, f.quick},
 		"quick_filters.jql": {"priority = P1", "priority = P1"}, "quick_filters.position": {0, 0},
-		"move_in_backlog.id": {f.free, f.theirs}, "move_in_backlog.before": {f.other, f.theirs}, "move_in_backlog.after": {f.other, f.theirs},
+		"move_in_backlog.id": {f.free, f.theirs}, "move_in_backlog.before": {f.queued, f.theirs}, "move_in_backlog.after": {f.queued, f.theirs},
 	}
 }
 

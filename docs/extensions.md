@@ -182,8 +182,43 @@ One package registers one rule.
 ### When it is asked
 
 Before the status of an issue changes. A new issue is asked about only when it is created outside the backlog, for
-example straight into a sprint. It is not asked when the status stays, when a sprint is started or closed, when a
-workflow is changed, or during an import. Projects in the simple mode have no extensions.
+example straight into a sprint. The screen, REST, MCP, a bulk edit and a command ask the same way.
+
+An issue that comes from another project is asked about as a new one: from the backlog (`from.key` is `""`) to the status
+it ends in; if that is the backlog, nothing is asked. The project it leaves is asked too when the category of the status
+changes on the way.
+
+In a project in the simple mode the rules of extensions sleep; they wake up when it goes back to the full mode.
+Only a person who administers the project may switch it to the simple mode while it has extensions on.
+
+### Where nothing is asked
+
+Neither extensions nor DoR and DoD are asked here:
+
+| Change | Why |
+|---|---|
+| Import | It copies what has already happened elsewhere. Only a person who administers the board may run it |
+| Change of a workflow, its columns or the mode of a project | The issues did not move, their statuses were renamed. One issue must not hold the whole change |
+| Completing or deleting a sprint | An unfinished issue goes back to the backlog, or keeps its status. One issue must not hold the sprint of all projects. Deleting a sprint does the same with the issues of archived projects: there is no sprint left to keep them in |
+| Undo of a move (`POST /issues/undo-move`) | It only puts back what was there up to ten minutes ago, read from the history; it does not reopen a closed issue |
+
+### Rules of the board itself
+
+A refusal or a warning of a rule of the standard process names it, over REST in `rules` (for a bulk edit in each of
+`failures`), over MCP in `structuredContent.rules`. The names do not change:
+
+| Name | What it holds |
+|---|---|
+| `create.status.backlog` | A new issue is created in the backlog |
+| `start.dor` | DoR when work starts |
+| `close.dod` | DoD when an issue is closed |
+| `move.graph` | The move is in the workflow |
+| `sprint.enter.no_backlog` | An issue in a sprint is not in the backlog |
+| `sprint.leave.finished` | Finished work stays in the running sprint |
+| `sprint.leave.status` | Started work leaves a sprint for the backlog |
+| `sprint.postpone.status` | Started work is not put off to the next sprint; an issue put there earlier may be started and stays there |
+
+A new sprint takes the issues that waited for it with their warnings confirmed; a refusal leaves an issue out.
 
 ### Answers
 

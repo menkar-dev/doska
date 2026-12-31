@@ -3,6 +3,7 @@ package luarule
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	rt "github.com/arnodel/golua/runtime"
 )
@@ -100,7 +101,7 @@ func (c *copier) value(v rt.Value, depth int) (any, error) {
 		return nil, nil
 	}
 	if s, ok := v.TryString(); ok {
-		return s, c.pay(len(s))
+		return strings.Clone(s), c.pay(len(s))
 	}
 	if b, ok := v.TryBool(); ok {
 		return b, nil
@@ -133,7 +134,7 @@ func (c *copier) value(v rt.Value, depth int) (any, error) {
 			if err := c.pay(len(s)); err != nil {
 				return nil, err
 			}
-			m[s] = got
+			m[strings.Clone(s)] = got
 		} else if i, ok := k.TryInt(); ok {
 			byIndex[i] = got
 		} else {
