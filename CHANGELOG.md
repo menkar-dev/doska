@@ -6,6 +6,8 @@
 
 - Settings → Workspace → Fields: an administrator adds, renames, orders, archives and restores custom fields and edits
   their options; each field shows how many issues hold a value of it.
+- Settings → Project → Fields: an administrator of a project chooses what the create form asks for, what an issue shows,
+  what is required and in what order, for all issue types or for one.
 - Agents see the custom fields of the board in the descriptions of `create_task`, `update_task` and `bulk_update`, and
   `list_tasks` and `search_tasks` return the values on request (`fields: ["fields"]`).
 - On an issue the window of a lower field (sprint, labels, dates, time) opens upwards when there is no room below. On a phone the fields of a simple card take a whole row each.

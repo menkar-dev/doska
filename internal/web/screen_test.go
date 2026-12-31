@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -158,6 +159,26 @@ func bulkOf(id int64, patch map[string]any) map[string]any {
 		}
 	}
 	return out
+}
+
+// The settings section is for the administer right of a full project only.
+func TestProjectSettingsFieldsSection(t *testing.T) {
+	srv, st := usersServer(t, "alpha")
+	admin := mustLogin(t, srv, "owner", "owner-password-1")
+	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "easy", "mode": "simple"}, 201)
+	mia, err := st.CreateUser(context.Background(), store.UserInput{Username: "mia", Password: "mia-password-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin.want(t, "PUT", "/api/v1/projects/alpha/access/members", map[string]any{"subject_kind": "user", "subject": store.Itoa(mia.ID), "role": "developer"}, 200)
+
+	if body := string(admin.want(t, "GET", "/settings/projects/alpha", nil, 200)); !strings.Contains(body, `data-field-screen="{`) || !strings.Contains(body, `href="#fields"`) {
+		t.Errorf("no section for a full project")
+	}
+	if body := string(admin.want(t, "GET", "/settings/projects/easy", nil, 200)); strings.Contains(body, "data-field-screen") || strings.Contains(body, `href="#fields"`) {
+		t.Errorf("a simple project has the section")
+	}
+	mustLogin(t, srv, "mia", "mia-password-1").want(t, "GET", "/settings/projects/alpha", nil, 403)
 }
 
 func scrIssue(t *testing.T, c *sess, body map[string]any) int64 {
