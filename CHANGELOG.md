@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- On an issue the window of a lower field (sprint, labels, dates, time) opens upwards when there is no room below. On a phone the fields of a simple card take a whole row each.
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
   issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are not on the screens
   yet. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
