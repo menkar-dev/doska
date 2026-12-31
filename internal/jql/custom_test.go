@@ -257,7 +257,7 @@ func TestPgJQLCustomFieldNames(t *testing.T) {
 	}
 	stored, err := s.FilterRepo().StoreJQL(ctx, `"Ship on" is not empty and STAGE = Alpha ORDER BY cost`)
 	store.Must(t, err)
-	if want := `cf_ship_on is not empty and cf_stage = Alpha ORDER BY cf_cost`; stored != want {
+	if want := `cf_ship_on is not empty and cf_stage = #opt:alpha ORDER BY cf_cost`; stored != want {
 		t.Fatalf("stored %q, want %q", stored, want)
 	}
 	before := searchIDs(t, s, stored)

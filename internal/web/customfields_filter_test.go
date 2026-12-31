@@ -9,7 +9,8 @@ import (
 )
 
 func TestOwnBrokenFilterStaysWithItsAuthor(t *testing.T) {
-	srv, _ := usersServer(t, "alpha")
+	// a second project mia does not see: only then are filters narrowed for her
+	srv, _ := usersServer(t, "alpha", "beta")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	miaUser, mia := newUser(t, admin, "mia")
 	setRole(t, admin, "alpha", miaUser.ID, "developer")

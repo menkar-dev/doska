@@ -294,6 +294,15 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	return &p, nil
 }
 
+// fieldMemoMux makes every page read the field definitions once.
+type fieldMemoMux struct{ Mux }
+
+func (m fieldMemoMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	m.Mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		h(w, r.WithContext(store.WithFieldMemo(r.Context())))
+	})
+}
+
 func (a *app) routesUI(mux Mux) {
 	static, _ := fs.Sub(webFS, "web/static")
 	// встроенные файлы без даты и ETag: без no-cache браузер держит старый JS при новой разметке
@@ -310,37 +319,33 @@ func (a *app) routesUI(mux Mux) {
 		w.Header().Set("Cache-Control", cache)
 		files.ServeHTTP(w, r)
 	}))
-	page := func(pattern string, h http.HandlerFunc) {
-		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			h(w, r.WithContext(store.WithFieldMemo(r.Context())))
-		})
-	}
-	page("GET /{$}", a.pageBoard)
-	page("GET /backlog", a.pageBacklog)
-	page("GET /browse/{key}", a.pageBrowse)
-	page("GET /browse/{key}/diff/{entry}/{n}", a.pageDiff)
-	page("GET /t/{key}", a.pageLegacyTask)
-	page("GET /settings", a.pageSettings)
-	page("GET /settings/projects/{key}", a.pageSettingsProject)
-	page("GET /settings/workspace", a.pageSettingsWorkspace)
-	page("GET /settings/extensions/{id}", a.pageExtension)
-	page("GET /settings/new-rule", a.pageNewRule)
-	page("GET /settings/import", a.pageImport)
-	page("GET /settings/users", a.pageUsers)
-	page("GET /settings/permissions", a.pagePermissions)
-	page("GET /settings/usage", a.pageUsage)
-	page("GET /account", a.pageAccount)
-	page("GET /releases", a.pageReleases)
-	page("GET /sprints", a.pageSprints)
-	page("GET /sprints/plan", a.pagePlan)
-	page("GET /sprints/{id}", a.pageSprintHistory)
-	page("GET /search", a.pageSearch)
-	page("GET /reports", a.pageReports)
-	page("GET /dashboard", a.pageDashboard)
-	page("GET /status", a.pageStatus)
-	page("GET /inbox", a.pageInbox)
-	page("GET /activity", a.pageActivity)
-	page("GET /roadmap", a.pageRoadmap)
+	mux = fieldMemoMux{mux}
+	mux.HandleFunc("GET /{$}", a.pageBoard)
+	mux.HandleFunc("GET /backlog", a.pageBacklog)
+	mux.HandleFunc("GET /browse/{key}", a.pageBrowse)
+	mux.HandleFunc("GET /browse/{key}/diff/{entry}/{n}", a.pageDiff)
+	mux.HandleFunc("GET /t/{key}", a.pageLegacyTask)
+	mux.HandleFunc("GET /settings", a.pageSettings)
+	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)
+	mux.HandleFunc("GET /settings/workspace", a.pageSettingsWorkspace)
+	mux.HandleFunc("GET /settings/extensions/{id}", a.pageExtension)
+	mux.HandleFunc("GET /settings/new-rule", a.pageNewRule)
+	mux.HandleFunc("GET /settings/import", a.pageImport)
+	mux.HandleFunc("GET /settings/users", a.pageUsers)
+	mux.HandleFunc("GET /settings/permissions", a.pagePermissions)
+	mux.HandleFunc("GET /settings/usage", a.pageUsage)
+	mux.HandleFunc("GET /account", a.pageAccount)
+	mux.HandleFunc("GET /releases", a.pageReleases)
+	mux.HandleFunc("GET /sprints", a.pageSprints)
+	mux.HandleFunc("GET /sprints/plan", a.pagePlan)
+	mux.HandleFunc("GET /sprints/{id}", a.pageSprintHistory)
+	mux.HandleFunc("GET /search", a.pageSearch)
+	mux.HandleFunc("GET /reports", a.pageReports)
+	mux.HandleFunc("GET /dashboard", a.pageDashboard)
+	mux.HandleFunc("GET /status", a.pageStatus)
+	mux.HandleFunc("GET /inbox", a.pageInbox)
+	mux.HandleFunc("GET /activity", a.pageActivity)
+	mux.HandleFunc("GET /roadmap", a.pageRoadmap)
 }
 
 // по умолчанию первый неархивный

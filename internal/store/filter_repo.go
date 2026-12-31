@@ -56,7 +56,7 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 	return r.narrow(ctx, out, func(*issue.SavedFilter) bool { return false })
 }
 
-// A query that no longer compiles stays with its author only, to be repaired.
+// A query that no longer compiles for anybody stays with its author only, to be repaired.
 func (r filterRepo) narrow(ctx context.Context, fs []*issue.SavedFilter, inProject func(*issue.SavedFilter) bool) ([]*issue.SavedFilter, error) {
 	sight, err := statusRepo{q: r.q}.sight(ctx)
 	if err != nil {
@@ -68,7 +68,8 @@ func (r filterRepo) narrow(ctx context.Context, fs []*issue.SavedFilter, inProje
 		own := me != nil && f.Author != "" && (f.Author == me.Author || f.Author == me.Name)
 		jql, facts, err := NarrowJQLStatuses(ctx, r.q, f.JQL, r.now(), sight)
 		if err != nil {
-			if own {
+			// only a query broken for everybody: one that fails for this reader alone keeps its project hidden
+			if _, broken := RewriteJQLStatuses(issue.WithPrincipal(ctx, nil), r.q, f.JQL, r.now(), true); own && broken != nil {
 				f.JQL = hideStatuses(f.JQL, sight)
 				seen = append(seen, f)
 			}
