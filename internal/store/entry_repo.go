@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -296,4 +298,67 @@ func (u commentUnit) TouchAt(ctx context.Context, task int64, at string) (bool, 
 
 func (u commentUnit) DropNotifications(ctx context.Context, entry int64) error {
 	return u.s.notificationTx(u.tx).DropEntry(ctx, entry)
+}
+
+// rewriteFieldKeys changes the field key of the history lines whose arguments contain part.
+func (r fieldTx) rewriteFieldKeys(ctx context.Context, part string, next func(string) string) error {
+	rows, err := r.tx.QueryContext(ctx, `SELECT id, key, args FROM entries
+		WHERE key IN ('ev.cf', 'ev.cf_text', ?) AND strpos(args, ?) > 0`, i18n.EvJoinKey, part)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type line struct {
+		id        int64
+		key, args string
+	}
+	var lines []line
+	for rows.Next() {
+		var l line
+		if err := rows.Scan(&l.id, &l.key, &l.args); err != nil {
+			return err
+		}
+		lines = append(lines, l)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	for _, l := range lines {
+		var args []any
+		dec := json.NewDecoder(strings.NewReader(l.args))
+		dec.UseNumber()
+		if err := dec.Decode(&args); err != nil {
+			return fmt.Errorf("entries.args of %d: %w", l.id, err)
+		}
+		renameFieldKeys(l.key, args, next)
+		b, err := json.Marshal(args)
+		if err != nil {
+			return err
+		}
+		if _, err := r.tx.ExecContext(ctx, `UPDATE entries SET args = ? WHERE id = ?`, string(b), l.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// the key is the last argument of both field events; a joined event holds them encoded
+func renameFieldKeys(event string, args []any, next func(string) string) {
+	switch event {
+	case "ev.cf", "ev.cf_text":
+		if n := len(args); n > 0 {
+			if key, ok := args[n-1].(string); ok {
+				args[n-1] = next(key)
+			}
+		}
+	case i18n.EvJoinKey:
+		for _, a := range args {
+			if m, ok := a.(map[string]any); ok && m["$"] == "m" {
+				sub, _ := m["k"].(string)
+				list, _ := m["a"].([]any)
+				renameFieldKeys(sub, list, next)
+			}
+		}
+	}
 }

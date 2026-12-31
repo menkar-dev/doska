@@ -567,6 +567,16 @@ func (t taskTx) RetireKeys(ctx context.Context, project, prefix string) error {
 	return err
 }
 
+// dropCustom takes the key out of the values of every issue and says of how many; they are not marked as changed.
+func (r fieldTx) dropCustom(ctx context.Context, key string) (int, error) {
+	res, err := r.tx.ExecContext(ctx, `UPDATE tasks SET custom = custom - CAST(? AS text) WHERE jsonb_exists(custom, ?)`, key, key)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
 func (t taskTx) RemoveProjectTasks(ctx context.Context, key string) error {
 	_, err := t.tx.ExecContext(ctx, `DELETE FROM tasks WHERE project = ?`, key)
 	return err
