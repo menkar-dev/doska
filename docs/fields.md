@@ -44,7 +44,8 @@ Add the headers `Authorization` and `Content-Type: application/json`.
 ## In issues
 
 - `POST` and `PATCH /api/v1/issues`, `POST /api/v1/issues/bulk` and `create_task`, `update_task`, `bulk_update` of MCP take
-  the same `fields`; `get_fields` of MCP lists the definitions. An unknown field or a wrong value is refused with the reason.
+  the same `fields`; `get_fields` of MCP lists the definitions, the descriptions of the three tools name them, and
+  `list_tasks` and `search_tasks` return them when `fields` of the call names `fields`. An unknown field or a wrong value is refused with the reason.
 - The history has a line for each changed field, and watchers are notified. Values given with a new issue have no lines of
   their own, like its other fields.
 - Search finds text fields. `max_text` cuts them as it cuts descriptions, with `truncated`.

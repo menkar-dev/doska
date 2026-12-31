@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -143,7 +144,7 @@ type updateIn struct {
 	Title         string                        `json:"title,omitempty"`
 	Description   *string                       `json:"description,omitempty" jsonschema:"the new description, in full"`
 	Project       *string                       `json:"project,omitempty" jsonschema:"move to a project (key); if its workflow lacks the current status, specify status, otherwise one is chosen by category"`
-	Priority      string                        `json:"priority,omitempty" jsonschema:"P0–P3"`
+	Priority      string                        `json:"priority,omitempty" jsonschema:"{priorityrange}"`
 	Assignee      *string                       `json:"assignee,omitempty" jsonschema:"owner, an agent name or an empty string"`
 	Refs          *string                       `json:"refs,omitempty" jsonschema:"references in full (replace the old ones)"`
 	Tags          []string                      `json:"tags,omitempty" jsonschema:"labels in full (replace the old ones), from list_labels"`
@@ -361,7 +362,7 @@ type bulkIn struct {
 	Status       string             `json:"status,omitempty" jsonschema:"new status — following each issue's workflow transitions"`
 	Category     string             `json:"category,omitempty" jsonschema:"instead of status: a category ({categories}) — each issue gets its first allowed status"`
 	Assignee     *string            `json:"assignee,omitempty" jsonschema:"assignee; an empty string clears it"`
-	Priority     string             `json:"priority,omitempty" jsonschema:"P0–P3"`
+	Priority     string             `json:"priority,omitempty" jsonschema:"{priorityrange}"`
 	Sprint       string             `json:"sprint,omitempty" jsonschema:"sprint: id, name, current (= active), next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once someone who may plan it creates one); backlog removes from the sprint. Tasks of category backlog entering a sprint move to the queue status if the workflow has one, else they keep their status; a sprint is removed only from statuses that may go back to category backlog"`
 	FixVersion   string             `json:"fix_version,omitempty" jsonschema:"release: number or name; none clears it"`
 	AddLabels    []string           `json:"add_labels,omitempty" jsonschema:"labels to add"`
@@ -482,13 +483,33 @@ type compact struct {
 	Parent        int64              `json:"parent,omitempty"`
 	Subtasks      *service.RollupDTO `json:"subtasks_summary,omitempty"`
 	Updated       string             `json:"updated_at"`
+	// custom values, filled only when the caller asks for them in fields=
+	Fields map[string]*service.TaskFieldDTO `json:"fields,omitempty"`
 }
 
 func compactOf(t *store.Task) compact { return compactOfDTO(service.NewTaskDTO(t)) }
 
 func compactOfDTO(t *service.TaskDTO) compact {
 	return compact{t.ID, t.Key, t.Type, t.Title, t.Status, t.Category, t.PriorityLabel, t.Project, t.Assignee, t.Tags, t.Points, t.Value,
-		t.Due, t.Overdue, t.OpenBlockers, t.BlockedByOpen, t.Parent, t.Subtasks, t.UpdatedAt}
+		t.Due, t.Overdue, t.OpenBlockers, t.BlockedByOpen, t.Parent, t.Subtasks, t.UpdatedAt, nil}
+}
+
+// withValues adds the custom values when the projection names "fields"; checklists stay with get_task.
+func withValues(out []compact, ts []*service.TaskDTO, fields []string) {
+	if !slices.Contains(fields, "fields") {
+		return
+	}
+	for i, t := range ts {
+		for k, v := range t.Fields {
+			if v.Custom == nil {
+				continue
+			}
+			if out[i].Fields == nil {
+				out[i].Fields = map[string]*service.TaskFieldDTO{}
+			}
+			out[i].Fields[k] = v
+		}
+	}
 }
 
 func compactDTOs(ts []*service.TaskDTO) []compact {
@@ -526,7 +547,7 @@ func NewMCPServer(st *store.Store, svc *service.Service) *mcp.Server {
 
 func newMCPServer(st *store.Store, svc *service.Service, instructions string) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "doska", Version: view.Version}, &mcp.ServerOptions{Instructions: instructions})
-	s.AddReceivingMiddleware(recoverMCP, signByToken, writeScope(svc))
+	s.AddReceivingMiddleware(recoverMCP, signByToken, writeScope(svc), describeFields(svc))
 	services.Store(s, svc)
 
 	addTool(s, &mcp.Tool{
@@ -624,10 +645,9 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		if truncated {
 			tasks = tasks[:limit]
 		}
-		out := make([]compact, len(tasks))
-		for i, t := range tasks {
-			out[i] = compactOf(t)
-		}
+		dtos := service.NewTaskDTOs(tasks)
+		out := compactDTOs(dtos)
+		withValues(out, dtos, in.Fields)
 		proj, err := view.ReadTasks(out, view.ReadOpts{Fields: in.Fields})
 		if err != nil {
 			return nil, nil, err
@@ -1091,7 +1111,10 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		if err != nil {
 			return nil, nil, err
 		}
-		proj, err := view.ReadTasks(compactAll(res.Tasks), view.ReadOpts{Fields: in.Fields})
+		dtos := service.NewTaskDTOs(res.Tasks)
+		items := compactDTOs(dtos)
+		withValues(items, dtos, in.Fields)
+		proj, err := view.ReadTasks(items, view.ReadOpts{Fields: in.Fields})
 		if err != nil {
 			return nil, nil, err
 		}

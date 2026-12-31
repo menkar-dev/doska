@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Agents see the custom fields of the board in the descriptions of `create_task`, `update_task` and `bulk_update`, and
+  `list_tasks` and `search_tasks` return the values on request (`fields: ["fields"]`).
 - Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
   issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are not on the screens
   yet. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
