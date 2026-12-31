@@ -11,7 +11,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | | Links: blocks, duplicates, relates to; a blocked issue has a red mark |
 | | Time tracking: estimated, spent, remaining |
 | | Full history: who changed what and when |
-| **Board** | Columns from the project's workflow, drag and drop, WIP limits, grouping by epic or assignee |
+| **Board** | Columns from the project's workflow, drag and drop, WIP limits, grouping by epic, assignee or a custom field (one option or a person) |
 | | Quick filters: only my issues, waiting for me, created by me, recently updated and your own for each project, all in "Filters"; the active ones stand in the query field and are kept in the link |
 | | A board per project, or one for all the projects you can see |
 | | Columns chosen per project: which statuses are shown and in what order; hidden issues are counted with a link to them |
@@ -58,7 +58,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 
 ## Not there yet
 
-- Custom fields on the screens and in JQL (REST and MCP have them: [fields.md](fields.md)); own issue types and link types.
+- Custom fields on the issue card and in JQL (the screens only group by them; REST and MCP have them: [fields.md](fields.md)); own issue types and link types.
 - GitLab, Bitbucket and other Git servers: only the hook script brings their branches, without pull requests and tests.
 - Sign-in with Google, GitHub and the like; a phone app.
 - Use on the open internet: the board is meant for your own computer or a closed network.

@@ -8,6 +8,7 @@
   issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are not on the screens
   yet. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
   (migration 035): the previous version does not start on an updated database, so make a copy first.**
+- The board, backlog, search, sprints and planning group issues by a custom field with one option or a person: the fields stand in the "Field" list after the grouping buttons. A drop into another lane on the board changes the status only.
 - An empty column opened by hand stays open after a reload.
 - A column name in two lines no longer touches the edges of its heading.
 - On a board without groups the name of a collapsed column no longer ends below a short column: a collapsed column is at least 200 px tall, and a longer name ends with an ellipsis; the count stays, and the full name is in the tooltip.
