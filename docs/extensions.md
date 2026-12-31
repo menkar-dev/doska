@@ -180,7 +180,7 @@ One package registers one rule.
 ### When it is asked
 
 Before the status of an issue changes. A new issue is asked about only when it is created outside the backlog, for
-example straight into a sprint. The screen, REST, MCP, a bulk edit and a command ask the same way.
+example straight into the queue of a sprint. The screen, REST, MCP, a bulk edit and a command ask the same way.
 
 A workflow may have no queue status for sprints. Then a sprint takes an issue as it is: the issue waits for its start in
 the backlog status, inside the sprint, and nothing is asked at that moment.
