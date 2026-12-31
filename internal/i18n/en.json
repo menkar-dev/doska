@@ -3530,6 +3530,7 @@
   "js.app.ack_warn_title": "There is a warning: move anyway?",
   "set.ext_trial": "Try it on an issue",
   "set.ext_trial_sub": "The rule as it is in the editor answers about a real issue. Nothing changes and nothing is sent.",
+  "set.ext_trial_ph": "DEMO-12",
   "set.ext_from": "From",
   "set.ext_to": "To",
   "set.ext_who": "Moved by",

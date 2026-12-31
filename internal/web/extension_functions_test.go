@@ -19,11 +19,11 @@ func TestUnknownNameIsRefusedBeforeItIsInstalled(t *testing.T) {
 	if got := e.save(t, files, true, 400); !strings.Contains(got, "main.lua:2:40") {
 		t.Errorf("saving: %s", got)
 	}
-	bad := extZip(t, "note", "1.0.0", files[1].Text)
+	bad := extZip(t, "note", "1.0.0", slip)
 	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": bad}, 400)
 
 	// what an earlier board has let in goes on working
-	e.install(t, "note", "1.0.0", `doska.rule.status(function() end)`)
+	e.install(t, "note", "1.0.0", `return`)
 	_, err := e.st.DB.Exec(`UPDATE extension_versions SET package = ? WHERE extension = 'note'`, bad)
 	store.Must(t, err)
 	e.use(t, "note", "infra", false)

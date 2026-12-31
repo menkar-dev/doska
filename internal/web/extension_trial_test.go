@@ -54,7 +54,7 @@ func TestTrialAnswersAboutARealIssueAndChangesNothing(t *testing.T) {
 			t.Fatalf("a broken rule: %s", got)
 		}
 	}
-	if got := e.try(t, e.owner, map[string]any{"files": files, "issue": fmt.Sprint(id), "to": "review", "new": true}, 200); !strings.Contains(got, `"text":" by `) {
+	if got := e.try(t, e.owner, map[string]any{"files": files, "issue": fmt.Sprint(id), "to": "review", "new": true}, 200); !strings.Contains(got, `"text":"by `) {
 		t.Errorf("as a new issue: %s", got)
 	}
 	e.try(t, e.owner, map[string]any{"files": files, "issue": fmt.Sprint(id), "to": "todo"}, 400)
@@ -119,7 +119,11 @@ func TestLatestAnswersSayWhoAndWhatAndNoTexts(t *testing.T) {
 	}
 
 	// a preview is not an answer, and only the latest stay
-	e.owner.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"status": "in_progress", "dry_run": true}, 200)
+	e.owner.want(t, "POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{id}, "status": "in_progress", "dry_run": true}, 200)
+	time.Sleep(700 * time.Millisecond)
+	if n := e.count(t, `SELECT count(*) FROM extension_answers`); n != 3 {
+		t.Errorf("a preview is an answer: %d", n)
+	}
 	list := make([]issue.ExtensionAnswer, 60)
 	for i := range list {
 		list[i] = issue.ExtensionAnswer{Extension: "note", At: "2026-12-31 10:00:00", Who: "sam", Task: id, From: "a", To: fmt.Sprint(i), Kind: "pass"}

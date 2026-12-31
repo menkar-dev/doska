@@ -54,7 +54,7 @@
 {{if $edit}}<section class="ps-sec" id="trial" data-trial hidden><header><h2>{{tr "set.ext_trial"}}</h2></header><div class="body">
   <p class="muted trial-sub">{{tr "set.ext_trial_sub"}}</p>
   <form class="trial-form">
-    <label>{{tr "set.ext_th_issue"}} <input name="issue" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="DEMO-12"></label>
+    <label>{{tr "set.ext_th_issue"}} <input name="issue" required maxlength="40" autocomplete="off" spellcheck="false" placeholder="{{tr "set.ext_trial_ph"}}"></label>
     <label>{{tr "set.ext_from"}} <select name="from" disabled></select></label>
     <label>{{tr "set.ext_to"}} <select name="to" required disabled></select></label>
     <label>{{tr "set.ext_who"}} <input name="who" maxlength="80" list="people" autocomplete="off" spellcheck="false" placeholder="{{tr "set.ext_who_you"}}">{{template "people-list" $}}</label>
