@@ -18,7 +18,9 @@ type fakeSprintReads struct {
 	reads  int // сколько раз прочитали спринт
 }
 
-func (r *fakeSprintReads) SprintProjects(context.Context, int64) ([]string, error) { return []string{"a"}, nil }
+func (r *fakeSprintReads) SprintProjects(context.Context, int64) ([]string, error) {
+	return []string{"a"}, nil
+}
 
 func (r *fakeSprintReads) Sprint(_ context.Context, id int64) (*issue.Sprint, bool, error) {
 	r.reads++

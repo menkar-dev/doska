@@ -2,8 +2,9 @@
 
 # Custom fields
 
-An administrator defines extra fields of issues over REST. They are the same for all projects. The values are in the
-`fields` object of an issue.
+An administrator defines extra fields of issues in Settings → Workspace → Fields or over REST. They are the same for all projects. The values are in the
+`fields` object of an issue. The issue page and the create form show the fields. The board, backlog, search, sprints and planning group by a
+field of type `select` or `user` that at least one of the chosen projects shows.
 
 ```bash
 curl -X POST  http://127.0.0.1:8095/api/v1/fields -d '{"name": "Environment", "type": "select", "options": [{"name": "Prod"}]}'

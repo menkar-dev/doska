@@ -3,6 +3,7 @@ package jql
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -794,6 +795,15 @@ func (g *Suggester) suggestValues(ctx context.Context, st sPos, sep string, proj
 		return out, nil
 	}
 	return nil, nil
+}
+
+// ChosenProjects are the projects a query is narrowed to; none when it names none or OR and NOT may widen it.
+func ChosenProjects(q string) []string {
+	toks := scanSuggest([]rune(q))
+	if slices.ContainsFunc(toks, func(t sTok) bool { return t.is("or") || t.is("not") }) {
+		return nil
+	}
+	return queryProjects(toks)
 }
 
 func queryProjects(toks []sTok) []string {

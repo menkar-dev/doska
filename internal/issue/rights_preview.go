@@ -190,7 +190,7 @@ func previewRights(ctx context.Context, r PermissionRepo, project string, c righ
 		}
 	}
 	type row struct {
-		ID                              int64
+		ID                               int64
 		Gained, Lost, OwnGained, OwnLost []string
 		AuthorGained, AuthorLost         []string `json:",omitempty"`
 	}

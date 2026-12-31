@@ -152,15 +152,20 @@
     <a href="{{groupURL .Path .Q "epic"}}" data-group-mode="epic" {{if eq .Mode "epic"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_epic"}}</a>
     <a href="{{groupURL .Path .Q "assignee"}}" data-group-mode="assignee" {{if eq .Mode "assignee"}}class="on" aria-current="true"{{end}}>{{tr "brd.l_assignee"}}</a>
     {{if ne .Path "/"}}<a href="{{groupURL .Path .Q "status"}}" data-group-mode="status" {{if eq .Mode "status"}}class="on" aria-current="true"{{end}}>{{tr "grp.status"}}</a>{{end}}
-  </span></span>
+  {{if .Fields}}{{$own := ""}}{{range .Fields}}{{if eq .Mode $.Mode}}{{$own = .Label}}{{end}}{{end}}
+  <details class="menu grp-own{{if $own}} on{{end}}">
+    <summary title="{{if $own}}{{$own}}{{else}}{{tr "grp.fields"}}{{end}}" aria-label="{{tr "grp.fields"}}{{with $own}}: {{.}}{{end}}"><span>{{if $own}}{{$own}}{{else}}{{tr "grp.field"}}{{end}}</span><span aria-hidden="true">▾</span></summary>
+    <div class="menu-box" role="group" aria-label="{{tr "grp.fields"}}">{{range .Fields}}<a class="o{{if eq .Mode $.Mode}} on{{end}}" href="{{groupURL $.Path $.Q .Mode}}" data-group-mode="{{.Mode}}" title="{{.Label}}"{{if eq .Mode $.Mode}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
+  </details>{{end}}</span></span>
 </div>{{end}}
 
 {{define "group-head"}}{{$g := .G}}<div class="grp-h grp-{{$g.Kind}}"{{if $g.More}} data-more="{{$g.MoreJSON}}"{{end}}>
-  <button type="button" class="grp-toggle" aria-expanded="true" data-group-toggle aria-label="{{tr "grp.toggle" (or (and $g.Epic $g.Epic.Title) (who $g.Name) (and (eq .Mode "assignee") (tr "brd.unassigned_lane")) (tr "grp.no_epic"))}}"><span class="caret" aria-hidden="true">▾</span></button>
+  <button type="button" class="grp-toggle" aria-expanded="true" data-group-toggle aria-label="{{tr "grp.toggle" (or (and $g.Epic $g.Epic.Title) (and (eq $g.Kind "assignee" "user") (who $g.Name)) $g.Name (tr $g.NoValue))}}"><span class="caret" aria-hidden="true">▾</span></button>
   {{if $g.Epic}}{{with $g.Color}}<span class="grp-dot" style="--c:{{.}}"></span>{{end}}{{template "tid" $g.Epic}} <span class="grp-name">{{$g.Epic.Title}}</span>
-  {{else if eq $g.Kind "assignee"}}{{ava $g.Name true}} <span class="grp-name"{{whoAttr $g.Name}}>{{who $g.Name}}</span>
+  {{else if eq $g.Kind "assignee" "user"}}{{ava $g.Name true}} <span class="grp-name"{{whoAttr $g.Name}}>{{who $g.Name}}</span>
+  {{else if eq $g.Kind "option"}}{{with $g.Color}}<span class="grp-dot" style="--c:{{.}}"></span>{{end}}<span class="grp-name" title="{{$g.Name}}">{{$g.Name}}</span>
   {{else if eq $g.Kind "status"}}<span class="pill" {{with $g.Color}}style="--st:{{.}}"{{end}}>{{$g.Name}}</span>
-  {{else}}<span class="grp-name grp-none">{{if eq .Mode "assignee"}}{{tr "brd.unassigned_lane"}}{{else}}{{tr "grp.no_epic"}}{{end}}</span>{{end}}
+  {{else}}<span class="grp-name grp-none">{{tr $g.NoValue}}</span>{{end}}
   <span class="grp-meta"><span>{{trn "bl.count" (len $g.Tasks) $g.Points}}</span>{{if $g.Epic}}<span class="grp-bar" title="{{tr "brd.done_pct" $g.Pct}}"><i style="width:{{$g.Pct}}%"></i></span><span>{{$g.Pct}}%</span>{{end}}</span>
 </div>{{end}}
 
