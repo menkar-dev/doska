@@ -257,6 +257,7 @@ func (f *fakeSprintTx) SprintTasks(ctx context.Context, id int64, open bool) ([]
 	}
 	return out, nil
 }
+func (f *fakeSprintTx) ArchivedSprintTasks(context.Context, int64) ([]Ref, error) { return nil, nil }
 func (f *fakeSprintTx) NextPlanned(context.Context, int64) (*Sprint, bool, error) {
 	return f.planned, f.planned != nil, nil
 }

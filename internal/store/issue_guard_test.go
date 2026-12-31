@@ -64,8 +64,8 @@ func TestNoCreateTxInStore(t *testing.T) {
 
 var updateDecisions = map[string]bool{
 	"updateTx": true, "CanMove": true, "TransitionErr": true, "ReachesCategory": true,
-	"SprintLeaveStatus": true, "SprintEnterStatus": true, "checkTransition": true,
-	"evalTransitionRules": true, "sprintMoveStatus": true, "CheckTransition": true,
+	"SprintLeaveStatus": true, "SprintEnterStatus": true, "checkTransition": true, "askRules": true,
+	"evalTransitionRules": true, "sprintMoveStatus": true,
 	"applyChecks": true, "ApplyChecks": true,
 }
 

@@ -1,11 +1,14 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 type nsTask struct {
@@ -214,11 +217,12 @@ func TestNextSprintRulesAndArchive(t *testing.T) {
 }
 
 func TestNextSprintSkippedStayNearest(t *testing.T) {
-	srv := newTestServer(t)
+	st, srv := checklistBoard(t)
 	call(t, srv, "POST", "/api/projects", map[string]any{"key": "gate", "name": "Gate", "author": "claude-test"}, 201)
 	gated := nsNew(t, srv, map[string]any{"project": "gate", "sprint": "next"})
 	gate := func(on bool) {
-		call(t, srv, "PUT", "/api/projects/gate/checklists", map[string]any{"cf_dor": map[string]any{"enabled": on, "mode": "block"}}, 200)
+		_, err := st.SetChecklists(context.Background(), "gate", map[string]store.ChecklistCfg{store.FieldDoR: {Enabled: on, Mode: "block"}}, "test")
+		store.Must(t, err)
 	}
 	gate(true)
 	patchList(t, srv, gated.ID, "cf_dor", dodAdd, 200)
@@ -245,7 +249,7 @@ func TestNextSprintSkippedStayNearest(t *testing.T) {
 	}
 	hint("The sprint rules or rights did not let these issues in.")
 
-	open := nsNew(t, srv, map[string]any{"sprint": "Alpha"})
+	open := nsNew(t, srv, map[string]any{"project": "alpha", "sprint": "Alpha"})
 	call(t, srv, "POST", fmt.Sprintf("/api/sprints/%d/start", alpha.ID), map[string]any{"author": "claude-test"}, 200)
 	gate(false)
 	var done struct {

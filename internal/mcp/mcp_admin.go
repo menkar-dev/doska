@@ -419,7 +419,7 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	addTool(s, &mcp.Tool{
 		Name:        "set_project_checklists",
 		Annotations: closedW,
-		Description: "A project's DoR/DoD switches: cf_dor and cf_dod, each {enabled, mode none|warn|block}; the one not named stays as is (administrators only; an archived project is refused). " +
+		Description: "A project's DoR/DoD switches: cf_dor and cf_dod, each {enabled, mode none|warn|block}; the one not named stays as is (administrators only; an archived project is refused). An agent may only make a list stricter: a person switches it off or from block to warn. " +
 			"The current values are in get_workflow (checklists); the items are written per issue: update_task checklist.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in checklistsIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {

@@ -58,7 +58,9 @@ type CompleteResultDTO struct {
 	Moved   []issue.Ref `json:"moved"`
 	MovedTo string      `json:"moved_to,omitempty"` // имя спринта, пусто — бэклог
 	// хвост помечен отметкой «следующий спринт»
-	NextSprint  bool        `json:"moved_to_next,omitempty"`
+	NextSprint bool `json:"moved_to_next,omitempty"`
+	// unfinished issues of archived projects, left in the closed sprint
+	Archived    []issue.Ref `json:"archived_kept,omitempty"`
 	AdoptedInto string      `json:"adopted_into,omitempty"`
 	Adopted     []issue.Ref `json:"adopted,omitempty"`
 	Skipped     []issue.Ref `json:"adopted_skipped,omitempty"`
@@ -71,7 +73,7 @@ type PlanInputDTO struct {
 	DryRun      bool              `json:"dry_run"`
 	Author      string            `json:"author"`
 	IfUpdatedAt map[string]string `json:"if_updated_at"`
-	// принимается только с if_updated_at на каждую задачу из remove
+	// refused: a move is taken back by /issues/undo-move
 	Undo        bool `json:"undo"`
 	AckWarnings bool `json:"ack_warnings"`
 }

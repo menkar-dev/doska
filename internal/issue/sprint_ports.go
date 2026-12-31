@@ -16,8 +16,10 @@ type SprintRepo interface {
 	// found == false — нет.
 	NextPlanned(ctx context.Context, except int64) (sp *Sprint, found bool, err error)
 	SprintByName(ctx context.Context, name string) (id int64, found bool, err error)
-	// openOnly — только незакрытые.
+	// openOnly — только незакрытые, без архивных проектов.
 	SprintTasks(ctx context.Context, id int64, openOnly bool) ([]Ref, error)
+	// Unfinished issues of archived projects.
+	ArchivedSprintTasks(ctx context.Context, id int64) ([]Ref, error)
 	// visibleOnly — только видимые читающему.
 	NextMarked(ctx context.Context, visibleOnly bool) ([]Ref, error)
 	SprintProjects(ctx context.Context, id int64) ([]string, error)

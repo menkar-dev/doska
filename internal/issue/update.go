@@ -49,7 +49,7 @@ func Update(ctx context.Context, r Repo, id int64, p Patch, before func(Tx) erro
 	if err := r.CheckUpdate(ctx, id, p); err != nil {
 		return nil, err
 	}
-	if p.Status != nil || p.Sprint != nil {
+	if p.Status != nil || p.Sprint != nil || p.Project != nil {
 		ctx = prefetchRuleGit(ctx, r, id)
 	}
 	err = r.Write(ctx, func(tx Tx) error {
@@ -125,6 +125,7 @@ type upd struct {
 	sprintEvent   int    // статус по правилу «спринт ⇔ статус» пишется в него же
 	sprintBare    i18n.M // без пояснения: у составной записи оно в конце
 	via           string // очередь, пройденная по дороге в бэклог
+	arrived       string // the status the move to another project gives by itself
 }
 
 func decide(ctx context.Context, tx Reads, cur *State, p Patch, warned *[]string) (*decision, error) {
@@ -470,6 +471,7 @@ func (u *upd) status(ctx context.Context) error {
 	if curSt == nil { // так быть не должно, но не падаем
 		curSt = &workflow.WStatus{Key: cur.Status, Label: cur.Status, Category: cur.Category}
 	}
+	u.arrived = nextWF.MapTo(*curSt)
 	target := cur.Status
 	if p.Status != nil && *p.Status != "" {
 		target = *p.Status
@@ -480,6 +482,13 @@ func (u *upd) status(ctx context.Context) error {
 	statusGiven := p.Status != nil && *p.Status != "" && *p.Status != cur.Status
 	// начатую задачу по тому же правилу не пускает
 	marking := next.NextSprint && !cur.NextSprint
+	leaving := p.Sprint != nil && next.SprintID == nil && cur.SprintID != nil && !marking
+	// naming the backlog it goes to anyway does not close the way there
+	if statusGiven && leaving && nextWF.ID == curWF.ID && !nextWF.CanMove(cur.Status, target) {
+		if to, err := SprintMoveStatus(nextWF, cur.Placed(), nil); err == nil && to == target {
+			statusGiven = false
+		}
+	}
 	// Шаг sprint применяется первым (Backlog → To Do), переход state проверяется от него, если оттуда он есть.
 	from, stepTo := cur.Status, ""
 	if !statusGiven && p.Sprint != nil && nextWF.ID == curWF.ID && (OptID(next.SprintID) != OptID(cur.SprintID) || marking) {
@@ -490,10 +499,10 @@ func (u *upd) status(ctx context.Context) error {
 		}
 		// отметка «следующий» — не бэклог: начатую туда не сбрасываем
 		if via != "" && marking {
-			err = i18n.Invalid("err.sprint.move_first", cur.Handle(), cur.StatusLabel, nextWF.Status(via).Label)
+			err = ruled(RuleSprintPostpone, i18n.Invalid("err.sprint.move_first", cur.Handle(), cur.StatusLabel, nextWF.Status(via).Label))
 		}
-		if p.LeaveStarted && next.SprintID == nil && !workflow.IsClosed(cur.Category) && (err != nil || via != "") {
-			to, via, err = "", "", nil
+		if marking {
+			err = postponed(err)
 		}
 		if err != nil {
 			return err
@@ -521,20 +530,20 @@ func (u *upd) status(ctx context.Context) error {
 		// Незавершённую нельзя «закрыть и выйти» из идущего спринта, а Backlog-задача не живёт в спринте.
 		if statusGiven && p.Sprint != nil && OptID(next.SprintID) != OptID(cur.SprintID) {
 			tc := nextWF.Status(target).Category
-			if cur.SprintState == "active" && next.SprintID == nil && workflow.IsClosed(tc) {
-				return i18n.Invalid("err.task.in_active_sprint", cur.Handle(), cur.SprintName)
+			if cur.SprintState == "active" && workflow.IsClosed(tc) {
+				return ruled(RuleSprintFinished, i18n.Invalid("err.task.in_active_sprint", cur.Handle(), cur.SprintName))
 			}
 			if next.SprintID != nil && tc == "backlog" && !workflow.IsClosed(cur.Category) {
 				lb := nextWF.Status(target).Label
-				return i18n.Invalid("err.task.sprint_status", cur.Handle(), lb, lb)
+				return ruled(RuleSprintNoBacklog, i18n.Invalid("err.task.sprint_status", cur.Handle(), lb, lb))
 			}
 		}
 		if !nextWF.CanMove(from, target) {
-			return nextWF.TransitionErr(from, target)
+			return ruled(RuleMoveGraph, nextWF.TransitionErr(from, target))
 		}
 	} else {
 		// Явный статус — тот, куда отвёл бы переезд, или один разрешённый шаг от него. Шаг со сменой категории должен разрешать и старый процесс: иначе «уйти в свободный процесс и вернуться» обходило бы строгий.
-		mapped := nextWF.MapTo(*curSt)
+		mapped := u.arrived
 		if p.Status == nil || *p.Status == "" {
 			target = mapped
 		}
@@ -545,19 +554,22 @@ func (u *upd) status(ctx context.Context) error {
 		// Backlog-задача не живёт в спринте, и после переезда тоже.
 		// a simple project moves no card for its sprint, so any of its columns may hold one
 		if next.SprintID != nil && ts.Category == "backlog" && nextWF.Project == "" && !workflow.IsClosed(cur.Category) {
-			return i18n.Invalid("err.task.sprint_status_new", cur.Handle(), ts.Label, ts.Label)
+			return ruled(RuleSprintNoBacklog, i18n.Invalid("err.task.sprint_status_new", cur.Handle(), ts.Label, ts.Label))
 		}
 		if target != mapped && !nextWF.CanMove(mapped, target) {
-			return i18n.Invalid("err.task.move_project_wf",
-				nextWF.Name, nextWF.Status(mapped).Label, ts.Label, workflow.StatusNames(append([]workflow.WStatus{*nextWF.Status(mapped)}, nextWF.AllowedFrom(mapped)...)))
+			return ruled(RuleMoveGraph, i18n.Invalid("err.task.move_project_wf",
+				nextWF.Name, nextWF.Status(mapped).Label, ts.Label, workflow.StatusNames(append([]workflow.WStatus{*nextWF.Status(mapped)}, nextWF.AllowedFrom(mapped)...))))
 		}
 		if ts.Category != curSt.Category && !curWF.Free() && !curWF.ReachesCategory(cur.Status, ts.Category) {
-			return i18n.Invalid("err.task.move_out_wf",
-				curWF.Name, curSt.Label, workflow.CategoryLabel(ts.Category), workflow.StatusNames(curWF.AllowedFrom(cur.Status)))
+			return ruled(RuleMoveGraph, i18n.Invalid("err.task.move_out_wf",
+				curWF.Name, curSt.Label, workflow.CategoryLabel(ts.Category), workflow.StatusNames(curWF.AllowedFrom(cur.Status))))
 		}
 		why = Paren{Ev("ev.why_move_wf", nextWF.Name)}
 	}
 	nextSt := nextWF.Status(target)
+	if err := u.sprintAgrees(nextSt, marking, leaving); err != nil {
+		return err
+	}
 	if next.NextSprint && workflow.IsClosed(nextSt.Category) {
 		if marking {
 			return i18n.Invalid("err.sprint.next_closed", cur.Handle())
@@ -602,6 +614,41 @@ func (u *upd) status(ctx context.Context) error {
 	if workflow.IsClosed(nextSt.Category) != workflow.IsClosed(cur.Category) {
 		closed := workflow.IsClosed(nextSt.Category)
 		d.effects = append(d.effects, effect{blockers: &closed})
+	}
+	return nil
+}
+
+// sprintAgrees holds the sprint and the status of the issue together, however they were named. The sprint of a simple
+// project moves no card, so there only finished work is held.
+func (u *upd) sprintAgrees(to *workflow.WStatus, marking, leaving bool) error {
+	cur, next := u.d.cur, u.d.next
+	closed := workflow.IsClosed(cur.Category)
+	changed := marking || u.p.Sprint != nil && OptID(next.SprintID) != OptID(cur.SprintID)
+	if workflow.IsClosed(to.Category) {
+		switch {
+		case !changed || cur.SprintState != "active":
+			return nil
+		case closed:
+			return ruled(RuleSprintFinished, i18n.Invalid("err.sprint.finished_stays", cur.Handle(), cur.StatusLabel))
+		}
+		return ruled(RuleSprintFinished, i18n.Invalid("err.task.in_active_sprint", cur.Handle(), cur.SprintName))
+	}
+	// what is opened again leaves a closed sprint by itself, in any status
+	freed := closed && cur.SprintState == "closed" && OptID(next.SprintID) == OptID(cur.SprintID)
+	if to.Category == "backlog" {
+		if next.SprintID != nil && !freed && cur.Category != "backlog" && u.nextWF.Project == "" && u.nextWF.SprintEnterStatus(to.Key) != "" {
+			if changed {
+				return ruled(RuleSprintNoBacklog, i18n.Invalid("err.task.sprint_status", cur.Handle(), to.Label, to.Label))
+			}
+			return ruled(RuleSprintNoBacklog, i18n.Invalid("err.sprint.backlog_inside", cur.Handle(), next.SprintName, to.Label))
+		}
+		return nil
+	}
+	switch {
+	case marking && u.nextWF.Project == "":
+		return ruled(RuleSprintPostpone, i18n.Invalid("err.sprint.next_started", cur.Handle(), to.Label))
+	case leaving && cur.Category != "backlog" && !(closed && cur.SprintState == "closed") && u.curWF.Project == "":
+		return ruled(RuleSprintLeave, i18n.Invalid("err.sprint.leave_started", cur.Handle(), to.Label))
 	}
 	return nil
 }
@@ -680,33 +727,63 @@ func (u *upd) checks(ctx context.Context) error {
 			d.events = append(d.events, evs...)
 		}
 	}
-	if next.Category != cur.Category || next.Status != cur.Status {
-		tags, _ := ctx.Value(knownTagsKey{}).([]string)
-		if d.tagsChanged {
-			tags = append([]string{}, d.tags...) // none left is not "read them"
-		}
-		move := func(from, to *workflow.WStatus, fromCat string, state *State) error {
-			ask := askRules(u.tx, &moveAsk{who: d.author, task: cur.ID, state: state, tags: tags, from: from, to: to, simple: u.nextWF.Project != ""})
-			evs, err := CheckTransition(ctx, u.tx, u.p.AckWarnings, u.warned, next.Project, next.Custom, fromCat, state.Category, cur.Handle(), ask)
-			d.events = append(d.events, evs...)
-			return err
-		}
-		from, fromCat := u.curWF.Status(cur.Status), cur.Category
-		// проход через очередь проверяется как два перехода
-		if u.via != "" {
-			mid := u.nextWF.Status(u.via)
-			at := *next
-			at.Status, at.Category = mid.Key, mid.Category
-			if err := move(from, mid, fromCat, &at); err != nil {
-				return err
-			}
-			from, fromCat = mid, mid.Category
-		}
-		if err := move(from, u.nextWF.Status(next.Status), fromCat, next); err != nil {
-			return err
-		}
+	steps := u.steps()
+	if len(steps) == 0 {
+		return nil
 	}
-	return nil
+	tags, _ := ctx.Value(knownTagsKey{}).([]string)
+	if d.tagsChanged {
+		tags = append([]string{}, d.tags...) // none left is not "read them"
+	}
+	evs, err := askRules(ctx, u.tx, stepsAsk{handle: cur.Handle(), who: d.author, task: cur.ID, custom: next.Custom, tags: tags,
+		ack: u.p.AckWarnings, warned: u.warned}, steps)
+	d.events = append(d.events, evs...)
+	return err
+}
+
+// steps are the changes of status the rules are asked about.
+func (u *upd) steps() []statusStep {
+	cur, next := u.d.cur, u.d.next
+	from, to := u.curWF.Status(cur.Status), u.nextWF.Status(next.Status)
+	step := func(from, to *workflow.WStatus, fromCat string) statusStep {
+		at := *next
+		at.Status, at.Category = to.Key, to.Category
+		return statusStep{state: &at, from: from, to: to, fromCat: fromCat, simple: u.nextWF.Project != ""}
+	}
+	if next.Project == cur.Project {
+		switch {
+		case next.Category == cur.Category && next.Status == cur.Status:
+			return nil
+		case u.via != "":
+			// проход через очередь проверяется как два перехода
+			mid := u.nextWF.Status(u.via)
+			return []statusStep{step(from, mid, cur.Category), step(mid, to, mid.Category)}
+		}
+		return []statusStep{step(from, to, cur.Category)}
+	}
+	// Two projects: the one it leaves is asked about a change of category, the one it comes to as about a new issue
+	// that then takes the named step. So a project's rules hold whatever was done to the issue in another one.
+	var out []statusStep
+	if next.Category != cur.Category {
+		left := step(from, to, cur.Category)
+		left.state.Project, left.state.Key, left.state.FixVersion = cur.Project, cur.Key, cur.FixVersion
+		left.simple = u.curWF.Project != ""
+		out = append(out, left)
+	}
+	in := u.nextWF.Status(u.arrived)
+	if in.Category != "backlog" {
+		out = append(out, step(nil, in, "backlog"))
+	} else if cur.Category == "backlog" && in.Key != cur.Status {
+		out = append(out, step(from, in, "backlog"))
+	}
+	if u.via != "" {
+		mid := u.nextWF.Status(u.via)
+		out, in = append(out, step(in, mid, in.Category)), mid
+	}
+	if to.Key != in.Key {
+		out = append(out, step(in, to, in.Category))
+	}
+	return out
 }
 
 func (u *upd) finish() error {

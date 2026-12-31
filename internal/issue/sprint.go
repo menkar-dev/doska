@@ -5,6 +5,14 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
+// postponed: the sprint left for "next" answers under its own name.
+func postponed(err error) error {
+	if re, ok := err.(*RuledError); ok && re.Rules[0] == RuleSprintLeave {
+		return ruled(RuleSprintPostpone, re.Err)
+	}
+	return err
+}
+
 type Placed struct {
 	Status, StatusLabel, Category, SprintState string
 	Handle                                     string
@@ -14,7 +22,7 @@ type Placed struct {
 func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error) {
 	if workflow.IsClosed(t.Category) {
 		if t.SprintState == "active" {
-			return "", i18n.Invalid("err.sprint.finished_stays", t.Handle, t.StatusLabel)
+			return "", ruled(RuleSprintFinished, i18n.Invalid("err.sprint.finished_stays", t.Handle, t.StatusLabel))
 		}
 		return "", nil
 	}
@@ -40,7 +48,7 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 		return back, nil
 	}
 	if hint != nil {
-		return "", i18n.Invalid("err.sprint.move_first", t.Handle, t.StatusLabel, hint.Label)
+		return "", ruled(RuleSprintLeave, i18n.Invalid("err.sprint.move_first", t.Handle, t.StatusLabel, hint.Label))
 	}
-	return "", i18n.Invalid("err.sprint.no_way_back", t.Handle, t.StatusLabel)
+	return "", ruled(RuleSprintLeave, i18n.Invalid("err.sprint.no_way_back", t.Handle, t.StatusLabel))
 }

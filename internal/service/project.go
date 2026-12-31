@@ -182,7 +182,8 @@ func (s *ProjectService) SetChecklists(ctx context.Context, project string, in m
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return nil, err
 	}
-	v, err := issue.SetChecklists(ctx, s.units, project, checklistCfgs(in), author)
+	// a rule is not loosened by whom it restrains
+	v, err := issue.SetChecklists(ctx, s.units, project, checklistCfgs(in), isPerson(ctx), author)
 	return checklistViewDTOs(v), err
 }
 

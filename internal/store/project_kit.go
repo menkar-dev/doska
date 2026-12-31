@@ -78,7 +78,7 @@ func (s *Store) SetChecklists(ctx context.Context, project string, in map[string
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	return issue.SetChecklists(ctx, s.AdminRepo(), project, in, author)
+	return issue.SetChecklists(ctx, s.AdminRepo(), project, in, true, author)
 }
 
 func (s *Store) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, author string) (BoardCfg, error) {

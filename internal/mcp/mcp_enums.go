@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
@@ -137,12 +138,36 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 		}
 		if err != nil {
 			logInternal(ctx, t.Name, err)
+			cause := err
 			if lang := mcpLang(req); lang != i18n.DefaultLng || i18n.ErrCode(err) == http.StatusInternalServerError {
 				err = errors.New(i18n.ErrText(lang, err))
+			}
+			if refusal := ruledResult(mcpLang(req), cause, err); refusal != nil {
+				return refusal, out, nil
 			}
 		}
 		return res, out, err
 	})
+}
+
+// ruledResult adds the names of the standard rules to the text of a refusal; nil when no such rule refused.
+func ruledResult(lang string, err, shown error) *mcp.CallToolResult {
+	body := map[string]any{"error": shown.Error(), "code": i18n.ErrKey(err)}
+	found := false
+	if rules := issue.RulesOf(err); len(rules) > 0 {
+		body["rules"], found = rules, true
+	}
+	var be *issue.BulkError
+	if errors.As(err, &be) {
+		body["failures"] = be.LocalFailures(lang)
+		found = found || slices.ContainsFunc(be.Failures, func(f issue.BulkFailure) bool { return len(f.Rules) > 0 })
+	}
+	if !found {
+		return nil
+	}
+	res := &mcp.CallToolResult{StructuredContent: body}
+	res.SetError(shown)
+	return res
 }
 
 // logInternal пишет в журнал то, что агенту не показывают (i18n.Internal).

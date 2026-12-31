@@ -120,7 +120,7 @@ func TestChecklistOffByDefault(t *testing.T) {
 }
 
 func TestChecklistSwitchesAreIndependent(t *testing.T) {
-	_, srv := checklistBoard(t)
+	st, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
 	other := newTaskIn(t, srv, "beta")
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": true, "mode": "block"}}, 200)
@@ -145,7 +145,8 @@ func TestChecklistSwitchesAreIndependent(t *testing.T) {
 	if cl["cf_dor"].Mode != "warn" || cl["cf_dod"].Mode != "block" || !cl["cf_dor"].Enabled || !cl["cf_dod"].Enabled {
 		t.Fatalf("режимы: %+v", cl)
 	}
-	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{"cf_dod": map[string]any{"enabled": false, "mode": "block"}}, 200)
+	_, err := st.SetChecklists(context.Background(), "alpha", map[string]store.ChecklistCfg{store.FieldDoD: {Mode: "block"}}, "test")
+	store.Must(t, err)
 	if b := blockOf(t, srv, id, "cf_dod"); b != nil {
 		t.Fatalf("выключенный список виден: %+v", b)
 	}

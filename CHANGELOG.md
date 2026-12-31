@@ -4,6 +4,19 @@
 
 ## Unreleased
 
+- Refusals and warnings name the rule of the process behind them: `rules` over REST, `structuredContent` over MCP. The
+  names, and the changes no rule is asked about, are in [docs/extensions.md](docs/extensions.md).
+- Behaviour changes, REST and MCP too:
+  - When an issue changes project, DoR, DoD and extensions of the new project are asked as for a new issue, and those of
+    the old one when the category of the status changes on the way.
+  - A started issue leaves a sprint for the backlog, also when a status is named in the same request.
+  - Finished work stays in the running sprint, also when another sprint is named.
+  - An issue in a sprint is not put into the backlog by its status alone: take it out of the sprint.
+  - `undo` in `POST /sprints/{id}/plan` is refused: use `POST /issues/undo-move`.
+  - Completing a sprint leaves the unfinished issues of archived projects as they are and lists them in `archived_kept`.
+  - Only a person who administers the project makes DoR and DoD check less or switches them off, not an agent or the
+    shared token.
+  - Rules of extensions sleep while a project is in the simple mode.
 - The next sprint that is not planned yet is now one hidden row of the sprints: "New sprint" gives it a name and dates, and
   only the issues whose status the sprint moves are written. REST and MCP answer as before. **The database is changed for
   good (migration 032 drops `tasks.next_sprint`): the previous version does not start on an updated database, so make a

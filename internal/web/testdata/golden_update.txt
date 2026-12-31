@@ -148,7 +148,7 @@
 
 ## transition refused
 -- PATCH /api/tasks/2 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"Backlog\" → \"Done\"; from \"Backlog\" allowed: «To Do» (ready), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"Backlog\" → \"Done\"; from \"Backlog\" allowed: «To Do» (ready), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)","rules":["move.graph"]}
 
 ## transition unknown status
 -- PATCH /api/tasks/2 400
@@ -168,7 +168,7 @@
 
 ## transition refused from in_progress
 -- PATCH /api/tasks/2 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"In Progress\" → \"Done\"; from \"In Progress\" allowed: «To Do» (ready), «Code Review» (review), «Testing» (qa), «Waiting for a decision» (waiting_owner), «Waiting for Device» (waiting_device), «Won't Do» (cancelled)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"In Progress\" → \"Done\"; from \"In Progress\" allowed: «To Do» (ready), «Code Review» (review), «Testing» (qa), «Waiting for a decision» (waiting_owner), «Waiting for Device» (waiting_device), «Won't Do» (cancelled)","rules":["move.graph"]}
 
 ## transition and bad title
 -- PATCH /api/tasks/2 400
@@ -228,7 +228,7 @@
 
 ## sprint with unreachable status
 -- PATCH /api/tasks/9 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"To Do\" → \"Done\"; from \"To Do\" allowed: «Backlog» (todo), «In Progress» (in_progress), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"To Do\" → \"Done\"; from \"To Do\" allowed: «Backlog» (todo), «In Progress» (in_progress), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)","rules":["move.graph"]}
 
 ## status Backlog into sprint
 -- PATCH /api/tasks/9 200
@@ -236,7 +236,7 @@
 
 ## backlog status with sprint
 -- PATCH /api/tasks/9 400
-{"code":"err.task.sprint_status","error":"invalid request: INF-8 would be in Backlog inside a sprint: pick a status outside Backlog or leave the sprint empty"}
+{"code":"err.task.sprint_status","error":"invalid request: INF-8 would be in Backlog inside a sprint: pick a status outside Backlog or leave the sprint empty","rules":["sprint.enter.no_backlog"]}
 
 ## sprint active now
 -- PATCH /api/tasks/9 200
@@ -252,15 +252,15 @@
 
 ## close and leave active sprint
 -- PATCH /api/tasks/9 400
-{"code":"err.task.in_active_sprint","error":"invalid request: INF-8 is in the active sprint \"Sprint P\": finished work stays in its sprint"}
+{"code":"err.task.in_active_sprint","error":"invalid request: INF-8 is in the active sprint \"Sprint P\": finished work stays in its sprint","rules":["sprint.leave.finished"]}
 
 ## cancel and leave active sprint
 -- PATCH /api/tasks/9 400
-{"code":"err.task.in_active_sprint","error":"invalid request: INF-8 is in the active sprint \"Sprint P\": finished work stays in its sprint"}
+{"code":"err.task.in_active_sprint","error":"invalid request: INF-8 is in the active sprint \"Sprint P\": finished work stays in its sprint","rules":["sprint.leave.finished"]}
 
 ## done stays in active sprint
 -- PATCH /api/tasks/9 400
-{"code":"err.sprint.finished_stays","error":"invalid request: INF-8 is Done: finished work stays in its sprint"}
+{"code":"err.sprint.finished_stays","error":"invalid request: INF-8 is Done: finished work stays in its sprint","rules":["sprint.leave.finished"]}
 
 ## done moves to other sprint
 -- PATCH /api/tasks/9 400
@@ -300,7 +300,7 @@
 
 ## move with unreachable step
 -- PATCH /api/tasks/12 400
-{"code":"err.task.move_project_wf","error":"invalid request: moving to a project with workflow \"Kanban\": the issue would land in \"Doing\", and \"New\" is not allowed from there; allowed: «Doing» (doing), «Finished» (finished)"}
+{"code":"err.task.move_project_wf","error":"invalid request: moving to a project with workflow \"Kanban\": the issue would land in \"Doing\", and \"New\" is not allowed from there; allowed: «Doing» (doing), «Finished» (finished)","rules":["move.graph"]}
 
 ## move with unknown status
 -- PATCH /api/tasks/12 400
@@ -320,7 +320,7 @@
 
 ## move out of strict workflow
 -- PATCH /api/tasks/14 400
-{"code":"err.task.move_out_wf","error":"invalid request: moving out of workflow \"Kanban\": it does not allow \"Finished\" → category \"In progress\" (allowed: nowhere) — move the issue there first"}
+{"code":"err.task.move_out_wf","error":"invalid request: moving out of workflow \"Kanban\": it does not allow \"Finished\" → category \"In progress\" (allowed: nowhere) — move the issue there first","rules":["move.graph"]}
 
 ## move closed to free workflow
 -- PATCH /api/tasks/14 200
@@ -328,11 +328,11 @@
 
 ## kanban transition refused
 -- PATCH /api/tasks/15 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Kanban\" does not allow the transition \"New\" → \"Finished\"; from \"New\" allowed: «Doing» (doing)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Kanban\" does not allow the transition \"New\" → \"Finished\"; from \"New\" allowed: «Doing» (doing)","rules":["move.graph"]}
 
 ## move in sprint to backlog status
 -- PATCH /api/tasks/16 400
-{"code":"err.task.sprint_status_new","error":"invalid request: INF-14 would be in New inside a sprint: pick a status outside New for the new process or take it out of the sprint first"}
+{"code":"err.task.sprint_status_new","error":"invalid request: INF-14 would be in New inside a sprint: pick a status outside New for the new process or take it out of the sprint first","rules":["sprint.enter.no_backlog"]}
 
 ## move in sprint keeps sprint
 -- PATCH /api/tasks/16 200
@@ -348,7 +348,7 @@
 
 ## dor warn without ack
 -- PATCH /api/tasks/17 409
-{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"]}],"warnings":["DoR: Спека"]}
+{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Спека — repeat with ack_warnings=true to move anyway","rules":["start.dor"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Спека"],"rule":"start.dor"}],"warnings":["DoR: Спека"]}
 
 ## dor warn with ack
 -- PATCH /api/tasks/17 200
@@ -360,7 +360,7 @@
 
 ## dor sprint warn without ack
 -- PATCH /api/tasks/18 409
-{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Критерии — repeat with ack_warnings=true to move anyway","unmet":[{"field":"cf_dor","label":"DoR","items":["Критерии"]}],"warnings":["DoR: Критерии"]}
+{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Критерии — repeat with ack_warnings=true to move anyway","rules":["start.dor"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Критерии"],"rule":"start.dor"}],"warnings":["DoR: Критерии"]}
 
 ## dor sprint warn with ack
 -- PATCH /api/tasks/18 200
@@ -368,7 +368,7 @@
 
 ## dor add and move warns
 -- PATCH /api/tasks/19 409
-{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Один — repeat with ack_warnings=true to move anyway","unmet":[{"field":"cf_dor","label":"DoR","items":["Один"]}],"warnings":["DoR: Один"]}
+{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Один — repeat with ack_warnings=true to move anyway","rules":["start.dor"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Один"],"rule":"start.dor"}],"warnings":["DoR: Один"]}
 
 ## dor add and move acked
 -- PATCH /api/tasks/19 200
@@ -384,7 +384,7 @@
 
 ## dor warn and transition refused
 -- PATCH /api/tasks/21 400
-{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"Backlog\" → \"Done\"; from \"Backlog\" allowed: «To Do» (ready), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)"}
+{"code":"err.wf.transition","error":"invalid request: workflow \"Strict\" does not allow the transition \"Backlog\" → \"Done\"; from \"Backlog\" allowed: «To Do» (ready), «Waiting for a decision» (waiting_owner), «Won't Do» (cancelled)","rules":["move.graph"]}
 
 ## dod add item
 -- PATCH /api/tasks/22 200
@@ -392,11 +392,11 @@
 
 ## dod block
 -- PATCH /api/tasks/22 400
-{"code":"err.rules.unmet","error":"invalid request: DOD-1: required checklist items are not checked — DoD: Тесты зелёные"}
+{"code":"err.rules.unmet","error":"invalid request: DOD-1: required checklist items are not checked — DoD: Тесты зелёные","rules":["close.dod"]}
 
 ## dod block ignores ack
 -- PATCH /api/tasks/22 400
-{"code":"err.rules.unmet","error":"invalid request: DOD-1: required checklist items are not checked — DoD: Тесты зелёные"}
+{"code":"err.rules.unmet","error":"invalid request: DOD-1: required checklist items are not checked — DoD: Тесты зелёные","rules":["close.dod"]}
 
 ## dod check and close
 -- PATCH /api/tasks/22 200
@@ -412,7 +412,7 @@
 
 ## both warn without ack
 -- PATCH /api/tasks/23 409
-{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Вход | DoD: Выход — repeat with ack_warnings=true to move anyway","unmet":[{"field":"cf_dor","label":"DoR","items":["Вход"]},{"field":"cf_dod","label":"DoD","items":["Выход"]}],"warnings":["DoR: Вход","DoD: Выход"]}
+{"code":"err.rules.warn","error":"unmet checklist items (mode warn): DoR: Вход | DoD: Выход — repeat with ack_warnings=true to move anyway","rules":["start.dor","close.dod"],"unmet":[{"field":"cf_dor","label":"DoR","items":["Вход"],"rule":"start.dor"},{"field":"cf_dod","label":"DoD","items":["Выход"],"rule":"close.dod"}],"warnings":["DoR: Вход","DoD: Выход"]}
 
 ## both warn with ack
 -- PATCH /api/tasks/23 200
@@ -424,7 +424,7 @@
 
 ## both dod block
 -- PATCH /api/tasks/23 400
-{"code":"err.rules.unmet","error":"invalid request: FRD-1: required checklist items are not checked — DoD: Выход"}
+{"code":"err.rules.unmet","error":"invalid request: FRD-1: required checklist items are not checked — DoD: Выход","rules":["close.dod"]}
 
 ## both dor only
 -- PATCH /api/tasks/23 200

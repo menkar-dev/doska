@@ -25,12 +25,13 @@ type updTx struct {
 	cfg      map[string]ChecklistCfg
 	items    map[string][]ChecklistItemState
 	parentOf int64
+	cfgOf    map[string]map[string]ChecklistCfg // by project, instead of cfg
 }
 
 func (f *updTx) call(n string) { f.calls = append(f.calls, n) }
 
-func (f *updTx) Author(a string) string { return a }
-func (f *updTx) Stamp() string          { return "2026-12-01T10:00:00.000Z" }
+func (f *updTx) Author(a string) string  { return a }
+func (f *updTx) Stamp() string           { return "2026-12-01T10:00:00.000Z" }
 func (f *updTx) Extensions() RuleSession { return nil }
 func (f *updTx) LastAuthor(context.Context, int64) string {
 	f.call("last_author")
@@ -96,13 +97,17 @@ func (f *updTx) EnsureLabels(context.Context, []string, bool, string) error {
 }
 func (f *updTx) ResolveRef(context.Context, string) (int64, error) { return 99, nil }
 func (f *updTx) ParentOf(context.Context, int64) (int64, error)    { return f.parentOf, nil }
-func (f *updTx) ChecklistFields(context.Context, string) (map[string]ChecklistView, error) {
+func (f *updTx) ChecklistFields(_ context.Context, project string) (map[string]ChecklistView, error) {
 	f.call("checklists")
 	out := map[string]ChecklistView{}
 	for _, k := range []string{FieldDoR, FieldDoD} {
 		out[k] = ChecklistView{Name: k[3:], ChecklistCfg: ChecklistCfg{Mode: "none"}}
 	}
-	for k, c := range f.cfg {
+	cfg := f.cfg
+	if f.cfgOf != nil {
+		cfg = f.cfgOf[project]
+	}
+	for k, c := range cfg {
 		out[k] = ChecklistView{Name: k[3:], ChecklistCfg: c}
 	}
 	return out, nil
@@ -215,6 +220,16 @@ func TestDecideRefusals(t *testing.T) {
 		{"move out of strict workflow", kanTask("fin", "done"), Patch{Project: str("fre"), Status: str("wip")}, "err.task.move_out_wf"},
 		{"move in sprint to backlog status", inSprint(taskIn("ready", "active"), "active"), Patch{Project: str("kan"), Status: str("new")}, "err.task.sprint_status_new"},
 		{"kanban transition", kanTask("new", "backlog"), Patch{Status: str("fin")}, "err.wf.transition"},
+		{"marked with a started status", taskIn("ready", "active"), Patch{Sprint: str("next"), Status: str("doing")}, "err.sprint.next_started"},
+		{"left the sprint started", inSprint(taskIn("ready", "active"), "active"), Patch{Sprint: str(""), Status: str("doing")}, "err.sprint.leave_started"},
+		{"left a planned sprint started", inSprint(taskIn("doing", "active"), "planned"), Patch{Sprint: str(""), Status: str("ready")}, "err.sprint.leave_started"},
+		{"opened again and left started", inSprint(taskIn("done", "done"), "active"), Patch{Sprint: str(""), Status: str("ready")}, "err.sprint.leave_started"},
+		{"left the sprint and the project started", inSprint(taskIn("doing", "active"), "active"), Patch{Project: str("kan"), Sprint: str("")}, "err.sprint.leave_started"},
+		{"closed into another sprint", inSprint(taskIn("doing", "active"), "active"), Patch{Sprint: str("B"), Status: str("done")}, "err.task.in_active_sprint"},
+		{"done into another sprint and project", inSprint(taskIn("done", "done"), "active"), Patch{Project: str("kan"), Sprint: str("B")}, "err.sprint.finished_stays"},
+		{"closed into another sprint and project", inSprint(taskIn("doing", "active"), "active"), Patch{Project: str("kan"), Sprint: str("B"), Status: str("fin")}, "err.task.in_active_sprint"},
+		{"backlog inside a sprint", inSprint(taskIn("ready", "active"), "active"), Patch{Status: str("todo")}, "err.sprint.backlog_inside"},
+		{"backlog inside a planned sprint", inSprint(taskIn("ready", "active"), "planned"), Patch{Status: str("todo")}, "err.sprint.backlog_inside"},
 		{"archived project", archived, Patch{Title: str("новое")}, "err.task.archived_project"},
 		// Два отказа сразу.
 		{"title before transition", taskIn("todo", "backlog"), Patch{Title: str(""), Status: str("done")}, "err.task.empty_title"},
@@ -332,8 +347,8 @@ func TestDecideReadsInOrder(t *testing.T) {
 	}{
 		{"stale stops at once", taskIn("todo", "backlog"), Patch{IfUpdatedAt: "x", Project: str("kan")}, nil, []string{"last_author"}},
 		{"unknown sprint before status", taskIn("todo", "backlog"), Patch{Sprint: str("zzz"), Status: str("nope")}, nil, []string{"sprint"}},
-		{"project move reads target", taskIn("doing", "active"), Patch{Project: str("kan")}, nil, []string{"project", "workflow", "claim:key", "claim:seq"}},
-		{"move out of project reads default", taskIn("doing", "active"), Patch{Project: str("")}, nil, []string{"project", "workflow", "claim:key", "claim:seq"}},
+		{"project move reads target", taskIn("doing", "active"), Patch{Project: str("kan")}, nil, []string{"project", "workflow", "claim:key", "claim:seq", "checklists"}},
+		{"move out of project reads default", taskIn("doing", "active"), Patch{Project: str("")}, nil, []string{"project", "workflow", "claim:key", "claim:seq", "checklists"}},
 		{"labels claimed after reads", taskIn("todo", "backlog"), Patch{Tags: &[]string{"x"}}, nil, []string{"claim:labels"}},
 		{"title only reads nothing", taskIn("todo", "backlog"), Patch{Title: str("новое")}, nil, nil},
 		{"one config read per transition", freTask("open", "backlog"), Patch{Status: str("closed")},
@@ -441,5 +456,91 @@ func TestDecideMoveInSprintToSimpleProject(t *testing.T) {
 	d, err := decide(context.Background(), tx, &cur, Patch{Project: str("kan"), Status: str("new")}, nil)
 	if err != nil || d.next.Status != "new" {
 		t.Fatalf("%+v %v", d, err)
+	}
+}
+
+// A project's lists are asked when an issue comes to it and when it leaves with another category.
+func TestDecideProjectMoveAsksRules(t *testing.T) {
+	block, warn := ChecklistCfg{Enabled: true, Mode: "block"}, ChecklistCfg{Enabled: true, Mode: "warn"}
+	infra := func(field string, c ChecklistCfg) map[string]map[string]ChecklistCfg {
+		return map[string]map[string]ChecklistCfg{"infra": {field: c}}
+	}
+	fre := func(field string, c ChecklistCfg) map[string]map[string]ChecklistCfg {
+		return map[string]map[string]ChecklistCfg{"fre": {field: c}}
+	}
+	for _, c := range []struct {
+		name  string
+		cur   State
+		p     Patch
+		cfg   map[string]map[string]ChecklistCfg
+		rules []string // nil: passes
+	}{
+		{"done comes in", freTask("closed", "done"), Patch{Project: str("infra")}, infra(FieldDoD, block), []string{RuleCloseDoD}},
+		{"started comes in", freTask("wip", "active"), Patch{Project: str("infra")}, infra(FieldDoR, block), []string{RuleStartDoR}},
+		{"warned", freTask("closed", "done"), Patch{Project: str("infra")}, infra(FieldDoD, warn), []string{RuleCloseDoD}},
+		{"acknowledged", freTask("closed", "done"), Patch{Project: str("infra"), AckWarnings: true}, infra(FieldDoD, warn), nil},
+		{"backlog comes in", freTask("open", "backlog"), Patch{Project: str("infra")}, infra(FieldDoR, block), nil},
+		{"started, closing comes later", freTask("wip", "active"), Patch{Project: str("infra")}, infra(FieldDoD, block), nil},
+		{"leaves closed", taskIn("doing", "active"), Patch{Project: str("fre"), Status: str("closed")}, infra(FieldDoD, block), []string{RuleCloseDoD}},
+		{"leaves started", func() State { s := taskIn("todo", "backlog"); return s }(), Patch{Project: str("fre"), Status: str("wip")}, infra(FieldDoR, block), []string{RuleStartDoR}},
+		{"leaves as it is", taskIn("doing", "active"), Patch{Project: str("fre")}, infra(FieldDoR, block), nil},
+		{"closes on the way in", taskIn("doing", "active"), Patch{Project: str("fre"), Status: str("closed")}, fre(FieldDoD, block), []string{RuleCloseDoD}},
+	} {
+		tx := newUpdTx()
+		tx.cfgOf = c.cfg
+		unmet := []ChecklistItemState{{ID: "a", Text: "Spec", Required: true}}
+		tx.items = map[string][]ChecklistItemState{FieldDoR: unmet, FieldDoD: unmet}
+		_, err := decide(context.Background(), tx, &c.cur, c.p, nil)
+		if (err == nil) != (c.rules == nil) || !slices.Equal(RulesOf(err), c.rules) {
+			t.Errorf("%s: %v %v, want %v", c.name, err, RulesOf(err), c.rules)
+		}
+	}
+}
+
+func TestDecideLeavesSprintByTheUsualWay(t *testing.T) {
+	in := func(status, category, state string) State {
+		s := taskIn(status, category)
+		s.SprintID, s.SprintName, s.SprintState = i64(10), "A", state
+		return s
+	}
+	for _, c := range []struct {
+		name string
+		cur  State
+		p    Patch
+		want string
+	}{
+		{"through the queue", in("doing", "active", "active"), Patch{Sprint: str("")}, "todo"},
+		{"the same with the backlog named", in("doing", "active", "active"), Patch{Sprint: str(""), Status: str("todo")}, "todo"},
+		{"backlog named, direct way", in("ready", "active", "active"), Patch{Sprint: str(""), Status: str("todo")}, "todo"},
+		{"to another sprint as it is", in("doing", "active", "active"), Patch{Sprint: str("B")}, "doing"},
+		{"opened again in a closed sprint", in("done", "done", "closed"), Patch{Sprint: str(""), Status: str("ready")}, "ready"},
+		{"done leaves a planned sprint", in("done", "done", "planned"), Patch{Sprint: str("")}, "done"},
+	} {
+		d, err := decide(context.Background(), newUpdTx(), &c.cur, c.p, nil)
+		if err != nil || d.next.Status != c.want {
+			t.Errorf("%s: %+v %v, want %s", c.name, d, err, c.want)
+		}
+	}
+}
+
+func TestRefusalsNameTheRule(t *testing.T) {
+	in := taskIn("doing", "active")
+	in.SprintID, in.SprintName, in.SprintState = i64(10), "A", "active"
+	done := in
+	done.Status, done.StatusLabel, done.Category = "done", "Done", "done"
+	for _, c := range []struct {
+		cur  State
+		p    Patch
+		rule string
+	}{
+		{in, Patch{Status: str("todo")}, RuleMoveGraph},
+		{taskIn("ready", "active"), Patch{Status: str("todo"), Sprint: str("A")}, RuleSprintNoBacklog},
+		{done, Patch{Sprint: str("")}, RuleSprintFinished},
+		{in, Patch{Sprint: str(""), Status: str("ready")}, RuleSprintLeave},
+		{in, Patch{Sprint: str("next")}, RuleSprintPostpone},
+	} {
+		if _, err := decide(context.Background(), newUpdTx(), &c.cur, c.p, nil); !slices.Equal(RulesOf(err), []string{c.rule}) {
+			t.Errorf("%+v: %v %v, want %s", c.p, err, RulesOf(err), c.rule)
+		}
 	}
 }

@@ -364,6 +364,9 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 		if err != nil {
 			return err
 		}
+		if res.Archived, err = tx.ArchivedSprintTasks(ctx, id); err != nil {
+			return err
+		}
 		// до закрытия, пока спринт активен
 		if err := tx.SnapBurndown(ctx); err != nil {
 			return err
@@ -426,7 +429,10 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 			}
 			tail = Ev("au.sp_tail", len(open), dest)
 		}
-		return u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_done", sp.Name, sp.DonePoints, sp.Points, committed, tail))
+		if err := u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_done", sp.Name, sp.DonePoints, sp.Points, committed, tail)); err != nil || len(res.Archived) == 0 {
+			return err
+		}
+		return u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_archived_kept", sp.Name, len(res.Archived)))
 	})
 	if err != nil {
 		return nil, err

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 type Lists interface {
@@ -35,24 +36,67 @@ const (
 	FieldDoD = "cf_dod"
 )
 
+// Names of the rules of the standard process. They go out in refusals and are never renamed.
+const (
+	RuleCreateBacklog   = "create.status.backlog"
+	RuleStartDoR        = "start.dor"
+	RuleCloseDoD        = "close.dod"
+	RuleMoveGraph       = "move.graph"
+	RuleSprintNoBacklog = "sprint.enter.no_backlog"
+	RuleSprintFinished  = "sprint.leave.finished"
+	RuleSprintLeave     = "sprint.leave.status"
+	RuleSprintPostpone  = "sprint.postpone.status"
+)
+
+// RuledError is a refusal with the names of the standard rules behind it.
+type RuledError struct {
+	Rules []string
+	Err   error
+}
+
+func (e *RuledError) Error() string { return e.Err.Error() }
+func (e *RuledError) Unwrap() error { return e.Err }
+
+func ruled(rule string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return &RuledError{Rules: []string{rule}, Err: err}
+}
+
+// RulesOf names the standard rules that refused or warned; nil when none of them did.
+func RulesOf(err error) []string {
+	var re *RuledError
+	if errors.As(err, &re) {
+		return re.Rules
+	}
+	var out []string
+	for _, l := range UnmetOf(err) {
+		if l.Rule != "" && !slices.Contains(out, l.Rule) {
+			out = append(out, l.Rule)
+		}
+	}
+	return out
+}
+
 type transitionRule struct {
-	field, label, validator string
-	applies                 func(from, to string) bool
+	name, field, label, validator string
+	applies                       func(from, to string) bool
 }
 
 // Отменённая не проверяется; возврат из cancelled в работу — не выход из Backlog, DoR не срабатывает.
 var transitionRules = []transitionRule{
-	{FieldDoR, "DoR", "checklist_complete", func(from, to string) bool {
+	{RuleStartDoR, FieldDoR, "DoR", "checklist_complete", func(from, to string) bool {
 		return from == "backlog" && to != "backlog" && to != "cancelled"
 	}},
-	{FieldDoD, "DoD", "checklist_complete", func(from, to string) bool {
+	{RuleCloseDoD, FieldDoD, "DoD", "checklist_complete", func(from, to string) bool {
 		return to == "done" && from != "done"
 	}},
 }
 
 type ruleHit struct {
-	field, label string
-	unmet        []string
+	rule, field, label string // rule is "" for an extension
+	unmet              []string
 }
 
 // Структурой: в тексте пункта может быть «; ».
@@ -60,6 +104,7 @@ type UnmetList struct {
 	Field string   `json:"field"`
 	Label string   `json:"label"`
 	Items []string `json:"items"`
+	Rule  string   `json:"rule,omitempty"`
 }
 
 func (h ruleHit) String() string { return h.label + ": " + strings.Join(h.unmet, "; ") }
@@ -111,7 +156,7 @@ func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to
 		if len(unmet) == 0 {
 			continue
 		}
-		hit := ruleHit{field: r.field, label: r.label, unmet: unmet}
+		hit := ruleHit{rule: r.name, field: r.field, label: r.label, unmet: unmet}
 		if c.Mode == "block" {
 			block = append(block, hit)
 		} else {
@@ -121,41 +166,67 @@ func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to
 	return block, warn, nil
 }
 
-// block — 400, warn без ack — WarnError.
-// ask is nil when no extension has a say.
-func CheckTransition(ctx context.Context, l Lists, ack bool, warned *[]string, project, custom, from, to string, handle any, ask *ruleCall) ([]i18n.M, error) {
-	block, warn, err := evalTransitionRules(ctx, l, project, custom, from, to)
-	if err != nil {
-		return nil, err
-	}
-	if len(block) > 0 {
-		parts := make([]string, len(block))
-		for i, h := range block {
-			parts[i] = h.String()
-		}
-		return nil, i18n.Invalid("err.rules.unmet", handle, strings.Join(parts, " | "))
-	}
+// statusStep is one change of status put to the rules of one project.
+type statusStep struct {
+	state    *State            // the issue as the step leaves it, in the project whose rules are asked
+	from, to *workflow.WStatus // from is nil for an issue that is new to the project
+	fromCat  string
+	simple   bool // packages do not act in a simple project
+}
+
+type stepsAsk struct {
+	handle   any
+	who      string
+	task     int64
+	custom   string
+	tags     []string // nil: read them
+	blockers []int64  // of a new issue, which has no links yet
+	ack      bool
+	warned   *[]string
+}
+
+// askRules is the only place where a write asks the rules. A refusal of any step (400) comes before the warnings of
+// all of them (WarnError, without ack).
+func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []statusStep) ([]i18n.M, error) {
 	var events []i18n.M
-	var refused []RuleRefusal
-	if ask != nil {
-		answers, err := ask.move.answers(ctx, ask.tx, ask.session)
+	var warn []ruleHit
+	for _, st := range steps {
+		block, soft, err := evalTransitionRules(ctx, tx, st.state.Project, a.custom, st.fromCat, st.to.Category)
 		if err != nil {
 			return nil, err
 		}
-		for _, a := range answers {
+		if len(block) > 0 {
+			parts, names := make([]string, len(block)), make([]string, len(block))
+			for i, h := range block {
+				parts[i], names[i] = h.String(), h.rule
+			}
+			return nil, &RuledError{Rules: names, Err: i18n.Invalid("err.rules.unmet", a.handle, strings.Join(parts, " | "))}
+		}
+		answers, err := askExtensions(ctx, tx, a, st)
+		if err != nil {
+			return nil, err
+		}
+		var refused []RuleRefusal
+		for _, x := range answers {
 			switch {
-			case a.Kind == RuleRefuse:
-				refused = append(refused, RuleRefusal{Name: a.Name, Text: a.Text})
-			case a.Kind == RuleBroken && a.Strict:
-				refused = append(refused, RuleRefusal{Name: a.Name, Text: Ev("ev.ext_strict", a.Reason)})
-			case a.Kind == RuleBroken:
-				events = append(events, Ev("ev.ext_broke", a.Name, a.Reason))
-			case a.Kind == RuleWarn:
-				warn = append(warn, ruleHit{field: "ext:" + a.ID, label: a.Name, unmet: []string{a.Text}})
+			case x.Kind == RuleRefuse:
+				refused = append(refused, RuleRefusal{Name: x.Name, Text: x.Text})
+			case x.Kind == RuleBroken && x.Strict:
+				refused = append(refused, RuleRefusal{Name: x.Name, Text: Ev("ev.ext_strict", x.Reason)})
+			case x.Kind == RuleBroken:
+				events = append(events, Ev("ev.ext_broke", x.Name, x.Reason))
+			case x.Kind == RuleWarn:
+				soft = append(soft, ruleHit{field: "ext:" + x.ID, label: x.Name, unmet: []string{x.Text}})
 			}
 		}
 		if len(refused) > 0 {
-			return nil, &RefusedError{Handle: handle, To: ask.move.to.Label, Simple: ask.move.simple, List: refused}
+			return nil, &RefusedError{Handle: a.handle, To: st.to.Label, List: refused}
+		}
+		for _, h := range soft {
+			same := func(x ruleHit) bool { return x.field == h.field && slices.Equal(x.unmet, h.unmet) }
+			if !slices.ContainsFunc(warn, same) {
+				warn = append(warn, h)
+			}
 		}
 	}
 	if len(warn) == 0 {
@@ -165,20 +236,29 @@ func CheckTransition(ctx context.Context, l Lists, ack bool, warned *[]string, p
 	var lists []UnmetList
 	for _, h := range warn {
 		warnings = append(warnings, h.String())
-		lists = append(lists, UnmetList{Field: h.field, Label: h.label, Items: h.unmet})
+		lists = append(lists, UnmetList{Field: h.field, Label: h.label, Items: h.unmet, Rule: h.rule})
 		key := "ev.moved_unmet"
-		if strings.HasPrefix(h.field, "ext:") {
+		if h.rule == "" {
 			key = "ev.ext_warned"
 		}
 		events = append(events, Ev(key, h.label, strings.Join(h.unmet, "; ")))
 	}
-	if !ack {
+	if !a.ack {
 		return nil, &WarnError{Warnings: warnings, Unmet: lists}
 	}
-	if warned != nil {
-		*warned = append(*warned, warnings...)
+	if a.warned != nil {
+		*a.warned = append(*a.warned, warnings...)
 	}
 	return events, nil
+}
+
+func askExtensions(ctx context.Context, tx RuleFacts, a stepsAsk, st statusStep) ([]RuleAnswer, error) {
+	s := tx.Extensions()
+	if s == nil || st.simple || !s.Wants(st.state.Project) {
+		return nil, nil
+	}
+	m := moveAsk{task: a.task, who: a.who, state: st.state, from: st.from, to: st.to, tags: a.tags, blockers: a.blockers}
+	return m.answers(ctx, tx, s)
 }
 
 func UnmetOf(err error) []UnmetList {
@@ -195,18 +275,4 @@ func WarnsOf(err error) []string {
 		return we.Warnings
 	}
 	return nil
-}
-
-type ruleCall struct {
-	tx      RuleFacts
-	session RuleSession
-	move    *moveAsk
-}
-
-func askRules(tx RuleFacts, m *moveAsk) *ruleCall {
-	s := tx.Extensions()
-	if s == nil || !s.Wants(m.state.Project) {
-		return nil
-	}
-	return &ruleCall{tx, s, m}
 }
