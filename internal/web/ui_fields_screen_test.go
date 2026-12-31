@@ -134,7 +134,7 @@ func TestBrowserCustomFieldsInline(t *testing.T) {
 			u.openRow(key)
 			var says string
 			u.js(`document.querySelector('.yt-pop .opt[data-value=""]').textContent.trim()`, &says)
-			if says != "× Clear" {
+			if says != "Clear" {
 				u.Errorf("%s: the line that clears says %q", key, says)
 			}
 			u.click(`.yt-pop .opt[data-value=""]`)

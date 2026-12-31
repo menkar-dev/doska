@@ -839,6 +839,8 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .fr[data-field=sprint] .yt-pop .opt[aria-selected="true"]::after { position: absolute; right: 8px; top: 6px; }
 .yt-pop .opt[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .yt-pop .opt.free { color: var(--link); }
+.yt-pop .opt.wipe { position: relative; margin-bottom: 9px; }
+.yt-pop .opt.wipe::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; border-bottom: 1px solid var(--line); }
 /* names at their limit wrap inside a popup */
 .yt-pop .opt, .yt-pop .grp, .yt-pop .note { overflow-wrap: anywhere; }
 .yt-pop .opt :is(.pill, .tag, .who, .proj, .ver) { min-width: 0; white-space: normal; }
