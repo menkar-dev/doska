@@ -332,7 +332,7 @@
 
 ## move in sprint to backlog status
 -- PATCH /api/tasks/16 400
-{"code":"err.task.sprint_status_new","error":"invalid request: INF-14 would be in New inside a sprint: pick a status outside New for the new process or take it out of the sprint first","rules":["sprint.enter.no_backlog"]}
+{"code":"err.task.move_project_wf","error":"invalid request: moving to a project with workflow \"Kanban\": the issue would land in \"Doing\", and \"New\" is not allowed from there; allowed: «Doing» (doing), «Finished» (finished)","rules":["move.graph"]}
 
 ## move in sprint keeps sprint
 -- PATCH /api/tasks/16 200

@@ -36,6 +36,7 @@ type BulkFailure struct {
 	// Extensions that refused this issue, and the status it was refused.
 	Refused []RefusedItem `json:"refused,omitempty"`
 	To      string        `json:"to,omitempty"`
+	Event   string        `json:"event,omitempty"` // what was refused: create, status, sprint.enter, sprint.leave
 }
 
 func FailureOf(id int64, err error) BulkFailure {
@@ -65,7 +66,7 @@ func (e *BulkError) LocalFailures(lang string) []BulkFailure {
 			out[i].Error = i18n.ErrText(lang, out[i].Err)
 			var re *RefusedError
 			if errors.As(out[i].Err, &re) {
-				out[i].Refused, out[i].To = re.Items(lang), re.To
+				out[i].Refused, out[i].To, out[i].Event = re.Items(lang), re.To, re.Event
 			}
 		}
 	}

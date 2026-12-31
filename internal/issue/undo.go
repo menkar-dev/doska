@@ -35,7 +35,7 @@ func UndoMove(ctx context.Context, r Repo, in UndoInput) (*BatchOut, error) {
 }
 
 // written after the move by the same change
-var moveNotes = []string{"ev.moved_unmet", "ev.ext_warned", "ev.ext_broke", "ev.ext_off"}
+var moveNotes = []string{"ev.moved_unmet", "ev.ext_warned", "ev.ext_warned_other", "ev.ext_broke", "ev.ext_broke_other", "ev.ext_off"}
 
 type sprintMove struct {
 	from, to             any

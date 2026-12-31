@@ -49,6 +49,7 @@ var exceptions = map[string]exception{
 	"internal/store/attachment_repo.go:scanAttachments":           {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/pg_kit.go:PgTemplate":                         {"d54bfb2b", "тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/pg_kit.go:PgTestMain":                         {"b41e4bc3", "тестовый набор: имя базы генерируется PgRandName"},
+	"internal/store/new_board_kit.go:OpenNewBoard":                {"3cb6f489", "тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/pg_kit.go:openMemSeeded":                      {"eaefd22d", "тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/entry_repo.go:Feed":                           {"245be625", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
 	"internal/store/write.go:InsertID":                            {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},
@@ -94,6 +95,14 @@ var exceptions = map[string]exception{
 	"internal/store/demo_repo.go:demoRemoveUser":                  {"a3b63bcf", "литералы из таблицы в самой функции"},
 	"internal/store/demo_repo.go:exists":                          {"e4db10a7", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/demo_repo.go:freeName":                        {"ff9d86b0", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
+
+	"internal/store/rule_read_repo.go:QueryContext":                   {"03b4233f", "a wrapper with a limit of time: the query comes from ruleIssues and the compiler of JQL"},
+	"internal/store/rule_read_repo.go:QueryRowContext":                {"e4db10a7", "the same wrapper for one row"},
+	"internal/store/rule_read_repo.go:ruleIssues":                     {"03b4233f", "a wrapper: the query comes as an argument, its callers are checked here"},
+	"internal/store/rule_read_repo.go:read":                           {"b324ace9", "a number of milliseconds: SET takes no placeholders"},
+	"internal/store/rule_read_repo.go:RuleRelated":                    {"b2f66c16", "the condition is from the table ruleRelations, the issue is a placeholder"},
+	"internal/store/rule_read_repo.go:RuleSearch":                     {"45bab48b", "the query of the JQL compiler, its values are placeholders"},
+	"internal/store/extension_answers_repo.go:LatestExtensionAnswers": {"a47288a6", "AndVis — ключи проектов проверенного вида; расширение и предел — плейсхолдерами"},
 }
 
 var sqlCalls = map[string]bool{"Query": true, "QueryRow": true, "Exec": true, "Prepare": true}
@@ -106,6 +115,7 @@ var sqlHelpers = map[string]int{
 	"liteLines": 2, "pgLines": 2,
 	"exists": 1, "freeName": 1, "first": 1,
 	"runRow": 1, "runRows": 1, "runMoved": 1, "runnerRow": 1, "runnerRows": 1,
+	"ruleIssues": 3,
 }
 
 // любого получателя, включая интерфейсы, и обёртки из sqlHelpers

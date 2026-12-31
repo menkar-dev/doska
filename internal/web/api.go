@@ -79,7 +79,7 @@ func writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	var re *issue.RefusedError
 	if errors.As(err, &re) {
-		body["refused"], body["to"], body["simple"] = re.Items(lang), re.To, false
+		body["refused"], body["to"], body["event"], body["simple"] = re.Items(lang), re.To, re.Event, false
 	}
 	var ce *store.ConfirmError
 	if errors.As(err, &ce) {

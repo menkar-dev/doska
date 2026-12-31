@@ -57,22 +57,34 @@
     later(T("js.extensions.installed"));
   }
 
+  if (document.getElementById("dlg-rule")) {
+    window.TB.creators.rule = async () => {
+      const d = await window.TB.keyedDialog("dlg-rule", {
+        submit: async (v) => {
+          const taken = await api("GET", path(v.id)).then(() => true, (e) => { if (e.status === 404) return false; throw e; });
+          if (taken) throw new Error(T("js.extensions.id_taken"));
+          return v;
+        },
+      });
+      if (d) location.href = "/settings/new-rule?" + new URLSearchParams(d);
+    };
+  }
+
   const admin = document.querySelector("[data-ext-admin]");
   if (admin) {
-    const input = admin.querySelector("[data-ext-file]");
-    if (input) {
-      input.addEventListener("change", () => {
-        const f = input.files[0];
-        input.value = "";
-        if (f) install(f).catch(fail);
-      });
-    }
+    admin.addEventListener("change", (e) => {
+      const input = e.target;
+      if (!input.matches("[data-ext-file]")) return;
+      const f = input.files[0];
+      input.value = "";
+      if (f) install(f).catch(fail);
+    }, true);
     admin.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       const holder = b.closest("[data-ext]"), id = holder && holder.dataset.ext;
       try {
-        if (b.hasAttribute("data-ext-install")) input.click();
+        if (b.hasAttribute("data-ext-install")) admin.querySelector("[data-ext-file]").click();
         else if (b.hasAttribute("data-ext-on") || b.hasAttribute("data-ext-off")) {
           await api("PUT", path(id), { enabled: b.hasAttribute("data-ext-on") });
           later(T("js.extensions.saved"));

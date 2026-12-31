@@ -129,6 +129,8 @@ Launch agents on your computer from an issue: [docs/runner.md](docs/runner.md).
 
 Your own fields of an issue, defined over REST: [docs/fields.md](docs/fields.md).
 
+Write your own rule before a status change, in Lua: [docs/extensions.md](docs/extensions.md).
+
 Settings, access, backups and [moving from SQLite](docs/setup.md#coming-from-sqlite): [docs/setup.md](docs/setup.md).
 
 ## License
@@ -136,3 +138,6 @@ Settings, access, backups and [moving from SQLite](docs/setup.md#coming-from-sql
 Copyright (C) 2026 menkar-dev. [GNU AGPL-3.0](LICENSE): use Doska for anything, also at work and for money. If you change it
 and give it to others, or let them use it over a network, give them the source of your version under the same license.
 Version 0.9.0 stays under MIT.
+
+The editor of rules is [CodeMirror 6](https://codemirror.net) (MIT), built into one file; the licences of all its packages
+are at the top of [codemirror.js](internal/web/web/static/vendor/codemirror.js).

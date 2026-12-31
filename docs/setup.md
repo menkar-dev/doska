@@ -38,7 +38,7 @@ the `environment` of the `doska` service.
 | Variable | Default | Meaning |
 |---|---|---|
 | `DOSKA_DEMO` | `on` | `off`: a new board gets no demo project |
-| `DOSKA_EXTENSIONS` | `off` | `on`: [extensions](extensions.md), a trial. Without it no extension rule is asked, whatever is installed |
+| `DOSKA_EXTENSIONS` | `on` | `off`: no extension rule is asked, whatever is installed |
 | `BACKUP_KEEP` | `14` | files of deleted attachments are removed after this many days plus one; keep it no smaller than `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB` | `10` | size limit of one attachment, 1–1024 |
 | `ATTACH_TOTAL_MB` | `2048` | size limit of all attachments, `0`: no limit |

@@ -56,7 +56,7 @@ func TestPgUpgradeToCustomFields(t *testing.T) {
 	PgMigrations = all
 	Must(t, MigratePG(ctx, url))
 	Must(t, MigratePG(ctx, url))
-	pgApplyFile(t, old, "schema_pg_033_custom_fields.sql")
+	pgApplyFile(t, old, "schema_pg_035_custom_fields.sql")
 	s, err := OpenPG(url, time.Hour)
 	Must(t, err)
 	defer s.Close()

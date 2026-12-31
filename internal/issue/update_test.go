@@ -144,11 +144,28 @@ func freeWF() *workflow.Workflow {
 	}}
 }
 
+// no queue: To Do is the backlog outside a sprint and the queue inside one
+func flatWF() *workflow.Workflow {
+	return &workflow.Workflow{ID: 4, Name: "Flat", Statuses: []workflow.WStatus{
+		{Key: "to_do", Label: "To Do", Category: "backlog"},
+		{Key: "busy", Label: "Busy", Category: "active"},
+		{Key: "over", Label: "Over", Category: "done"},
+	}, Transitions: []workflow.Transition{{From: "to_do", To: "busy"}, {From: "busy", To: "to_do"}, {From: "busy", To: "over"}, {From: "over", To: "to_do"}}}
+}
+
+// the own columns of a simple project
+func ownWF() *workflow.Workflow {
+	return &workflow.Workflow{ID: 5, Name: "sim (simple)", Project: "sim", Statuses: []workflow.WStatus{
+		{Key: "first", Label: "First", Category: "backlog"},
+		{Key: "second", Label: "Second", Category: "active"},
+	}}
+}
+
 func newUpdTx() *updTx {
-	s, k, f := strictWF(), kanbanWF(), freeWF()
+	s, k, f, flat, own := strictWF(), kanbanWF(), freeWF(), flatWF(), ownWF()
 	return &updTx{
-		wfs:      map[int64]*workflow.Workflow{1: s, 2: k, 3: f},
-		projects: map[string]*workflow.Workflow{"infra": s, "kan": k, "fre": f, "old": s},
+		wfs:      map[int64]*workflow.Workflow{1: s, 2: k, 3: f, 4: flat, 5: own},
+		projects: map[string]*workflow.Workflow{"infra": s, "kan": k, "fre": f, "old": s, "nq": flat, "sim": own},
 		archived: map[string]bool{"old": true},
 		sprints:  map[string]int64{"A": 10, "B": 11, "Closed": 12},
 		closed:   map[string]bool{"Closed": true},
@@ -170,6 +187,13 @@ func freTask(status, category string) State {
 	return st
 }
 
+func flatTask(status, category string) State {
+	st := taskIn(status, category)
+	st.Project, st.WorkflowID, st.Key = "nq", 4, "NQ-5"
+	st.StatusLabel = map[string]string{"to_do": "To Do", "busy": "Busy", "over": "Over"}[status]
+	return st
+}
+
 func str(s string) *string { return &s }
 func i64(n int64) *int64   { return &n }
 func i(n int) *int         { return &n }
@@ -188,6 +212,8 @@ func TestDecideRefusals(t *testing.T) {
 		s.Project, s.WorkflowID = "kan", 2
 		return s
 	}
+	simTask := taskIn("second", "active")
+	simTask.Project, simTask.WorkflowID, simTask.StatusLabel = "sim", 5, "Second"
 
 	cases := []struct {
 		name string
@@ -218,7 +244,8 @@ func TestDecideRefusals(t *testing.T) {
 		{"foreign workflow step", taskIn("doing", "active"), Patch{Project: str("kan"), Status: str("new")}, "err.task.move_project_wf"},
 		{"foreign workflow unknown status", taskIn("doing", "active"), Patch{Project: str("kan"), Status: str("review")}, "err.wf.status_unknown"},
 		{"move out of strict workflow", kanTask("fin", "done"), Patch{Project: str("fre"), Status: str("wip")}, "err.task.move_out_wf"},
-		{"move in sprint to backlog status", inSprint(taskIn("ready", "active"), "active"), Patch{Project: str("kan"), Status: str("new")}, "err.task.sprint_status_new"},
+		{"move in sprint to backlog status", inSprint(kanTask("new", "backlog"), "active"), Patch{Project: str("infra"), Status: str("todo")}, "err.task.sprint_status_new"},
+		{"sprint and the first column of a simple project", simTask, Patch{Sprint: str("A"), Status: str("first")}, "err.task.sprint_status"},
 		{"kanban transition", kanTask("new", "backlog"), Patch{Status: str("fin")}, "err.wf.transition"},
 		{"marked with a started status", taskIn("ready", "active"), Patch{Sprint: str("next"), Status: str("doing")}, "err.sprint.next_started"},
 		{"left the sprint started", inSprint(taskIn("ready", "active"), "active"), Patch{Sprint: str(""), Status: str("doing")}, "err.sprint.leave_started"},
@@ -320,6 +347,41 @@ func TestDecideOutcome(t *testing.T) {
 	d, err = decide(context.Background(), tx, &cur, Patch{Status: str("ready")}, nil)
 	if err != nil || d.next.SprintID != nil || len(d.events) != 2 {
 		t.Fatalf("переоткрытая задача выходит из закрытого спринта: %+v %v", d, err)
+	}
+}
+
+// Without a queue the backlog status holds the issues of a sprint, however the sprint and the status are named.
+func TestDecideSprintWithoutQueue(t *testing.T) {
+	in := func(s State, sprint int64) State {
+		s.SprintID, s.SprintName, s.SprintState = i64(sprint), "A", "active"
+		return s
+	}
+	for _, c := range []struct {
+		name   string
+		cur    State
+		p      Patch
+		status string
+		sprint int64
+	}{
+		{"started outside, a sprint and To Do named", flatTask("busy", "active"), Patch{Sprint: str("A"), Status: str("to_do")}, "to_do", 10},
+		{"started in a sprint, another sprint and To Do named", in(flatTask("busy", "active"), 10), Patch{Sprint: str("B"), Status: str("to_do")}, "to_do", 11},
+		{"back to To Do inside the sprint", in(flatTask("busy", "active"), 10), Patch{Status: str("to_do")}, "to_do", 10},
+		{"into a sprint as it is", flatTask("to_do", "backlog"), Patch{Sprint: str("A")}, "to_do", 10},
+		{"done opened again stays in the sprint", in(flatTask("over", "done"), 10), Patch{Status: str("to_do")}, "to_do", 10},
+		{"to a project of another workflow without a queue", in(flatTask("to_do", "backlog"), 10), Patch{Project: str("kan")}, "new", 10},
+		{"from a workflow with a queue, To Do named", in(taskIn("ready", "active"), 10), Patch{Project: str("nq"), Status: str("to_do")}, "to_do", 10},
+		{"into the queue of a workflow that has one", in(flatTask("to_do", "backlog"), 10), Patch{Project: str("infra")}, "ready", 10},
+		{"the same with the sprint named on the way", flatTask("to_do", "backlog"), Patch{Project: str("infra"), Sprint: str("A")}, "ready", 10},
+	} {
+		cur := c.cur
+		d, err := decide(context.Background(), newUpdTx(), &cur, c.p, nil)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if d.next.Status != c.status || d.next.SprintID == nil || *d.next.SprintID != c.sprint {
+			t.Errorf("%s: %s in sprint %v, want %s in %d", c.name, d.next.Status, OptID(d.next.SprintID), c.status, c.sprint)
+		}
 	}
 }
 

@@ -36,6 +36,9 @@ type File struct {
 type Limits struct {
 	Time   time.Duration
 	Memory uint64
+	Trial  bool    // not a live change: a call left behind takes no place of the live ones
+	Print  *Output // what print writes to; nil: nowhere, as on a working board
+	Read   Reader
 }
 
 // Verdict of a rule; an empty Kind lets the change pass.
@@ -57,13 +60,18 @@ type Error struct{ Text string }
 func (e *Error) Error() string { return e.Text }
 
 // Program is the compiled form of a package. It is shared between calls and never changes.
-type Program struct{ units []*code.Unit }
+type Program struct {
+	units  []*code.Unit
+	left   atomic.Int32 // its calls left behind
+	tables []Table
+	status bool
+}
 
 var compileLimits = Limits{Time: time.Second, Memory: 64 << 20}
 
 // Compile builds the files, in the order given, and runs them once, within the limits of a call, to see that they
 // register a rule.
-func Compile(files []File, settings map[string]any, trial Limits) (*Program, error) {
+func Compile(files []File, settings map[string]any, l Limits) (*Program, error) {
 	p := &Program{}
 	r, _ := newRuntime()
 	err := guard(r, compileLimits, func() error {
@@ -82,9 +90,11 @@ func Compile(files []File, settings map[string]any, trial Limits) (*Program, err
 	if err != nil {
 		return nil, err
 	}
-	if _, err := p.bounded(nil, settings, trial); err != nil {
+	g, err := p.load(settings, l)
+	if err != nil {
 		return nil, err
 	}
+	p.tables, p.status = g.tables, !g.status.IsNil()
 	return p, nil
 }
 
@@ -94,92 +104,141 @@ func (p *Program) Run(event, settings map[string]any, l Limits) (Verdict, error)
 	if event == nil {
 		event = map[string]any{}
 	}
-	return p.bounded(event, settings, l)
+	return p.bounded("", event, settings, l)
+}
+
+// load runs the files and asks nothing.
+func (p *Program) load(settings map[string]any, l Limits) (*loaded, error) {
+	r, err := p.wait(l, func(read reader) (result, error) { return p.run("", nil, settings, l, read) })
+	return r.loaded, err
+}
+
+func (p *Program) bounded(name string, event, settings map[string]any, l Limits) (Verdict, error) {
+	r, err := p.wait(l, func(read reader) (result, error) { return p.run(name, event, settings, l, read) })
+	return r.verdict, err
+}
+
+type result struct {
+	verdict Verdict
+	loaded  *loaded
 }
 
 // The engine looks at its clock once in 10 000 steps, and one step may compare two strings of megabytes. So the call
 // has its own goroutine, left behind at the limit; the engine ends it at its next look.
 const (
-	maxAbandoned = 4
+	maxAbandoned = 4 // of live changes, all programs together
+	maxTrial     = 2 // of the editor, tests and packing
+	maxOfOne     = 2 // of one program: the others keep their places
 	graceTime    = 10 * time.Millisecond
 )
 
-var abandoned atomic.Int32
+var abandoned, abandonedTrial atomic.Int32
 
-// bounded touches nothing of the caller after it returns: the goroutine only reads the program and the event.
-func (p *Program) bounded(event, settings map[string]any, l Limits) (Verdict, error) {
-	if abandoned.Load() >= maxAbandoned {
-		return Verdict{}, ErrBusy
+// wait touches nothing of the caller after it returns but Output: the goroutine only reads the program and the event. What
+// the rule reads of the board is read here, on the goroutine of the write, so a call left behind never holds its transaction.
+func (p *Program) wait(l Limits, run func(reader) (result, error)) (result, error) {
+	all, most := &abandoned, int32(maxAbandoned)
+	if l.Trial {
+		all, most = &abandonedTrial, maxTrial
 	}
-	type result struct {
-		v   Verdict
+	if all.Load() >= most || p.left.Load() >= maxOfOne {
+		return result{}, ErrBusy
+	}
+	type end struct {
+		result
 		err error
 	}
-	done := make(chan result, 1)
+	done := make(chan end, 1)
 	var settled atomic.Bool // by whoever comes first: the end of the call or the end of the waiting
+	asks, gone, until := make(chan boardAsk), make(chan struct{}), time.Now().Add(l.Time)
+	defer close(gone)
 	go func() {
-		v, err := p.run(event, settings, l)
+		v, err := run(func(name string, args []any) (any, error) { return askFor(asks, gone, name, args) })
 		if !settled.CompareAndSwap(false, true) {
-			abandoned.Add(-1)
+			all.Add(-1)
+			p.left.Add(-1)
 		}
-		done <- result{v, err}
+		done <- end{v, err}
 	}()
 	timer := time.NewTimer(l.Time + graceTime)
 	defer timer.Stop()
-	select {
-	case r := <-done:
-		return r.v, r.err
-	case <-timer.C:
+	for waiting := true; waiting; {
+		select {
+		case e := <-done:
+			return e.result, e.err
+		case a := <-asks:
+			v, err := l.Read(a.name, a.args, time.Until(until))
+			if err == nil && time.Now().After(until) {
+				v, err = nil, ErrTime
+			}
+			a.got <- boardAnswer{v, err}
+			if isLost(err) {
+				return result{}, err // the goroutine stops at once: the reader takes the error for its last
+			}
+		case <-timer.C:
+			waiting = false
+		}
 	}
 	if settled.CompareAndSwap(false, true) {
-		abandoned.Add(1)
-		return Verdict{}, ErrTime
+		all.Add(1)
+		p.left.Add(1)
+		return result{}, ErrTime
 	}
-	r := <-done
-	return r.v, r.err
+	e := <-done
+	return e.result, e.err
 }
 
-// run with a nil event only loads the package.
-func (p *Program) run(event, settings map[string]any, l Limits) (v Verdict, err error) {
+// run with a nil event only loads the package; name is that of the check to ask, "" for the status rule.
+func (p *Program) run(name string, event, settings map[string]any, l Limits, read reader) (res result, err error) {
 	// this goroutine has nobody above it to catch a panic
 	defer func() {
 		if p := recover(); p != nil {
-			v, err = Verdict{}, &Error{Text: clean(fmt.Sprint("engine fault: ", p))}
+			res, err = result{}, &Error{Text: clean(fmt.Sprint("engine fault: ", p))}
 		}
 	}()
 	r, env := newRuntime()
-	var handler rt.Value
+	got := newLoaded()
 	verdicts := map[*rt.Table]Verdict{}
-	registerAPI(r, env, settings, &handler, verdicts)
+	registerAPI(r, env, settings, got, verdicts)
+	reads := registerReads(r, env, got, l, read)
+	files := registerGlobals(r, env, p.units, l.Print)
 	err = guard(r, l, func() error {
 		t := r.MainThread()
 		for _, u := range p.units {
-			if _, err := rt.Call1(t, rt.FunctionValue(r.LoadLuaUnit(u, rt.TableValue(env)))); err != nil {
+			if _, err := files.load(t, u.Source); err != nil {
 				return err
 			}
 		}
-		if handler.IsNil() {
-			return &Error{Text: "the package registers no rule: call doska.rule.status(function(e) ... end)"}
+		if err := got.check(); err != nil {
+			return err
 		}
 		if event == nil {
+			res.loaded = got
 			return nil
+		}
+		handler, err := got.handler(name)
+		if err != nil {
+			return err
 		}
 		out, err := rt.Call1(t, handler, toValue(r, event))
 		if err != nil || out.IsNil() {
 			return err
 		}
 		if tb, ok := out.TryTable(); ok {
-			if got, ok := verdicts[tb]; ok {
-				v = got
+			if v, ok := verdicts[tb]; ok {
+				res.verdict = v
 				return nil
 			}
 		}
 		return &Error{Text: "the rule must return nothing, doska.warn(text) or doska.refuse(text)"}
 	})
-	if err != nil {
-		v = Verdict{}
+	if reads.stop != nil {
+		err = reads.stop
 	}
-	return v, err
+	if err != nil {
+		res = result{}
+	}
+	return res, err
 }
 
 // guard turns everything the engine can do wrong into an error; a panic never leaves it.
@@ -225,7 +284,11 @@ func classify(err error) error {
 	return &Error{Text: clean(err.Error())}
 }
 
-// clean bounds a text of the script and drops control characters.
+// Clean makes a text of a package fit to show.
+func Clean(s string) string { return clean(s) }
+
+// clean bounds a text of the script and drops control characters. The answer is a copy: string.sub of the engine gives
+// a slice, and a few letters of it would keep the whole text of the script in memory.
 func clean(s string) string {
 	if len(s) > 4*MaxText {
 		s = s[:4*MaxText]
@@ -243,12 +306,13 @@ func clean(s string) string {
 	if r := []rune(s); len(r) > MaxText {
 		s = string(r[:MaxText])
 	}
-	return strings.TrimSpace(s)
+	return strings.Clone(strings.TrimSpace(s))
 }
 
 var removed = []string{"load", "loadfile", "dofile", "require", "package", "print", "warn", "collectgarbage", "loadstring"}
 
 func newRuntime() (*rt.Runtime, *rt.Table) {
+	starts.Add(1)
 	r := rt.New(io.Discard)
 	// the other loaders register themselves in package.loaded; the table is removed below
 	lib.LoadLibs(r, base.LibLoader, packagelib.LibLoader, stringlib.LibLoader, tablelib.LibLoader, mathlib.LibLoader, utf8lib.LibLoader)
@@ -262,7 +326,7 @@ func newRuntime() (*rt.Runtime, *rt.Table) {
 	return r, env
 }
 
-func registerAPI(r *rt.Runtime, env *rt.Table, settings map[string]any, handler *rt.Value, verdicts map[*rt.Table]Verdict) {
+func registerAPI(r *rt.Runtime, env *rt.Table, settings map[string]any, got *loaded, verdicts map[*rt.Table]Verdict) {
 	doska, rule := rt.NewTable(), rt.NewTable()
 	r.SetEnv(env, "doska", rt.TableValue(doska))
 	r.SetEnv(doska, "rule", rt.TableValue(rule))
@@ -279,12 +343,12 @@ func registerAPI(r *rt.Runtime, env *rt.Table, settings map[string]any, handler 
 		if _, ok := c.Arg(0).TryCallable(); !ok {
 			return nil, errors.New("doska.rule.status needs a function")
 		}
-		if !handler.IsNil() {
+		if !got.status.IsNil() {
 			return nil, errors.New("doska.rule.status is called twice")
 		}
-		*handler = c.Arg(0)
+		got.status = c.Arg(0)
 		return c.Next(), nil
-	}, 1, false)}
+	}, 1, false), got.registerValidate(r, doska)}
 	for _, a := range luaapi.Answers {
 		kind := a.Name
 		fns = append(fns, r.SetEnvGoFunc(doska, kind, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
@@ -303,7 +367,16 @@ func registerAPI(r *rt.Runtime, env *rt.Table, settings map[string]any, handler 
 			return c.PushingNext1(t.Runtime, rt.TableValue(tb)), nil
 		}, 1, false))
 	}
+	fns = append(fns, registerHelpers(r, doska)...)
 	rt.SolemnlyDeclareCompliance(rt.ComplyCpuSafe|rt.ComplyMemSafe|rt.ComplyIoSafe|rt.ComplyTimeSafe, fns...)
+}
+
+// registerGlobals gives a rule what a test file has not.
+func registerGlobals(r *rt.Runtime, env *rt.Table, units []*code.Unit, out *Output) *modules {
+	files := newModules(env, units)
+	rt.SolemnlyDeclareCompliance(rt.ComplyCpuSafe|rt.ComplyMemSafe|rt.ComplyIoSafe|rt.ComplyTimeSafe,
+		registerPrint(r, env, out), files.register(r))
+	return files
 }
 
 // toValue copies plain Go data into Lua. The data is the board's own and already bounded.
@@ -319,6 +392,10 @@ func toValue(r *rt.Runtime, v any) rt.Value {
 		return rt.IntValue(x)
 	case float64:
 		return rt.FloatValue(x)
+	case List:
+		t := toValue(r, x.Items)
+		r.SetTable(t.AsTable(), rt.StringValue("total"), rt.IntValue(int64(x.Total)))
+		return t
 	case []any:
 		t := rt.NewTable()
 		for i, e := range x {

@@ -1,17 +1,27 @@
-doska.rule.status(function(e)
-  if e.to.key ~= doska.settings.status or e.issue.type == "epic" then
-    return
-  end
-  if #e.issue.pulls == 0 then
-    return doska.warn("There is no pull request")
-  end
-  for _, p in ipairs(e.issue.pulls) do
-    if p.state == "open" and p.tests == "failed" then
-      return doska.refuse("Tests failed in pull request #" .. p.number)
-    end
-    if p.state == "open" and p.tests == "running" and doska.settings.running ~= "pass" then
-      local answer = doska.settings.running == "refuse" and doska.refuse or doska.warn
-      return answer("Tests are still running in pull request #" .. p.number)
-    end
-  end
-end)
+local work = { "task", "bug", "story", "subtask" }
+
+doska.validate "pull_request" {
+  event = "status",
+  to = "@settings.status",
+  type = work,
+  need = { pull_request = true },
+  answer = "warn",
+  say = "There is no pull request",
+}
+
+doska.validate "tests_failed" {
+  event = "status",
+  to = "@settings.status",
+  type = work,
+  need = { tests = { "passed", "running", "" } },
+  say = "Tests failed in pull request {pull}",
+}
+
+doska.validate "tests_running" {
+  event = "status",
+  to = "@settings.status",
+  type = work,
+  need = { tests = { "passed", "failed", "" } },
+  answer = "@settings.running",
+  say = "Tests are still running in pull request {pull}",
+}

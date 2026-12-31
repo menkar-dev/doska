@@ -130,7 +130,7 @@ func evChanges(lang string, m i18n.M) []actChange {
 		return ""
 	}
 	switch m.Key {
-	case "ev.ext_broke":
+	case "ev.ext_broke", "ev.ext_broke_other":
 		return []actChange{{Rule: argText(at(0)), Text: i18n.Tr(lang, "iss.ext_broke_text", argText(at(1)))}}
 	case i18n.EvJoinKey:
 		var out []actChange

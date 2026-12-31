@@ -58,6 +58,8 @@ func (u taskUnit) Links() issue.LinkTx { return linkTx{linkRepo{u.q}, u.tx, u.s.
 
 func (u taskUnit) Checklists() issue.Lists { return checklistRepo{u.q, u.known} }
 
+func (u taskUnit) Neighbours() issue.NeighbourReads { return ruleReadRepo{u.tx, u.s.Now} }
+
 func (u taskUnit) Audit(ctx context.Context, author, subject string, e i18n.M) error {
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }

@@ -3,6 +3,7 @@ package extension
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -12,6 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/luarule"
+	"github.com/menkar-dev/doska/internal/workflow"
 )
 
 type entry struct {
@@ -108,6 +110,10 @@ func TestNoRuleNoSession(t *testing.T) {
 
 type busy struct{}
 
+func (busy) RunCheck(string, map[string]any, map[string]any, luarule.Limits) (luarule.Verdict, error) {
+	return luarule.Verdict{}, luarule.ErrBusy
+}
+
 func (busy) Run(map[string]any, map[string]any, luarule.Limits) (luarule.Verdict, error) {
 	return luarule.Verdict{}, luarule.ErrBusy
 }
@@ -115,10 +121,11 @@ func (busy) Run(map[string]any, map[string]any, luarule.Limits) (luarule.Verdict
 // A rule that was not started because of the others is not to blame: a strict one still refuses, but nothing is counted.
 func TestBusyIsNotAnError(t *testing.T) {
 	g := &Registry{}
-	g.Set([]*Rule{{ID: "ok", Program: busy{}, Projects: map[string]bool{"infra": true}}})
+	g.Set([]*Rule{{ID: "ok", Rules: Rules{Status: true}, Program: busy{}, Projects: map[string]bool{"infra": true}}})
 	s := g.Begin().(*session)
 	for range 2 * MaxFails {
-		got, err := s.Ask("infra", 1, func() (map[string]any, error) { return map[string]any{}, nil })
+		got, err := issue.Ask(context.Background(), &made{}, s, issue.Change{Event: "status", Task: 1, State: &issue.State{Project: "infra"},
+			To: &workflow.WStatus{Key: "done"}})
 		if err != nil || len(got) != 1 || got[0].Kind != issue.RuleBroken || !got[0].Strict || got[0].Reason.Key != "ev.ext.busy" {
 			t.Fatalf("%+v %v", got, err)
 		}

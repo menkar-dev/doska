@@ -1,11 +1,13 @@
 package issue
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -255,6 +257,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	if err != nil {
 		return 0, err
 	}
+	named := st
 	if marked {
 		if workflow.IsClosed(st.Category) {
 			return 0, i18n.Invalid("err.sprint.next_closed", n.Title)
@@ -291,19 +294,30 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 
 	// DoR проверяется как на переходе: у новой задачи отметок нет.
 	var checkEvents []i18n.M
-	if st.Category != "backlog" && !(w.Project != "" && st.Key == w.InitialStatus().Key) {
+	started := st.Category != "backlog" && !(w.Project != "" && st.Key == w.InitialStatus().Key)
+	rules := tx.Extensions() != nil
+	if started || rules {
 		fresh := &State{Type: typ, Title: n.Title, Description: n.Description, Project: n.Project, Priority: prio,
 			Assignee: n.Assignee, Due: n.Due, Start: n.Start, Points: n.Points, Hours: n.Hours, Value: n.Value}
-		rules := tx.Extensions() != nil
 		if rules && spr != nil {
 			fresh.SprintName = tx.SprintName(ctx, *spr)
 		}
 		if rules && fixv != nil {
 			fresh.FixVersion = tx.VersionName(ctx, *fixv)
 		}
-		ask := stepsAsk{handle: i18n.Key("err.rules.new_issue"), who: author, custom: custom, tags: NormTags(n.Tags), blockers: n.BlockedBy, ack: n.AckWarnings, warned: warned}
-		step := statusStep{state: fresh, to: st, fromCat: "backlog", simple: w.Project != ""}
-		if checkEvents, err = askRules(ctx, tx, ask, []statusStep{step}); err != nil {
+		ask := stepsAsk{handle: i18n.Key("err.rules.new_issue"), who: author, custom: cmp.Or(custom, "{}"), tags: NormTags(n.Tags), blockers: n.BlockedBy, parent: &n.Parent, ack: n.AckWarnings, warned: warned}
+		var steps []ruleStep
+		simple := w.Project != ""
+		if rules {
+			steps = append(steps, ruleStep{event: luaapi.EventCreate, state: fresh, to: named, simple: simple})
+			if spr != nil {
+				steps = append(steps, ruleStep{event: luaapi.EventSprintEnter, sprint: fresh.SprintName, state: fresh, from: named, to: st, simple: simple})
+			}
+		}
+		if started {
+			steps = append(steps, ruleStep{event: luaapi.EventStatus, state: fresh, to: st, fromCat: "backlog", simple: simple})
+		}
+		if checkEvents, err = askRules(ctx, tx, ask, steps); err != nil {
 			return 0, err
 		}
 	}

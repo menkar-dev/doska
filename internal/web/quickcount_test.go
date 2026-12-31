@@ -34,3 +34,22 @@ func TestCountColumnsOnlyWhenNarrowed(t *testing.T) {
 		}
 	}
 }
+
+// A column that holds only what waits in a sprint is counted so too, whatever the board has read.
+func TestCountColumnsOfAQueueOfSprints(t *testing.T) {
+	limit := 2
+	queued := map[string]bool{}
+	list := func(_ context.Context, f store.Filter) ([]*store.Task, error) {
+		for _, key := range f.Status {
+			queued[key] = f.Queued
+		}
+		return nil, nil
+	}
+	cols := []*column{{Key: "to_do", WIP: &limit, sprintOnly: true}, {Key: "doing", WIP: &limit}}
+	if err := countColumns(context.Background(), list, cols, store.Filter{Project: "p", JQL: "type = bug"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(queued) != 2 || !queued["to_do"] || queued["doing"] {
+		t.Errorf("counted by what waits in a sprint: %v", queued)
+	}
+}

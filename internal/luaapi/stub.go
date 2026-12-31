@@ -37,6 +37,15 @@ func Stub() string {
 	for _, p := range Points {
 		line("")
 		line("---%s", p.Doc)
+		if p.Table != "" {
+			line("---@param name string")
+			line("---@return fun(check: %s)", p.Table)
+			line("function doska.%s(name) end", p.Register)
+			continue
+		}
+		if p.Old != "" {
+			line("---@deprecated Use doska.%s.", p.Old)
+		}
 		line("---@param rule fun(e: %s): doska.Answer?", p.Event)
 		line("function doska.%s(rule) end", p.Register)
 	}
@@ -47,14 +56,41 @@ func Stub() string {
 		line("---@return doska.Answer")
 		line("function doska.%s(text) end", a.Name)
 	}
-	line("")
-	line("---One case of a test; only in files under tests/.")
-	line("---@param name string")
-	line("---@param case doska.Case")
-	line("function test(name, case) end")
-	line("")
-	line("---The made-up board of a test file; only in files under tests/, before the cases.")
-	line("---@param b doska.Board")
-	line("function board(b) end")
+	function := func(prefix string, f Function) {
+		if f.Known {
+			return
+		}
+		line("")
+		line("---%s", f.Doc)
+		if f.Generic != "" {
+			line("---@generic %s", f.Generic)
+		}
+		var names []string
+		for _, p := range f.Params {
+			line("---@param %s %s", p.Name, p.Type)
+			names = append(names, strings.TrimSuffix(p.Name, "?"))
+		}
+		if f.Returns != "" {
+			line("---@return %s", f.Returns)
+		}
+		line("function %s%s(%s) end", prefix, f.Name, strings.Join(names, ", "))
+	}
+	for _, h := range Helpers {
+		function("doska.", h)
+	}
+	stubReads(line)
+	for _, g := range Globals {
+		function("", g)
+	}
+	for _, t := range TestFunctions {
+		line("")
+		line("---%s", t.Doc)
+		var names []string
+		for _, p := range t.Params {
+			line("---@param %s %s", p.Name, p.Type)
+			names = append(names, p.Name)
+		}
+		line("function %s(%s) end", t.Name, strings.Join(names, ", "))
+	}
 	return b.String()
 }
