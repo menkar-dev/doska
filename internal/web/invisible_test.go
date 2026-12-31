@@ -444,7 +444,7 @@ func TestEveryPageIsCheckedForForeignProject(t *testing.T) {
 // ключ возвращает эхо: сверяются код и равенство с миром без такого проекта
 var zqPagesForeign = func() []string {
 	out := []string{"/settings/projects/zqhid", "/search?jql=priority+%3D+P2+ORDER+BY+key&project=zqhid", "/?project=zqhid&sprint=",
-		"/?project=zqhid&archived_projects=1", "/browse/INF-2?project=zqhid", "/backlog?project=zqhid&group=status"}
+		"/?project=zqhid&archived_projects=1", "/browse/INF-2?project=zqhid", "/browse/ZQH-2/diff/1/0", "/backlog?project=zqhid&group=status"}
 	for _, p := range []string{"/", "/backlog", "/search", "/inbox", "/sprints", "/sprints/plan", "/reports", "/releases", "/roadmap",
 		"/activity", "/status", "/account"} {
 		out = append(out, p+"?project=zqhid")
