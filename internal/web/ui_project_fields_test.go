@@ -129,7 +129,7 @@ func TestBrowserProjectFieldShots(t *testing.T) {
 			var clip struct {
 				X, Y, Width, Height float64
 			}
-			u.js(`(() => { const r = document.querySelector("#fields").getBoundingClientRect(); return { x: 0, y: r.top + scrollY - 70, width: innerWidth, height: r.height + 80 } })()`, &clip)
+			u.js(`(() => { const r = document.querySelector("#fields").getBoundingClientRect(); return { x: 0, y: r.top + scrollY - 8, width: innerWidth, height: r.height + 16 } })()`, &clip)
 			var out struct {
 				Data string `json:"data"`
 			}

@@ -146,12 +146,12 @@
       <thead><tr><td></td><th scope="col">{{tr "set.fs_field"}}</th><th scope="col">{{tr "set.fs_create"}}</th><th scope="col">{{tr "set.fs_view"}}</th><th scope="col">{{tr "set.fs_required"}}</th><td></td></tr></thead>
       <tbody>
       {{range .Rows}}{{$n := .Name}}{{if not $n}}{{$n = tr .LabelKey}}{{end}}<tr data-fs="{{.Key}}">
-        <td class="mv"><button type="button" data-fs-mv="-1" aria-label="{{tr "set.quick_up" $n}}" title="{{tr "set.quick_up" $n}}">↑</button><button type="button" data-fs-mv="1" aria-label="{{tr "set.quick_down" $n}}" title="{{tr "set.quick_down" $n}}">↓</button></td>
+        <td class="fs-mv"><button type="button" data-fs-mv="-1" aria-label="{{tr "set.quick_up" $n}}" title="{{tr "set.quick_up" $n}}">↑</button><button type="button" data-fs-mv="1" aria-label="{{tr "set.quick_down" $n}}" title="{{tr "set.quick_down" $n}}">↓</button></td>
         <th scope="row">{{$n}}</th>
-        <td class="fl"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{else if not .Creatable}} title="{{tr "err.screen.not_on_create" $n}}"{{end}}><input type="checkbox" data-fs-flag="on_create" aria-label="{{$n}}: {{tr "set.fs_create"}}" disabled> <span class="vh">{{tr "set.fs_create"}}</span></label></td>
-        <td class="fl"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{end}}><input type="checkbox" data-fs-flag="on_view" aria-label="{{$n}}: {{tr "set.fs_view"}}" disabled> <span class="vh">{{tr "set.fs_view"}}</span></label></td>
-        <td class="fl"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{else if not .Requirable}} title="{{tr "err.screen.not_requirable" $n}}"{{end}}><input type="checkbox" data-fs-flag="required" aria-label="{{$n}}: {{tr "set.fs_required"}}" disabled> <span class="vh">{{tr "set.fs_required"}}</span></label></td>
-        <td class="rs"><button type="button" data-fs-reset aria-label="{{tr "set.fs_reset_one" $n}}" title="{{tr "set.fs_reset_one" $n}}">↺</button></td>
+        <td class="fs-flag"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{else if not .Creatable}} title="{{tr "err.screen.not_on_create" $n}}"{{end}}><input type="checkbox" data-fs-flag="on_create" aria-label="{{$n}}: {{tr "set.fs_create"}}" disabled> <span class="vh">{{tr "set.fs_create"}}</span></label></td>
+        <td class="fs-flag"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{end}}><input type="checkbox" data-fs-flag="on_view" aria-label="{{$n}}: {{tr "set.fs_view"}}" disabled> <span class="vh">{{tr "set.fs_view"}}</span></label></td>
+        <td class="fs-flag"><label{{if .Locked}} title="{{tr "err.screen.locked" $n}}"{{else if not .Requirable}} title="{{tr "err.screen.not_requirable" $n}}"{{end}}><input type="checkbox" data-fs-flag="required" aria-label="{{$n}}: {{tr "set.fs_required"}}" disabled> <span class="vh">{{tr "set.fs_required"}}</span></label></td>
+        <td class="fs-rs"><button type="button" data-fs-reset aria-label="{{tr "set.fs_reset_one" $n}}" title="{{tr "set.fs_reset_one" $n}}">↺</button></td>
       </tr>{{end}}
       </tbody>
     </table>

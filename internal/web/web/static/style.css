@@ -1821,10 +1821,10 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
 .fs-table tbody th { font-weight: 600; }
 .fs-table tr.inh th { font-weight: 400; }
 .fs-table tr.inh input { opacity: .45; }
-.fs-table .mv, .fs-table .rs { width: 1%; white-space: nowrap; }
+.fs-table .fs-mv, .fs-table .fs-rs { width: 1%; white-space: nowrap; }
 .fs-table button { padding: 0 6px; min-height: 24px; }
-.fs-table .mv button + button { margin-left: 2px; }
-.fs-table tr.inh .rs button { visibility: hidden; }
+.fs-table .fs-mv button + button { margin-left: 2px; }
+.fs-table tr.inh .fs-rs button { visibility: hidden; }
 .fs-table label { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; min-height: 28px; }
 .ps-options li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin: var(--s1) 0; }
 .modal-form .ps-options input:not([type=checkbox]) { flex: 1 1 140px; width: auto; min-width: 0; }
@@ -1899,12 +1899,11 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
   .ps-side .n { float: none; margin-left: 6px; }
   .fs-table, .fs-table tbody { display: block; }
   .fs-table thead { display: none; }
-  .fs-table tbody tr { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto; align-items: center; column-gap: var(--s2); padding: var(--s2) 0; border-top: 1px solid var(--line-2); }
+  .fs-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line-2); }
+  .fs-table tbody tr::after { content: ""; order: 1; flex-basis: 100%; }
   .fs-table tbody th, .fs-table tbody td { padding: 0; border: 0; width: auto; }
-  .fs-table .mv { grid-area: 1 / 1; }
-  .fs-table tbody th { grid-area: 1 / 2 / 2 / 5; text-align: left; }
-  .fs-table .rs { grid-area: 1 / 5; }
-  .fs-table .fl { grid-row: 2; text-align: left; }
+  .fs-table tbody th { flex: 1 1 0; min-width: 0; text-align: left; }
+  .fs-table .fs-flag { order: 2; }
   .fs-table label { justify-content: flex-start; font-size: var(--fs-s); }
   .fs-table label .vh { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
 }
