@@ -14,11 +14,11 @@ import (
 
 // Every name and value here is made up.
 
-var groupKeys = regexp.MustCompile(`data-group="(?:s\d+:|s:|b:)?([^"]+)"`)
+var fieldGroupRe = regexp.MustCompile(`data-group="(?:s\d+:|s:|b:)?([^"]+)"`)
 
-func keysOf(page []byte) []string {
+func groupKeysOf(page []byte) []string {
 	var out []string
-	for _, m := range groupKeys.FindAllStringSubmatch(string(page), -1) {
+	for _, m := range fieldGroupRe.FindAllStringSubmatch(string(page), -1) {
 		if !slices.Contains(out, m[1]) {
 			out = append(out, m[1])
 		}
@@ -61,7 +61,7 @@ func TestGroupingByOwnFields(t *testing.T) {
 				want = append(want[:len(want)-1:len(want)-1], "uncat")
 			}
 			page := admin.want(t, "GET", p+field, nil, 200)
-			if got := keysOf(page); !slices.Equal(got, want) {
+			if got := groupKeysOf(page); !slices.Equal(got, want) {
 				t.Errorf("%s%s: groups %v, want %v", p, field, got, want)
 			}
 			if !strings.Contains(string(page), `data-group-mode="cf_env"`) || strings.Contains(string(page), `data-group-mode="cf_note"`) {
@@ -74,7 +74,7 @@ func TestGroupingByOwnFields(t *testing.T) {
 		if !strings.Contains(string(theirs), `data-group="u:sam"`) && !strings.Contains(string(theirs), `:u:sam"`) {
 			t.Errorf("%s: the administrator does not see sam", p)
 		}
-		if slices.Contains(keysOf(mine), "u:sam") {
+		if slices.Contains(groupKeysOf(mine), "u:sam") {
 			t.Errorf("%s: a person of a hidden project is shown", p)
 		}
 	}
@@ -104,7 +104,7 @@ func TestGroupingByOwnFields(t *testing.T) {
 	admin.want(t, "DELETE", "/api/v1/fields/cf_env", nil, 200)
 	for _, p := range pages {
 		page := string(admin.want(t, "GET", p+"cf_env", nil, 200))
-		if len(keysOf([]byte(page))) != 0 || strings.Contains(page, `data-group-mode="cf_env"`) || !strings.Contains(page, `data-group-current="none"`) {
+		if len(groupKeysOf([]byte(page))) != 0 || strings.Contains(page, `data-group-mode="cf_env"`) || !strings.Contains(page, `data-group-current="none"`) {
 			t.Errorf("%s: an archived field still groups", p)
 		}
 	}
