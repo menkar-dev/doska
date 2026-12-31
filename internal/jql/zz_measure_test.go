@@ -19,7 +19,7 @@ func TestPgMeasureCustom(t *testing.T) {
 		_, err := s.DB.ExecContext(ctx, `WITH d AS (SELECT key, config -> 'options' o FROM fields)
 			INSERT INTO tasks(id, title, project, status_id, rank, created_at, updated_at, search, custom)
 			SELECT 1000 + i, 't' || i, 'infra', (SELECT s.id FROM workflow_statuses s JOIN workflows w ON w.id = s.workflow_id
-				WHERE w.is_default AND s.category = 'backlog' ORDER BY s.pos LIMIT 1), CAST(i AS TEXT), '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z', 't',
+				WHERE w.is_default AND s.category = 'backlog' ORDER BY s.pos LIMIT 1), 'zz' || i || 'z', '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z', 't',
 			jsonb_strip_nulls(jsonb_build_object(
 				'cf_stage', (SELECT o -> (CASE WHEN i % 50 = 0 THEN 0 WHEN i % 2 = 0 THEN 1 ELSE 2 END) ->> 'id' FROM d WHERE key = 'cf_stage'),
 				'cf_cost', CASE WHEN i % 5 > 0 THEN i % 1000 END,

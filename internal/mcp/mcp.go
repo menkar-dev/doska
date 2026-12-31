@@ -1074,9 +1074,9 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "search_tasks",
 		Annotations: readOnly,
-		Description: "Search issues with a query language (a subset of JQL). Fields: " + jql.JqlFieldNames + ", and custom fields by key (cf_…) or name. Operators: =, !=, IN (…), NOT IN, ~ (contains; " +
+		Description: "Search issues with a query language (a subset of JQL). Fields: " + jql.JqlFieldNames + ", cf_… (custom). Operators: =, !=, IN (…), NOT IN, ~ (contains; " +
 			"for text/title/description), >, >=, <, <= (dates, priority, estimate), IS [NOT] EMPTY; AND, OR, NOT, parentheses; ORDER BY field [ASC|DESC], … (" +
-			jql.JqlOrderNames + "). Values with spaces go in quotes. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: " +
+			jql.JqlOrderNames + "). Quote values with spaces. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: " +
 			"currentUser() (you: the holder of the personal token; with the shared token the owner account), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not " +
 			"hidden — exclude them yourself (status != done or category NOT IN (done, cancelled)). Instead of jql — filter: a saved filter.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
