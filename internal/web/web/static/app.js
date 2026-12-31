@@ -2000,7 +2000,13 @@
     }
   });
 
-  window.TB = { undoMove, yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
+  // a drop never sets an own field, so it lights up the whole column and not one lane of the field
+  const markDrop = (col) => {
+    const lit = col.closest("[data-lanes-field]") ? [...main.querySelectorAll('.col[data-col="' + CSS.escape(col.dataset.col) + '"]')] : [col];
+    main.querySelectorAll(".drop-col").forEach((x) => lit.includes(x) || x.classList.remove("drop-col"));
+    lit.forEach((x) => x.classList.add("drop-col"));
+  };
+  window.TB = { markDrop, undoMove, yes, askText, openDialog, formDialog, keyedDialog, slug, newProject, newRelease, newSprint, moveSprint, sprintMoved, creators, api, apiAll, run, refresh, keepTyped, seenValue, resetEdit, say, sayUndo, withLabels, ack, me: ME, hooks };
 
   function prevRow(r) { let p = r.previousElementSibling; while (p && !p.matches("li.row")) p = p.previousElementSibling; return p; }
   function nextRow(r) { let n = r.nextElementSibling; while (n && !n.matches("li.row")) n = n.nextElementSibling; return n; }
@@ -2069,8 +2075,7 @@
     const col = e.target.closest("[data-drop-status], [data-drop-cat]");
     if (col && takes(col)) {
       e.preventDefault();
-      main.querySelectorAll(".drop-col").forEach((x) => x !== col && x.classList.remove("drop-col"));
-      col.classList.add("drop-col");
+      TB.markDrop(col);
     }
   });
   main.addEventListener("drop", (e) => {

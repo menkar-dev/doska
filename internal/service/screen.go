@@ -49,6 +49,19 @@ func (s *FieldService) Configured(ctx context.Context) (bool, error) {
 	return len(rows) > 0, err
 }
 
+// Offered are those of the fields that one of the projects shows for some issue type.
+func (s *FieldService) Offered(ctx context.Context, projects, fields []string) ([]string, error) {
+	rows, err := s.reads.ScreenRows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(fields), func(f string) bool {
+		return !slices.ContainsFunc(projects, func(p string) bool {
+			return slices.ContainsFunc(issue.TaskTypes, func(typ issue.TaskType) bool { return !issue.FieldOff(rows, p, typ.Key, f) })
+		})
+	}), nil
+}
+
 // People are those a user field of the project may name.
 func (s *FieldService) People(ctx context.Context, project string) ([]issue.FieldPerson, error) {
 	if !s.acl.CanSee(ctx, project) {

@@ -30,7 +30,7 @@
     const filters = t.closest(".yt-filters > summary");
     if (filters && !filters.parentElement.open) count("use.filters_popup");
     const group = t.closest("[data-group-mode]");
-    if (group) count("use.group." + group.dataset.groupMode);
+    if (group) count("use.group." + group.dataset.groupMode.replace(/^cf_.*/, "field"));
   }, true);
 
   const form = document.getElementById("dlg-issue");

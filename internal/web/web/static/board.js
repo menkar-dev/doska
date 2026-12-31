@@ -209,8 +209,7 @@
     const col = e.target.closest(".col[data-drop-status]");
     if (!col || col.classList.contains("collapsed")) return;
     e.preventDefault();
-    for (const x of main.querySelectorAll(".drop-col")) if (x !== col) x.classList.remove("drop-col");
-    col.classList.add("drop-col");
+    TB.markDrop(col);
   });
   main.addEventListener("drop", (e) => {
     if (!drag) return;
