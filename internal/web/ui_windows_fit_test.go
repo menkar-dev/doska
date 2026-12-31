@@ -321,6 +321,7 @@ func TestBrowserWindowsFit(t *testing.T) {
 			{name: "network error", page: home, sel: "#neterr", steps: []string{`(window.fetch = () => Promise.reject(new TypeError("offline")), TBErr.fetch("/inbox").catch(() => {}), true)`, `__seen("#neterr")`}},
 
 			by("dlg-launch", issue, "[data-launch]"),
+			by("dlg-type", wsp, "[data-type-new]"),
 			by("dlg-field", wsp, "[data-field-new]"),
 			{name: "dlg-field (options)", page: wsp, sel: "#dlg-field[open]", steps: []string{`__c("[data-field-edit]")`, `__seen("#dlg-field [data-options] li")`}},
 			by("dlg-label", wsp, newBtn("label")),
