@@ -86,6 +86,9 @@ func TestBrowserProjectFieldSettings(t *testing.T) {
 			u.dark(dark)
 			u.viewport(390, 844)
 			u.wait("на телефоне без прокрутки вбок", `(() => { const b = document.querySelector("#fields .body"); return b.scrollWidth <= b.clientWidth && document.documentElement.scrollWidth <= innerWidth })()`)
+			u.wait("кнопки не наезжают на название и не вылезают", `[...document.querySelectorAll(".fs-table tbody tr")].every((r) => {
+				const box = (s) => r.querySelector(s).getBoundingClientRect(), mv = box(".fs-mv"), last = box(".fs-mv button:last-child")
+				return last.right <= box("th").left && mv.width >= 2 * last.width && box(".fs-rs button").right <= r.getBoundingClientRect().right + 0.5 })`)
 		}
 		u.viewport(1280, 900)
 

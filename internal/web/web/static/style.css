@@ -1903,6 +1903,7 @@ tbody.grp.collapsed > tr:not(.grp-row) { display: none; }
   .fs-table tbody tr::after { content: ""; order: 1; flex-basis: 100%; }
   .fs-table tbody th, .fs-table tbody td { padding: 0; border: 0; width: auto; }
   .fs-table tbody th { flex: 1 1 0; min-width: 0; text-align: left; }
+  .fs-table tbody .fs-mv, .fs-table tbody .fs-rs { flex: none; width: max-content; }
   .fs-table .fs-flag { order: 2; }
   .fs-table label { justify-content: flex-start; font-size: var(--fs-s); }
   .fs-table label .vh { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
