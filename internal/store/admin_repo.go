@@ -108,6 +108,10 @@ func (u adminUnit) Step(name string) error {
 	return nil
 }
 
+func (u adminUnit) FieldTx() issue.FieldTx {
+	return fieldTx{valueRepo{u.q}, u.tx, u.s.Stamp}
+}
+
 func (u adminUnit) LabelTx() issue.LabelTx { return labelTx{labelRepo{u.q}, u.tx, u.s.Stamp} }
 
 func (u adminUnit) Retag(ctx context.Context, task int64, from, into string) error {

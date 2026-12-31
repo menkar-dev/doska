@@ -16,11 +16,11 @@
 
 ## owner plans [en]
 -- PATCH /api/tasks/1 200
-{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"ready","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"doska","sprint_id":1,"sprint":"Own","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"ready","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"doska","sprint_id":1,"sprint":"Own","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## owner plans [ru]
 -- PATCH /api/tasks/1 200
-{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"ready","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"doska","sprint_id":1,"sprint":"Own","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":1,"key":"DSK-1","type":"task","title":"Доска раз","description":"","status":"ready","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i","created_at":"<wall>","updated_at":"<wall>","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"doska","sprint_id":1,"sprint":"Own","sprint_state":"planned","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## editor creates [en]
 -- POST /api/sprints 403
@@ -112,19 +112,19 @@
 
 ## editor moves own [en]
 -- POST /api/tasks/2/move 200
-{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"9","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"9","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## editor moves own [ru]
 -- POST /api/tasks/2/move 200
-{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"9","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":2,"key":"DSK-2","type":"task","title":"Доска два","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"9","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## editor moves after own [en]
 -- POST /api/tasks/3/move 200
-{"id":3,"key":"DSK-3","type":"task","title":"Доска три","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":3,"key":"DSK-3","type":"task","title":"Доска три","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## editor moves after own [ru]
 -- POST /api/tasks/3/move 200
-{"id":3,"key":"DSK-3","type":"task","title":"Доска три","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":3,"key":"DSK-3","type":"task","title":"Доска три","description":"","status":"todo","project":"doska","priority":2,"assignee":"","refs":"","tags":[],"rank":"i001","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"doska","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## editor moves viewer project [en]
 -- POST /api/tasks/4/move 403
@@ -168,11 +168,11 @@
 
 ## owner moves any [en]
 -- POST /api/tasks/5/move 200
-{"id":5,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":5,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## owner moves any [ru]
 -- POST /api/tasks/5/move 200
-{"id":5,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":5,"key":"OPS-1","type":"task","title":"Операции","description":"","status":"todo","project":"ops","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"<wall>","updated_at":"<wall>","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"ops","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 == tasks (id, title, description, status, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, remaining_min, start_date, custom, assignee_id, author_id)
 1 | Доска раз |  | todo | doska | 2 |  |  | <nil> | <nil> | <nil> | <nil> | i | доска раз

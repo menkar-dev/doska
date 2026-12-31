@@ -2252,10 +2252,10 @@ old | old |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | OLD | 1 | <nil> | full | <
 !!! | !!! |  |  | 2026-12-01T10:00:00.000Z
 api | api |  |  | 2026-12-01T10:00:00.000Z
 ux | ux |  |  | 2026-12-01T10:00:00.000Z
-== fields (key, name, type, config, archived_at)
-cf_dod | Done | checklist | {"projects": {"infra": {"mode": "block", "enabled": true}}} | <nil>
-cf_dor | Ready | checklist | {"projects": {"dev": {"mode": "none", "enabled": true}, "infra": {"mode": "warn", "enabled": true}}} | <nil>
-shared_default | Shared token default | settings | "off" | <nil>
-ui_board | Board | settings | {"projects": {"dev": {"show_backlog": false, "collapse_groups": false}, "infra": {"show_backlog": true, "collapse_groups": false}}} | <nil>
-ui_quick | Quick filters | settings | {"next": 15, "projects": {"dev": [{"id": 4, "jql": "type = bug", "name": "Bugs"}, {"id": 5, "jql": "is:blocked", "name": "Blocked"}, {"id": 6, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "old": [{"id": 13, "jql": "type = bug", "name": "Bugs"}, {"id": 14, "jql": "is:blocked", "name": "Blocked"}, {"id": 15, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "infra": [{"id": 1, "jql": "type = bug", "name": "Bugs"}, {"id": 2, "jql": "is:blocked", "name": "Blocked"}, {"id": 3, "jql": "priority in (P0, P1)", "name": "P0-P1"}]}} | <nil>
+== fields (key, name, type, config, archived_at, pos)
+cf_dod | Done | checklist | {"projects": {"infra": {"mode": "block", "enabled": true}}} | <nil> | 0
+cf_dor | Ready | checklist | {"projects": {"dev": {"mode": "none", "enabled": true}, "infra": {"mode": "warn", "enabled": true}}} | <nil> | 0
+shared_default | Shared token default | settings | "off" | <nil> | 0
+ui_board | Board | settings | {"projects": {"dev": {"show_backlog": false, "collapse_groups": false}, "infra": {"show_backlog": true, "collapse_groups": false}}} | <nil> | 0
+ui_quick | Quick filters | settings | {"next": 15, "projects": {"dev": [{"id": 4, "jql": "type = bug", "name": "Bugs"}, {"id": 5, "jql": "is:blocked", "name": "Blocked"}, {"id": 6, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "old": [{"id": 13, "jql": "type = bug", "name": "Bugs"}, {"id": 14, "jql": "is:blocked", "name": "Blocked"}, {"id": 15, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "infra": [{"id": 1, "jql": "type = bug", "name": "Bugs"}, {"id": 2, "jql": "is:blocked", "name": "Blocked"}, {"id": 3, "jql": "priority in (P0, P1)", "name": "P0-P1"}]}} | <nil> | 0
 == sprint_tasks (sprint_id, task_id, points, category)

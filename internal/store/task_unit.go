@@ -21,6 +21,8 @@ type taskUnit struct {
 	s  *Store
 	q  Querier
 	tx *sql.Tx
+	// shared by every Tasks() of the unit
+	known *fieldCache
 }
 
 var _ issue.TaskUnit = taskUnit{}
@@ -29,10 +31,16 @@ func newTaskUnit(s *Store, tx *sql.Tx) taskUnit {
 	if tx == nil {
 		return taskUnit{s: s, q: s.DB}
 	}
-	return taskUnit{s: s, q: tx, tx: tx}
+	return taskUnit{s: s, q: tx, tx: tx, known: &fieldCache{}}
 }
 
-func (u taskUnit) Tasks() issue.TaskTx { return u.s.taskTx(u.q, u.tx) }
+func (u taskUnit) Tasks() issue.TaskTx {
+	t := u.s.taskTx(u.q, u.tx)
+	if u.known != nil {
+		t.known = u.known
+	}
+	return t
+}
 
 func (u taskUnit) Workflows() issue.WorkflowReader { return workflowRepo{q: u.q} }
 
@@ -48,7 +56,7 @@ func (u taskUnit) Labels() issue.LabelTx { return labelTx{labelRepo{u.q}, u.tx, 
 
 func (u taskUnit) Links() issue.LinkTx { return linkTx{linkRepo{u.q}, u.tx, u.s.Stamp} }
 
-func (u taskUnit) Checklists() issue.Lists { return checklistRepo{u.q} }
+func (u taskUnit) Checklists() issue.Lists { return checklistRepo{u.q, u.known} }
 
 func (u taskUnit) Neighbours() issue.NeighbourReads { return ruleReadRepo{u.tx, u.s.Now} }
 

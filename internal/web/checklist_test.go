@@ -96,7 +96,7 @@ func TestChecklistOffByDefault(t *testing.T) {
 	_, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")
 	m := rawTask(t, srv, id)
-	if _, ok := m["fields"]; ok {
+	if string(m["fields"]) != "{}" {
 		t.Fatalf("fields в JSON задачи выключенного проекта: %s", m["fields"])
 	}
 	if _, ok := m["custom"]; ok {
@@ -135,7 +135,7 @@ func TestChecklistSwitchesAreIndependent(t *testing.T) {
 	if b := blockOf(t, srv, id, "cf_dod"); b.Progress.Total != 2 || b.Progress.RequiredLeft != 1 {
 		t.Fatalf("после add: %+v", b)
 	}
-	if _, ok := rawTask(t, srv, other)["fields"]; ok {
+	if string(rawTask(t, srv, other)["fields"]) != "{}" {
 		t.Fatal("блок появился в проекте без записи")
 	}
 	patchList(t, srv, other, "cf_dod", dodAdd, 400)
@@ -322,7 +322,7 @@ func TestChecklistMCP(t *testing.T) {
 		t.Fatalf("правка выключенного списка принята: %s", txt)
 	}
 	tid := newTaskIn(t, srv, "beta")
-	if txt, _ = tool("get_task", map[string]any{"id": tid}); strings.Contains(txt, `"fields"`) {
+	if txt, _ = tool("get_task", map[string]any{"id": tid}); strings.Contains(txt, "cf_do") {
 		t.Fatalf("блок в проекте без списков: %s", txt)
 	}
 }

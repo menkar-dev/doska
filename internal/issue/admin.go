@@ -41,6 +41,7 @@ type AdminTx interface {
 	// Роняют её только тесты.
 	Step(name string) error
 	LabelTx() LabelTx
+	FieldTx() FieldTx
 	LabelTaskOps
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }

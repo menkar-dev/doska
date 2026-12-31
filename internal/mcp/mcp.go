@@ -106,28 +106,29 @@ type idIn struct {
 }
 
 type createIn struct {
-	Author        string   `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
-	Verbose       bool     `json:"verbose,omitempty" jsonschema:"the full response: the whole created card (default — short: id, key, status, updated_at, changed, ignored)"`
-	AckWarnings   bool     `json:"ack_warnings,omitempty" jsonschema:"with sprint: create anyway when the DoR checklist in mode warn has unmet required items (mode block refuses regardless)"`
-	Type          string   `json:"type,omitempty" jsonschema:"{types}; default task; with parent the default is task under an epic, otherwise subtask"`
-	FixVersion    string   `json:"fix_version,omitempty" jsonschema:"release: name or number of a project version (list_versions)"`
-	Sprint        string   `json:"sprint,omitempty" jsonschema:"sprint (shared by all projects): id, name, current (= active) or next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once someone who may plan it creates one) (list_sprints); a task created in a sprint starts in To Do"`
-	Title         string   `json:"title" jsonschema:"short title"`
-	Description   string   `json:"description,omitempty" jsonschema:"description, markdown: what to do and how to verify"`
-	Project       string   `json:"project" jsonschema:"required: project key — see list_projects; not an archived one"`
-	Priority      string   `json:"priority,omitempty" jsonschema:"{prioritynames}; default P2"`
-	Estimate      int      `json:"estimate,omitempty" jsonschema:"estimate in story points: {points} — always set it"`
-	EstimateHours float64  `json:"estimate_hours,omitempty" jsonschema:"optional estimate in hours"`
-	Value         int      `json:"value,omitempty" jsonschema:"value 1–5"`
-	Status        string   `json:"status,omitempty" jsonschema:"in a full project only a status of category backlog of its workflow (see get_workflow), the first one by default; in a simple project any column, the first open one by default, and a column other than that one needs the transition right; further changes — update_task"`
-	Assignee      string   `json:"assignee,omitempty" jsonschema:"assignee: me, owner or an agent name"`
-	Tags          []string `json:"tags,omitempty" jsonschema:"labels from list_labels"`
-	CreateLabels  bool     `json:"create_labels,omitempty" jsonschema:"create labels that do not exist (otherwise rejected with a list of existing ones)"`
-	Due           string   `json:"due,omitempty" jsonschema:"due date YYYY-MM-DD"`
-	StartDate     string   `json:"start_date,omitempty" jsonschema:"start date YYYY-MM-DD (epic roadmap); not later than the due date"`
-	Refs          string   `json:"refs,omitempty" jsonschema:"references: branch, commit, paths to docs"`
-	Parent        any      `json:"parent,omitempty" jsonschema:"parent: number (12) or key (TSK-12) — an epic or an issue"`
-	BlockedBy     []any    `json:"blocked_by,omitempty" jsonschema:"issues that block this one: numbers or keys"`
+	Author        string         `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
+	Verbose       bool           `json:"verbose,omitempty" jsonschema:"the full response: the whole created card (default — short: id, key, status, updated_at, changed, ignored)"`
+	AckWarnings   bool           `json:"ack_warnings,omitempty" jsonschema:"with sprint: create anyway when the DoR checklist in mode warn has unmet required items (mode block refuses regardless)"`
+	Type          string         `json:"type,omitempty" jsonschema:"{types}; default task; with parent the default is task under an epic, otherwise subtask"`
+	FixVersion    string         `json:"fix_version,omitempty" jsonschema:"release: name or number of a project version (list_versions)"`
+	Sprint        string         `json:"sprint,omitempty" jsonschema:"sprint (shared by all projects): id, name, current (= active) or next (the nearest planned one; if none is planned, the issue is marked next_sprint and joins the sprint once someone who may plan it creates one) (list_sprints); a task created in a sprint starts in To Do"`
+	Title         string         `json:"title" jsonschema:"short title"`
+	Description   string         `json:"description,omitempty" jsonschema:"description, markdown: what to do and how to verify"`
+	Project       string         `json:"project" jsonschema:"required: project key — see list_projects; not an archived one"`
+	Priority      string         `json:"priority,omitempty" jsonschema:"{prioritynames}; default P2"`
+	Estimate      int            `json:"estimate,omitempty" jsonschema:"estimate in story points: {points} — always set it"`
+	EstimateHours float64        `json:"estimate_hours,omitempty" jsonschema:"optional estimate in hours"`
+	Value         int            `json:"value,omitempty" jsonschema:"value 1–5"`
+	Status        string         `json:"status,omitempty" jsonschema:"in a full project only a status of category backlog of its workflow (see get_workflow), the first one by default; in a simple project any column, the first open one by default, and a column other than that one needs the transition right; further changes — update_task"`
+	Assignee      string         `json:"assignee,omitempty" jsonschema:"assignee: me, owner or an agent name"`
+	Tags          []string       `json:"tags,omitempty" jsonschema:"labels from list_labels"`
+	CreateLabels  bool           `json:"create_labels,omitempty" jsonschema:"create labels that do not exist (otherwise rejected with a list of existing ones)"`
+	Due           string         `json:"due,omitempty" jsonschema:"due date YYYY-MM-DD"`
+	StartDate     string         `json:"start_date,omitempty" jsonschema:"start date YYYY-MM-DD (epic roadmap); not later than the due date"`
+	Refs          string         `json:"refs,omitempty" jsonschema:"references: branch, commit, paths to docs"`
+	Parent        any            `json:"parent,omitempty" jsonschema:"parent: number (12) or key (TSK-12) — an epic or an issue"`
+	BlockedBy     []any          `json:"blocked_by,omitempty" jsonschema:"issues that block this one: numbers or keys"`
+	Fields        map[string]any `json:"fields,omitempty" jsonschema:"custom field values by key (get_fields)"`
 }
 
 type updateIn struct {
@@ -154,6 +155,7 @@ type updateIn struct {
 	Remaining     *float64                      `json:"remaining_hours,omitempty" jsonschema:"remaining hours (0 — nothing left; -1 — clear, count from the estimate); usually moved by log_work"`
 	Value         *int                          `json:"value,omitempty" jsonschema:"value 1–5; 0 clears it"`
 	Parent        *string                       `json:"parent,omitempty" jsonschema:"new parent: number or key (TSK-12); empty string or none clears it"`
+	Fields        map[string]any                `json:"fields,omitempty" jsonschema:"custom values by key; null clears"`
 	Checklist     map[string]store.ChecklistOps `json:"checklist,omitempty" jsonschema:"edit the issue's own DoR/DoD lists: {\"cf_dod\": {\"add\": [{\"text\": \"Tests green\", \"required\": true}], \"edit\": [{\"id\": \"…\", \"text\": \"…\"}], \"remove\": [\"id\"], \"move\": [{\"id\": \"…\", \"to\": 0}], \"check\": [\"id\"], \"uncheck\": [\"id\"]}}; item ids — get_task (fields); a list that is off in the project (get_workflow) is rejected"`
 	Check         map[string][]string           `json:"check,omitempty" jsonschema:"tick items of the issue's lists: {\"cf_dod\": [\"item-id\"]} — shorthand for checklist.check"`
 	Uncheck       map[string][]string           `json:"uncheck,omitempty" jsonschema:"untick items, same shape as check"`
@@ -369,6 +371,7 @@ type bulkIn struct {
 	Estimate     *int               `json:"estimate,omitempty" jsonschema:"estimate in SP ({points}); 0 clears the estimate"`
 	Parent       service.FlexRefDTO `json:"parent,omitempty" jsonschema:"parent: number or key (TSK-12); none clears the parent"`
 	Comment      string             `json:"comment,omitempty" jsonschema:"a comment on each issue (e.g. the reason)"`
+	Fields       map[string]any     `json:"fields,omitempty" jsonschema:"custom field values by key, set on every issue (get_fields)"`
 	DryRun       bool               `json:"dry_run,omitempty" jsonschema:"check everything and roll back: nothing is written; the answer shows the tasks after and the sprints' SP before/after, capacity, velocity"`
 	AckWarnings  bool               `json:"ack_warnings,omitempty" jsonschema:"move anyway when a checklist in mode warn has unmet required items; without it the error lists them and nothing changes"`
 }
@@ -672,12 +675,12 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 			"unless another status is given. Always set an estimate: estimate (SP {points}), value (1–5) and priority ({priorities}). " +
 			"parent makes it a child of an epic, blocked_by adds blockers right away. " +
 			"The answer is short: id, key, status, updated_at, changed, ignored; verbose=true — the whole card.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
 		n := service.TaskCreateDTO{Type: in.Type, FixVersion: in.FixVersion, Sprint: in.Sprint, Title: in.Title, Description: in.Description, Status: in.Status, Project: in.Project, Priority: in.Priority,
-			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Start: in.StartDate, Author: in.Author, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings}
+			Assignee: in.Assignee, Refs: in.Refs, Tags: in.Tags, Due: in.Due, Start: in.StartDate, Author: in.Author, CreateLabels: in.CreateLabels, AckWarnings: in.AckWarnings, Values: rawFields(req)}
 		var err error
 		if n.Parent, err = svc.Ref(ctx, in.Parent); err != nil {
 			return nil, nil, err
@@ -720,15 +723,15 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 			"test run numbers. Stuck — a status of category waiting and a comment with the reason. An invalid transition is rejected with a list of allowed ones. " +
 			"The status of blocked issues does not change by itself when the blockers close (the marker just goes out, the assignee gets a notification) — move them explicitly. Refine estimate/value/priority here too. " +
 			"Rights: status needs transition; assignee needs assign (take covers only taking a free issue and dropping your own); priority, value, dates, sprint, release and project need plan; other fields need edit. " +
-			"The answer is short: key, status, updated_at, changed (fields that really changed), ignored (passed but unchanged — already so or dropped by the server), warnings; verbose=true — the whole card.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, any, error) {
+			"The answer is short: key, status, updated_at, changed (fields that really changed), ignored (passed but unchanged), warnings; verbose=true — the whole card.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
 		p := service.TaskPatchDTO{Description: in.Description, Project: in.Project, Assignee: in.Assignee, Refs: in.Refs, Due: in.Due, Start: in.StartDate,
 			Points: in.Estimate, Hours: in.EstimateHours, Value: in.Value, Author: in.Author, Comment: in.Comment,
 			CreateLabels: in.CreateLabels, FixVersion: in.FixVersion, Sprint: in.Sprint, Remaining: in.Remaining, AckWarnings: in.AckWarnings,
-			IfUpdatedAt: in.IfUpdatedAt, Reason: in.Reason}
+			IfUpdatedAt: in.IfUpdatedAt, Reason: in.Reason, Values: rawFields(req)}
 		for k, op := range in.Checklist {
 			if p.Fields == nil {
 				p.Fields = map[string]store.ChecklistOps{}
@@ -1482,11 +1485,11 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 			"type, estimate (SP), parent (none clears it), labels (add/remove). Each issue passes the usual rules (transitions, archive, closed sprint, a sprint and release of its own project); " +
 			"if even one fails, none changes, and the error lists each with its reason. The rights are those of update_task. Pick the issues with search_tasks. " +
 			"The answer is short: per issue key, status, updated_at, changed, ignored (plus count, sprints, warnings); verbose=true — the former compact card of each issue.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in bulkIn) (*mcp.CallToolResult, any, error) {
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in bulkIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		bi := service.TaskBulkDTO{Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
+		bi := service.TaskBulkDTO{Fields: rawFields(req), Status: in.Status, Category: in.Category, Assignee: in.Assignee, Priority: in.Priority, Sprint: in.Sprint,
 			Type: in.Type, Estimate: in.Estimate, Parent: in.Parent, FixVersion: in.FixVersion, AddLabels: in.AddLabels, RemoveLabels: in.RemoveLabels, CreateLabels: in.CreateLabels,
 			Comment: in.Comment, Author: in.Author, DryRun: in.DryRun, AckWarnings: in.AckWarnings}
 		if len(in.IDs) > store.BulkMax {
@@ -1691,4 +1694,15 @@ func McpHandler(st *store.Store, svc *service.Service) http.Handler {
 		return servers[set]
 	},
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true})
+}
+
+// The decoded input would hold numbers as float64; the values are taken from the raw arguments, digit for digit.
+func rawFields(req *mcp.CallToolRequest) map[string]json.RawMessage {
+	var a struct {
+		Fields map[string]json.RawMessage `json:"fields"`
+	}
+	if json.Unmarshal(req.Params.Arguments, &a) != nil || len(a.Fields) == 0 {
+		return nil
+	}
+	return a.Fields
 }

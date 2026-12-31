@@ -1,0 +1,383 @@
+package issue
+
+import (
+	"context"
+	"encoding/json"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/menkar-dev/doska/internal/i18n"
+)
+
+// Rights are not checked here: the service requires an administrator.
+
+type FieldOptionInput struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Color    string `json:"color"`
+	Archived bool   `json:"archived"`
+}
+
+// nil — keep; an empty min or max removes the bound. Options is the whole list.
+type FieldInput struct {
+	Key       string
+	Type      string
+	Name      *string
+	Options   *[]FieldOptionInput
+	Min, Max  *string
+	Multiline *bool
+	Pos       *int
+	Archived  *bool
+	Author    string
+}
+
+type FieldTx interface {
+	ValueReads
+	// with the checklist fields, to keep keys and names unique
+	FieldNames(ctx context.Context) (map[string]string, error)
+	InsertField(ctx context.Context, d FieldDef) error
+	SaveField(ctx context.Context, d FieldDef) error
+	// the stored values of the key, one per task that has it
+	FieldValues(ctx context.Context, key string) ([]json.RawMessage, error)
+	// rebuilds the search text of the tasks that hold the key
+	ReindexField(ctx context.Context, key string) error
+}
+
+var fieldKeyRe = regexp.MustCompile(`^cf_[a-z0-9]([a-z0-9_]{0,38})$`)
+
+func FieldSubject(key string) string { return "field:" + key }
+
+func slug(s string) string {
+	var b strings.Builder
+	gap := false
+	for _, r := range strings.ToLower(s) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			if gap && b.Len() > 0 {
+				b.WriteByte('_')
+			}
+			gap = false
+			b.WriteRune(r)
+		} else {
+			gap = true
+		}
+		if b.Len() >= 36 {
+			break
+		}
+	}
+	return b.String()
+}
+
+func checkOptions(d FieldDef, in []FieldOptionInput) ([]FieldOption, error) {
+	if len(in) > maxOptions {
+		return nil, i18n.Invalid("err.field.options_many", d.Key, maxOptions)
+	}
+	old := map[string]bool{}
+	for _, o := range d.Config.Options {
+		old[o.ID] = true
+	}
+	ids, names := map[string]bool{}, map[string]bool{}
+	for _, o := range in {
+		if o.ID != "" {
+			if !old[o.ID] {
+				return nil, i18n.Invalid("err.field.option_id", d.Key, o.ID)
+			}
+			if ids[o.ID] {
+				return nil, i18n.Invalid("err.field.option_twice", d.Key, o.ID)
+			}
+			ids[o.ID] = true
+		}
+	}
+	out := make([]FieldOption, 0, len(in))
+	for _, o := range in {
+		name, err := CheckName(i18n.Key("err.w.option_name"), o.Name, maxOptionName)
+		if err != nil {
+			return nil, err
+		}
+		low := strings.ToLower(name)
+		if names[low] {
+			return nil, i18n.Invalid("err.field.option_twice", d.Key, name)
+		}
+		names[low] = true
+		color := ""
+		if o.Color != "" {
+			if color, err = NormColor(o.Color); err != nil {
+				return nil, err
+			}
+		}
+		id := o.ID
+		if id == "" {
+			id = slug(name)
+			if id == "" || ids[id] || old[id] {
+				id = newItemID()
+			}
+			ids[id] = true
+		}
+		out = append(out, FieldOption{ID: id, Name: name, Color: color, Archived: o.Archived})
+	}
+	return out, nil
+}
+
+// apply lays the input over the definition and checks what does not need the database.
+func (in FieldInput) apply(d *FieldDef) error {
+	if in.Name != nil {
+		name, err := CheckName(i18n.Key("err.w.field_name"), *in.Name, maxFieldName)
+		if err != nil {
+			return err
+		}
+		d.Name = name
+	}
+	if in.Options != nil {
+		if d.Type != TypeSelect && d.Type != TypeMultiselect {
+			return i18n.Invalid("err.field.config", d.Type, "options")
+		}
+		opts, err := checkOptions(*d, *in.Options)
+		if err != nil {
+			return err
+		}
+		d.Config.Options = opts
+	}
+	for _, b := range []struct {
+		name string
+		in   *string
+		dst  *string
+	}{{"min", in.Min, &d.Config.Min}, {"max", in.Max, &d.Config.Max}} {
+		if b.in == nil {
+			continue
+		}
+		if d.Type != TypeNumber {
+			return i18n.Invalid("err.field.config", d.Type, b.name)
+		}
+		if strings.TrimSpace(*b.in) == "" {
+			*b.dst = ""
+			continue
+		}
+		n, ok := CanonNumber(*b.in)
+		if !ok {
+			return i18n.Invalid("err.field.number", b.name, maxNumberDigits)
+		}
+		*b.dst = n
+	}
+	if d.Config.Min != "" && d.Config.Max != "" && numberCmp(d.Config.Min, d.Config.Max) > 0 {
+		return i18n.Invalid("err.field.min_max")
+	}
+	if in.Multiline != nil {
+		if d.Type != TypeText && *in.Multiline {
+			return i18n.Invalid("err.field.config", d.Type, "multiline")
+		}
+		d.Config.Multiline = *in.Multiline
+	}
+	if in.Pos != nil {
+		if *in.Pos < 0 || *in.Pos > 1_000_000 {
+			return i18n.Invalid("err.field.pos")
+		}
+		d.Pos = *in.Pos
+	}
+	if in.Archived != nil {
+		d.Archived = *in.Archived
+	}
+	return nil
+}
+
+func fieldNameTaken(names map[string]string, key, name string) bool {
+	for k, n := range names {
+		if k != key && (strings.EqualFold(n, name) || strings.EqualFold(k, name)) {
+			return true
+		}
+	}
+	return false
+}
+
+func countActive(defs []FieldDef) int {
+	n := 0
+	for _, d := range defs {
+		if !d.Archived {
+			n++
+		}
+	}
+	return n
+}
+
+// reserved tells the words a custom field may not be named after.
+func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(string) bool) (string, error) {
+	if !slices.Contains(FieldTypes, in.Type) {
+		return "", i18n.Invalid("err.field.type", in.Type, strings.Join(FieldTypes, ", "))
+	}
+	if in.Name == nil {
+		return "", i18n.Invalid("err.field.name_required")
+	}
+	d := FieldDef{Type: in.Type}
+	d.Key = strings.TrimSpace(in.Key)
+	if d.Key == "" {
+		if s := slug(*in.Name); s != "" {
+			d.Key = "cf_" + s
+		}
+	}
+	// "__" is kept for counters derived from a value
+	if !fieldKeyRe.MatchString(d.Key) || strings.Contains(d.Key, "__") {
+		return "", i18n.Invalid("err.field.key", d.Key)
+	}
+	if (d.Type == TypeSelect || d.Type == TypeMultiselect) && in.Options == nil {
+		in.Options = &[]FieldOptionInput{}
+	}
+	if err := in.apply(&d); err != nil {
+		return "", err
+	}
+	if reserved(d.Name) {
+		return "", i18n.Invalid("err.field.name_reserved", d.Name)
+	}
+	err := r.Write(ctx, func(tx AdminTx) error {
+		ft := tx.FieldTx()
+		names, err := ft.FieldNames(ctx)
+		if err != nil {
+			return err
+		}
+		if _, ok := names[d.Key]; ok {
+			return i18n.Conflict("err.conflict.field_exists", d.Key)
+		}
+		if fieldNameTaken(names, d.Key, d.Name) {
+			return i18n.Conflict("err.conflict.field_name_exists", d.Name)
+		}
+		// values left in issues under a key nobody defines would come up as values of the new type
+		left, err := ft.FieldValues(ctx, d.Key)
+		if err != nil {
+			return err
+		}
+		if len(left) > 0 {
+			return i18n.Conflict("err.conflict.field_values_left", d.Key, len(left))
+		}
+		defs, err := ft.CustomFields(ctx)
+		if err != nil {
+			return err
+		}
+		if countActive(defs) >= maxFields {
+			return i18n.Invalid("err.field.too_many", maxFields)
+		}
+		if in.Pos == nil {
+			d.Pos = len(defs) + 1
+		}
+		if err := ft.InsertField(ctx, d); err != nil {
+			return err
+		}
+		return tx.Audit(ctx, in.Author, FieldSubject(d.Key), Ev("au.field_created", d.Name, d.Type))
+	})
+	return d.Key, err
+}
+
+func customField(ctx context.Context, ft FieldTx, key string) (FieldDef, error) {
+	defs, err := ft.CustomFields(ctx)
+	if err != nil {
+		return FieldDef{}, err
+	}
+	for _, d := range defs {
+		if d.Key == key {
+			return d, nil
+		}
+	}
+	return FieldDef{}, i18n.NotFound("err.nf.field", key)
+}
+
+// An option that tasks hold cannot be dropped from the list, only archived.
+func optionsInUse(ctx context.Context, ft FieldTx, old, next FieldDef) error {
+	kept := map[string]bool{}
+	for _, o := range next.Config.Options {
+		kept[o.ID] = true
+	}
+	var gone []FieldOption
+	for _, o := range old.Config.Options {
+		if !kept[o.ID] {
+			gone = append(gone, o)
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	values, err := ft.FieldValues(ctx, old.Key)
+	if err != nil {
+		return err
+	}
+	for _, o := range gone {
+		n := 0
+		for _, v := range values {
+			ids := []string{}
+			if s, ok := rawString(v); ok {
+				ids = []string{s}
+			} else {
+				_ = json.Unmarshal(v, &ids)
+			}
+			if slices.Contains(ids, o.ID) {
+				n++
+			}
+		}
+		if n > 0 {
+			return i18n.Invalid("err.field.option_used", o.Name, n)
+		}
+	}
+	return nil
+}
+
+func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, reserved func(string) bool) error {
+	return r.Write(ctx, func(tx AdminTx) error {
+		ft := tx.FieldTx()
+		old, err := customField(ctx, ft, key)
+		if err != nil {
+			return err
+		}
+		if in.Type != "" && in.Type != old.Type {
+			return i18n.Invalid("err.field.type_fixed", key, old.Type)
+		}
+		if in.Key != "" && in.Key != key {
+			return i18n.Invalid("err.field.key_fixed", key)
+		}
+		d := old
+		d.Config.Options = slices.Clone(old.Config.Options)
+		if err := in.apply(&d); err != nil {
+			return err
+		}
+		if d.Name != old.Name {
+			if reserved(d.Name) {
+				return i18n.Invalid("err.field.name_reserved", d.Name)
+			}
+			names, err := ft.FieldNames(ctx)
+			if err != nil {
+				return err
+			}
+			if fieldNameTaken(names, key, d.Name) {
+				return i18n.Conflict("err.conflict.field_name_exists", d.Name)
+			}
+		}
+		if old.Archived && !d.Archived {
+			defs, err := ft.CustomFields(ctx)
+			if err != nil {
+				return err
+			}
+			if countActive(defs) >= maxFields {
+				return i18n.Invalid("err.field.too_many", maxFields)
+			}
+		}
+		if err := optionsInUse(ctx, ft, old, d); err != nil {
+			return err
+		}
+		before, _ := json.Marshal(old)
+		after, _ := json.Marshal(d)
+		if string(before) == string(after) {
+			return nil
+		}
+		if err := ft.SaveField(ctx, d); err != nil {
+			return err
+		}
+		ev := Ev("au.field_changed", d.Name)
+		if d.Archived != old.Archived {
+			if d.Type == TypeText {
+				if err := ft.ReindexField(ctx, key); err != nil {
+					return err
+				}
+			}
+			ev = Ev("au.field_restored", d.Name)
+			if d.Archived {
+				ev = Ev("au.field_archived", d.Name)
+			}
+		}
+		return tx.Audit(ctx, in.Author, FieldSubject(key), ev)
+	})
+}

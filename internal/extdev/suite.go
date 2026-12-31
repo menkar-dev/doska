@@ -168,7 +168,7 @@ func casesOf(f luarule.File) ([]*Case, error) {
 		}
 		one.Settings, _ = m["settings"].(map[string]any)
 		if one.From == "" {
-			for _, k := range []string{"key", "fields", "checklists", "branches", "pulls", "subtasks_open"} {
+			for _, k := range []string{"key", "checklists", "branches", "pulls", "subtasks_open"} {
 				if _, ok := one.Issue[k]; ok {
 					return nil, at(fmt.Errorf("case.issue.%s: a new issue has none, the board gives it empty", k))
 				}

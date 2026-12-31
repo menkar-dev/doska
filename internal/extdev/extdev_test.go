@@ -155,7 +155,6 @@ func TestFailureNamesFileAndLine(t *testing.T) {
 		"deep typo":        {"tests/x.lua", `test("n", {from="to_do", to="done", want="pass", issue={pulls={{test="x"}}}})`, `case.issue.pulls[1] has no field "test"`},
 		"wrong type":       {"tests/x.lua", `test("n", {from="to_do", to="done", want="pass", issue={estimate="3"}})`, "case.issue.estimate must be integer"},
 		"new: key":         {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={key="DEMO-9"}})`, "case.issue.key: a new issue has none"},
-		"new: fields":      {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={fields={cf_x=1}}})`, "case.issue.fields: a new issue has none"},
 		"new: checklists":  {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={checklists={}}})`, "case.issue.checklists: a new issue has none"},
 		"new: branches":    {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={branches={"b"}}})`, "case.issue.branches: a new issue has none"},
 		"new: pulls":       {"tests/x.lua", `test("n", {from="", to="to_do", want="pass", issue={pulls={{}}}})`, "tests/x.lua:1: case.issue.pulls: a new issue has none"},

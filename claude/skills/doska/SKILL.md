@@ -126,7 +126,8 @@ link in the card.
 ## 5. Finding things: JQL
 
 `search_tasks(jql=…)` or a saved filter (`list_filters`, `save_filter`). Fields come from the board's field
-registry (`GET /api/v1/fields`); the common ones:
+registry (`GET /api/v1/fields`; its `cf_…` ones are custom fields: set them with `fields={"cf_…": …}` in `create_task`, `update_task`
+and `bulk_update`, JQL does not know them yet); the common ones:
 
 ```
 project = APP AND category != done ORDER BY priority, rank

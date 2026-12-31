@@ -206,6 +206,24 @@ func cutText(s string, max int) (string, bool) {
 	return string(r[:max]), true
 }
 
+// cutValues cuts the custom text values the way the description is cut.
+func cutValues(t any, m map[string]any, max int) bool {
+	x, ok := t.(interface{ TextFields() []string })
+	values, has := m["fields"].(map[string]any)
+	if !ok || !has {
+		return false
+	}
+	shortened := false
+	for _, k := range x.TextFields() {
+		if s, ok := values[k].(string); ok {
+			if c, cut := cutText(s, max); cut {
+				values[k], shortened = c, true
+			}
+		}
+	}
+	return shortened
+}
+
 // ключ и пометки обрезки остаются всегда
 func keepFields(m map[string]any, fields []string) {
 	keep := map[string]bool{"key": true, "truncated": true, "log_total": true}
@@ -276,6 +294,7 @@ func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 		return nil, err
 	}
 	delete(m, "log")
+	valuesCut := cutValues(dd, m, o.MaxText)
 
 	if wantLog && (n != 0 || len(o.reports) > 0) {
 		idx := SelectEntries(d.Log, EntryFilter{Kinds: kinds, Limit: n})
@@ -319,7 +338,9 @@ func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 		}
 		keepFields(m, fields)
 	}
-	if _, ok := m["description"]; truncated && ok {
+	_, desc := m["description"]
+	_, values := m["fields"]
+	if truncated && desc || valuesCut && values {
 		m["truncated"] = true
 	}
 	return m, nil
@@ -345,16 +366,16 @@ func ReadTasks[T any](ts []T, o ReadOpts) (any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if len(fields) > 0 {
+			keepFields(m, fields)
+		}
 		if s, ok := m["description"].(string); ok {
 			if c, cut := cutText(s, o.MaxText); cut {
 				m["description"], m["truncated"] = c, true
 			}
 		}
-		if len(fields) > 0 {
-			keepFields(m, fields)
-			if _, ok := m["description"]; !ok {
-				delete(m, "truncated")
-			}
+		if cutValues(t, m, o.MaxText) {
+			m["truncated"] = true
 		}
 		out = append(out, m)
 	}

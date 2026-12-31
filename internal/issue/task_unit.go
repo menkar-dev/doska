@@ -35,6 +35,7 @@ type TaskTx interface {
 
 	Insert(ctx context.Context, r Row) (int64, error)
 	Save(ctx context.Context, id int64, s State) error
+	ValueReads
 	// Правка была, но полей не изменила.
 	Touch(ctx context.Context, id int64) error
 	// SetRank сдвигает updated_at.
@@ -353,7 +354,7 @@ func (a TaskAccess) checkParent(ctx context.Context, parent int64, ids []int64) 
 // and asks for administer. Assignee asks for take at least; who may set whom is decided in the write transaction.
 var patchRights = map[string]string{
 	"Title": PermEdit, "Description": PermEdit, "Type": PermEdit, "Refs": PermEdit, "Tags": PermEdit,
-	"Points": PermEdit, "Hours": PermEdit, "Remaining": PermEdit, "Fields": PermEdit, "Parent": PermEdit,
+	"Points": PermEdit, "Hours": PermEdit, "Remaining": PermEdit, "Fields": PermEdit, "Values": PermEdit, "Parent": PermEdit,
 	"Priority": PermPlan, "Value": PermPlan, "Start": PermPlan, "Due": PermPlan, "Sprint": PermPlan,
 	"FixVersion": PermPlan, "Project": PermPlan,
 	"Assignee": PermTake,

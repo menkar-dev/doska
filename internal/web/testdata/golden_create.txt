@@ -1,5 +1,5 @@
 -- POST /api/tasks 201
-{"id":1,"key":"INF-1","type":"epic","title":"Родитель","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":["a"],"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":1,"key":"INF-1","type":"epic","title":"Родитель","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":["a"],"rank":"i","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## empty title
 -- POST /api/tasks 400
@@ -87,15 +87,15 @@
 
 ## ok in sprint
 -- POST /api/tasks 201
-{"id":4,"key":"INF-2","type":"task","title":"В спринт @claude-qa","description":"","status":"ready","project":"infra","priority":1,"assignee":"owner","refs":"","tags":["a"],"due":"2026-12-08","start_date":"2026-12-03","estimate":5,"estimate_hours":2.5,"value":3,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"infra","sprint_id":2,"sprint":"Open","sprint_state":"planned","spent_hours":0,"remaining_hours":2.5,"priority_label":"P1","score":0.6,"blocked_by_open":[]}
+{"id":4,"key":"INF-2","type":"task","title":"В спринт @claude-qa","description":"","status":"ready","project":"infra","priority":1,"assignee":"owner","refs":"","tags":["a"],"due":"2026-12-08","start_date":"2026-12-03","estimate":5,"estimate_hours":2.5,"value":3,"rank":"i001","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"To Do","category":"active","queue":true,"status_color":"#495057","workflow_id":1,"project_name":"infra","sprint_id":2,"sprint":"Open","sprint_state":"planned","spent_hours":0,"remaining_hours":2.5,"priority_label":"P1","score":0.6,"blocked_by_open":[],"fields":{}}
 
 ## ok child
 -- POST /api/tasks 201
-{"id":5,"key":"INF-3","type":"task","title":"Ребёнок","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"parent":1}
+{"id":5,"key":"INF-3","type":"task","title":"Ребёнок","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i002","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","open_blockers":[1],"blocked_by_open":["INF-1"],"parent":1,"fields":{}}
 
 ## ok with version
 -- POST /api/tasks 201
-{"id":6,"key":"INF-4","type":"task","title":"С версией","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","fix_version_id":1,"fix_version":"1.0","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":6,"key":"INF-4","type":"task","title":"С версией","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i003","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","fix_version_id":1,"fix_version":"1.0","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 ## released version
 -- POST /api/tasks 400
@@ -123,7 +123,7 @@
 
 ## ok zero fields
 -- POST /api/tasks 201
-{"id":9,"key":"INF-5","type":"task","title":"Нули","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i006","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[]}
+{"id":9,"key":"INF-5","type":"task","title":"Нули","description":"","status":"todo","project":"infra","priority":2,"assignee":"","refs":"","tags":[],"rank":"i006","created_at":"2026-12-01T10:00:00.000Z","updated_at":"2026-12-01T10:00:00.000Z","status_label":"Backlog","category":"backlog","status_color":"#868e96","workflow_id":1,"project_name":"infra","spent_hours":0,"priority_label":"P2","blocked_by_open":[],"fields":{}}
 
 -- mcp create_task err=true
 invalid request: empty title
