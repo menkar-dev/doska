@@ -31,7 +31,7 @@ func TestFieldDeleteForever(t *testing.T) {
 	srv, st := usersServer(t, "alpha", "beta")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	miaUser, mia := newUser(t, admin, "mia")
-	setRole(t, admin, "alpha", miaUser.ID, "admin")
+	setRole(t, admin, "alpha", miaUser.ID, "developer")
 	options := []map[string]any{{"name": "Android"}, {"name": "Web"}}
 	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Platform", "type": "select", "options": options}, 201)
 	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Build", "type": "text"}, 201)

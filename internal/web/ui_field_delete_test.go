@@ -24,7 +24,7 @@ func TestBrowserSettingsFieldDelete(t *testing.T) {
 		u.open("/settings/workspace#fields")
 		create("select", "Android")
 		u.task("alpha", "Coupons at checkout", map[string]any{"fields": map[string]any{"cf_platform": "android"}})
-		u.open("/settings/workspace#fields")
+		u.open("/settings/workspace")
 		u.wait("a field in use has no delete", `!document.querySelector("[data-field-delete]")`)
 		u.nav(func() { u.click(`[data-field="cf_platform"] [data-field-archive]`) })
 		u.nav(func() { u.click(`[data-field="cf_platform"] [data-field-delete]`) })
