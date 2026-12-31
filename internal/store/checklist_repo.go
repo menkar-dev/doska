@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"slices"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -25,7 +24,7 @@ func LoadChecklistFields(ctx context.Context, q Querier) (map[string]*checklistF
 
 // One query for both kinds: a list read asks for the definitions once.
 func loadFields(ctx context.Context, q Querier) (map[string]*checklistField, []issue.FieldDef, error) {
-	rows, err := q.QueryContext(ctx, `SELECT key, name, type, config, pos, archived_at IS NOT NULL FROM fields ORDER BY pos, key`)
+	rows, err := q.QueryContext(ctx, `SELECT key, name, type, config, pos, archived_at IS NOT NULL FROM fields WHERE type <> 'settings' ORDER BY pos, key`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -41,10 +40,6 @@ func loadFields(ctx context.Context, q Querier) (map[string]*checklistField, []i
 			return nil, nil, err
 		}
 		if typ != issue.TypeChecklist {
-			// the table also holds settings rows
-			if !slices.Contains(issue.FieldTypes, typ) {
-				continue
-			}
 			d, err := fieldDef(f.key, f.name, typ, cfg, pos, archived)
 			if err != nil {
 				return nil, nil, err

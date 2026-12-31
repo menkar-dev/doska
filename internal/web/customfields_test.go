@@ -190,6 +190,7 @@ func TestCustomFieldDefinitions(t *testing.T) {
 		t.Errorf("registry: %s", got)
 	}
 	admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_note": "x"}}, 400)
+	admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_note": nil}}, 200)
 	var raw string
 	if err := st.DB.QueryRowContext(context.Background(), `SELECT custom FROM tasks WHERE id = ?`, task.ID).Scan(&raw); err != nil || !strings.Contains(raw, "Zebra crossing") {
 		t.Errorf("value lost: %s %v", raw, err)

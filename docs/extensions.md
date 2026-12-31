@@ -452,6 +452,7 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 - `labels` are in lower case: compare with `"bug"`, not `"Bug"`.
 - `fields` holds the [custom fields](fields.md) that are filled in (the checklists are in `checklists`). A number there is a
   float: `4` prints as `4.0`. A choice comes as the `id` of its option, a person as the signature.
+  The value of an archived field is still there.
 - Dates are texts of one form, so `e.issue.due < e.today` tells that the day has passed (an empty `due` is less than any).
 
 #### `doska.Found`
