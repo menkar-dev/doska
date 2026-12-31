@@ -3,6 +3,9 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,13 +54,49 @@ func TestDictionariesHoldTheCodeValues(t *testing.T) {
 		t.Errorf("priorities: %d", n)
 	}
 
+	labels := map[string][2]string{}
 	for _, typ := range issue.LinkTypes {
-		kind, _, _, err := issue.CanonLink(1, typ.Type, 2)
+		kind, src, _, err := issue.CanonLink(1, typ.Type, 2)
 		Must(t, err)
-		var have int
-		Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM link_types WHERE key = ?`, kind).Scan(&have))
-		if (have == 1) != (kind != "parent") {
-			t.Errorf("link kind %q: %d rows", kind, have)
+		l := labels[kind]
+		if _, _, both := issue.LinkDependent(1, typ.Type, 2); both {
+			l = [2]string{typ.Label, typ.Label}
+		} else if src == 1 {
+			l[0] = typ.Label
+		} else {
+			l[1] = typ.Label
+		}
+		labels[kind] = l
+	}
+	delete(labels, "parent")
+	// symmetric, acyclic, blocking, no_mutual: what AddLink does with the kind
+	flags := map[string]string{"blocks": "0110", "relates_to": "1000", "duplicates": "0001"}
+	want = nil
+	for _, kind := range slices.Sorted(maps.Keys(labels)) {
+		want = append(want, kind+"|"+labels[kind][0]+"|"+labels[kind][1]+"|"+flags[kind])
+	}
+	got, err = StringList(ctx, s.DB, `SELECT key || '|' || outward || '|' || inward || '|' || "symmetric"::int || acyclic::int || blocking::int || no_mutual::int
+		FROM link_types ORDER BY key`)
+	Must(t, err)
+	if !slices.Equal(got, want) {
+		t.Errorf("link_types:\n%v\nwant\n%v", got, want)
+	}
+
+	got, err = StringList(ctx, s.DB, `SELECT key || level FROM issue_types ORDER BY pos`)
+	Must(t, err)
+	if want := []string{"task1", "bug1", "story1", "epic2", "subtask0"}; !slices.Equal(got, want) {
+		t.Errorf("levels %v, want %v", got, want)
+	}
+	css, err := os.ReadFile("../web/web/static/style.css")
+	Must(t, err)
+	got, err = StringList(ctx, s.DB, `SELECT '--' || lower(key) || ': ' || color || ';' FROM priorities WHERE color <> '' ORDER BY pos`)
+	Must(t, err)
+	if len(got) != 2 {
+		t.Errorf("coloured priorities: %v", got)
+	}
+	for _, c := range got {
+		if !strings.Contains(string(css), c) {
+			t.Errorf("style.css has no %q", c)
 		}
 	}
 }
