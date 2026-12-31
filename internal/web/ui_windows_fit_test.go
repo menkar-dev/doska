@@ -189,10 +189,10 @@ func fitSeed(u *U) fitWorld {
 	var people []string
 	for i := range 6 {
 		login := fmt.Sprintf("%s%d", strings.Repeat("abcdefghij", 3), i)
-		u.admin("POST", "/api/v1/users", map[string]any{"username": login, "name": name(79) + fmt.Sprint(i), "password": "long-password-1"}, nil)
+		u.admin("POST", "/api/v1/users", map[string]any{"username": login, "name": name(79) + fmt.Sprint(i), "password": "long-password-1"})
 		people = append(people, login)
 		bot := fmt.Sprintf("bot-%s-%d", strings.Repeat("abcdefghij", 4), i)
-		u.admin("POST", "/api/v1/users", map[string]any{"kind": "agent", "name": bot, "display_name": name(78) + fmt.Sprint(i), "agent_role": strings.Repeat("r", 30)}, nil)
+		u.admin("POST", "/api/v1/users", map[string]any{"kind": "agent", "name": bot, "display_name": name(78) + fmt.Sprint(i), "agent_role": strings.Repeat("r", 30)})
 	}
 	var tags []string
 	for i := range 6 {
@@ -220,7 +220,7 @@ func fitSeed(u *U) fitWorld {
 		u.api("POST", "/api/v1/filters", map[string]any{"name": name(58) + fmt.Sprint(i), "jql": "project = alpha", "description": name(300)}, nil)
 		u.api("POST", "/api/v1/quick-filters", map[string]any{"project": "alpha", "name": name(38) + fmt.Sprint(i), "jql": "priority = P1", "description": name(190)}, nil)
 	}
-	u.admin("POST", "/api/v1/users/2/tokens", map[string]any{"name": name(60)}, nil)
+	u.admin("POST", "/api/v1/users/2/tokens", map[string]any{"name": name(60)})
 
 	u.api("POST", "/api/v1/projects", map[string]any{"key": "simp", "name": name(59), "mode": "simple"}, nil)
 	s := u.task("simp", name(198), map[string]any{"assignee": people[2], "tags": tags, "due": time.Now().Format(store.DateLayout), "description": name(400)})
@@ -354,8 +354,8 @@ func TestBrowserWindowsFit(t *testing.T) {
 		fitListed(u, wins)
 
 		u.open(sproj)
-		u.admin("PUT", "/api/v1/projects/alpha/launch", map[string]any{"enabled": true, "limit": 2}, nil)
-		u.admin("POST", "/api/v1/projects/alpha/runners", map[string]any{"name": longName(60)}, nil)
+		u.admin("PUT", "/api/v1/projects/alpha/launch", map[string]any{"enabled": true, "limit": 2})
+		u.admin("POST", "/api/v1/projects/alpha/runners", map[string]any{"name": longName(60)})
 
 		bad := map[string][]string{}
 		for _, lang := range []string{"en", "ru"} {
