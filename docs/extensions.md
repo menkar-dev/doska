@@ -315,7 +315,8 @@ doska.validate "subtasks_first" {
 - The board is seen as it was before this change. In a bulk edit every issue sees the ones changed before it.
 - A search by text (`~`) is an error. So are an unknown status, a wrong kind and more than 10 reads in one call; the
   last one cannot be caught by `pcall`.
-- Reads count in the 50 ms of the call. Measured in a project of 5000 issues: `issue` and an empty `related` take
+- `currentUser()` is the one who makes the change; in a trial it is you.
+- Reads count in the 50 ms of the call; one that is running at the limit may take it to about 100 ms. Measured in a project of 5000 issues: `issue` and an empty `related` take
   about 0.2 ms, `related` with 40 issues 2 ms, a `search` that finds a few 3 to 4 ms, one that fits every issue 11 ms.
 - A bulk edit has 250 ms for all its issues together: with one `search` in each that was enough for about 70 of 100.
 - They work inside a function, not while the file loads.

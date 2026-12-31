@@ -56,8 +56,12 @@ func askFor(asks chan<- boardAsk, gone <-chan struct{}, name string, args []any)
 	case <-gone:
 		return nil, ErrTime
 	}
-	got := <-a.got
-	return got.value, got.err
+	select {
+	case got := <-a.got:
+		return got.value, got.err
+	case <-gone:
+		return nil, ErrTime
+	}
 }
 
 // readState is of one call.

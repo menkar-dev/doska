@@ -99,7 +99,7 @@ var exceptions = map[string]exception{
 	"internal/store/rule_read_repo.go:QueryContext":                   {"03b4233f", "a wrapper with a limit of time: the query comes from ruleIssues and the compiler of JQL"},
 	"internal/store/rule_read_repo.go:QueryRowContext":                {"e4db10a7", "the same wrapper for one row"},
 	"internal/store/rule_read_repo.go:ruleIssues":                     {"03b4233f", "a wrapper: the query comes as an argument, its callers are checked here"},
-	"internal/store/rule_read_repo.go:read":                           {"9e050060", "a number of milliseconds: SET takes no placeholders"},
+	"internal/store/rule_read_repo.go:read":                           {"b324ace9", "a number of milliseconds: SET takes no placeholders"},
 	"internal/store/rule_read_repo.go:RuleRelated":                    {"b2f66c16", "the condition is from the table ruleRelations, the issue is a placeholder"},
 	"internal/store/rule_read_repo.go:RuleSearch":                     {"45bab48b", "the query of the JQL compiler, its values are placeholders"},
 	"internal/store/extension_answers_repo.go:LatestExtensionAnswers": {"a47288a6", "AndVis — ключи проектов проверенного вида; расширение и предел — плейсхолдерами"},

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -32,17 +33,20 @@ var _ issue.NeighbourReads = ruleReadRepo{}
 
 const queryCanceled = "57014"
 
+// minRead: the limit of a read holds for the return to the savepoint too, and that one must not be cut short.
+const minRead = 5 * time.Millisecond
+
 // read reads inside the write in the time left. The savepoint gives the limit of time back and keeps the write
 // alive after an error; a cancelled context would close its connection instead.
 func (r ruleReadRepo) read(ctx context.Context, left time.Duration, fn func(q Querier) error) error {
-	if left < time.Millisecond {
+	if left < minRead {
 		return issue.ErrRuleTime
 	}
 	if r.tx == nil {
 		return &issue.RuleLostError{Err: errors.New("a rule reads only inside a write")}
 	}
 	until := time.Now().Add(left)
-	if _, err := r.tx.ExecContext(ctx, fmt.Sprintf("SAVEPOINT doska_rule; SET LOCAL statement_timeout = %d", left.Milliseconds())); err != nil {
+	if _, err := r.tx.ExecContext(ctx, fmt.Sprintf("SAVEPOINT doska_rule; SET LOCAL statement_timeout = %d", left.Milliseconds()+1)); err != nil {
 		return &issue.RuleLostError{Err: err}
 	}
 	err := fn(ruleQuerier{r.tx, until})
@@ -58,6 +62,7 @@ func (r ruleReadRepo) read(ctx context.Context, left time.Duration, fn func(q Qu
 	case errors.Is(err, issue.ErrRuleTime), errors.As(err, &pg) && pg.Code == queryCanceled:
 		return issue.ErrRuleTime
 	}
+	log.Printf("read of a rule: %v", err)
 	return issue.ErrRuleRead
 }
 
@@ -165,7 +170,7 @@ var ruleRelations = map[string]string{
 	luaapi.RelBlockedBy:    "l.kind = 'blocks' AND l.dst = ? AND t.id = l.src",
 	luaapi.RelDuplicates:   "l.kind = 'duplicates' AND l.src = ? AND t.id = l.dst",
 	luaapi.RelDuplicatedBy: "l.kind = 'duplicates' AND l.dst = ? AND t.id = l.src",
-	luaapi.RelRelatesTo:    "l.kind = 'relates_to' AND ? IN (l.src, l.dst) AND t.id = l.src + l.dst - ?",
+	luaapi.RelRelatesTo:    "l.kind = 'relates_to' AND (l.src = ? OR l.dst = ?) AND t.id = l.src + l.dst - ?",
 }
 
 func (r ruleReadRepo) RuleRelated(ctx context.Context, task int64, key, kind, project string, left time.Duration) ([]*issue.RuleNeighbour, error) {
@@ -187,7 +192,7 @@ func (r ruleReadRepo) RuleRelated(ctx context.Context, task int64, key, kind, pr
 		}
 		args := []any{task}
 		if kind == luaapi.RelRelatesTo {
-			args = append(args, task)
+			args = append(args, task, task)
 		}
 		var err error
 		out, err = ruleIssues(ctx, q, project, `SELECT `+ruleIssueCols+` FROM task_links l, `+taskFrom+` WHERE `+ruleRelations[kind]+
@@ -201,7 +206,7 @@ func (r ruleReadRepo) RuleRelated(ctx context.Context, task int64, key, kind, pr
 func ruleReader(ctx context.Context, project string) context.Context {
 	p := &issue.Principal{Roles: map[string]string{project: issue.RoleViewer}}
 	if w := issue.WriterOf(ctx); w != nil {
-		p.UserID, p.Name, p.Author = w.UserID, w.Name, w.Author
+		p.UserID, p.Name, p.Author, p.Owner = w.UserID, w.Name, w.Author, w.Owner
 	}
 	return issue.WithWriter(ctx, p)
 }
