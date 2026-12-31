@@ -1790,6 +1790,12 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
   .grp-tools:has(.grp-own) .grp-fold { position: absolute; right: 0; top: 50%; translate: 0 -50%; }
   .yt-bform .yt-seg > .grp-own { width: clamp(64px, 100vw - 290px, 104px); }
 }
+/* the longest words of the switch, with the status of the lists, on the narrowest phones */
+@media (max-width: 380px) {
+  .grp-tools:has(.grp-own) .yt-seg > a { padding-inline: 4px; font-size: var(--fs-xs); }
+  .grp-own > summary { font-size: var(--fs-xs); }
+  .yt-seg > .grp-own { width: 56px; }
+}
 /* no row has room for everything: with own fields the word of the switch goes and the fold button keeps its icon */
 .grp-tools:has(.grp-own) .yt-lbl { font-size: 0; gap: 0; }
 .grp-tools:has(.grp-own) .grp-fold { min-width: 0; padding: 0 8px; }
