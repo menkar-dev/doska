@@ -184,6 +184,18 @@ func (w *Workflow) OutOfSprint(st *WStatus) bool {
 	return w.Project == "" && st.Category == "backlog" && w.SprintEnterStatus(st.Key) != ""
 }
 
+// SprintQueue: the process has no queue to move an issue to from this backlog status, so the status is the queue itself:
+// an issue stands in it inside a sprint and outside one. Not so in a simple project, whose sprints go on unseen.
+func (w *Workflow) SprintQueue(st *WStatus) bool {
+	return w.Project == "" && st.Category == "backlog" && w.SprintEnterStatus(st.Key) == ""
+}
+
+// NoQueue: a sprint takes a new issue of the process as it is, in the status it was created in.
+func (w *Workflow) NoQueue() bool {
+	st := w.InitialStatus()
+	return st != nil && w.SprintQueue(st)
+}
+
 // Statuses a new issue may be created in; the one it lands in by itself comes first.
 func (w *Workflow) EntryStatuses(inSprint bool) []WStatus {
 	first := w.InitialStatus()
