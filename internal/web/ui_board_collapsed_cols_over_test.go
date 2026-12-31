@@ -54,6 +54,9 @@ func TestBrowserBoardCollapsedColsOverLanes(t *testing.T) {
 				if hits := u.jsStr(probe); hits != "[]" {
 					u.Errorf("%s/%s: свёрнутые колонки перекрывают текст заголовков дорожек: %s", theme, size, hits)
 				}
+				if tight := u.jsStr(`[...document.querySelectorAll('.colh.collapsed')].filter((h) => { const v = h.querySelector('.vt').getBoundingClientRect(), r = h.getBoundingClientRect(); return v.top - r.top < 12 || r.bottom - v.bottom < 11; }).map((h) => h.dataset.col).join()`); tight != "" {
+					u.Errorf("%s/%s: подпись впритык к краю заголовка: %s", theme, size, tight)
+				}
 				const shown = `[...document.querySelectorAll('.col.collapsed .card')].filter((c) => c.offsetParent !== null).length`
 				var n int
 				if u.js(shown, &n); n != 0 {
