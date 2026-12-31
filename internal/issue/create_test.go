@@ -21,6 +21,8 @@ type fakeTx struct {
 	wf    *workflow.Workflow
 }
 
+func (*fakeTx) ScreenRows(context.Context) ([]ScreenRow, error) { return nil, nil }
+
 func (f *fakeTx) ProjectWritable(context.Context, string) error {
 	f.calls = append(f.calls, "project")
 	return nil

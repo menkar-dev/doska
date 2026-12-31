@@ -117,6 +117,7 @@ type TaskDetailDTO struct {
 	Watchers    []*WatcherDTO      `json:"watchers"`
 	Sprints     []TaskSprintDTO    `json:"sprints,omitempty"` // нынешний последним
 	Git         []TaskGitDTO       `json:"git,omitempty"`
+	Screen      []string           `json:"screen,omitempty"` // keys of the fields shown, in order; absent while nothing is configured
 }
 
 // outcome и points (SP при завершении) — только у закрытых
@@ -207,7 +208,7 @@ func NewTaskDetailDTO(d *store.TaskDetail) *TaskDetailDTO {
 	}
 	return &TaskDetailDTO{TaskDTO: *NewTaskDTO(&d.Task), Relations: NewRelationsDTO(d.Relations), Log: EntryDTOs(d.Log),
 		Allowed: d.Allowed, Worklog: worklogDTOs(d.Worklog), Attachments: attachmentDTOs(d.Attachments), Watchers: ws,
-		Sprints: taskSprintDTOs(d.Sprints), Git: TaskGitDTOs(d.Git)}
+		Sprints: taskSprintDTOs(d.Sprints), Git: TaskGitDTOs(d.Git), Screen: d.Screen}
 }
 
 func NewSummaryDTO(s *issue.Summary) *SummaryDTO {

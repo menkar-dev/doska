@@ -79,6 +79,7 @@ func (d FieldDef) Option(ref string) (FieldOption, bool) {
 type ValueReads interface {
 	// every custom field, archived ones included; checklists are not among them
 	CustomFields(ctx context.Context) ([]FieldDef, error)
+	ScreenRows(ctx context.Context) ([]ScreenRow, error)
 	// the accounts with a role in the project, their own or of a group
 	FieldPeople(ctx context.Context, project string) ([]FieldPerson, error)
 }
@@ -334,6 +335,7 @@ func compactJSON(raw json.RawMessage) string {
 // ValueEdit is a write of custom values: to a new issue, to an old one, or by a move to another project.
 type ValueEdit struct {
 	Project string // where the issue is after the write
+	Type    string // and what it is
 	Moved   bool
 	Custom  string
 	Values  map[string]json.RawMessage
@@ -365,6 +367,10 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 			return "", nil, err
 		}
 	}
+	rows, err := r.ScreenRows(ctx)
+	if err != nil {
+		return "", nil, err
+	}
 	var events []i18n.M
 	for _, k := range slices.Sorted(maps.Keys(values)) {
 		if k == FieldDoR || k == FieldDoD {
@@ -379,6 +385,9 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 		}
 		if d.Archived {
 			return "", nil, i18n.Invalid("err.field.archived", k)
+		}
+		if _, asked := in.Values[k]; asked && FieldOff(rows, in.Project, in.Type, k) {
+			return "", nil, i18n.Invalid("err.field.off", k)
 		}
 		cur := custom[k]
 		held := cur
