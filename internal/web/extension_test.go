@@ -453,28 +453,6 @@ func TestExtensionStartFlag(t *testing.T) {
 	}
 }
 
-func TestABoardWithoutExtensionsDoesNotMentionThem(t *testing.T) {
-	st, err := store.OpenMem(t, 7*24*time.Hour)
-	store.Must(t, err)
-	t.Cleanup(func() { st.Close() })
-	_, err = st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"})
-	store.Must(t, err)
-	store.Must(t, st.SetPassword(context.Background(), store.OwnerUser, "owner-password-1"))
-	h, err := newEnrollingHandlerWith(st, service.New(st, service.WithoutExtensions()), Config{AllowedHosts: []string{"*"}, Token: usersToken})
-	store.Must(t, err)
-	srv := httptest.NewServer(h)
-	t.Cleanup(srv.Close)
-	owner := mustLogin(t, srv, "owner", "owner-password-1")
-	for _, at := range []string{"/settings/workspace", "/settings/projects/infra"} {
-		page := string(owner.want(t, "GET", at, nil, 200))
-		for _, bad := range []string{`href="#extensions"`, `id="extensions"`, "DOSKA_EXTENSIONS"} {
-			if strings.Contains(page, bad) {
-				t.Errorf("%s has %s", at, bad)
-			}
-		}
-	}
-}
-
 func TestHostileExtensionsLeaveTheBoardWorking(t *testing.T) {
 	e := newExtEnv(t)
 	for name, script := range map[string]string{

@@ -138,9 +138,9 @@ func Main() {
 	}
 	defer st.Close()
 	var opts []service.Option
-	// a trial: whoever wants it asks for it
-	if env("DOSKA_EXTENSIONS", "off") != "on" {
+	if env("DOSKA_EXTENSIONS", "on") == "off" {
 		opts = append(opts, service.WithoutExtensions())
+		log.Print("extensions are turned off by DOSKA_EXTENSIONS=off")
 	}
 	svc := service.New(st, opts...)
 	if err := st.DropChecklistTemplates(context.Background()); err != nil {

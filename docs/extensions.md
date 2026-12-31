@@ -5,8 +5,7 @@
 An extension is a small package of Lua that adds your own rule before a status change: it lets the move pass, warns, or
 refuses it with its own words. The screen, REST, MCP, commands and bulk edit answer the same.
 
-> **Trial API.** This is version 1 of the API, and it is a trial one until Doska 1.0. Extensions are off until the
-> board is started with `DOSKA_EXTENSIONS=on`.
+> **Trial API.** This is version 1 of the API, and it is a trial one until Doska 1.0.
 
 A rule sees one issue, the move and the settings of the project. It writes nothing and has no files, network or secrets.
 
@@ -425,7 +424,7 @@ with other content.
 **While working**, a rule is broken when it raises an error, runs out of time or memory, or returns something else than
 an answer. By default the move passes, the issue gets a note and the error is listed on the page of the extension. A
 project may choose "If the rule is broken, refuse the move". After 5 errors in a row the extension turns itself off and
-the administrators are told. Start the board without `DOSKA_EXTENSIONS=on` to ask no rule at all.
+the administrators are told. Start the board with `DOSKA_EXTENSIONS=off` to ask no rule at all.
 
 In `doska ext test` a broken rule fails the case and shows the reason.
 
