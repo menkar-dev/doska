@@ -217,7 +217,7 @@ func fitSeed(u *U) fitWorld {
 		u.api("POST", "/api/v1/projects/alpha/versions", map[string]any{"name": name(58) + fmt.Sprint(i)}, nil)
 	}
 	for i := range 3 {
-		u.api("POST", "/api/v1/filters", map[string]any{"name": name(58) + fmt.Sprint(i), "jql": "project = alpha", "description": name(300)}, nil)
+		u.api("POST", "/api/v1/filters", map[string]any{"name": name(58) + fmt.Sprint(i), "jql": "project = alpha"}, nil)
 		u.api("POST", "/api/v1/quick-filters", map[string]any{"project": "alpha", "name": name(38) + fmt.Sprint(i), "jql": "priority = P1", "description": name(190)}, nil)
 	}
 	u.admin("POST", "/api/v1/users/2/tokens", map[string]any{"name": name(60)})
