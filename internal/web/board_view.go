@@ -2,7 +2,6 @@ package web
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -16,11 +15,9 @@ import (
 )
 
 type boardLane struct {
-	Kind       string // none | epic | assignee | uncat
-	Key        string
-	Epic       *store.Task
-	Name       string
-	Parent     int64 // родитель для «+ Add card» (эпик)
+	groupValue        // Kind: none without grouping, uncat for the lane without a value
+	NoValue    string // the message of that lane
+	Parent     int64  // родитель для «+ Add card» (эпик)
 	Assignee   string
 	Cells      [][]card
 	Cards      int
@@ -42,12 +39,12 @@ func (l *boardLane) Pct() int {
 	return 0
 }
 
-func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*boardLane {
-	newLane := func(kind, key string) *boardLane {
-		return &boardLane{Kind: kind, Key: key, Cells: make([][]card, len(cols))}
+func (a *app) boardLanes(ctx context.Context, cols []*column, by *grouping) []*boardLane {
+	newLane := func(v groupValue) *boardLane {
+		return &boardLane{groupValue: v, Cells: make([][]card, len(cols))}
 	}
-	if lanes != "epic" && lanes != "assignee" {
-		l := newLane("none", "")
+	if by == nil {
+		l := newLane(groupValue{Kind: "none"})
 		for i, c := range cols {
 			l.Cells[i] = c.Cards
 			for _, cd := range c.Cards {
@@ -56,66 +53,33 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 		}
 		return []*boardLane{l}
 	}
-	byKey := map[string]*boardLane{}
-	// только прямой родитель-эпик; подзадача под эпиком — в «Uncategorized»
-	epics := map[int64]*store.Task{}
-	if lanes == "epic" {
-		var ids []int64
-		for _, c := range cols {
-			for _, cd := range c.Cards {
-				if cd.Parent != 0 {
-					if _, ok := epics[cd.Parent]; !ok {
-						epics[cd.Parent] = nil
-						ids = append(ids, cd.Parent)
-					}
-				}
-			}
-		}
-		if len(ids) > 0 {
-			ts, err := a.svc.Tasks().List(ctx, store.Filter{IDs: ids})
-			if err != nil {
-				if !i18n.Abandoned(ctx, err) {
-					log.Printf("доска: родители карточек для дорожек: %v", err)
-				}
-			}
-			for _, t := range ts {
-				if t.Type == "epic" {
-					epics[t.ID] = t
-				}
-			}
+	var tasks []*store.Task
+	for _, c := range cols {
+		for _, cd := range c.Cards {
+			tasks = append(tasks, cd.Task)
 		}
 	}
+	of := by.read(a, ctx, tasks)
+	byKey := map[string]*boardLane{}
 	var order []*boardLane
 	laneOf := func(cd card) *boardLane {
-		var kind, key, name string
-		var parent int64
-		var epic *store.Task
-		switch lanes {
-		case "epic":
-			if cd.Parent != 0 {
-				e := epics[cd.Parent]
-				if e != nil {
-					kind, key, epic, parent = "epic", "e"+strconv.FormatInt(e.ID, 10), e, e.ID
-				}
-			}
-			if kind == "" {
-				kind, key = "uncat", "uncat"
-			}
-		default:
-			if cd.Assignee != "" {
-				kind, key, name = "assignee", "a:"+cd.Assignee, cd.Assignee
-			} else {
-				kind, key = "uncat", "uncat"
-			}
+		v := of(cd.Task)
+		if v.Kind == "none" {
+			v.Kind, v.Key = "uncat", "uncat"
+		} else if v.Kind == "epic" {
+			v.rank = "" // lanes of epics go by their number, groups of lists by rank
 		}
-		l := byKey[key]
+		l := byKey[v.Key]
 		if l == nil {
-			l = newLane(kind, key)
-			l.Epic, l.Parent, l.Name = epic, parent, name
-			if kind == "assignee" {
-				l.Assignee = name
+			l = newLane(v)
+			l.NoValue = by.noneLane
+			if v.Epic != nil {
+				l.Parent = v.Epic.ID
 			}
-			byKey[key] = l
+			if v.Kind == "assignee" {
+				l.Assignee = v.Name
+			}
+			byKey[v.Key] = l
 			order = append(order, l)
 		}
 		return l
@@ -127,21 +91,17 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, lanes string) []*b
 			l.add(cd)
 		}
 	}
-	sort.SliceStable(order, func(i, j int) bool {
-		x, y := order[i], order[j]
-		if (x.Kind == "uncat") != (y.Kind == "uncat") {
-			return y.Kind == "uncat"
-		}
-		if x.Kind == "epic" {
-			return x.Epic.ID < y.Epic.ID
-		}
-		return strings.ToLower(x.Name) < strings.ToLower(y.Name)
-	})
+	sort.SliceStable(order, func(i, j int) bool { return order[i].before(order[j].groupValue) })
 	if len(order) == 0 { // пустая доска всё равно показывает дорожку «остальное»
-		order = append(order, newLane("uncat", "uncat"))
+		l := newLane(groupValue{Kind: "uncat", Key: "uncat"})
+		l.NoValue = by.noneLane
+		order = append(order, l)
 	}
 	return order
 }
+
+// AddsHere: a new issue gets no own field, so a lane of a value does not offer one.
+func (l *boardLane) AddsHere() bool { return l.Kind != "option" && l.Kind != "user" }
 
 func (l *boardLane) add(cd card) {
 	l.Cards++
@@ -172,14 +132,6 @@ func boardPref(r *http.Request, name string) string {
 		return c.Value
 	}
 	return ""
-}
-
-func boardLanesMode(v string) string {
-	switch v {
-	case "epic", "assignee":
-		return v
-	}
-	return "none"
 }
 
 type backlogPanel struct {

@@ -3,7 +3,8 @@
 # Custom fields
 
 An administrator defines extra fields of issues over REST. They are the same for all projects. The values are in the
-`fields` object of an issue. They are not on the screens and not in JQL yet.
+`fields` object of an issue. The board, backlog, search, sprints and planning group by a field of type `select` or `user` that at least one of the chosen projects shows.
+The issue page and the create form show the fields; they are not in JQL yet.
 
 ```bash
 curl -X POST  http://127.0.0.1:8095/api/v1/fields -d '{"name": "Environment", "type": "select", "options": [{"name": "Prod"}]}'
