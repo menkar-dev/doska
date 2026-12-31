@@ -68,12 +68,12 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 					u.open(path)
 					u.wait(path+": remembered", `document.querySelector("[data-group-current]").dataset.groupCurrent === "`+mode+`" && document.querySelectorAll("[data-group]").length > 1`)
 					if got := where(); got != want {
-						u.Errorf("%d %s, by %s: the buttons moved: %s, was %s", w, path, mode, got, want)
+						u.Errorf("%v %s, by %s: the buttons moved: %s, was %s", view, path, mode, got, want)
 					}
 					u.click("[data-group-fold]")
-					u.wait(path+": folded", `[...document.querySelectorAll("[data-group]")].every((g) => g.classList.contains("collapsed"))`)
+					u.wait(fmt.Sprint(view, path, " by ", mode, ": folded"), `[...document.querySelectorAll("[data-group]")].every((g) => g.classList.contains("collapsed"))`)
 					if got := where(); got != want {
-						u.Errorf("%d %s, folded: %s, was %s", w, path, got, want)
+						u.Errorf("%v %s, folded: %s, was %s", view, path, got, want)
 					}
 					u.click("[data-group-fold]")
 				}

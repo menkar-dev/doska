@@ -1742,10 +1742,10 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
 .grp-own .o:hover, .grp-own .o:focus-visible { background: var(--chip); }
 .grp-own .o.on { font-weight: 600; }
 @media (max-width: 640px) { .grp-own { width: 76px; } .grp-own > summary { height: 36px; } .grp-own .o { min-height: 36px; box-sizing: border-box; padding-block: 8px; } }
-/* the row of the search has no room for both: the fold button keeps its icon, as on the board */
-.yt-ltools .grp-tools:has(.grp-own) .grp-fold { min-width: 0; padding: 0 8px; }
-.yt-ltools .grp-tools:has(.grp-own) kbd { display: none; }
-.yt-ltools .grp-tools:has(.grp-own) [data-fold-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* no row has room for both: with own fields the fold button keeps its icon, as on the board */
+.grp-tools:has(.grp-own) .grp-fold { min-width: 0; padding: 0 8px; }
+.grp-tools:has(.grp-own) kbd { display: none; }
+.grp-tools:has(.grp-own) [data-fold-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .grp-fold { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; min-width: 156px; padding: 0 10px 0 8px; font-size: var(--fs-s); color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
 .grp-tools { position: relative; min-height: 30px; align-self: center; }
 .grp-fold svg { width: 16px; height: 16px; flex: none; }
