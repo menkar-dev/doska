@@ -3710,5 +3710,17 @@
   "js.settings.option_archived": "Archived",
   "js.settings.option_remove": "Remove option",
   "js.settings.field_archive.one": "%s issue holds a value of “%s”. Archive the field? The value stays, the field is no longer shown.",
-  "js.settings.field_archive.other": "%s issues hold a value of “%s”. Archive the field? The values stay, the field is no longer shown."
+  "js.settings.field_archive.other": "%s issues hold a value of “%s”. Archive the field? The values stay, the field is no longer shown.",
+  "err.field.required": "%s is required for this issue",
+  "err.field.off": "%s is not on the screen of this project and issue type",
+  "err.screen.unknown": "unknown field %q",
+  "err.screen.twice": "field %s is listed twice",
+  "err.screen.locked": "%s cannot be hidden or made optional",
+  "err.screen.not_on_create": "%s is not a field of the create form",
+  "err.screen.not_requirable": "%s cannot be required",
+  "err.screen.required_off_create": "%s is required, so it has to be on the create form",
+  "err.screen.simple": "project %s is in the simple mode and has no field configuration",
+  "au.screen_changed": "Field configuration changed (project %s, type %s)",
+  "js.issue.h_save_long": "Ctrl+Enter save",
+  "js.app.field_required": "Fill in: %s"
 }

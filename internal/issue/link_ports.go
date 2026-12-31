@@ -40,6 +40,8 @@ type LinkTaskReads interface {
 
 type LinkScope interface {
 	Sink
+	ValueReads
+	Current(ctx context.Context, id int64) (*State, error)
 	LinkTaskReads
 	LinkTx
 }

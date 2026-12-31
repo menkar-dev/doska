@@ -41,6 +41,8 @@ func (a *app) routesAPI(mux *router) {
 	mux.api("PUT /fields/order", a.apiFieldOrder)
 	mux.api("PATCH /fields/{key}", a.apiFieldUpdate)
 	mux.api("DELETE /fields/{key}", a.apiFieldArchive)
+	mux.api("GET /field-config", a.apiScreen)
+	mux.api("PUT /field-config", a.apiScreenSet)
 	a.routesSettings(mux)
 	a.routesPlanning(mux)
 	a.routesImport(mux)

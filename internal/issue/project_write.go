@@ -360,7 +360,7 @@ func purgeProject(ctx context.Context, atx AdminTx, key string, tasks []Ref, aut
 			}
 		}
 	}
-	for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings, atx.GitTx().DropProjectGit} {
+	for _, rm := range []func(context.Context, string) error{atx.RemoveProjectTasks, tx.RemoveProject, tx.RemoveFlowDaily, tx.DropChecklistProject, tx.DropBoardSettings, atx.GitTx().DropProjectGit, atx.FieldTx().DropScreenProject} {
 		if err := rm(ctx, key); err != nil {
 			return err
 		}

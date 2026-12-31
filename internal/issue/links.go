@@ -3,6 +3,7 @@ package issue
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -263,6 +264,31 @@ func Link(ctx context.Context, u LinkUnits, from int64, typ string, to int64, au
 	return added && err == nil, err
 }
 
+// parentRequired refuses to take from the child a parent its screen asks for.
+func parentRequired(ctx context.Context, tx LinkScope, parent, child int64) error {
+	rows, err := tx.ScreenRows(ctx)
+	if err != nil || !slices.ContainsFunc(rows, func(r ScreenRow) bool { return r.Required && r.Field == "parent" }) {
+		return err
+	}
+	if p, err := tx.ParentOf(ctx, child); err != nil || p != parent {
+		return err
+	}
+	cur, err := tx.Current(ctx, child)
+	if err != nil {
+		return err
+	}
+	screen, err := requiredScreen(ctx, tx, cur.Project, cur.Type)
+	if err != nil {
+		return err
+	}
+	for _, f := range screen {
+		if f.Key == "parent" {
+			return requiredError(f)
+		}
+	}
+	return nil
+}
+
 // Снят последний открытый блокер открытой задачи — ей пишется то же, что при закрытии блокера.
 func Unlink(ctx context.Context, u LinkUnits, from int64, typ string, to int64, author string) error {
 	kind, src, dst, err := CanonLink(from, typ, to)
@@ -273,6 +299,11 @@ func Unlink(ctx context.Context, u LinkUnits, from int64, typ string, to int64, 
 	return u.Write(ctx, func(tx LinkScope) error {
 		for _, id := range []int64{src, dst} {
 			if err := linkable(ctx, tx, id); err != nil && !errors.Is(err, i18n.ErrNotFound) {
+				return err
+			}
+		}
+		if kind == "parent" {
+			if err := parentRequired(ctx, tx, src, dst); err != nil {
 				return err
 			}
 		}

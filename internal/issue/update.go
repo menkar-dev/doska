@@ -752,7 +752,7 @@ func (u *upd) checks(ctx context.Context) error {
 	}
 	moved := next.Project != cur.Project
 	if len(u.p.Values) > 0 || moved && next.Custom != "" && next.Custom != "{}" {
-		custom, evs, err := ApplyValues(ctx, u.tx, ValueEdit{Project: next.Project, Moved: moved, Custom: next.Custom, Values: u.p.Values, Reason: u.reason})
+		custom, evs, err := ApplyValues(ctx, u.tx, ValueEdit{Project: next.Project, Type: next.Type, Moved: moved, Custom: next.Custom, Values: u.p.Values, Reason: u.reason})
 		if err != nil {
 			return err
 		}
@@ -760,6 +760,9 @@ func (u *upd) checks(ctx context.Context) error {
 			next.Custom = custom
 			d.events = append(d.events, evs...)
 		}
+	}
+	if err := u.required(ctx); err != nil {
+		return err
 	}
 	steps := u.steps()
 	// the standard process has no rule about the other events here

@@ -681,6 +681,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		if err != nil {
 			return nil, nil, err
 		}
+		d.Screen = nil // the order of a page is nothing to an agent
 		out, err := view.ReadDetail(service.NewTaskDetailDTO(d), view.ReadOpts{Fields: in.Fields, Comments: in.Comments, LogKinds: in.LogKinds, MaxText: in.MaxText, View: in.View, RoleOf: roles}, !in.Verbose)
 		if err != nil {
 			return nil, nil, err

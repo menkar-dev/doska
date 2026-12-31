@@ -491,3 +491,20 @@ func (a *app) apiFieldArchive(w http.ResponseWriter, r *http.Request) {
 	f, err := a.svc.Fields().Archive(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, f, err)
 }
+
+func (a *app) apiScreen(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	v, err := a.svc.Fields().Screen(r.Context(), q.Get("project"), q.Get("type"))
+	reply(w, r, http.StatusOK, v, err)
+}
+
+func (a *app) apiScreenSet(w http.ResponseWriter, r *http.Request) {
+	var in service.ScreenInputDTO
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, r, err)
+		return
+	}
+	in.Project, in.Type = r.URL.Query().Get("project"), r.URL.Query().Get("type")
+	v, err := a.svc.Fields().SetScreen(r.Context(), in)
+	reply(w, r, http.StatusOK, v, err)
+}
