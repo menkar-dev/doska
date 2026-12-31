@@ -664,11 +664,10 @@ func (u *upd) sprintAgrees(to *workflow.WStatus, marking, leaving bool) error {
 	case marking && u.nextWF.Project == "":
 		return ruled(RuleSprintPostpone, i18n.Invalid("err.sprint.next_started", cur.Handle(), to.Label))
 	case leaving && cur.Category != "backlog" && !(closed && cur.SprintState == "closed") && u.curWF.Project == "":
-		key := "err.sprint.leave_started"
-		if u.p.Status == nil || *u.p.Status == "" {
-			key = "err.sprint.leave_first" // the move to another project set the status
+		if u.p.Status == nil || *u.p.Status == "" { // the move to another project set the status
+			return ruled(RuleSprintLeave, i18n.Invalid("err.sprint.leave_first", cur.Handle(), to.Label))
 		}
-		return ruled(RuleSprintLeave, i18n.Invalid(key, cur.Handle(), to.Label))
+		return ruled(RuleSprintLeave, i18n.Invalid("err.sprint.leave_started", cur.Handle(), to.Label))
 	}
 	return nil
 }
