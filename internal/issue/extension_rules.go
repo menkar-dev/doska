@@ -47,6 +47,8 @@ type RuleFacts interface {
 	RuleFamily(ctx context.Context, task int64, parent *int64, project string) (RuleFamily, error)
 	RuleBoard() RuleBoard
 	NeighbourReads
+	// a rule is not given the values of fields the project does not have
+	CustomFields(ctx context.Context) ([]FieldDef, error)
 }
 
 // RuleGit is what the board knows from git about an issue.

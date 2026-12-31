@@ -121,7 +121,7 @@ func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityR
 			page.LastID = out[len(out)-1].ID
 		}
 	}
-	if !rights.SeesAll(ctx) {
+	if !rights.SeesAll(ctx) || mayMissFields(ctx) {
 		es := make([]Entry, len(out))
 		for i, n := range out {
 			es[i] = Entry{ID: n.EntryID, Kind: n.EntryKind, Text: n.Text}

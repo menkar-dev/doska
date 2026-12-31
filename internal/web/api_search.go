@@ -180,7 +180,7 @@ func (a *app) apiCommandSuggest(w http.ResponseWriter, r *http.Request) {
 		}
 		pos = n
 	}
-	res, err := a.svc.Suggest().CommandSuggest(r.Context(), q.Get("q"), pos)
+	res, err := a.svc.Suggest().CommandSuggest(r.Context(), q.Get("q"), pos, q["project"]...)
 	res.Localize(apiLang(r))
 	reply(w, r, http.StatusOK, res, err)
 }

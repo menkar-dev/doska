@@ -146,6 +146,10 @@ func movesProject(text string) bool {
 
 // При сбое чтения записей нет ни одной: неполный журнал выдал бы сбой за скрытие.
 func (s *Store) RedactLog(ctx context.Context, entries []Entry) ([]Entry, error) {
+	entries, err := s.dropHiddenFields(ctx, entries)
+	if err != nil {
+		return nil, err
+	}
 	if issue.SeesAll(ctx) {
 		return entries, nil
 	}

@@ -442,6 +442,8 @@ type ApiField struct {
 	Multiline bool        `json:"multiline,omitempty"`
 	Pos       int         `json:"pos,omitempty"`
 	Archived  bool        `json:"archived,omitempty"`
+	// absent is all projects
+	Projects *[]string `json:"projects,omitempty"`
 }
 
 type ApiOption struct {

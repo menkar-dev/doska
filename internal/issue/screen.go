@@ -68,7 +68,7 @@ const (
 	screenTailKey = "watchers"
 )
 
-func builtinScreen(custom []FieldDef) Screen {
+func builtinScreen(custom []FieldDef, project string) Screen {
 	var out Screen
 	for i, f := range systemScreen {
 		pos := (i + 1) * screenStep
@@ -80,8 +80,12 @@ func builtinScreen(custom []FieldDef) Screen {
 	}
 	n := 0
 	for _, d := range custom {
-		if !d.Archived {
-			n++
+		if d.Archived {
+			continue
+		}
+		// counted whether it is here or not: a field keeps its default place in every project
+		n++
+		if d.In(project) {
 			out = append(out, ScreenField{Key: d.Key, Name: d.Name, Type: d.Type, OnView: true, Pos: screenCustom + n*screenStep,
 				Creatable: true, Requirable: true, Source: "builtin"})
 		}
@@ -120,7 +124,7 @@ func winningRow(rows []ScreenRow, project, typ, field string) (best ScreenRow, s
 
 // ResolveScreen lays the stored rows over the built-in screen: the most specific row of a field wins.
 func ResolveScreen(rows []ScreenRow, custom []FieldDef, project, typ string) Screen {
-	out := builtinScreen(custom)
+	out := builtinScreen(custom, project)
 	for i := range out {
 		f := &out[i]
 		r, source := winningRow(rows, project, typ, f.Key)
@@ -140,8 +144,11 @@ func ResolveScreen(rows []ScreenRow, custom []FieldDef, project, typ string) Scr
 }
 
 // FieldOff: the field is neither shown nor asked here, so its value is not taken and not given out.
-func FieldOff(rows []ScreenRow, project, typ, field string) bool {
-	r, source := winningRow(rows, project, typ, field)
+func FieldOff(rows []ScreenRow, d FieldDef, project, typ string) bool {
+	if !d.In(project) {
+		return true
+	}
+	r, source := winningRow(rows, project, typ, d.Key)
 	return source != "" && !r.OnView && !r.OnCreate
 }
 

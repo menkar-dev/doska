@@ -2,7 +2,7 @@
 
 # Custom fields
 
-An administrator defines extra fields of issues in Settings → Workspace → Fields or over REST. They are the same for all projects. The values are in the
+An administrator defines extra fields of issues in Settings → Workspace → Fields or over REST. A field is in all projects or in the chosen ones. The values are in the
 `fields` object of an issue. The issue page and the create form show the fields. The board, backlog, search, sprints and planning group by a
 field of type `select` or `user` that at least one of the chosen projects shows.
 
@@ -46,6 +46,24 @@ In the board the same is done in Settings → Workspace → Fields.
 - `PATCH` takes an optional `if_seen` (`name`, `options`, `min`, `max`, `multiline`): if one of them was changed since,
   nothing is saved.
 - At most 50 fields are in use at a time; archived ones do not count.
+
+## Projects
+
+`projects` of a definition is a list of project keys. `null` is all projects; a new field sent without `projects` is in
+all of them, a `PATCH` without it changes nothing, and `if_seen` takes it too. An unknown project is refused. An empty list
+also means all for a new field or one that already is in all, and is refused for a field of chosen projects. In answers the
+list is left out for a field of all projects and holds only the projects the reader sees. A reader who sees none of them
+does not see the field anywhere.
+
+In a project without the field it is nowhere: not on the issue page, the create form, the project's field settings, the
+grouping, the columns or the bulk bar; writing it is refused, it is not required, and rules are not given it. The values
+stay in the database when a project is taken away or an issue moves, and show again when the project has the field again.
+A query may name a field of any project the reader sees, and, as with a hidden field, finds stored values.
+
+History, activity and notifications about the field are hidden from a reader who may not learn of it.
+
+A deleted project leaves the lists. A field whose last project is deleted is in no project (`"projects": []` in the answer)
+until projects are chosen again.
 
 ## Screens
 

@@ -30,7 +30,9 @@ type FieldInput struct {
 	Multiline *bool
 	Pos       *int
 	Archived  *bool
-	Author    string
+	// nil — keep; a nil list is all projects
+	Projects *[]string
+	Author   string
 	// what the editor was opened with, keys as FieldSeen gives them; empty — no check
 	Seen map[string]string
 }
@@ -38,7 +40,11 @@ type FieldInput struct {
 // FieldSeen is a definition in the form two states of it are compared in.
 func FieldSeen(name string, c FieldConfig) map[string]string {
 	options, _ := json.Marshal(append([]FieldOption{}, c.Options...))
-	return map[string]string{"name": name, "options": string(options), "min": c.Min, "max": c.Max, "multiline": strconv.FormatBool(c.Multiline)}
+	projects := "*"
+	if c.Limited {
+		projects = strings.Join(slices.Sorted(slices.Values(c.Projects)), ",")
+	}
+	return map[string]string{"name": name, "options": string(options), "min": c.Min, "max": c.Max, "multiline": strconv.FormatBool(c.Multiline), "projects": projects}
 }
 
 type FieldTx interface {
@@ -52,7 +58,9 @@ type FieldTx interface {
 	// rebuilds the search text of the tasks that hold the key
 	ReindexField(ctx context.Context, key string) error
 	ReplaceScreen(ctx context.Context, project, typ string, rows []ScreenRow) error
+	// the project goes from the screens and from the fields that name it
 	DropScreenProject(ctx context.Context, project string) error
+	ProjectKeys(ctx context.Context) ([]string, error)
 }
 
 var fieldKeyRe = regexp.MustCompile(`^cf_[a-z0-9]([a-z0-9_]{0,38})$`)
@@ -192,6 +200,34 @@ func (in FieldInput) apply(d *FieldDef) error {
 	return nil
 }
 
+func setProjects(ctx context.Context, ft FieldTx, d *FieldDef, in *[]string) error {
+	if in == nil {
+		return nil
+	}
+	// an answer says [] of a field of no project: sent back it must not give the field to all
+	if *in != nil && len(*in) == 0 && d.Config.Limited {
+		return i18n.Invalid("err.field.projects_empty", d.Key)
+	}
+	var keys []string
+	if len(*in) > 0 {
+		all, err := ft.ProjectKeys(ctx)
+		if err != nil {
+			return err
+		}
+		for _, p := range *in {
+			i := slices.IndexFunc(all, func(k string) bool { return strings.EqualFold(k, strings.TrimSpace(p)) })
+			if i < 0 {
+				return i18n.Invalid("err.field.project", p)
+			}
+			keys = append(keys, all[i])
+		}
+		slices.Sort(keys)
+		keys = slices.Compact(keys)
+	}
+	d.Config.Limited, d.Config.Projects = len(keys) > 0, keys
+	return nil
+}
+
 func fieldNameTaken(names map[string]string, key, name string) bool {
 	for k, n := range names {
 		if k != key && (strings.EqualFold(n, name) || strings.EqualFold(k, name)) {
@@ -265,6 +301,9 @@ func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(
 		}
 		if countActive(defs) >= maxFields {
 			return i18n.Invalid("err.field.too_many", maxFields)
+		}
+		if err := setProjects(ctx, ft, &d, in.Projects); err != nil {
+			return err
 		}
 		if in.Pos == nil {
 			d.Pos = len(defs) + 1
@@ -371,6 +410,9 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 				return i18n.Invalid("err.field.too_many", maxFields)
 			}
 		}
+		if err := setProjects(ctx, ft, &d, in.Projects); err != nil {
+			return err
+		}
 		if err := optionsInUse(ctx, ft, old, d); err != nil {
 			return err
 		}
@@ -381,6 +423,26 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 		}
 		if err := ft.SaveField(ctx, d); err != nil {
 			return err
+		}
+		if old.Config.Limited != d.Config.Limited || !slices.Equal(old.Config.Projects, d.Config.Projects) {
+			if d.Type == TypeText && d.Archived == old.Archived {
+				if err := ft.ReindexField(ctx, key); err != nil {
+					return err
+				}
+			}
+			moved := Ev("au.field_projects_all", d.Name)
+			if d.Config.Limited {
+				moved = Ev("au.field_projects", d.Name, OptStr(strings.Join(d.Config.Projects, ", ")))
+			}
+			if err := tx.Audit(ctx, in.Author, FieldSubject(key), moved); err != nil {
+				return err
+			}
+			// nothing else to tell of
+			same := old
+			same.Config.Limited, same.Config.Projects = d.Config.Limited, d.Config.Projects
+			if b, _ := json.Marshal(same); string(b) == string(after) {
+				return nil
+			}
 		}
 		ev := Ev("au.field_changed", d.Name)
 		if d.Archived != old.Archived {

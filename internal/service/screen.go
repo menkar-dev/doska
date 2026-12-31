@@ -37,7 +37,7 @@ func (s *FieldService) Screen(ctx context.Context, project, typ string) (*Screen
 	if err != nil {
 		return nil, err
 	}
-	custom, err := s.reads.CustomFields(ctx)
+	custom, err := s.custom(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -65,9 +65,14 @@ func (s *FieldService) Offered(ctx context.Context, projects, fields []string) (
 	if err != nil {
 		return nil, err
 	}
+	custom, err := s.custom(ctx)
+	if err != nil {
+		return nil, err
+	}
 	return slices.DeleteFunc(slices.Clone(fields), func(f string) bool {
-		return !slices.ContainsFunc(projects, func(p string) bool {
-			return slices.ContainsFunc(types, func(typ issue.TaskType) bool { return !issue.FieldOff(rows, p, typ.Key, f) })
+		i := slices.IndexFunc(custom, func(d issue.FieldDef) bool { return d.Key == f })
+		return i < 0 || !slices.ContainsFunc(projects, func(p string) bool {
+			return slices.ContainsFunc(types, func(typ issue.TaskType) bool { return !issue.FieldOff(rows, custom[i], p, typ.Key) })
 		})
 	}), nil
 }
@@ -113,7 +118,7 @@ func (s *FieldService) screenOf(ctx context.Context, project, typ string) ([]str
 	if err != nil {
 		return nil, nil, err
 	}
-	custom, err := s.reads.CustomFields(ctx)
+	custom, err := s.custom(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 type fieldUsage interface {
-	FieldUsage(ctx context.Context) (map[string]int, error)
+	FieldUsage(ctx context.Context) (map[string]map[string]int, error)
 }
 
 type FieldService struct {
@@ -30,6 +30,12 @@ func (s *FieldService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
+// custom is the fields the reader may learn of.
+func (s *FieldService) custom(ctx context.Context) ([]issue.FieldDef, error) {
+	defs, err := s.reads.CustomFields(ctx)
+	return slices.DeleteFunc(slices.Clone(defs), func(d issue.FieldDef) bool { return !d.VisibleTo(ctx) }), err
+}
+
 // Registry is the system fields followed by the custom ones; archived ones are for an administrator who asks.
 func (s *FieldService) Registry(ctx context.Context, archived bool) ([]jql.ApiField, error) {
 	if archived {
@@ -37,14 +43,14 @@ func (s *FieldService) Registry(ctx context.Context, archived bool) ([]jql.ApiFi
 			return nil, err
 		}
 	}
-	defs, err := s.reads.CustomFields(ctx)
+	defs, err := s.custom(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := jql.RegistryJSON()
 	for _, d := range defs {
 		if !d.Archived || archived {
-			out = append(out, customField(d))
+			out = append(out, customField(ctx, d))
 		}
 	}
 	return out, nil
@@ -74,7 +80,10 @@ func (s *FieldService) Custom(ctx context.Context) ([]FieldRowDTO, error) {
 	})
 	out := make([]FieldRowDTO, len(defs))
 	for i, d := range defs {
-		out[i] = FieldRowDTO{ApiField: customField(d), Usage: used[d.Key]}
+		out[i] = FieldRowDTO{ApiField: customField(ctx, d), UsageBy: used[d.Key]}
+		for _, n := range used[d.Key] {
+			out[i].Usage += n
+		}
 	}
 	return out, nil
 }
@@ -86,7 +95,7 @@ func (s *FieldService) get(ctx context.Context, key string) (*jql.ApiField, erro
 	}
 	for _, d := range defs {
 		if d.Key == key {
-			f := customField(d)
+			f := customField(ctx, d)
 			return &f, nil
 		}
 	}
