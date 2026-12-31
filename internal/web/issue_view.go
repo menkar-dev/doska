@@ -32,6 +32,9 @@ type issuePage struct {
 	Workflows    []service.WorkflowView
 	Runs         *service.IssueRunsDTO
 	Code         codeBlock
+	Rows         []fieldRow
+	ShowDesc     bool
+	ShowRefs     bool
 }
 
 // the "Code" block: what repositories reported, or how to get them to
@@ -72,6 +75,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 		p.Reporter, p.ReporterAt, p.LastAuthor = first.Author, first.At, last.Author
 	}
 	p.Assignees = c.Create.Assignees
+	p.Rows, p.ShowDesc, p.ShowRefs = a.issueFields(ctx, d)
 	p.Runs, _ = a.svc.Runs().ForSeen(ctx, d.ID, d.Project)
 	p.Workflows = a.svc.Workflows().AdminViews(ctx)
 	if d.Project == "" {

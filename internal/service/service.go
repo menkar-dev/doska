@@ -62,6 +62,8 @@ func New(st *store.Store, opts ...Option) *Service {
 	versions := NewVersionService(st.VersionRepo(), st.AdminRepo(), st.AdminRepo().Reads(), st, acl, st.Today)
 	sprints := NewSprintService(st.SprintRepo(), st.SprintUnits(), tasks.Planning(st.PlanReads()), tasks, acl, st.Today)
 	projects := NewProjectService(st.ProjectRepo(), st.AdminRepo(), acl)
+	fields := NewFieldService(st.ValueReads(), st, st.AdminRepo(), projects, acl)
+	tasks.fields = fields
 	demos := NewDemoService(st.DemoRepo(), st.AdminRepo(), func() time.Time { return st.Now() })
 	reports := NewReportService(st.ReportRepo(), st.Statuses(), tasks, sprints, projects, versions, func() time.Time { return st.Now() })
 	comments := NewCommentService(st.EntryRepo(), st.CommentUnits(), st.TaskRepo(), st.ProjectRepo(), st, acl)
@@ -104,7 +106,7 @@ func New(st *store.Store, opts ...Option) *Service {
 		notifications: NewNotificationService(st.NotificationRepo(), st.NotificationUnits(), st.TaskRepo(), st, acl),
 		suggest:       jql.NewSuggester(st.SuggestRepo(), tasks),
 		reports:       reports,
-		fields:        NewFieldService(st.ValueReads(), st, st.AdminRepo(), acl),
+		fields:        fields,
 	}
 }
 

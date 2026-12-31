@@ -15,6 +15,8 @@ type createForm struct {
 	Sprints   []createSprint
 	Assignees []string // the owner account first, then known names
 	States    string   // JSON for app.js: project to "backlog"/"sprint" statuses, the landing one first
+	Custom    []createField
+	Screens   bool // the form asks the server which fields a project and type have
 }
 
 // Value goes to the API; Enters: the issue lands in the sprint itself, not just the "next" mark.
@@ -34,7 +36,8 @@ func (a *app) createForm(ctx context.Context, projects []*service.ProjectDTO, sp
 	if !service.PrincipalOf(ctx).Anywhere(service.PermCreate) {
 		return createForm{Assignees: a.assignees(ctx)}
 	}
-	return createForm{Sprints: createSprints(sprints), Assignees: a.assignees(ctx), States: a.createStates(ctx, projects)}
+	custom, screens := a.createFields(ctx)
+	return createForm{Sprints: createSprints(sprints), Assignees: a.assignees(ctx), States: a.createStates(ctx, projects), Custom: custom, Screens: screens}
 }
 
 func (a *app) assignees(ctx context.Context) []string {

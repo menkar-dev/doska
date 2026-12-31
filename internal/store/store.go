@@ -73,6 +73,8 @@ type TaskDetail struct {
 	Watchers    []Watcher
 	Sprints     []issue.TaskSprint
 	Git         []*issue.GitWork
+	// the fields the page shows, in order; nil while it is the built-in screen
+	Screen []string
 }
 
 type (

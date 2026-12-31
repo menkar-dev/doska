@@ -43,6 +43,28 @@ In the board the same is done in Settings → Workspace → Fields.
   be removed, only archived.
 - At most 50 fields are in use at a time; archived ones do not count.
 
+## Screens
+
+Which fields an issue shows, asks for and in what order is set per project and issue type. Nothing set: system fields
+are on the page and, where the form has them, on the create form; custom fields are on the page only.
+
+| REST | What it does |
+|---|---|
+| `GET /api/v1/field-config?project=&type=` | What holds there: `fields` in order with `on_create`, `on_view`, `required`, `pos`, and what may be changed (`locked`, `creatable`, `requirable`). `source` says where a line comes from; `own` — whether this very scope has lines of its own |
+| `PUT /api/v1/field-config?project=&type=` | `{"fields": [{"key", "on_create", "on_view", "required", "pos"}], "author"}` — everything set for the scope; an empty list removes it |
+
+- An empty `project` or `type` means any. For each field the closest line wins: project and type, then project, then
+  type, then the line for everything.
+- A flag left out stays as it is without this scope; `pos` 0 keeps the default place. Default places are 10, 20, … in the
+  order of the page, custom fields from 1010, watchers 9000.
+- `title`, `project`, `type` and `status` cannot be hidden or made optional.
+- A required field must be on the create form. A new issue without it is refused, and so is an edit that would empty it;
+  an issue that never had it is edited as before.
+- A custom field that is neither on the page nor on the form is refused on write and left out of answers; its values stay.
+- `GET /api/v1/issues/{id}` carries `screen`, the keys of the fields shown, once custom fields or screens exist.
+- The board administrator sets the lines for any project; the administrator of a project sets those of that project.
+  A project in the simple mode has no screens.
+
 ## In issues
 
 - `POST` and `PATCH /api/v1/issues`, `POST /api/v1/issues/bulk` and `create_task`, `update_task`, `bulk_update` of MCP take

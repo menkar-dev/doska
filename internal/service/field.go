@@ -13,14 +13,15 @@ type fieldUsage interface {
 }
 
 type FieldService struct {
-	usage fieldUsage
-	reads issue.ValueReads
-	units issue.AdminRepo
-	acl   Access
+	usage    fieldUsage
+	reads    issue.ValueReads
+	units    issue.AdminRepo
+	projects *ProjectService
+	acl      Access
 }
 
-func NewFieldService(reads issue.ValueReads, usage fieldUsage, units issue.AdminRepo, acl Access) *FieldService {
-	return &FieldService{reads: reads, usage: usage, units: units, acl: acl}
+func NewFieldService(reads issue.ValueReads, usage fieldUsage, units issue.AdminRepo, projects *ProjectService, acl Access) *FieldService {
+	return &FieldService{reads: reads, usage: usage, units: units, projects: projects, acl: acl}
 }
 
 func (s *Service) Fields() *FieldService { return s.fields }
