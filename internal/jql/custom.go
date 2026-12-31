@@ -234,8 +234,9 @@ func customOrder(d issue.FieldDef) []jqlOrderTerm {
 		if d.Type == issue.TypeMultiselect {
 			id = "(t.custom -> '" + d.Key + "' ->> 0)"
 		}
-		return []jqlOrderTerm{empty, {expr: "(SELECT o.n FROM fields cfd, jsonb_array_elements(cfd.config -> 'options') WITH ORDINALITY o(v, n) WHERE cfd.key = '" +
-			d.Key + "' AND o.v ->> 'id' = " + id + ")"}}
+		// the subquery does not depend on the row: Postgres reads the options once
+		return []jqlOrderTerm{empty, {expr: "array_position(ARRAY(SELECT o.v ->> 'id' FROM fields cfd, jsonb_array_elements(cfd.config -> 'options') " +
+			"WITH ORDINALITY o(v, n) WHERE cfd.key = '" + d.Key + "' ORDER BY o.n), " + id + ")"}}
 	}
 	return []jqlOrderTerm{empty, {expr: col, text: true}}
 }

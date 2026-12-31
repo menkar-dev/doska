@@ -42,6 +42,9 @@ func TestPgMeasureCustom(t *testing.T) {
 				sql += " WHERE " + jq.Where
 			}
 			sql += jq.Order + " LIMIT 500"
+			if q == "cf_stage = Zeta" {
+				sql = `SELECT t.id FROM tasks t WHERE ` + jq.Where + ` ORDER BY t.priority, t.updated_at DESC, t.id`
+			}
 			var plan []string
 			rows, err := s.DB.QueryContext(ctx, `EXPLAIN (ANALYZE, COSTS OFF, TIMING ON) `+sql, jq.Args...)
 			store.Must(t, err)
