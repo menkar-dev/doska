@@ -134,6 +134,7 @@
       list.setAttribute("aria-label", label);
       if (kind === "multi") list.setAttribute("aria-multiselectable", "true");
       if (tpl) list.append(tpl.content.cloneNode(true));
+      list.querySelectorAll(".ot").forEach((o) => { o.title = o.textContent; });
       list.querySelectorAll(".opt").forEach((o, i) => { o.id = "yt-opt-" + i; o.tabIndex = -1; });
       if (row.hasAttribute("data-search")) {
         const q = document.createElement("input");
@@ -203,7 +204,19 @@
     }
     const first = state.q || state.input || el.querySelector("input, button") || (state.cur || null);
     if (first) first.focus({ preventScroll: true });
+    place(row, el);
     el.scrollIntoView({ block: "nearest" });
+  }
+
+  // The panel is sticky: a popup below the window cannot be scrolled to. It opens where there is more room and fits it.
+  function place(row, el) {
+    const r = row.getBoundingClientRect();
+    const below = innerHeight - r.bottom - 8;
+    const above = r.top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    if (el.offsetHeight <= below || getComputedStyle(row.parentElement).position !== "sticky") return;
+    const up = above > below;
+    el.classList.toggle("up", up);
+    el.style.maxHeight = "min(420px, 70vh, " + Math.max(120, Math.floor(up ? above : below)) + "px)";
   }
 
   const visibleOpts = (st) => [...st.list.querySelectorAll(".opt")].filter((o) => !o.hidden && o.getAttribute("aria-disabled") !== "true");
