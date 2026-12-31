@@ -4,25 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"log"
-	"net/http"
 	"net/url"
 	"sort"
-	"strconv"
-	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
 type listGroup struct {
-	Kind   string // последняя группа — «без эпика» / «не назначены»
-	Key    string // стабильный ключ свёрнутого состояния
-	Epic   *store.Task
-	Name   string
-	Color  string
-	Tasks  []*store.Task
-	More   []*store.Task // те же под тем же фильтром, но за обрезом страницы
-	Points int
+	groupValue
+	NoValue string // the message of the group without a value
+	Tasks   []*store.Task
+	More    []*store.Task // те же под тем же фильтром, но за обрезом страницы
+	Points  int
 	// все подзадачи, а не только попавшие в список
 	EpicDone, EpicTotal int
 	epicDoneN, epicN    int
@@ -37,25 +31,6 @@ func (g *listGroup) Pct() int {
 		return g.epicDoneN * 100 / g.epicN
 	}
 	return 0
-}
-
-func listGroupMode(v string) string {
-	switch v {
-	case "epic", "assignee", "status":
-		return v
-	}
-	return "none"
-}
-
-// The choice of this visit, else the one this browser made on the same screen.
-func groupChoice(r *http.Request, screen string) string {
-	if v := r.URL.Query().Get("group"); v != "" {
-		return listGroupMode(v)
-	}
-	if c, err := r.Cookie("tb_group_" + screen); err == nil {
-		return listGroupMode(c.Value)
-	}
-	return "none"
 }
 
 // остальные параметры сохраняются
@@ -81,64 +56,24 @@ func groupSummary(gs []*listGroup) (tasks, points int) {
 }
 
 // none отдаёт nil; порядок внутри группы — как в списке
-func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, mode string) []*listGroup {
-	if mode == "none" || len(tasks) == 0 {
+func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, by *grouping) []*listGroup {
+	if by == nil || len(tasks) == 0 {
 		return nil
 	}
-	by := map[string]*listGroup{}
+	of := by.read(a, ctx, tasks)
+	seen := map[string]*listGroup{}
 	var order []*listGroup
-	var epics map[int64]*store.Task
-	if mode == "epic" {
-		epics = a.epicsOf(ctx, tasks)
-	}
-	statusPos := map[string]int{}
-	if mode == "status" {
-		wfs, err := a.svc.Workflows().Views(ctx)
-		if err != nil {
-			if !i18n.Abandoned(ctx, err) {
-				log.Printf("группировка списка: процессы: %v", err)
-			}
-		}
-		for _, w := range wfs {
-			for i, st := range w.Statuses {
-				if p, ok := statusPos[st.Key]; !ok || i < p {
-					statusPos[st.Key] = i
-				}
-			}
-		}
-	}
 	for _, t := range tasks {
-		var kind, key, name string
-		var epic *store.Task
-		switch mode {
-		case "epic":
-			if e := epics[t.Parent]; e != nil {
-				kind, key, epic = "epic", "e"+strconv.FormatInt(e.ID, 10), e
-			} else {
-				kind, key = "none", "none"
-			}
-		case "assignee":
-			if t.Assignee != "" {
-				kind, key, name = "assignee", "a:"+t.Assignee, t.Assignee
-			} else {
-				kind, key = "none", "none"
-			}
-		default:
-			kind, key, name = "status", "s:"+t.Status, t.StatusLabel
-		}
-		g := by[key]
+		v := of(t)
+		g := seen[v.Key]
 		if g == nil {
-			g = &listGroup{Kind: kind, Key: key, Epic: epic, Name: name}
-			switch {
-			case epic != nil:
-				if r := epic.Subtasks; r != nil {
+			g = &listGroup{groupValue: v, NoValue: by.noneList}
+			if e := v.Epic; e != nil {
+				if r := e.Subtasks; r != nil {
 					g.EpicDone, g.EpicTotal, g.epicDoneN, g.epicN = r.DonePoints, r.Points, r.Done, r.Total
 				}
-				g.Color = epic.ProjectColor
-			case kind == "status":
-				g.Color = t.StatusColor
 			}
-			by[key] = g
+			seen[v.Key] = g
 			order = append(order, g)
 		}
 		g.Tasks = append(g.Tasks, t)
@@ -146,29 +81,7 @@ func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, mode string) 
 			g.Points += *t.Points
 		}
 	}
-	sort.SliceStable(order, func(i, j int) bool {
-		x, y := order[i], order[j]
-		if (x.Kind == "none") != (y.Kind == "none") {
-			return y.Kind == "none"
-		}
-		switch x.Kind {
-		case "epic":
-			if x.Epic.Rank != y.Epic.Rank {
-				return x.Epic.Rank < y.Epic.Rank
-			}
-			return x.Epic.ID < y.Epic.ID
-		case "status":
-			px, okx := statusPos[strings.TrimPrefix(x.Key, "s:")]
-			py, oky := statusPos[strings.TrimPrefix(y.Key, "s:")]
-			if okx != oky {
-				return okx
-			}
-			if px != py {
-				return px < py
-			}
-		}
-		return strings.ToLower(x.Name) < strings.ToLower(y.Name)
-	})
+	sort.SliceStable(order, func(i, j int) bool { return order[i].before(order[j].groupValue) })
 	return order
 }
 

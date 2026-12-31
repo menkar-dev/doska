@@ -120,7 +120,10 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		Cap           planCap
 		StripOn       bool
 		Strip         []stripCell // пусто — полоса выключена
-	}{common: c, Tabs: open, Project: q.Get("project"), Group: groupChoice(r, "plan"), ShowAll: truthy(q.Get("all"))}
+	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all"))}
+	gs := a.groupings(ctx)
+	by := gs.choice(r, "plan")
+	data.Group, data.GroupFields = by.mode(), gs.Own()
 	// без параметра — идущий, иначе ближайший запланированный
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
 	for _, sp := range open {
@@ -144,12 +147,12 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		}
-		if data.Group != "none" {
+		if by != nil {
 			byID := map[int64]planRow{}
 			for _, row := range data.Rows {
 				byID[row.T.ID] = row
 			}
-			for _, g := range a.groupTasks(ctx, tasks, data.Group) {
+			for _, g := range a.groupTasks(ctx, tasks, by) {
 				rg := planRowGroup{G: g}
 				for _, t := range g.Tasks {
 					rg.Rows = append(rg.Rows, byID[t.ID])
@@ -202,9 +205,9 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		all = all[:planBacklogLimit]
 	}
 	data.Backlog = all
-	data.BacklogGroups = a.groupTasks(ctx, all, data.Group)
+	data.BacklogGroups = a.groupTasks(ctx, all, by)
 	if data.Group == "epic" && len(full) > len(all) {
-		rest := a.groupTasks(ctx, full[len(all):], data.Group)
+		rest := a.groupTasks(ctx, full[len(all):], by)
 		for _, g := range data.BacklogGroups {
 			if i := slices.IndexFunc(rest, func(x *listGroup) bool { return x.Key == g.Key }); i >= 0 {
 				g.More = rest[i].Tasks

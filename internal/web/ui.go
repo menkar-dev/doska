@@ -566,7 +566,10 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		Group                  string
 		Groups                 []*listGroup
 		Problem                *jqlProblem
-	}{common: c, Group: groupChoice(r, "search"), JQL: q.Get("jql"), FieldNames: jql.JqlFieldNames, OrderNames: jql.JqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
+	}{common: c, JQL: q.Get("jql"), FieldNames: jql.JqlFieldNames, OrderNames: jql.JqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
+	gs := a.groupings(ctx)
+	by := gs.choice(r, "search")
+	data.Group, data.GroupFields = by.mode(), gs.Own()
 	var err error
 	if data.Filters, err = a.svc.Filters().List(ctx); err != nil {
 		uiErr(w, r, err)
@@ -586,7 +589,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, service.FilterOf(res.Filter), res.JQL
 			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived)
-			data.Groups = a.groupTasks(ctx, res.Tasks, data.Group)
+			data.Groups = a.groupTasks(ctx, res.Tasks, by)
 			if res.Filter != nil {
 				data.Title = c.Tr("title.filter", res.Filter.Name)
 			}
@@ -644,6 +647,7 @@ type common struct {
 	NoQueue      bool       // the workflow of the page has no queue: a sprint takes an issue as it is
 	// считается только для списков
 	GroupsCollapsed bool
+	GroupFields     groupings  // the own fields of the switch, on the screens that have it
 	Create          createForm // lists of the new issue dialog
 }
 
@@ -1084,8 +1088,11 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		// a new issue has no sprint here, so it would go to the panel
 		c.Add = c.Add && !c.sprintOnly
 	}
-	lanesMode, size := boardLanesMode(boardPref(r, "lanes")), boardSize(boardPref(r, "size"))
+	size := boardSize(boardPref(r, "size"))
+	gs := a.groupings(r.Context())
+	by := gs.get(boardPref(r, "lanes"), true)
 	c := a.common(r, "board", "title.board")
+	c.GroupFields = gs.Own()
 	showPanel := !simple && !service.BacklogInColumns(layout, sprintBoard) &&
 		a.svc.Projects().BoardBacklogShown(r.Context(), f.Project, c.Projects)
 	shown, hidden, hiddenURL := len(tasks), 0, ""
@@ -1143,7 +1150,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		c.Title = open.Handle() + " " + open.Title
 		c.Scripts = append(c.Scripts, "/static/simplecard.js", "/static/launch.js")
 	}
-	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, lanesMode), lanesMode, size, panel, wf,
+	a.renderCode(w, r, code, a.pg(r).board, boardPage{c, cols, a.boardLanes(r.Context(), cols, by), by.mode(), size, panel, wf,
 		showPanel, f.IncludeArchived, sprint, sprintNote, projName, problem, bar, shown, hidden, hiddenURL, view})
 }
 
@@ -1303,7 +1310,10 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	if (q.Get("q") != "" || q.Get("jql") != "") && problem == nil && len(tasks)+len(next.Tasks) == 0 {
 		a.countEmptySearch(r)
 	}
-	mode := groupChoice(r, "backlog")
+	gs := a.groupings(r.Context())
+	by := gs.choice(r, "backlog")
+	mode := by.mode()
+	c.GroupFields = gs.Own()
 	code := http.StatusOK
 	if problem != nil {
 		code = http.StatusBadRequest
@@ -1323,7 +1333,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Next      nextGroup
 		Filtered  bool // a filter in the address opens the panel
 		ByValue   bool // value and score are what the list is ordered by
-	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, mode), problem, next,
+	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, by), problem, next,
 		filtered, f.Sort == "score"})
 }
 
@@ -1543,7 +1553,10 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		Group         string
 		Via           map[int64]string // через какую очередь строка уйдёт в бэклог
 		Bulk          []bulkOption
-	}{Via: map[int64]string{}, common: c, Project: proj, Group: groupChoice(r, "sprints"), ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
+	}{Via: map[int64]string{}, common: c, Project: proj, ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
+	gs := a.groupings(ctx)
+	by := gs.choice(r, "sprints")
+	data.Group, data.GroupFields = by.mode(), gs.Own()
 	data.ClosedReset = closedResetURL(r.URL.Query())
 	data.ClosedOpen = r.URL.Query().Get("closed") != "" || data.ClosedQ != ""
 	{
@@ -1590,7 +1603,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 				sort.SliceStable(b.Tasks, func(i, j int) bool { return b.Tasks[i].Project < b.Tasks[j].Project })
 			}
 			data.Targets = append(data.Targets, sp)
-			b.Groups = a.groupTasks(ctx, b.Tasks, data.Group)
+			b.Groups = a.groupTasks(ctx, b.Tasks, by)
 			if sp.State == "active" {
 				days, err := a.svc.Sprints().Burndown(ctx, sp.ID)
 				if err != nil {
@@ -1617,7 +1630,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			uiErr(w, r, err)
 			return
 		}
-		data.BacklogGroups = a.groupTasks(ctx, data.Backlog, data.Group)
+		data.BacklogGroups = a.groupTasks(ctx, data.Backlog, by)
 		if data.Closed, err = a.svc.Sprints().ClosedList(ctx, data.ClosedQ); err != nil {
 			uiErr(w, r, err)
 			return
