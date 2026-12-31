@@ -102,7 +102,7 @@ func (a *app) renderExtension(w http.ResponseWriter, r *http.Request, p extensio
 		p.Git = len(servers) > 0
 	}
 	p.common = a.common(r, "settings", "title.settings")
-	p.Scripts = []string{"/static/extensions.js", "/static/luacomplete.js", "/static/luaeditor.js"}
+	p.Scripts = []string{"/static/extensions.js", "/static/luacomplete.js", "/static/luaeditor.js", "/static/luatrial.js"}
 	p.Editor, p.AllOff = editorScript, a.svc.Extensions().AllOff()
 	a.render(w, r, a.pg(r).extension, p)
 }

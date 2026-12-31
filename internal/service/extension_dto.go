@@ -66,9 +66,10 @@ type ExtensionDetailDTO struct {
 	ExtensionDTO
 	Versions   []ExtensionVersionDTO `json:"versions"`
 	Errors     []ExtensionErrorDTO   `json:"errors"`
+	Answers    []ExtensionAnswerDTO  `json:"answers,omitempty"` // the latest, newest first
 	Files      []ExtensionFileDTO    `json:"files"`
 	Unreadable string                `json:"unreadable,omitempty"`
-	// All: with the projects and the errors, which only a board administrator gets.
+	// All: with the projects, the errors and the answers, which only a board administrator gets.
 	All bool `json:"-"`
 }
 

@@ -364,6 +364,19 @@
     current = "";
     open(first);
     root.dataset.ready = "1";
+    window.LuaEditor = {
+      files,
+      // a new file next to the others, open
+      add(folder, name, text) {
+        let n = folder + name + ".lua";
+        for (let i = 2; [...states.keys()].some((x) => x.toLowerCase() === n.toLowerCase()); i++) n = folder + name + "-" + i + ".lua";
+        states.set(n, makeState(n, text));
+        open(n);
+        edited();
+        view.focus();
+        return n;
+      },
+    };
     check();
   });
   document.head.append(script);

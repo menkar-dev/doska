@@ -455,9 +455,20 @@ read only.
   in use until you press "Install" in the list of versions. Any earlier version can be put back there.
 - "Compare with" shows what has changed since another version.
 
+**Try it on an issue** asks the rule in the editor about a real issue: name the issue, the statuses and, if it matters,
+who moves it. You see the answer, the time, what `print` wrote and all the rule got. Nothing is written, counted or
+sent, the issue is read with your rights, and the moves of others do not wait. "Save as a test" adds the same case to
+`tests/`: names, titles and other texts are replaced, while types, labels, statuses, dates and numbers stay. Look through
+it before you save the version.
+
+**Latest answers** lists the last 50 of the extension: who moved which issue, what the rule answered and in what time.
+Neither the texts of issues nor the words of the rule are kept. "Try again" repeats one as a trial, a failed one too, on
+the issue as it is now. An answer that cannot be written down is lost and never holds a move.
+
 The tests are kept with a version saved here. A package made by `doska ext pack` has none.
 
 Over REST, with the same rights: `POST /extensions/check` and `POST /extensions/test` take `{"files": [{"name", "text"}]}`,
+`POST /extensions/trial` takes also `issue`, `to` and, if needed, `from`, `who` or `"new": true`,
 `POST /extensions/{id}/versions` saves the same files (`"new": true` for the first version), `GET
 /extensions/{id}/versions/{seq}` returns them, `GET /extension-api` describes the API.
 

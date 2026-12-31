@@ -70,6 +70,8 @@ func New(st *store.Store, opts ...Option) *Service {
 	workflows, labels := NewWorkflowService(st.WorkflowRepo(), st.AdminRepo(), acl), NewLabelService(st.LabelRepo(), st.AdminRepo(), acl)
 	extensions := NewExtensionService(st.ExtensionRepo(), st.ExtensionUnits(), workflows, labels, st.Stamp)
 	extensions.disabled = o.extensionsOff
+	extensions.trials, extensions.resolve = st.ExtensionTrials(), tasks.Resolve
+	extensions.answers.repo, extensions.registry.Answered = st.ExtensionAnswers(), extensions.answers.add
 	projects.extended = extensions.usedIn
 	st.SetRules(extensions.Rules())
 	if err := extensions.Load(context.Background()); err != nil {

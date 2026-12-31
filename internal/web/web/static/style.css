@@ -2409,6 +2409,12 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 .lua-out .link { color: var(--ink); text-align: left; }
 .lua-out li pre { flex-basis: 100%; margin: 0 0 var(--s1) 20px; color: var(--ink-2); white-space: pre-wrap; }
 .lua-foot { flex-wrap: wrap; }
+.trial-form { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: flex-end; }
+.trial-form label { display: flex; flex-direction: column; gap: 2px; flex: 1 1 150px; min-width: 0; color: var(--muted); font-size: var(--fs-s); }
+.trial-form input, .trial-form select { width: 100%; min-width: 0; }
+.trial-out:not(:empty) { margin-top: var(--s3); }
+.trial-out > p { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
+.trial-out pre { max-height: 280px; overflow: auto; margin: var(--s1) 0 var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-ctl); background: var(--sunk); font-size: var(--fs-s); white-space: pre-wrap; overflow-wrap: anywhere; }
 .lua-foot .grow { flex: 1; }
 
 .lua-ed .cm-editor { height: 100%; color: var(--ink); }

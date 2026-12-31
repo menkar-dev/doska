@@ -34,6 +34,9 @@ type ExtensionService struct {
 	bench    bench
 	stamp    func() string
 	registry *extension.Registry
+	answers  answerLog
+	trials   issue.ExtensionTrials
+	resolve  func(ctx context.Context, ref string) (int64, error) // of what the caller sees
 
 	installing sync.Mutex // the check for a taken version and its write go together
 
@@ -46,6 +49,7 @@ type ExtensionService struct {
 func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, statuses statusList, labels labelList, stamp func() string) *ExtensionService {
 	s := &ExtensionService{repo: repo, units: units, statuses: statuses, labels: labels, stamp: stamp, registry: &extension.Registry{}, compiled: map[int64]compiledRule{}}
 	s.registry.Persist = s.persist
+	s.answers.stamp = stamp
 	return s
 }
 
@@ -393,6 +397,9 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 	}
 	if d.All {
 		if d.Errors, err = s.failures(ctx, id, extensionErrorsShown); err != nil {
+			return nil, err
+		}
+		if d.Answers, err = s.latest(ctx, id); err != nil {
 			return nil, err
 		}
 	}
