@@ -178,9 +178,84 @@
       },
     });
   }
+  // What the chosen project and type show and ask for. The server checks it anyway.
+  const SYSTEM_BOXES = ["description", "assignee", "reporter", "sprint", "parent", "priority", "estimate", "value", "due", "tags"];
+  let screens = new Map(), asked = 0;
+  const boxOf = (f, key) => key.startsWith("cf_") ? f.querySelector('[data-cf="' + key + '"]')
+    : key === "reporter" ? f.querySelector(".f-reporter") : key === "parent" ? f.querySelector(".f-parent") : f.elements[key]?.closest("label, .f-ctl");
+  async function applyScreen(f) {
+    if (!f.hasAttribute("data-screens")) return;
+    // a user field offers the people of the chosen project
+    for (const i of f.querySelectorAll('[data-type="user"] input')) i.setAttribute("list", "cf-people-" + f.elements.project.value);
+    const q = new URLSearchParams({ project: f.elements.project.value, type: f.elements.type.value }), mine = ++asked;
+    let s = screens.get(String(q));
+    if (!s) {
+      try { s = await api("GET", "/api/v1/field-config?" + q); } catch (_) { return; }
+      screens.set(String(q), s);
+    }
+    if (mine !== asked) return;
+    const byKey = new Map(s.fields.map((x) => [x.key, x]));
+    if (!f.defaultOrder) f.defaultOrder = [...f.children];
+    for (const el of f.defaultOrder) f.append(el);
+    for (const el of f.querySelectorAll(":scope > [data-create-more], :scope > [data-dialog-err], :scope > .modal-acts")) f.append(el);
+    for (const key of [...SYSTEM_BOXES, ...[...f.querySelectorAll("[data-cf]")].map((el) => el.dataset.cf)]) {
+      const el = boxOf(f, key), x = byKey.get(key);
+      const on = !!x && x.on_create, req = on && x.required && !x.locked;
+      el.classList.toggle("f-off", !on);
+      el.classList.toggle("f-req", req);
+      for (const c of el.querySelectorAll("input:not([type=hidden]):not([type=checkbox]), textarea, select")) c.required = req;
+      if (el.dataset.cf) {
+        el.hidden = !on;
+        if (el.tagName === "FIELDSET") el.disabled = !on;
+        else el.querySelector("input, textarea, select").disabled = !on;
+      }
+    }
+    if (s.ordered) {
+      const anchor = f.querySelector(":scope > .f-link");
+      for (const x of s.fields) {
+        const el = x.key !== "description" && boxOf(f, x.key);
+        if (el && !["title", "project", "type", "status"].includes(x.key)) f.insertBefore(el, anchor);
+      }
+    }
+    f.dataset.screen = String(q);
+    if (f.querySelector("[data-create-more]")) foldIssue(f, f.classList.contains("all"));
+  }
+  // what the browser cannot check: a parent and a choice of several
+  function missingRequired(f) {
+    for (const el of f.querySelectorAll(".f-req")) {
+      const empty = el.classList.contains("f-parent") ? !f.elements.parent.value && f.elements.type.value !== "epic"
+        : el.tagName === "FIELDSET" && !el.querySelector("input:checked");
+      if (empty) return (el.querySelector(".f-l") || el).textContent.trim();
+    }
+    return "";
+  }
+  // the values of the custom fields the form shows, a typed display name as its signature
+  function customValues(f) {
+    const out = {};
+    for (const el of f.querySelectorAll("[data-cf]:not(.f-off)")) {
+      const key = el.dataset.cf;
+      if (el.dataset.type === "multiselect") {
+        const on = [...el.querySelectorAll("input:checked")].map((i) => i.value);
+        if (on.length) out[key] = on;
+        continue;
+      }
+      let v = el.querySelector("input, textarea, select").value.trim();
+      if (el.dataset.type === "user" && v) v = signatureOf(el.querySelector("input").list, v);
+      if (v) out[key] = v;
+    }
+    return out;
+  }
+  function signatureOf(list, typed) {
+    const people = [...(list?.options || [])];
+    if (people.some((o) => o.value === typed)) return typed;
+    const low = typed.toLowerCase(), same = people.find((o) => o.value.toLowerCase() === low);
+    const hit = same ? [same] : people.filter((o) => (o.dataset.name || "").toLowerCase() === low);
+    return hit.length === 1 ? hit[0].value : typed;
+  }
   issueDlg.addEventListener("change", (e) => {
     if (e.target.name === "status") wantState = e.target.value;
     if (e.target.name === "project" || e.target.name === "sprint") syncStates();
+    if (e.target.name === "project" || e.target.name === "type") applyScreen(issueForm());
     if (e.target.name === "type") {
       if (e.target.value === "epic") setParent("");
       else syncParent();
@@ -210,12 +285,10 @@
     if (sid) data.sprint = sid; // "next"/"current" may mean another sprint by now
     delete data.link_type;
     // a typed display name goes to the API as its signature
-    const people = [...(f.elements.assignee.list?.options || [])];
-    if (data.assignee && !people.some((o) => o.value === data.assignee)) {
-      const typed = data.assignee.toLowerCase(), same = people.find((o) => o.value.toLowerCase() === typed);
-      const hit = same ? [same] : people.filter((o) => (o.dataset.name || "").toLowerCase() === typed);
-      if (hit.length === 1) data.assignee = hit[0].value;
-    }
+    if (data.assignee) data.assignee = signatureOf(f.elements.assignee.list, data.assignee);
+    const custom = customValues(f);
+    for (const k of Object.keys(data)) if (k.startsWith("cf_")) delete data[k];
+    if (Object.keys(custom).length) data.fields = custom;
     if (!st || st.dataset.how !== "initial") delete data.status;
     if (data.parent === "") delete data.parent; else data.parent = Number(data.parent);
     for (const k of ["estimate", "value", "assignee", "due", "description"]) if (!data[k]) delete data[k];
@@ -241,11 +314,12 @@
   };
   function foldIssue(f, open) {
     const hidden = [];
-    for (const name of REST) {
-      const el = f.elements[name].closest("label, .f-ctl");
-      const rest = !(name === "status" ? wantState : f.elements[name].value);
+    const boxes = REST.map((name) => [f.elements[name].closest("label, .f-ctl"), name === "status" ? wantState : f.elements[name].value]);
+    for (const el of f.querySelectorAll("[data-cf]")) boxes.push([el, customValues(f)[el.dataset.cf]]);
+    for (const [el, value] of boxes) {
+      const rest = !value && !el.classList.contains("f-req");
       el.classList.toggle("f-more", rest);
-      if (rest && !el.hidden) hidden.push(el.querySelector(".f-l").textContent.trim());
+      if (rest && !el.hidden && !el.classList.contains("f-off")) hidden.push(el.querySelector(".f-l").textContent.trim());
     }
     let b = f.querySelector("[data-create-more]");
     if (!b) {
@@ -300,8 +374,16 @@
         const h = d.querySelector("[data-dlg-title]");
         h.textContent = o.title || h.dataset.default;
         foldIssue(f, storage(MORE) === "1");
+        screens = new Map();
+        delete f.dataset.screen;
+        applyScreen(f);
       },
       async submit(f) {
+        const missing = missingRequired(f);
+        if (missing) {
+          foldIssue(f, true);
+          throw new Error(T("js.app.field_required", missing));
+        }
         try {
           const made = await createIssue(f, o.linkTo);
           if (made.project) storage(LAST_PROJECT, made.project);
@@ -589,6 +671,8 @@
 
   // одинаковых «Изменить» на странице много
   function detailsKey(d) {
+    const diff = d.closest("[data-diff]");
+    if (diff) return d.className + "|" + diff.dataset.diff;
     const own = d.parentElement && d.parentElement.closest("[data-sprint], [data-entry], [data-id], [data-version], [data-task]");
     const id = own ? [...own.attributes].filter((a) => a.name.startsWith("data-")).map((a) => a.name + "=" + a.value).join("&") : "";
     return d.className + "|" + id;
@@ -1820,6 +1904,20 @@
   main.addEventListener("toggle", (e) => {
     const d = e.target;
     if (d.matches && d.matches("details.yt-add") && d.open) { const b = d.querySelector("[data-link-pick]"); if (b) openLinkPick(b); }
+  }, true);
+
+  // the diff of a text is computed when asked for; toggle does not bubble
+  document.addEventListener("toggle", async (e) => {
+    const d = e.target;
+    if (!d.matches || !d.matches("details[data-diff]") || !d.open) return;
+    const body = d.querySelector("[data-diff-body]");
+    if (body.firstChild) return;
+    body.textContent = "…";
+    let r;
+    try { r = await TBErr.fetch(d.dataset.diff); } catch (err) { body.textContent = ""; return; }
+    if (r.redirected && new URL(r.url).pathname === "/login") { TBErr.signedOut(); return; }
+    if (r.ok) body.innerHTML = await r.text();
+    else { body.textContent = ""; TBErr.banner("stale", TBErr.text(r)); }
   }, true);
 
   // bfcache возвращает последний выбор в фильтрах, а список — по адресу

@@ -13,6 +13,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -94,6 +95,37 @@ func (a *app) groupings(ctx context.Context) groupings {
 		out = append(out, g)
 	}
 	return out
+}
+
+// offered drops the own fields that none of the chosen projects shows; with none chosen, all full projects count.
+func (a *app) offered(ctx context.Context, gs groupings, visible []*service.ProjectDTO, chosen ...string) groupings {
+	var keys, full []string
+	for _, p := range visible {
+		if slices.ContainsFunc(chosen, func(c string) bool { return strings.EqualFold(c, p.Key) || strings.EqualFold(c, p.Name) }) {
+			keys = append(keys, p.Key)
+		}
+		if p.Mode != "simple" {
+			full = append(full, p.Key)
+		}
+	}
+	if len(keys) == 0 {
+		keys = full
+	}
+	var fields []string
+	for _, g := range gs.Own() {
+		fields = append(fields, g.Mode)
+	}
+	if len(fields) == 0 || len(keys) == 0 {
+		return gs
+	}
+	shown, err := a.svc.Fields().Offered(ctx, keys, fields)
+	if err != nil {
+		if !i18n.Abandoned(ctx, err) {
+			log.Printf("grouping: field screens: %v", err)
+		}
+		return gs
+	}
+	return slices.DeleteFunc(slices.Clone(gs), func(g *grouping) bool { return g.Label != "" && !slices.Contains(shown, g.Mode) })
 }
 
 // Own are the custom fields the switch offers.

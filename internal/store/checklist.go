@@ -55,7 +55,7 @@ func decorateChecklists(ctx context.Context, q Querier, tasks []*Task) error {
 	if err != nil {
 		return err
 	}
-	if err := decorateValues(tasks, values); err != nil {
+	if err := decorateValues(ctx, q, tasks, values); err != nil {
 		return err
 	}
 	on := false

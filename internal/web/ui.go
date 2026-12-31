@@ -313,6 +313,7 @@ func (a *app) routesUI(mux Mux) {
 	mux.HandleFunc("GET /{$}", a.pageBoard)
 	mux.HandleFunc("GET /backlog", a.pageBacklog)
 	mux.HandleFunc("GET /browse/{key}", a.pageBrowse)
+	mux.HandleFunc("GET /browse/{key}/diff/{entry}/{n}", a.pageDiff)
 	mux.HandleFunc("GET /t/{key}", a.pageLegacyTask)
 	mux.HandleFunc("GET /settings", a.pageSettings)
 	mux.HandleFunc("GET /settings/projects/{key}", a.pageSettingsProject)
@@ -568,8 +569,8 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		Problem                *jqlProblem
 	}{common: c, JQL: q.Get("jql"), FieldNames: jql.JqlFieldNames, OrderNames: jql.JqlOrderNames, Bulk: a.bulkOptions(ctx, "", c.Lang)}
 	gs := a.groupings(ctx)
-	by := gs.choice(r, "search")
-	data.Group, data.GroupFields = by.mode(), gs.Own()
+	offer := a.offered(ctx, gs, c.Projects, jql.ChosenProjects(data.JQL)...)
+	by := offer.choice(r, "search")
 	var err error
 	if data.Filters, err = a.svc.Filters().List(ctx); err != nil {
 		uiErr(w, r, err)
@@ -589,6 +590,8 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		case err == nil:
 			data.Result, data.Filter, data.JQL = res, service.FilterOf(res.Filter), res.JQL
 			data.Heads = jql.ListHeads(res.JQL, c.ShowArchived)
+			offer = a.offered(ctx, gs, c.Projects, jql.ChosenProjects(res.JQL)...)
+			by = offer.choice(r, "search")
 			data.Groups = a.groupTasks(ctx, res.Tasks, by)
 			if res.Filter != nil {
 				data.Title = c.Tr("title.filter", res.Filter.Name)
@@ -608,6 +611,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	data.Group, data.GroupFields = by.mode(), offer.Own()
 	if data.Result != nil && len(data.Result.Tasks) == 0 {
 		a.countEmptySearch(r)
 	}
@@ -1089,9 +1093,12 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		c.Add = c.Add && !c.sprintOnly
 	}
 	size := boardSize(boardPref(r, "size"))
-	gs := a.groupings(r.Context())
-	by := gs.get(boardPref(r, "lanes"), true)
 	c := a.common(r, "board", "title.board")
+	gs := systemGroupings
+	if !simple {
+		gs = a.offered(r.Context(), a.groupings(r.Context()), c.Projects, f.Project)
+	}
+	by := gs.get(boardPref(r, "lanes"), true)
 	c.GroupFields = gs.Own()
 	showPanel := !simple && !service.BacklogInColumns(layout, sprintBoard) &&
 		a.svc.Projects().BoardBacklogShown(r.Context(), f.Project, c.Projects)
@@ -1310,7 +1317,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	if (q.Get("q") != "" || q.Get("jql") != "") && problem == nil && len(tasks)+len(next.Tasks) == 0 {
 		a.countEmptySearch(r)
 	}
-	gs := a.groupings(r.Context())
+	gs := a.offered(r.Context(), a.groupings(r.Context()), c.Projects, r.URL.Query().Get("project"))
 	by := gs.choice(r, "backlog")
 	mode := by.mode()
 	c.GroupFields = gs.Own()
@@ -1554,7 +1561,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		Via           map[int64]string // через какую очередь строка уйдёт в бэклог
 		Bulk          []bulkOption
 	}{Via: map[int64]string{}, common: c, Project: proj, ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
-	gs := a.groupings(ctx)
+	gs := a.offered(ctx, a.groupings(ctx), c.Projects, r.URL.Query().Get("project"))
 	by := gs.choice(r, "sprints")
 	data.Group, data.GroupFields = by.mode(), gs.Own()
 	data.ClosedReset = closedResetURL(r.URL.Query())

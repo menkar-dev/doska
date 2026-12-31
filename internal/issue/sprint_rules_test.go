@@ -233,6 +233,8 @@ type fakeSprintTx struct {
 	events  []*EntryAppended
 }
 
+func (*fakeSprintTx) ScreenRows(context.Context) ([]ScreenRow, error) { return nil, nil }
+
 func (f *fakeSprintTx) call(format string, a ...any) {
 	f.calls = append(f.calls, fmt.Sprintf(format, a...))
 }

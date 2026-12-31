@@ -125,7 +125,7 @@
 {{range $l := .Lanes}}
   {{if $l.Header}}
   <div class="yt-lane" data-lane="{{$l.Key}}" data-group="{{$l.Key}}">
-    <button type="button" class="tw" data-group-toggle aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) (and (eq $l.Kind "option") $l.Name) (who $l.Name) (tr "brd.uncategorized"))}}" title="{{tr "brd.lane_hint"}}">▾</button>
+    <button type="button" class="tw" data-group-toggle aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) (and (eq $l.Kind "option") $l.Name) (who $l.Name) (tr (or (and (eq $l.NoValue "grp.no_value") $l.NoValue) "brd.uncategorized")))}}" title="{{tr "brd.lane_hint"}}">▾</button>
     {{if $l.Epic}}{{template "tid" $l.Epic}} <b>{{$l.Epic.Title}}</b>
     {{else if eq $l.Kind "option"}}{{with $l.Color}}<span class="grp-dot" style="--c:{{.}}"></span>{{end}}<b title="{{$l.Name}}">{{$l.Name}}</b>
     {{else if $l.Name}}{{ava $l.Name true}} <b{{whoAttr $l.Name}}>{{who $l.Name}}</b>

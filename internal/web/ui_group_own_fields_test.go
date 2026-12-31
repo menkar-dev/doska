@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 )
 
@@ -44,13 +43,13 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 			ids = append(ids, u.task("shop", "Sample issue "+strconv.Itoa(i+1), more).ID)
 		}
 		where := func() string {
-			return u.jsStr(`[...document.querySelectorAll(".grp-tools .yt-seg > a, .grp-own > summary")].map((a) => { const r = a.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width].map(Math.round).join(","); }).join(" ")`)
+			return u.jsStr(`[...document.querySelectorAll(".grp-tools .yt-seg > a, .grp-own > summary, .yt-size > button")].map((a) => { const r = a.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width].map(Math.round).join(","); }).join(" ")`)
 		}
 		paths := []string{"/?project=shop&sprint=", "/backlog?project=shop", "/search?jql=" + url.QueryEscape("project = shop"), "/sprints?project=shop", "/sprints/plan?project=shop"}
 		for _, view := range []struct {
 			w    int
 			lang string
-		}{{1280, "en"}, {1280, "ru"}, {390, "en"}, {390, "ru"}} {
+		}{{1280, "en"}, {1280, "ru"}, {768, "en"}, {768, "ru"}, {390, "en"}, {390, "ru"}, {360, "en"}, {360, "ru"}} {
 			w := view.w
 			u.viewport(w, 800)
 			u.js(`document.cookie = "tb_lang=`+view.lang+`; path=/"`, nil)
@@ -67,11 +66,6 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 				for _, mode := range []string{"cf_platform", "cf_reviewer_of_the_release_notes"} {
 					choose(mode)
 					u.open(path)
-					if dir := shotDir(); dir != "" {
-						u.open(path)
-						u.shot(filepath.Join(dir, fmt.Sprintf("diag-%d-%s-%s-%s.png", w, view.lang, strings.NewReplacer("/", "_", "?", "_").Replace(path[:9]), mode)), w)
-						u.viewport(w, 800)
-					}
 					u.wait(path+": remembered", `document.querySelector("[data-group-current]").dataset.groupCurrent === "`+mode+`" && document.querySelectorAll("[data-group]").length > 1`)
 					if got := where(); got != want {
 						u.Errorf("%v %s, by %s: the buttons moved: %s, was %s", view, path, mode, got, want)

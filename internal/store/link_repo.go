@@ -32,8 +32,15 @@ func (r linkUnits) Write(ctx context.Context, fn func(issue.LinkScope) error) er
 	return r.s.Write(ctx, func(tx Tx) error { return fn(newLinkUnit(r.s, tx)) })
 }
 
-type linkUnit struct {
+// linkTasks is what a link reads of the tasks.
+type linkTasks interface {
 	issue.LinkTaskReads
+	issue.ValueReads
+	Current(ctx context.Context, id int64) (*issue.State, error)
+}
+
+type linkUnit struct {
+	linkTasks
 	issue.LinkTx
 	s  *Store
 	tx *sql.Tx

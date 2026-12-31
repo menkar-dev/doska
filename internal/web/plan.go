@@ -121,7 +121,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		StripOn       bool
 		Strip         []stripCell // пусто — полоса выключена
 	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all"))}
-	gs := a.groupings(ctx)
+	gs := a.offered(ctx, a.groupings(ctx), c.Projects, q.Get("project"))
 	by := gs.choice(r, "plan")
 	data.Group, data.GroupFields = by.mode(), gs.Own()
 	// без параметра — идущий, иначе ближайший запланированный

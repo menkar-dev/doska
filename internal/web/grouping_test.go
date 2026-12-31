@@ -101,6 +101,23 @@ func TestGroupingByOwnFields(t *testing.T) {
 		t.Errorf("queries: %d with one group more, %d before", many, few)
 	}
 
+	// a field switched off in the only chosen project is not offered there
+	admin.want(t, "PUT", "/api/v1/field-config?project=alpha", map[string]any{"fields": []any{
+		map[string]any{"key": "cf_env", "on_view": false, "on_create": false}}}, 200)
+	in := func(projects string) string { return "/search?jql=" + url.QueryEscape("project "+projects) + "&group=" }
+	for path, offered := range map[string]bool{"/backlog?project=alpha&group=": false, "/sprints?project=alpha&group=": false,
+		"/sprints/plan?project=alpha&group=": false, "/?sprint=&project=alpha&lanes=": false, in("= alpha"): false,
+		"/backlog?project=beta&group=": true, "/backlog?group=": true, in("in (alpha, beta)"): true} {
+		page := string(admin.want(t, "GET", path+"cf_env", nil, 200))
+		if strings.Contains(page, `data-group-mode="cf_env"`) != offered {
+			t.Errorf("%s: offered %v, want %v", path, !offered, offered)
+		}
+		if !strings.Contains(page, `data-group-mode="cf_buddy"`) {
+			t.Errorf("%s: the other field is gone", path)
+		}
+	}
+	admin.want(t, "PUT", "/api/v1/field-config?project=alpha", map[string]any{"fields": []any{}}, 200)
+
 	admin.want(t, "DELETE", "/api/v1/fields/cf_env", nil, 200)
 	for _, p := range pages {
 		page := string(admin.want(t, "GET", p+"cf_env", nil, 200))
