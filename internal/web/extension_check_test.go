@@ -49,7 +49,7 @@ doska.validate "start" { event = "status", to = "in_progress", assignee = "@sett
 	before := luarule.Starts()
 
 	out := string(e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": "b", "project": "infra", "type": "bug"}, 400))
-	has(t, "create", out, `"code":"err.ext.refused"`, "cannot be created", "A bug needs an assignee", `"rules":["flow/title"]`)
+	has(t, "create", out, `"code":"err.ext.refused"`, "cannot be created", `"event":"create"`, "A bug needs an assignee", `"rules":["flow/title"]`)
 
 	id := e.card(t, "plan me")
 	path := fmt.Sprintf("/api/v1/issues/%d", id)
@@ -58,10 +58,19 @@ doska.validate "start" { event = "status", to = "in_progress", assignee = "@sett
 	e.owner.want(t, "PATCH", path, map[string]any{"sprint": "First", "ack_warnings": true, "tags": []string{"promised"}, "create_labels": true}, 200)
 	has(t, "history", e.history(t, id), "Made despite a warning of Flow / planned")
 
+	other := e.card(t, "there and back")
+	path2 := fmt.Sprintf("/api/v1/issues/%d", other)
+	var moved struct {
+		UpdatedAt string `json:"updated_at"`
+	}
+	e.owner.want(t, "PATCH", path2, map[string]any{"sprint": "First", "ack_warnings": true}, 200)
+	store.Must(t, json.Unmarshal(e.owner.want(t, "GET", path2, nil, 200), &moved))
+	e.owner.want(t, "POST", "/api/v1/issues/undo-move", map[string]any{"ids": []int64{other}, "if_updated_at": map[string]string{fmt.Sprint(other): moved.UpdatedAt}}, 200)
+
 	for name, body := range map[string]map[string]any{"moved": {"sprint": "Second"}, "removed": {"sprint": ""}} {
 		body["ack_warnings"] = true
 		out = string(e.owner.want(t, "PATCH", path, body, 400))
-		has(t, name, out, "cannot leave the sprint First", "was promised in First", `"rules":["flow/kept"]`)
+		has(t, name, out, "cannot leave the sprint First", "was promised in First", `"event":"sprint.leave"`, `"rules":["flow/kept"]`)
 	}
 	e.owner.want(t, "PATCH", path, map[string]any{"assignee": "owner"}, 200)
 	has(t, "start", e.move(t, id, "in_progress", false, 400), "owner starts nothing", `"rules":["flow/start"]`)

@@ -337,7 +337,7 @@ rules are better written with `doska.validate`: this form has no name and starts
 
 | Event | When |
 |---|---|
-| `create` | An issue is created, or comes from another project. `to` is the status it gets |
+| `create` | An issue is created, or comes from another project. `to` is the status asked for: an issue created in a sprint may start in the queue status |
 | `status` | The status changes. A new issue is asked about only when it is created outside the backlog |
 | `sprint.enter` | It is put into a sprint, also at its creation |
 | `sprint.leave` | It is taken out of a sprint that is not over; `why` says where to |
@@ -442,7 +442,7 @@ Anything else is an error of the rule. The text is shown as plain text, up to 50
 | `status` | `doska.Status` | The same as `e.to` |
 | `closed` | `boolean` | That status is `done` or `cancelled` |
 | `parent` | `string` | Key of the parent; empty when there is none or it is in another project |
-| `subtasks_open` | `integer` | How many subtasks are not closed |
+| `subtasks_open` | `integer` | How many subtasks are not closed, those in projects you do not see included |
 | `url` | `string` | Address of the issue; empty when the board is started without `PUBLIC_URL` |
 
 - `pulls` go by the name of the repository, then the highest number first. `branches` go by the name of the
@@ -765,6 +765,8 @@ made by `doska ext new`.
 | One `.lua` file | 64 KB |
 | Files in a package | 32 |
 | Text of a warning or refusal | 500 characters |
+| Checks in a package | 100 |
+| Values in one list of a check | 100 |
 | `print` in one call | 16 KB |
 | Errors in a row before the extension turns itself off | 5 |
 

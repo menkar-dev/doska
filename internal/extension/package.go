@@ -243,13 +243,16 @@ func (p *Package) Verify() (*luarule.Program, error) {
 		}
 		return nil, err
 	}
-	return p.Compile()
+	return p.compile(true)
 }
 
-// Compile runs the code once to see that it registers a rule.
-func (p *Package) Compile() (*luarule.Program, error) {
+// Compile runs the code once to see that it registers a rule, for live use: calls of the editor left behind do not
+// stand in its way.
+func (p *Package) Compile() (*luarule.Program, error) { return p.compile(false) }
+
+func (p *Package) compile(trial bool) (*luarule.Program, error) {
 	defaults, _ := Effective(p.Settings, nil)
-	prog, err := luarule.Compile(p.sources(), defaults, luarule.Limits{Time: CallTime, Memory: CallMemory})
+	prog, err := luarule.Compile(p.sources(), defaults, luarule.Limits{Time: CallTime, Memory: CallMemory, Trial: trial})
 	if err != nil {
 		return nil, i18n.Invalid("err.ext.script", Reason(err))
 	}
