@@ -67,6 +67,20 @@ func (p *issuePage) SprintPast() bool {
 	return false
 }
 
+// SprintMoves is how often the issue was carried over; 0 leaves the sprints as a plain list.
+func (p *issuePage) SprintMoves() int {
+	n := 0
+	for _, s := range p.T.Sprints {
+		if s.Outcome == "carried_over" {
+			n++
+		}
+	}
+	if len(p.T.Sprints) < 2 {
+		return 0
+	}
+	return n
+}
+
 func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *issuePage {
 	p := &issuePage{common: c, T: d, AttachMax: a.attachMax(), Activity: store.BuildActivity(d.Log, d.Worklog)}
 	if wf, err := a.svc.Workflows().Model(ctx, d.WorkflowID); err == nil {

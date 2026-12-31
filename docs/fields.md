@@ -38,6 +38,7 @@ In the board the same is done in Settings → Workspace → Fields.
 | `PATCH /api/v1/fields/{key}` | Changes the name, the place or the settings |
 | `PUT /api/v1/fields/order` | `{"keys": [...]}`: the order of the fields, in one change |
 | `DELETE /api/v1/fields/{key}` | Archives the field: it disappears, its values stay. `PATCH` with `{"archived": false}` brings it back |
+| `DELETE /api/v1/fields/{key}?forever=1` | Deletes an archived field for good, with its values in all issues; answers `{"key": …, "issues": n}`. With `&type=…&issues=n` it refuses (409) when the field is of another type or in another number of issues. The history of the issues stays, read by the same people as before |
 
 - Only administrators define fields. The right to edit an issue is enough to fill them in.
 - The key starts with `cf_`. The key and the type never change.

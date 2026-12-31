@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -10,7 +11,8 @@ import (
 
 // dropHiddenFields removes the events that name a field the reader may not learn of.
 func (s *Store) dropHiddenFields(ctx context.Context, entries []Entry) ([]Entry, error) {
-	if w := issue.WriterOf(ctx); w == nil || w.Admin || len(entries) == 0 {
+	w := issue.WriterOf(ctx)
+	if w == nil || w.Admin || len(entries) == 0 {
 		return entries, nil
 	}
 	defs, err := CustomFieldDefs(ctx, s.DB)
@@ -23,8 +25,12 @@ func (s *Store) dropHiddenFields(ctx context.Context, entries []Entry) ([]Entry,
 			hidden[d.Key] = true
 		}
 	}
-	if len(hidden) == 0 {
-		return entries, nil
+	hides := func(key string) bool {
+		_, readers, gone := goneRef(key)
+		if !gone {
+			return hidden[key]
+		}
+		return readers != "*" && (readers == "" || !slices.ContainsFunc(strings.Split(readers, ","), w.CanSee))
 	}
 	ids := make([]int64, 0, len(entries))
 	for _, e := range entries {
@@ -42,22 +48,22 @@ func (s *Store) dropHiddenFields(ctx context.Context, entries []Entry) ([]Entry,
 			continue
 		}
 		args, err := unmarshalArgs(e.args)
-		drop[e.id] = err != nil || namesField(i18n.M{Key: e.key, Args: args}, hidden)
+		drop[e.id] = err != nil || namesField(i18n.M{Key: e.key, Args: args}, hides)
 	}
 	return slices.DeleteFunc(slices.Clone(entries), func(e Entry) bool { return drop[e.ID] }), nil
 }
 
 // the key of the field is the last argument of both events
-func namesField(m i18n.M, keys map[string]bool) bool {
+func namesField(m i18n.M, hides func(string) bool) bool {
 	switch m.Key {
 	case "ev.cf", "ev.cf_text":
 		if len(m.Args) == 0 {
 			return true
 		}
 		key, ok := m.Args[len(m.Args)-1].(string)
-		return !ok || keys[key]
+		return !ok || hides(key)
 	case i18n.EvJoinKey:
-		return slices.ContainsFunc(m.Args, func(a any) bool { sub, ok := a.(i18n.M); return ok && namesField(sub, keys) })
+		return slices.ContainsFunc(m.Args, func(a any) bool { sub, ok := a.(i18n.M); return ok && namesField(sub, hides) })
 	}
 	return false
 }

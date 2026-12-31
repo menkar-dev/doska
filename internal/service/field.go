@@ -135,3 +135,11 @@ func (s *FieldService) Archive(ctx context.Context, key, author string) (*jql.Ap
 	yes := true
 	return s.Update(ctx, key, FieldInputDTO{Archived: &yes, Author: author})
 }
+
+// Delete removes an archived field with its values in the issues and says how many issues had one.
+func (s *FieldService) Delete(ctx context.Context, key, author string, seen *issue.FieldTold) (int, error) {
+	if err := s.requireAdmin(ctx); err != nil {
+		return 0, err
+	}
+	return issue.DeleteField(ctx, s.units, key, author, seen)
+}

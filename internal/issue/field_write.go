@@ -53,6 +53,9 @@ type FieldTx interface {
 	FieldNames(ctx context.Context) (map[string]string, error)
 	InsertField(ctx context.Context, d FieldDef) error
 	SaveField(ctx context.Context, d FieldDef) error
+	// takes the field, its values and its lines of the screens; history lines stay, as hidden as they were.
+	// Returns the number of issues that lost a value.
+	DeleteField(ctx context.Context, d FieldDef) (int, error)
 	// the stored values of the key, one per task that has it
 	FieldValues(ctx context.Context, key string) ([]json.RawMessage, error)
 	// rebuilds the search text of the tasks that hold the key
@@ -228,13 +231,33 @@ func setProjects(ctx context.Context, ft FieldTx, d *FieldDef, in *[]string) err
 	return nil
 }
 
-func fieldNameTaken(names map[string]string, key, name string) bool {
+// fieldNameTaken is the key of the other field that has the name, "" if none.
+func fieldNameTaken(names map[string]string, key, name string) string {
 	for k, n := range names {
 		if k != key && (strings.EqualFold(n, name) || strings.EqualFold(k, name)) {
-			return true
+			return k
 		}
 	}
-	return false
+	return ""
+}
+
+// takenBy says why a new field cannot have the key or the name of the field there is.
+func takenBy(ctx context.Context, ft FieldTx, there, key, name string) error {
+	defs, err := ft.CustomFields(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(defs, func(d FieldDef) bool { return d.Key == there })
+	archived := i >= 0 && defs[i].Archived
+	switch {
+	case archived && (there != key || strings.EqualFold(defs[i].Name, name)):
+		return i18n.Conflict("err.conflict.field_name_archived", name)
+	case archived:
+		return i18n.Conflict("err.conflict.field_key_archived", key)
+	case there == key:
+		return i18n.Conflict("err.conflict.field_exists", key)
+	}
+	return i18n.Conflict("err.conflict.field_name_exists", name)
 }
 
 func countActive(defs []FieldDef) int {
@@ -282,10 +305,10 @@ func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(
 			return err
 		}
 		if _, ok := names[d.Key]; ok {
-			return i18n.Conflict("err.conflict.field_exists", d.Key)
+			return takenBy(ctx, ft, d.Key, d.Key, d.Name)
 		}
-		if fieldNameTaken(names, d.Key, d.Name) {
-			return i18n.Conflict("err.conflict.field_name_exists", d.Name)
+		if k := fieldNameTaken(names, d.Key, d.Name); k != "" {
+			return takenBy(ctx, ft, k, d.Key, d.Name)
 		}
 		// values left in issues under a key nobody defines would come up as values of the new type
 		left, err := ft.FieldValues(ctx, d.Key)
@@ -397,8 +420,8 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 			if err != nil {
 				return err
 			}
-			if fieldNameTaken(names, key, d.Name) {
-				return i18n.Conflict("err.conflict.field_name_exists", d.Name)
+			if k := fieldNameTaken(names, key, d.Name); k != "" {
+				return takenBy(ctx, ft, k, key, d.Name)
 			}
 		}
 		if old.Archived && !d.Archived {
@@ -458,6 +481,37 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 		}
 		return tx.Audit(ctx, in.Author, FieldSubject(key), ev)
 	})
+}
+
+// FieldTold is what the window of the deletion told about the field.
+type FieldTold struct {
+	Type   string
+	Issues int
+}
+
+// DeleteField removes an archived field for good and returns how many issues lost a value. The issues are not
+// marked as changed: nobody was shown the value of an archived field.
+// With seen, a field that is not the one its author was asked about stays.
+func DeleteField(ctx context.Context, r AdminRepo, key, author string, seen *FieldTold) (int, error) {
+	n := 0
+	err := r.Write(ctx, func(tx AdminTx) error {
+		ft := tx.FieldTx()
+		d, err := customField(ctx, ft, key)
+		if err != nil {
+			return err
+		}
+		if !d.Archived {
+			return i18n.Conflict("err.conflict.field_in_use", d.Name)
+		}
+		if n, err = ft.DeleteField(ctx, d); err != nil {
+			return err
+		}
+		if seen != nil && (seen.Type != d.Type || seen.Issues != n) {
+			return i18n.Conflict("err.conflict.field_stale", d.Name)
+		}
+		return tx.Audit(ctx, author, FieldSubject(key), Ev("au.field_deleted", d.Name, key, n))
+	})
+	return n, err
 }
 
 // OrderFields puts the named active fields first, in that order; the others keep theirs after them.

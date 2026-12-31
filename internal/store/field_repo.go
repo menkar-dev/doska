@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -290,6 +291,45 @@ func (r fieldTx) SaveField(ctx context.Context, d issue.FieldDef) error {
 	return err
 }
 
+// In the history lines of a deleted field its key becomes "-<id>:<projects>", "-<id>:*" for a field of all projects:
+// who may read them stays, the name of the key is free and opens nothing.
+const goneMark = "-"
+
+// goneRef tells the id and the readers of such a key.
+func goneRef(key string) (id, projects string, ok bool) {
+	if !strings.HasPrefix(key, goneMark) {
+		return "", "", false
+	}
+	id, projects, ok = strings.Cut(key, ":")
+	return id, projects, ok
+}
+
+func (r fieldTx) DeleteField(ctx context.Context, d issue.FieldDef) (int, error) {
+	readers := "*"
+	if d.Config.Limited {
+		readers = strings.Join(d.Config.Projects, ",")
+	}
+	gone := goneMark + rand.Text() + ":" + readers
+	err := r.rewriteFieldKeys(ctx, `"`+d.Key+`"`, func(k string) string {
+		if k == d.Key {
+			return gone
+		}
+		return k
+	})
+	if err != nil {
+		return 0, err
+	}
+	n, err := r.dropCustom(ctx, d.Key)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := r.tx.ExecContext(ctx, `DELETE FROM field_config WHERE field = ?`, d.Key); err != nil {
+		return 0, err
+	}
+	_, err = r.tx.ExecContext(ctx, `DELETE FROM fields WHERE key = ?`, d.Key)
+	return n, err
+}
+
 func (r fieldTx) FieldValues(ctx context.Context, key string) ([]json.RawMessage, error) {
 	rows, err := r.tx.QueryContext(ctx, `SELECT custom FROM tasks WHERE jsonb_exists(custom, ?)`, key)
 	if err != nil {
@@ -327,7 +367,15 @@ func (r fieldTx) DropScreenProject(ctx context.Context, project string) error {
 			}
 		}
 	}
-	return nil
+	// a project made again with the key does not open the lines of a deleted field
+	return r.rewriteFieldKeys(ctx, `"`+goneMark, func(k string) string {
+		id, readers, ok := goneRef(k)
+		if !ok || readers == "*" {
+			return k
+		}
+		left := slices.DeleteFunc(strings.Split(readers, ","), func(p string) bool { return p == project })
+		return id + ":" + strings.Join(left, ",")
+	})
 }
 
 func (r fieldTx) ProjectKeys(ctx context.Context) ([]string, error) {

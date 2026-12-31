@@ -28,6 +28,17 @@ func TestBrowserSprintPath(t *testing.T) {
 		if got, want := u.jsStr(rows), "First carried over|Second carried over|Third planned"; got != want {
 			u.Errorf("спринты: %q, ждали %q", got, want)
 		}
+		line := `document.querySelector('[data-field="sprints"] summary').textContent.trim().replace(/\s+/g, " ")`
+		if got, want := u.jsStr(line), "carried over 2 times"; got != want {
+			u.Errorf("folded sprints: %q, want %q", got, want)
+		}
+		if u.jsBool(`document.querySelector('[data-field="sprints"] [data-sprint-past]').checkVisibility()`) {
+			u.Errorf("the sprints are not folded")
+		}
+		if dir := shotDir(); dir != "" {
+			u.shot(filepath.Join(dir, "431-sprints-folded.png"), 1200)
+		}
+		u.click(`[data-field="sprints"] summary`)
 		u.click(`.yt-fields .fr[data-field="sprint"] .k`)
 		u.click(`.yt-pop .opt[data-label="Fourth"]`)
 		u.wait("последняя строка сменилась", rows+` === "First carried over|Second carried over|Fourth planned"`)
