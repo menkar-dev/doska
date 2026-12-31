@@ -132,8 +132,8 @@ func TestFieldDeleteForever(t *testing.T) {
 
 	admin.want(t, "POST", "/api/v1/fields", map[string]any{"name": "Platform", "type": "multiselect", "options": options}, 201)
 	for _, id := range []int64{open, done, bare} {
-		if got := customOf(t, srv, id); got["cf_platform"] != "" {
-			t.Errorf("issue %d starts with %v", id, got)
+		if out := string(admin.want(t, "GET", "/api/v1/issues/"+store.Itoa(id), nil, 200)); strings.Contains(out, `"cf_platform":`) {
+			t.Errorf("issue %d starts with a value: %s", id, out)
 		}
 	}
 }
