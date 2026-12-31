@@ -32,8 +32,8 @@ func typeFuncs(lang string, types issue.Types) template.FuncMap {
 		"typeLabel": label,
 		"typeIcon":  func(key string) template.HTML { return store.TypeIcon(find(key)) },
 		"typeColor": func(key string) string { return store.TypeColor(find(key)) },
-		"isTop": func(key string) bool { return types.Level(key) == issue.LevelTop },
-		"isSub": func(key string) bool { return types.Level(key) == issue.LevelSub },
+		"isTop":     func(key string) bool { return types.Level(key) == issue.LevelTop },
+		"isSub":     func(key string) bool { return types.Level(key) == issue.LevelSub },
 		// whether the project has a type for subtasks
 		"hasSub": func(sets map[string]issue.ProjectTypes, project string) bool {
 			return len(sets[project].Filter(types).At(issue.LevelSub)) > 0

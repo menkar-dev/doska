@@ -14,7 +14,6 @@ import (
 
 type TaskType = issue.TaskType
 
-
 // TypeColor and TypeIcon draw a row of the dictionary; a row without them gets the color of a task and its initial.
 func TypeColor(t issue.TaskType) string {
 	if t.Color != "" {

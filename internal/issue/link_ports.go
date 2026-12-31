@@ -14,7 +14,7 @@ type TypeFacts struct {
 	ParentType TaskType
 	// the types of the standard level on offer, for the refusals that name them
 	Standard Types
-	Kids       int
+	Kids     int
 	// the children of the subtask level
 	SubKids []int64
 }
