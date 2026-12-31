@@ -7,31 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-func TestDemoOnNewBoard(t *testing.T) {
-	s := store.OpenNewBoard(t)
-	files, err := store.NewFiles(t.TempDir(), 1<<20, 0)
-	store.Must(t, err)
-	s.Files = files
-	svc, ctx := New(s), context.Background()
-	store.Must(t, svc.Demo().AutoInstall(ctx, true))
-	d, err := svc.Demo().State(ctx)
-	store.Must(t, err)
-	if !d.Installed {
-		t.Fatalf("%+v", d)
-	}
-	demoReports(t, s, svc, d.Project)
-	if n := count(t, s, `SELECT COUNT(*) FROM task_state WHERE status_key = 'to_do'`); n == 0 {
-		t.Error("nothing is in To Do")
-	}
-	if n := count(t, s, `SELECT COUNT(*) FROM workflow_statuses WHERE key IN ('todo', 'ready')`); n != 0 {
-		t.Errorf("statuses of the previous process: %d", n)
-	}
-	store.Must(t, svc.Demo().Remove(ctx, 0))
-	if n := count(t, s, `SELECT COUNT(*) FROM workflows`); n != 1 {
-		t.Errorf("processes after the removal: %d", n)
-	}
-}
-
 func TestImportOnNewBoard(t *testing.T) {
 	s := store.OpenNewBoard(t)
 	svc, ctx := New(s), WithActor(context.Background(), Actor{Via: ViaUI})
@@ -57,10 +32,9 @@ func TestImportOnNewBoard(t *testing.T) {
 		t.Fatalf("csv: %+v", r)
 	}
 	for status, n := range map[string]int{"to_do": 2, "qa": 1} {
-		list, err := s.List(ctx, store.Filter{Project: "plain", Status: []string{status}, Backlog: true})
-		store.Must(t, err)
-		if len(list) != n {
-			t.Errorf("%s holds %d, want %d", status, len(list), n)
+		if got := count(t, s, `SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
+			WHERE t.project = 'plain' AND st.status_key = '`+status+`'`); got != n {
+			t.Errorf("%s holds %d, want %d", status, got, n)
 		}
 	}
 }

@@ -16,8 +16,7 @@ import (
 func demoBoard(t *testing.T) (*store.Store, *Service) {
 	t.Helper()
 	// такой выходит новая доска
-	s, err := store.OpenMem(t, 7*24*time.Hour)
-	store.Must(t, err)
+	s := store.OpenNewBoard(t)
 	files, err := store.NewFiles(t.TempDir(), 1<<20, time.Hour)
 	store.Must(t, err)
 	s.Files = files
@@ -64,6 +63,9 @@ func TestDemoFreshBoard(t *testing.T) {
 		store.Must(t, err)
 		if !d.Installed || d.Project != "thistlepaw" {
 			t.Fatalf("демо не встало: %+v", d)
+		}
+		if n := count(t, s, `SELECT COUNT(*) FROM workflow_statuses WHERE key IN ('todo', 'ready')`); n != 0 {
+			t.Errorf("statuses of the previous process: %d", n)
 		}
 		tasks := count(t, s, "SELECT COUNT(*) FROM tasks")
 		store.Must(t, svc.Demo().AutoInstall(ctx, true))

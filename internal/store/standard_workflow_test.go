@@ -143,10 +143,11 @@ func TestNewBoardCutShortGoesOnAsNew(t *testing.T) {
 
 // The update leaves the standard process of a working board as it is, whatever it is.
 func TestUpdateKeepsStandardOfWorkingBoard(t *testing.T) {
-	issue := `INSERT INTO tasks(title, status, rank, created_at, updated_at) VALUES ('a', 'todo', 'a', now(), now())`
+	const project = `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, now())`
+	const issue = `INSERT INTO tasks(title, project, status, rank, created_at, updated_at) VALUES ('a', 'p', 'todo', 'a', now(), now())`
 	for name, stmts := range map[string][]string{
 		"first seed":             nil,
-		"first seed with issues": {issue},
+		"first seed with issues": {project, issue},
 		"first seed, edited":     {`UPDATE workflow_statuses SET label = 'Ready' WHERE workflow_id = 1 AND key = 'done'`},
 	} {
 		t.Run(name, func(t *testing.T) {

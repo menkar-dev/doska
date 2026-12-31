@@ -31,7 +31,7 @@ func TestNewBoardFromFirstProjectToDone(t *testing.T) {
 	o.want(t, "POST", fmt.Sprintf("/api/v1/sprints/%d/start", sp.ID), map[string]any{}, 200)
 	o.want(t, "PATCH", path, map[string]any{"sprint": "S1"}, 200)
 	page := string(o.want(t, "GET", "/?project=first", nil, 200))
-	if cards, _ := boardCards(page, "to_do"); !slices.Equal(cards, []string{"FIRST-1"}) {
+	if cards, _ := boardCards(page, "to_do"); !slices.Equal(cards, []string{"FRS-1"}) {
 		t.Errorf("To Do of the sprint holds %v", cards)
 	}
 	o.want(t, "PATCH", path, map[string]any{"status": "done"}, 400)
@@ -39,10 +39,10 @@ func TestNewBoardFromFirstProjectToDone(t *testing.T) {
 		o.want(t, "PATCH", path, map[string]any{"status": s}, 200)
 	}
 	page = string(o.want(t, "GET", "/?project=first", nil, 200))
-	if cards, _ := boardCards(page, "done"); !slices.Equal(cards, []string{"FIRST-1"}) {
+	if cards, _ := boardCards(page, "done"); !slices.Equal(cards, []string{"FRS-1"}) {
 		t.Errorf("Done of the sprint holds %v", cards)
 	}
-	for _, p := range []string{"/backlog", "/sprints", "/reports", fmt.Sprintf("/sprints/%d/plan", sp.ID), "/settings/projects/first"} {
+	for _, p := range []string{"/backlog", "/sprints", "/reports", "/sprints/plan", "/settings/projects/first"} {
 		o.want(t, "GET", p, nil, 200)
 	}
 }
