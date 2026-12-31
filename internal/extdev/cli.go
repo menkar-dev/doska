@@ -1,6 +1,7 @@
 package extdev
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/menkar-dev/doska/internal/extension"
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/luaapi"
 )
@@ -104,7 +106,10 @@ func test(dir string, out io.Writer) error {
 		if err != nil {
 			return fmt.Errorf("%s:%d: %w", c.File, c.Line, err)
 		}
-		if got.Kind == c.Want && strings.Contains(got.Text, c.Text) {
+		if got.Printed != "" {
+			fmt.Fprintf(out, "%s:%d: %s prints:\n  %s\n", c.File, c.Line, c.Name, strings.ReplaceAll(got.Printed, "\n", "\n  "))
+		}
+		if c.passed(got) {
 			continue
 		}
 		failed++
@@ -166,7 +171,7 @@ func create(dir string, out io.Writer) error {
 	case len(entries) > 0:
 		return fmt.Errorf("%s is not empty: nothing is written", dir)
 	}
-	for _, f := range template(id) {
+	for _, f := range template(id, "") {
 		p := filepath.Join(dir, filepath.FromSlash(f.name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
@@ -185,12 +190,26 @@ func create(dir string, out io.Writer) error {
 
 type templateFile struct{ name, text string }
 
-func template(id string) []templateFile {
-	name := strings.ToUpper(id[:1]) + strings.ReplaceAll(id[1:], "-", " ")
+// Template is a new extension as the board opens it: the files of the package and its tests.
+func Template(id, name string) []extension.File {
+	var out []extension.File
+	for _, f := range template(id, name) {
+		if !strings.HasPrefix(f.name, ".") && !strings.HasPrefix(f.name, typesDir+"/") {
+			out = append(out, extension.File{Name: f.name, Text: f.text})
+		}
+	}
+	return out
+}
+
+func template(id, name string) []templateFile {
+	if name == "" {
+		name = strings.ToUpper(id[:1]) + strings.ReplaceAll(id[1:], "-", " ")
+	}
+	quoted, _ := json.Marshal(name)
 	return []templateFile{
 		{"manifest.json", fmt.Sprintf(`{
   "id": %q,
-  "name": %q,
+  "name": %s,
   "version": "0.1.0",
   "author": "",
   "description": "",
@@ -200,15 +219,16 @@ func template(id string) []templateFile {
     {"key": "require_assignee", "title": {"en": "Ask for an assignee", "ru": "Требовать исполнителя"}, "type": "boolean", "default": true}
   ]
 }
-`, id, name, luaapi.Version, luaapi.RuleStatus)},
-		{"main.lua", `doska.rule.status(function(e)
-  if not doska.settings.require_assignee or e.to.category ~= "done" then
-    return
-  end
-  if e.issue.assignee == "" then
-    return doska.warn("Nobody is assigned to " .. e.issue.key)
-  end
-end)
+`, id, quoted, luaapi.Version, luaapi.Validate)},
+		{"main.lua", `-- when it is asked, what it asks for, and what it says when that is not there
+doska.validate "assignee" {
+  event = "status",
+  to = { category = "done" },
+  settings = { require_assignee = true },
+  need = { assignee = true },
+  answer = "warn",
+  say = "Nobody is assigned to {issue}",
+}
 `},
 		{testsDir + "/rule.lua", `test("closing without an assignee is warned about", {
   from = "in_progress",

@@ -7,6 +7,7 @@ import (
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -70,6 +71,12 @@ func UISignature(p *Principal) string {
 type actorKey struct{}
 
 func WithActor(ctx context.Context, a Actor) context.Context {
+	// a person's own token may be in the hands of an agent, but over REST it signs as the person
+	by := luaapi.ByAgent
+	if a.Via == ViaUI || a.Via == ViaREST && issue.PrincipalOf(ctx) != nil && issue.AgentSessionOf(ctx) == 0 {
+		by = luaapi.ByPerson
+	}
+	ctx = issue.WithBy(ctx, by)
 	return context.WithValue(ctx, actorKey{}, a)
 }
 

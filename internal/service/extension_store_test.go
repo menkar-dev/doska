@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/issue"
+	"github.com/menkar-dev/doska/internal/luaapi"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -62,7 +63,7 @@ func TestPackageThatDoesNotLoadStaysABrokenRule(t *testing.T) {
 	if run == nil || !run.Wants("infra") {
 		t.Fatal("the rule is gone from a strict project")
 	}
-	got, err := run.Ask("infra", 0, func() (map[string]any, error) { return map[string]any{}, nil })
+	got, err := issue.Ask(ctx, nil, run, issue.Change{Event: luaapi.EventStatus, State: &issue.State{Project: "infra"}})
 	store.Must(t, err)
 	if len(got) != 1 || got[0].Kind != issue.RuleBroken || !got[0].Strict {
 		t.Errorf("%+v", got)

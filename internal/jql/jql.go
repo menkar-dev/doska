@@ -118,6 +118,7 @@ func LexJQL(src string) ([]jqlTok, error) {
 type jqlVal struct {
 	s      string
 	quoted bool
+	given  bool // came for a question mark
 	fn     bool
 	pos    int
 	end    int // как у jqlTok.end
@@ -150,6 +151,10 @@ func CompileJQL(ctx context.Context, q store.Querier, src string, now time.Time)
 }
 
 func compileJQL(ctx context.Context, q store.Querier, src string, now time.Time, rw *statusRewrite) (*store.JQLQuery, error) {
+	return (&jqlCompiler{q: q, now: now, rw: rw}).compile(ctx, src)
+}
+
+func (c *jqlCompiler) compile(ctx context.Context, src string) (*store.JQLQuery, error) {
 	src = strings.TrimSpace(src)
 	if len(src) > JqlMaxLen {
 		return nil, i18n.Invalid("err.jql.too_long", JqlMaxLen)
@@ -158,7 +163,6 @@ func compileJQL(ctx context.Context, q store.Querier, src string, now time.Time,
 	if err != nil {
 		return nil, err
 	}
-	c := &jqlCompiler{q: q, now: now, rw: rw}
 	p := &jqlParser{toks: toks, c: c}
 	out := &store.JQLQuery{}
 	if !p.peek().is("order") && p.peek().kind != jEOF {
@@ -299,6 +303,9 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 		if !strings.EqualFold(val, "blocked") {
 			return "", nil, jqlErr(pos, "err.jql.no_flag", val, jqlFlagNames)
 		}
+		if p.c.rule != nil {
+			return p.c.rule.apply(ctx, p.c, "blocked", "=", []jqlVal{{s: "true", pos: pos}}, pos)
+		}
 		return store.OpenBlockerSQL, nil, nil
 	}
 	field, ok := JqlFields[strings.ToLower(ft.S)]
@@ -392,6 +399,9 @@ func (p *jqlParser) clause(ctx context.Context) (string, []any, error) {
 		}
 	}
 	p.c.op = t
+	if p.c.rule != nil {
+		return p.c.rule.apply(ctx, p.c, ft.S, op, vals, ft.pos)
+	}
 	return field(ctx, p.c, ft.S, op, vals, ft.pos)
 }
 
@@ -401,6 +411,9 @@ func (p *jqlParser) value() (jqlVal, error) {
 	case jStr:
 		return jqlVal{s: t.S, quoted: true, pos: t.pos, end: t.end}, nil
 	case jWord:
+		if t.S == "?" && p.c.rule != nil {
+			return p.c.rule.next(t)
+		}
 		if p.peek().kind == jLP {
 			p.next()
 			if n := p.next(); n.kind != jRP {
@@ -424,6 +437,8 @@ type jqlCompiler struct {
 	// op: =/!= с несколькими значениями при показе превращается в in/not in.
 	rw *statusRewrite
 	op jqlTok
+	// rule: the query is of a rule of an extension.
+	rule *ruleQuery
 }
 
 func (c *jqlCompiler) note(fn func(*store.JQLFacts)) {
@@ -672,11 +687,11 @@ func jqlAssignee(ctx context.Context, c *jqlCompiler, name, op string, vals []jq
 		if !v.fn && !(op == "!=" && strings.EqualFold(v.s, "owner")) {
 			c.note(func(f *store.JQLFacts) { f.Free = true })
 		}
-		if v.fn || strings.EqualFold(strings.TrimSpace(v.s), "me") {
+		if v.fn || v.isMe() {
 			cond, arg := store.MineSQL(ctx)
 			return cond, []any{arg}, nil
 		}
-		return "t.assignee = ?", []any{store.NormAssignee(v.s)}, nil
+		return "t.assignee = ?", []any{v.person()}, nil
 	})
 }
 
@@ -697,11 +712,11 @@ func jqlCreator(ctx context.Context, c *jqlCompiler, name, op string, vals []jql
 		if !v.fn && !(op == "!=" && strings.EqualFold(v.s, "owner")) {
 			c.note(func(f *store.JQLFacts) { f.Free = true })
 		}
-		if v.fn || strings.EqualFold(strings.TrimSpace(v.s), "me") {
+		if v.fn || v.isMe() {
 			cond, arg := store.MyCreatedSQL(ctx)
 			return cond, []any{arg}, nil
 		}
-		return store.CreatedBySQL, []any{store.NormAssignee(v.s)}, nil
+		return store.CreatedBySQL, []any{v.person()}, nil
 	})
 }
 

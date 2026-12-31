@@ -1,9 +1,19 @@
-doska.rule.status(function(e)
-  if e.to.key ~= "in_progress" or e.issue.type == "epic" then
-    return
-  end
-  local hours = doska.settings.hours_count and e.issue.estimate_hours
-  if not e.issue.estimate and not hours then
-    return doska.refuse("Estimate the issue before starting it")
-  end
-end)
+local work = { "task", "bug", "story", "subtask" }
+
+doska.validate "estimate" {
+  event = "status",
+  to = "in_progress",
+  type = work,
+  settings = { hours_count = true },
+  need = { estimate = { "points", "hours" } },
+  say = "Estimate the issue before starting it",
+}
+
+doska.validate "story_points" {
+  event = "status",
+  to = "in_progress",
+  type = work,
+  settings = { hours_count = false },
+  need = { estimate = "points" },
+  say = "Estimate the issue in story points before starting it",
+}

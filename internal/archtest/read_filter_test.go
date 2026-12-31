@@ -70,6 +70,11 @@ var unfiltered = reasons(map[string][]string{
 		"store/extension_repo.go:extensionRepo.ExtensionErrors",
 		"store/extension_repo.go:extensionTx.AddExtensionError",
 	},
+	"правило расширения видит свой проект, о чужой задаче — только закрыта ли она": {
+		"store/extension_repo.go:ruleFamily",
+		"store/rule_read_repo.go:ruleIssueCols",
+		"store/rule_read_repo.go:ruleReadRepo.RuleRelated",
+	},
 	"невидимые концы связей скрывает decorateIn и сценарий": {
 		"store/task_repo.go:taskRepo.Links",
 	},
@@ -151,7 +156,6 @@ var unfilteredFiles = map[string]string{
 	"store/sprint_tails_migration.go": "миграции",
 	"store/directory_migration.go":    "миграции",
 	"store/assignee_migration.go":     "migration: the whole board is read",
-	"store/standard_workflow.go":      "migration: the whole board is read",
 	"store/demo_repo.go":              "заливка и удаление демо-проекта по его же ключу, только администратор",
 	"store/task_tx.go":                "единица работы: правила и записи задачи, право на которую уже проверено",
 }

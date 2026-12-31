@@ -3,3 +3,5 @@
 internal/web/testdata/golden_* -text
 *.lua text eol=lf
 examples/extensions/**/manifest.json text eol=lf
+internal/web/editor/* text eol=lf
+internal/web/web/static/vendor/** -text

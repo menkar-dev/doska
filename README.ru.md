@@ -130,6 +130,8 @@ Reporter заводит задачи и работает только со св�
 
 Запуск агентов на своём компьютере прямо из карточки: [docs/runner.ru.md](docs/runner.ru.md).
 
+Своё правило перед сменой статуса на Lua: [docs/extensions.ru.md](docs/extensions.ru.md).
+
 Настройки, доступ, резервные копии и [переход с SQLite](docs/setup.ru.md#переход-с-sqlite): [docs/setup.ru.md](docs/setup.ru.md).
 
 ## Лицензия
@@ -137,3 +139,6 @@ Reporter заводит задачи и работает только со св�
 Copyright (C) 2026 menkar-dev. [GNU AGPL-3.0](LICENSE): пользуйтесь Doska для чего угодно, в том числе на работе и за деньги.
 Если вы изменили её и передаёте другим или даёте пользоваться по сети, откройте им исходный код своей версии под той же
 лицензией. Версия 0.9.0 остаётся под MIT.
+
+Редактор правил — [CodeMirror 6](https://codemirror.net) (MIT), собранный в один файл; лицензии всех его пакетов — в начале
+[codemirror.js](internal/web/web/static/vendor/codemirror.js).

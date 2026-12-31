@@ -70,6 +70,25 @@ func (r extensionRepo) Extensions(ctx context.Context) ([]*issue.ExtensionRow, e
 	return out, uses.Err()
 }
 
+func (r extensionRepo) ExtensionDrafts(ctx context.Context) ([]*issue.ExtensionRow, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT e.id, v.name, v.version, v.author, v.description FROM extensions e
+		JOIN extension_versions v ON v.seq = (SELECT MAX(x.seq) FROM extension_versions x WHERE x.extension = e.id)
+		WHERE e.current = 0 ORDER BY e.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*issue.ExtensionRow
+	for rows.Next() {
+		e := &issue.ExtensionRow{}
+		if err := rows.Scan(&e.ID, &e.Name, &e.Version, &e.Author, &e.Description); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 func (r extensionRepo) ExtensionVersions(ctx context.Context, id string) ([]issue.ExtensionVersion, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT seq, extension, version, name, author, description, installed_at, installed_by
 		FROM extension_versions WHERE extension = ? ORDER BY installed_at DESC, seq DESC`, id)
@@ -90,9 +109,9 @@ func (r extensionRepo) ExtensionVersions(ctx context.Context, id string) ([]issu
 
 func (r extensionRepo) ExtensionVersion(ctx context.Context, seq int64) (*issue.ExtensionVersion, error) {
 	v := &issue.ExtensionVersion{}
-	err := r.q.QueryRowContext(ctx, `SELECT seq, extension, version, name, author, description, installed_at, installed_by, package
+	err := r.q.QueryRowContext(ctx, `SELECT seq, extension, version, name, author, description, installed_at, installed_by, package, checks
 		FROM extension_versions WHERE seq = ?`, seq).Scan(&v.Seq, &v.Extension, &v.Version, &v.Name, &v.Author, &v.Description,
-		&v.InstalledAt, &v.InstalledBy, &v.Package)
+		&v.InstalledAt, &v.InstalledBy, &v.Package, &v.Checks)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, i18n.ErrNotFound
 	}
@@ -187,16 +206,22 @@ func (t extensionTx) touch(ctx context.Context) error {
 }
 
 func (t extensionTx) AddExtensionVersion(ctx context.Context, v issue.ExtensionVersion) (int64, error) {
-	if _, err := t.tx.ExecContext(ctx, `INSERT INTO extensions(id, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING`, v.Extension, v.InstalledAt); err != nil {
-		return 0, err
-	}
-	var seq int64
-	err := t.tx.QueryRowContext(ctx, `INSERT INTO extension_versions(extension, version, name, author, description, package, installed_at, installed_by)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING seq`, v.Extension, v.Version, v.Name, v.Author, v.Description, v.Package, v.InstalledAt, v.InstalledBy).Scan(&seq)
+	seq, err := t.SaveExtensionVersion(ctx, v)
 	if err != nil {
 		return 0, err
 	}
 	return seq, t.SetExtensionCurrent(ctx, v.Extension, seq)
+}
+
+// SaveExtensionVersion leaves the version in use as it is; an extension with none in use has current 0.
+func (t extensionTx) SaveExtensionVersion(ctx context.Context, v issue.ExtensionVersion) (int64, error) {
+	if _, err := t.tx.ExecContext(ctx, `INSERT INTO extensions(id, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING`, v.Extension, v.InstalledAt); err != nil {
+		return 0, err
+	}
+	var seq int64
+	err := t.tx.QueryRowContext(ctx, `INSERT INTO extension_versions(extension, version, name, author, description, package, installed_at, installed_by, checks)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING seq`, v.Extension, v.Version, v.Name, v.Author, v.Description, v.Package, v.InstalledAt, v.InstalledBy, v.Checks).Scan(&seq)
+	return seq, err
 }
 
 // SetExtensionCurrent also starts the count of errors anew: they were of the former code.
@@ -350,4 +375,29 @@ func (r taskUnits) PrefetchRuleGit(ctx context.Context, ids []int64) map[int64]i
 		}
 	}
 	return out
+}
+
+// ruleFamily counts the subtasks of every project and names the parent of the same one only.
+func ruleFamily(ctx context.Context, q Querier, task int64, parent *int64, project string) (issue.RuleFamily, error) {
+	var out issue.RuleFamily
+	var known any
+	if parent != nil {
+		known = *parent
+	}
+	err := q.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM task_links l JOIN task_state s ON s.task_id = l.dst
+			WHERE l.kind = 'parent' AND l.src = ? AND s.category NOT IN (`+closedCategoriesSQL+`)),
+		(SELECT COUNT(*) FROM task_links l JOIN task_state s ON s.task_id = l.src
+			WHERE l.kind = 'blocks' AND l.dst = ? AND s.category NOT IN (`+closedCategoriesSQL+`)),
+		COALESCE((SELECT NULLIF(p.prefix, '') || '-' || t.seq FROM tasks t JOIN projects p ON p.key = t.project
+			WHERE t.id = COALESCE(CAST(? AS bigint), (SELECT src FROM task_links WHERE kind = 'parent' AND dst = ?)) AND t.project = ?), '')`,
+		task, task, known, task, project).Scan(&out.SubtasksOpen, &out.BlockersOpen, &out.Parent)
+	return out, err
+}
+
+func (u taskUnit) RuleFamily(ctx context.Context, task int64, parent *int64, project string) (issue.RuleFamily, error) {
+	return ruleFamily(ctx, u.q, task, parent, project)
+}
+
+func (u taskUnit) RuleBoard() issue.RuleBoard {
+	return issue.RuleBoard{Today: u.s.Today(), URL: u.s.BoardURL}
 }

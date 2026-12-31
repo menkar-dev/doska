@@ -1,4 +1,4 @@
-{{define "ext-pill"}}{{if eq . "on"}}<span class="run-st cd-st st-passed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>{{tr "set.ext_on"}}</span>{{else if eq . "errors"}}<span class="run-st cd-st st-failed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2zM8 6.5v3.2M8 11.6v.1"/></svg>{{tr "set.ext_self"}}</span>{{else}}<span class="run-st cd-st st-old">{{tr "set.ext_off"}}</span>{{end}}{{end}}
+{{define "ext-pill"}}{{if eq . "on"}}<span class="run-st cd-st st-passed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>{{tr "set.ext_on"}}</span>{{else if eq . "errors"}}<span class="run-st cd-st st-failed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2zM8 6.5v3.2M8 11.6v.1"/></svg>{{tr "set.ext_self"}}</span>{{else if eq . "draft"}}<span class="run-st cd-st st-old">{{tr "set.ext_draft"}}</span>{{else}}<span class="run-st cd-st st-old">{{tr "set.ext_off"}}</span>{{end}}{{end}}
 
 {{define "ext-needs-pill"}}<span class="run-st cd-st st-failed"><svg class="gi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 11H2zM8 6.5v3.2M8 11.6v.1"/></svg>{{tr "set.ext_needs"}}</span>{{end}}
 
@@ -18,10 +18,32 @@
     <div class="ext-state">{{if and (eq .State "on") .Stops}}{{template "ext-needs-pill"}}{{else}}{{template "ext-pill" .State}}{{end}}</div>
     {{if and (eq .State "on") .Stops}}<div class="ext-why"><span>{{template "ext-needs" .}}</span></div>{{end}}
     {{if eq .State "errors"}}<div class="ext-why"><span>{{with .Last}}{{tr "set.ext_self_why" $.MaxFails (whenEn .At)}} <code>{{.Text}}</code>{{end}}</span>{{if $.CanInstall}}<button type="button" data-ext-on>{{tr "set.ext_again"}}</button>{{end}}</div>{{end}}
-  </div>{{else}}<div class="ext-empty"><b>{{tr "set.ext_empty_title"}}</b><p>{{tr "set.ext_empty"}}</p>{{if .CanInstall}}<button type="button" class="primary" data-ext-install>{{tr "set.ext_install"}}</button>{{end}}</div>{{end}}
+  </div>{{else}}<div class="ext-empty"><b>{{tr "set.ext_empty_title"}}</b><p>{{tr "set.ext_empty"}}</p>{{if .CanInstall}}<button type="button" class="primary" data-new="rule">{{tr "set.ext_new"}}</button> <button type="button" data-ext-install>{{tr "set.ext_install"}}</button>{{end}}</div>{{end}}
   </div>
-  {{if and .List .CanInstall}}<footer><button type="button" class="primary" data-ext-install>{{tr "set.ext_install"}}</button></footer>{{end}}
+  {{if and .List .CanInstall}}<footer><button type="button" class="primary" data-new="rule">{{tr "set.ext_new"}}</button><button type="button" data-ext-install>{{tr "set.ext_install"}}</button></footer>{{end}}
   {{template "ext-upload"}}
+  {{if .CanInstall}}<dialog class="modal" id="dlg-rule" aria-labelledby="dlg-rule-h">
+  <form class="modal-form" method="dialog">
+    <h2 id="dlg-rule-h">{{tr "set.ext_new"}}</h2>
+    <label class="f-name"><span class="f-l">{{tr "set.name"}}</span><input name="name" required maxlength="80" autocomplete="off"></label>
+    <label class="f-wide"><span class="f-l">{{tr "set.ext_id"}}</span><input name="id" required minlength="2" maxlength="40" pattern="[a-z0-9][a-z0-9\-]+" data-key-from="name" autocomplete="off"></label>
+    <p class="f-wide muted small">{{tr "set.ext_id_hint"}}</p>
+    <p class="form-err" data-dialog-err role="alert" hidden></p>
+    <div class="modal-acts"><button type="button" data-dialog-close>{{tr "dlg.cancel"}}</button> <button class="primary">{{tr "set.ext_new_go"}}</button></div>
+  </form></dialog>{{end}}
+</section>{{end}}
+
+{{define "ext-rules"}}{{with .}}<details class="ext-rules" open><summary>{{tr "set.ext_rules"}}</summary><ul>
+        {{range .}}<li data-ext-rule="{{.Rule}}">{{if .Name}}<b>{{.Name}}</b> · {{end}}{{.When}} → {{.Then}}</li>{{end}}
+      </ul></details>{{end}}{{end}}
+
+{{define "ext-asleep"}}<section class="ps-sec" id="extensions" data-sec="extensions" data-ext-asleep aria-labelledby="h-extensions">
+  <header><h2 id="h-extensions">{{tr "set.ext_title"}}</h2><p>{{tr "set.ext_asleep"}}</p></header>
+  <div class="body">
+  {{range .List}}{{if .On}}<div class="ext-p" data-ext="{{.ID}}"><b>{{.Name}}</b>
+    <div class="ext-b"><p>{{.Description}}</p>{{template "ext-rules" .Rules}}</div>
+  </div>{{end}}{{end}}
+  </div>
 </section>{{end}}
 
 {{define "ext-project"}}<section class="ps-sec" id="extensions" data-sec="extensions" data-ext-project="{{.Project}}" aria-labelledby="h-extensions">
@@ -30,7 +52,8 @@
   <div class="body">
   {{range .List}}<div class="ext-p{{if ne .State "on"}} off{{end}}" data-ext="{{.ID}}">
     <label><input type="checkbox" data-track data-ext-use {{if .On}}checked{{end}} {{if or $.ReadOnly (ne .State "on")}}disabled{{end}}> <b>{{.Name}}</b></label>
-    <div class="ext-b"><p>{{.Description}}</p>
+    <div class="ext-b"><p>{{.Description}}</p><p><a href="/settings/extensions/{{.ID}}#code">{{tr "set.ext_code"}}</a></p>
+      {{template "ext-rules" .Rules}}
       {{if eq .State "on"}}<label class="ext-strict" {{if not .On}}hidden{{end}}><input type="checkbox" data-track data-ext-strict {{if .Strict}}checked{{end}} {{if $.ReadOnly}}disabled{{end}}> {{tr "set.ext_strict"}}</label>
       {{else if eq .State "errors"}}<p><span class="bad">{{tr "set.ext_self_project" $.MaxFails}}</span></p>
       {{else}}<p>{{tr "set.ext_off_project"}}</p>{{end}}

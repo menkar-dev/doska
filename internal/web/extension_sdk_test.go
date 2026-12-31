@@ -42,10 +42,11 @@ func (e *extEnv) boardAnswer(t *testing.T, ext string, c *extdev.Case) extdev.An
 		code := map[string]int{"pass": 201, "warn": 409, "refuse": 400}[c.Want]
 		return answerOf(t, e.owner.want(t, "POST", "/api/v1/issues", body, code), c.Want)
 	}
-	body["status"] = "todo"
+	start := c.Board.Statuses[0].Key
+	body["status"] = start
 	store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/issues", body, 201), &created))
 	at := fmt.Sprintf("/api/v1/issues/%d", created.ID)
-	if c.From != "todo" {
+	if c.From != start {
 		e.owner.want(t, "PATCH", at, map[string]any{"status": c.From, "ack_warnings": true}, 200)
 	}
 	exec := func(query string, args ...any) {
@@ -154,7 +155,10 @@ doska.rule.status(function(e)
   e.issue.key = nil
   return doska.refuse(s({ e.issue, e.from, e.to, e.who }))
 end)`,
-		"tests/rule.lua": `board { project = "infra" }
+		"tests/rule.lua": `-- a workflow with a queue: only into it is a new issue asked about
+board { project = "infra", statuses = {
+  { key = "todo", label = "Backlog", category = "backlog" }, { key = "ready", label = "To Do", category = "active" },
+  { key = "in_progress", label = "In Progress", category = "active" }, { key = "done", label = "Done", category = "done" } } }
 test("a full issue", { from = "ready", to = "in_progress", who = "owner", want = "refuse", issue = {
   type = "bug", title = "Full", description = "d", priority = "P1", assignee = "owner", due = "2030-01-02",
   estimate = 5, estimate_hours = 2, value = 3, labels = { "zeta", "api" }, blockers_open = 2,
@@ -172,6 +176,13 @@ test("a new issue", { from = "", to = "ready", who = "owner", want = "refuse",
 	for _, dir := range []string{probe, "../../examples/extensions/tests-first", "../../examples/extensions/estimate-to-start"} {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			e := newExtEnv(t)
+			if dir != probe {
+				// the examples are written for the process of a new board
+				st := store.OpenNewBoard(t)
+				store.FreeStandardWorkflow(t, st)
+				srv := usersServerOn(t, st, "infra")
+				e = &extEnv{srv, st, mustLogin(t, srv, "owner", "owner-password-1")}
+			}
 			built, err := extdev.Build(dir)
 			store.Must(t, err)
 			e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": built.Zip}, 200)

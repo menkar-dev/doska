@@ -11,8 +11,8 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | | Links: blocks, duplicates, relates to; a blocked issue has a red mark |
 | | Time tracking: estimated, spent, remaining |
 | | Full history: who changed what and when |
-| **Board** | Columns from the project's workflow, drag and drop, WIP limits, swimlanes |
-| | Quick filters: only my issues and waiting for me above the board; created by me, recently updated and your own for each project under "Filters"; the active ones are named above the board and kept in the link |
+| **Board** | Columns from the project's workflow, drag and drop, WIP limits, grouping by epic or assignee |
+| | Quick filters: only my issues, waiting for me, created by me, recently updated and your own for each project, all in "Filters"; the active ones stand in the query field and are kept in the link |
 | | A board per project, or one for all the projects you can see |
 | | Columns chosen per project: which statuses are shown and in what order; hidden issues are counted with a link to them |
 | **Planning** | Backlog in your own order, sprints with a goal and capacity, releases, roadmap |
@@ -25,6 +25,9 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | **Notifications** | Inbox, watching issues, activity feed |
 | **Code** | Branches, pull requests and test results from GitHub on the issue page |
 | | A hook script for other repositories and for branches not pushed yet |
+| **Extensions** | A rule before a status change, written in Lua: lets the move pass, warns or refuses with its own words; a trial API ([extensions](extensions.md)) |
+| | An editor of rules on the board: completion, mistakes while you type, tests, versions |
+| | `doska ext new`, `test` and `pack` for authors, types for the editor, examples |
 | **Import** | CSV with a preview; a Jira export is recognised by itself |
 
 ## For AI agents

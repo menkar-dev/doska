@@ -71,3 +71,6 @@ go | store/simple_workflow.go | To do | default data: column names of a new simp
 go | store/simple_workflow.go | In progress | default data: column names of a new simple project are stored in the database
 go | store/simple_workflow.go | Waiting for a decision | default data: column names of a new simple project are stored in the database
 go | store/workflow_repo.go | (simple) | default data: the stored name of the private workflow of a project
+go | store/rule_read_repo.go | a rule reads only inside a write | a fault of the code, for the log
+go | issue/rule_reads.go | the read of a rule ran out of time | told apart by the caller, never shown
+go | issue/rule_reads.go | the board could not read this | an error inside a script, in the language of scripts
