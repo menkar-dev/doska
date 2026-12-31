@@ -23,7 +23,10 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 			u.api("POST", "/api/v1/fields", map[string]any{"name": "Extra choice " + strconv.Itoa(i), "type": "select", "options": []map[string]any{{"name": "One"}}}, nil)
 		}
 		vera := u.person("vera")
-		u.api("PUT", "/api/v1/projects/shop/access/members", map[string]any{"subject_kind": "user", "subject": fmt.Sprint(vera.ID), "role": "developer"}, nil)
+		u.login()
+		if got := u.send("PUT", "/api/v1/projects/shop/access/members", fmt.Sprintf(`{"subject_kind":"user","subject":"%d","role":"developer"}`, vera.ID)); got != "200" {
+			u.Fatalf("member: %s", got)
+		}
 		var ids []int64
 		for i, p := range []string{"web", "android", "", "web", "desktop-application-for-the-warehouse-terminals", "android", "", "web"} {
 			fields := map[string]any{}
@@ -39,7 +42,6 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 			}
 			ids = append(ids, u.task("shop", "Sample issue "+strconv.Itoa(i+1), more).ID)
 		}
-		u.login()
 		where := func() string {
 			return u.jsStr(`[...document.querySelectorAll(".grp-tools .yt-seg > a, .grp-own > summary")].map((a) => { const r = a.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width].map(Math.round).join(","); }).join(" ")`)
 		}
