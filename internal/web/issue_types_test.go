@@ -198,9 +198,9 @@ func TestProjectTypeSet(t *testing.T) {
 		t.Error("new epic offered in a project without epics")
 	}
 	wantRefusal(t, call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{}}, 400), "at least one")
-	wantRefusal(t, call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{"bug"}}, 400), "default", "Task")
-	call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{"bug", "task"}}, 200)
-	if got := string(call(t, srv, "GET", "/api/v1/projects/infra/issue-types", nil, 200)); !strings.Contains(got, `"default":"task"`) {
+	wantRefusal(t, call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{"bug"}}, 400), "default", "Story")
+	call(t, srv, "PUT", "/api/v1/projects/infra/issue-types", map[string]any{"types": []string{"bug", "story"}}, 200)
+	if got := string(call(t, srv, "GET", "/api/v1/projects/infra/issue-types", nil, 200)); !strings.Contains(got, `"default":"story"`) {
 		t.Errorf("the default is not kept: %s", got)
 	}
 	if got := typeOf(t, srv, "bug"); !slices.Equal(got.Projects, []string{"infra", "other"}) || got.Issues != 1 {
