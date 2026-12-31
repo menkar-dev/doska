@@ -4,6 +4,7 @@ import "context"
 
 const (
 	CountByStatus   = "status"
+	CountByStatusID = "status_id" // the number of the status as text
 	CountByPriority = "priority"
 	CountByType     = "type"
 	CountByCategory = "category"
@@ -11,7 +12,10 @@ const (
 
 // Число задач — по видимым читающему проектам.
 type (
-	SuggestStatus  struct{ Key, Label, Category, Color, Workflow string }
+	SuggestStatus struct {
+		ID                                    int64
+		Key, Label, Category, Color, Workflow string
+	}
 	SuggestProject struct {
 		Key, Name, Color string
 		Archived         bool
