@@ -2,52 +2,61 @@
 
 # Release notes
 
-## Unreleased
+## 0.12.0 - 31 December 2026
 
-- Issue types are data: an administrator adds, renames, recolours, archives and removes them over the API
-  (`/api/v1/issue-types`). The hierarchy goes by the level of a type (epic, standard, subtask), so a second type of the
-  epic level behaves like an epic everywhere. The error texts about the hierarchy name the types.
-- Every project has its own set of issue types with one default (`/api/v1/projects/{key}/issue-types`). The update and a
-  new project give it task, bug, story, epic and subtask; a type created later is in a project only once it is added
-  there. A type taken away stays on its issues, which are edited as before; no issue can be given it in that project.
-  Import keeps to the set: a type chosen for a column that the project does not have is refused, one guessed from the
-  file falls back to a type of the set.
-- Settings → Workspace → Issue types: an administrator adds, renames, orders, archives and restores types, picks an icon from
-  24 ready pictograms, a colour, the behaviour and the projects. Settings → Project → Issue types: the types of the project and
-  its default. A type takes only a ready pictogram (its key over the API), not SVG of your own; `PUT /api/v1/issue-types/order`
-  orders the types.
-- Import reads "User Story" and "Issue" as Story and Task (before, "User Story" became Task).
-- Update (migration 038): the database is changed, the previous version does not start on it.
-- Settings → Workspace → Fields: an archived custom field can be deleted for good, with its values in all issues; its name and key are then free. The history of the issues stays.
-- Update (migration 037): **the database is changed, the previous version does not start on an updated database, so make a copy first.** If an issue or a link holds a type, priority or link kind the board does not have, the update stops, names the rows and says how to correct them; the board starts after that. To go back to the previous version, restore the copy.
-- An issue carried over from sprint to sprint shows how many times in one line; a press opens the list of its sprints.
-- Settings → Workspace → Fields: an administrator adds, renames, orders, archives and restores custom fields and edits
-  their options; each field shows how many issues hold a value of it. A field is in all projects or in the chosen ones
-  (`projects` over REST).
-- Settings → Project → Fields: an administrator of a project chooses what the create form asks for, what an issue shows,
-  what is required and in what order, for all issue types or for one.
-- Agents see the custom fields of the board in the descriptions of `create_task`, `update_task` and `bulk_update`, and
-  `list_tasks` and `search_tasks` return the values on request (`fields: ["fields"]`).
-- On an issue the window of a lower field (sprint, labels, dates, time) opens upwards when there is no room below. On a phone the fields of a simple card take a whole row each.
-- The history of an issue shows what changed in a text, as in git: press "changed" for the description, the references or a long own text field, or "Show changes" for an edited comment. Removed and added lines, changed words marked, unchanged parts folded. The earlier text is still there, and changes made before the update have a diff too.
-- Custom fields: an administrator defines them (text, number, date, person, one or several options, link), and
-  issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are on the issue page,
-  editable in place, and in the create form; which fields a project and issue type show, ask for, require and in what
-  order is set over REST (`/api/v1/field-config`). `title`, `status`, `project` and `type` cannot be hidden. Queries and
-  sorting address them by key or name (a saved filter keeps the key and the chosen option, so a rename does not break it),
-  the list of the search page has them in "Columns" (off until chosen), and the bulk bar and commands set them. An issue
-  without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
-  (migrations 035 and 036): the previous version does not start on an updated database, so make a copy first.**
-- The board, backlog, search, sprints and planning group issues by a custom field with one option or a person: the fields stand in the "Field" list after the grouping buttons. A drop into another lane on the board changes the status only.
+Your own fields and your own issue types, set up on the board without code.
+
+**If you already run the board**
+
+- **Make a backup before the update and keep the old image.** The database is changed (migrations 035-038) and no earlier
+  version starts on it. To go back, restore the copy and start the old image.
+- If an issue or a link holds a type, priority or link kind the board does not have, the update stops, names the rows and
+  says how to correct them; the board starts after that.
+- Boards look as before until you add a field or a type. Every project gets the five types it had: task, bug, story, epic
+  and subtask.
+
+**Your own fields**
+
+- Settings → Workspace → Fields: text, number, date, person, one or several options, link. An administrator adds, renames,
+  orders, archives and restores them; a field is in all projects or in the chosen ones. An archived field can be deleted for
+  good with its values; its name and key are then free, and the history of the issues stays.
+- Settings → Project → Fields: what the create form asks for, what an issue shows, what is required and in what order, for
+  all issue types or for one. `title`, `status`, `project` and `type` cannot be hidden.
+- The fields are on the issue, editable in place, and in the create form; in the history, notifications, search and the
+  "Columns" of the search page; the bulk bar and commands set them.
+- Queries and sorting take a field by key or name. A saved filter keeps the key and the option, so a rename does not break it.
+- The board, backlog, search, sprints and planning group by a field with one option or a person: the "Field" list after the
+  grouping buttons.
+- More: [docs/fields.md](docs/fields.md).
+
+**Your own issue types**
+
+- Settings → Workspace → Issue types: name, one of 24 pictograms, colour and behaviour (like an epic, an ordinary issue or a
+  subtask). A second type of the epic kind behaves like an epic everywhere. A type in use is archived, not deleted.
+- Settings → Project → Issue types: the types of the project and its default. A new type is in a project only once it is
+  added there; a type taken away stays on its issues, and no other issue can take it.
+- Import keeps to the types of the project and reads "User Story" and "Issue" as Story and Task.
+
+**On an issue**
+
+- The history shows what changed in a text, as in git: press "changed" for the description, the references or a long own
+  field, "Show changes" for an edited comment. It works for changes made before the update too.
+- An issue carried over from sprint to sprint says how many times in one line; a press opens the list.
+- The window of a lower field opens upwards when there is no room below.
+
+**Fixes**
+
 - An empty column opened by hand stays open after a reload.
-- A column name in two lines no longer touches the edges of its heading.
-- On a board without groups the name of a collapsed column no longer ends below a short column: a collapsed column is at least 200 px tall, and a longer name ends with an ellipsis; the count stays, and the full name is in the tooltip.
-- A name at its limit stays in its box and ends with an ellipsis: a status, a label or a person on the dashboard, on the Status and Sprints pages, in the fields of an issue; in the card of a simple board the name of a person wraps. A long label in the backlog is no longer cut at its start, and a title of one long word wraps on the Sprints page.
-- On the planning page a long name of a sprint is shortened on its tab and on the "add" button of a backlog row: the button no longer runs under the panel of the sprint.
-- A placeholder or a value too long for its field ends with an ellipsis. In the search results a long name of an assignee no longer pushes the last columns out of the window, and the heading of a group wraps instead of being cut on a phone.
-- In Activity and in the inbox a title of one long word wraps instead of widening the page on a phone. On the roadmap the label of the last month stays inside the panel, and the table scrolls in its own box on a phone.
-- The matrix of transitions leaves room at both ends of a vertical status name; on a phone the arrow of a group that has no tick box is no longer on the edge of the group.
-- Windows, menus and pickers show names at their limit whole: the options of an issue's fields, the sprint and parent pickers, the time log, the menu and the card popups of a simple board, the list of tokens no longer scroll sideways or leave the screen.
+- Long names no longer run out of their boxes: statuses, labels, people, sprints and fields end with an ellipsis or wrap on
+  every page, in windows, menus and pickers, on a computer and on a phone. The name of a collapsed column fits a short column.
+- On a phone the roadmap scrolls in its own box, and the fields of a simple card take a whole row each.
+
+**API and agents**
+
+- `/api/v1/fields`, `/api/v1/field-config`, `/api/v1/issue-types` and `/api/v1/projects/{key}/issue-types`. An issue has its
+  own fields in `fields`; without them it answers `"fields": {}`.
+- The tools of agents describe the fields of the board, and `list_tasks` and `search_tasks` return the values on request
+  (`fields: ["fields"]`).
 
 ## 0.11.0 - 31 December 2026, issued again
 
