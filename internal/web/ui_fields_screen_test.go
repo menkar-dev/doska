@@ -5,6 +5,7 @@ package web
 // Every name and value here is made up.
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/store"
 )
 
 type screenWorld struct{ id int64 }
@@ -20,11 +23,14 @@ type screenWorld struct{ id int64 }
 // a project with one field of every type, all on both screens
 func (u *U) screenWorld() screenWorld {
 	u.project("demo", "Demo shop")
-	var mia struct {
-		ID int64 `json:"id"`
+	mia, err := u.st.CreateUser(context.Background(), store.UserInput{Username: "mia", Name: "Mia Stone", Password: "mia-password-1"})
+	if err != nil {
+		u.Fatalf("user: %v", err)
 	}
-	u.api("POST", "/api/v1/users", map[string]any{"username": "mia", "name": "Mia Stone", "password": "mia-password-1"}, &mia)
-	u.api("PUT", "/api/v1/projects/demo/access/members", map[string]any{"subject_kind": "user", "subject": fmt.Sprint(mia.ID), "role": "developer"}, nil)
+	u.login()
+	if got := u.send("PUT", "/api/v1/projects/demo/access/members", fmt.Sprintf(`{"subject_kind":"user","subject":"%d","role":"developer"}`, mia.ID)); got != "200" {
+		u.Fatalf("role: %s", got)
+	}
 	on := []any{}
 	for _, d := range []map[string]any{
 		{"name": "Environment", "type": "select", "options": []map[string]any{{"name": "Production", "color": "#c0362c"}, {"name": "Staging", "color": "#0ca678"}}},
@@ -63,7 +69,6 @@ func (u *U) rowShows(key, text string) {
 func TestBrowserCustomFieldsInline(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := u.screenWorld()
-		u.login()
 		u.openIssue(w.id)
 
 		u.openRow("cf_environment")
@@ -133,7 +138,6 @@ func TestBrowserCustomFieldsCreate(t *testing.T) {
 			map[string]any{"key": "cf_environment", "required": true},
 			map[string]any{"key": "cf_areas", "required": true},
 		}}, nil)
-		u.login()
 		u.open("/backlog?project=demo")
 		u.key("n")
 		u.wait("форма", `!!document.querySelector("#dlg-issue[open] form[data-screen]")`)
@@ -179,7 +183,6 @@ func TestBrowserScreenHidesAndOrders(t *testing.T) {
 			map[string]any{"key": "value", "on_view": false, "on_create": false},
 			map[string]any{"key": "status", "pos": 5},
 		}}, nil)
-		u.login()
 		u.openIssue(w.id)
 		u.wait("у бага нет Value, статус первый", `!document.querySelector(".yt-fields .fr[data-field=value]") && document.querySelector(".yt-fields .fr").dataset.field === "status"`)
 		u.viewport(390, 800)
@@ -214,7 +217,6 @@ func TestBrowserFieldShots(t *testing.T) {
 		u.patch(w.id, map[string]any{"fields": map[string]any{"cf_environment": "production", "cf_areas": []string{"checkout", "delivery"},
 			"cf_build": "2.4.1", "cf_customers_hit": 128, "cf_seen_on": "2026-03-04", "cf_tester": "mia",
 			"cf_report": "https://example.org/report/17", "cf_steps_to_reproduce": "Add a coupon\nPress Pay"}})
-		u.login()
 		snap := func(name string) {
 			time.Sleep(200 * time.Millisecond)
 			var out struct {
