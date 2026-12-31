@@ -155,7 +155,7 @@ type updateIn struct {
 	Remaining     *float64                      `json:"remaining_hours,omitempty" jsonschema:"remaining hours (0 — nothing left; -1 — clear, count from the estimate); usually moved by log_work"`
 	Value         *int                          `json:"value,omitempty" jsonschema:"value 1–5; 0 clears it"`
 	Parent        *string                       `json:"parent,omitempty" jsonschema:"new parent: number or key (TSK-12); empty string or none clears it"`
-	Fields        map[string]any                `json:"fields,omitempty" jsonschema:"custom field values by key (get_fields); null or an empty string clears one"`
+	Fields        map[string]any                `json:"fields,omitempty" jsonschema:"custom values by key; null clears"`
 	Checklist     map[string]store.ChecklistOps `json:"checklist,omitempty" jsonschema:"edit the issue's own DoR/DoD lists: {\"cf_dod\": {\"add\": [{\"text\": \"Tests green\", \"required\": true}], \"edit\": [{\"id\": \"…\", \"text\": \"…\"}], \"remove\": [\"id\"], \"move\": [{\"id\": \"…\", \"to\": 0}], \"check\": [\"id\"], \"uncheck\": [\"id\"]}}; item ids — get_task (fields); a list that is off in the project (get_workflow) is rejected"`
 	Check         map[string][]string           `json:"check,omitempty" jsonschema:"tick items of the issue's lists: {\"cf_dod\": [\"item-id\"]} — shorthand for checklist.check"`
 	Uncheck       map[string][]string           `json:"uncheck,omitempty" jsonschema:"untick items, same shape as check"`
@@ -723,7 +723,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 			"test run numbers. Stuck — a status of category waiting and a comment with the reason. An invalid transition is rejected with a list of allowed ones. " +
 			"The status of blocked issues does not change by itself when the blockers close (the marker just goes out, the assignee gets a notification) — move them explicitly. Refine estimate/value/priority here too. " +
 			"Rights: status needs transition; assignee needs assign (take covers only taking a free issue and dropping your own); priority, value, dates, sprint, release and project need plan; other fields need edit. " +
-			"The answer is short: key, status, updated_at, changed (fields that really changed), ignored (passed but unchanged — already so or dropped by the server), warnings; verbose=true — the whole card.",
+			"The answer is short: key, status, updated_at, changed (fields that really changed), ignored (passed but unchanged), warnings; verbose=true — the whole card.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in updateIn) (*mcp.CallToolResult, any, error) {
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err

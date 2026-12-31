@@ -643,3 +643,8 @@ func (t taskTx) DetachAll(ctx context.Context, sprint int64) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = NULL WHERE sprint = ?`, sprint)
 	return err
 }
+
+func setSearch(ctx context.Context, tx *sql.Tx, id int64, text string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE tasks SET search = ? WHERE id = ?`, text, id)
+	return err
+}

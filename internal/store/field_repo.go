@@ -220,7 +220,7 @@ func (r fieldTx) ReindexField(ctx context.Context, key string) error {
 		if err != nil {
 			return err
 		}
-		if _, err := r.tx.ExecContext(ctx, `UPDATE tasks SET search = ? WHERE id = ?`, text, x.id); err != nil {
+		if err := setSearch(ctx, r.tx, x.id, text); err != nil {
 			return err
 		}
 	}
