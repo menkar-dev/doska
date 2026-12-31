@@ -44,6 +44,9 @@ is kept as `grinevr/doska:0.11.0-20261230`.
   are targets over the header, each saying what it would come to.
 - The next sprint that is not planned yet is one hidden row of the sprints: "New sprint" gives it a name and dates, and only
   the issues whose status the sprint moves are written.
+- A new board starts with a shorter "Standard" process: To Do, In Progress (limit 4), Code Review (3), Testing (2), Waiting for
+  Owner, Done, Won't Do. To Do holds both the backlog and what waits in a sprint. A board that already works keeps its
+  processes, edited or not.
 - A process may have no queue status: then its backlog status, To Do for example, holds an issue both outside a sprint and
   inside one. "+" on a sprint's board adds to that sprint. With no sprint chosen the board shows there what waits in the open
   sprints, and the panel the rest. A process with a queue and simple projects work as before.

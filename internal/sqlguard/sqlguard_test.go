@@ -49,6 +49,7 @@ var exceptions = map[string]exception{
 	"internal/store/attachment_repo.go:scanAttachments":           {"a7401bcd", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/pg_kit.go:PgTemplate":                         {"d54bfb2b", "тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/pg_kit.go:PgTestMain":                         {"b41e4bc3", "тестовый набор: имя базы генерируется PgRandName"},
+	"internal/store/new_board_kit.go:OpenNewBoard":                {"3cb6f489", "тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/pg_kit.go:openMemSeeded":                      {"eaefd22d", "тестовый набор: имя базы генерируется PgRandName"},
 	"internal/store/entry_repo.go:Feed":                           {"245be625", "cond — литералы с `?` и VisSQL, op/order — выбор из двух литералов, LIMIT — int"},
 	"internal/store/write.go:InsertID":                            {"dbbebdb9", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест: добавляет литерал RETURNING id"},

@@ -13,7 +13,9 @@ func (r workflowRepo) RememberedBy(ctx context.Context, wid int64) ([]string, er
 	return StringList(ctx, r.q, `SELECT key FROM projects WHERE full_workflow_id = ? ORDER BY key`, wid)
 }
 
-func (r workflowTx) SimpleTemplate() []workflow.WStatus { return simpleColumns() }
+func (r workflowTx) SimpleTemplate(full *workflow.Workflow) []workflow.WStatus {
+	return simpleColumns(full)
+}
 
 func (r projectRepo) ModeState(ctx context.Context, key string) (issue.ModeState, bool, error) {
 	var s issue.ModeState
