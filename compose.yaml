@@ -41,7 +41,7 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       TASKBOARD_SECRET_KEY: ${TASKBOARD_SECRET_KEY:-}
       SECOND_STEP: ${SECOND_STEP:-false}
-      DOSKA_EXTENSIONS: ${DOSKA_EXTENSIONS:-on}
+      DOSKA_EXTENSIONS: ${DOSKA_EXTENSIONS:-off}
       PUBLIC_URL: ${PUBLIC_URL:-}
       # true — снаружи доска только по https: cookie Secure, HSTS.
       HTTPS_ONLY: ${HTTPS_ONLY:-false}
