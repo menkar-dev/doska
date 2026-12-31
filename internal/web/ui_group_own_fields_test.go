@@ -46,8 +46,13 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 			return u.jsStr(`[...document.querySelectorAll(".grp-tools .yt-seg > a, .grp-own > summary")].map((a) => { const r = a.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width].map(Math.round).join(","); }).join(" ")`)
 		}
 		paths := []string{"/?project=shop&sprint=", "/backlog?project=shop", "/search?jql=" + url.QueryEscape("project = shop"), "/sprints?project=shop", "/sprints/plan?project=shop"}
-		for _, w := range []int{1280, 390} {
+		for _, view := range []struct {
+			w    int
+			lang string
+		}{{1280, "en"}, {1280, "ru"}, {390, "en"}, {390, "ru"}} {
+			w := view.w
 			u.viewport(w, 800)
+			u.js(`document.cookie = "tb_lang=`+view.lang+`; path=/"`, nil)
 			for _, path := range paths {
 				u.open(path)
 				want := where()
@@ -76,6 +81,8 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 			}
 		}
 
+		u.js(`document.cookie = "tb_lang=en; path=/"`, nil)
+
 		// a drop into the lane of another value changes the status only and lights the column, not the lane
 		u.viewport(1280, 800)
 		u.open("/?project=shop&sprint=" + strconv.FormatInt(sp.ID, 10) + "&lanes=cf_platform")
@@ -97,7 +104,7 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 		if got.Status != "review" || string(got.Fields["cf_platform"]) != `"web"` {
 			u.Errorf("after the drop: %s %s", got.Status, got.Fields["cf_platform"])
 		}
-		u.wait("the card is back in its lane", fmt.Sprintf(`!!document.querySelector('.col[data-lane="o:web"][data-col="review"] ' + %s)`, jsq(cardSel(ids[0]))))
+		u.wait("the card is back in its lane", fmt.Sprintf(`!!document.querySelector('.col[data-lane="o:web"][data-col="review"] article.card[data-id="%d"]')`, ids[0]))
 
 		if dir := shotDir(); dir != "" {
 			for _, lang := range []string{"en", "ru"} {
