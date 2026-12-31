@@ -61,6 +61,8 @@ is kept as `grinevr/doska:0.11.0-20261230`.
 - A rule may be a named check written as a table, `doska.validate`: it is asked when an issue is created, changes its status,
   enters or leaves a sprint. The settings of the project show it in plain words, and a table never starts Lua. Packages made
   before work unchanged.
+- A check may look at other issues of its project, `doska.issue`, `doska.related` and `doska.search`: for a limit of work in
+  progress or for open subtasks. An issue of another project is only closed or not.
 - A rule is tried on a real issue from its page: the answer, the time and what it read, with nothing changed or sent. A trial
   is saved as a test with names and texts replaced. The page also lists the latest answers: who, when, what, how long; any of
   them can be tried again.
