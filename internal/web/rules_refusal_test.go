@@ -152,6 +152,12 @@ func TestExtensionsSleepInASimpleProject(t *testing.T) {
 	mode := func(m string) {
 		e.owner.want(t, "PUT", "/api/v1/projects/infra/mode", map[string]any{"mode": m}, 200)
 	}
+	const path = "/api/v1/projects/infra/mode?author=claude-test"
+	for _, m := range []string{"simple", " simple "} {
+		if code, out := asAgent(t, e.srv, "PUT", path, map[string]any{"mode": m}); code != 403 || !strings.Contains(string(out), "err.project.mode_person") {
+			t.Errorf("an agent puts the rules to sleep: %d %s", code, out)
+		}
+	}
 	mode("simple")
 	e.move(t, id, "in_progress", false, 200)
 	e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": "b", "project": "infra", "status": "in_progress"}, 201)
@@ -209,5 +215,40 @@ func TestRefusalsNameTheirRuleEverywhere(t *testing.T) {
 		if len(many.Failures) != 1 || !slices.Equal(many.Failures[0].Rules, []string{"start.dor"}) {
 			t.Errorf("MCP bulk %s: %s", lang, b)
 		}
+	}
+}
+
+func TestDoneOpensAgainIntoTheBacklog(t *testing.T) {
+	srv := newTestServer(t)
+	call(t, srv, "POST", "/api/v1/sprints", map[string]any{"name": "S1", "author": "claude-dev"}, 201)
+	x := nsNew(t, srv, map[string]any{"project": "infra", "sprint": "S1"})
+	call(t, srv, "POST", "/api/v1/sprints/1/start", map[string]any{"author": "claude-dev"}, 200)
+
+	path := fmt.Sprintf("/api/v1/issues/%d", x.ID)
+	offered := func() []string {
+		t.Helper()
+		var d struct {
+			Allowed []struct{ Key string } `json:"allowed_statuses"`
+		}
+		json.Unmarshal(call(t, srv, "GET", path, nil, 200), &d)
+		if len(d.Allowed) == 0 {
+			t.Fatal("no statuses in the answer")
+		}
+		var keys []string
+		for _, s := range d.Allowed {
+			keys = append(keys, s.Key)
+		}
+		return keys
+	}
+	if got := offered(); slices.Contains(got, "todo") {
+		t.Errorf("an open issue of a sprint is offered the backlog: %v", got)
+	}
+	nsPatch(t, srv, x.ID, map[string]any{"status": "done"}, 200)
+	if got := offered(); !slices.Contains(got, "todo") {
+		t.Errorf("a done one is not: %v", got)
+	}
+	nsPatch(t, srv, x.ID, map[string]any{"status": "todo"}, 200)
+	if got := nsGet(t, srv, x.ID); got.Category != "backlog" || got.SprintID != nil {
+		t.Errorf("%+v", got)
 	}
 }

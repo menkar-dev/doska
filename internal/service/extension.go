@@ -241,6 +241,13 @@ func (s *ExtensionService) find(ctx context.Context, id string) (*issue.Extensio
 	return nil, i18n.NotFound("err.ext.not_found", id)
 }
 
+func (s *ExtensionService) usedIn(ctx context.Context, project string) (bool, error) {
+	rows, err := s.repo.Extensions(ctx)
+	return slices.ContainsFunc(rows, func(e *issue.ExtensionRow) bool {
+		return slices.ContainsFunc(e.Uses, func(u issue.ExtensionUse) bool { return u.Project == project })
+	}), err
+}
+
 func extensionState(disabled string) string {
 	switch disabled {
 	case issue.ExtOff:

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/issue"
@@ -11,6 +12,8 @@ type ProjectService struct {
 	repo  issue.ProjectRepo
 	units issue.AdminRepo
 	acl   Access
+	// whether the project has extensions on
+	extended func(ctx context.Context, project string) (bool, error)
 
 	MaxColumns int // of a simple project
 }
@@ -120,6 +123,16 @@ func (s *ProjectService) Update(ctx context.Context, key string, in ProjectInput
 func (s *ProjectService) SetMode(ctx context.Context, key string, in ModeInputDTO) (*ModePlanDTO, error) {
 	if err := s.requireAdminister(ctx, key); err != nil {
 		return nil, err
+	}
+	// rules of extensions sleep in the simple mode, and a rule is not switched off by whom it restrains
+	if strings.TrimSpace(in.Mode) == issue.ModeSimple && s.extended != nil && !isPerson(ctx) {
+		on, err := s.extended(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		if on {
+			return nil, i18n.Forbidden("err.project.mode_person")
+		}
 	}
 	m := in.model()
 	m.KeepRules = !s.acl.IsAdmin(ctx)

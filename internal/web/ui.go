@@ -863,7 +863,7 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 			wfs[t.WorkflowID] = w
 		}
 		if w != nil {
-			out[i].Targets = w.AllowedFrom(t.Status)
+			out[i].Targets = issue.AllowedFrom(w, t)
 			out[i].Via = viaLabel(w, t)
 		}
 	}

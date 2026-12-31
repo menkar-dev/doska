@@ -11,12 +11,15 @@
     the old one when the category of the status changes on the way.
   - A started issue leaves a sprint for the backlog, also when a status is named in the same request.
   - Finished work stays in the running sprint, also when another sprint is named.
-  - An issue in a sprint is not put into the backlog by its status alone: take it out of the sprint.
+  - An issue in a sprint is not put into the backlog by its status alone: take it out of the sprint. The screen and
+    `allowed_statuses` no longer offer it. A done one opened again into the backlog leaves the running sprint with it.
   - `undo` in `POST /sprints/{id}/plan` is refused: use `POST /issues/undo-move`.
   - Completing a sprint leaves the unfinished issues of archived projects as they are and lists them in `archived_kept`.
+    When such a project is restored, they are still in the closed sprint: take them out by hand.
   - Only a person who administers the project makes DoR and DoD check less or switches them off, not an agent or the
     shared token.
-  - Rules of extensions sleep while a project is in the simple mode.
+  - Rules of extensions sleep while a project is in the simple mode. A project with extensions on is switched to
+    it only by a person who administers the project.
 - A status name in JQL finds only the issues whose own process calls their status so: `status = "To Do"` no longer brings the backlog of processes where the same key has another name. A filter saved earlier by such a name is corrected when it is saved again.
 - The next sprint that is not planned yet is now one hidden row of the sprints: "New sprint" gives it a name and dates, and
   only the issues whose status the sprint moves are written. REST and MCP answer as before; an issue whose status stays keeps its `updated_at` when its next sprint is planned. **The database is changed for

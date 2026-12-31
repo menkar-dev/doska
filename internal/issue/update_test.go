@@ -224,7 +224,7 @@ func TestDecideRefusals(t *testing.T) {
 		{"left the sprint started", inSprint(taskIn("ready", "active"), "active"), Patch{Sprint: str(""), Status: str("doing")}, "err.sprint.leave_started"},
 		{"left a planned sprint started", inSprint(taskIn("doing", "active"), "planned"), Patch{Sprint: str(""), Status: str("ready")}, "err.sprint.leave_started"},
 		{"opened again and left started", inSprint(taskIn("done", "done"), "active"), Patch{Sprint: str(""), Status: str("ready")}, "err.sprint.leave_started"},
-		{"left the sprint and the project started", inSprint(taskIn("doing", "active"), "active"), Patch{Project: str("kan"), Sprint: str("")}, "err.sprint.leave_started"},
+		{"left the sprint and the project started", inSprint(taskIn("doing", "active"), "active"), Patch{Project: str("kan"), Sprint: str("")}, "err.sprint.leave_first"},
 		{"closed into another sprint", inSprint(taskIn("doing", "active"), "active"), Patch{Sprint: str("B"), Status: str("done")}, "err.task.in_active_sprint"},
 		{"done into another sprint and project", inSprint(taskIn("done", "done"), "active"), Patch{Project: str("kan"), Sprint: str("B")}, "err.sprint.finished_stays"},
 		{"closed into another sprint and project", inSprint(taskIn("doing", "active"), "active"), Patch{Project: str("kan"), Sprint: str("B"), Status: str("fin")}, "err.task.in_active_sprint"},
@@ -468,6 +468,8 @@ func TestDecideProjectMoveAsksRules(t *testing.T) {
 	fre := func(field string, c ChecklistCfg) map[string]map[string]ChecklistCfg {
 		return map[string]map[string]ChecklistCfg{"fre": {field: c}}
 	}
+	fromOld := taskIn("doing", "active") // the same workflow as in infra
+	fromOld.Project, fromOld.SprintID, fromOld.SprintName, fromOld.SprintState = "old", i64(10), "A", "active"
 	for _, c := range []struct {
 		name  string
 		cur   State
@@ -484,6 +486,11 @@ func TestDecideProjectMoveAsksRules(t *testing.T) {
 		{"leaves closed", taskIn("doing", "active"), Patch{Project: str("fre"), Status: str("closed")}, infra(FieldDoD, block), []string{RuleCloseDoD}},
 		{"leaves started", func() State { s := taskIn("todo", "backlog"); return s }(), Patch{Project: str("fre"), Status: str("wip")}, infra(FieldDoR, block), []string{RuleStartDoR}},
 		{"leaves as it is", taskIn("doing", "active"), Patch{Project: str("fre")}, infra(FieldDoR, block), nil},
+		{"started goes to the backlog", freTask("wip", "active"), Patch{Project: str("infra"), Status: str("todo")}, infra(FieldDoR, block), nil},
+		{"closed is opened again", freTask("closed", "done"), Patch{Project: str("infra"), Status: str("ready")}, infra(FieldDoD, block), nil},
+		{"closed is opened and started", freTask("closed", "done"), Patch{Project: str("infra"), Status: str("ready")}, infra(FieldDoR, block), []string{RuleStartDoR}},
+		{"starts on the way in", freTask("open", "backlog"), Patch{Project: str("infra"), Status: str("ready")}, infra(FieldDoR, block), []string{RuleStartDoR}},
+		{"out of the sprint through the queue", fromOld, Patch{Project: str("infra"), Sprint: str("")}, infra(FieldDoR, block), nil},
 		{"closes on the way in", taskIn("doing", "active"), Patch{Project: str("fre"), Status: str("closed")}, fre(FieldDoD, block), []string{RuleCloseDoD}},
 	} {
 		tx := newUpdTx()
