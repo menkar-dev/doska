@@ -1074,7 +1074,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 	addTool(s, &mcp.Tool{
 		Name:        "search_tasks",
 		Annotations: readOnly,
-		Description: "Search issues with a query language (a subset of JQL). Fields: " + jql.JqlFieldNames + ". Operators: =, !=, IN (…), NOT IN, ~ (contains; " +
+		Description: "Search issues with a query language (a subset of JQL). Fields: " + jql.JqlFieldNames + ", and custom fields by key (cf_…) or name. Operators: =, !=, IN (…), NOT IN, ~ (contains; " +
 			"for text/title/description), >, >=, <, <= (dates, priority, estimate), IS [NOT] EMPTY; AND, OR, NOT, parentheses; ORDER BY field [ASC|DESC], … (" +
 			jql.JqlOrderNames + "). Values with spaces go in quotes. Dates: 2026-12-01, -7d, -2w, now(), startOfDay(), startOfWeek(). Functions: " +
 			"currentUser() (you: the holder of the personal token; with the shared token the owner account), openSprints(), futureSprints(), closedSprints(), releasedVersions(), unreleasedVersions(). Closed issues are not " +
@@ -1532,7 +1532,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		Description: "Command over tasks, the same grammar as the command window of the UI: pairs «word value», case-insensitive, " +
 			"values with spaces match the longest reference value. Words: state <status>, for me|<name>, assignee me|<name>|none, " +
 			"priority {priorities} or a name ({prioritynames}), sprint current|next|backlog|<name>, version <name>|none, tag <label>, untag <label>, " +
-			"type {types}, estimate {points} or none, parent <task key>|none (same rules as update_task). " +
+			"type {types}, estimate {points} or none, parent <task key>|none (same rules as update_task), <custom field key or quoted name> <value>|none. " +
 			"Example: «sprint next state in progress tag ui». Sprint is applied before state, so «sprint current state in progress» is legal for a Backlog task. " +
 			"It runs through bulk_update: the same per-task rules, all or nothing, and dry_run=true checks everything and rolls back, writing nothing. " +
 			"«me» is the author. A new label is refused unless create_labels=true. A parse error says «position N» (counting from 1, in characters) in the error text, with what was expected; " +
