@@ -2409,6 +2409,9 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 .lua-out .link { color: var(--ink); text-align: left; }
 .lua-out li pre { flex-basis: 100%; margin: 0 0 var(--s1) 20px; color: var(--ink-2); white-space: pre-wrap; }
 .lua-foot { flex-wrap: wrap; }
+.trial-sub { margin: 0 0 var(--s3); }
+.trial-out details { margin-bottom: var(--s2); }
+#answers .nw { white-space: nowrap; }
 .trial-form { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: flex-end; }
 .trial-form label { display: flex; flex-direction: column; gap: 2px; flex: 1 1 150px; min-width: 0; color: var(--muted); font-size: var(--fs-s); }
 .trial-form input, .trial-form select { width: 100%; min-width: 0; }

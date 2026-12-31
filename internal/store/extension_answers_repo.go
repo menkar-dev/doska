@@ -53,18 +53,14 @@ func (r extensionAnswers) AddExtensionAnswers(ctx context.Context, list []issue.
 }
 
 func (r extensionAnswers) LatestExtensionAnswers(ctx context.Context, id string, limit int) ([]issue.ExtensionAnswerRow, error) {
-	see, args := "", []any{}
-	if vis, va := VisSQL(ctx, "t.project"); vis != "" {
-		see, args = ` AND `+vis, va
-	}
 	rows, err := r.q.QueryContext(ctx, `SELECT a.extension, a.at, a.who, a.task_id, a.from_key, a.to_key, a.answer, a.took_us,
 			COALESCE(t.project, ''), t.seq, COALESCE(sf.label, a.from_key), COALESCE(st.label, a.to_key)
 		FROM extension_answers a
-		LEFT JOIN tasks t ON t.id = a.task_id`+see+`
+		LEFT JOIN tasks t ON t.id = a.task_id`+AndVis(ctx, "t.project")+`
 		LEFT JOIN task_state s ON s.task_id = t.id
 		LEFT JOIN workflow_statuses sf ON sf.workflow_id = s.workflow_id AND sf.key = a.from_key
 		LEFT JOIN workflow_statuses st ON st.workflow_id = s.workflow_id AND st.key = a.to_key
-		WHERE a.extension = ? ORDER BY a.id DESC LIMIT ?`, append(args, id, limit)...)
+		WHERE a.extension = ? ORDER BY a.id DESC LIMIT ?`, id, limit)
 	if err != nil {
 		return nil, err
 	}
