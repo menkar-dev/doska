@@ -129,6 +129,7 @@
       list.setAttribute("aria-label", label);
       if (kind === "multi") list.setAttribute("aria-multiselectable", "true");
       if (tpl) list.append(tpl.content.cloneNode(true));
+      list.querySelectorAll(".ot").forEach((o) => { o.title = o.textContent; });
       list.querySelectorAll(".opt").forEach((o, i) => { o.id = "yt-opt-" + i; o.tabIndex = -1; });
       if (row.hasAttribute("data-search")) {
         const q = document.createElement("input");
