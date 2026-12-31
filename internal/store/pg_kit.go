@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,12 +26,15 @@ var pgTpl struct {
 }
 
 // CountQueries counts the statements of every store of the process until the returned function is called.
-func CountQueries() func() int64 {
-	n := &atomic.Int64{}
-	counted.Store(n)
+func CountQueries() func() int64 { return CountQueriesWith("") }
+
+// CountQueriesWith counts only the statements that contain part.
+func CountQueriesWith(part string) func() int64 {
+	c := &counter{part: part}
+	counted.Store(c)
 	return func() int64 {
 		counted.Store(nil)
-		return n.Load()
+		return c.n.Load()
 	}
 }
 

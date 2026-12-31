@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"sync"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -24,6 +25,37 @@ func LoadChecklistFields(ctx context.Context, q Querier) (map[string]*checklistF
 
 // One query for both kinds: a list read asks for the definitions once.
 func loadFields(ctx context.Context, q Querier) (map[string]*checklistField, []issue.FieldDef, error) {
+	m, _ := ctx.Value(fieldMemoKey{}).(*fieldMemo)
+	if m == nil {
+		return readFields(ctx, q)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.loaded {
+		lists, defs, err := readFields(ctx, q)
+		if err != nil {
+			return nil, nil, err
+		}
+		m.lists, m.defs, m.loaded = lists, defs, true
+	}
+	return m.lists, m.defs, nil
+}
+
+type fieldMemoKey struct{}
+
+type fieldMemo struct {
+	mu     sync.Mutex
+	loaded bool
+	lists  map[string]*checklistField
+	defs   []issue.FieldDef
+}
+
+// WithFieldMemo makes one page read the field definitions once; only for a request that does not change them.
+func WithFieldMemo(ctx context.Context) context.Context {
+	return context.WithValue(ctx, fieldMemoKey{}, &fieldMemo{})
+}
+
+func readFields(ctx context.Context, q Querier) (map[string]*checklistField, []issue.FieldDef, error) {
 	rows, err := q.QueryContext(ctx, `SELECT key, name, type, config, pos, archived_at IS NOT NULL FROM fields WHERE type <> 'settings' ORDER BY pos, key`)
 	if err != nil {
 		return nil, nil, err

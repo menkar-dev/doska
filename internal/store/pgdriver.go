@@ -100,11 +100,16 @@ func rebind(q string) string {
 }
 
 // counted is set only by tests that bound the queries of an operation.
-var counted atomic.Pointer[atomic.Int64]
+var counted atomic.Pointer[counter]
 
-func count() {
-	if n := counted.Load(); n != nil {
-		n.Add(1)
+type counter struct {
+	part string
+	n    atomic.Int64
+}
+
+func count(q string) {
+	if c := counted.Load(); c != nil && strings.Contains(q, c.part) {
+		c.n.Add(1)
 	}
 }
 
@@ -149,12 +154,12 @@ func (c *pgConn) BeginTx(ctx context.Context, o driver.TxOptions) (driver.Tx, er
 }
 
 func (c *pgConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
-	count()
+	count(q)
 	return c.inner.(driver.ExecerContext).ExecContext(ctx, rebind(q), args)
 }
 
 func (c *pgConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
-	count()
+	count(q)
 	rows, err := c.inner.(driver.QueryerContext).QueryContext(ctx, rebind(q), args)
 	if err != nil {
 		return nil, err
