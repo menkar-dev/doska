@@ -44,13 +44,12 @@
     }
   }
   // an empty column is a strip until it is opened by hand or a card is dragged over it
-  const opened = new Set();
   let peek = "";
   function applyCols() {
     const b = board();
     if (!b) return;
     const off = new Set(list("cols"));
-    const panelKey = "panel:backlog";
+    const panelKey = "panel:backlog", opened = new Set(list("cols.opened"));
     for (const h of b.querySelectorAll(".colh[data-empty]")) if (!opened.has(h.dataset.col)) off.add(h.dataset.col);
     if (peek && peek !== panelKey && b.querySelector('.colh[data-empty][data-col="' + CSS.escape(peek) + '"]')) off.delete(peek);
     const heads = [...b.querySelectorAll(".colh")];
@@ -106,8 +105,8 @@
   function toggleCol(btn) {
     const key = btn.dataset.collapse, h = btn.closest(".colh"), open = btn.classList.contains("vt");
     if (h.hasAttribute("data-empty")) {
-      // collapsing an emptied column is the strip again, not a choice to remember
-      if (open) opened.add(key); else opened.delete(key);
+      // the strip is what an empty column is anyway: only the opened one is remembered
+      if (list("cols.opened").includes(key) !== open) toggleIn("cols.opened", key);
       if (list("cols").includes(key)) toggleIn("cols", key);
     } else {
       toggleIn("cols", key);

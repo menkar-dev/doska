@@ -101,6 +101,11 @@ func TestBrowserEmptyColumnStrip(t *testing.T) {
 		// a strip opens by hand and closes again
 		u.clickJS(`.board .colh[data-col="ready"] .vt`)
 		u.wait("opened", `!document.querySelector('.board .colh[data-col="ready"]').classList.contains("collapsed")`)
+		u.open("/?project=strips&sprint=")
+		u.wait("board again", u.inCol(b.ID, "review"))
+		if strip("ready") || width("ready") == 0 {
+			u.Errorf("the opened column folds on a reload: %d", width("ready"))
+		}
 		u.clickJS(`.board .colh[data-col="ready"] .cc`)
 		u.wait("closed", `document.querySelector('.board .colh[data-col="ready"]').classList.contains("collapsed")`)
 		if v := u.jsStr(`localStorage.getItem("tb.board.cols") || ""`); v != "" {
