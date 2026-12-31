@@ -1070,6 +1070,13 @@
           await saving;
           await api("DELETE", url(li.dataset.field));
           reload();
+        } else if (b.hasAttribute("data-field-delete")) {
+          const n = li.dataset.usage;
+          const lost = n === "0" ? T("js.settings.field_delete_unused") : Tn("js.settings.field_delete", n);
+          if (!await yes(T("js.settings.field_delete_ask", li.dataset.name) + " " + lost, { danger: true })) return;
+          await saving;
+          await api("DELETE", url(li.dataset.field) + "?forever=1&type=" + li.dataset.type + "&issues=" + n);
+          reload();
         } else if (b.hasAttribute("data-field-restore")) {
           await saving;
           await api("PATCH", url(li.dataset.field), { archived: false });

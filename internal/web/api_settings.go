@@ -9,6 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/jql"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/issue"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
@@ -487,8 +488,29 @@ func (a *app) apiFieldOrder(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"keys": in.Keys}, a.svc.Fields().Order(r.Context(), in))
 }
 
+// apiFieldArchive archives the field; with forever=1 it deletes an archived one.
 func (a *app) apiFieldArchive(w http.ResponseWriter, r *http.Request) {
-	f, err := a.svc.Fields().Archive(r.Context(), r.PathValue("key"), r.URL.Query().Get("author"))
+	q := r.URL.Query()
+	key, author, forever := r.PathValue("key"), q.Get("author"), q.Get("forever")
+	if forever != "" && forever != "0" && forever != "1" {
+		writeErr(w, r, i18n.Invalid("err.field.forever", forever))
+		return
+	}
+	if forever == "1" {
+		var seen *issue.FieldTold
+		if q.Has("type") || q.Has("issues") {
+			n, err := strconv.Atoi(q.Get("issues"))
+			if err != nil {
+				writeErr(w, r, i18n.Invalid("err.field.seen"))
+				return
+			}
+			seen = &issue.FieldTold{Type: q.Get("type"), Issues: n}
+		}
+		n, err := a.svc.Fields().Delete(r.Context(), key, author, seen)
+		reply(w, r, http.StatusOK, map[string]any{"key": key, "issues": n}, err)
+		return
+	}
+	f, err := a.svc.Fields().Archive(r.Context(), key, author)
 	reply(w, r, http.StatusOK, f, err)
 }
 

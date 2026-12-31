@@ -29,6 +29,7 @@ var unfiltered = reasons(map[string][]string{
 	"custom field definitions, administrator only: counting option use and rebuilding search text, nothing about a task goes out": {
 		"store/field_repo.go:fieldTx.FieldValues",
 		"store/field_repo.go:fieldTx.ReindexField",
+		"store/entry_repo.go:fieldTx.rewriteFieldKeys",
 	},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",

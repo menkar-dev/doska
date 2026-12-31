@@ -158,12 +158,12 @@ func evChanges(lang string, m i18n.M) []actChange {
 		if from == "—" {
 			from = ""
 		}
-		return []actChange{{Text: m.Text(lang), Key: argText(at(4)), Old: from}}
+		return []actChange{{Text: m.Text(lang), Key: fieldRef(argText(at(4))), Old: from}}
 	case "ev.cf_text":
 		if len(m.Args) < 4 {
 			break
 		}
-		c := actChange{Field: argText(at(0)), Key: argText(at(3)), Old: argText(at(2))}
+		c := actChange{Field: argText(at(0)), Key: fieldRef(argText(at(3))), Old: argText(at(2))}
 		c.Added = c.Old == ""
 		if p, ok := at(1).(Paren); ok {
 			c.Note = strings.Join(p.Items(lang), ", ")
@@ -194,6 +194,14 @@ func evChanges(lang string, m i18n.M) []actChange {
 		return []actChange{c}
 	}
 	return []actChange{{Text: m.Text(lang)}}
+}
+
+// fieldRef is the key of the field as a change tells it: of a deleted field without the list of its readers.
+func fieldRef(key string) string {
+	if id, _, gone := goneRef(key); gone {
+		return id
+	}
+	return key
 }
 
 func ParseEvent(text string) []actChange {
