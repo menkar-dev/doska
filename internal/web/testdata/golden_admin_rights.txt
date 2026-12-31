@@ -558,9 +558,9 @@ tracker | tracker |  | 1 | <nil> | 2026-12-01T10:00:00.000Z | TRC | 2 | <nil> | 
 == workflow_transitions (workflow_id, from_key, to_key)
 == labels (key, name, color, description, created_at)
 mcp-l | mcp-l |  |  | 2026-12-01T10:00:00.000Z
-== fields (key, name, type, config, archived_at)
-cf_dod | Done | checklist | {"projects": {}} | <nil>
-cf_dor | Ready | checklist | {"projects": {}} | <nil>
-shared_default | Shared token default | settings | "off" | <nil>
-ui_quick | Quick filters | settings | {"next": 9, "projects": {"ops": [{"id": 7, "jql": "type = bug", "name": "Bugs"}, {"id": 8, "jql": "is:blocked", "name": "Blocked"}, {"id": 9, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "doska": [{"id": 1, "jql": "type = bug", "name": "Bugs"}, {"id": 2, "jql": "is:blocked", "name": "Blocked"}, {"id": 3, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "tracker": [{"id": 4, "jql": "type = bug", "name": "Bugs"}, {"id": 5, "jql": "is:blocked", "name": "Blocked"}, {"id": 6, "jql": "priority in (P0, P1)", "name": "P0-P1"}]}} | <nil>
+== fields (key, name, type, config, archived_at, pos)
+cf_dod | Done | checklist | {"projects": {}} | <nil> | 0
+cf_dor | Ready | checklist | {"projects": {}} | <nil> | 0
+shared_default | Shared token default | settings | "off" | <nil> | 0
+ui_quick | Quick filters | settings | {"next": 9, "projects": {"ops": [{"id": 7, "jql": "type = bug", "name": "Bugs"}, {"id": 8, "jql": "is:blocked", "name": "Blocked"}, {"id": 9, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "doska": [{"id": 1, "jql": "type = bug", "name": "Bugs"}, {"id": 2, "jql": "is:blocked", "name": "Blocked"}, {"id": 3, "jql": "priority in (P0, P1)", "name": "P0-P1"}], "tracker": [{"id": 4, "jql": "type = bug", "name": "Bugs"}, {"id": 5, "jql": "is:blocked", "name": "Blocked"}, {"id": 6, "jql": "priority in (P0, P1)", "name": "P0-P1"}]}} | <nil> | 0
 == sprint_tasks (sprint_id, task_id, points, category)

@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Custom fields: an administrator defines them over REST (text, number, date, person, one or several options, link), and
+  issues hold the values in `fields`, over REST and MCP, with history, notifications and search. They are not on the screens
+  yet. An issue without them now answers with `"fields": {}`. How: [docs/fields.md](docs/fields.md). **The database is changed
+  (migration 033): the previous version does not start on an updated database, so make a copy first.**
 - Refusals and warnings name the rule of the process behind them: `rules` over REST, `structuredContent` over MCP. The
   names, and the changes no rule is asked about, are in [docs/extensions.md](docs/extensions.md).
 - Behaviour changes, REST and MCP too:

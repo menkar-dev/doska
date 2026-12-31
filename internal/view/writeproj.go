@@ -46,7 +46,7 @@ func sortedCopy(s []string) []string {
 }
 
 func fieldsJSON(t *store.Task) string {
-	b, _ := json.Marshal(t.Fields)
+	b, _ := json.Marshal([]any{t.Fields, t.Values})
 	return string(b)
 }
 
@@ -173,6 +173,9 @@ func PatchKeys(p service.TaskPatchDTO) []string {
 	keys := RequestedKeys(p, false)
 	if p.Parent != nil && !HasKey(keys, "parent") {
 		keys = append(keys, "parent")
+	}
+	if len(p.Values) > 0 && !HasKey(keys, "fields") {
+		keys = append(keys, "fields")
 	}
 	return keys
 }

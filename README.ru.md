@@ -130,6 +130,8 @@ Reporter заводит задачи и работает только со св�
 
 Запуск агентов на своём компьютере прямо из карточки: [docs/runner.ru.md](docs/runner.ru.md).
 
+Свои поля задачи, через REST: [docs/fields.ru.md](docs/fields.ru.md).
+
 Настройки, доступ, резервные копии и [переход с SQLite](docs/setup.ru.md#переход-с-sqlite): [docs/setup.ru.md](docs/setup.ru.md).
 
 ## Лицензия

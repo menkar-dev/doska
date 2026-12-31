@@ -1,6 +1,7 @@
 package issue
 
 import (
+	"encoding/json"
 	"errors"
 	"strconv"
 )
@@ -74,6 +75,10 @@ type Task struct {
 	LeftSprint bool
 	// Только списки, включённые в проекте.
 	Fields map[string]*ChecklistBlock
+	// Set values of the custom fields that are not archived.
+	Values map[string]json.RawMessage
+	// the keys of Values whose field is a text one
+	TextValues []string
 	// только в ответе на правку с ack_warnings
 	Warnings []string
 	// отметки чеклистов, JSON

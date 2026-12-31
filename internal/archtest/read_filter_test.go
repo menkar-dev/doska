@@ -26,6 +26,10 @@ var unfiltered = reasons(map[string][]string{
 		"store/run_repo.go:runRepo.StaleRuns",
 	},
 	"входящие демо owner сразу после установки, по ключу демо-проекта": {"store/notifications_repo.go:notifyOwnerComments"},
+	"custom field definitions, administrator only: counting option use and rebuilding search text, nothing about a task goes out": {
+		"store/field_repo.go:fieldTx.FieldValues",
+		"store/field_repo.go:fieldTx.ReindexField",
+	},
 	"обрывок запроса: условие добавляет вызывающий": {
 		"store/entry_repo.go:entryCols",
 		"store/label_repo.go:labelSelect",

@@ -2,6 +2,7 @@ package issue
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -32,6 +33,8 @@ type NewTask struct {
 	// Без него неизвестная метка — отказ.
 	CreateLabels bool `json:"create_labels"`
 	AckWarnings  bool `json:"ack_warnings"`
+	// custom field values by key
+	Values map[string]json.RawMessage `json:"fields"`
 }
 
 type Row struct {
@@ -47,6 +50,7 @@ type Row struct {
 	Seq                                 *int64
 	FixVersion, Sprint                  *int64
 	Done, NextSprint                    bool
+	Custom                              string // empty — no values
 }
 
 type Created struct {
@@ -69,6 +73,7 @@ type Reads interface {
 	Lists
 	RuleFacts
 	Claims
+	ValueReads
 	Author(a string) string
 	Stamp() string
 	ProjectWritable(ctx context.Context, project string) error
@@ -277,6 +282,13 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 			n.Status, st, viaSprint = to, w.Status(to), true
 		}
 	}
+	custom := ""
+	if len(n.Values) > 0 {
+		if custom, _, err = ApplyValues(ctx, tx, ValueEdit{Project: n.Project, Values: n.Values}); err != nil {
+			return 0, err
+		}
+	}
+
 	// DoR проверяется как на переходе: у новой задачи отметок нет.
 	var checkEvents []i18n.M
 	if st.Category != "backlog" && !(w.Project != "" && st.Key == w.InitialStatus().Key) {
@@ -289,7 +301,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		if rules && fixv != nil {
 			fresh.FixVersion = tx.VersionName(ctx, *fixv)
 		}
-		ask := stepsAsk{handle: i18n.Key("err.rules.new_issue"), who: author, custom: "{}", tags: NormTags(n.Tags), blockers: n.BlockedBy, ack: n.AckWarnings, warned: warned}
+		ask := stepsAsk{handle: i18n.Key("err.rules.new_issue"), who: author, custom: custom, tags: NormTags(n.Tags), blockers: n.BlockedBy, ack: n.AckWarnings, warned: warned}
 		step := statusStep{state: fresh, to: st, fromCat: "backlog", simple: w.Project != ""}
 		if checkEvents, err = askRules(ctx, tx, ask, []statusStep{step}); err != nil {
 			return 0, err
@@ -304,6 +316,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		Title: n.Title, Description: n.Description, Status: n.Status, Project: n.Project, Priority: prio,
 		Assignee: n.Assignee, Refs: n.Refs, Due: n.Due, Start: n.Start, Points: n.Points, Hours: n.Hours, Value: n.Value,
 		Author: author, Rank: rank, Type: typ, Seq: seq, FixVersion: fixv, Sprint: spr, Done: workflow.IsClosed(st.Category), NextSprint: marked,
+		Custom: custom,
 	})
 	if err != nil {
 		return 0, err

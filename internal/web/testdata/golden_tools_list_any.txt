@@ -254,6 +254,11 @@
        "integer"
       ]
      },
+     "fields": {
+      "additionalProperties": true,
+      "description": "custom field values by key, set on every issue (get_fields)",
+      "type": "object"
+     },
      "fix_version": {
       "description": "release: number or name; none clears it",
       "type": "string"
@@ -688,6 +693,11 @@
      "estimate_hours": {
       "description": "optional estimate in hours",
       "type": "number"
+     },
+     "fields": {
+      "additionalProperties": true,
+      "description": "custom field values by key (get_fields)",
+      "type": "object"
      },
      "fix_version": {
       "description": "release: name or number of a project version (list_versions)",
@@ -1281,7 +1291,7 @@
     "openWorldHint": false,
     "readOnlyHint": true
    },
-   "description": "The fields of the query language and commands: JQL name and aliases, type, values, sorting, the command word.",
+   "description": "The fields of the query language and commands: JQL name and aliases, type, values, sorting, the command word; custom fields with type and options.",
    "inputSchema": {
     "additionalProperties": false,
     "type": "object"
@@ -3425,6 +3435,11 @@
        "null",
        "number"
       ]
+     },
+     "fields": {
+      "additionalProperties": true,
+      "description": "custom field values by key (get_fields); null or an empty string clears one",
+      "type": "object"
      },
      "fix_version": {
       "description": "release: name or number of a version of the issue's project; empty string or none clears it",

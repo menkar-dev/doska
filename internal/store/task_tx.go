@@ -16,6 +16,7 @@ type taskTx struct {
 	taskRepo
 	tx    *sql.Tx
 	stamp func() string
+	known *fieldCache
 }
 
 var _ issue.TaskTx = taskTx{}
@@ -23,7 +24,7 @@ var _ issue.TaskTx = taskTx{}
 func (s *Store) taskTx(q Querier, tx *sql.Tx) taskTx {
 	r := s.taskRepo()
 	r.q = q
-	return taskTx{r, tx, s.Stamp}
+	return taskTx{r, tx, s.Stamp, &fieldCache{}}
 }
 
 func (t taskTx) Current(ctx context.Context, id int64) (*issue.State, error) {
@@ -236,16 +237,24 @@ func (t taskTx) Insert(ctx context.Context, r issue.Row) (int64, error) {
 	if r.Start != "" {
 		start = r.Start
 	}
+	custom := r.Custom
+	if custom == "" {
+		custom = "{}"
+	}
+	search, err := t.known.searchDoc(ctx, t.tx, r.Title, r.Description, r.Refs, r.Project, custom)
+	if err != nil {
+		return 0, err
+	}
 	sprint, err := t.sprintValue(ctx, r.Sprint, r.NextSprint)
 	if err != nil {
 		return 0, err
 	}
 	return InsertID(ctx, t.tx, `INSERT INTO tasks
-		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, author_id)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(`+accountSQL+`))`,
+		(title, description, status_id, project, priority, assignee, refs, due, points, hours, value, rank, search, created_at, updated_at, done_at, type, seq, fix_version, sprint, start_date, custom, author_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(`+accountSQL+`))`,
 		r.Title, r.Description, sid, nullStr(r.Project), r.Priority, NormAssignee(r.Assignee),
 		r.Refs, due, r.Points, r.Hours, r.Value, r.Rank,
-		searchText(r.Title, r.Description, r.Refs, r.Project), now, now, doneAt, r.Type, r.Seq, r.FixVersion, sprint, start, r.Author)
+		search, now, now, doneAt, r.Type, r.Seq, r.FixVersion, sprint, start, custom, r.Author)
 }
 
 // accountSQL is the account of a signature; a merged agent's one is its main.
@@ -378,6 +387,10 @@ func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 	if n.DoneAt != "" {
 		doneAt = n.DoneAt
 	}
+	search, err := t.known.searchDoc(ctx, t.tx, n.Title, n.Description, n.Refs, n.Project, n.Custom)
+	if err != nil {
+		return err
+	}
 	sprint, err := t.sprintValue(ctx, n.SprintID, n.NextSprint)
 	if err != nil {
 		return err
@@ -385,7 +398,7 @@ func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 	_, err = t.tx.ExecContext(ctx, `UPDATE tasks SET title=?, description=?, status_id=?, project=?, priority=?, assignee=?, refs=?,
 		due=?, points=?, hours=?, value=?, search=?, updated_at=?, done_at=?, type=?, seq=?, fix_version=?, sprint=?, remaining_min=?, start_date=?, custom=? WHERE id=?`,
 		n.Title, n.Description, sid, nullStr(n.Project), n.Priority, n.Assignee, n.Refs,
-		due, n.Points, n.Hours, n.Value, searchText(n.Title, n.Description, n.Refs, n.Project),
+		due, n.Points, n.Hours, n.Value, search,
 		t.stamp(), doneAt, n.Type, n.Seq, n.FixVersionID, sprint, n.ExplicitMin, start, n.Custom, id)
 	return err
 }

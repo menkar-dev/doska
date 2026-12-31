@@ -746,6 +746,17 @@ func (u *upd) checks(ctx context.Context) error {
 			d.events = append(d.events, evs...)
 		}
 	}
+	moved := next.Project != cur.Project
+	if len(u.p.Values) > 0 || moved && next.Custom != "" && next.Custom != "{}" {
+		custom, evs, err := ApplyValues(ctx, u.tx, ValueEdit{Project: next.Project, Moved: moved, Custom: next.Custom, Values: u.p.Values, Reason: u.reason})
+		if err != nil {
+			return err
+		}
+		if len(evs) > 0 {
+			next.Custom = custom
+			d.events = append(d.events, evs...)
+		}
+	}
 	steps := u.steps()
 	if len(steps) == 0 {
 		return nil

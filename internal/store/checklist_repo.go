@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/menkar-dev/doska/internal/issue"
 )
@@ -18,27 +19,51 @@ type checklistField struct {
 }
 
 func LoadChecklistFields(ctx context.Context, q Querier) (map[string]*checklistField, error) {
-	rows, err := q.QueryContext(ctx, `SELECT key, name, config FROM fields WHERE type = 'checklist' AND archived_at IS NULL ORDER BY key`)
+	fs, _, err := loadFields(ctx, q)
+	return fs, err
+}
+
+// One query for both kinds: a list read asks for the definitions once.
+func loadFields(ctx context.Context, q Querier) (map[string]*checklistField, []issue.FieldDef, error) {
+	rows, err := q.QueryContext(ctx, `SELECT key, name, type, config, pos, archived_at IS NOT NULL FROM fields ORDER BY pos, key`)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 	out := map[string]*checklistField{}
+	var values []issue.FieldDef
 	for rows.Next() {
 		f := &checklistField{Projects: map[string]ChecklistCfg{}}
-		var cfg string
-		if err := rows.Scan(&f.key, &f.name, &cfg); err != nil {
-			return nil, err
+		var typ, cfg string
+		var pos int
+		var archived bool
+		if err := rows.Scan(&f.key, &f.name, &typ, &cfg, &pos, &archived); err != nil {
+			return nil, nil, err
+		}
+		if typ != issue.TypeChecklist {
+			// the table also holds settings rows
+			if !slices.Contains(issue.FieldTypes, typ) {
+				continue
+			}
+			d, err := fieldDef(f.key, f.name, typ, cfg, pos, archived)
+			if err != nil {
+				return nil, nil, err
+			}
+			values = append(values, d)
+			continue
+		}
+		if archived {
+			continue
 		}
 		if err := json.Unmarshal([]byte(cfg), &f.rest); err != nil {
-			return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
+			return nil, nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
 		}
 		if raw, ok := f.rest["projects"]; ok {
 			if err := json.Unmarshal(raw, &f.Projects); err != nil {
-				return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
+				return nil, nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
 			}
 			if err := json.Unmarshal(raw, &f.raw); err != nil {
-				return nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
+				return nil, nil, fmt.Errorf("fields.config of %s: %w", f.key, err)
 			}
 			for p, r := range f.raw {
 				var e map[string]json.RawMessage
@@ -57,7 +82,7 @@ func LoadChecklistFields(ctx context.Context, q Querier) (map[string]*checklistF
 		}
 		out[f.key] = f
 	}
-	return out, rows.Err()
+	return out, values, rows.Err()
 }
 
 func (f *checklistField) cfg(project string) ChecklistCfg {
@@ -104,14 +129,20 @@ func (f *checklistField) save(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-type checklistRepo struct{ q Querier }
+type checklistRepo struct {
+	q     Querier
+	known *fieldCache // nil outside a write
+}
 
 func (t checklistRepo) ChecklistFields(ctx context.Context, project string) (map[string]issue.ChecklistView, error) {
-	fs, err := LoadChecklistFields(ctx, t.q)
-	if err != nil {
+	known := t.known
+	if known == nil {
+		known = &fieldCache{}
+	}
+	if err := known.load(ctx, t.q); err != nil {
 		return nil, err
 	}
-	return checklistViews(fs, project), nil
+	return checklistViews(known.lists, project), nil
 }
 
 func (t checklistRepo) ChecklistItems(ctx context.Context, custom, field string) ([]issue.ChecklistItemState, error) {

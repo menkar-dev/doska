@@ -1,0 +1,250 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/menkar-dev/doska/internal/issue"
+)
+
+func fieldDef(key, name, typ, config string, pos int, archived bool) (issue.FieldDef, error) {
+	d := issue.FieldDef{Key: key, Name: name, Type: typ, Pos: pos, Archived: archived}
+	if err := json.Unmarshal([]byte(config), &d.Config); err != nil {
+		return d, fmt.Errorf("fields.config of %s: %w", key, err)
+	}
+	return d, nil
+}
+
+func decorateValues(tasks []*Task, defs []issue.FieldDef) error {
+	var keys []string
+	texts := map[string]bool{}
+	for _, d := range defs {
+		if !d.Archived {
+			keys = append(keys, d.Key)
+			texts[d.Key] = d.Type == issue.TypeText
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	for _, t := range tasks {
+		if t.Custom == "" || t.Custom == "{}" {
+			continue
+		}
+		custom, err := issue.ParseCustom(t.Custom)
+		if err != nil {
+			return err
+		}
+		for _, k := range keys {
+			v, ok := custom[k]
+			if !ok {
+				continue
+			}
+			if t.Values == nil {
+				t.Values = map[string]json.RawMessage{}
+			}
+			t.Values[k] = v
+			if texts[k] {
+				t.TextValues = append(t.TextValues, k)
+			}
+		}
+	}
+	return nil
+}
+
+type valueRepo struct{ q Querier }
+
+func (r valueRepo) CustomFields(ctx context.Context) ([]issue.FieldDef, error) {
+	_, defs, err := loadFields(ctx, r.q)
+	return defs, err
+}
+
+func (r valueRepo) FieldPeople(ctx context.Context, project string) ([]issue.FieldPerson, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT u.author, u.name, u.disabled_at IS NOT NULL FROM users u
+		WHERE u.id IN (SELECT m.user_id FROM project_role_members m WHERE m.project = ? AND m.user_id IS NOT NULL
+			UNION SELECT g.user_id FROM project_role_members m JOIN group_members g ON g.group_key = m.group_key WHERE m.project = ?)
+		ORDER BY u.id`, project, project)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []issue.FieldPerson
+	for rows.Next() {
+		var p issue.FieldPerson
+		if err := rows.Scan(&p.Author, &p.Name, &p.Disabled); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) ValueReads() issue.ValueReads { return valueRepo{s.DB} }
+
+// fieldCache is what one operation has read of the definitions and of who may be named; the write lock keeps it true.
+type fieldCache struct {
+	loaded bool
+	lists  map[string]*checklistField
+	defs   []issue.FieldDef
+	people map[string][]issue.FieldPerson
+}
+
+func (c *fieldCache) load(ctx context.Context, q Querier) (err error) {
+	if !c.loaded {
+		c.lists, c.defs, err = loadFields(ctx, q)
+		c.loaded = err == nil
+	}
+	return err
+}
+
+func (t taskTx) CustomFields(ctx context.Context) ([]issue.FieldDef, error) {
+	err := t.known.load(ctx, t.q)
+	return t.known.defs, err
+}
+
+func (t taskTx) FieldPeople(ctx context.Context, project string) ([]issue.FieldPerson, error) {
+	if p, ok := t.known.people[project]; ok {
+		return p, nil
+	}
+	p, err := valueRepo{t.q}.FieldPeople(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	if t.known.people == nil {
+		t.known.people = map[string][]issue.FieldPerson{}
+	}
+	t.known.people[project] = p
+	return p, nil
+}
+
+type fieldTx struct {
+	valueRepo
+	tx    *sql.Tx
+	stamp func() string
+}
+
+var _ issue.FieldTx = fieldTx{}
+
+func (r fieldTx) FieldNames(ctx context.Context) (map[string]string, error) {
+	rows, err := r.tx.QueryContext(ctx, `SELECT key, name FROM fields WHERE type <> 'settings'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, n string
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		out[k] = n
+	}
+	return out, rows.Err()
+}
+
+func (r fieldTx) InsertField(ctx context.Context, d issue.FieldDef) error {
+	cfg, err := json.Marshal(d.Config)
+	if err != nil {
+		return err
+	}
+	_, err = r.tx.ExecContext(ctx, `INSERT INTO fields(key, name, type, config, pos) VALUES (?, ?, ?, ?, ?)`,
+		d.Key, d.Name, d.Type, string(cfg), d.Pos)
+	return err
+}
+
+func (r fieldTx) SaveField(ctx context.Context, d issue.FieldDef) error {
+	cfg, err := json.Marshal(d.Config)
+	if err != nil {
+		return err
+	}
+	var at any
+	if d.Archived {
+		at = r.stamp()
+	}
+	_, err = r.tx.ExecContext(ctx, `UPDATE fields SET name = ?, config = ?, pos = ?,
+		archived_at = CASE WHEN ? = 0 THEN NULL ELSE COALESCE(archived_at, ?) END WHERE key = ?`,
+		d.Name, string(cfg), d.Pos, flagInt(d.Archived), at, d.Key)
+	return err
+}
+
+func (r fieldTx) FieldValues(ctx context.Context, key string) ([]json.RawMessage, error) {
+	rows, err := r.tx.QueryContext(ctx, `SELECT custom FROM tasks WHERE jsonb_exists(custom, ?)`, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []json.RawMessage
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		custom, err := issue.ParseCustom(raw)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, custom[key])
+	}
+	return out, rows.Err()
+}
+
+func (r fieldTx) ReindexField(ctx context.Context, key string) error {
+	rows, err := r.tx.QueryContext(ctx, `SELECT t.id, t.title, t.description, t.refs, COALESCE(t.project, ''), t.custom
+		FROM tasks t WHERE jsonb_exists(t.custom, ?)`, key)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type doc struct {
+		id                                  int64
+		title, desc, refs, project, customs string
+	}
+	var docs []doc
+	for rows.Next() {
+		var x doc
+		if err := rows.Scan(&x.id, &x.title, &x.desc, &x.refs, &x.project, &x.customs); err != nil {
+			return err
+		}
+		docs = append(docs, x)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	var known fieldCache
+	for _, x := range docs {
+		text, err := known.searchDoc(ctx, r.tx, x.title, x.desc, x.refs, x.project, x.customs)
+		if err != nil {
+			return err
+		}
+		if _, err := r.tx.ExecContext(ctx, `UPDATE tasks SET search = ? WHERE id = ?`, text, x.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// searchDoc is searchText plus the values of the text fields that are not archived.
+func (c *fieldCache) searchDoc(ctx context.Context, q Querier, title, desc, refs, project, custom string) (string, error) {
+	text := searchText(title, desc, refs, project)
+	if custom == "" || custom == "{}" {
+		return text, nil
+	}
+	values, err := issue.ParseCustom(custom)
+	if err != nil {
+		return "", err
+	}
+	if err := c.load(ctx, q); err != nil {
+		return "", err
+	}
+	for _, d := range c.defs {
+		var v string
+		if d.Type == issue.TypeText && !d.Archived && json.Unmarshal(values[d.Key], &v) == nil {
+			text += "\n" + strings.ToLower(v)
+		}
+	}
+	return text, nil
+}

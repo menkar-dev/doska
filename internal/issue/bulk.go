@@ -115,6 +115,8 @@ type BulkInput struct {
 	AckWarnings bool `json:"ack_warnings"`
 	// by issue id; an issue changed since then refuses the batch
 	IfUpdatedAt map[string]string `json:"if_updated_at"`
+	// custom field values set on every issue
+	Fields map[string]json.RawMessage `json:"fields"`
 }
 
 type FlexRef string
@@ -244,11 +246,14 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 			return nil, i18n.Invalid("err.bulk.if_updated_at", k)
 		}
 	}
+	if len(in.Fields) > 0 {
+		p.Values = in.Fields
+	}
 	if err := r.CheckTargets(ctx, p, in.IDs...); err != nil {
 		return nil, err
 	}
 	if p.Status == nil && in.Category == "" && p.Assignee == nil && p.Priority == nil && p.Sprint == nil &&
-		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && len(add) == 0 && len(remove) == 0 {
+		p.FixVersion == nil && p.Type == nil && p.Points == nil && p.Parent == nil && p.Values == nil && len(add) == 0 && len(remove) == 0 {
 		return nil, BulkNothing()
 	}
 	asked := p
