@@ -398,7 +398,7 @@ func zqRequests() []zqReq {
 }
 
 var zqPages = []string{"/", "/backlog", "/status", "/activity", "/inbox", "/roadmap?project=infra", "/reports",
-	"/releases", "/sprints", "/sprints/plan", "/browse/INF-2", "/search?jql=priority+%3D+P2+ORDER+BY+key",
+	"/releases", "/sprints", "/sprints/plan", "/browse/INF-2", "/browse/INF-2/diff/1/0", "/search?jql=priority+%3D+P2+ORDER+BY+key",
 	"/search?jql=label+%3D+common+ORDER+BY+key"}
 
 var zqPagesAccess = []string{"/settings", "/settings/projects/infra", "/settings/workspace", "/settings/users",

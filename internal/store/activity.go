@@ -3,6 +3,7 @@ package store
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -72,9 +73,10 @@ func BuildActivity(log []Entry, work []*Worklog) ActivityView {
 		if (e.Ev != nil && e.Ev.Key == evWorkLogged) || (e.Ev == nil && strings.HasPrefix(e.Text, "Списано ")) {
 			continue
 		}
-		ch := e.Changes
-		if e.Ev == nil {
-			ch = ParseEvent(e.Text)
+		ch := ChangesOf(e)
+		ch = slices.Clone(ch)
+		for n := range ch {
+			ch[n].Entry, ch[n].N = e.ID, n
 		}
 		if len(ch) == 1 && ch[0].Rule != "" {
 			// a rule that did not work stands apart from what the person did
@@ -113,6 +115,14 @@ func near(a, b string) bool {
 	return d >= -actGroupWindow && d <= actGroupWindow
 }
 
+// ChangesOf are the changes a record of the journal reports, in the order the page shows them.
+func ChangesOf(e *Entry) []actChange {
+	if e.Ev == nil {
+		return ParseEvent(e.Text)
+	}
+	return e.Changes
+}
+
 func evChanges(lang string, m i18n.M) []actChange {
 	argText := func(a any) string {
 		switch x := a.(type) {
@@ -140,6 +150,25 @@ func evChanges(lang string, m i18n.M) []actChange {
 			}
 		}
 		return out
+	case "ev.cf":
+		if len(m.Args) < 5 {
+			break
+		}
+		from := argText(at(1))
+		if from == "—" {
+			from = ""
+		}
+		return []actChange{{Text: m.Text(lang), Key: argText(at(4)), Old: from}}
+	case "ev.cf_text":
+		if len(m.Args) < 4 {
+			break
+		}
+		c := actChange{Field: argText(at(0)), Key: argText(at(3)), Old: argText(at(2))}
+		c.Added = c.Old == ""
+		if p, ok := at(1).(Paren); ok {
+			c.Note = strings.Join(p.Items(lang), ", ")
+		}
+		return []actChange{c}
 	case "ev.chg":
 		f, ok := at(0).(Fld)
 		if !ok {

@@ -669,6 +669,8 @@
 
   // одинаковых «Изменить» на странице много
   function detailsKey(d) {
+    const diff = d.closest("[data-diff]");
+    if (diff) return d.className + "|" + diff.dataset.diff;
     const own = d.parentElement && d.parentElement.closest("[data-sprint], [data-entry], [data-id], [data-version], [data-task]");
     const id = own ? [...own.attributes].filter((a) => a.name.startsWith("data-")).map((a) => a.name + "=" + a.value).join("&") : "";
     return d.className + "|" + id;
@@ -1900,6 +1902,20 @@
   main.addEventListener("toggle", (e) => {
     const d = e.target;
     if (d.matches && d.matches("details.yt-add") && d.open) { const b = d.querySelector("[data-link-pick]"); if (b) openLinkPick(b); }
+  }, true);
+
+  // the diff of a text is computed when asked for; toggle does not bubble
+  document.addEventListener("toggle", async (e) => {
+    const d = e.target;
+    if (!d.matches || !d.matches("details[data-diff]") || !d.open) return;
+    const body = d.querySelector("[data-diff-body]");
+    if (body.firstChild) return;
+    body.textContent = "…";
+    let r;
+    try { r = await TBErr.fetch(d.dataset.diff); } catch (err) { body.textContent = ""; return; }
+    if (r.redirected && new URL(r.url).pathname === "/login") { TBErr.signedOut(); return; }
+    if (r.ok) body.innerHTML = await r.text();
+    else { body.textContent = ""; TBErr.banner("stale", TBErr.text(r)); }
   }, true);
 
   // bfcache возвращает последний выбор в фильтрах, а список — по адресу
