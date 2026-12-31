@@ -775,7 +775,7 @@ details.yt-add > .quick-form { padding: var(--s3); }
 .yt-more { align-items: center; gap: 10px; }
 .yt-more::before { content: ""; width: 6px; height: 6px; margin-left: 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 .yt-more[aria-expanded="true"]::before { transform: translateY(1px) rotate(-135deg); }
-@media (min-width: 761px) { .yt-more { display: none; } }
+@media (min-width: 761px) { .yt-fields > .yt-more { display: none; } }
 @media (max-width: 760px) {
   .yt-fields:not(.all) > .f-extra:not(.open), .yt-fields:not(.all) > .sep { display: none; }
 }
