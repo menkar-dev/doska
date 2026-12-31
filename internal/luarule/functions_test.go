@@ -178,6 +178,8 @@ func TestCheckNames(t *testing.T) {
 		`doska.date_add("", 1) doska.date_diff("", "")`:               "",
 		`doska.util = {} function doska.util.f() end doska.util.f()`:  "",
 		`function doska.mine() end doska.mine()`:                      "",
+		`doska.a, x, doska.b = 1, 2, 3 print(doska.a, doska.b)`:       "",
+		`print(doska.pik, x)`:                                         "main.lua:1:13 doska.pik doska.pick",
 		`local doska = {} doska.pik()`:                                "",
 		`local doska = doska.rule doska.status(1)`:                    "",
 		`local function f(a, doska) return doska.pik end`:             "",

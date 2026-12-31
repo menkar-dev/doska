@@ -40,6 +40,9 @@ func TrialEvent(ctx context.Context, r ExtensionTrials, move TrialMove) (event m
 		if err != nil {
 			return err
 		}
+		if found && w.Project != "" { // the simple mode: rules sleep
+			return i18n.Invalid("err.ext.trial_not_asked")
+		}
 		if move.From == "" {
 			move.From = st.Status
 		}

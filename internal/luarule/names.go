@@ -78,7 +78,7 @@ func CheckNames(files []File) error {
 			if len(path) == 0 {
 				continue
 			}
-			if i > 0 && toks[i-1].Type == token.KwFunction || next < len(toks) && toks[next].Type == token.SgAssign {
+			if i > 0 && toks[i-1].Type == token.KwFunction || assigned(toks, next) {
 				own[pathName(path)] = true
 			}
 			uses = append(uses, use{f.Name, path})
@@ -135,6 +135,14 @@ func scan(f File) []*token.Token {
 }
 
 func isDoska(tk *token.Token) bool { return tk.Type == token.IDENT && string(tk.Lit) == doskaName }
+
+// assigned: what ends before i is set, alone or in a list: doska.a, doska.b = f, g.
+func assigned(toks []*token.Token, i int) bool {
+	for i+1 < len(toks) && toks[i].Type == token.SgComma && toks[i+1].Type == token.IDENT {
+		_, i = pathAfter(toks, i+2)
+	}
+	return i < len(toks) && toks[i].Type == token.SgAssign
+}
 
 // pathAfter reads .a.b and ["a"] from i on.
 func pathAfter(toks []*token.Token, i int) (path []*token.Token, next int) {

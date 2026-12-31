@@ -321,7 +321,7 @@ workflow are in Settings → Workflows, column Key, and in `GET /api/v1/projects
 |---|---|---|
 | `doska.pick(list, what)` | a list | Those of the list that fit. `what` is a value (`"bug"`), a table of fields (`{ done = false }`) or a function that returns true |
 | `doska.date_add(date, n, "work")` | a date | The date `n` days later, earlier when `n` is negative |
-| `doska.date_diff(from, to, "work")` | a whole number | Days between two dates, negative when the second is earlier |
+| `doska.date_diff(from, to, "work")` | a whole number | Days between two dates, negative when the second is earlier. The first day is not counted, the second is |
 | `print(...)` | | Shown next to the result of a test. On a working board it goes nowhere |
 | `require "lib.text"` | what the file returns | Runs `lib/text.lua` of the package |
 
@@ -357,7 +357,8 @@ nothing gives `true`. Files that wait for each other in a circle, and a file tha
 them. Sharing through globals works as before.
 
 **Names are checked.** `doska.pik` is refused at packing, in the editor and at installing, with its line and the nearest
-right name. A name your own files set under `doska` is fine. So is a package installed earlier: it goes on working.
+right name. A name your own files set as `doska.name = …` or `function doska.name()` is fine; one set
+through another variable or `rawset` is not seen. So is a package installed earlier: it goes on working.
 
 ### Lua
 
@@ -459,12 +460,14 @@ read only.
 **Try it on an issue** asks the rule in the editor about a real issue: name the issue, the statuses and, if it matters,
 who moves it. You see the answer, the time, what `print` wrote and all the rule got. Nothing is written, counted or
 sent, the issue is read with your rights, and the moves of others do not wait. "Save as a test" adds the same case to
-`tests/`: names, titles and other texts are replaced, while types, labels, statuses, dates and numbers stay. Look through
-it before you save the version.
+`tests/`: names, titles and other texts are replaced, while types, labels, statuses, dates and numbers stay, with the
+keys of your fields, the names of your statuses and the numbers of pull requests. Look through it before you save the
+version.
 
 **Latest answers** lists the last 50 of the extension: who moved which issue, what the rule answered and in what time.
 Neither the texts of issues nor the words of the rule are kept. "Try again" repeats one as a trial, a failed one too, on
-the issue as it is now. An answer that cannot be written down is lost and never holds a move.
+the issue as it is now. An answer that cannot be written down is lost and never holds a move. A rule
+that was not asked is not here: a required setting is empty, or no time was left for it.
 
 The tests are kept with a version saved here. A package made by `doska ext pack` has none.
 

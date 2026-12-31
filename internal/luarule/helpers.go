@@ -169,7 +169,7 @@ func dateAdd(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.StringValue(d.Format(time.DateOnly))), nil
 }
 
-// dateDiff with working days counts those after the earlier date, so that date_add(a, date_diff(a, b)) is b for a
+// dateDiff with working days counts those after the first date up to the second, that one too, so that date_add(a, date_diff(a, b)) is b for a
 // working b.
 func dateDiff(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	const name = "date_diff"

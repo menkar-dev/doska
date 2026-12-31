@@ -3547,7 +3547,7 @@
   "set.ext_a_again": "Try again",
   "set.ext_ms": "%s ms",
   "err.ext.trial_status": "%s: its workflow has no status %s",
-  "err.ext.trial_not_asked": "the rules are not asked about this change: the status stays, or a new issue is not in work yet",
+  "err.ext.trial_not_asked": "the rules are not asked about this change: the status stays, a new issue is not in work yet, or the project is in the simple mode",
   "js.luatrial.pass": "Passes",
   "js.luatrial.warn": "Warns",
   "js.luatrial.refuse": "Refuses",

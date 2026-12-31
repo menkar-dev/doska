@@ -399,8 +399,9 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 		if d.Errors, err = s.failures(ctx, id, extensionErrorsShown); err != nil {
 			return nil, err
 		}
+		// a list for reading only: the page has the buttons to turn the rule off
 		if d.Answers, err = s.latest(ctx, id); err != nil {
-			return nil, err
+			log.Printf("answers of extension %s: %v", id, err)
 		}
 	}
 	cur, err := s.repo.ExtensionVersion(ctx, e.Current)
