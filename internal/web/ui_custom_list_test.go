@@ -34,8 +34,6 @@ func TestBrowserCustomListColumns(t *testing.T) {
 		u.js(`(() => { const f = document.querySelector("form[data-bulk-fields]");
 			f.elements.cf.value = "cf_stage"; f.elements.cf.dispatchEvent(new Event("change", {bubbles: true}));
 			f.elements.cf_value.value = "alpha"; f.requestSubmit(); return true; })()`, new(bool))
-		u.wait("the question", `document.querySelector("dialog[open]")`)
-		u.js(`(() => { document.querySelector("dialog[open] [data-ask-ok]").click(); return true; })()`, new(bool))
 		u.wait("changed", `[...document.querySelectorAll("tbody td[data-col=cf_stage]")].every((c) => c.textContent === "Alpha")`)
 		if got := string(u.get(a.ID).Fields["cf_stage"].Custom); got != `"alpha"` {
 			u.Errorf("stored %s", got)
