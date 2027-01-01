@@ -65,7 +65,7 @@ func TestBrowserGroupingModesStayInPlace(t *testing.T) {
 		where := func() string {
 			return u.jsStr(`[...document.querySelectorAll("a[data-group-mode]")].map((a) => { const r = a.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width].map(Math.round).join(","); }).join(" ")`)
 		}
-		for _, w := range []int{1440, 1280, 390} {
+		for _, w := range []int{1600, 1440, 1280, 390} {
 			u.viewport(w, 800)
 			for _, path := range []string{"/?project=grp&sprint=", "/backlog?project=grp", "/search?jql=" + url.QueryEscape("project = grp"), "/sprints?project=grp", "/sprints/plan?project=grp"} {
 				u.open(path)

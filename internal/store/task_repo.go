@@ -35,14 +35,14 @@ const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN vers
 const taskCols = `t.id, t.title, t.description, st.status_key, COALESCE(t.project, ''), t.priority, t.assignee, t.refs,
 	t.due, t.points, t.hours, t.value, t.rank, t.created_at, t.updated_at, t.done_at,
 	st.label, st.category, st.color, st.workflow_id, st.project_name, st.project_color, st.project_archived,
-	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), sp.id, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
+	t.type, t.seq, st.project_prefix, t.fix_version, COALESCE(fv.name, ''), fv.release_date, sp.id, COALESCE(sp.name, ''), COALESCE(sp.state, ''),
 	t.remaining_min, (SELECT COALESCE(SUM(w.minutes), 0) FROM worklogs w WHERE w.task_id = t.id), t.start_date, st.queue, t.custom, ` + inDraftSQL + `, t.assignee_id, t.author_id`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanTask(r scanner) (*Task, error) {
 	var t Task
-	var due, doneAt, start sql.NullString
+	var due, doneAt, start, release sql.NullString
 	var points, value sql.NullInt64
 	var hours sql.NullFloat64
 	var seq, fixv, spr, assignee, author sql.NullInt64
@@ -52,7 +52,7 @@ func scanTask(r scanner) (*Task, error) {
 	if err := r.Scan(&t.ID, &t.Title, &t.Description, &t.Status, &t.Project, &t.Priority, &t.Assignee, &t.Refs,
 		&due, &points, &hours, &value, &t.Rank, &t.CreatedAt, &t.UpdatedAt, &doneAt,
 		&t.StatusLabel, &t.Category, &t.StatusColor, &t.WorkflowID, &t.ProjectName, &t.ProjectColor, &t.ProjectArchived,
-		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom, &next, &assignee, &author); err != nil {
+		&t.Type, &seq, &prefix, &fixv, &t.FixVersion, &release, &spr, &t.SprintName, &t.SprintState, &remaining, &t.SpentMin, &start, &t.Queue, &t.Custom, &next, &assignee, &author); err != nil {
 		return nil, err
 	}
 	t.AssigneeID, t.AssigneeLinked = assignee.Int64, assignee.Valid
@@ -66,6 +66,7 @@ func scanTask(r scanner) (*Task, error) {
 		v := fixv.Int64
 		t.FixVersionID = &v
 	}
+	t.ReleaseDate = release.String
 	if spr.Valid {
 		v := spr.Int64
 		t.SprintID = &v
@@ -562,6 +563,25 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 			return nil, err
 		}
 		return nil, scanCounts(rows, f.CountByStatus)
+	}
+	if f.CountByProject != nil {
+		rows, err := r.q.QueryContext(ctx, `SELECT st.status_key, t.project, COUNT(*) FROM `+taskFrom+cond+` GROUP BY st.status_key, t.project`, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var status, project string
+			var n int
+			if err := rows.Scan(&status, &project, &n); err != nil {
+				return nil, err
+			}
+			if f.CountByProject[status] == nil {
+				f.CountByProject[status] = map[string]int{}
+			}
+			f.CountByProject[status][project] = n
+		}
+		return nil, rows.Err()
 	}
 	q := `SELECT ` + taskCols + ` FROM ` + taskFrom + cond
 	switch {

@@ -84,7 +84,7 @@
 {{if .Hidden}}<p class="hint small" data-hidden-issues>{{if .HiddenURL}}<a href="{{.HiddenURL}}">{{tr "brd.hidden" .Hidden}}</a>{{else}}{{tr "brd.hidden" .Hidden}}{{end}}</p>{{end}}
 {{with .SprintNote}}<p class="hint small">{{.}}{{if canSprint 0}} <button type="button" class="link" data-new="sprint">{{tr "pl.new"}}</button>{{end}}</p>{{end}}
 
-{{$mode := .LanesMode}}{{$modeName := $mode}}{{range .GroupFields}}{{if eq .Mode $mode}}{{$modeName = .Label}}{{end}}{{end}}
+{{$mode := .LanesMode}}{{$modeName := $mode}}{{range .GroupFields}}{{if eq .Mode $mode}}{{$modeName = or .Label (tr .LabelKey)}}{{end}}{{end}}
 <div class="yt-wrap{{if not .ShowPanel}} nobacklog{{end}}" data-board data-sprint-id="{{with .Sprint}}{{.ID}}{{end}}" data-sprint-name="{{with .Sprint}}{{.Name}}{{end}}">
 {{if .ShowPanel}}{{$bt := tr "brd.backlog"}}<aside class="yt-backlog" aria-label="{{$bt}}" data-backlog-panel>
   <h2 class="colh" data-col="panel:backlog" style="--st:var(--muted)">
@@ -116,7 +116,8 @@
 {{range $i, $c := .Columns}}
   <h2 class="colh{{if $c.Over}} over{{end}}{{if $c.Filtered}} filtered{{end}}{{if $.Empty $c}} collapsed{{end}}" data-col="{{$c.Key}}"{{if $.Empty $c}} data-empty{{end}} {{with $c.Color}}style="--st:{{.}}"{{end}}>
     <span class="colh-t">{{$c.Label}}</span>
-    <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}">{{template "col-count" $c}}</span>
+    <span class="n" title="{{tr "brd.wip_title"}}{{with $c.WIP}}{{tr "brd.wip_limit" .}}{{end}}{{range $c.Over}}{{if .Project}}
+{{tr "brd.wip_over" .Project .Cards .Limit}}{{end}}{{end}}">{{template "col-count" $c}}</span>
     {{if $c.Add}}<button type="button" class="plus" data-new="issue" data-status="{{$c.Key}}" data-in-sprint="{{if $c.InSprint}}{{with $.Sprint}}{{.ID}}{{end}}{{end}}" title="{{tr "brd.add_here" $c.Label}}" aria-label="{{tr "brd.add_here" $c.Label}}">+</button>{{end}}
     <button type="button" class="cc" data-collapse="{{$c.Key}}" title="{{tr "brd.collapse"}}" aria-label="{{tr "brd.collapse_aria" $c.Label}}" aria-expanded="true">‹</button>
     <button type="button" class="vt" data-collapse="{{$c.Key}}" title="{{$c.Label}} · {{tr "brd.expand"}} · {{template "col-count" $c}}" aria-label="{{tr "brd.expand_aria" $c.Label}} · {{template "col-count" $c}}" aria-expanded="false"><span class="vt-t">{{$c.Label}}</span><span class="vt-n"> · {{len $c.Cards}}</span></button>
@@ -124,15 +125,17 @@
 {{end}}
 {{range $l := .Lanes}}
   {{if $l.Header}}
-  <div class="yt-lane" data-lane="{{$l.Key}}" data-group="{{$l.Key}}">
-    <button type="button" class="tw" data-group-toggle aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) (and (eq $l.Kind "option") $l.Name) (who $l.Name) (tr (or (and (eq $l.NoValue "grp.no_value") $l.NoValue) "brd.uncategorized")))}}" title="{{tr "brd.lane_hint"}}">▾</button>
+  <div class="yt-lane" data-lane="{{$l.Key}}" data-group="{{$l.Key}}"{{if $l.Done}} data-group-done{{end}}>
+    <button type="button" class="tw" data-group-toggle aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) (and (eq $l.Kind "option" "priority" "release" "project") $l.Name) (and (eq $l.Kind "type") (typeLabel $l.Name)) (who $l.Name) (tr (or (and (eq $l.NoValue "grp.no_value" "f.no_release") $l.NoValue) "brd.uncategorized")))}}" title="{{tr "brd.lane_hint"}}">▾</button>
     {{if $l.Epic}}{{template "tid" $l.Epic}} <b>{{$l.Epic.Title}}</b>
-    {{else if eq $l.Kind "option"}}{{with $l.Color}}<span class="grp-dot" style="--c:{{.}}"></span>{{end}}<b title="{{$l.Name}}">{{$l.Name}}</b>
+    {{else if eq $l.Kind "option" "project" "release"}}{{with $l.Color}}<span class="grp-dot" style="--c:{{.}}"></span>{{end}}<b title="{{$l.Name}}">{{$l.Name}}</b>{{with $l.Of}} <span class="muted">{{.}}</span>{{end}}
+    {{else if eq $l.Kind "priority"}}<span class="prio p{{slice $l.Name 1}}" title="{{tr "brd.priority"}}">{{$l.Name}}</span>
+    {{else if eq $l.Kind "type"}}{{template "type-icon" $l.Name}} <b>{{typeLabel $l.Name}}</b>
     {{else if $l.Name}}{{ava $l.Name true}} <b{{whoAttr $l.Name}}>{{who $l.Name}}</b>
     {{else}}<b>{{tr $l.NoValue}}</b>{{end}}
     <span class="meta-l">{{trn "brd.lane_stats" $l.Cards $l.Points}}</span>
     <span class="bar-mini" title="{{tr "brd.done_pct" $l.Pct}}"><i style="width:{{$l.Pct}}%"></i></span>
-    {{if and $l.AddsHere (canAny "create") (or (not $l.Epic) (can "create" $l.Epic.Project))}}<button type="button" class="add" data-add-card data-new="issue" data-parent="{{$l.Parent}}" data-in-sprint="{{with $.Sprint}}{{.ID}}{{end}}" data-assignee="{{$l.Assignee}}"{{with $l.Epic}} data-parent-label="{{.Handle}} {{.Title}}" data-parent-type="{{.Type}}"{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>{{tr "brd.add_card"}}</button>{{end}}
+    {{if and $l.AddsHere (canAny "create") (or (not $l.Epic) (can "create" $l.Epic.Project)) (or (ne $l.Kind "project") (can "create" $l.ProjectKey))}}<button type="button" class="add" data-add-card data-new="issue" data-parent="{{$l.Parent}}" data-in-sprint="{{with $.Sprint}}{{.ID}}{{end}}" data-assignee="{{$l.Assignee}}"{{with $l.Starts "priority"}} data-priority="{{.}}"{{end}}{{with $l.Starts "type"}} data-type="{{.}}"{{end}}{{if eq $l.Kind "project"}} data-project="{{$l.ProjectKey}}"{{end}}{{with $l.Epic}} data-parent-label="{{.Handle}} {{.Title}}" data-parent-type="{{.Type}}"{{if .Project}} data-project="{{.Project}}"{{end}}{{end}}>{{tr "brd.add_card"}}</button>{{end}}
   </div>
   {{end}}
   {{range $i, $c := $.Columns}}

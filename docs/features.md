@@ -14,7 +14,7 @@ A task board for a small team and its AI agents. It runs on your own computer, i
 | **Custom fields** | Text, number, date, person, one or several options, link: made in Settings, on the issue page and in the create form, in queries, sorting, list columns, bulk edit and commands ([fields](fields.md)) |
 | | Chosen per project and issue type: what is asked for, shown and required, and in what order |
 | **Issue types** | Your own ones with a pictogram, a colour and behaviour of an epic, an issue or a subtask; each project has its set ([issue types](issue-types.md)) |
-| **Board** | Columns from the project's workflow, drag and drop, WIP limits, grouping by epic, assignee or a custom field (one option or a person) |
+| **Board** | Columns from the project's workflow, drag and drop, WIP limits, grouping by epic, assignee, priority, type, release, project or a custom field (one option or a person) |
 | | Quick filters: only my issues, waiting for me, created by me, recently updated and your own for each project, all in "Filters"; the active ones stand in the query field and are kept in the link |
 | | A board per project, or one for all the projects you can see |
 | | Columns chosen per project: which statuses are shown and in what order; hidden issues are counted with a link to them |

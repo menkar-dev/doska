@@ -26,6 +26,8 @@ type boardLane struct {
 	DoneCards  int
 }
 
+func (l *boardLane) Done() bool { return l.Cards > 0 && l.DoneCards == l.Cards }
+
 func (l *boardLane) Header() bool { return l.Kind != "none" }
 
 // по очкам, а без оценок — по числу карточек
@@ -100,8 +102,23 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, by *grouping) []*b
 	return order
 }
 
-// AddsHere: a new issue gets no own field, so a lane of a value does not offer one.
-func (l *boardLane) AddsHere() bool { return l.Kind != "option" && l.Kind != "user" }
+// AddsHere: the window of a new issue takes no own field and no release from a lane.
+func (l *boardLane) AddsHere() bool {
+	return l.Kind != "option" && l.Kind != "user" && l.Kind != "release"
+}
+
+// Of a lane by kind: what the new issue starts with.
+func (l *boardLane) Starts(kind string) string {
+	if l.Kind != kind {
+		return ""
+	}
+	return l.Name
+}
+
+func (l *boardLane) ProjectKey() string {
+	key, _ := strings.CutPrefix(l.Key, "pr:")
+	return key
+}
 
 func (l *boardLane) add(cd card) {
 	l.Cards++

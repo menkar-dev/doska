@@ -123,7 +123,7 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all"))}
 	gs := a.offered(ctx, a.groupings(ctx), c.Projects, q.Get("project"))
 	by := gs.choice(r, "plan")
-	data.Group, data.GroupFields = by.mode(), gs.Own()
+	data.Group, data.GroupFields = by.mode(), gs.Listed()
 	// без параметра — идущий, иначе ближайший запланированный
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
 	for _, sp := range open {
