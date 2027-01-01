@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,14 +63,29 @@ func (c common) Tr(key string, args ...any) string {
 	return i18n.TrWith(c.Lang, key, c.names(), args...)
 }
 
-func (c common) OtherLang() string {
-	if c.Lang == i18n.LangEN {
-		return i18n.LangRU
-	}
-	return i18n.LangEN
+// LangOption is a language in the switch.
+type LangOption struct {
+	Code, Upper string
+	On          bool
 }
 
-func (c common) OtherLangUpper() string { return strings.ToUpper(c.OtherLang()) }
+func langOptions(lang string) []LangOption {
+	var out []LangOption
+	for _, l := range i18n.Langs {
+		out = append(out, LangOption{l, strings.ToUpper(l), l == lang})
+	}
+	return out
+}
+
+func otherLangs(lang string) []LangOption {
+	return slices.DeleteFunc(langOptions(lang), func(o LangOption) bool { return o.On })
+}
+
+func (c common) Langs() []LangOption { return langOptions(c.Lang) }
+
+func (c common) OtherLangs() []LangOption { return otherLangs(c.Lang) }
+
+func (c common) LangUpper() string { return strings.ToUpper(c.Lang) }
 
 func (c common) JSON() string { return jsMessages(c.Lang, c.Scripts, c.names()) }
 
@@ -89,15 +105,18 @@ func (c common) Stamp(v string) string {
 	return formatStamp(c.Lang, t.Local())
 }
 
+// 31.12.2026 in Russian and Kazakh
+func dayFirst(lang string) bool { return lang != i18n.LangEN }
+
 func formatDate(lang string, t time.Time) string {
-	if lang == i18n.LangRU {
+	if dayFirst(lang) {
 		return t.Format("02.01.2006")
 	}
 	return t.Format("Jan 2, 2006")
 }
 
 func formatStamp(lang string, t time.Time) string {
-	if lang == i18n.LangRU {
+	if dayFirst(lang) {
 		return t.Format("02.01.2006 15:04")
 	}
 	return t.Format("2006-01-02 15:04")

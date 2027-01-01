@@ -33,7 +33,7 @@ func TestBrowserTopBar(t *testing.T) {
 		for _, x := range []struct {
 			lang string
 			w, h int
-		}{{"en", 1440, 900}, {"ru", 1440, 900}, {"en", 390, 844}, {"ru", 390, 844}, {"ru", 800, 600}, {"ru", 1200, 800}, {"ru", 1280, 720}, {"en", 1199, 800}, {"ru", 1100, 720}, {"ru", 761, 700}, {"en", 761, 700}} {
+		}{{"kk", 1440, 900}, {"kk", 1280, 720}, {"kk", 1200, 800}, {"kk", 761, 700}, {"kk", 390, 844}, {"en", 1440, 900}, {"ru", 1440, 900}, {"en", 390, 844}, {"ru", 390, 844}, {"ru", 800, 600}, {"ru", 1200, 800}, {"ru", 1280, 720}, {"en", 1199, 800}, {"ru", 1100, 720}, {"ru", 761, 700}, {"en", 761, 700}} {
 			u.js(`document.cookie = "`+langCookie+`=`+x.lang+`; path=/"`, nil)
 			u.viewport(x.w, x.h)
 			u.open("/")
@@ -57,7 +57,7 @@ func TestBrowserTopBar(t *testing.T) {
 				u.Errorf("%d the avatar menu: %q", x.w, got)
 			}
 			// each of these is at one place: the header of a computer or the avatar menu of a phone
-			for _, sel := range []string{"[data-command-open]", "[data-keys-help]", "[name=lang]", `a[href="/settings"]`} {
+			for _, sel := range []string{"[data-command-open]", "[data-keys-help]", ":is(.hlang, form.lang)", `a[href="/settings"]`} {
 				at := u.jsStr(`(() => { const on = [...document.querySelectorAll('header.top ' + ` + jsq(sel) + `)].filter((e) => { for (let n = e; n && !n.matches("header, .menu-box"); n = n.parentElement) if (getComputedStyle(n).display === "none") return false; return true; });
   return [on.filter((e) => !e.closest(".menu-box")).length, on.filter((e) => e.closest("details.me")).length].join(" "); })()`)
 				want := "1 0"

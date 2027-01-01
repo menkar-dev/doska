@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 // The probe: what it measures and how is told at its top.
@@ -102,7 +104,7 @@ var layoutHiddens = []layoutHidden{
 // The windows, width to height.
 var layoutWindows = map[int]int{1920: 1080, 1366: 768, 390: 844}
 
-// Language, width and theme: every two values meet in one of the six looks.
+// Language, width and theme: every two values of English and Russian meet in one of the six looks; Kazakh is looked at where room is short.
 var layoutLooks = []struct {
 	lang  string
 	width int
@@ -110,6 +112,7 @@ var layoutLooks = []struct {
 }{
 	{"en", 1920, false}, {"en", 1366, true}, {"en", 390, false},
 	{"ru", 1920, true}, {"ru", 1366, false}, {"ru", 390, true},
+	{"kk", 1366, false}, {"kk", 390, false},
 }
 
 // layoutPage is a screen in one state. It is opened once for a language and probed in the looks of that language.
@@ -396,10 +399,10 @@ func (g *layoutGuard) picture(f layoutFault, n int) string {
 	return name
 }
 
-// page opens a screen in both languages and probes it in the six looks.
+// page opens a screen in every language and probes it in its looks.
 func (g *layoutGuard) page(p layoutPage) {
 	u := g.u
-	for _, lang := range []string{"en", "ru"} {
+	for _, lang := range i18n.Langs {
 		g.setLang(lang)
 		opened := false
 		for _, l := range layoutLooks {
@@ -446,7 +449,7 @@ var layoutBoardStates = [3][2]struct {
 func (g *layoutGuard) board(name, query string, lanes, cols []string) {
 	u := g.u
 	load := 0
-	for _, lang := range []string{"en", "ru"} {
+	for _, lang := range i18n.Langs {
 		g.setLang(lang)
 		for _, mode := range lanes {
 			opened, look, i := false, -1, 0

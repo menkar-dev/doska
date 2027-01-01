@@ -18,11 +18,8 @@ func apiLang(r *http.Request) string {
 	}
 	for _, part := range strings.Split(r.Header.Get("Accept-Language"), ",") {
 		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))
-		switch {
-		case tag == i18n.LangRU || strings.HasPrefix(tag, i18n.LangRU+"-"):
-			return i18n.LangRU
-		case tag == i18n.LangEN || strings.HasPrefix(tag, i18n.LangEN+"-"):
-			return i18n.LangEN
+		if l, _, _ := strings.Cut(tag, "-"); i18n.ValidLang(l) {
+			return l
 		}
 	}
 	return i18n.DefaultLng

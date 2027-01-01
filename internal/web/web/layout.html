@@ -23,7 +23,7 @@
   <button type="button" class="icb find-b" data-find-toggle aria-label="{{.Tr "top.search"}}">{{template "sic" "find"}}</button>
   <button class="yt-btn cmd-open cmd-top pc" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}" aria-label="{{.Tr "cmd.open"}}">{{template "sic" "cmd"}}<span class="cmd-text">{{.Tr "cmd.open"}}</span></button>
   <button class="yt-btn hbtn pc" type="button" data-keys-help title="{{.Tr "top.keys"}}: {{.Tr "top.keys.hint"}}" aria-label="{{.Tr "top.keys"}}">?</button>
-  <form class="hlang pc" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button class="yt-btn hbtn" name="lang" value="{{.OtherLang}}" title="{{.Tr "top.lang.hint" (.Tr (printf "lang.%s" .OtherLang))}}" aria-label="{{.Tr "top.lang"}}: {{.OtherLangUpper}}">{{.OtherLangUpper}}</button></form>
+  <details class="menu hlang pc"><summary class="yt-btn hbtn" title="{{.Tr "top.lang"}}: {{.Tr (printf "lang.%s" .Lang)}}" aria-label="{{.Tr "top.lang"}}: {{.LangUpper}}">{{.LangUpper}}</summary><div class="menu-box"><form method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}">{{range .Langs}}<button class="o{{if .On}} on{{end}}" name="lang" value="{{.Code}}"{{if .On}} aria-current="true"{{end}}>{{$.Tr (printf "lang.%s" .Code)}}<span class="yt-kbd">{{.Upper}}</span></button>{{end}}</form></div></details>
   {{if canAny "create"}}<button class="yt-btn primary create-open" type="button" data-new="issue" title="{{.Tr "ic.hint"}}" aria-label="{{.Tr "ic.title"}}"><span aria-hidden="true">+</span><span class="create-text">{{.Tr "ic.create"}}</span></button>{{end}}
   <a class="icb bell{{if eq .Nav "inbox"}} on{{end}}" href="/inbox"{{if eq .Nav "inbox"}} aria-current="page"{{end}} aria-label="{{.Tr "nav.inbox"}}{{if .Unread}}: {{.Tr "nav.unread" .Unread}}{{end}}" title="{{.Tr "nav.inbox.hint"}}">{{template "sic" "bell"}}{{if .Unread}}<span class="badge" aria-hidden="true">{{.Unread}}</span>{{end}}</a>
   <details class="menu me"><summary aria-label="{{.Tr "top.menu"}}" title="{{.Tr "top.menu"}}">{{if .Me}}{{ava .Me true}}{{else}}{{template "sic" "dots"}}{{end}}</summary><div class="menu-box">
@@ -31,7 +31,7 @@
     {{if canAny "administer"}}<a class="o ph{{if eq .Nav "settings"}} on{{end}}" href="/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}} title="{{.Tr "nav.settings.hint"}}">{{.Tr "nav.settings"}}</a>{{end}}
     <button class="o cmd-open ph" type="button" data-command-open title="{{.Tr "cmd.open_hint"}}">{{.Tr "cmd.open"}}<span class="yt-kbd">Ctrl Alt J</span></button>
     <button class="o ph" type="button" data-keys-help title="{{.Tr "top.keys.hint"}}">{{.Tr "top.keys"}}<span class="yt-kbd">?</span></button>
-    <form class="lang ph" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button class="o" name="lang" value="{{.OtherLang}}" lang="{{.OtherLang}}" title="{{.Tr "top.lang.hint" (.Tr (printf "lang.%s" .OtherLang))}}">{{.Tr "top.lang"}}<span class="yt-kbd">{{.OtherLangUpper}}</span></button></form>
+    <form class="lang ph" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}">{{range .OtherLangs}}<button class="o" name="lang" value="{{.Code}}" title="{{$.Tr "top.lang.hint" ($.Tr (printf "lang.%s" .Code))}}">{{$.Tr "top.lang"}}: {{$.Tr (printf "lang.%s" .Code)}}<span class="yt-kbd">{{.Upper}}</span></button>{{end}}</form>
     <hr>
     <form class="logout" method="post" action="/logout"><button class="o" title="{{.Tr "top.logout.hint"}}">{{.Tr "top.logout"}}</button></form>
     <hr>

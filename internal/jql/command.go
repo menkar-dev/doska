@@ -295,7 +295,7 @@ func (r *cmdRefs) values(w *CmdWord) []cmdVal {
 			if t.Archived {
 				continue
 			}
-			words := append([]string{t.Label, t.Name(i18n.LangRU)}, t.Aliases...)
+			words := append([]string{t.Label, t.Name(i18n.LangRU), t.Name(i18n.LangKK)}, t.Aliases...)
 			out = append(out, staticVal(t.Key, t.Key, t.Label, words...))
 		}
 		return out

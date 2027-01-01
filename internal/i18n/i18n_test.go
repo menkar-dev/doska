@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -61,6 +62,40 @@ func TestI18nCatalogParity(t *testing.T) {
 		}
 		if Cyrillic.MatchString(e) {
 			t.Errorf("%q: кириллица в английском каталоге", k)
+		}
+	}
+}
+
+// Kazakh has the plural forms of English, so its keys are the same one to one
+func TestKazakhCatalogParity(t *testing.T) {
+	en, kk := Catalogs[LangEN], Catalogs[LangKK]
+	token := regexp.MustCompile(`%(?:\[\d+\])?[a-zA-Z%]|\{[a-z]+:[a-z:]+\}`)
+	for k, v := range en {
+		got, ok := kk[k]
+		if !ok {
+			t.Errorf("%q is not in kk.json", k)
+			continue
+		}
+		verbs := func(s string) (v, names []string) {
+			for _, x := range token.FindAllString(s, -1) {
+				if x[0] == '%' {
+					v = append(v, x)
+				} else {
+					names = append(names, x)
+				}
+			}
+			slices.Sort(names)
+			return v, names
+		}
+		ev, in := verbs(v)
+		kv, kn := verbs(got)
+		if !slices.Equal(ev, kv) || !slices.Equal(in, kn) {
+			t.Errorf("%q: %q and %q differ in what is put in", k, v, got)
+		}
+	}
+	for k := range kk {
+		if _, ok := en[k]; !ok {
+			t.Errorf("%q of kk.json is not in en.json", k)
 		}
 	}
 }

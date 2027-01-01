@@ -13,6 +13,12 @@ import (
 // действует со следующего открытия
 func (u *U) lang(l string) { u.js(`document.cookie = "tb_lang=`+l+`; path=/"`, nil) }
 
+// pickLang chooses the language in the header.
+func (u *U) pickLang(l string) {
+	u.click("header.top .hlang summary")
+	u.nav(func() { u.click(`header.top .hlang button[value="` + l + `"]`) })
+}
+
 // UI_SHOTS; пусто — снимки не нужны
 func shotDir() string {
 	dir := os.Getenv("UI_SHOTS")

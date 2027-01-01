@@ -22,6 +22,7 @@ func TestBrowserPluralForms(t *testing.T) {
 	}
 	want := map[string]map[int]string{
 		i18n.LangEN: {0: "other", 1: "one", 2: "other", 5: "other", 11: "other", 21: "other"},
+		i18n.LangKK: {0: "other", 1: "one", 2: "other", 11: "other", 21: "other", 101: "other"},
 		i18n.LangRU: {0: "many", 1: "one", 2: "few", 5: "many", 11: "many", 21: "one", 22: "few", 112: "many"},
 	}
 	uiTest(t, func(u *U) {

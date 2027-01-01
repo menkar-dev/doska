@@ -229,7 +229,7 @@ func TestI18nFormatsByLocale(t *testing.T) {
 
 var rawKeyLike = regexp.MustCompile(`[>"']([a-z]{2,8}\.[a-z0-9_]+(?:\.[a-z0-9_]+)*)[<"']`)
 
-func TestI18nPagesRenderInBothLanguages(t *testing.T) {
+func TestI18nPagesRenderInEveryLanguage(t *testing.T) {
 	var mu sync.Mutex
 	missing := map[string]bool{}
 	i18n.TrMissing = func(k string) { mu.Lock(); missing[k] = true; mu.Unlock() }
@@ -245,7 +245,7 @@ func TestI18nPagesRenderInBothLanguages(t *testing.T) {
 		if p == "/login" {
 			continue
 		}
-		for _, lang := range []string{"en", "ru"} {
+		for _, lang := range i18n.Langs {
 			code, body := i18nGet(t, srv, tok, p, lang)
 			if code != 200 {
 				t.Errorf("%s (%s): код %d", p, lang, code)
@@ -260,8 +260,8 @@ func TestI18nPagesRenderInBothLanguages(t *testing.T) {
 					t.Errorf("%s (%s): голый ключ %q на странице", p, lang, m[1])
 				}
 			}
-			if lang == "ru" && !i18n.Cyrillic.MatchString(stripDataCyrillic(body)) {
-				t.Errorf("%s (ru): нет русского текста", p)
+			if lang != "en" && !i18n.Cyrillic.MatchString(stripDataCyrillic(body)) {
+				t.Errorf("%s (%s): нет кириллицы", p, lang)
 			}
 		}
 	}

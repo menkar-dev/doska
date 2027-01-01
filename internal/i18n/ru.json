@@ -45,6 +45,7 @@
   "top.lang.hint": "Переключить язык интерфейса: %s",
   "lang.en": "английский",
   "lang.ru": "русский",
+  "lang.kk": "казахский",
   "login.title": "Вход",
   "login.username": "Логин",
   "login.password": "Пароль",

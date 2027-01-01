@@ -184,7 +184,9 @@ details.menu > summary::-webkit-details-marker { display: none; }
 @media (min-width: 761px) { .top .ph { display: none !important; } }
 .top .cmd-top, .top .hbtn { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
 .top .hbtn { min-width: var(--ctl-h); padding: 0 6px; }
-.top .hlang { margin: 0; }
+.top .hlang form { margin: 0; }
+.top .hlang .menu-box { min-width: 150px; }
+.top .hlang .o.on { font-weight: 600; }
 .top .cmd-top .ic { display: none; }
 @media (max-width: 1199px) { .top nav > a.second { display: none; } }
 /* one line with any font: the search field gives way, the sections do not */
@@ -942,6 +944,7 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .login form { display: flex; flex-direction: column; gap: var(--s3); }
 .login label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-s); color: var(--muted); }
 .login label input { color: var(--ink); }
+.login form.lang { flex-direction: row; }
 .login .bad { color: var(--ink); background: var(--bad-bg); border-left: 3px solid var(--bad); padding: 8px 10px; border-radius: var(--r-ctl); margin: 0; }
 .login button { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
 /* as specific as the rule that paints the buttons of forms */

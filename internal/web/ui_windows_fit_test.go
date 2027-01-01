@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/store"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
@@ -382,7 +383,7 @@ func TestBrowserWindowsFit(t *testing.T) {
 		u.admin("POST", "/api/v1/projects/alpha/runners", map[string]any{"name": longName(60)})
 
 		bad := map[string][]string{}
-		for _, lang := range []string{"en", "ru"} {
+		for _, lang := range i18n.Langs {
 			for _, width := range []int{1440, 1100, 768, 390} {
 				u.open("/inbox")
 				u.lang(lang)
