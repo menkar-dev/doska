@@ -28,7 +28,7 @@
 <section class="ps-sec" id="language" aria-labelledby="h-lang">
   <header><h2 id="h-lang">{{tr "account.lang"}}</h2><p>{{tr "account.lang_hint"}}</p></header>
   <div class="body"><form class="ps-wfline" method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}">
-    <b>{{trk "lang." .Lang}}</b> <button name="lang" value="{{.OtherLang}}">{{tr "account.lang_to" (trk "lang." .OtherLang)}}</button></form></div>
+    <b>{{trk "lang." .Lang}}</b> {{range .OtherLangs}}<button name="lang" value="{{.Code}}">{{tr "account.lang_to" (trk "lang." .Code)}}</button> {{end}}</form></div>
 </section>
 </div>
 {{end}}

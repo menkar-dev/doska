@@ -68,6 +68,14 @@ func byOwner(ctx context.Context) bool {
 	return p != nil && p.Owner
 }
 
+// SetLang is a person's own choice, so nothing is written to the journal of settings.
+func SetLang(ctx context.Context, units UserUnits, userID int64, lang string) error {
+	if !i18n.ValidLang(lang) {
+		return i18n.Invalid("err.users.lang", strings.Join(i18n.Langs, ", "))
+	}
+	return units.Write(ctx, func(u UserUnit) error { return u.UserTx().SetUserLang(ctx, userID, lang) })
+}
+
 // Право администратора проверяет вызывающий: этим пользуются и свой пароль, и -set-password без принципала. Пароль owner меняется только из самой учётной записи, у агента пароля нет.
 func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens bool) error {
 	return setPassword(ctx, units, h, username, pw, revokeTokens, false)

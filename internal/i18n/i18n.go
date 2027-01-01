@@ -4,19 +4,22 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
-// <язык>.json рядом. Английский — источник ключей, русский обязан содержать тот же набор.
+// <язык>.json рядом. Английский — источник ключей, остальные обязаны содержать тот же набор. Казахские термины — GLOSSARY.md.
 
 const LangEN = "en"
 
 const LangRU = "ru"
 
+const LangKK = "kk"
+
 const DefaultLng = LangEN
 
-var Langs = []string{LangEN, LangRU}
+var Langs = []string{LangEN, LangRU, LangKK}
 
-//go:embed en.json ru.json
+//go:embed en.json ru.json kk.json
 var catalogFS embed.FS
 
 var Catalogs = loadCatalogs()
@@ -37,7 +40,7 @@ func loadCatalogs() map[string]map[string]string {
 	return out
 }
 
-func ValidLang(l string) bool { return l == LangEN || l == LangRU }
+func ValidLang(l string) bool { return slices.Contains(Langs, l) }
 
 // крючок тестов; в работе nil
 var TrMissing func(key string)

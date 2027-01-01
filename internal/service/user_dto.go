@@ -14,6 +14,7 @@ type UserDTO struct {
 	Disabled    bool   `json:"disabled"`
 	HasPassword bool   `json:"has_password"`
 	CreatedAt   string `json:"created_at"`
+	Lang        string `json:"-"`
 }
 
 func userDTO(u *issue.User) *UserDTO {
@@ -21,7 +22,7 @@ func userDTO(u *issue.User) *UserDTO {
 		return nil
 	}
 	return &UserDTO{ID: u.ID, Username: u.Username, Author: u.Author, Kind: u.Kind, Name: u.Name, Role: u.Role, Disabled: u.Disabled,
-		HasPassword: u.HasPassword, CreatedAt: u.CreatedAt}
+		HasPassword: u.HasPassword, CreatedAt: u.CreatedAt, Lang: u.Lang}
 }
 
 // у агента логин служебный, вместо него — подпись

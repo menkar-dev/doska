@@ -48,7 +48,7 @@
   </div>{{end}}
   <hr>
   {{if canAny "administer"}}<a class="o" href="/settings">{{tr "sb.settings"}}</a>{{end}}
-  <form method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}"><button class="o" name="lang" value="{{.OtherLang}}">{{tr (printf "lang.%s" .OtherLang)}}</button></form>
+  <form method="post" action="/lang"><input type="hidden" name="next" value="{{.URI}}">{{range .OtherLangs}}<button class="o" name="lang" value="{{.Code}}">{{tr (printf "lang.%s" .Code)}}</button>{{end}}</form>
   {{if .Me}}<form method="post" action="/logout"><button class="o">{{tr "top.logout"}}</button></form>{{end}}
   <hr>
   {{template "about" .}}

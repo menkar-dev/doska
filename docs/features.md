@@ -2,7 +2,7 @@
 
 # What Doska 0.12.0 can do
 
-A task board for a small team and its AI agents. It runs on your own computer, in English and Russian.
+A task board for a small team and its AI agents. It runs on your own computer, in English, Russian and Kazakh.
 
 | Area | What is there |
 |---|---|

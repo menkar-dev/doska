@@ -25,13 +25,13 @@ var (
 
 func (s *Store) UserRepo() issue.UserRepo { return userRepo{s.DB} }
 
-const userCols = `id, username, author, kind, name, role, disabled_at IS NOT NULL, pw_hash <> '', created_at`
+const userCols = `id, username, author, kind, name, role, disabled_at IS NOT NULL, pw_hash <> '', created_at, lang`
 
 type rowScanner interface{ Scan(...any) error }
 
 func scanUser(r rowScanner) (*issue.User, error) {
 	u := &issue.User{}
-	return u, r.Scan(&u.ID, &u.Username, &u.Author, &u.Kind, &u.Name, &u.Role, &u.Disabled, &u.HasPassword, &u.CreatedAt)
+	return u, r.Scan(&u.ID, &u.Username, &u.Author, &u.Kind, &u.Name, &u.Role, &u.Disabled, &u.HasPassword, &u.CreatedAt, &u.Lang)
 }
 
 func (r userRepo) Users(ctx context.Context) ([]*issue.User, error) {
@@ -238,6 +238,11 @@ func (r userTx) insert(ctx context.Context, username, author, kind, name, hash, 
 
 func (r userTx) SetUserName(ctx context.Context, id int64, name string) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE users SET name = ? WHERE id = ?`, name, id)
+	return err
+}
+
+func (r userTx) SetUserLang(ctx context.Context, id int64, lang string) error {
+	_, err := r.tx.ExecContext(ctx, `UPDATE users SET lang = ? WHERE id = ?`, lang, id)
 	return err
 }
 

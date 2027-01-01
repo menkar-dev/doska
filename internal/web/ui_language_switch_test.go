@@ -32,7 +32,7 @@ func TestBrowserLanguageSwitch(t *testing.T) {
 		u.key("Escape")
 		u.wait("справка закрыта", `!document.querySelector("#keys-help")`)
 
-		u.nav(func() { u.click("header.top .hlang button") })
+		u.pickLang("ru")
 		if !strings.HasSuffix(u.url(), "/search") && !strings.Contains(u.url(), "/search") {
 			u.Errorf("после смены языка адрес: %s", u.url())
 		}
@@ -50,9 +50,29 @@ func TestBrowserLanguageSwitch(t *testing.T) {
 		if got := u.text("header.top nav"); !strings.Contains(got, "Доска") {
 			u.Errorf("язык не запомнился: %q", got)
 		}
-		u.nav(func() { u.click("header.top .hlang button") })
+		u.pickLang("en")
 		if got := u.text("header.top nav"); !strings.Contains(got, "Board") {
 			u.Errorf("обратно на en: %q", got)
+		}
+
+		u.pickLang("kk")
+		if got := u.text("header.top nav"); !strings.Contains(got, "Тақта") || u.count(`header.top .hlang button[value="kk"][aria-current]`) != 1 {
+			u.Errorf("kk: %q", got)
+		}
+		u.viewport(390, 844)
+		u.click("header.top details.me summary")
+		u.nav(func() { u.click(`header.top form.lang button[value="ru"]`) })
+		if lang := u.jsStr(`document.documentElement.lang`); lang != "ru" {
+			u.Errorf("on a phone: %q", lang)
+		}
+		u.logout()
+		u.open("/login")
+		if n := u.count("main.login form.lang button"); n != 2 {
+			u.Errorf("languages to switch to on the sign-in page: %d", n)
+		}
+		u.nav(func() { u.click(`main.login form.lang button[value="kk"]`) })
+		if lang := u.jsStr(`document.documentElement.lang`); lang != "kk" {
+			u.Errorf("on the sign-in page: %q", lang)
 		}
 	})
 }

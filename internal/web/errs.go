@@ -8,21 +8,18 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Кука tb_lang, иначе en; с токеном можно Accept-Language: у интерфейса браузер слал бы его сам и без куки давал русские тосты на английской странице.
+// Выбранный язык, иначе en; с токеном можно Accept-Language: у интерфейса браузер слал бы его сам и без куки давал русские тосты на английской странице.
 func apiLang(r *http.Request) string {
-	if ck, err := r.Cookie(langCookie); err == nil && i18n.ValidLang(ck.Value) {
-		return ck.Value
+	if l := chosenLang(r); l != "" {
+		return l
 	}
 	if authOf(r) != viaBearer {
 		return i18n.DefaultLng
 	}
 	for _, part := range strings.Split(r.Header.Get("Accept-Language"), ",") {
 		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))
-		switch {
-		case tag == i18n.LangRU || strings.HasPrefix(tag, i18n.LangRU+"-"):
-			return i18n.LangRU
-		case tag == i18n.LangEN || strings.HasPrefix(tag, i18n.LangEN+"-"):
-			return i18n.LangEN
+		if l, _, _ := strings.Cut(tag, "-"); i18n.ValidLang(l) {
+			return l
 		}
 	}
 	return i18n.DefaultLng

@@ -17,7 +17,7 @@ through MCP or REST, and everyone sees the same issues, sprints and history.
 - **Board, backlog, sprints, releases, reports** and JQL-style search.
 - **Your own workflow per project**: statuses, allowed transitions, WIP limits, checklists.
 - **Agents are first-class**: an MCP server is built in, every change has an author, personal tokens can be revoked.
-- **One Go binary** and Postgres. No frontend build. The UI is in English and Russian.
+- **One Go binary** and Postgres. No frontend build. The UI is in English, Russian and Kazakh.
 
 ## Quick start
 

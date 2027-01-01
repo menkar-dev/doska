@@ -339,6 +339,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			if via == viaCookie {
 				id, _ := c.sessionID(r)
 				ctx = service.WithBrowserSession(ctx, id)
+				ctx = context.WithValue(ctx, userLangKey{}, u.Lang)
 			}
 			if u != nil {
 				p, err := c.auth.PrincipalFor(ctx, u)
@@ -760,7 +761,7 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
   <button>{{call .T "login.submit"}}</button>
 </form>
 {{range .Links}}<a class="sso" href="{{.URL}}">{{call $.T "login.sso" .Label}}</a>
-{{end}}<form class="lang" method="get" action="/login"><input type="hidden" name="next" value="{{.Next}}"><button name="lang" value="{{.Other}}" title="{{call .T "top.lang.hint" (call .T (printf "lang.%s" .Other))}}">{{.OtherUpper}}</button></form>
+{{end}}<form class="lang" method="get" action="/login"><input type="hidden" name="next" value="{{.Next}}">{{range .Others}}<button name="lang" value="{{.Code}}" title="{{call $.T "top.lang.hint" (call $.T (printf "lang.%s" .Code))}}">{{.Upper}}</button> {{end}}</form>
 <p class="muted small">{{call .T "login.note"}}</p>
 <p class="small"><a href="https://github.com/menkar-dev/doska" target="_blank" rel="noopener noreferrer">{{call .T "foot.source"}}</a></p>
 </main></body></html>`))
@@ -776,13 +777,9 @@ func (c Config) loginData(r *http.Request, next, bad string) map[string]any {
 		}
 	}
 	lang := langOf(r)
-	other := i18n.LangRU
-	if lang == i18n.LangRU {
-		other = i18n.LangEN
-	}
 	return map[string]any{"Next": next, "Bad": bad, "Links": links, "Lang": lang,
-		"Other": other, "OtherUpper": strings.ToUpper(other),
-		"T": func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
+		"Others": otherLangs(lang),
+		"T":      func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
 }
 
 // только свой путь: браузер выбрасывает табы и переводы строк из URL, и «/<таб>/evil» стал бы «//evil»

@@ -1,8 +1,10 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,10 +19,20 @@ const jsPrefix = "js."
 
 // Accept-Language намеренно не смотрим: интерфейс английский, пока не выбрано обратное.
 func langOf(r *http.Request) string {
+	return cmp.Or(chosenLang(r), i18n.DefaultLng)
+}
+
+type userLangKey struct{}
+
+// chosenLang: of the signed-in person, else of this browser; empty — nobody chose.
+func chosenLang(r *http.Request) string {
+	if l, _ := r.Context().Value(userLangKey{}).(string); i18n.ValidLang(l) {
+		return l
+	}
 	if ck, err := r.Cookie(langCookie); err == nil && i18n.ValidLang(ck.Value) {
 		return ck.Value
 	}
-	return i18n.DefaultLng
+	return ""
 }
 
 var jsAlways = []string{"js.app.", "js.keys.", "js.go.", "js.help.", "js.jqlsuggest.", "js.command."}
@@ -62,14 +74,29 @@ func (c common) Tr(key string, args ...any) string {
 	return i18n.TrWith(c.Lang, key, c.names(), args...)
 }
 
-func (c common) OtherLang() string {
-	if c.Lang == i18n.LangEN {
-		return i18n.LangRU
-	}
-	return i18n.LangEN
+// LangOption is a language in the switch.
+type LangOption struct {
+	Code, Upper string
+	On          bool
 }
 
-func (c common) OtherLangUpper() string { return strings.ToUpper(c.OtherLang()) }
+func langOptions(lang string) []LangOption {
+	var out []LangOption
+	for _, l := range i18n.Langs {
+		out = append(out, LangOption{l, strings.ToUpper(l), l == lang})
+	}
+	return out
+}
+
+func otherLangs(lang string) []LangOption {
+	return slices.DeleteFunc(langOptions(lang), func(o LangOption) bool { return o.On })
+}
+
+func (c common) Langs() []LangOption { return langOptions(c.Lang) }
+
+func (c common) OtherLangs() []LangOption { return otherLangs(c.Lang) }
+
+func (c common) LangUpper() string { return strings.ToUpper(c.Lang) }
 
 func (c common) JSON() string { return jsMessages(c.Lang, c.Scripts, c.names()) }
 
@@ -89,15 +116,18 @@ func (c common) Stamp(v string) string {
 	return formatStamp(c.Lang, t.Local())
 }
 
+// 31.12.2026 in Russian and Kazakh
+func dayFirst(lang string) bool { return lang != i18n.LangEN }
+
 func formatDate(lang string, t time.Time) string {
-	if lang == i18n.LangRU {
+	if dayFirst(lang) {
 		return t.Format("02.01.2006")
 	}
 	return t.Format("Jan 2, 2006")
 }
 
 func formatStamp(lang string, t time.Time) string {
-	if lang == i18n.LangRU {
+	if dayFirst(lang) {
 		return t.Format("02.01.2006 15:04")
 	}
 	return t.Format("2006-01-02 15:04")
@@ -112,10 +142,17 @@ func (c common) PageTitle() string {
 }
 
 // только после входа; страница входа меняет язык своим параметром (GET /login?lang=)
-func routesLang(mux Mux, secure func(*http.Request) bool) {
+func (c Config) routesLang(mux Mux) {
 	mux.HandleFunc("POST /lang", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
-		setLang(w, r, r.PostFormValue("lang"), secure(r))
+		l := r.PostFormValue("lang")
+		if i18n.ValidLang(l) && authOf(r) == viaCookie {
+			if err := c.auth.SetLang(r.Context(), l); err != nil {
+				uiErr(w, r, err)
+				return
+			}
+		}
+		setLang(w, r, l, c.secure(r)) // for the sign-in page
 		http.Redirect(w, r, safeNext(r.PostFormValue("next")), http.StatusSeeOther)
 	})
 }

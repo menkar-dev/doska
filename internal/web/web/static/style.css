@@ -184,7 +184,9 @@ details.menu > summary::-webkit-details-marker { display: none; }
 @media (min-width: 761px) { .top .ph { display: none !important; } }
 .top .cmd-top, .top .hbtn { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
 .top .hbtn { min-width: var(--ctl-h); padding: 0 6px; }
-.top .hlang { margin: 0; }
+.top .hlang form { margin: 0; }
+.top .hlang .menu-box { min-width: 150px; }
+.top .hlang .o.on { font-weight: 600; }
 .top .cmd-top .ic { display: none; }
 @media (max-width: 1199px) { .top nav > a.second { display: none; } }
 /* one line with any font: the search field gives way, the sections do not */
@@ -942,6 +944,7 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .login form { display: flex; flex-direction: column; gap: var(--s3); }
 .login label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-s); color: var(--muted); }
 .login label input { color: var(--ink); }
+.login form.lang { flex-direction: row; }
 .login .bad { color: var(--ink); background: var(--bad-bg); border-left: 3px solid var(--bad); padding: 8px 10px; border-radius: var(--r-ctl); margin: 0; }
 .login button { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
 /* as specific as the rule that paints the buttons of forms */
@@ -1259,6 +1262,11 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 @media (min-width: 761px) and (max-width: 1360px) {
   .search input { width: 170px; }
   .top nav a, .more > summary { padding: 0 7px; }
+  :lang(kk) .top nav a, :lang(kk) .more > summary { padding: 0 5px; }
+}
+@media (min-width: 761px) and (max-width: 860px) {
+  :lang(kk) .top.f .search { flex-basis: 70px; min-width: 70px; }
+  :lang(kk) .top.f .search input { width: 100%; min-width: 0; }
 }
 
 .sprint-pick { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -1835,6 +1843,7 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
 .grp-name { font-weight: 600; }
 .grp-name.grp-none { color: var(--muted); font-weight: 500; font-style: italic; }
 .grp-meta { margin-left: auto; display: flex; align-items: center; gap: var(--s4); color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
+@media (max-width: 640px) { .search-results .grp-h { flex-wrap: wrap; } .search-results .grp-meta { padding-right: 4px; } }
 .grp-bar { width: 120px; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; display: inline-block; }
 .grp-bar i { display: block; height: 100%; background: var(--c-done); }
 .grp > ol.backlog { border: 0; border-radius: 0; margin: 0; }

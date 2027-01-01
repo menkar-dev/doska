@@ -261,6 +261,15 @@ func (s *AuthService) SessionUser(ctx context.Context, id string, now time.Time)
 	return userDTO(u), ok
 }
 
+// SetLang keeps the language the signed-in person chose.
+func (s *AuthService) SetLang(ctx context.Context, lang string) error {
+	p := PrincipalOf(ctx)
+	if p == nil {
+		return nil
+	}
+	return issue.SetLang(ctx, s.units, p.UserID, lang)
+}
+
 // see issue.OpenKnownMark
 func (s *AuthService) OpenKnownMark(ctx context.Context, userID int64, replaced string, issued, expires time.Time) (string, error) {
 	return issue.OpenKnownMark(ctx, s.units, userID, replaced, issued, expires)

@@ -187,7 +187,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 			if err != nil {
 				return d
 			}
-			if lang == i18n.LangRU {
+			if dayFirst(lang) {
 				return t.Format("02.01")
 			}
 			return t.Format("Jan 2")
@@ -197,7 +197,7 @@ func langFuncs(lang string, names i18n.Names) template.FuncMap {
 
 // «Dec 4, 08:51» (с годом, если не текущий) / «04.12.2026 08:51»
 func whenLang(lang string, t time.Time) string {
-	if lang == i18n.LangRU {
+	if dayFirst(lang) {
 		return t.Format("02.01.2006 15:04")
 	}
 	if t.Year() != time.Now().Year() {
@@ -207,7 +207,7 @@ func whenLang(lang string, t time.Time) string {
 }
 
 func shortLang(lang string, t time.Time) string {
-	if lang == i18n.LangRU {
+	if dayFirst(lang) {
 		return t.Format("02.01")
 	}
 	return t.Format("Jan 2")

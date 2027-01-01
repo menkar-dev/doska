@@ -43,6 +43,7 @@ type UserTx interface {
 	// created == false — такое имя уже есть.
 	InsertAgent(ctx context.Context, author string) (id int64, created bool, err error)
 	SetUserName(ctx context.Context, id int64, name string) error
+	SetUserLang(ctx context.Context, id int64, lang string) error
 	SetUserRole(ctx context.Context, id int64, role string) error
 	SetUserDisabled(ctx context.Context, id int64, disabled bool) error
 	SetPasswordHash(ctx context.Context, id int64, hash string) error

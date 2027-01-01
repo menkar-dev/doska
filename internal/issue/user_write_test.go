@@ -160,6 +160,10 @@ func (f *fakeUsers) SetUserName(_ context.Context, id int64, n string) error {
 	f.call("name")
 	return nil
 }
+func (f *fakeUsers) SetUserLang(context.Context, int64, string) error {
+	f.call("lang")
+	return nil
+}
 func (f *fakeUsers) SetUserRole(_ context.Context, id int64, r string) error {
 	f.rows[id].role = r
 	f.call("role")
