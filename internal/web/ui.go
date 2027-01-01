@@ -868,7 +868,7 @@ type column struct {
 	limits map[string]*int
 	Over   []overLimit
 	Add    bool // the workflow lets a new issue into the column
-	Total    int  // все карточки колонки в проекте и спринте, при любом фильтре; считается только при лимите
+	Total  int  // все карточки колонки в проекте и спринте, при любом фильтре; считается только при лимите
 }
 
 func (c *column) WIPText() string {
