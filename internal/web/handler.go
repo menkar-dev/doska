@@ -19,7 +19,7 @@ import (
 type app struct {
 	store   *store.Store
 	svc     *service.Service
-	pages   map[string]*pages
+	pages   map[string]func() *pages
 	limiter *Limiter
 	bench   *Limiter // checks and tests of the editor of extensions
 	// пусто — токена у сервиса нет

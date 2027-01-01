@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/menkar-dev/doska/internal/jql"
@@ -187,20 +188,28 @@ func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
 	}
 }
 
-// по набору на язык: функции языка замкнуты в наборе
-func loadPages(st *store.Store) (map[string]*pages, error) {
-	out := map[string]*pages{}
-	for _, l := range i18n.Langs {
-		p, err := loadPagesLang(st, l)
-		if err != nil {
-			return nil, err
-		}
-		out[l] = p
+// loadPages keeps a set for a language, as its functions are bound in the set. The default one is built at the start, so
+// a broken template is seen then; the others, of the same files, on the first use.
+func loadPages(st *store.Store) (map[string]func() *pages, error) {
+	first, err := loadPagesLang(st, i18n.DefaultLng)
+	if err != nil {
+		return nil, err
 	}
+	out := map[string]func() *pages{}
+	for _, l := range i18n.Langs {
+		out[l] = sync.OnceValue(func() *pages {
+			p, err := loadPagesLang(st, l)
+			if err != nil {
+				panic(err)
+			}
+			return p
+		})
+	}
+	out[i18n.DefaultLng] = func() *pages { return first }
 	return out, nil
 }
 
-func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)] }
+func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)]() }
 
 func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs(typeFuncs(lang, issue.StandardTypes)).Funcs((*app)(nil).rightFuncs(context.Background())).ParseFS(webFS, "web/layout.html")
