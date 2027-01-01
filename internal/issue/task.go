@@ -48,6 +48,7 @@ type Task struct {
 
 	FixVersionID *int64
 	FixVersion   string
+	ReleaseDate  string `json:"-"` // of the fix version
 	SprintID     *int64
 	SprintName   string
 	SprintState  string

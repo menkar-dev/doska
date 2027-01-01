@@ -155,7 +155,7 @@
   {{if .Fields}}{{$own := ""}}{{range .Fields}}{{if eq .Mode $.Mode}}{{$own = or .Label (tr .LabelKey)}}{{end}}{{end}}
   <details class="menu grp-own{{if $own}} on{{end}}">
     <summary title="{{if $own}}{{$own}}{{else}}{{tr "grp.fields"}}{{end}}" aria-label="{{tr "grp.fields"}}{{with $own}}: {{.}}{{end}}"><span>{{if $own}}{{$own}}{{else}}{{tr "grp.field"}}{{end}}</span><span aria-hidden="true">▾</span></summary>
-    <div class="menu-box" role="group" aria-label="{{tr "grp.fields"}}">{{$head := false}}{{range .Fields}}{{$name := or .Label (tr .LabelKey)}}{{if and .Label (not $head)}}{{$head = true}}<p class="grp-sub">{{tr "grp.custom"}}</p>{{end}}{{if .Off}}<span class="o off" aria-disabled="true" title="{{tr "grp.one_project"}}">{{$name}}</span>{{else}}<a class="o{{if eq .Mode $.Mode}} on{{end}}" href="{{groupURL $.Path $.Q .Mode}}" data-group-mode="{{.Mode}}" title="{{$name}}"{{if eq .Mode $.Mode}} aria-current="true"{{end}}>{{$name}}</a>{{end}}{{end}}</div>
+    <div class="menu-box" role="group" aria-label="{{tr "grp.fields"}}">{{$head := false}}{{range .Fields}}{{$name := or .Label (tr .LabelKey)}}{{if and .Label (not $head)}}{{$head = true}}<p class="grp-sub">{{tr "grp.custom"}}</p>{{end}}{{if .Off}}<span class="o off" role="link" aria-disabled="true" aria-label="{{$name}}. {{tr "grp.one_project"}}" title="{{tr "grp.one_project"}}">{{$name}}</span>{{else}}<a class="o{{if eq .Mode $.Mode}} on{{end}}" href="{{groupURL $.Path $.Q .Mode}}" data-group-mode="{{.Mode}}" title="{{$name}}"{{if eq .Mode $.Mode}} aria-current="true"{{end}}>{{$name}}</a>{{end}}{{end}}</div>
   </details>{{end}}</span></span>
 </div>{{end}}
 

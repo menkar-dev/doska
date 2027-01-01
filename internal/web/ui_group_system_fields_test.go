@@ -48,10 +48,15 @@ func TestBrowserGroupingBySystemFields(t *testing.T) {
 		u.click(`.yt-lane[data-group="p:1"] [data-add-card]`)
 		u.wait("the window starts with the priority", `document.getElementById("dlg-issue").open && document.querySelector("#dlg-issue select[name=priority]").value === "P1"`)
 
+		for mode, want := range map[string]string{"type": "task", "project": "shop"} {
+			u.open("/?sprint=&lanes=" + mode)
+			u.click(`.yt-lane [data-add-card]`)
+			u.wait("the window starts with the "+mode, `document.getElementById("dlg-issue").open && document.querySelector("#dlg-issue select[name=`+mode+`]").value === "`+want+`"`)
+		}
+
 		// the last card of a lane finished while it is open: the lane stays
-		u.open("/?project=shop&sprint=")
 		mine := u.task("shop", "Alone", map[string]any{"sprint": sp.ID, "status": "in_progress", "priority": "P3"})
-		u.open("/?project=shop&sprint=")
+		u.open("/?project=shop&sprint=&lanes=priority")
 		u.refreshMark()
 		u.api("PATCH", "/api/tasks/"+id(mine.ID), map[string]any{"status": "review"}, nil)
 		u.api("PATCH", "/api/tasks/"+id(mine.ID), map[string]any{"status": "qa"}, nil)

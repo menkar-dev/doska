@@ -66,7 +66,7 @@ var systemGroupings = groupings{
 	{Mode: "status", listOnly: true, read: byStatus},
 	{Mode: "priority", LabelKey: "badge.priority", read: byPriority},
 	{Mode: "type", LabelKey: "f.type", read: byType},
-	{Mode: "release", LabelKey: "f.release", noneList: "grp.no_release", noneLane: "grp.no_release", read: byRelease},
+	{Mode: "release", LabelKey: "f.release", noneList: "f.no_release", noneLane: "f.no_release", read: byRelease},
 	{Mode: "project", LabelKey: "f.project"},
 }
 
@@ -227,27 +227,13 @@ func byType(a *app, ctx context.Context, _ []*store.Task) func(*store.Task) grou
 }
 
 // Releases go by their date, those without one after them.
-func byRelease(a *app, ctx context.Context, tasks []*store.Task) func(*store.Task) groupValue {
-	date, read := map[int64]string{}, map[string]bool{}
-	for _, t := range tasks {
-		if t.FixVersionID == nil || read[t.Project] {
-			continue
-		}
-		read[t.Project] = true
-		versions, err := a.svc.Versions().List(ctx, t.Project, true)
-		if err != nil && !i18n.Abandoned(ctx, err) {
-			log.Printf("grouping: releases: %v", err)
-		}
-		for _, v := range versions {
-			date[v.ID] = v.ReleaseDate
-		}
-	}
+func byRelease(_ *app, _ context.Context, tasks []*store.Task) func(*store.Task) groupValue {
 	several := slices.ContainsFunc(tasks, func(t *store.Task) bool { return t.Project != tasks[0].Project })
 	return func(t *store.Task) groupValue {
 		if t.FixVersionID == nil {
 			return noValue
 		}
-		v := groupValue{Kind: "release", Key: "v:" + strconv.FormatInt(*t.FixVersionID, 10), Name: t.FixVersion, rank: cmp.Or(date[*t.FixVersionID], "9999")}
+		v := groupValue{Kind: "release", Key: "v:" + strconv.FormatInt(*t.FixVersionID, 10), Name: t.FixVersion, rank: cmp.Or(t.ReleaseDate, "9999")}
 		if several {
 			v.Of = t.ProjectName
 		}

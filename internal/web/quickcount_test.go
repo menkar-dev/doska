@@ -58,7 +58,7 @@ func TestCountColumnsOfAQueueOfSprints(t *testing.T) {
 // Two projects with a limit of 2 hold four cards together; the one with three is over its own.
 func TestLimitsOfAllProjectsAddUp(t *testing.T) {
 	two := 2
-	projects := []*service.ProjectDTO{{Key: "a", Name: "Alpha"}, {Key: "b", Name: "Beta"}, {Key: "old", Name: "Old", Archived: true}}
+	projects := []*service.ProjectDTO{{Key: "a", Name: "Alpha"}, {Key: "b", Name: "Beta"}}
 	board := func(cards ...string) *column {
 		c := &column{Key: "qa", limits: map[string]*int{"a": &two, "b": &two, "old": &two}}
 		for _, p := range cards {

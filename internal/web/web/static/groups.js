@@ -54,22 +54,23 @@
   } catch (e) { /* хранилище недоступно */ }
 
   let n = 0;
-  const setup = (shown) => {
+  // was: what was folded before a live refresh; nothing folds or unfolds by itself before the reader's eyes
+  const setup = (was) => {
     const off = load(store), on = load(storeOpen), dflt = defaultCollapsed();
+    const busy = groups().some((g) => !g.hasAttribute("data-group-done"));
     for (const g of groups()) {
       const body = g.querySelector(".grp-body") || g;
       if (!body.id) body.id = "grp-body-" + ++n;
       const b = g.querySelector("[data-group-toggle]");
       if (b) b.setAttribute("aria-controls", body.id);
-      // a lane finished before the reader's eyes stays as it was
-      const done = g.hasAttribute("data-group-done") && !(shown && shown.has(id(g)));
+      const done = g.hasAttribute("data-group-done") && (was && was.has(id(g)) ? was.get(id(g)) : busy);
       apply(g, off.has(id(g)) || ((dflt || done) && !on.has(id(g))));
     }
     paint();
   };
   setup();
   // после refresh разметка приходит развёрнутой
-  if (window.TB && window.TB.hooks) window.TB.hooks.push({ save: () => new Set(groups().filter((g) => !g.classList.contains("collapsed")).map(id)), restore: setup });
+  if (window.TB && window.TB.hooks) window.TB.hooks.push({ save: () => new Map(groups().map((g) => [id(g), g.classList.contains("collapsed")])), restore: setup });
   // пишем только тронутые: остальные следуют настройке доски
   const persist = (list) => {
     const off = load(store), on = load(storeOpen);

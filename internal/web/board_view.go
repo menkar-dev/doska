@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,10 +24,9 @@ type boardLane struct {
 	Points     int
 	DonePoints int
 	DoneCards  int
-	Folded     bool // all done while another lane is not: comes folded
 }
 
-func (l *boardLane) done() bool { return l.Cards > 0 && l.DoneCards == l.Cards }
+func (l *boardLane) Done() bool { return l.Cards > 0 && l.DoneCards == l.Cards }
 
 func (l *boardLane) Header() bool { return l.Kind != "none" }
 
@@ -96,11 +94,6 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, by *grouping) []*b
 		}
 	}
 	sort.SliceStable(order, func(i, j int) bool { return order[i].before(order[j].groupValue) })
-	if slices.ContainsFunc(order, func(l *boardLane) bool { return !l.done() }) {
-		for _, l := range order {
-			l.Folded = l.done()
-		}
-	}
 	if len(order) == 0 { // пустая доска всё равно показывает дорожку «остальное»
 		l := newLane(groupValue{Kind: "uncat", Key: "uncat"})
 		l.NoValue = by.noneLane

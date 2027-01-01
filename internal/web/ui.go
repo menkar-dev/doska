@@ -884,11 +884,11 @@ type overLimit struct {
 	Cards, Limit int
 }
 
-// limit gives the column of the board of all projects the sum of their limits; one project without a limit leaves no number.
+// limit gives the column of the board of all projects the sum of their limits, archived ones only when they are shown; one project without a limit leaves no number.
 func (c *column) limit(projects []*service.ProjectDTO) {
 	sum, all := 0, true
 	for _, p := range projects {
-		if n, ok := c.limits[p.Key]; ok && !p.Archived {
+		if n, ok := c.limits[p.Key]; ok {
 			if all = all && n != nil; n != nil {
 				sum += *n
 			}
@@ -899,7 +899,14 @@ func (c *column) limit(projects []*service.ProjectDTO) {
 	}
 }
 
-func (c *column) limited() bool { return c.WIP != nil || len(c.limits) > 0 }
+func (c *column) limited() bool {
+	for _, n := range c.limits {
+		if n != nil {
+			return true
+		}
+	}
+	return c.WIP != nil
+}
 
 // InSprint: a card added to the column joins the sprint of the board.
 func (c *column) InSprint() bool { return c.Category != "backlog" || c.SprintQueue }
@@ -1278,7 +1285,7 @@ func countColumns(ctx context.Context, list func(context.Context, store.Filter) 
 			continue
 		}
 		for _, p := range projects {
-			if l := c.limits[p.Key]; l != nil && !p.Archived && n[c.Key][p.Key] > *l {
+			if l := c.limits[p.Key]; l != nil && n[c.Key][p.Key] > *l {
 				c.Over = append(c.Over, overLimit{p.Name, n[c.Key][p.Key], *l})
 			}
 		}

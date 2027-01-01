@@ -125,8 +125,8 @@
 {{end}}
 {{range $l := .Lanes}}
   {{if $l.Header}}
-  <div class="yt-lane" data-lane="{{$l.Key}}" data-group="{{$l.Key}}"{{if $l.Folded}} data-group-done{{end}}>
-    <button type="button" class="tw" data-group-toggle aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) (and (eq $l.Kind "option" "priority" "release" "project") $l.Name) (and (eq $l.Kind "type") (typeLabel $l.Name)) (who $l.Name) (tr (or (and (eq $l.NoValue "grp.no_value") $l.NoValue) "brd.uncategorized")))}}" title="{{tr "brd.lane_hint"}}">▾</button>
+  <div class="yt-lane" data-lane="{{$l.Key}}" data-group="{{$l.Key}}"{{if $l.Done}} data-group-done{{end}}>
+    <button type="button" class="tw" data-group-toggle aria-expanded="true" aria-label="{{tr "brd.lane_toggle" (or (and $l.Epic $l.Epic.Title) (and (eq $l.Kind "option" "priority" "release" "project") $l.Name) (and (eq $l.Kind "type") (typeLabel $l.Name)) (who $l.Name) (tr (or (and (eq $l.NoValue "grp.no_value" "f.no_release") $l.NoValue) "brd.uncategorized")))}}" title="{{tr "brd.lane_hint"}}">▾</button>
     {{if $l.Epic}}{{template "tid" $l.Epic}} <b>{{$l.Epic.Title}}</b>
     {{else if eq $l.Kind "option" "project" "release"}}{{with $l.Color}}<span class="grp-dot" style="--c:{{.}}"></span>{{end}}<b title="{{$l.Name}}">{{$l.Name}}</b>{{with $l.Of}} <span class="muted">{{.}}</span>{{end}}
     {{else if eq $l.Kind "priority"}}<span class="prio p{{slice $l.Name 1}}" title="{{tr "brd.priority"}}">{{$l.Name}}</span>
