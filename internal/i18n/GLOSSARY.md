@@ -127,7 +127,7 @@ Chosen by the translator, in the same spirit; waiting for a look by a native spe
 | collapse, expand | свернуть, развернуть | жию, жаю |
 | link (URL) | ссылка | сілтеме |
 | event | событие | оқиға |
-| roadmap | дорожная карта | жол картасы |
+| roadmap | роадмап | роадмап in the header, жол картасы elsewhere |
 | inbox | входящие | кіріс |
 | critical, high, normal, low | критичный, высокий, обычный, низкий | өте жоғары, жоғары, қалыпты, төмен |
 | undo | вернуть, отменить действие | қайтару |

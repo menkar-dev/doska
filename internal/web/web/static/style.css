@@ -1262,7 +1262,10 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 @media (min-width: 761px) and (max-width: 1360px) {
   .search input { width: 170px; }
   .top nav a, .more > summary { padding: 0 7px; }
+  :lang(kk) .top nav a, :lang(kk) .more > summary { padding: 0 5px; }
 }
+@media (min-width: 761px) and (max-width: 860px) { :lang(kk) .search input { width: 130px; } }
+@media (max-width: 640px) { .search-results .grp-meta { padding-right: 4px; } }
 
 .sprint-pick { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .srow > .sprint-pick { margin-top: 4px; }
