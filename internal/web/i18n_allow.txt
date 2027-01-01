@@ -1,10 +1,4 @@
 # Исключения охранного теста (i18n_guard_test.go). Формат: область | файл | литерал или * (весь файл) | причина.
-go | store/member_refs_migration.go | * | разовая миграция данных: запись журнала об отброшенных участниках
-go | store/assignee_migration.go | * | one-off data migration: audit entry about names left without a link
-go | store/plan_rights_migration.go | * | one-off data migration: audit entry about the granted rights
-go | store/ready_matrix_migration.go | * | one-off data migration: role and scheme names are data, the audit entry is history
-go | store/standard_scheme_migration.go | * | one-off data migration: role names are data, the audit entries are history
-go | store/sprint_tails_migration.go | * | разовая миграция данных: разбор записей журнала, написанных по-русски до ключей событий
 go | store/standard_workflow.go | * | процесс Standard — данные, имена статусов хранятся в базе
 go | issue/types.go | * | the standard issue types as they are seeded: input aliases are data
 go | issue/latin.go | * | Russian letters and their Latin ones, for keys
@@ -48,6 +42,7 @@ go | issue/links.go | is blocked by | подписи типов связей в 
 go | issue/links.go | is the parent of (epic → issue) | подписи типов связей в /api/meta и MCP — для агентов
 go | issue/links.go | is a subtask of | подписи типов связей в /api/meta и MCP — для агентов
 go | issue/links.go | is duplicated by | подписи типов связей в /api/meta и MCP — для агентов
+go | store/pgstore.go | the database is from a version before 0.12.0: update the board to 0.12.0 first, then to this version | message to the operator at start
 go | store/pgstore.go | the database schema is older than this binary | сообщение оператору при старте
 go | store/pgstore.go | the database does not respond: %w | сообщение оператору при старте
 go | store/write.go | the database schema is newer than this binary | сообщение оператору при старте

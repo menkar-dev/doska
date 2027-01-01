@@ -13,10 +13,10 @@ import (
 
 // The list only shrinks. The *_kit.go helpers (!prod) are not in the production build.
 var storeInfra = map[string]string{
-	"standard_workflow.go":       "посев стандартного процесса",
-	"pgdriver.go":                "драйвер pg",
-	"pgstore.go":                 "открытие pg и миграции",
-	"write.go":                   "транзакция записи и помощники запросов",
+	"standard_workflow.go": "посев стандартного процесса",
+	"pgdriver.go":          "драйвер pg",
+	"pgstore.go":           "открытие pg и миграции",
+	"write.go":             "транзакция записи и помощники запросов",
 }
 
 // access to the DB field (handing the base to a helper) is not a query
