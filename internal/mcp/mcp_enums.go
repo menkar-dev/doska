@@ -104,7 +104,7 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 			langs = append(langs, l)
 		}
 		sch.Properties["lang"] = &jsonschema.Schema{Type: "string", Enum: langs,
-			Description: "language of error messages and history texts: en (default), ru or kk"}
+			Description: "language of errors and history texts, en by default"}
 	}
 	var zero In
 	f, ok := reflect.TypeOf(zero).FieldByName("Author")

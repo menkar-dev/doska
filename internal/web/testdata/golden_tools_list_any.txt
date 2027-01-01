@@ -21,7 +21,7 @@
       "description": "issue: number (12) or key (TSK-12)"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -91,7 +91,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -133,7 +133,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -170,7 +170,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -276,7 +276,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -341,7 +341,7 @@
       "description": "issue you work on: number (12) or key (TSK-12)"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -376,7 +376,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -415,7 +415,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -456,7 +456,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -518,7 +518,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -565,7 +565,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -629,7 +629,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -716,7 +716,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -806,7 +806,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -860,7 +860,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -974,7 +974,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1011,7 +1011,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1048,7 +1048,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1085,7 +1085,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1130,7 +1130,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1167,7 +1167,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1207,7 +1207,7 @@
       "type": "boolean"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1234,7 +1234,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1262,7 +1262,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1297,7 +1297,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1338,7 +1338,7 @@
       "type": "boolean"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1370,7 +1370,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1417,7 +1417,7 @@
       "type": "boolean"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1448,7 +1448,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1487,7 +1487,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1519,7 +1519,7 @@
       "type": "boolean"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1563,7 +1563,7 @@
       "description": "issue: number (12) or key (TSK-12)"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1612,7 +1612,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1647,7 +1647,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1675,7 +1675,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1719,7 +1719,7 @@
       "description": "left issue: number (12) or key (TSK-12)"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1789,7 +1789,7 @@
       "type": "boolean"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1817,7 +1817,7 @@
       "type": "boolean"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1845,7 +1845,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1923,7 +1923,7 @@
       "type": "boolean"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -1990,7 +1990,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2029,7 +2029,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2074,7 +2074,7 @@
       "description": "issue: number (12) or key (TSK-12)"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2132,7 +2132,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2171,7 +2171,7 @@
       "description": "what to move: number or key"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2208,7 +2208,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2269,7 +2269,7 @@
       "type": "object"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2320,7 +2320,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2380,7 +2380,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2426,7 +2426,7 @@
     "additionalProperties": false,
     "properties": {
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2463,7 +2463,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2516,7 +2516,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2565,7 +2565,7 @@
       "type": "integer"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2700,7 +2700,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2741,7 +2741,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2825,7 +2825,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2869,7 +2869,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2918,7 +2918,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -2975,7 +2975,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3024,7 +3024,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3060,7 +3060,7 @@
       "description": "left issue: number (12) or key (TSK-12)"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3102,7 +3102,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3160,7 +3160,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3210,7 +3210,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3277,7 +3277,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3521,7 +3521,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3655,7 +3655,7 @@
       ]
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
@@ -3717,7 +3717,7 @@
       "type": "string"
      },
      "lang": {
-      "description": "language of error messages and history texts: en (default), ru or kk",
+      "description": "language of errors and history texts, en by default",
       "enum": [
        "en",
        "ru",
