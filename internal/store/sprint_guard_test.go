@@ -98,8 +98,7 @@ func sprintViolations(t *testing.T, fset *token.FileSet, name string, f *ast.Fil
 	return out
 }
 
-var kitSprintWrites = map[string]string{
-}
+var kitSprintWrites = map[string]string{}
 
 func kitSQLOnly(name string, v []string) []string {
 	var out []string

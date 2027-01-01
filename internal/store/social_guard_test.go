@@ -38,8 +38,7 @@ var socialWrites = []struct {
 	{"entries", writeTable("entries"), map[string]bool{"entry_repo.go": true, "journal_status_ids.go": true}},
 }
 
-var kitSocialWrites = map[string]string{
-}
+var kitSocialWrites = map[string]string{}
 
 const socialSQLMsg = "вне репозитория"
 
