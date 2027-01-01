@@ -102,7 +102,8 @@ func TestBrowserScreenSpace(t *testing.T) {
 		u.js(`(() => { const s = document.querySelector(".yt-sprint"), b = s.querySelector("b"), bar = s.querySelector(".bar-mini").getBoundingClientRect();
   return {First: Math.min(...[...document.querySelectorAll(".board .card")].map((c) => c.getBoundingClientRect().top)), Bar: bar.width, BarRight: bar.right, Name: Math.abs(bar.top + bar.height / 2 - b.getBoundingClientRect().top - b.getBoundingClientRect().height / 2),
     Cut: b.scrollWidth > b.clientWidth, Target: Math.min(...[...document.querySelectorAll(".yt-seg > *")].map((e) => e.getBoundingClientRect().height))}; })()`, &m)
-		if m.First > 300 || m.Bar < 30 || m.BarRight > 390 || m.Name > 4 || !m.Cut || m.Target < 36 {
+		// the switch of groups has a line to itself
+		if m.First > 320 || m.Bar < 30 || m.BarRight > 390 || m.Name > 4 || !m.Cut || m.Target < 36 {
 			u.Errorf("phone: %+v", m)
 		}
 		u.open("/backlog?project=spc")
