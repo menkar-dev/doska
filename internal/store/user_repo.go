@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -217,6 +219,12 @@ func (r userTx) InsertOwnerRow(ctx context.Context, username, author, name strin
 		return 0, err
 	}
 	return id, r.bindBuiltin(ctx, id)
+}
+
+// AgentUsername is the login of an agent row. "~" fails the check of a person's name, so nobody can take it.
+func AgentUsername(author string) string {
+	h := sha256.Sum256([]byte(author))
+	return "~" + hex.EncodeToString(h[:8])
 }
 
 func (r userTx) InsertAgent(ctx context.Context, author string) (int64, bool, error) {

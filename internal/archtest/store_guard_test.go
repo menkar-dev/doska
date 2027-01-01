@@ -13,15 +13,7 @@ import (
 
 // The list only shrinks. The *_kit.go helpers (!prod) are not in the production build.
 var storeInfra = map[string]string{
-	"sprint_tails_migration.go":  "миграция хвостов закрытых спринтов",
-	"directory_migration.go":     "миграция справочника пользователей и токенов",
-	"roles_migration.go":         "миграция ролей, групп и схем прав",
-	"member_refs_migration.go":   "миграция участников проекта на внешние ключи",
-	"assignee_migration.go":      "migration: strict assignee link",
-	"plan_rights_migration.go":   "migration: rights split from edit",
 	"standard_workflow.go":       "посев стандартного процесса",
-	"assignee_role_migration.go": "migration: the @assignee row and member check",
-	"author_migration.go":        "migration: the issue author and the @author row",
 	"pgdriver.go":                "драйвер pg",
 	"pgstore.go":                 "открытие pg и миграции",
 	"write.go":                   "транзакция записи и помощники запросов",

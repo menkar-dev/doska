@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -160,22 +159,6 @@ func PgURL(t testing.TB, s *Store) string {
 		t.Fatal("the board was not opened by OpenMem")
 	}
 	return u.(string)
-}
-
-// pgxTx is a transaction of the kind the Go migration steps run in.
-func pgxTx(t testing.TB, s *Store) pgx.Tx {
-	t.Helper()
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, PgURL(t, s))
-	if err != nil {
-		t.Fatal(err)
-	}
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { tx.Rollback(ctx); conn.Close(ctx) })
-	return tx
 }
 
 func MustVal[T any](v T, err error) T {

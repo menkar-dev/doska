@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/url"
 	"os"
-	"sort"
 	"strings"
 	"testing"
 
@@ -57,37 +56,6 @@ func pgApplyFile(t *testing.T, db *sql.DB, name string) {
 	}
 }
 
-func pgQueryStrings(t *testing.T, db *sql.DB, q string, args ...any) []string {
-	t.Helper()
-	rows, err := db.Query(q, args...)
-	if err != nil {
-		t.Fatalf("%s: %v", q, err)
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, s)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	sort.Strings(out)
-	return out
-}
-
-func pgCount(t *testing.T, db *sql.DB, table string) int {
-	t.Helper()
-	var n int
-	if err := db.QueryRow(`SELECT count(*) FROM ` + table).Scan(&n); err != nil {
-		t.Fatalf("count %s: %v", table, err)
-	}
-	return n
-}
-
 func pgTry(t *testing.T, db *sql.DB, stmts ...string) error {
 	t.Helper()
 	tx, err := db.BeginTx(context.Background(), nil)
@@ -116,7 +84,10 @@ const (
 
 func TestPgSchemaBehavior(t *testing.T) {
 	db := pgFreshDB(t)
-	pgApplyFile(t, db, "schema_pg.sql")
+	pgApplyFile(t, db, "schema.sql")
+	// the statements below name no status
+	MustExec(t, db, `INSERT INTO workflow_statuses(id, workflow_id, key, label, category, pos) VALUES (1, 1, 'todo', 'To Do', 'backlog', 0)`)
+	MustExec(t, db, `ALTER TABLE tasks ALTER COLUMN status_id SET DEFAULT 1`)
 
 	cases := []struct {
 		name  string
@@ -133,7 +104,7 @@ func TestPgSchemaBehavior(t *testing.T) {
 		{"ранг с заглавной", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,created_at,updated_at) VALUES ('t','p','A1',now(),now())`}, "23514"},
 		{"ранг уникален", []string{pgSetupProjects, pgSetupTask, `INSERT INTO tasks(title,project,rank,created_at,updated_at) VALUES ('t','p','a1',now(),now())`}, "23505"},
 		{"seq уникален в проекте", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,seq,created_at,updated_at) VALUES ('t','p','a1',1,now(),now())`, `INSERT INTO tasks(title,project,rank,seq,created_at,updated_at) VALUES ('t','p','a2',1,now(),now())`}, "23505"},
-		{"пустой заголовок", []string{`INSERT INTO tasks(title,rank,created_at,updated_at) VALUES ('  ','a1',now(),now())`}, "23514"},
+		{"пустой заголовок", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,created_at,updated_at) VALUES ('  ','p','a1',now(),now())`}, "23514"},
 		{"цвет метки", []string{`INSERT INTO labels(key,name,color,created_at) VALUES ('k','k','red',now())`}, "23514"},
 		{"префикс проекта", []string{`INSERT INTO projects(key,name,workflow_id,prefix,created_at) VALUES ('p','P',1,'a1',now())`}, "23514"},
 		{"категория статуса", []string{`INSERT INTO workflow_statuses(workflow_id,key,label,category,pos) VALUES (1,'x','X','прочее',9)`}, "23514"},

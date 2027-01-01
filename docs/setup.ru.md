@@ -402,6 +402,8 @@ docker compose run --rm --no-deps pgbackup once preupdate
 git pull && docker compose up -d --build
 ```
 
+Доску старше 0.12.0 сначала обновите до 0.12.0. Копию, снятую более старой версией, тоже восстанавливайте с 0.12.0.
+
 С опубликованным образом последняя строка - `docker compose pull && docker compose up -d`. `scripts/deploy.sh` делает всё
 это сам.
 

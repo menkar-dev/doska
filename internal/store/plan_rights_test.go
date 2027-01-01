@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/issue"
@@ -32,4 +33,24 @@ func TestFreshBoardGrants(t *testing.T) {
 	if len(rows) != 1 || !slices.Contains(rows[0].Grants[issue.PermPlan], issue.RoleKeyDeveloper) {
 		t.Errorf("developer does not plan: %+v", rows)
 	}
+}
+
+// The standard scheme, written out.
+func standardRows() []string {
+	var out []string
+	for role, perms := range map[string]string{
+		"administrator": "browse create edit assign take plan transition comment delete manage_sprints administer",
+		"developer":     "browse create edit transition comment take assign plan",
+		"contributor":   "browse create comment take",
+		"reporter":      "browse create comment",
+		"viewer":        "browse",
+		"@assignee":     "edit transition comment take",
+		"@author":       "edit transition comment take",
+	} {
+		for _, p := range strings.Fields(perms) {
+			out = append(out, "Default/"+role+"/"+p)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

@@ -396,6 +396,8 @@ docker compose run --rm --no-deps pgbackup once preupdate
 git pull && docker compose up -d --build
 ```
 
+A board older than 0.12.0 is updated to 0.12.0 first. A copy made by an older version is restored with 0.12.0 too.
+
 With the published image the last line is `docker compose pull && docker compose up -d`. `scripts/deploy.sh` does all of it.
 
 **To go back**, [restore](#backups) that dump and start the previous image; it does not start on a newer database.

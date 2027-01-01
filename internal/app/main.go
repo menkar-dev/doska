@@ -120,7 +120,7 @@ func Main() {
 		if err := store.MigratePG(context.Background(), url); err != nil {
 			log.Fatalf("миграция: %v", err)
 		}
-		log.Printf("схема Postgres на версии %d", len(store.PgMigrations))
+		log.Printf("схема Postgres на версии %d", store.SchemaVersion())
 		return
 	}
 	dir := dataDir()
