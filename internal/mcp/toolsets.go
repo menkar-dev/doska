@@ -206,7 +206,7 @@ func compactTool(t *mcp.Tool) *mcp.Tool {
 		case name == "author" && p.Deprecated:
 			p.Description, p.Deprecated = "agent name, with the shared token only", false
 		case name == "verbose" && strings.HasPrefix(p.Description, "the full "):
-			p.Description = "full response instead of the short one"
+			p.Description = "full response"
 		}
 	}
 	c.InputSchema = sch
