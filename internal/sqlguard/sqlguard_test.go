@@ -83,7 +83,7 @@ var exceptions = map[string]exception{
 	"internal/store/sprint_repo.go:scanSprints":                   {"9326b219", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintCols/sprintOwnCols/sprintOrder — литералы"},
 	"internal/store/standard_workflow.go:column":                  {"da906461", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест (миграция)"},
 	"internal/store/task_repo.go:CardCounts":                      {"6a697dce", "of — литерал с `?` и AndVis (предикат видимости из принципала), project идёт плейсхолдером"},
-	"internal/store/task_repo.go:List":                            {"2bba11ad", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), MineSQL — literals with `?`, ORDER BY из словаря, LIMIT — int"},
+	"internal/store/task_repo.go:List":                            {"fc803814", "where — литералы с `?`, VisSQL, jq.Where/jq.Order из компилятора JQL (колонки из словаря, значения `?`), col — литералы вызовов in(), MineSQL — literals with `?`, ORDER BY из словаря, LIMIT — int"},
 	"internal/store/write.go:StringList":                          {"a94b218d", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/report_repo.go:OpenCounts":                    {"700f1bbb", "FlowCatSQL/OpenBlockerSQL — константы, vis — VisSQL (плейсхолдеры)"},
 	"internal/store/report_repo.go:FlowSums":                      {"f6b86c32", "col — tasks/points, proj — константа или VisSQL"},
