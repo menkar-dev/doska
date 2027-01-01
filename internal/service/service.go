@@ -1,4 +1,4 @@
-// Package service is the entry point of the adapters (docs/service-layer.md).
+// Package service is the entry point of the adapters.
 package service
 
 import (

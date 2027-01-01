@@ -48,14 +48,12 @@ Any other MCP client: `http://127.0.0.1:8095/mcp` with `Authorization: Bearer <t
 
 | | |
 |---|---|
-| [Features](docs/features.md) | what the board can do |
-| [Setup](docs/setup.md) | settings, access, backups, [moving from SQLite](docs/setup.md#coming-from-sqlite) |
-| [Permissions](docs/permissions.md) | roles, rights, schemes |
-| [Custom fields](docs/fields.md) | fields of your own |
-| [Issue types](docs/issue-types.md) | types of your own |
+| [Setup](docs/setup.md) | settings, access, backups, updates, [moving from SQLite](docs/setup.md#coming-from-sqlite) |
+| [Permissions](docs/setup.md#permissions) | roles and rights |
+| [Git](docs/setup.md#git-branches-commits-pull-requests-and-tests-in-issues) | branches, pull requests and tests in an issue |
 | [Rules in Lua](docs/extensions.md) | checks and actions on a change |
 | [Runner](docs/runner.md) | start an agent from an issue |
-| [Git](docs/setup.md#git-branches-commits-pull-requests-and-tests-in-issues) | branches, pull requests and tests in an issue |
+| [Release notes](CHANGELOG.md) | what is new |
 
 ## License
 

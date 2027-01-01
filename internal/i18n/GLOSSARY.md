@@ -1,6 +1,6 @@
 # Kazakh glossary
 
-The only place where the Kazakh terms of `kk.json` are decided. Change a term here first, then in the catalogue.
+Kazakh terms of `kk.json`. Change a term here first, then in the catalogue.
 
 | English | Russian | Kazakh |
 |---|---|---|
@@ -34,7 +34,7 @@ The only place where the Kazakh terms of `kk.json` are decided. Change a term he
 
 ## Further terms
 
-Chosen by the translator, in the same spirit; waiting for a look by a native speaker.
+Not yet checked by a native speaker.
 
 | English | Russian | Kazakh |
 |---|---|---|
@@ -134,5 +134,5 @@ Chosen by the translator, in the same spirit; waiting for a look by a native spe
 
 ## Style
 
-- Cyrillic, polite form («таңдаңыз»), short. Buttons are nouns of action: «Сақтау», «Жою».
+- Cyrillic, short, polite form («таңдаңыз»). Buttons are nouns of action: «Сақтау», «Жою».
 - Keys, JQL, REST, MCP, Lua, SP, WIP and code stay as they are.
