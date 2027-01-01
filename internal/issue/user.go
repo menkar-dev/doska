@@ -49,6 +49,7 @@ type User struct {
 	Disabled    bool
 	HasPassword bool
 	CreatedAt   string
+	Lang        string // of the interface; empty: as the browser says
 }
 
 // owner — администратор всегда; блокировка — отдельно.

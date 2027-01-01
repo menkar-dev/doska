@@ -339,6 +339,7 @@ func (c Config) requireAuth(next http.Handler) http.Handler {
 			if via == viaCookie {
 				id, _ := c.sessionID(r)
 				ctx = service.WithBrowserSession(ctx, id)
+				ctx = context.WithValue(ctx, userLangKey{}, u.Lang)
 			}
 			if u != nil {
 				p, err := c.auth.PrincipalFor(ctx, u)

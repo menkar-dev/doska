@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -18,10 +19,20 @@ const jsPrefix = "js."
 
 // Accept-Language намеренно не смотрим: интерфейс английский, пока не выбрано обратное.
 func langOf(r *http.Request) string {
+	return cmp.Or(chosenLang(r), i18n.DefaultLng)
+}
+
+type userLangKey struct{}
+
+// chosenLang: of the signed-in person, else of this browser; empty — nobody chose.
+func chosenLang(r *http.Request) string {
+	if l, _ := r.Context().Value(userLangKey{}).(string); i18n.ValidLang(l) {
+		return l
+	}
 	if ck, err := r.Cookie(langCookie); err == nil && i18n.ValidLang(ck.Value) {
 		return ck.Value
 	}
-	return i18n.DefaultLng
+	return ""
 }
 
 var jsAlways = []string{"js.app.", "js.keys.", "js.go.", "js.help.", "js.jqlsuggest.", "js.command."}
@@ -131,10 +142,17 @@ func (c common) PageTitle() string {
 }
 
 // только после входа; страница входа меняет язык своим параметром (GET /login?lang=)
-func routesLang(mux Mux, secure func(*http.Request) bool) {
+func (c Config) routesLang(mux Mux) {
 	mux.HandleFunc("POST /lang", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
-		setLang(w, r, r.PostFormValue("lang"), secure(r))
+		l := r.PostFormValue("lang")
+		if i18n.ValidLang(l) && authOf(r) == viaCookie {
+			if err := c.auth.SetLang(r.Context(), l); err != nil {
+				uiErr(w, r, err)
+				return
+			}
+		}
+		setLang(w, r, l, c.secure(r)) // for the sign-in page
 		http.Redirect(w, r, safeNext(r.PostFormValue("next")), http.StatusSeeOther)
 	})
 }

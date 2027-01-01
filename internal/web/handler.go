@@ -84,7 +84,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 	cfg.routesLogin(mux)
 	cfg.routesCode(mux)
 	a.routesSecondStep(mux, cfg)
-	routesLang(mux, cfg.secure)
+	cfg.routesLang(mux)
 	// attach_file несёт файл в base64 (×4/3) плюс конверт
 	mcpMax := int64(10<<20)*4/3 + 1<<20
 	if max, ok := svc.Attachments().Limits(); ok {
