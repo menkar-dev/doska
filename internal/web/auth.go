@@ -779,7 +779,7 @@ func (c Config) loginData(r *http.Request, next, bad string) map[string]any {
 	lang := langOf(r)
 	return map[string]any{"Next": next, "Bad": bad, "Links": links, "Lang": lang,
 		"Others": otherLangs(lang),
-		"T": func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
+		"T":      func(key string, args ...any) string { return i18n.Tr(lang, key, args...) }}
 }
 
 // только свой путь: браузер выбрасывает табы и переводы строк из URL, и «/<таб>/evil» стал бы «//evil»
