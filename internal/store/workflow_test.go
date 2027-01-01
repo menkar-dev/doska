@@ -70,7 +70,7 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	if !LogHas(t, s, b, "Status «Ревью» → «Делаем»: project workflow edited") {
 		t.Fatal("нет события о переезде")
 	}
-	if LogHas(t, s, a, "изменён процесс проекта") {
+	if LogHas(t, s, a, "project workflow edited") {
 		t.Fatal("событие на карточке, которая никуда не ехала")
 	}
 	w, _ := issue.LoadWorkflow(context.Background(), s.WorkflowRepo(), wf.ID)
@@ -89,6 +89,14 @@ func TestDeleteStatusWithMappingAndMerge(t *testing.T) {
 	audit, _ := s.Audit(ctx, 10)
 	if len(audit) == 0 || !strings.Contains(audit[0].Text, "Workflow «Строгий»") || audit[0].Author != "test" {
 		t.Fatalf("журнал настроек: %+v", audit)
+	}
+	// an empty status goes without a target
+	in.Statuses, in.Mapping = in.Statuses[:2], nil
+	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Moved != 0 || len(plan.Moves) != 0 {
+		t.Fatalf("пустой статус: %v %+v", err, plan)
+	}
+	if w, _ := issue.LoadWorkflow(ctx, s.WorkflowRepo(), wf.ID); w.Status("dropped") != nil {
+		t.Fatal("пустой статус не удалён")
 	}
 }
 
@@ -175,7 +183,7 @@ func TestMigrationRollbackMidway(t *testing.T) {
 	if p, _ := s.Project(ctx, "infra"); p.WorkflowID == wf.ID {
 		t.Fatal("процесс проекта сменился, хотя миграция упала")
 	}
-	if Status(t, s, a) != "todo" || LogHas(t, s, a, "изменён процесс") {
+	if Status(t, s, a) != "todo" || LogHas(t, s, a, "project workflow changed") {
 		t.Fatal("карточка уехала, хотя миграция упала")
 	}
 

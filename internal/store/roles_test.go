@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-	"strconv"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
@@ -11,8 +10,6 @@ import (
 )
 
 // A copy of a live database is used only with DOSKA_LIVE_DB_COPY.
-
-func itoa64(v int64) string { return strconv.FormatInt(v, 10) }
 
 func checkLegacyAgrees(t *testing.T, s *Store) {
 	t.Helper()
@@ -74,19 +71,19 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	for _, m := range ms {
 		got[m.Subject] = m.Role
 	}
-	if len(ms) != 2 || got[itoa64(eve)] != issue.RoleKeyDeveloper {
+	if len(ms) != 2 || got[Itoa(eve)] != issue.RoleKeyDeveloper {
 		t.Fatalf("прежний путь не записал роль: %v", got)
 	}
-	member("bravo", issue.SubjectUser, itoa64(vic), issue.RoleKeyViewer)
+	member("bravo", issue.SubjectUser, Itoa(vic), issue.RoleKeyViewer)
 	_, err = issue.CreateGroup(ctx, units, "qa", "QA", []int64{eve})
 	Must(t, err)
 	member("bravo", issue.SubjectGroup, "qa", issue.RoleKeyDeveloper)
 	Must(t, s.SetMember(ctx, "alfa", eve, RoleViewer))
 	checkLegacyAgrees(t, s)
-	member("alfa", issue.SubjectUser, itoa64(eve), "")
+	member("alfa", issue.SubjectUser, Itoa(eve), "")
 	_, err = issue.CreateRole(ctx, units, "ghost", "Ghost")
 	Must(t, err)
-	member("alfa", issue.SubjectUser, itoa64(vic), "ghost")
+	member("alfa", issue.SubjectUser, Itoa(vic), "ghost")
 	sc, err := issue.CreateScheme(ctx, units, "Read only", map[string][]string{issue.PermBrowse: {issue.RoleKeyDeveloper}})
 	Must(t, err)
 	Must(t, issue.SetProjectScheme(ctx, units, "bravo", sc.ID, nil, ""))
@@ -99,11 +96,11 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	}
 
 	Must(t, issue.SetProjectScheme(ctx, units, "bravo", 0, nil, ""))
-	member("bravo", issue.SubjectUser, itoa64(vic), issue.RoleKeyViewer)
+	member("bravo", issue.SubjectUser, Itoa(vic), issue.RoleKeyViewer)
 	if old, _ := s.UserRepo().Memberships(ctx, vic); old["bravo"] != RoleEditor {
 		t.Fatalf("vic сам Viewer и через группу Developer: %q", old["bravo"])
 	}
-	member("bravo", issue.SubjectUser, itoa64(vic), "")
+	member("bravo", issue.SubjectUser, Itoa(vic), "")
 	_, err = issue.CreateGroup(ctx, units, "readers", "Readers", []int64{vic, eve})
 	Must(t, err)
 	member("bravo", issue.SubjectGroup, "readers", issue.RoleKeyViewer)

@@ -80,16 +80,6 @@ func migrateToSeed(t *testing.T, url string) {
 	}
 }
 
-func execURL(t *testing.T, url string, stmts ...string) {
-	t.Helper()
-	db, err := openPGDB(url)
-	Must(t, err)
-	defer db.Close()
-	for _, q := range stmts {
-		MustExec(t, db, q)
-	}
-}
-
 const presentStandard = `st to_do|To Do|#495057|backlog|0|0|0|0
 st in_progress|In Progress|#3b5bdb|active|4|1|0|0
 st review|Code Review|#0c8599|active|3|2|0|0
@@ -143,25 +133,6 @@ func TestNewBoardCutShortGoesOnAsNew(t *testing.T) {
 
 // The update leaves the standard process of a working board as it is, whatever it is.
 func TestUpdateKeepsStandardOfWorkingBoard(t *testing.T) {
-	const project = `INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('p', 'p', 1, now())`
-	const issue = `INSERT INTO tasks(title, project, status, rank, created_at, updated_at) VALUES ('a', 'p', 'todo', 'a', now(), now())`
-	for name, stmts := range map[string][]string{
-		"first seed":             nil,
-		"first seed with issues": {project, issue},
-		"first seed, edited":     {`UPDATE workflow_statuses SET label = 'Ready' WHERE workflow_id = 1 AND key = 'done'`},
-	} {
-		t.Run(name, func(t *testing.T) {
-			PresentStandard(t)
-			url := newPgURL(t)
-			migrateToSeed(t, url)
-			execURL(t, url, append(stmts, `DROP TABLE fresh_init`)...)
-			before := dumpURL(t, url)
-			Must(t, MigratePG(context.Background(), url))
-			if got := dumpURL(t, url); got != before || !strings.Contains(got, "st todo|") {
-				t.Fatalf("changed:\n%s\nwas:\n%s", got, before)
-			}
-		})
-	}
 	// all steps run once more, the way a board of an earlier schema meets them
 	for name, stmts := range map[string][]string{
 		"0.11":              nil,

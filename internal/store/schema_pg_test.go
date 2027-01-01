@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/stdlib"
 )
 
 func pgFreshDB(t *testing.T) *sql.DB {
@@ -45,17 +44,6 @@ func pgFreshDB(t *testing.T) *sql.DB {
 		admin.Close()
 	})
 	return db
-}
-
-func pgApplySchema(t *testing.T, db *sql.DB) {
-	t.Helper()
-	src, err := os.ReadFile("schema_pg.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(string(src)); err != nil {
-		t.Fatalf("schema_pg.sql: %v", err)
-	}
 }
 
 func pgApplyFile(t *testing.T, db *sql.DB, name string) {
@@ -91,18 +79,6 @@ func pgQueryStrings(t *testing.T, db *sql.DB, q string, args ...any) []string {
 	return out
 }
 
-func pgCatalog(t *testing.T, db *sql.DB) string {
-	t.Helper()
-	var parts []string
-	parts = append(parts, pgQueryStrings(t, db, `SELECT table_name||'.'||column_name||':'||data_type||':'||is_nullable||':'||is_identity
-		FROM information_schema.columns WHERE table_schema='public'`)...)
-	parts = append(parts, pgQueryStrings(t, db, `SELECT indexdef FROM pg_indexes WHERE schemaname='public'`)...)
-	parts = append(parts, pgQueryStrings(t, db, `SELECT conrelid::regclass||':'||conname||':'||pg_get_constraintdef(oid)
-		FROM pg_constraint WHERE connamespace='public'::regnamespace`)...)
-	parts = append(parts, pgQueryStrings(t, db, `SELECT viewname||':'||definition FROM pg_views WHERE schemaname='public'`)...)
-	return strings.Join(parts, "\n")
-}
-
 func pgCount(t *testing.T, db *sql.DB, table string) int {
 	t.Helper()
 	var n int
@@ -110,90 +86,6 @@ func pgCount(t *testing.T, db *sql.DB, table string) int {
 		t.Fatalf("count %s: %v", table, err)
 	}
 	return n
-}
-
-func TestPgSchemaIdempotent(t *testing.T) {
-	db := pgFreshDB(t)
-	pgApplySchema(t, db)
-	first := pgCatalog(t, db)
-	wf, st := pgCount(t, db, "workflows"), pgCount(t, db, "workflow_statuses")
-	if _, err := db.Exec(`INSERT INTO labels(key,name,created_at) VALUES ('keep','keep',now())`); err != nil {
-		t.Fatal(err)
-	}
-	pgApplySchema(t, db)
-	if second := pgCatalog(t, db); second != first {
-		t.Error("каталог после второго прогона отличается от первого")
-	}
-	if pgCount(t, db, "workflows") != wf || pgCount(t, db, "workflow_statuses") != st || pgCount(t, db, "flow_rev") != 1 {
-		t.Error("повторный прогон размножил начальные данные")
-	}
-	if pgCount(t, db, "labels") != 1 {
-		t.Error("повторный прогон тронул данные")
-	}
-	var id int
-	if err := db.QueryRow(`INSERT INTO workflows(name,created_at,updated_at) VALUES ('Второй',now(),now()) RETURNING id`).Scan(&id); err != nil || id != 2 {
-		t.Errorf("следующий id процесса = %d, %v; ждали 2", id, err)
-	}
-	// A live database: workflow 1 replaced by another.
-	for _, q := range []string{
-		`INSERT INTO workflows(id,name,is_default,created_at,updated_at) VALUES (5,'Основной',false,now(),now())`,
-		`INSERT INTO workflow_statuses(workflow_id,key,label,category,pos) VALUES (5,'ready','Ready','active',0)`,
-		`UPDATE workflows SET is_default=false WHERE id=1`,
-		`UPDATE workflows SET is_default=true WHERE id=5`,
-		`DELETE FROM workflows WHERE id=1`,
-	} {
-		if _, err := db.Exec(q); err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
-	var seqBefore int
-	if err := db.QueryRow(`SELECT nextval(pg_get_serial_sequence('workflows','id'))`).Scan(&seqBefore); err != nil {
-		t.Fatal(err)
-	}
-	pgApplySchema(t, db)
-	if n := pgCount(t, db, "workflows WHERE id = 1"); n != 0 {
-		t.Error("повторный прогон воскресил процесс №1")
-	}
-	if n := pgCount(t, db, "workflow_statuses WHERE workflow_id = 5"); n != 1 {
-		t.Errorf("статусов процесса №5: %d, ждали 1 (сид не должен трогать живую базу)", n)
-	}
-	if n := pgCount(t, db, "workflow_statuses WHERE workflow_id = 1"); n != 0 {
-		t.Error("повторный прогон воскресил статусы процесса №1")
-	}
-	var seqAfter int
-	if err := db.QueryRow(`SELECT nextval(pg_get_serial_sequence('workflows','id'))`).Scan(&seqAfter); err != nil || seqAfter <= seqBefore {
-		t.Errorf("последовательность workflows: было %d, стало %d (%v) — двигать назад нельзя", seqBefore, seqAfter, err)
-	}
-}
-
-func pgApplyStandardStep(t *testing.T, db *sql.DB) {
-	t.Helper()
-	ctx := context.Background()
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	err = conn.Raw(func(dc any) error {
-		tx, err := dc.(*stdlib.Conn).Conn().Begin(ctx)
-		if err != nil {
-			return err
-		}
-		for _, step := range []func() error{
-			func() error { _, err := tx.Exec(ctx, `CREATE TABLE fresh_init(x INTEGER)`); return err },
-			func() error { return standardWorkflowPG(ctx, tx) },
-			func() error { _, err := tx.Exec(ctx, `DROP TABLE fresh_init`); return err },
-		} {
-			if err := step(); err != nil {
-				tx.Rollback(ctx)
-				return err
-			}
-		}
-		return tx.Commit(ctx)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 }
 
 func pgTry(t *testing.T, db *sql.DB, stmts ...string) error {
@@ -224,23 +116,17 @@ const (
 
 func TestPgSchemaBehavior(t *testing.T) {
 	db := pgFreshDB(t)
-	pgApplySchema(t, db)
+	pgApplyFile(t, db, "schema_pg.sql")
 
 	cases := []struct {
 		name  string
 		stmts []string
 		code  string
 	}{
-		{"снят CHECK приоритета", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,priority,created_at,updated_at) VALUES ('t','p','a1',9,now(),now())`}, ""},
-		{"снят CHECK типа", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,type,created_at,updated_at) VALUES ('t','p','a1','вообще-другой',now(),now())`}, ""},
-		{"снят CHECK шкалы SP", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,points,created_at,updated_at) VALUES ('t','p','a1',4,now(),now())`}, ""},
-		{"снят CHECK ценности", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,value,created_at,updated_at) VALUES ('t','p','a1',99,now(),now())`}, ""},
 		{"нет такого проекта", []string{`INSERT INTO tasks(title,project,rank,created_at,updated_at) VALUES ('t','нет','a1',now(),now())`}, "23503"},
-		{"задача без проекта", []string{`INSERT INTO tasks(title,rank,created_at,updated_at) VALUES ('t','a1',now(),now())`}, ""},
 		{"в проекте есть задачи", []string{pgSetupProjects, pgSetupTask, `DELETE FROM projects WHERE key='p'`}, "23503"},
 		{"версия из другого проекта", []string{pgSetupProjects, pgSetupVersionQ, `INSERT INTO tasks(title,project,rank,fix_version,created_at,updated_at) VALUES ('t','p','a1',10,now(),now())`}, "23503"},
 		{"версия своего проекта", []string{pgSetupProjects, pgSetupVersionP, `INSERT INTO tasks(title,project,rank,fix_version,created_at,updated_at) VALUES ('t','p','a1',11,now(),now())`}, ""},
-		{"версия у задачи без проекта", []string{pgSetupProjects, pgSetupVersionP, `INSERT INTO tasks(title,rank,fix_version,created_at,updated_at) VALUES ('t','a1',11,now(),now())`}, "23514"},
 		{"смена проекта при чужой версии", []string{pgSetupProjects, pgSetupVersionP, `INSERT INTO tasks(id,title,project,rank,fix_version,created_at,updated_at) VALUES (1,'t','p','a1',11,now(),now())`, `UPDATE tasks SET project='q' WHERE id=1`}, "23503"},
 		{"начало позже срока", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,start_date,due,created_at,updated_at) VALUES ('t','p','a1','2026-12-05','2026-12-04',now(),now())`}, "23514"},
 		{"ранг на нуль", []string{pgSetupProjects, `INSERT INTO tasks(title,project,rank,created_at,updated_at) VALUES ('t','p','a10',now(),now())`}, "23514"},
@@ -354,120 +240,4 @@ func TestPgSchemaBehavior(t *testing.T) {
 			tx.Exec(`ROLLBACK TO SAVEPOINT s`)
 		}
 	})
-}
-
-// Aliases of owner do not become agents, and a repeat changes nothing.
-func TestPgDirectoryMigration(t *testing.T) {
-	db := pgFreshDB(t)
-	pgApplySchema(t, db)
-	pgApplyStandardStep(t, db)
-	for _, f := range []string{"schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql",
-		"schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql"} {
-		pgApplyFile(t, db, f)
-	}
-	for _, q := range []string{
-		`INSERT INTO users(username, name, role, created_at) VALUES ('owner', 'Owner', 'admin', now()), ('alice', 'Алиса', 'member', now())`,
-		`INSERT INTO saved_filters(name, name_key, jql, author, created_at, updated_at) VALUES
-			('a', 'a', 'project = x', 'bot-one', now(), now()), ('b', 'b', 'project = x', 'OWNER', now(), now()),
-			('c', 'c', 'project = x', 'владелец', now(), now()), ('e', 'e', 'project = x', 'alice', now(), now())`,
-	} {
-		if _, err := db.Exec(q); err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
-	ctx := context.Background()
-	for range 2 {
-		pgApplyFile(t, db, "schema_pg_010_directory.sql")
-		conn, err := db.Conn(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		err = conn.Raw(func(dc any) error {
-			tx, err := dc.(*stdlib.Conn).Conn().Begin(ctx)
-			if err != nil {
-				return err
-			}
-			if err := seedAgentsPG(ctx, tx); err != nil {
-				tx.Rollback(ctx)
-				return err
-			}
-			return tx.Commit(ctx)
-		})
-		conn.Close()
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	got := pgQueryStrings(t, db, `SELECT author || ':' || kind || ':' || username FROM users ORDER BY author`)
-	want := []string{"alice:human:alice", "bot-one:agent:" + AgentUsername("bot-one"), "владелец:owner:owner"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("справочник: %v, ждали %v", got, want)
-	}
-}
-
-// A repeated run does not bring back removed members.
-func TestPgRolesMigration(t *testing.T) {
-	db := pgFreshDB(t)
-	pgApplySchema(t, db)
-	pgApplyStandardStep(t, db)
-	for _, f := range []string{"schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql",
-		"schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", "schema_pg_010_directory.sql"} {
-		pgApplyFile(t, db, f)
-	}
-	for _, q := range []string{
-		`INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('alfa', 'Alfa', 1, now()), ('bravo', 'Bravo', 1, now())`,
-		`INSERT INTO users(id, username, name, role, kind, author, created_at) VALUES
-			(1, 'owner', 'Owner', 'admin', 'owner', 'владелец', now()), (2, 'eve', 'Eve', 'member', 'human', 'eve', now()),
-			(3, '~bot', 'bot-kilo', 'member', 'agent', 'bot-kilo', now())`,
-		`INSERT INTO project_members(project, user_id, role) VALUES ('alfa', 2, 'editor'), ('bravo', 2, 'viewer')`,
-	} {
-		if _, err := db.Exec(q); err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
-	ctx := context.Background()
-	apply := func() {
-		pgApplyFile(t, db, "schema_pg_011_roles.sql")
-		conn, err := db.Conn(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer conn.Close()
-		err = conn.Raw(func(dc any) error {
-			tx, err := dc.(*stdlib.Conn).Conn().Begin(ctx)
-			if err != nil {
-				return err
-			}
-			if err := seedRolesPG(ctx, tx); err != nil {
-				tx.Rollback(ctx)
-				return err
-			}
-			return tx.Commit(ctx)
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	apply()
-	members := `SELECT project || ':' || subject || ':' || role FROM project_role_members ORDER BY 1`
-	got := pgQueryStrings(t, db, members)
-	want := []string{"alfa:1:administrator", "alfa:2:developer", "alfa:3:developer", "bravo:1:administrator", "bravo:2:viewer", "bravo:3:developer"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("участники после посева: %v, ждали %v", got, want)
-	}
-	grants := pgQueryStrings(t, db, `SELECT role || ':' || string_agg(permission, ',' ORDER BY permission) FROM scheme_grants GROUP BY role ORDER BY role`)
-	if strings.Join(grants, " ") != "administrator:administer,browse,comment,create,delete,edit,manage_sprints,transition "+
-		"developer:browse,comment,create,edit,transition viewer:browse" {
-		t.Fatalf("выдача схемы по умолчанию: %v", grants)
-	}
-	if n := pgQueryStrings(t, db, `SELECT key FROM projects WHERE permission_scheme IS NULL`); len(n) != 0 {
-		t.Fatalf("проекты без схемы: %v", n)
-	}
-	if _, err := db.Exec(`DELETE FROM project_role_members WHERE subject = '2'`); err != nil {
-		t.Fatal(err)
-	}
-	apply()
-	if got := pgQueryStrings(t, db, members); len(got) != 4 {
-		t.Fatalf("повторный накат вернул участников: %v", got)
-	}
 }

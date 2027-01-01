@@ -230,7 +230,7 @@ func TestPgMigrationStandardScheme(t *testing.T) {
 					t.Errorf("right %s is lost", g)
 				}
 			}
-			MustExec(t, db, `DELETE FROM schema_version WHERE version = `+itoa(int64(at+1)))
+			MustExec(t, db, `DELETE FROM schema_version WHERE version = `+Itoa(int64(at+1)))
 			after := memberRefsStrings(t, db, noticeRows)
 			migrate(at + 1)
 			check()

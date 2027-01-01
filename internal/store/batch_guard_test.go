@@ -35,33 +35,3 @@ func TestStoreHasNoBulkDecisions(t *testing.T) {
 		})
 	}
 }
-
-var batchForbidden = map[string]bool{
-	"ValidCategory": true, "AllowedFrom": true, "FirstOf": true, "LoadWorkflow": true,
-	"Invalid": true, "NotFound": true, "Conflict": true, "Forbidden": true, "FailureOf": true,
-}
-
-func TestBatchRepositoryHasNoDecisions(t *testing.T) {
-	fset, files := storeSources(t)
-	f, ok := files["task_tx.go"]
-	if !ok {
-		t.Fatal("нет task_tx.go: сторож смотрит не на тот файл")
-	}
-	found := false
-	ast.Inspect(f, func(n ast.Node) bool {
-		switch x := n.(type) {
-		case *ast.FuncDecl:
-			if x.Name.Name == "Savepoint" {
-				found = true
-			}
-		case *ast.Ident:
-			if batchForbidden[x.Name] {
-				t.Errorf("%s: %s — решение вне internal/issue", fset.Position(x.Pos()), x.Name)
-			}
-		}
-		return true
-	})
-	if !found {
-		t.Fatal("в task_tx.go нет Savepoint: сторож смотрит не на тот файл")
-	}
-}

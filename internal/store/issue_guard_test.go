@@ -17,6 +17,7 @@ var issueRepoForbidden = map[string]bool{
 	"CheckTitle": true, "CheckText": true, "CheckPoints": true, "CheckDate": true, "CheckDue": true,
 	"CheckSpan": true, "CheckHours": true, "CheckValue": true, "ParsePriority": true,
 	"CanMove": true, "TransitionErr": true, "UnknownStatusErr": true, "MapTo": true, "ReachesCategory": true,
+	"ValidCategory": true, "AllowedFrom": true, "FirstOf": true, "LoadWorkflow": true, "FailureOf": true,
 }
 
 func TestIssueRepositoryHasNoDecisions(t *testing.T) {
@@ -40,30 +41,8 @@ func TestIssueRepositoryHasNoDecisions(t *testing.T) {
 	}
 }
 
-func TestNoCreateTxInStore(t *testing.T) {
-	files, _ := filepath.Glob("*.go")
-	if len(files) == 0 {
-		t.Fatal("сторож не нашёл исходников store")
-	}
-	fset := token.NewFileSet()
-	for _, p := range files {
-		if strings.HasSuffix(p, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, d := range f.Decls {
-			if fn, ok := d.(*ast.FuncDecl); ok && fn.Name.Name == "createTx" {
-				t.Errorf("%s: createTx вернулся в store — сценарий создания в internal/issue", fset.Position(fn.Pos()))
-			}
-		}
-	}
-}
-
 var updateDecisions = map[string]bool{
-	"updateTx": true, "CanMove": true, "TransitionErr": true, "ReachesCategory": true,
+	"createTx": true, "updateTx": true, "CanMove": true, "TransitionErr": true, "ReachesCategory": true,
 	"SprintLeaveStatus": true, "SprintEnterStatus": true, "checkTransition": true, "askRules": true,
 	"evalTransitionRules": true, "sprintMoveStatus": true,
 	"applyChecks": true, "ApplyChecks": true,

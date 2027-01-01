@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+const matrixStamp = `'2026-01-01T00:00:00.000Z'`
+
 func TestPgMigrationAuthor(t *testing.T) {
 	ctx := context.Background()
 	raw := PgAdminURL(t)
@@ -56,8 +58,10 @@ func TestPgMigrationAuthor(t *testing.T) {
 		if rights := effectiveRights(t, s.DB); !slices.Equal(rights, before) {
 			t.Errorf("rights: %v, were %v", rights, before)
 		}
-		if _, err := s.DB.Exec(`INSERT INTO project_role_members(project, user_id, role) VALUES ('alpha', 71, '@author')`); err == nil {
-			t.Error("a member of @author was stored")
+		for _, role := range []string{"@author", "@assignee"} {
+			if _, err := s.DB.Exec(`INSERT INTO project_role_members(project, user_id, role) VALUES ('alpha', 72, ?)`, role); err == nil {
+				t.Errorf("a member of %s was stored", role)
+			}
 		}
 	}
 	Must(t, MigratePG(ctx, url))
@@ -65,7 +69,7 @@ func TestPgMigrationAuthor(t *testing.T) {
 	Must(t, err)
 	defer s.Close()
 	check(s)
-	MustExec(t, s.DB, `DELETE FROM schema_version WHERE version > `+itoa(int64(at)))
+	MustExec(t, s.DB, `DELETE FROM schema_version WHERE version > `+Itoa(int64(at)))
 	Must(t, MigratePG(ctx, url))
 	check(s)
 

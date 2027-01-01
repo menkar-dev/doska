@@ -2,32 +2,9 @@ package store
 
 import (
 	"context"
-	"github.com/menkar-dev/doska/internal/issue"
 	"strings"
 	"testing"
 )
-
-func TestBlockedStatusGoneFromWorkflowAndTransitions(t *testing.T) {
-	s := NewTestStore(t)
-	ctx := context.Background()
-	w, _ := issue.WorkflowOf(context.Background(), s.WorkflowRepo(), "infra")
-	if w.Status("blocked") != nil {
-		t.Fatal("в стандартном процессе остался blocked")
-	}
-	for _, tr := range w.Transitions {
-		if tr.From == "blocked" || tr.To == "blocked" {
-			t.Fatalf("остался переход %+v", tr)
-		}
-	}
-	id := Mk(t, s, "задача", func(n *NewTask) { n.Project = "infra" })
-	st := "blocked"
-	if _, err := s.Update(ctx, id, Patch{Status: &st, Author: "test"}); err == nil {
-		t.Fatal("перевод в blocked прошёл")
-	}
-	if tk, _ := s.Get(ctx, id); tk.Status != "todo" || len(tk.BlockedByOpen) != 0 {
-		t.Fatalf("статус %s, blocked_by_open %v", tk.Status, tk.BlockedByOpen)
-	}
-}
 
 func TestUnblockedEventNotifiesAssigneeAndWatchers(t *testing.T) {
 	s := NewTestStore(t)

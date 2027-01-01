@@ -260,43 +260,6 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 	}
 }
 
-func TestAdminRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "admin_repo.go") }
-
-func TestTaskRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "task_tx.go") }
-func TestLinkRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "link_repo.go") }
-func TestAttachmentRepositoryWritesItsTables(t *testing.T) {
-	repositoryWritesItsTables(t, "attachment_repo.go")
-}
-
-func TestNotificationRepositoryWritesItsTables(t *testing.T) {
-	repositoryWritesItsTables(t, "notifications_repo.go")
-}
-
-func repositoryWritesItsTables(t *testing.T, file string) {
-	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
-	if err != nil {
-		t.Fatalf("сторож не нашёл %s: %v", file, err)
-	}
-	written := map[string]bool{}
-	ast.Inspect(f, func(n ast.Node) bool {
-		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-			if q, err := strconv.Unquote(lit.Value); err == nil {
-				for _, w := range adminTableWrites {
-					if w.re.MatchString(q) {
-						written[w.table] = true
-					}
-				}
-			}
-		}
-		return true
-	})
-	for _, w := range adminTableWrites {
-		if _, ok := w.files[file]; ok && !written[w.table] {
-			t.Errorf("%s не пишет %s, а сторож это разрешает", file, w.table)
-		}
-	}
-}
-
 func TestAdminGuardCatches(t *testing.T) {
 	const src = `package store
 
@@ -476,10 +439,10 @@ func TestAdminKitExceptionsStillWrite(t *testing.T) {
 	}
 }
 
-func TestPeopleRepositoriesWriteTheirTables(t *testing.T) {
+func TestRepositoriesWriteTheirTables(t *testing.T) {
 	for _, w := range adminTableWrites {
 		for file, why := range w.files {
-			if why != "репозиторий" || file == "admin_repo.go" {
+			if why != "репозиторий" {
 				continue
 			}
 			f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
