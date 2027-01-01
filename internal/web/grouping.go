@@ -228,13 +228,19 @@ func byType(a *app, ctx context.Context, _ []*store.Task) func(*store.Task) grou
 
 // Releases go by their date, those without one after them.
 func byRelease(a *app, ctx context.Context, tasks []*store.Task) func(*store.Task) groupValue {
-	versions, err := a.svc.Versions().List(ctx, "", true)
-	if err != nil && !i18n.Abandoned(ctx, err) {
-		log.Printf("grouping: releases: %v", err)
-	}
-	date := map[int64]string{}
-	for _, v := range versions {
-		date[v.ID] = v.ReleaseDate
+	date, read := map[int64]string{}, map[string]bool{}
+	for _, t := range tasks {
+		if t.FixVersionID == nil || read[t.Project] {
+			continue
+		}
+		read[t.Project] = true
+		versions, err := a.svc.Versions().List(ctx, t.Project, true)
+		if err != nil && !i18n.Abandoned(ctx, err) {
+			log.Printf("grouping: releases: %v", err)
+		}
+		for _, v := range versions {
+			date[v.ID] = v.ReleaseDate
+		}
 	}
 	several := slices.ContainsFunc(tasks, func(t *store.Task) bool { return t.Project != tasks[0].Project })
 	return func(t *store.Task) groupValue {
