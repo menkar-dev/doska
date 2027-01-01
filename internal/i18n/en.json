@@ -1126,6 +1126,7 @@
   "brd.aria_lanes": ", swimlanes by %s",
   "brd.wip_title": "Cards / WIP limit",
   "brd.wip_limit": ": limit %d",
+  "brd.wip_over": "Over the limit: %s, %d of %d",
   "brd.collapse": "Collapse the column",
   "brd.collapse_aria": "Collapse %s",
   "brd.expand": "Expand the column",

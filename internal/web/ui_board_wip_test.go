@@ -2,7 +2,10 @@
 
 package web
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestBrowserBoardWIPOver(t *testing.T) {
 	uiTest(t, func(u *U) {
@@ -37,5 +40,31 @@ func TestBrowserBoardWIPOver(t *testing.T) {
 		u.api("PATCH", "/api/tasks/"+id(c.ID), map[string]any{"status": "doing"}, nil)
 		u.waitRefreshed("колонка сверх лимита")
 		u.wait("3 / 1", `document.querySelector('.colh[data-col="doing"] .n').textContent.trim() === "3 / 1"`)
+	})
+}
+
+// The limit belongs to each project: two projects at their limit are not over it together.
+func TestBrowserWIPOfAllProjects(t *testing.T) {
+	uiTest(t, func(u *U) {
+		wf := u.workflow("WIP", laneStatuses, nil)
+		u.projectWithWorkflow("one", "One", wf)
+		u.projectWithWorkflow("two", "Two", wf)
+		a := u.task("one", "A", map[string]any{"status": "doing"})
+		u.task("two", "B", map[string]any{"status": "doing", "type": "bug"})
+		u.login()
+		const head = `document.querySelector('.colh[data-col="doing"]')`
+		u.open("/?sprint=")
+		u.wait("доска", u.inCol(a.ID, "doing"))
+		if got := u.text(`.colh[data-col="doing"] .n`); got != "2 / 2" || u.jsBool(head+`.classList.contains("over")`) {
+			u.Errorf("both at the limit: %q", got)
+		}
+		u.task("one", "C", map[string]any{"status": "doing"})
+		for _, path := range []string{"/?sprint=", "/?sprint=&jql=type+%3D+bug"} {
+			u.open(path)
+			u.wait("red", head+`?.classList.contains("over")`)
+			if hint := u.jsStr(head + `.querySelector(".n").title`); !strings.Contains(hint, "One, 2") || strings.Contains(hint, "Two") {
+				u.Errorf("%s: who is over: %q", path, hint)
+			}
+		}
 	})
 }

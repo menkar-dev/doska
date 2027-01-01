@@ -36,6 +36,8 @@ type TaskFilter struct {
 	CountInto *int
 	// вместо списка — число задач по ключам статусов
 	CountByStatus map[string]int
+	// the same by status and project
+	CountByProject map[string]map[string]int
 }
 
 type CardCount struct{ Comments, Files int }

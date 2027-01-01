@@ -1139,6 +1139,7 @@
   "brd.aria_lanes": ", дорожки: %s",
   "brd.wip_title": "Карточек / лимит WIP",
   "brd.wip_limit": ": лимит %d",
+  "brd.wip_over": "Сверх лимита: %s, %d из %d",
   "brd.collapse": "Свернуть колонку",
   "brd.collapse_aria": "Свернуть %s",
   "brd.expand": "Развернуть колонку",

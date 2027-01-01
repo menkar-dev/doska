@@ -563,6 +563,25 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		}
 		return nil, scanCounts(rows, f.CountByStatus)
 	}
+	if f.CountByProject != nil {
+		rows, err := r.q.QueryContext(ctx, `SELECT st.status_key, t.project, COUNT(*) FROM `+taskFrom+cond+` GROUP BY st.status_key, t.project`, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var status, project string
+			var n int
+			if err := rows.Scan(&status, &project, &n); err != nil {
+				return nil, err
+			}
+			if f.CountByProject[status] == nil {
+				f.CountByProject[status] = map[string]int{}
+			}
+			f.CountByProject[status][project] = n
+		}
+		return nil, rows.Err()
+	}
 	q := `SELECT ` + taskCols + ` FROM ` + taskFrom + cond
 	switch {
 	case jq != nil && jq.Order != "":

@@ -864,10 +864,10 @@ type column struct {
 	SprintQueue bool
 	// on the board without a sprint: of the status only what waits in an open sprint is in the column
 	sprintOnly bool
-	// разные лимиты на один ключ — числа нет
-	wipMixed bool
-	seen     int  // сколько процессов описывают этот ключ
-	Add      bool // the workflow lets a new issue into the column
+	// on the board of all projects: the limit of each, nil where the status has none
+	limits map[string]*int
+	Over   []overLimit
+	Add    bool // the workflow lets a new issue into the column
 	Total    int  // все карточки колонки в проекте и спринте, при любом фильтре; считается только при лимите
 }
 
@@ -878,7 +878,28 @@ func (c *column) WIPText() string {
 	return strconv.Itoa(len(c.Cards)) + " / " + strconv.Itoa(*c.WIP)
 }
 
-func (c *column) Over() bool { return c.WIP != nil && c.Total > *c.WIP }
+// overLimit is a project with more cards in a column than its limit; no name on the board of one project.
+type overLimit struct {
+	Project      string
+	Cards, Limit int
+}
+
+// limit gives the column of the board of all projects the sum of their limits; one project without a limit leaves no number.
+func (c *column) limit(projects []*service.ProjectDTO) {
+	sum, all := 0, true
+	for _, p := range projects {
+		if n, ok := c.limits[p.Key]; ok && !p.Archived {
+			if all = all && n != nil; n != nil {
+				sum += *n
+			}
+		}
+	}
+	if all && sum > 0 {
+		c.WIP = &sum
+	}
+}
+
+func (c *column) limited() bool { return c.WIP != nil || len(c.limits) > 0 }
 
 // InSprint: a card added to the column joins the sprint of the board.
 func (c *column) InSprint() bool { return c.Category != "backlog" || c.SprintQueue }
@@ -1053,11 +1074,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 					if allSprints && c.Category == "backlog" && st.Category != "backlog" {
 						c.Category = st.Category
 					}
-					// лимит только если все процессы с этим ключом согласны
-					c.seen++
-					if (c.WIP == nil) != (st.WIP == nil) || (c.WIP != nil && *c.WIP != *st.WIP) {
-						c.wipMixed = true
-					}
+					limitBy(c, w, st.WIP)
 					for i, x := range cols {
 						if x == c {
 							prev = i
@@ -1065,8 +1082,9 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 					}
 					continue
 				}
-				c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, WIP: st.WIP, seen: 1, Category: st.Category,
+				c := &column{Key: st.Key, Label: st.Label, Color: st.Color, ByStatus: true, limits: map[string]*int{}, Category: st.Category,
 					SprintQueue: queue}
+				limitBy(c, w, st.WIP)
 				byKey[st.Key] = c
 				cols = append(cols[:prev+1], append([]*column{c}, cols[prev+1:]...)...)
 				prev++
@@ -1074,9 +1092,6 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		}
 	}
 	for _, c := range cols {
-		if c.wipMixed {
-			c.WIP = nil
-		}
 		c.sprintOnly = allSprints && c.Category == "backlog" && !c.Chosen
 	}
 	waits := func(t *store.Task) bool {
@@ -1105,10 +1120,6 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		kept = append(kept, c)
 	}
 	cols = kept
-	if err := countColumns(r.Context(), a.svc.Tasks().List, cols, f); err != nil {
-		uiErr(w, r, err)
-		return
-	}
 	a.markAddable(r.Context(), cols, f.Project, sprint)
 	for _, c := range cols {
 		// a new issue has no sprint here, so it would go to the panel
@@ -1116,6 +1127,15 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	}
 	size := boardSize(boardPref(r, "size"))
 	c := a.common(r, "board", "title.board")
+	for _, col := range cols {
+		if f.Project == "" {
+			col.limit(c.Projects)
+		}
+	}
+	if err := countColumns(r.Context(), a.svc.Tasks().List, cols, f, c.Projects); err != nil {
+		uiErr(w, r, err)
+		return
+	}
 	gs := systemGroupings
 	if !simple {
 		gs = a.offered(r.Context(), a.groupings(r.Context()), c.Projects, f.Project)
@@ -1198,38 +1218,69 @@ func narrowed(f store.Filter) bool {
 	return !reflect.DeepEqual(f, store.Filter{})
 }
 
-// Лимит WIP и его цвет — по всем карточкам колонки, а не по видимым.
-func countColumns(ctx context.Context, list func(context.Context, store.Filter) ([]*store.Task, error), cols []*column, f store.Filter) error {
+func limitBy(c *column, w *workflow.Workflow, wip *int) {
+	for _, p := range w.Projects {
+		c.limits[p] = wip
+	}
+}
+
+// Лимит WIP и его цвет — по всем карточкам колонки, а не по видимым. Each project is held to its own limit.
+func countColumns(ctx context.Context, list func(context.Context, store.Filter) ([]*store.Task, error), cols []*column, f store.Filter,
+	projects []*service.ProjectDTO) error {
 	var keys, waiting []string // waiting: the columns that hold only what waits in a sprint, when f does not say so itself
+	n := map[string]map[string]int{}
 	for _, c := range cols {
 		c.Total = len(c.Cards)
+		n[c.Key] = map[string]int{}
+		for _, cd := range c.Cards {
+			n[c.Key][cd.Project]++
+		}
 		switch {
-		case c.WIP == nil:
+		case !c.limited():
 		case c.sprintOnly && !f.Queued:
 			waiting = append(waiting, c.Key)
 		default:
 			keys = append(keys, c.Key)
 		}
 	}
-	if len(keys)+len(waiting) == 0 || !narrowed(f) {
-		return nil
-	}
-	n := map[string]int{}
-	for _, q := range []struct {
-		keys   []string
-		queued bool
-	}{{keys, f.Queued}, {waiting, true}} {
-		if len(q.keys) == 0 {
-			continue
-		}
-		if _, err := list(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Queued: q.queued, Status: q.keys,
-			IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject, CountByStatus: n}); err != nil {
-			return err
+	if len(keys)+len(waiting) > 0 && narrowed(f) {
+		for _, q := range []struct {
+			keys   []string
+			queued bool
+		}{{keys, f.Queued}, {waiting, true}} {
+			if len(q.keys) == 0 {
+				continue
+			}
+			all := map[string]map[string]int{}
+			if _, err := list(ctx, store.Filter{Project: f.Project, Sprint: f.Sprint, Category: f.Category, Queued: q.queued, Status: q.keys,
+				IncludeArchived: f.IncludeArchived, ArchivedProject: f.ArchivedProject, CountByProject: all}); err != nil {
+				return err
+			}
+			for key, by := range all {
+				for p, k := range by {
+					n[key][p] = max(n[key][p], k) // JQL может показать и давно закрытые
+				}
+			}
 		}
 	}
 	for _, c := range cols {
-		if c.WIP != nil {
-			c.Total = max(n[c.Key], len(c.Cards)) // JQL может показать и давно закрытые
+		if !c.limited() {
+			continue
+		}
+		c.Total = 0
+		for _, k := range n[c.Key] {
+			c.Total += k
+		}
+		if f.Project != "" {
+			if c.WIP != nil && c.Total > *c.WIP {
+				c.Over = []overLimit{{Cards: c.Total, Limit: *c.WIP}}
+			}
+			continue
+		}
+		for _, p := range projects {
+			if l := c.limits[p.Key]; l != nil && !p.Archived && n[c.Key][p.Key] > *l {
+				c.Over = append(c.Over, overLimit{p.Name, n[c.Key][p.Key], *l})
+			}
 		}
 	}
 	return nil
