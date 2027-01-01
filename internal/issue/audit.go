@@ -8,7 +8,7 @@ type AuditEntry struct {
 	Text    string
 }
 
-// After — id последней выданной записи (0 — с начала).
+// After is the id of the last entry returned (0: from the start).
 type AuditQuery struct {
 	After     int64
 	Asc       bool

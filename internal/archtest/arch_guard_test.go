@@ -12,13 +12,13 @@ import (
 	"testing"
 )
 
-// у SQL-вызова и Scan аргументы есть всегда (в отличие от r.URL.Query())
+// SQL calls and Scan always take arguments, unlike r.URL.Query()
 var sqlCalls = map[string]bool{
 	"Query": true, "QueryContext": true, "QueryRow": true, "QueryRowContext": true,
 	"Exec": true, "ExecContext": true, "Scan": true, "Prepare": true, "PrepareContext": true,
 }
 
-// "файл:функция" (метод — Тип.Метод) от internal. Пуст; сюда не добавляют, а пишут в store.
+// "file:function" (a method is Type.Method) under internal. Stays empty: queries go into store.
 var registry = set()
 
 func set(names ...string) map[string]bool {
@@ -59,7 +59,7 @@ func places(t *testing.T, name string, src any) map[string]bool {
 	for _, d := range f.Decls {
 		fn, ok := d.(*ast.FuncDecl)
 		if !ok {
-			// var x = func() { db.Query(...) } на уровне пакета
+			// package level, as in var x = func() { db.Query(...) }
 			if g, ok := d.(*ast.GenDecl); ok {
 				ast.Inspect(g, func(n ast.Node) bool {
 					if isSQLCall(n) {

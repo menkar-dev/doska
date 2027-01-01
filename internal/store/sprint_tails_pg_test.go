@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Проверка DML-ролью: шагу не нужны права владельца схемы.
+// Runs as the DML role: the step needs no owner rights.
 func TestPGClosedTailsStepUnderAppRole(t *testing.T) {
 	w := LegacyFirstBlin(t, true)
 	raw := PgAdminURL(t)

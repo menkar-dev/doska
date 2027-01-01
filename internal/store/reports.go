@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// 0 — закрытых спринтов нет.
+// 0 means there are no closed sprints.
 func (s *Store) VelocityAvg(ctx context.Context, q Querier, n int) (float64, error) {
 	all, err := sprintRepo{q: q}.ClosedSprints(ctx)
 	if err != nil {

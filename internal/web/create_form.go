@@ -21,7 +21,7 @@ type createForm struct {
 	People    map[string][]string // by project, for the user fields
 }
 
-// Value goes to the API; Enters: the issue lands in the sprint itself, not just the "next" mark.
+// Value goes to the API. Enters means the issue lands in the sprint, beyond the "next" mark.
 type createSprint struct {
 	Value, Name string
 	ID          int64
@@ -31,7 +31,7 @@ type createSprint struct {
 type createState struct {
 	Key     string `json:"key"`
 	Label   string `json:"label"`
-	Initial bool   `json:"initial,omitempty"` // the create call accepts it; others are reached by a move right after
+	Initial bool   `json:"initial,omitempty"` // The create call accepts it, others take a move right after.
 }
 
 func (a *app) createForm(ctx context.Context, projects []*service.ProjectDTO, sprints []*service.SprintDTO) createForm {
@@ -62,7 +62,6 @@ func (a *app) assignees(ctx context.Context) []string {
 	return out
 }
 
-// Relies on sprintOrder: the first planned sprint past the demo one is "next".
 func createSprints(sprints []*service.SprintDTO) []createSprint {
 	var cur, rest []createSprint
 	next := createSprint{Value: "next"}
@@ -123,7 +122,7 @@ func entryStates(w *workflow.Workflow, inSprint bool) []createState {
 	return out
 }
 
-// a simple project's columns are taken by the create call itself, past the first one only with the right to move
+// The create call takes a simple project's columns, past the first one only with the right to move.
 func ownStates(by map[string][]createState, may bool) map[string][]createState {
 	out := map[string][]createState{}
 	for k, list := range by {
@@ -139,7 +138,7 @@ func ownStates(by map[string][]createState, may bool) map[string][]createState {
 	return out
 }
 
-// by role, or as the author of the card to be
+// by role, or as the author of the new card
 func mayPlace(p *service.Principal, project string) bool {
 	return p.Can(service.PermTransition, project) || p.CanAuthor(service.PermTransition, project)
 }
@@ -165,7 +164,7 @@ func (a *app) markAddable(ctx context.Context, cols []*column, project string, s
 		}
 	} else {
 		all, _ := a.svc.Workflows().Models(ctx)
-		// a simple project's columns take cards on its own board, not on everyone's
+		// cards for a simple project's columns are added on its own board only
 		for _, w := range all {
 			if w.Project == "" {
 				wfs = append(wfs, w)
@@ -175,13 +174,13 @@ func (a *app) markAddable(ctx context.Context, cols []*column, project string, s
 	open := map[string]bool{}
 	for _, w := range wfs {
 		entry := w.EntryStatuses(sprint != nil)
-		// a simple project's own columns all take cards, the closed ones too
+		// all columns of a simple project take cards, closed ones too
 		own := w.Project != ""
 		if own && len(entry) > 0 {
 			entry = append(entry[:1:1], slices.DeleteFunc(slices.Clone(w.Statuses), func(s workflow.WStatus) bool { return s.Key == entry[0].Key })...)
 		}
 		for i, s := range entry {
-			// a full board takes new cards where work waits; the form still offers the other statuses
+			// A full board takes new cards where work waits. The form still offers the other statuses.
 			if i > 0 && !own && s.Category != "backlog" && !s.Queue {
 				continue
 			}

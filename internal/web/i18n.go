@@ -14,17 +14,17 @@ import (
 
 const langCookie = "tb_lang"
 
-// уезжают в браузер для скриптов
+// sent to the browser for scripts
 const jsPrefix = "js."
 
-// Accept-Language намеренно не смотрим: интерфейс английский, пока не выбрано обратное.
+// Accept-Language is ignored on purpose: the interface is English until someone chooses otherwise.
 func langOf(r *http.Request) string {
 	return cmp.Or(chosenLang(r), i18n.DefaultLng)
 }
 
 type userLangKey struct{}
 
-// chosenLang: of the signed-in person, else of this browser; empty — nobody chose.
+// Of the signed-in person, else of this browser, empty if nobody chose.
 func chosenLang(r *http.Request) string {
 	if l, _ := r.Context().Value(userLangKey{}).(string); i18n.ValidLang(l) {
 		return l
@@ -37,7 +37,7 @@ func chosenLang(r *http.Request) string {
 
 var jsAlways = []string{"js.app.", "js.keys.", "js.go.", "js.help.", "js.jqlsuggest.", "js.command."}
 
-// общие плюс по группе на скрипт («/static/plan.js» — js.plan.)
+// common ones plus a group per script ("/static/plan.js" uses js.plan.)
 func jsGroups(scripts []string) []string {
 	out := append([]string(nil), jsAlways...)
 	for _, s := range scripts {
@@ -47,7 +47,7 @@ func jsGroups(scripts []string) []string {
 	return out
 }
 
-// одним JSON в data-атрибуте: inline-кода нет
+// one JSON in a data attribute, there is no inline code
 func jsMessages(lang string, scripts []string, names i18n.Names) string {
 	groups := jsGroups(scripts)
 	m := map[string]string{}
@@ -74,7 +74,6 @@ func (c common) Tr(key string, args ...any) string {
 	return i18n.TrWith(c.Lang, key, c.names(), args...)
 }
 
-// LangOption is a language in the switch.
 type LangOption struct {
 	Code, Upper string
 	On          bool
@@ -116,7 +115,6 @@ func (c common) Stamp(v string) string {
 	return formatStamp(c.Lang, t.Local())
 }
 
-// 31.12.2026 in Russian and Kazakh
 func dayFirst(lang string) bool { return lang != i18n.LangEN }
 
 func formatDate(lang string, t time.Time) string {
@@ -133,7 +131,7 @@ func formatStamp(lang string, t time.Time) string {
 	return t.Format("2006-01-02 15:04")
 }
 
-// Title, иначе сообщение по TitleKey
+// Title, else the message of TitleKey
 func (c common) PageTitle() string {
 	if c.Title != "" {
 		return c.Title
@@ -141,7 +139,7 @@ func (c common) PageTitle() string {
 	return i18n.TrWith(c.Lang, c.TitleKey, c.names())
 }
 
-// только после входа; страница входа меняет язык своим параметром (GET /login?lang=)
+// Signed in only, the login page switches with GET /login?lang=.
 func (c Config) routesLang(mux Mux) {
 	mux.HandleFunc("POST /lang", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)

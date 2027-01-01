@@ -7,10 +7,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// RuleReport is what one write leaves to be stored about the rules it asked.
 type RuleReport struct {
 	Failures []ExtensionFailure
-	// States of the extensions whose count of errors changed.
+	// only extensions whose count of errors changed
 	States map[string]RuleState
 }
 
@@ -20,7 +19,7 @@ type RuleState struct {
 	TurnedOff bool
 }
 
-// RuleReportIn is a report with what was read before the write lock.
+// A report plus what was read before the write lock.
 type RuleReportIn struct {
 	RuleReport
 	Extensions []*ExtensionRow
@@ -31,8 +30,7 @@ type RuleReportIn struct {
 	Limit   int // errors in a row that turn off
 }
 
-// StoreRuleReport writes the errors and their count, turns off what has earned it and tells the administrators. It
-// never writes back what it did not decide: an administrator may have turned an extension off or updated it meanwhile.
+// Writes only what it decided: an administrator may have turned an extension off or updated it meanwhile.
 func StoreRuleReport(ctx context.Context, units ExtensionUnits, in RuleReportIn) error {
 	return units.Write(ctx, func(tx ExtensionTx) error {
 		author := in.Author
@@ -74,7 +72,7 @@ func StoreRuleReport(ctx context.Context, units ExtensionUnits, in RuleReportIn)
 	})
 }
 
-// The note goes into the issue of the last error that still has one: a notification cannot be without an issue.
+// A notification needs an issue, so the note goes into the issue of the last error that still has one.
 func noteTurnedOff(ctx context.Context, tx ExtensionTx, author string, note i18n.M, id string, in RuleReportIn) error {
 	var candidates []int64
 	for _, f := range slices.Backward(in.Failures) {

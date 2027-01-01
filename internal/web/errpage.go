@@ -14,9 +14,9 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Внутри раскладки с меню, а где данных для неё брать нельзя — простая страница без обращения к базе.
+// An error page keeps the menu layout, or is bare when the database must not be touched.
 
-// REST, MCP и проверка живости отвечают по-своему
+// REST, MCP and the health check answer in their own way.
 func browserPath(p string) bool {
 	return p != "/api" && !strings.HasPrefix(p, "/api/") && p != "/mcp" && p != "/healthz"
 }
@@ -37,7 +37,7 @@ func errorText(lang string, code int) string {
 	return i18n.Tr(lang, key)
 }
 
-// только наш адрес и не тот, что не открылся
+// only our own address, and never the one that failed
 func backURL(r *http.Request) string {
 	u, err := url.Parse(r.Referer())
 	if err != nil || u.Host != r.Host || u.RequestURI() == r.URL.RequestURI() {
@@ -77,10 +77,10 @@ type errorView struct {
 	Heading, Message, Back string
 }
 
-// не собралась (в том числе паникой) — простая
+// If it fails to build, panics included, the bare page is shown.
 func (a *app) errorPage(w http.ResponseWriter, r *http.Request, code int, message string) {
 	body := func() (out []byte) {
-		if authOf(r) == viaNone { // без входа меню показало бы чужие данные
+		if authOf(r) == viaNone { // without a login the menu would show other people's data
 			return nil
 		}
 		defer func() {
@@ -105,13 +105,13 @@ func (a *app) errorPage(w http.ResponseWriter, r *http.Request, code int, messag
 	writeHTML(w, code, body)
 }
 
-// uiErr, 404 и 405 маршрутизатора, статика
+// uiErr, the router's 404 and 405, static files
 type browserWriter struct {
 	http.ResponseWriter
 	a     *app
 	r     *http.Request
 	wrote bool
-	eaten bool // вместо тела обработчика уже отдана страница
+	eaten bool // a page was sent instead of the handler's body
 }
 
 func (w *browserWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
@@ -144,7 +144,7 @@ func (w *browserWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// вплотную к маршрутам: вход и язык уже разобраны
+// Wraps the routes directly, so login and language are already resolved.
 func (a *app) browserErrors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !browserPath(r.URL.Path) {

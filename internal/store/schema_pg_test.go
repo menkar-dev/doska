@@ -32,7 +32,7 @@ func pgFreshDB(t *testing.T) *sql.DB {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		t.Fatal("PG_TEST_URL не разбирается") // сама ошибка печатала бы URL вместе с паролем
+		t.Fatal("PG_TEST_URL не разбирается") // the error itself would print the URL with the password
 	}
 	u.Path = "/" + name
 	db, err := sql.Open("pgx", u.String())
@@ -134,7 +134,7 @@ func TestPgSchemaIdempotent(t *testing.T) {
 	if err := db.QueryRow(`INSERT INTO workflows(name,created_at,updated_at) VALUES ('Второй',now(),now()) RETURNING id`).Scan(&id); err != nil || id != 2 {
 		t.Errorf("следующий id процесса = %d, %v; ждали 2", id, err)
 	}
-	// Живая база: №1 заменён другим процессом.
+	// A live database: workflow 1 replaced by another.
 	for _, q := range []string{
 		`INSERT INTO workflows(id,name,is_default,created_at,updated_at) VALUES (5,'Основной',false,now(),now())`,
 		`INSERT INTO workflow_statuses(workflow_id,key,label,category,pos) VALUES (5,'ready','Ready','active',0)`,
@@ -336,7 +336,7 @@ func TestPgSchemaBehavior(t *testing.T) {
 				t.Errorf("приложению нужно: %s: %v", s, err)
 			}
 		}
-		// Каждая попытка в точке сохранения: ошибка рвёт транзакцию.
+		// Each attempt in a savepoint, since an error aborts the transaction.
 		for _, s := range []string{
 			`CREATE TABLE zz(i int)`,
 			`DROP TABLE tasks`,
@@ -356,7 +356,7 @@ func TestPgSchemaBehavior(t *testing.T) {
 	})
 }
 
-// Псевдонимы owner агентами не становятся; повтор без последствий.
+// Aliases of owner do not become agents, and a repeat changes nothing.
 func TestPgDirectoryMigration(t *testing.T) {
 	db := pgFreshDB(t)
 	pgApplySchema(t, db)
@@ -405,7 +405,7 @@ func TestPgDirectoryMigration(t *testing.T) {
 	}
 }
 
-// Повторный накат не возвращает снятых участников.
+// A repeated run does not bring back removed members.
 func TestPgRolesMigration(t *testing.T) {
 	db := pgFreshDB(t)
 	pgApplySchema(t, db)

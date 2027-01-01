@@ -23,8 +23,7 @@ func (r adminRepo) Write(ctx context.Context, fn func(issue.AdminTx) error) erro
 	return r.s.Write(ctx, func(tx Tx) error { return fn(adminUnit{s: r.s, tx: tx, q: tx}) })
 }
 
-// adminUnit — единица работы настроек: раздаёт репозитории доменов над одной транзакцией. Чтение вне единицы — тот же
-// тип над базой (tx пуст), поэтому чтения идут через q, записи — через tx. Записи в задачах — taskTx.
+// adminUnit hands out repositories over one transaction. Outside a unit tx is empty: read through q.
 type adminUnit struct {
 	s  *Store
 	tx *sql.Tx

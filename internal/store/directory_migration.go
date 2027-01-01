@@ -18,8 +18,7 @@ const agentNamesSQL = `SELECT n FROM (
 		UNION SELECT who FROM notifications) x
 	WHERE n <> '' AND n NOT IN (SELECT author FROM users) ORDER BY n`
 
-// AgentUsername — служебный логин строки агента: «~» не проходит проверку имени человека, войти им нельзя,
-// и человек не займёт его при создании.
+// AgentUsername is the login of an agent row. "~" fails the check of a person's name, so nobody can take it.
 func AgentUsername(author string) string {
 	h := sha256.Sum256([]byte(author))
 	return "~" + hex.EncodeToString(h[:8])

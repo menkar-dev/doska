@@ -14,7 +14,7 @@ const (
 	auditAsc    = auditSelect + `> ?) ORDER BY id ASC LIMIT ?`
 )
 
-// Текст записи собирается на языке читателя из ключа и аргументов.
+// The text of a record is rendered in the reader's language from key and arguments.
 type auditRepo struct {
 	q      Querier
 	render func(context.Context) *evRender
@@ -66,7 +66,7 @@ func (r auditRepo) AuditEntries(ctx context.Context, after int64, asc bool, limi
 	return out, rows.Err()
 }
 
-// Audit пишет запись: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
+// Audit stores key and arguments, and text in the default language as a fallback.
 func (w auditTx) Audit(ctx context.Context, author, subject string, e i18n.M) error {
 	_, err := w.tx.ExecContext(ctx, `INSERT INTO audit(at, author, subject, text, key, args) VALUES (?,?,?,?,?,?)`,
 		w.stamp(), authorOr(author), subject, evPlain(e), e.Key, marshalArgs(ctx, w.tx, e.Args))

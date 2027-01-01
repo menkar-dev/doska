@@ -1,5 +1,4 @@
--- Миграция №14 схемы Postgres (DOSKA-114; SQLite №35): роли, группы, схемы прав и участники проектов с ролью.
--- Посев ролей, схемы по умолчанию и перенос сегодняшних прав делает следующий шаг (project-roles). Идемпотентна.
+-- Roles, groups, permission schemes and project members. The step project-roles fills them. Idempotent.
 
 CREATE TABLE IF NOT EXISTS roles (
 	key  text NOT NULL PRIMARY KEY CHECK (char_length(key) BETWEEN 2 AND 32),
@@ -40,7 +39,7 @@ CREATE TABLE IF NOT EXISTS project_role_members (
 	role         text NOT NULL REFERENCES roles(key),
 	PRIMARY KEY (project, subject_kind, subject)
 );
--- Защита повторного наката: после №17 столбцов subject нет.
+-- A repeated run finds no subject column after migration 17.
 DO $$ BEGIN
 	IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
 		AND table_name = 'project_role_members' AND column_name = 'subject_kind') THEN

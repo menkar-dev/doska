@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// События хранятся ключом каталога и JSON-аргументами, текст собирается при чтении; записи без ключа — как были.
+// Events are stored as a catalog key and JSON arguments and rendered on read. Older ones are text only.
 
 type (
 	Fld   = issue.Fld
@@ -70,7 +70,7 @@ func encodeArgs(args []any) []any {
 	return out
 }
 
-// Статус записывается номером: он переживает переименование ключа. q — транзакция, где пишется событие.
+// A status is stored by number, which survives a rename of its key. q must be the writing transaction.
 func marshalArgs(ctx context.Context, q Querier, args []any) string {
 	b, _ := json.Marshal(encodeArgs(withStatusIDs(ctx, q, args)))
 	return string(b)
@@ -175,11 +175,11 @@ func unmarshalArgs(raw string) ([]any, error) {
 	return l, nil
 }
 
-// Процессы читаются до запросов записей: база с одним соединением не отвечает, пока открыты строки.
+// Workflows are read before the entry queries: a base of one connection blocks while rows are open.
 type evRender struct {
 	lang  string
 	wfs   map[int64]*workflow.Workflow
-	sts   map[int64]issue.Status // текущие статусы по номеру: по ним читаются записанные номером
+	sts   map[int64]issue.Status // current statuses by number
 	types issue.Types
 }
 
@@ -253,7 +253,7 @@ func (r *evRender) textIn(lang, key, args, stored string) (out string) {
 		return stored
 	}
 	if out = i18n.MsgText(lang, key, r.live(a)); unfit(key, a, out) {
-		return stored // аргументов меньше или не того типа, чем ждёт строка каталога
+		return stored // fewer arguments, or of another type, than the catalog string expects
 	}
 	return out
 }
@@ -262,7 +262,7 @@ func (r *evRender) fill(e *Entry, key, args sql.NullString) {
 	if !key.Valid || !knownKey(key.String) || e.Kind != "event" {
 		return
 	}
-	defer func() { _ = recover() }() // аргументы не той формы: запись остаётся с сохранённым текстом
+	defer func() { _ = recover() }() // arguments of another shape leave the stored text
 	a, err := unmarshalArgs(args.String)
 	if err != nil {
 		return

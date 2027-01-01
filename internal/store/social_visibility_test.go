@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Отказ называет номер самой записи: номер задачи выдал бы, что запись есть и чья она.
+// The refusal names the entry id: a task number would reveal that the entry exists and whose it is.
 func TestEntryReadsHiddenWithTask(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

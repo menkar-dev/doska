@@ -8,16 +8,16 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Строки пишет репозиторий; кого уведомлять о записи журнала, решает effects.go.
+// The repository writes the rows; effects.go decides whom a log entry notifies.
 
 const NotifyMax = 200
 
 const notifyExcerpt = 240
 
-// Агент, который не забирает уведомления, копил бы их вечно; owner — без срока.
+// An agent that never collects would pile them up forever; owner has no time limit.
 const unreadAgentDays = 30
 
-// Kind: watch — запись в задаче, за которой следят; mention — упомянули.
+// Kind is watch (an entry in a watched issue) or mention.
 type Notification struct {
 	ID        int64
 	Kind      string
@@ -27,7 +27,7 @@ type Notification struct {
 	EntryID   int64
 	EntryKind string
 	Author    string
-	Text      string // из репозитория — целиком, после сценария — начало записи
+	Text      string // whole from the repository, cut to its start by the use case
 	At        string
 	Read      bool
 }
@@ -46,7 +46,7 @@ type NotifyQuery struct {
 	Total      bool
 }
 
-// Page — постраничный REST: Limit без потолка, курсор по номеру.
+// Page: paged REST, Limit has no cap, the cursor is the number.
 type NotifyFilter struct {
 	Who        string
 	UnreadOnly bool
@@ -57,7 +57,7 @@ type NotifyFilter struct {
 	WithTotal  bool
 }
 
-// Total == -1 — честного числа нет.
+// Total -1: there is no honest number.
 type NotificationPage struct {
 	Items  []*Notification
 	Unread int
@@ -68,22 +68,22 @@ type NotificationPage struct {
 
 type NotificationRepo interface {
 	Addressee(ctx context.Context, who string) string
-	// Только в видимых проектах.
+	// In visible projects only.
 	Unread(ctx context.Context, who string) (int, error)
-	// total -1, если q.Total не просили.
+	// total is -1 unless q.Total is set.
 	Notifications(ctx context.Context, q NotifyQuery) (items []*Notification, total int, err error)
-	// first идёт первым, остальные по давности.
+	// first comes first, the rest by age.
 	Watchers(ctx context.Context, task int64, first string) ([]Watcher, error)
 }
 
 type NotificationTx interface {
 	NotificationRepo
 	TaskExists(ctx context.Context, task int64) (bool, error)
-	// Чужие номера не трогает.
+	// Leaves other people's numbers alone.
 	MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error)
 	AddWatcher(ctx context.Context, task int64, who string) error
 	RemoveWatcher(ctx context.Context, task int64, who string) error
-	// Непрочитанные owner не удаляются.
+	// Unread ones of owner are kept.
 	Prune(ctx context.Context, readDays, unreadDays int, owner string) (int, error)
 }
 
@@ -91,7 +91,7 @@ type NotificationUnits interface {
 	Write(ctx context.Context, fn func(NotificationTx) error) error
 }
 
-// События, назвавшие невидимую читающему задачу, не отдаются.
+// Events that name an issue hidden from the reader are left out.
 func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityRights, red LogRedactor, f NotifyFilter) (*NotificationPage, error) {
 	who := addressee(ctx, r, f.Who)
 	lim := f.Limit
@@ -103,7 +103,7 @@ func ReadNotifications(ctx context.Context, r NotificationRepo, rights ActivityR
 		return nil, err
 	}
 	q := NotifyQuery{Who: who, UnreadOnly: f.UnreadOnly, Limit: lim, After: f.After, Asc: f.Asc}
-	// часть событий скрывается после выборки: честного числа нет
+	// some events are hidden after the query, so there is no honest number
 	q.Total = f.WithTotal && rights.SeesAll(ctx)
 	if f.Page {
 		q.Limit++
@@ -159,7 +159,7 @@ func excerpt(s string, n int) string {
 	return string(r[:n]) + "…"
 }
 
-// Никто не назван — owner.
+// Nobody named means owner.
 func addressee(ctx context.Context, r NotificationRepo, who string) string {
 	if who = NormAssignee(r.Addressee(ctx, who)); who == "" {
 		return Owner()
@@ -202,7 +202,7 @@ func MarkRead(ctx context.Context, r NotificationRepo, u NotificationUnits, who 
 	return n, err
 }
 
-// Подписывают только себя. Права на запись в задачу проверяет вызывающий.
+// One subscribes only oneself. The caller checks the right to write to the issue.
 func Watch(ctx context.Context, u NotificationUnits, task int64, who string, on bool) ([]Watcher, error) {
 	who = NormAssignee(who)
 	if who == "" {

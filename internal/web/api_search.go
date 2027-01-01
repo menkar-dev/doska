@@ -24,7 +24,7 @@ func (a *app) routesSearch(mux *router) {
 	mux.api("DELETE /filters/{id}", a.apiFilterDelete)
 }
 
-// points — SP всех найденных, не только страницы
+// points sums all matches, beyond this page
 func (a *app) apiSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var res *store.SearchResult
@@ -60,7 +60,7 @@ func filterSorts() *sortSet[service.FilterDTO] {
 		add("id", func(f service.FilterDTO) []string { return nil })
 }
 
-// counts по умолчанию нет; ключ — id фильтра
+// No counts by default. The key is the filter id.
 func (a *app) apiFilters(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var page []service.FilterDTO
@@ -93,7 +93,7 @@ func (a *app) apiFilterCreate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, f, err)
 }
 
-// по токену только свой фильтр
+// a token changes only its own filter
 func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.filter"))
 	if err != nil {
@@ -109,7 +109,7 @@ func (a *app) apiFilterUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, f, err)
 }
 
-// по токену только свой фильтр
+// a token deletes only its own filter
 func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.filter"))
 	if err != nil {
@@ -120,7 +120,7 @@ func (a *app) apiFilterDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// pos — в символах, с нуля; без него — конец запроса
+// pos counts characters from zero, without it the end of the query.
 func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	pos := -1
@@ -137,7 +137,7 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, res, err)
 }
 
-// всё или ничего; ошибка разбора — 400 с offset, length и expected
+// All or nothing. A parse error is 400 with offset, length and expected.
 func (a *app) apiCommand(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IDs          []any  `json:"ids"`

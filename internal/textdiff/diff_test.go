@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// show writes a diff the short way: the sign, the line with marked words in brackets.
+// show writes a diff as the sign and the line, with marked words in brackets.
 func show(t *testing.T, old, new string) string {
 	t.Helper()
 	lines, ok := Lines(old, new)
@@ -88,7 +88,7 @@ func TestTooLarge(t *testing.T) {
 	}
 }
 
-// Every changed line pair costs a table of its own; the budget keeps the total down.
+// Each changed line pair costs its own table, the budget bounds the total.
 func TestBounded(t *testing.T) {
 	var a, b []string
 	for i := range 700 {

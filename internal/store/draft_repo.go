@@ -8,8 +8,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// The draft is the next sprint before anybody planned it. It is a row of sprint_rows only: the view sprints leaves it
-// out, so this file alone may name the table.
+// The draft is the next sprint before planning: a row of sprint_rows that the view sprints leaves out.
+// Only this file may name the table.
 
 // For queries over taskFrom: the sprint of the issue is not among the sprints, so it is the draft.
 const inDraftSQL = `(t.sprint IS NOT NULL AND sp.id IS NULL)`
@@ -33,7 +33,7 @@ func ensureDraft(ctx context.Context, q *sql.Tx, stamp string) (id int64, err er
 	return id, err
 }
 
-// found == false — no draft.
+// found == false means there is no draft.
 func (r sprintTx) FillDraft(ctx context.Context, name string, sp issue.Sprint) (int64, bool, error) {
 	var id int64
 	err := r.tx.QueryRowContext(ctx, `UPDATE sprint_rows SET state = 'planned', name = ?, goal = ?, start_date = ?, end_date = ?, capacity = ?, filled_at = ?

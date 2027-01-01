@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// идеальная линия пунктиром, остаток — ступенькой, объём — тонкой линией сверху; без JS
+// Ideal line dashed, remaining as steps, scope as a thin line on top, no JS.
 func BurndownSVGLang(lang string, days []service.BurnDayDTO) template.HTML {
 	if len(days) == 0 {
 		return template.HTML(`<p class="muted small">` + store.Esc(i18n.Tr(lang, "burn.empty")) + `</p>`)
@@ -48,7 +48,7 @@ func BurndownSVGLang(lang string, days []service.BurnDayDTO) template.HTML {
 		if d.Remaining == nil {
 			continue
 		}
-		if len(rem) > 0 && i > 0 { // сперва по горизонтали до дня
+		if len(rem) > 0 && i > 0 { // horizontal to the day first
 			rem = append(rem, fmt.Sprintf("%.1f,%s", x(i), strings.Split(rem[len(rem)-1], ",")[1]))
 			scope = append(scope, fmt.Sprintf("%.1f,%s", x(i), strings.Split(scope[len(scope)-1], ",")[1]))
 		}
@@ -58,7 +58,7 @@ func BurndownSVGLang(lang string, days []service.BurnDayDTO) template.HTML {
 	if len(rem) > 0 {
 		fmt.Fprintf(&sb, `<polyline class="scope" points="%s"/>`, strings.Join(scope, " "))
 		fmt.Fprintf(&sb, `<polyline class="remaining" points="%s"/>`, strings.Join(rem, " "))
-		if len(rem) == 1 { // polyline из одной точки ничего не рисует
+		if len(rem) == 1 { // a polyline of one point draws nothing
 			xy := strings.Split(rem[0], ",")
 			fmt.Fprintf(&sb, `<circle class="remaining-dot" cx="%s" cy="%s" r="4"/>`, xy[0], xy[1])
 		}

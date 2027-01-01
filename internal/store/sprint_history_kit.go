@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// c не закончена и уехала в «Спринт 1 (continued)».
+// c is not done and moved to "Спринт 1 (continued)".
 type HistWorld struct {
 	S          *Store
 	Sp         *Sprint

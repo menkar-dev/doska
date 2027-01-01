@@ -9,8 +9,7 @@ import (
 	"time"
 )
 
-// The standard process of 0.9–0.11, with a queue. PgTestMain puts it in the place of the present one: the tests of a
-// board with a queue go on with it.
+// The former standard workflow has a queue. PgTestMain installs it so that tests of queues still run.
 //
 //go:embed testdata/previous_standard_workflow.json
 var previousStandardJSON []byte

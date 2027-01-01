@@ -13,8 +13,8 @@ var ErrNewerSchema = errors.New("the database schema is newer than this binary")
 
 type Tx = *sql.Tx
 
-// Писатели идут строго по одному, поэтому проверка цикла связей и вставка видят одно состояние, а повторять после serialization failure не нужно; читатели блокировку не берут.
-// Второй экземпляр на той же базе запускать нельзя: уборка вложений гонится с Attach.
+// Writers go one at a time, so a link cycle check and its insert see one state; readers take no lock.
+// Never run a second instance on the base: the attachment GC would race with Attach.
 func beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
@@ -27,7 +27,7 @@ func beginWrite(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 	return tx, nil
 }
 
-// Снимки burndown и flow — до фиксации, той же транзакцией.
+// Burndown and flow snapshots are taken in the same transaction.
 func (s *Store) Write(ctx context.Context, fn func(tx Tx) error) error {
 	var run issue.RuleRun
 	// Deferred first, so it runs after the lock is free: End writes on its own.
@@ -102,7 +102,7 @@ func StringList(ctx context.Context, q Querier, query string, args ...any) ([]st
 	return out, rows.Err()
 }
 
-// InsertID вставляет строку и возвращает её id: LastInsertId у pgx нет.
+// pgx has no LastInsertId.
 func InsertID(ctx context.Context, x execer, query string, args ...any) (int64, error) {
 	var id int64
 	err := x.QueryRowContext(ctx, strings.TrimRight(query, "; \n\t")+" RETURNING id", args...).Scan(&id)

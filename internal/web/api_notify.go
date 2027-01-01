@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// who пуст — owner, по личному токену — только свои; помечать прочитанными и подписывать можно только себя
+// Empty who means owner. A personal token sees its own only and marks or subscribes only itself.
 func (a *app) routesNotify(mux *router) {
 	mux.api("GET /notifications", a.apiNotifications)
 	mux.api("POST /notifications/read", a.apiNotifyRead)
@@ -14,7 +14,7 @@ func (a *app) routesNotify(mux *router) {
 	mux.api("POST /issues/{id}/watch", a.apiWatch)
 }
 
-// unread — всего, не только на странице
+// unread counts all, beyond this page
 func (a *app) apiNotifications(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	pr, err := parsePage(q, idPaging, queryKey(r))

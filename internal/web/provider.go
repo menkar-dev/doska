@@ -9,31 +9,33 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// учётку доска находит по привязке (provider, subject); Subject у встроенных — логин
+// The account is found by the (provider, subject) binding. For built-in providers Subject is the login.
 type Identity struct {
 	Provider string
 	Subject  string
 	Name     string
-	// where to go after an external sign-in; empty — the board
+	// where to go after an external sign-in, empty for the board
 	Next string
 }
 
-// Форма называет провайдера полем provider; без него — встроенный. Ответ один на все отказы. Identity.Provider ставит доска, а не провайдер.
+// The form names the provider in the provider field, without it the built-in one. All refusals look alike.
+// The board sets Identity.Provider, never the provider itself.
 type IdentityProvider interface {
 	Name() string
 	Authenticate(r *http.Request) (*Identity, error)
 }
 
-// Свои адреса вешает под /login/<имя>/, по возврату зовёт done: сессию открывает доска. Без входа — только точные пары «МЕТОД путь» из OpenRoutes.
+// Routes go under /login/<name>/ and done is called on return, then the board opens the session.
+// Without login only the exact "METHOD path" pairs of OpenRoutes answer.
 type RedirectProvider interface {
 	IdentityProvider
 	Routes(mux Mux, try tryGate, done func(http.ResponseWriter, *http.Request, *Identity))
 	OpenRoutes() []string
-	// Link is the address and the name for the button of the sign-in page.
 	Link() (path, label string)
 }
 
-// tryGate takes a try of the caller's address, as a wrong password does; ok == false: none are left. A good answer gives it back.
+// Takes a try of the caller's address like a wrong password does, ok is false with none left.
+// A good answer refunds it.
 type tryGate func(r *http.Request) (refund func(), ok bool)
 
 func (c Config) externalTry(r *http.Request) (func(), bool) {
@@ -59,7 +61,7 @@ func (p builtinProvider) Authenticate(r *http.Request) (*Identity, error) {
 	return &Identity{Provider: "builtin", Subject: u.Username, Name: u.Name}, nil
 }
 
-// не встроенные и без повторов
+// not built-in and no duplicates
 func checkProviders(ps []IdentityProvider) error {
 	seen := map[string]bool{service.ProviderBuiltin: true, service.ProviderLegacy: true}
 	for _, p := range ps {
@@ -92,7 +94,7 @@ func openSet(providers []IdentityProvider) (map[string]bool, error) {
 	return set, nil
 }
 
-// иначе встроенный
+// else the built-in one
 func (c Config) provider(r *http.Request) IdentityProvider {
 	switch name := r.PostFormValue("provider"); name {
 	case "", service.ProviderBuiltin:
@@ -107,7 +109,7 @@ func (c Config) provider(r *http.Request) IdentityProvider {
 	}
 }
 
-// провайдера подписывает доска
+// the board signs the provider
 func (c Config) resolve(r *http.Request, p IdentityProvider, id *Identity) *service.UserDTO {
 	if id == nil {
 		return nil

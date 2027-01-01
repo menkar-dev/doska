@@ -4,13 +4,13 @@ import "context"
 
 const (
 	CountByStatus   = "status"
-	CountByStatusID = "status_id" // the number of the status as text
+	CountByStatusID = "status_id" // the status number as text
 	CountByPriority = "priority"
 	CountByType     = "type"
 	CountByCategory = "category"
 )
 
-// Число задач — по видимым читающему проектам.
+// Issue counts cover the projects the reader sees.
 type (
 	SuggestStatus struct {
 		ID                                    int64
@@ -28,7 +28,7 @@ type (
 	SuggestAssignee struct {
 		Name  string // the signature
 		Tasks int
-		// empty when it is the signature, the account is disabled or there is none
+		// empty if it equals the signature, the account is disabled or there is none
 		Display string
 		Human   bool
 	}
@@ -43,27 +43,27 @@ type (
 	SuggestIssue struct{ Key, Title string }
 )
 
-// Видимость проектов — предикат из принципала в самих запросах.
+// The queries filter projects by a predicate from the principal.
 type SuggestRepo interface {
 	ValidateJQL(ctx context.Context, jql string) error
-	// every custom field, archived ones included
+	// archived ones included
 	CustomFields(ctx context.Context) ([]FieldDef, error)
 	Types(ctx context.Context) (Types, error)
-	// by: статус (ключ), приоритет (число строкой), тип, категория.
+	// by: status (key), priority (number as text), type or category.
 	TaskCounts(ctx context.Context, by string) (map[string]int, error)
-	// projects — ключ, префикс или имя; пусто — все.
+	// projects: key, prefix or name; empty means all.
 	Statuses(ctx context.Context, projects []string) ([]SuggestStatus, error)
 	Projects(ctx context.Context) ([]SuggestProject, error)
-	// byteOrder — побайтовый порядок равных.
+	// byteOrder orders ties bytewise.
 	Labels(ctx context.Context, byteOrder bool) ([]SuggestLabel, error)
-	// byteOrder — побайтовый порядок равных.
+	// byteOrder orders ties bytewise.
 	Assignees(ctx context.Context, byteOrder bool) ([]SuggestAssignee, error)
-	// До 60.
+	// Up to 60.
 	Sprints(ctx context.Context) ([]SuggestSprint, error)
 	SprintNames(ctx context.Context) ([]SuggestSprint, error)
-	// До 60.
+	// Up to 60.
 	Versions(ctx context.Context) ([]SuggestVersion, error)
 	VersionNames(ctx context.Context) ([]SuggestVersion, error)
-	// До 40 последних тронутых.
+	// Up to 40 last touched.
 	Issues(ctx context.Context, epicsOnly bool) ([]SuggestIssue, error)
 }

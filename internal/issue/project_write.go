@@ -13,7 +13,7 @@ import (
 
 func ProjectSubject(key string) string { return "project:" + key }
 
-// Занятым считается и префикс из истории ключей, кроме текущего префикса самого проекта: иначе прежний ключ стал бы находить чужую задачу.
+// A prefix in the key history is taken too, except the project's own, or an old key would find another issue.
 func pickPrefix(ctx context.Context, tx interface {
 	UsedPrefixes(ctx context.Context, key string) (others, retired []string, err error)
 	PrefixOwner(ctx context.Context, prefix, except string) (key string, found bool)
@@ -47,7 +47,7 @@ func pickPrefix(ctx context.Context, tx interface {
 
 var rePrefix = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,9}$`)
 
-// parent-app → PA, taskboard → TSK; занятый — с цифрой.
+// parent-app gives PA, taskboard TSK; a taken one gets a digit.
 func DerivePrefix(projectKey string, taken map[string]bool) string {
 	words := strings.FieldsFunc(strings.ToUpper(projectKey), func(r rune) bool {
 		return !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
@@ -99,7 +99,7 @@ func DerivePrefix(projectKey string, taken map[string]bool) string {
 	return out
 }
 
-// 2–10 символов A-Z, 0-9, с буквы.
+// 2 to 10 characters A-Z and 0-9, starting with a letter.
 func NormPrefix(v string) (string, error) {
 	v = strings.ToUpper(strings.TrimSpace(v))
 	if !rePrefix.MatchString(v) {
@@ -247,7 +247,7 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 			if err != nil {
 				return err
 			}
-			// Прежние ключи задач остаются искомыми.
+			// Old issue keys stay searchable.
 			if prefix != "" {
 				if err := atx.RetireKeys(ctx, key, prefix); err != nil {
 					return err
@@ -266,7 +266,7 @@ func UpdateProject(ctx context.Context, r AdminRepo, key string, in ProjectInput
 	})
 }
 
-// Статусы открытых задач не меняются, но с доски и из бэклога они уйдут.
+// Open issues keep their statuses but leave the board and the backlog.
 func ArchiveProject(ctx context.Context, r AdminRepo, key string, confirm bool, author string) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.ProjectTx()
@@ -319,7 +319,7 @@ func UnarchiveProject(ctx context.Context, r AdminRepo, key, author string) erro
 	})
 }
 
-// confirmTasks должен совпасть с числом задач.
+// confirmTasks must match the number of issues.
 func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key string, confirmTasks int, author string) error {
 	author = AuthorOr(author)
 	return r.Write(ctx, func(atx AdminTx) error {
@@ -345,7 +345,7 @@ func DeleteProject(ctx context.Context, repo ProjectRepo, r AdminRepo, key strin
 	})
 }
 
-// Задачам других проектов пишется событие о снятой связи.
+// Issues of other projects get an event about the removed link.
 func purgeProject(ctx context.Context, atx AdminTx, key string, tasks []Ref, author string) error {
 	tx := atx.ProjectTx()
 	for _, t := range tasks {
@@ -390,7 +390,7 @@ func validateChecklist(key string, c *ChecklistCfg) error {
 	return nil
 }
 
-// Чтение и запись — в одной транзакции: параллельные частичные PUT не затирают друг друга.
+// Read and write share a transaction, so parallel partial PUTs do not overwrite each other.
 func SetBoardSettings(ctx context.Context, r AdminRepo, project string, in BoardPatch, author string) (BoardCfg, error) {
 	show, collapse := in.ShowBacklog, in.CollapseGroups
 	if show == nil && collapse == nil && in.Columns == nil {
@@ -452,7 +452,7 @@ func setBoardColumns(ctx context.Context, atx AdminTx, project string, cols, cur
 	if !found {
 		return nil, i18n.NotFound("err.nf.project", project)
 	}
-	// the choice kept for the full mode is not to be overwritten by simple columns
+	// simple columns must not overwrite the choice kept for the full mode
 	if st.Mode == ModeSimple {
 		return nil, i18n.Invalid("err.settings.columns_simple", project)
 	}
@@ -493,8 +493,7 @@ func checklistForce(c ChecklistCfg) int {
 	return map[string]int{"warn": 1, "block": 2}[c.Mode]
 }
 
-// Неупомянутые поля остаются.
-// loosen: a list may also be made to check less, down to nothing.
+// Fields not named stay. loosen lets a list check less, down to nothing.
 func SetChecklists(ctx context.Context, r AdminRepo, project string, in map[string]ChecklistCfg, loosen bool, author string) (map[string]ChecklistView, error) {
 	var out map[string]ChecklistView
 	err := r.Write(ctx, func(atx AdminTx) error {

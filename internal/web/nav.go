@@ -26,7 +26,6 @@ var navPages = []struct {
 	{key: "activity", path: "/activity", scoped: true},
 }
 
-// NavRow is every page: a wide window shows them all.
 func (c common) NavRow() []navItem {
 	var out []navItem
 	for _, p := range navPages {

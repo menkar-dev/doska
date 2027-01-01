@@ -1,4 +1,3 @@
--- Pull requests and test results read from GitHub (SQLite #51).
 CREATE TABLE IF NOT EXISTS git_remotes (
 	repo_id    bigint PRIMARY KEY REFERENCES git_repos(id) ON DELETE CASCADE,
 	suggested  text   NOT NULL DEFAULT '',

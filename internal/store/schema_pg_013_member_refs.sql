@@ -1,5 +1,4 @@
--- Миграция №17 схемы Postgres (SQLite №37): участники проекта ссылаются на пользователя или группу внешним
--- ключом. Выполняется шагом member-refs: он же пропускает уже переведённую таблицу и записывает отброшенное.
+-- Project members refer to users and groups by foreign key. Run by the step member-refs.
 
 ALTER TABLE project_role_members
 	ADD COLUMN user_id   bigint REFERENCES users(id) ON DELETE CASCADE,

@@ -26,7 +26,7 @@ func readyGrants() map[string][]string {
 	return out
 }
 
-// Adds the role and the scheme, gives them to nobody: rights stay as they were. A taken key or name is left alone.
+// Adds the role and the scheme and assigns them to nobody. A taken key or name is left alone.
 func addReadyMatrix(r pgxRunner, stamp string) error {
 	roles, err := r.rows(`SELECT key, name FROM roles`)
 	if err != nil {

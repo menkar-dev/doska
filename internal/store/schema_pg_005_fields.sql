@@ -1,6 +1,4 @@
--- Миграция №5 схемы Postgres (DOSKA-153, SQLite №27): описания полей и два поля-чеклиста DoR/DoD.
--- tasks.custom уже есть в базовой схеме. Шаблон, переключатель и режим по проектам лежат в
--- fields.config: {"projects": {"<KEY>": {"enabled", "mode", "items"}}}. Идемпотентна.
+-- fields.config: {"projects": {"<KEY>": {"enabled", "mode", "items"}}}. Idempotent.
 
 CREATE TABLE IF NOT EXISTS fields (
 	key         text        PRIMARY KEY,

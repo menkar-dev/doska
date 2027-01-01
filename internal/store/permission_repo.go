@@ -234,7 +234,7 @@ func scanMembers(rows *sql.Rows, err error) ([]*issue.ProjectMember, error) {
 	return out, rows.Err()
 }
 
-// memberColumns — участник так, как его называет модель: вид и subject (номер пользователя или ключ группы).
+// memberColumns name a member as the model does: kind and subject (user id or group key).
 const memberColumns = `project, CASE WHEN user_id IS NULL THEN 'group' ELSE 'user' END AS subject_kind,
 	COALESCE(group_key, CAST(user_id AS TEXT)) AS subject, role`
 
@@ -382,7 +382,7 @@ func (r permissionTx) RenameScheme(ctx context.Context, id int64, name string) e
 }
 
 func (r permissionTx) MakeDefaultScheme(ctx context.Context, id int64) error {
-	// Снять флаг до установки: частичный уникальный индекс не терпит двух схем по умолчанию даже внутри оператора.
+	// Clear the flag first: the partial unique index forbids two default schemes even within a statement.
 	if _, err := r.tx.ExecContext(ctx, `UPDATE permission_schemes SET is_default = ? WHERE is_default AND id <> ?`, false, id); err != nil {
 		return err
 	}
@@ -453,7 +453,8 @@ func (r permissionUnits) Write(ctx context.Context, fn func(issue.PermissionUnit
 	})
 }
 
-// Прежняя project_members — производная от project_role_members, по ней пока идут проверки: есть edit — editor, только browse — viewer, без browse строки нет; из нескольких путей берётся сильнейший ('editor' < 'viewer'). Агентов нет.
+// project_members is derived from project_role_members: edit gives editor, browse only gives viewer,
+// the strongest path wins. Agents are not included.
 const (
 	legacyMembersClear = `DELETE FROM project_members`
 	legacyMembersFill  = `INSERT INTO project_members(project, user_id, role)

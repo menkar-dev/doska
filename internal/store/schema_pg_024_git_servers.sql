@@ -1,4 +1,4 @@
--- Git servers behind one interface: a repository is a path on a server, the token is one per server for the board.
+-- A repository is a path on a server, with one token per server for the whole board.
 DO $$
 BEGIN
 	IF EXISTS (SELECT 1 FROM information_schema.columns

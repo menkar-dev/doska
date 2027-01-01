@@ -10,7 +10,7 @@ func minToHours(m int) float64 { return issue.MinToHours(m) }
 
 type Worklog = issue.Worklog
 
-// Лента задачи прячет эту запись: время видно на вкладке Time.
+// The task feed hides this entry: the time is shown on the Time tab.
 const evWorkLogged = issue.EvWorkLogged
 
 type LogWorkInput = issue.LogWorkInput

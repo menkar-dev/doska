@@ -42,7 +42,7 @@ var pgURLs sync.Map
 
 const noPGURL = "PG_TEST_URL is not set: the tests need Postgres (scripts/pg-test.sh starts a throw-away one)"
 
-// PgTestMain is the TestMain of every package that opens a board: without Postgres it fails in one line, and it drops the template database afterwards.
+// PgTestMain is the TestMain of packages that open a board. It drops the template database afterwards.
 func PgTestMain(m *testing.M) int {
 	if os.Getenv("PG_TEST_URL") == "" {
 		fmt.Fprintln(os.Stderr, noPGURL)
@@ -98,7 +98,7 @@ func PgTemplate(raw string) (string, *sql.DB, error) {
 			return
 		}
 		pgTpl.name = name
-		// the migrations create a role, and the advisory lock of MigratePG is per database: packages running side by side take turns here
+		// the migrations create a cluster-wide role and MigratePG locks per database, so packages take turns
 		lock, err := admin.Conn(ctx)
 		if err != nil {
 			pgTpl.err = err
@@ -125,7 +125,7 @@ func OpenMem(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 	return s, err
 }
 
-// openMemSeeded keeps «Standard» as the migrations left it (with transitions).
+// openMemSeeded keeps "Standard" with its transitions, as the migrations leave it.
 func openMemSeeded(t testing.TB, archiveAfter time.Duration) (*Store, error) {
 	t.Helper()
 	ctx := context.Background()

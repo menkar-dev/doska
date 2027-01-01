@@ -11,22 +11,21 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// cardWindow is a card of a simple project, drawn over its board.
 type cardWindow struct {
 	T        *store.TaskDetail
-	Back     string             // the board the window covers
+	Back     string
 	Columns  []workflow.WStatus // where the card may go, its own column included
 	People   []string
 	Agents   []string
 	Items    []checkRow
-	AddTo    string // the list new items go to; empty — the project has none
+	AddTo    string // the list new items go to, empty if the project has none
 	Done     int
 	Total    int
 	Comments []store.Entry
 	Runs     *service.IssueRunsDTO
 	Labels   []tagChoice
 	Watching bool
-	// 0 — attachments are off
+	// 0: attachments are off
 	AttachMax int64
 }
 
@@ -40,7 +39,7 @@ type tagChoice struct {
 	On bool
 }
 
-// the lists of a card read as one; "cf_dod" takes the new items when it is on
+// The lists of a card read as one, and "cf_dod" takes new items when it is on.
 const simpleList = "cf_dod"
 
 func (a *app) cardWindow(r *http.Request, c *common, d *store.TaskDetail) *cardWindow {

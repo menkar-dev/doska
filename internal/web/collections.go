@@ -8,9 +8,9 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Постраничные ответы коллекций REST; правила — page.go.
+// Paged REST collections, the rules are in page.go.
 
-// первый — по умолчанию; nil у имени — порядок источника, курсор позиционный
+// The first is the default. A nil name keeps the source order and the cursor is positional.
 type sortSet[T any] struct {
 	names []string
 	keys  map[string]func(T) []string
@@ -28,7 +28,7 @@ func (s *sortSet[T]) add(name string, keys func(T) []string) *sortSet[T] {
 
 func (s *sortSet[T]) spec() pageSpec { return stdPaging(s.names...) }
 
-// без постраничности и проекции: по нему курсор привязан к запросу
+// without paging and projection, binds a cursor to its query
 func queryKey(r *http.Request, skip ...string) string {
 	q := r.URL.Query()
 	for _, k := range append([]string{"limit", "cursor", "sort", "fields", "max_text", "lang"}, skip...) {
@@ -49,7 +49,7 @@ func queryKey(r *http.Request, skip ...string) string {
 	return b.String()
 }
 
-// wrap добавляет соседние ключи (unread, counts)
+// wrap adds sibling keys (unread, counts)
 func listPage[T any](w http.ResponseWriter, r *http.Request, ss *sortSet[T], id func(T) string, load func() ([]T, error), wrap func(pageOf) any) {
 	pr, err := parsePage(r.URL.Query(), ss.spec(), queryKey(r))
 	if err != nil {

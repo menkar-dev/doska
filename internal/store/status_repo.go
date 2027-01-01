@@ -72,7 +72,7 @@ func (r statusRepo) OfWorkflow(ctx context.Context, workflowID int64) ([]issue.S
 }
 
 func (r statusRepo) OfLiveProjects(ctx context.Context) ([]issue.Status, error) {
-	// статус чужого процесса выдал бы проект
+	// a status of a foreign workflow would reveal the project
 	q := sqlq.Cat(sqlq.Const(statusSelect+` WHERE ws.workflow_id IN (SELECT workflow_id FROM projects WHERE archived_at IS NULL`),
 		visPart(ctx, sqlq.Const(` AND `), sqlq.Const(`key`), sqlq.Cat()), sqlq.Const(`) ORDER BY ws.workflow_id, ws.pos`))
 	return statusRows(r.q.QueryContext(ctx, q.SQL(), q.Args()...))
@@ -83,7 +83,7 @@ func (r statusRepo) visibleAll(ctx context.Context) ([]issue.Status, error) {
 	return statusRows(r.q.QueryContext(ctx, q.SQL(), q.Args()...))
 }
 
-// Чужой не отличается от несуществующего.
+// A foreign one looks like a missing one.
 func (r statusRepo) visibleByID(ctx context.Context, id int64) (issue.Status, bool, error) {
 	q := sqlq.Cat(sqlq.Const(statusSelect+` WHERE ws.id = `), sqlq.Arg(id), visStatus(ctx, sqlq.Const(` AND `)))
 	return r.one(r.q.QueryRowContext(ctx, q.SQL(), q.Args()...))
@@ -113,7 +113,7 @@ func (r statusRepo) sight(ctx context.Context) (func(id int64) (int64, bool), er
 	}, nil
 }
 
-// Пусто, если ограничений нет.
+// Empty when there are no restrictions.
 func visStatus(ctx context.Context, lead sqlq.Frag) sqlq.Frag {
 	// private columns are seen by those who see their project, used by it or not
 	own := visPart(ctx, sqlq.Const(` OR ws.workflow_id IN (SELECT id FROM workflows WHERE project_key IN (SELECT key FROM projects WHERE `),

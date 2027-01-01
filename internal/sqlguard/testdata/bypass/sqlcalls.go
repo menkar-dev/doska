@@ -1,4 +1,4 @@
-// Доверие fragSQL: только x.SQL() у значения sqlq.Frag. Функции Trusted* — доверенные, Untrusted* — нет.
+// fragSQL trusts only x.SQL() on a sqlq.Frag. Trusted* functions pass, Untrusted* do not.
 package bypass
 
 import (

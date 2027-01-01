@@ -1,6 +1,6 @@
 package web
 
-// Правила «спринт ⇔ статус» живут в sprintMoveStatus: страница только показывает.
+// The "sprint and status" rules live in sprintMoveStatus, the page only shows them.
 
 import (
 	"cmp"
@@ -20,9 +20,9 @@ import (
 
 type planRow struct {
 	T       *store.Task
-	NoLeave bool   // сервер не пустит в бэклог: сделанная или начатая
-	Why     string // подсказка кнопки
-	Via     string // очередь по дороге в бэклог
+	NoLeave bool // the server will not take it to the backlog: done or started
+	Why     string
+	Via     string // the queue passed on the way to the backlog
 }
 
 type planRowGroup struct {
@@ -32,9 +32,9 @@ type planRowGroup struct {
 
 type planCap struct {
 	Done, Open       int     // SP
-	Capacity         *int    // нет — нет и красной риски
-	Velocity         float64 // среднее трёх последних закрытых; 0 — закрытых нет
-	History          []int   // старые слева
+	Capacity         *int    // without it there is no red mark
+	Velocity         float64 // average of the last three closed, 0 if none
+	History          []int   // oldest on the left
 	Scale            float64
 	DonePct, OpenPct string
 	VelPct, LimPct   string
@@ -45,14 +45,14 @@ const planBacklogLimit = 50
 const stripCookie = "tb_plan_strip"
 
 type stripCell struct {
-	To       string // id спринта или next
+	To       string // sprint id or next
 	Sprint   *service.SprintDTO
 	Next     bool
 	Load     int
 	Capacity *int
 }
 
-// Идущий, запланированные по датам и «Следующий»: он же ближайший запланированный, когда такой есть.
+// The running sprint, planned ones by date, then "Next", which is the nearest planned one when there is one.
 func stripCells(open []*service.SprintDTO, marked int) []stripCell {
 	sorted := slices.Clone(open)
 	slices.SortStableFunc(sorted, func(a, b *service.SprintDTO) int {
@@ -76,7 +76,7 @@ func stripCells(open []*service.SprintDTO, marked int) []stripCell {
 	return append(cells, next)
 }
 
-// с запасом 15%; та же формула в plan.js
+// 15% headroom, plan.js has the same formula
 func capScale(vals ...float64) float64 {
 	m := 0.0
 	for _, v := range vals {
@@ -119,12 +119,12 @@ func (a *app) pagePlan(w http.ResponseWriter, r *http.Request) {
 		Project       string
 		Cap           planCap
 		StripOn       bool
-		Strip         []stripCell // пусто — полоса выключена
+		Strip         []stripCell // empty: the strip is off
 	}{common: c, Tabs: open, Project: q.Get("project"), ShowAll: truthy(q.Get("all"))}
 	gs := a.offered(ctx, a.groupings(ctx), c.Projects, q.Get("project"))
 	by := gs.choice(r, "plan")
 	data.Group, data.GroupFields = by.mode(), gs.Listed()
-	// без параметра — идущий, иначе ближайший запланированный
+	// without the parameter the running sprint, else the nearest planned
 	want, _ := strconv.ParseInt(q.Get("sprint"), 10, 64)
 	for _, sp := range open {
 		if sp.ID == want {
@@ -230,7 +230,7 @@ func (a *app) planRows(ctx context.Context, lang string, tasks []*store.Task) ([
 			}
 			wfs[t.WorkflowID] = wf
 		}
-		// словами процесса самой задачи: в спринте их несколько
+		// in the words of the issue's own workflow, a sprint mixes several
 		why := func(key string, args ...any) string {
 			return i18n.TrWith(lang, key, workflow.NamesOfWorkflow(wf, lang), args...)
 		}
@@ -257,7 +257,7 @@ func shortDate(d string) string {
 	return t.Format("Jan 2")
 }
 
-// Очередь, через которую начатая задача уйдёт из спринта в бэклог; "" — идти напрямую или нельзя.
+// The queue a started issue passes on its way to the backlog, "" when it goes directly or cannot.
 func viaLabel(wf *workflow.Workflow, t *store.Task) string {
 	to, err := issue.SprintMoveStatus(wf, t.Placed(), nil)
 	if err != nil || to == "" || wf.CanMove(t.Status, to) {

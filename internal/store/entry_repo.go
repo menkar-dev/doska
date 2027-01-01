@@ -162,7 +162,7 @@ func (r entryRepo) Feed(ctx context.Context, f issue.FeedQuery) ([]*issue.Activi
 		cond = append(cond, "e.id < ?")
 		args = append(args, f.Before)
 	}
-	// #nosec G202 -- cond — константы с плейсхолдерами, order/op — выбор из двух литералов, Limit — int
+	// #nosec G202 -- constants with placeholders, order and op are one of two literals, Limit is an int
 	q := `SELECT e.id, e.kind, e.author, e.text, e.at, e.edited_at, e.deleted_at, e.deleted_by, e.key, e.args,
 		t.id, t.seq, st.project_prefix, t.title, COALESCE(t.project, '')
 		` + from + strings.Join(cond, " AND ") + ` ORDER BY e.id ` + order + ` LIMIT ` + strconv.Itoa(f.Limit)
@@ -191,13 +191,13 @@ func (r entryRepo) Feed(ctx context.Context, f issue.FeedQuery) ([]*issue.Activi
 	return out, total, rows.Err()
 }
 
-// AppendEvent — событие журнала: ключ и аргументы, а в text — запасной текст на языке по умолчанию.
+// AppendEvent stores key and arguments, and text in the default language as a fallback.
 func (t entryTx) AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error) {
 	return InsertID(ctx, t.tx, `INSERT INTO entries(task_id, kind, author, text, at, key, args) VALUES (?, 'event', ?, ?, ?, ?, ?)`,
 		task, author, evPlain(e), t.stamp(), e.Key, marshalArgs(ctx, t.tx, e.Args))
 }
 
-// Номера статусов в аргументах не ищутся: только тексты.
+// Status numbers are not looked up in the arguments: texts only.
 func (t entryTx) AppendImported(ctx context.Context, author string, events []issue.ImportEvent) error {
 	at := t.stamp()
 	for part := range slices.Chunk(events, batchRows) {
@@ -226,7 +226,7 @@ func (t entryTx) AppendReturning(ctx context.Context, author string, events []is
 	return ids, nil
 }
 
-// AppendImportedComments — комментарии с временем из источника, пачками в порядке строк.
+// AppendImportedComments keeps the source times and inserts in batches, in row order.
 func (t entryTx) AppendImportedComments(ctx context.Context, author string, comments []issue.ImportEntry) error {
 	for part := range slices.Chunk(comments, batchRows) {
 		args := make([]any, 0, len(part)*4)

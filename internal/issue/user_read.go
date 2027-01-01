@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Отключённый, несуществующий, пустой хэш и неверный пароль неотличимы для вызывающего.
+// A disabled or missing user, an empty hash and a wrong password look the same to the caller.
 var ErrBadLogin = errors.New("bad username or password")
 
 func LoadUserByName(ctx context.Context, r UserRepo, name string) (*User, error) {
@@ -24,7 +24,7 @@ func LoadUserByName(ctx context.Context, r UserRepo, name string) (*User, error)
 	return u, nil
 }
 
-// Нет только до EnsureOwner.
+// Missing only before EnsureOwner.
 func LoadOwner(ctx context.Context, r UserRepo) (*User, error) {
 	u, found, err := r.OwnerRow(ctx)
 	if err != nil {
@@ -47,7 +47,7 @@ func LoadUser(ctx context.Context, r UserRepo, id int64) (*User, error) {
 	return u, nil
 }
 
-// Хэш сравнивается и у отключённого, а без хэша время тратит Burn: по времени ответа случаи не различить.
+// A disabled user's hash is compared too and Burn covers a missing one, so timing tells nothing apart.
 func Authenticate(ctx context.Context, r UserRepo, h PasswordHasher, username, pw string) (*User, error) {
 	c, found, err := r.CredentialsOf(ctx, NormUsername(username))
 	if err != nil || !found || c.Hash == "" {
@@ -87,7 +87,7 @@ func ProjectMembers(ctx context.Context, r UserRepo, checkProject func(context.C
 	return r.Members(ctx, project)
 }
 
-// Сессия отключённого мертва; ошибки чтения — «нет входа».
+// A disabled user's session is dead; read errors mean not signed in.
 func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, units UserUnits, id string, now time.Time) (*User, bool) {
 	if strings.HasPrefix(id, knownMarkPrefix) || strings.HasPrefix(id, pendingPrefix) {
 		return nil, false
@@ -100,7 +100,6 @@ func SessionUser(ctx context.Context, sessions SessionRepo, users UserRepo, unit
 	return u, true
 }
 
-// Кому выдана метка знакомого браузера.
 func KnownMarkUser(ctx context.Context, sessions SessionRepo, users UserRepo, id string, now time.Time) (*User, bool) {
 	if !strings.HasPrefix(id, knownMarkPrefix) {
 		return nil, false
@@ -121,7 +120,7 @@ func liveUser(ctx context.Context, sessions SessionRepo, users UserRepo, id stri
 	return u, s, true
 }
 
-// Сбой записи вход не отменяет.
+// A failed write does not cancel the sign-in.
 func slideSession(ctx context.Context, units UserUnits, s Session, now time.Time) {
 	want := now.Add(SessionIdle)
 	if limit := s.CreatedAt.Add(SessionTTL); limit.Before(want) {

@@ -10,7 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Один на все проекты: planned → active → closed, идущий на всю доску один (уникальный индекс); задача — не более чем в одном. Состав у закрытого замороженный (sprint_tasks), у остальных — tasks.sprint.
+// One active sprint for all projects (unique index), an issue is in at most one. A closed sprint keeps its
+// members in sprint_tasks, the others use tasks.sprint.
 
 type sprintRepo struct{ q Querier }
 
@@ -49,7 +50,7 @@ const sprintCols = sprintOwnCols + `,
 	COALESCE(SUM(m.points) FILTER (WHERE m.category = 'done'), 0),
 	COUNT(*) FILTER (WHERE m.category <> 'cancelled' AND m.points IS NULL)`
 
-// Удалённые не в счёт.
+// Deleted issues do not count.
 func sprintPartial(cond string) string {
 	if cond == "" {
 		return `, false`
@@ -57,11 +58,11 @@ func sprintPartial(cond string) string {
 	return `, EXISTS (SELECT 1 FROM sprint_members m JOIN tasks d ON d.id = m.task_id WHERE m.sprint_id = s.id AND m.task_id NOT IN (SELECT t.id FROM tasks t WHERE ` + cond + `))`
 }
 
-// Порядок: активный, запланированные по дате начала и заведению, закрытые — свежие сверху.
+// Active first, then planned by start date and creation, closed ones newest first.
 const sprintOrder = ` ORDER BY CASE s.state WHEN 'active' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END,
 	CASE WHEN s.state = 'closed' THEN s.completed_at END DESC, s.start_date IS NULL, s.start_date, s.id`
 
-// Числа считаются только по задачам, видимым принципалу.
+// Counts cover only the issues the principal sees.
 func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*issue.Sprint, error) {
 	vis := ""
 	cond, vargs := VisSQL(ctx, "t.project")
@@ -86,7 +87,7 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 			return nil, err
 		}
 		if sp.State == "closed" && scope.Valid && vis == "" {
-			// Вместе с уехавшим хвостом.
+			// including the tail that moved on
 			sp.Points = int(scope.Int64)
 		}
 		sp.StartDate, sp.EndDate, sp.StartedAt, sp.CompletedAt = start.String, end.String, at.String, done.String
@@ -94,7 +95,7 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 			v := int(capa.Int64)
 			sp.Capacity = &v
 		}
-		if comm.Valid && vis == "" { // обещанное и объём при завершении — суммы по всей доске
+		if comm.Valid && vis == "" { // committed and completed scope are totals of the whole board
 			v := int(comm.Int64)
 			sp.Committed = &v
 		}
@@ -111,7 +112,7 @@ func scanSprints(ctx context.Context, q Querier, where string, args ...any) ([]*
 	return out, err
 }
 
-// found == false, если выборка пуста.
+// found == false for an empty selection.
 func firstSprint(ss []*issue.Sprint, err error) (*issue.Sprint, bool, error) {
 	if err != nil || len(ss) == 0 {
 		return nil, false, err
@@ -147,7 +148,7 @@ func (r sprintRepo) ActiveSprint(ctx context.Context) (*issue.Sprint, bool, erro
 }
 
 func (r sprintRepo) NextPlanned(ctx context.Context, except int64) (*issue.Sprint, bool, error) {
-	// Демо и свои спринты не смешиваются.
+	// Demo sprints and own sprints are not mixed.
 	apart, err := demoApart(ctx, r.q)
 	if err != nil {
 		return nil, false, err
@@ -198,7 +199,7 @@ func (r sprintRepo) NextMarked(ctx context.Context, visibleOnly bool) ([]issue.R
 	return refsTx(ctx, r.q, where, args...)
 }
 
-// Тот же, что берёт слово "next".
+// The one the word "next" names.
 func NextPlannedID(ctx context.Context, q Querier) (int64, bool, error) {
 	id, _, found, err := sprintRefs{q}.NextSprint(ctx)
 	return id, found, err
@@ -243,7 +244,7 @@ func (r sprintRepo) BurndownTasks(ctx context.Context, id int64) ([]issue.BurnTa
 	if vis != "" {
 		vis = " AND " + vis
 	}
-	// #nosec G202 -- VisSQL: плейсхолдеры
+	// #nosec G202 -- VisSQL: placeholders
 	rows, err := r.q.QueryContext(ctx, `SELECT COALESCE(m.points, 0), m.category = 'done', COALESCE(t.done_at, '')
 		FROM sprint_members m JOIN tasks t ON t.id = m.task_id WHERE m.sprint_id = ? AND m.category <> 'cancelled'`+vis, append([]any{id}, vargs...)...)
 	if err != nil {
@@ -261,13 +262,13 @@ func (r sprintRepo) BurndownTasks(ctx context.Context, id int64) ([]issue.BurnTa
 	return out, rows.Err()
 }
 
-// sprint 0 — всех. Удалённая задача остаётся в составе, но не у ограниченных.
+// sprint 0 means all. A deleted issue stays a member, but not for restricted readers.
 func (r sprintRepo) ClosedMembers(ctx context.Context, sprint int64) (map[int64][]issue.HistMember, error) {
 	where, args := ``, []any(nil)
 	if sprint != 0 {
 		where, args = ` AND m.sprint_id = ?`, []any{sprint}
 	}
-	// #nosec G202 -- where — константа с плейсхолдером, AndTaskVis вписывает слаги
+	// #nosec G202 -- where is a constant with a placeholder, AndTaskVis writes slugs
 	rows, err := r.q.QueryContext(ctx, `SELECT m.sprint_id, m.task_id, m.points, m.category FROM sprint_tasks m WHERE 1 = 1`+where+AndTaskVis(ctx), args...)
 	if err != nil {
 		return nil, err
@@ -427,13 +428,13 @@ func (r taskSprints) SprintName(ctx context.Context, id int64) string {
 	return n
 }
 
-// Только видимые читающему.
+// Only what the reader sees.
 func (r taskSprints) SprintLoads(ctx context.Context) (map[int64]issue.Load, error) {
 	vis, args := VisSQL(ctx, "t.project")
 	if vis != "" {
 		vis = " AND " + vis
 	}
-	// #nosec G202 -- VisSQL: плейсхолдеры
+	// #nosec G202 -- VisSQL: placeholders
 	rows, err := r.q.QueryContext(ctx, `SELECT t.sprint, COALESCE(SUM(t.points), 0), COUNT(*) FROM tasks t JOIN sprints sp ON sp.id = t.sprint
 		WHERE sp.state <> 'closed'`+vis+` GROUP BY t.sprint`, args...)
 	if err != nil {

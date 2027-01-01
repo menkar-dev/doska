@@ -21,12 +21,12 @@ type extensionList struct {
 type projectExtensions struct {
 	Project          string
 	ReadOnly, AllOff bool
-	Asleep           bool // the project is in the simple mode
+	Asleep           bool // the project is in simple mode
 	MaxFails         int
 	List             []service.ProjectExtensionDTO
 }
 
-// editorScript is CodeMirror as built by editor/build.sh; only the page with the code asks for it.
+// CodeMirror built by editor/build.sh, asked for only by the page with code.
 var editorScript = func() string {
 	b, err := webFS.ReadFile("web/static/vendor/codemirror.js")
 	if err != nil {
@@ -54,7 +54,7 @@ func (a *app) pageExtension(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	// who edits goes on from what was saved last, who reads wants what works
+	// an editor continues from the last save, a reader gets the working version
 	var seq int64
 	for _, v := range ext.Versions {
 		if v.Current || seq == 0 {
@@ -80,7 +80,7 @@ func (a *app) pageExtension(w http.ResponseWriter, r *http.Request) {
 	a.renderExtension(w, r, extensionPage{Ext: ext, Code: code})
 }
 
-// pageNewRule keeps nothing: the rule is there from its first saved version.
+// Keeps nothing, the rule exists from its first saved version.
 func (a *app) pageNewRule(w http.ResponseWriter, r *http.Request) {
 	id, name := cmp.Or(r.URL.Query().Get("id"), "my-rule"), r.URL.Query().Get("name")
 	files, err := a.svc.Extensions().Template(r.Context(), id, name)

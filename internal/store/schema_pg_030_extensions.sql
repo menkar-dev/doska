@@ -1,4 +1,3 @@
--- Extensions: packages with every version of them, where each is on, and what went wrong.
 CREATE TABLE IF NOT EXISTS extensions (
 	id         text        PRIMARY KEY,
 	current    bigint      NOT NULL DEFAULT 0,

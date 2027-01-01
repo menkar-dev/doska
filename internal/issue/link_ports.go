@@ -7,16 +7,15 @@ type LinkTarget struct {
 	Archived bool
 }
 
-// Дети — по возрастанию номера.
+// Children are in ascending number order.
 type TypeFacts struct {
 	Type       TaskType
 	Parent     int64
 	ParentType TaskType
-	// the types of the standard level on offer, for the refusals that name them
+	// standard types on offer, named by refusals
 	Standard Types
 	Kids     int
-	// the children of the subtask level
-	SubKids []int64
+	SubKids  []int64
 }
 
 type LinkRepo interface {
@@ -25,7 +24,7 @@ type LinkRepo interface {
 	TypeFacts(ctx context.Context, id int64) (TypeFacts, error)
 }
 
-// Пишет только таблицу связей.
+// Writes the link table only.
 type LinkTx interface {
 	LinkRepo
 	InsertLink(ctx context.Context, kind string, src, dst int64) error
@@ -34,9 +33,9 @@ type LinkTx interface {
 
 type LinkTaskReads interface {
 	TaskLabel(ctx context.Context, id int64) string
-	// 0 — нет.
+	// 0 means none.
 	ParentOf(ctx context.Context, id int64) (int64, error)
-	// Нет задачи — NotFound.
+	// NotFound if there is no such issue.
 	LinkTarget(ctx context.Context, id int64) (LinkTarget, error)
 	Category(ctx context.Context, id int64) (string, error)
 	OpenBlockers(ctx context.Context, id int64) ([]int64, error)

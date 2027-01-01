@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// всё из данных (имена спринтов, версий) экранируется
+// Everything from data (sprint and version names) is escaped.
 
 func shortName(v string, n int) string {
 	if utf8.RuneCountInString(v) <= n {
@@ -21,7 +21,6 @@ func shortName(v string, n int) string {
 	return string([]rune(v)[:n-1]) + "…"
 }
 
-// на языке по умолчанию
 func VelocitySVG(v *service.VelocityDTO) template.HTML { return VelocitySVGLang(i18n.DefaultLng, v) }
 
 func VelocitySVGLang(lang string, v *service.VelocityDTO) template.HTML {
@@ -51,7 +50,7 @@ func VelocitySVGLang(lang string, v *service.VelocityDTO) template.HTML {
 		fmt.Fprintf(&sb, `<g><title>%s</title>`, store.Esc(title))
 		fmt.Fprintf(&sb, `<rect class="committed" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx-bw-1, y(float64(sp.Committed)), bw, y(0)-y(float64(sp.Committed)))
 		fmt.Fprintf(&sb, `<rect class="done" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx+1, y(float64(sp.Done)), bw, y(0)-y(float64(sp.Done)))
-		if sp.CarriedOver > 0 { // вместе со сделанным — объём спринта
+		if sp.CarriedOver > 0 { // together with done it is the scope of the sprint
 			fmt.Fprintf(&sb, `<rect class="carried" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>`, cx+1, y(float64(sp.Done+sp.CarriedOver)), bw, y(0)-y(float64(sp.CarriedOver)))
 		}
 		fmt.Fprintf(&sb, `<text x="%.1f" y="%.1f" class="ax" text-anchor="middle">%s</text></g>`, cx, h-14, store.Esc(shortName(sp.Name, 14)))
@@ -63,7 +62,7 @@ func VelocitySVGLang(lang string, v *service.VelocityDTO) template.HTML {
 	return template.HTML(sb.String())
 }
 
-// у «ждёт» статусов несколько — подпись категории
+// waiting has several statuses, so the category name is used
 func FlowLabelUI(lang string, names i18n.Names, c string) string {
 	if v, ok := names[c]; ok {
 		return v
@@ -102,7 +101,7 @@ func FlowSVGLang(lang string, f *service.FlowDTO, names i18n.Names) template.HTM
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, `<svg class="chart cfd" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, w, h, store.Esc(i18n.Tr(lang, "flow.aria", unit)))
-	// восстановлены по датам создания и закрытия
+	// reconstructed from creation and close dates
 	lastApprox := -1
 	for i, d := range f.Days {
 		if d.Approx {
@@ -126,7 +125,7 @@ func FlowSVGLang(lang string, f *service.FlowDTO, names i18n.Names) template.HTM
 		for i := n - 1; i >= 0; i-- {
 			pts = append(pts, fmt.Sprintf("%.1f,%.1f", x(i), y(lower[i])))
 		}
-		if n == 1 { // один день — полоска
+		if n == 1 { // one day is drawn as a bar
 			pts = []string{fmt.Sprintf("%.1f,%.1f", x(0)-4, y(upper[0])), fmt.Sprintf("%.1f,%.1f", x(0)+4, y(upper[0])),
 				fmt.Sprintf("%.1f,%.1f", x(0)+4, y(lower[0])), fmt.Sprintf("%.1f,%.1f", x(0)-4, y(lower[0]))}
 		}

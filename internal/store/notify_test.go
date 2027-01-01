@@ -59,7 +59,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if ns := inbox(t, s, "claude-c"); len(ns) != 1 || !strings.Contains(ns[0].Text, "Assignee") {
 		t.Fatalf("новый исполнитель: %+v", ns)
 	}
-	// Неизвестное имя — никого: @claude-d сначала появляется на доске.
+	// An unknown name is nobody: @claude-d has to appear on the board first.
 	_, err = s.Update(ctx, id, Patch{Description: Ptr("спросить @claude-d"), Author: Owner()})
 	Must(t, err)
 	if ns := inbox(t, s, "claude-d"); len(ns) != 0 {
@@ -97,7 +97,7 @@ func TestWatchersAndNotificationsFlow(t *testing.T) {
 	if u, _ := s.Unread(ctx, "claude-b"); u != 0 {
 		t.Fatal("остались непрочитанные")
 	}
-	// Будит триггер, а не код пути.
+	// The trigger wakes watchers, whatever the code path.
 	_, err = s.BulkEdit(ctx, BulkInput{IDs: []int64{id}, Priority: "P0", Author: "claude-e"})
 	Must(t, err)
 	if ns := inbox(t, s, Owner()); !strings.Contains(ns[0].Text, "Priority") {

@@ -25,7 +25,7 @@ var issueRules = map[string]bool{
 	"CreateSprint": true, "UpdateSprint": true, "StartSprint": true, "CompleteSprint": true, "DeleteSprint": true,
 }
 
-// Выбор ключа переноса — только в issue.MoveInBacklog.
+// The key of a move is chosen in issue.MoveInBacklog only.
 var allowedRule = map[string]map[string]bool{
 	"task_tx.go": {"RankAfter": true, "SpacedRanks": true},
 }

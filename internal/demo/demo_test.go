@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// конец года, 29 февраля, раннее утро
+// end of a year, 29 February, early morning
 func TestBuildAnyDate(t *testing.T) {
 	for _, now := range []time.Time{
 		time.Date(2026, 12, 31, 23, 59, 0, 0, time.UTC),
@@ -43,7 +43,7 @@ func TestBuildAnyDate(t *testing.T) {
 			}
 			done[i+1] = sp.Scope - sp.Burndown[len(sp.Burndown)-1].Remaining
 		}
-		// перегруженный четвёртый, в третьем добавляли посреди, последний закрытый — лучший
+		// the fourth is overloaded, the third got issues midway, the last closed one is the best
 		four, three := s.Sprints[3], s.Sprints[2]
 		if four.Committed <= four.Capacity || done[4] >= four.Committed*3/4 {
 			t.Fatalf("четвёртый не перегружен: обещано %d, сделано %d", four.Committed, done[4])

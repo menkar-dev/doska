@@ -12,12 +12,11 @@ import (
 )
 
 type Lists interface {
-	// Проект без записи — выключен, режим none.
+	// A project without a row is off, in mode none.
 	ChecklistFields(ctx context.Context, project string) (map[string]ChecklistView, error)
 	ChecklistItems(ctx context.Context, custom, field string) ([]ChecklistItemState, error)
 }
 
-// requiredOnly — только обязательные.
 func checklistComplete(items []ChecklistItemState, requiredOnly bool) []string {
 	var unmet []string
 	for _, it := range items {
@@ -37,7 +36,7 @@ const (
 	FieldDoD = "cf_dod"
 )
 
-// Names of the rules of the standard process. They go out in refusals and are never renamed.
+// The names go out in refusals and are never renamed.
 const (
 	RuleCreateBacklog   = "create.status.backlog"
 	RuleStartDoR        = "start.dor"
@@ -49,7 +48,6 @@ const (
 	RuleSprintPostpone  = "sprint.postpone.status"
 )
 
-// RuledError is a refusal with the names of the standard rules behind it.
 type RuledError struct {
 	Rules []string
 	Err   error
@@ -65,8 +63,7 @@ func ruled(rule string, err error) error {
 	return &RuledError{Rules: []string{rule}, Err: err}
 }
 
-// RulesOf names the rules that refused or warned: of the standard process, and the checks of extensions with the id of
-// the extension before the name. nil when none of them did.
+// Covers the standard rules and the checks of extensions, prefixed with the extension id; nil if none.
 func RulesOf(err error) []string {
 	var re *RuledError
 	if errors.As(err, &re) {
@@ -95,7 +92,7 @@ type transitionRule struct {
 	applies                       func(from, to string) bool
 }
 
-// Отменённая не проверяется; возврат из cancelled в работу — не выход из Backlog, DoR не срабатывает.
+// A cancelled issue is not checked; return from cancelled does not leave Backlog, so DoR does not apply.
 var transitionRules = []transitionRule{
 	{RuleStartDoR, FieldDoR, "DoR", "checklist_complete", func(from, to string) bool {
 		return from == "backlog" && to != "backlog" && to != "cancelled"
@@ -111,7 +108,7 @@ type ruleHit struct {
 	event              string // of an extension: what it was asked about
 }
 
-// Структурой: в тексте пункта может быть «; ».
+// A struct, as an item text may contain "; ".
 type UnmetList struct {
 	Field string   `json:"field"`
 	Label string   `json:"label"`
@@ -121,7 +118,7 @@ type UnmetList struct {
 
 func (h ruleHit) String() string { return h.label + ": " + strings.Join(h.unmet, "; ") }
 
-// Отвечает 409.
+// Answers 409.
 type WarnError struct {
 	Warnings []string
 	Unmet    []UnmetList
@@ -140,7 +137,7 @@ func (e *WarnError) Code() string { return "err.rules.warn" }
 
 func (e *WarnError) Is(target error) bool { return target == i18n.ErrConflict }
 
-// Список читается только при смене категории.
+// The list is read only when the category changes.
 func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to string) (block, warn []ruleHit, err error) {
 	if from == to {
 		return nil, nil, nil
@@ -178,13 +175,13 @@ func evalTransitionRules(ctx context.Context, l Lists, project, custom, from, to
 	return block, warn, nil
 }
 
-// ruleStep is one event put to the rules of one project. The standard ones are asked about a change of status only.
+// The standard rules are asked about status changes only.
 type ruleStep struct {
 	event    string
 	sprint   string
 	why      string
 	state    *State            // the issue as the step leaves it, in the project whose rules are asked
-	from, to *workflow.WStatus // from is nil for an issue that is new to the project
+	from, to *workflow.WStatus // from is nil for an issue new to the project
 	fromCat  string
 	simple   bool // packages do not act in a simple project
 }
@@ -196,7 +193,7 @@ type stepsAsk struct {
 	custom   string
 	tags     []string // nil: read them
 	blockers []int64  // of a new issue, which has no links yet
-	parent   *int64   // nil: it does not change
+	parent   *int64   // nil: unchanged
 	comment  string
 	ack      bool
 	warned   *[]string
@@ -209,8 +206,8 @@ func movedKey(event, status, other string) string {
 	return other
 }
 
-// askRules is the only place where a write asks the rules. A refusal of any step (400) comes before the warnings of
-// all of them (WarnError, without ack).
+// The only place where a write asks the rules. A refusal of any step (400) comes before the warnings of all
+// steps (WarnError, without ack).
 func askRules(ctx context.Context, tx RuleFacts, a stepsAsk, steps []ruleStep) ([]i18n.M, error) {
 	var events []i18n.M
 	var warn []ruleHit

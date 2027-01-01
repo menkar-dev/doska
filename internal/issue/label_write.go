@@ -7,7 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Права не проверяют: администратора требует сервис.
+// The service requires an administrator; rights are not checked here.
 
 func labelNameTaken(ctx context.Context, q LabelRepo, name, exceptKey string) (bool, error) {
 	rows, err := q.LabelNames(ctx)
@@ -160,7 +160,7 @@ func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) er
 	})
 }
 
-// Задачи архивных проектов не трогаются (skipped), и from остаётся ради них.
+// Issues of archived projects are left alone (skipped), and from is kept for them.
 func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (skipped int, err error) {
 	if from == into {
 		return 0, i18n.Invalid("err.label.merge_self")
@@ -213,7 +213,7 @@ func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (sk
 	return skipped, err
 }
 
-// confirm — число задач, иначе ConfirmError. Метка на задачах архивных проектов остаётся (skipped — их число).
+// confirm is the number of issues, else ConfirmError. The label stays on archived projects' issues (skipped).
 func DeleteLabel(ctx context.Context, r AdminRepo, key string, confirm int, author string) (skipped int, err error) {
 	author = AuthorOr(author)
 	err = r.Write(ctx, func(tx AdminTx) error {

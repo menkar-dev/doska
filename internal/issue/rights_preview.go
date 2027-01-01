@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// RightsChange is what one account gains and loses in one project. Own* are rights held only on issues assigned to it.
+// Own* are rights held only on issues assigned to the account.
 type RightsChange struct {
 	User      *User
 	Gained    []string
@@ -25,7 +25,7 @@ type RightsChange struct {
 
 type RightsPreview struct {
 	Changes []RightsChange
-	// Stamp identifies what was shown: saving with it fails once the effect differs.
+	// Identifies what was shown; saving with it fails once the effect differs.
 	Stamp string
 }
 

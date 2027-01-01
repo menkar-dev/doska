@@ -9,9 +9,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Хранилище за AdminTx только читает и пишет строки. События журнала задач идут через Sink, журнал настроек — через Audit.
+// The store behind AdminTx only reads and writes rows. Task events go through Sink, settings through Audit.
 
-// Настройками распоряжается только администратор; сохранённые фильтры — исключение (filter_write.go).
+// Only an administrator manages settings; saved filters are the exception (filter_write.go).
 type AdminRepo interface {
 	RequireAdmin(ctx context.Context) error
 	Reads() AdminReads
@@ -38,7 +38,7 @@ type AdminTx interface {
 	DemoTx() DemoTx
 	ImportTx() ImportTx
 	MoveOps
-	// Роняют её только тесты.
+	// Only tests make it fail.
 	Step(name string) error
 	LabelTx() LabelTx
 	FieldTx() FieldTx
@@ -47,7 +47,7 @@ type AdminTx interface {
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 
-// Пустой ключ — неизвестный проект.
+// An empty key counts as an unknown project.
 func CheckProjectWritable(ctx context.Context, q ProjectReader, key string) error {
 	archived, found, err := q.ProjectState(ctx, key)
 	if err != nil {
@@ -73,7 +73,7 @@ var (
 	reColor      = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 )
 
-// Пусто допустимо.
+// An empty colour is allowed.
 func NormColor(c string) (string, error) {
 	c = strings.ToLower(strings.TrimSpace(c))
 	if c != "" && !reColor.MatchString(c) {
@@ -82,7 +82,7 @@ func NormColor(c string) (string, error) {
 	return c, nil
 }
 
-// max — в рунах.
+// max is in runes.
 func CheckName(what i18n.Texter, v string, max int) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {

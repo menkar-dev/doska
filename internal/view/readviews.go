@@ -7,15 +7,15 @@ import (
 	"strings"
 )
 
-// Наборы — данные в readviews.json.
+// The views are data in readviews.json.
 
 //go:embed readviews.json
 var readViewsJSON []byte
 
 type readView struct {
 	Fields     []string `json:"fields"`
-	Comments   int      `json:"comments"` // любого автора
-	Reports    []string `json:"reports"`  // последний комментарий каждой роли
+	Comments   int      `json:"comments"` // by any author
+	Reports    []string `json:"reports"`  // the last comment of each role
 	MaxText    int      `json:"max_text"`
 	CommentMax int      `json:"comment_max"`
 }
@@ -37,7 +37,7 @@ func readViewNames() []string {
 	return out
 }
 
-// Без роли в пуле — по виду claude-<роль>[-<суффикс>].
+// Without a role in the pool the claude-<role>[-<suffix>] pattern decides.
 func AuthorHasRole(author, role string, roleOf map[string]string) bool {
 	if r := roleOf[author]; r != "" {
 		return r == role

@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Ссылки, чьи задачи читающий видит; renamed — названные прежним ключом, по нынешнему: прежний может нести префикс скрытого проекта.
+// renamed maps former keys to current ones: a former key may carry the prefix of a hidden project.
 func (h *hiddenView) seenRefs(ctx context.Context, tokens []string) (seen map[string]issue.BlockerName, renamed map[string]string, err error) {
 	var ids, seqs []int64
 	var prefixes, keys []string
@@ -63,7 +63,7 @@ func (h *hiddenView) seenRefs(ctx context.Context, tokens []string) (seen map[st
 	return seen, renamed, nil
 }
 
-// blockerEntries отдаёт записи о блокерах такими, какими их видит читающий, по id записи.
+// keyed by entry id
 func (h *hiddenView) blockerEntries(ctx context.Context, entries []Entry) (map[int64]Entry, error) {
 	var ids []int64
 	for _, e := range entries {
@@ -106,7 +106,6 @@ func (h *hiddenView) blockerEntries(ctx context.Context, entries []Entry) (map[i
 	return out, nil
 }
 
-// Прежние ключи в записи заменяются нынешними, остальное остаётся как записано.
 func relabelled(lang string, e Entry, refs []string, renamed map[string]string) Entry {
 	for _, ref := range refs {
 		now, ok := renamed[ref]

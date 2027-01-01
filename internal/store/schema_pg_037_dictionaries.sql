@@ -1,9 +1,8 @@
--- Dictionaries of issue types, priorities and link types: the lists the code checks become rows, and
--- the database refers to them. Idempotent; the whole file is one transaction.
+-- Issue types, priorities and link types become rows the database refers to. Idempotent, one transaction.
 
--- Writers wait for the commit instead of meeting the migration half-way (same lock as beginWrite).
+-- The lock of beginWrite: writers wait for the commit.
 SELECT pg_advisory_xact_lock(727502);
--- A long reader (a running copy) must not hold everybody up: the start fails and is tried again.
+-- A long reader must not hold everybody up: the start fails and is retried.
 SET LOCAL lock_timeout = '30s';
 
 CREATE TABLE IF NOT EXISTS issue_types (
@@ -52,7 +51,7 @@ INSERT INTO link_types(key, outward, inward, "symmetric", acyclic, blocking, no_
 	('duplicates', 'duplicates', 'is duplicated by', false, false, false, true)
 ON CONFLICT DO NOTHING;
 
--- Rows from older versions or from hand edits: say which and what to do instead of a bare constraint error.
+-- Names the bad rows and the remedy instead of a bare constraint error.
 DO $$
 DECLARE
 	bad text;

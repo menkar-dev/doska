@@ -10,7 +10,8 @@ import (
 	"time"
 )
 
-// Как у живого спринта до заморозки состава: хвоста в sprint_tasks нет, события переноса без ключа, оценка двух хвостовых менялась уже после закрытия.
+// A sprint closed before members were frozen: no tail in sprint_tasks, move events without a key, and two
+// tail issues re-estimated after the close.
 type firstBlin struct {
 	S         *Store
 	Sp        *Sprint

@@ -12,7 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// SP хвоста — «было» первой правки оценки после переноса, иначе текущие. Идемпотентно; шаг ходит под ролью с DML.
+// Tail points are the "from" of the first estimate change after the move, else the current ones.
+// Idempotent, runs under a DML role.
 
 type pgxRunner struct {
 	ctx context.Context
@@ -71,7 +72,7 @@ var (
 	reLegacySP   = regexp.MustCompile(`Оценка, SP: (\d+|—) →`)
 )
 
-// Событие лежит само (ev.chg) или в склейке (ev.join); записи до ключей — русским текстом.
+// The event stands alone (ev.chg) or joined (ev.join). Entries older than keys are Russian text.
 func tailSprintName(key, argsJSON, text string) string {
 	if argsJSON == "" || key == "" {
 		if m := reLegacyTail.FindStringSubmatch(text); m != nil {
@@ -114,7 +115,7 @@ func eachChg(key string, args []any, f func([]any) string) string {
 	return ""
 }
 
-// «—» — без оценки.
+// "—" means no estimate.
 func estimateFrom(key, argsJSON, text string) (*int, bool) {
 	parse := func(s string) *int {
 		if n, err := strconv.Atoi(s); err == nil {
@@ -154,7 +155,7 @@ func estimateFrom(key, argsJSON, text string) (*int, bool) {
 	return out, found
 }
 
-// Расхождение с scope_points и удалённые задачи — в лог.
+// Mismatches with scope_points and deleted issues go to the log.
 func restoreClosedTails(db pgxRunner) (int, error) {
 	sps, err := db.rows(`SELECT id, name, COALESCE(scope_points, -1) FROM sprints WHERE state = 'closed'`)
 	if err != nil || len(sps) == 0 {
@@ -241,7 +242,7 @@ func restoreClosedTails(db pgxRunner) (int, error) {
 		}
 		cat := t.cat
 		if cat == "done" || cat == "cancelled" {
-			cat = "active" // на момент закрытия задача была не закончена
+			cat = "active" // the issue was not done when the sprint closed
 		}
 		var p any
 		if pts != nil {

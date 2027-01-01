@@ -1,4 +1,4 @@
--- Миграция №19 схемы Postgres (SQLite №39): пул агентов — роль, псевдоним и выдача имени. Идемпотентна.
+-- Agent pool: role, alias and the name given out. Idempotent.
 
 CREATE TABLE IF NOT EXISTS agent_profiles (
 	user_id      bigint PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

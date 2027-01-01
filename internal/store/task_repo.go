@@ -18,7 +18,7 @@ import (
 type taskRepo struct {
 	q            Querier
 	now          func() time.Time
-	archiveAfter func() time.Duration // читаются при каждом запросе: тесты подменяют их после сборки
+	archiveAfter func() time.Duration // read on every query: tests replace it after construction
 }
 
 func (s *Store) taskRepo() taskRepo {
@@ -27,7 +27,7 @@ func (s *Store) taskRepo() taskRepo {
 
 func (s *Store) TaskRepo() issue.TaskRepo { return s.taskRepo() }
 
-// Аргумент — номер ближайшего запланированного (0 — нет).
+// The argument is the number of the nearest planned sprint, 0 if none.
 const NextSprintSQL = `((` + inDraftSQL + ` AND st.category NOT IN ('done', 'cancelled')) OR COALESCE(sp.id, 0) = NULLIF(?, 0))`
 
 const taskFrom = `tasks t JOIN task_state st ON st.task_id = t.id LEFT JOIN versions fv ON fv.id = t.fix_version LEFT JOIN sprints sp ON sp.id = t.sprint`
@@ -109,7 +109,7 @@ func (r taskRepo) decorate(ctx context.Context, tasks []*Task) error {
 	return r.decorateIn(ctx, r.q, tasks)
 }
 
-// В dry-run q — транзакция: иначе при одном соединении в пуле запрос завис бы, а правки шагов не были бы видны.
+// In a dry run q must be the transaction, or a pool of one connection hangs and step edits are not seen.
 func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) error {
 	if len(tasks) == 0 {
 		return nil
@@ -190,11 +190,11 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 				t.BlockedByOpen = append(t.BlockedByOpen, br.Handle())
 			}
 		case "parent":
-			// номер невидимого родителя не отдаётся: в карточке он — пустая ссылка hidden
+			// the number of an invisible parent is not given out: the card shows an empty hidden link
 			if t := byID[dst]; t != nil && canSee(ctx, sproject.String) {
 				t.Parent = src
 			}
-			// невидимая подзадача не попадает в сводку видимого родителя
+			// an invisible subtask stays out of the summary of a visible parent
 			if t := byID[src]; t != nil && cat != "cancelled" && canSee(ctx, oproject.String) {
 				if t.Subtasks == nil {
 					t.Subtasks = &Rollup{}
@@ -218,7 +218,7 @@ func (r taskRepo) decorateIn(ctx context.Context, q Querier, tasks []*Task) erro
 	return rows.Err()
 }
 
-// Видимость соседей решает сервис.
+// The service decides the visibility of the neighbours.
 func (r taskRepo) Links(ctx context.Context, id int64) ([]issue.TaskLink, error) {
 	rows, err := r.q.QueryContext(ctx, `SELECT l.kind, l.src = ?, o.id, o.type, o.seq, ost.project_prefix, o.title, ost.status_key, ost.label, ost.category, ost.color, o.priority, o.points, o.project
 		FROM task_links l JOIN tasks o ON o.id = CASE WHEN l.src = ? THEN l.dst ELSE l.src END
@@ -279,7 +279,7 @@ func (r taskRepo) ProjectOf(ctx context.Context, id int64) (string, bool, error)
 	return p.String, err == nil, err
 }
 
-// В том числе прежнему.
+// Also by a former key.
 func (r taskRepo) ResolveRef(ctx context.Context, ref string) (int64, error) {
 	return ResolveRef(ctx, r.q, ref)
 }
@@ -339,7 +339,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	}
 	if f.Backlog {
 		f.Category = []string{"backlog"}
-		// Общий бэклог — то, что не взято в открытый спринт; вернувшиеся из закрытого видны.
+		// The backlog holds what no open sprint took, including what came back from a closed one.
 		where = append(where, "(sp.id IS NULL OR sp.state = 'closed')")
 		if f.Sort == "" {
 			f.Sort = "rank"
@@ -431,7 +431,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, NextSprintSQL)
 		args = append(args, id)
 	default:
-		// В замороженном составе — и задачи, переоткрытые и вынутые после завершения.
+		// Frozen members include issues reopened and taken out after the close.
 		if n, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
 			where = append(where, "(sp.id = ? OR t.id IN (SELECT task_id FROM sprint_tasks WHERE sprint_id = ?))")
 			args = append(args, n, n)
@@ -524,7 +524,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		where = append(where, OpenBlockerSQL)
 	}
 	if f.ParentRef != "" {
-		// ключ невидимой задачи — тот же отказ, что у несуществующей
+		// the key of an invisible issue is refused like a missing one
 		id, err := issue.ResolveVisible(ctx, r, f.ParentRef, func(p string) bool { return canSee(ctx, p) })
 		if err != nil {
 			return nil, err
@@ -543,7 +543,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 		args = append(args, f.DueBefore)
 	}
 	if f.Unestimated {
-		// Эпик без своей оценки не «неоценён»: у него сумма подзадач.
+		// An epic without its own estimate is estimated by its subtasks.
 		where = append(where, "t.points IS NULL AND NOT EXISTS (SELECT 1 FROM task_links e WHERE e.kind = 'parent' AND e.src = t.id)")
 	}
 	if !f.IncludeArchived && jq == nil && r.archiveAfter() > 0 {
@@ -626,7 +626,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 	if out == nil {
 		out = []*Task{}
 	}
-	// Из замороженного состава берутся те, что сейчас не в нём.
+	// Only the frozen members that are not in the sprint now.
 	if v := strings.TrimSpace(f.Sprint); v != "" && !strings.EqualFold(v, "active") && !strings.EqualFold(v, "none") && !strings.EqualFold(v, "backlog") {
 		n, nerr := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64)
 		for _, t := range out {
@@ -642,7 +642,7 @@ func (r taskRepo) List(ctx context.Context, f Filter) ([]*Task, error) {
 
 func (r taskRepo) TaskBySeq(ctx context.Context, prefix string, seq int64) (int64, bool, error) {
 	if seq > math.MaxInt32 {
-		return 0, false, nil // в Postgres tasks.seq — integer: больший аргумент был бы ошибкой запроса
+		return 0, false, nil // tasks.seq is integer in Postgres, a larger argument would fail the query
 	}
 	var id int64
 	err := r.q.QueryRowContext(ctx, `SELECT t.id FROM tasks t JOIN projects p ON p.key = t.project
@@ -711,7 +711,6 @@ func (s *Store) Info(ctx context.Context, id int64) (key, title string, ok bool)
 	return TaskInfo(ctx, s.DB, id)
 }
 
-// Для любого Querier.
 func TaskVisible(ctx context.Context, q Querier, id int64) bool {
 	if issue.SeesAll(ctx) {
 		return true

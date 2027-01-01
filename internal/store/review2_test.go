@@ -27,7 +27,7 @@ func TestCreateOnlyInBacklogStatus(t *testing.T) {
 	}
 }
 
-// Явный статус — только выбранный по категории или один разрешённый шаг от него, причём шаг категории должен разрешать и процесс-источник.
+// A status is chosen by category or by one allowed step, which the source workflow must allow too.
 func TestProjectHopBypassClosed(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -111,7 +111,7 @@ func TestCategoryChangeOnKeptStatusIsMigration(t *testing.T) {
 	}
 }
 
-// Применение заново считает план внутри транзакции и без соответствия ничего не делает.
+// Apply computes the plan again inside the transaction and does nothing without a mapping.
 func TestCardEditedBetweenDryRunAndApply(t *testing.T) {
 	s, wf := FlowStore(t)
 	ctx := context.Background()

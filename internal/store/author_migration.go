@@ -9,8 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// The row that @author grants hang on, and the author of every issue: the account that signed its first journal entry.
-// No scheme gets a grant here, so an existing board keeps its rights.
+// The row @author grants hang on, and the author of each issue: whoever signed its first entry.
 func migrateAuthorLinkPG(ctx context.Context, tx pgx.Tx) error {
 	r := pgxRunner{ctx, tx}
 	if err := r.exec(`INSERT INTO roles(key, name) VALUES (?, 'Issue author') ON CONFLICT DO NOTHING`, issue.RoleKeyAuthor); err != nil {

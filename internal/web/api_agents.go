@@ -19,13 +19,13 @@ func (a *app) routesAgents(mux *router) {
 	mux.api("PUT /agents/{id}/role", a.apiAgentRole)
 }
 
-// claimPath — маршруты, где подписи ещё нет: по ним её берут и возвращают.
+// Routes that take and return a signature, so there is none yet.
 func claimPath(p string) bool {
 	p = canonAPIPath(p)
 	return p == "/api/agents/claim" || p == "/api/agents/release"
 }
 
-// пусто — без карточки
+// empty: no card
 func cardKey(ctx context.Context, svc *service.Service, ref string) (string, error) {
 	if ref == "" {
 		return "", nil
@@ -41,7 +41,7 @@ func cardKey(ctx context.Context, svc *service.Service, ref string) (string, err
 	return t.Key, nil
 }
 
-// его уже называет личный токен; токену сессии имена берутся
+// A personal token already names its user, a session token is given names.
 func ownName(r *http.Request) error {
 	if tokenUserOf(r) != nil && sessionOf(r) == nil {
 		return i18n.Forbidden("err.agents.personal_token")

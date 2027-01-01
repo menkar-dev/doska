@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Версия — только своего проекта (держит и триггер). Права не проверяют — их держит сервис.
+// A version belongs to its own project only (a trigger enforces it too). The service checks rights.
 
 type VersionInput struct {
 	Name        *string
@@ -17,17 +17,17 @@ type VersionInput struct {
 	StartDate   *string
 	ReleaseDate *string
 	Author      string
-	IfSeen      map[string]string // см. CheckSeen
+	IfSeen      map[string]string // see CheckSeen
 }
 
-// MoveTo: номер или имя версии того же проекта, "next" — ближайшая невыпущенная, "none" — снять.
+// MoveTo: number or name of a version of the project, "next" for the nearest unreleased, "none" to clear.
 type ReleaseInput struct {
 	MoveTo      string
 	ReleaseDate string
 	Author      string
 }
 
-// Версию перечитывает вызывающий: числа зависят от принципала.
+// The caller reads Version again, as its numbers depend on the principal.
 type ReleaseResult struct {
 	Moved   []Ref
 	MovedTo string
@@ -44,7 +44,7 @@ func CheckVersionName(v string) (string, error) {
 		return "", i18n.Invalid("err.version.name_long", n)
 	}
 	if _, err := strconv.ParseInt(strings.TrimPrefix(v, "#"), 10, 64); err == nil {
-		// Иначе «3» в fix_version не отличить: номер или имя.
+		// Otherwise "3" in fix_version could be a number or a name.
 		return "", i18n.Invalid("err.version.name_digits", v)
 	}
 	if ReservedName(v) {
@@ -87,7 +87,7 @@ func versionWritable(ctx context.Context, tx AdminTx, vt VersionTx, id int64) (*
 	return v, nil
 }
 
-// Номер перечитывает вызывающий.
+// The caller reads the number again.
 func CreateVersion(ctx context.Context, r AdminRepo, project string, in VersionInput) (int64, error) {
 	if in.Name == nil {
 		return 0, i18n.Invalid("err.version.empty_name")
@@ -311,7 +311,7 @@ func ReleaseVersion(ctx context.Context, r AdminRepo, id int64, in ReleaseInput)
 	return res, nil
 }
 
-// Задачи не трогает.
+// Issues are not touched.
 func UnreleaseVersion(ctx context.Context, r AdminRepo, id int64, author string) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		vt := tx.VersionTx()
@@ -329,7 +329,7 @@ func UnreleaseVersion(ctx context.Context, r AdminRepo, id int64, author string)
 	})
 }
 
-// С задачами — только с подтверждением их числа (confirm).
+// With issues, only with their number confirmed (confirm).
 func DeleteVersion(ctx context.Context, r AdminRepo, id int64, confirm int, author string) error {
 	author = AuthorOr(author)
 	return r.Write(ctx, func(tx AdminTx) error {

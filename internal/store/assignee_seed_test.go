@@ -8,7 +8,7 @@ import (
 
 const assigneeTexts = `SELECT title || ':' || assignee FROM tasks`
 
-// Raw rows of a schema before the link: two names with a user, two without.
+// Rows of a schema before the link: two names with a user, two without.
 func seedUnlinkedAssignees(t *testing.T, db *sql.DB) []string {
 	t.Helper()
 	MustExec(t, db, `INSERT INTO users(username, author, name, created_at) VALUES ('nia', 'nia', '', '2026-01-01T00:00:00.000Z')`)

@@ -13,9 +13,9 @@ func TestCheckAttachDir(t *testing.T) {
 	for dir, bad := range map[string]bool{
 		filepath.Join(base, "data", "attachments"): false,
 		filepath.Join(base, "files"):               false,
-		db:                                         true, // совпадает с каталогом базы
-		bk:                                         true, // совпадает с каталогом копий
-		base:                                       true, // содержит оба
+		db:                                         true, // equals the database directory
+		bk:                                         true, // equals the backup directory
+		base:                                       true, // contains both
 	} {
 		if err := CheckAttachDir(dir, db, bk); (err != nil) != bad {
 			t.Errorf("%s: %v", dir, err)

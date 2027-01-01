@@ -8,13 +8,13 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// A launch token is a session token bound to one run. Whether it works is decided by the run at every use; the
-// store also revokes it for good when the run stops or ends.
+// A launch token is a session token bound to one run. The run decides at every use whether it works,
+// and the store revokes it for good when the run stops or ends.
 
-// longer than any launch may work; the run decides the real end
+// longer than any launch may work; the run sets the real end
 const launchTokenMax = 8 * 24 * time.Hour
 
-// A new token replaces the previous one of the run, so a lost answer leaves nothing extra behind.
+// A new token replaces the run's previous one, so a lost answer leaves no extra token.
 func IssueLaunchToken(ctx context.Context, units UserUnits, now time.Time, gen string, runner *Runner, id int64, claim string) (*IssuedAgentSession, int64, error) {
 	if gen == "" {
 		return nil, 0, i18n.Conflict("err.runs.no_token_secret")
@@ -84,7 +84,7 @@ func authenticateLaunch(ctx context.Context, agents AgentRepo, users UserRepo, s
 		Launch: true, Project: project}, true
 }
 
-// OnlyProject narrows a principal to one project: no administration, nothing seen or written elsewhere.
+// No administration, and nothing seen or written outside the project.
 func (p *Principal) OnlyProject(project string) *Principal {
 	out := &Principal{UserID: p.UserID, Name: p.Name, Author: p.Author, Rights: &Rights{perms: map[string]map[string]bool{}}}
 	if r := p.Rights; r != nil {

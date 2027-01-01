@@ -12,10 +12,9 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// a value longer than this is cut in a list cell and its hint
+// a longer value is cut in a list cell and its hint
 const cellMax = 200
 
-// customColumn is a custom field as the lists show it.
 type customColumn struct {
 	jql.ApiField
 	people service.People
@@ -32,7 +31,7 @@ func (a *app) customColumns(ctx context.Context, people service.People) []custom
 	return out
 }
 
-// inChosen keeps the fields that one of the chosen projects has; with none chosen, all of them.
+// Keeps the fields of the chosen projects, or all with none chosen.
 func inChosen(cs []customColumn, visible []*service.ProjectDTO, chosen ...string) []customColumn {
 	var keys []string
 	for _, p := range visible {

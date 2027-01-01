@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// При равных priority/updated_at/due порядок выдачи — по возрастанию id на обоих бэкендах.
+// Ties on priority, updated_at and due are ordered by ascending id.
 func TestListTiesBreakByID(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Невидимая отвечает как несуществующая.
+// An invisible issue answers as a missing one.
 func (s *Store) Get(ctx context.Context, id int64) (*Task, error) {
 	return issue.LoadTask(ctx, s.taskRepo(), id, func(p string) bool { return canSee(ctx, p) })
 }

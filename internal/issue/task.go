@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// Без JSON-тегов: наружу уходит service.TaskDTO. Поля после Rank вычисляются при чтении и в базе не лежат.
+// No JSON tags: service.TaskDTO goes out. Fields after Rank are computed on read and not stored.
 type Task struct {
 	ID          int64
 	Key         string
@@ -15,7 +15,7 @@ type Task struct {
 	Description string
 	Status      string
 	Project     string
-	Priority    int // 0 = P0 (критично) … 3 = P3 (низкий)
+	Priority    int // 0 = P0 (critical) to 3 = P3 (low)
 	Assignee    string
 	Refs        string
 	Tags        []string
@@ -29,21 +29,21 @@ type Task struct {
 	UpdatedAt   string
 	DoneAt      string
 
-	// ждёт следующий спринт, пока его не завели; SprintID нет
+	// waits for the next sprint, not yet created; no SprintID
 	NextSprint bool
 
 	StatusLabel string
 	Category    string
-	// взята, но не начата
+	// taken but not started
 	Queue bool
-	// из спринта в бэклог процесс не пускает
+	// the workflow has no way from the sprint to the backlog
 	NoLeave         bool
 	StatusColor     string
 	WorkflowID      int64
 	ProjectName     string
 	ProjectColor    string
 	ProjectArchived bool
-	ReadOnly        bool // нет права писать в проект (viewer)
+	ReadOnly        bool // no right to write in the project (viewer)
 	Seq             *int64
 
 	FixVersionID *int64
@@ -52,7 +52,7 @@ type Task struct {
 	SprintID     *int64
 	SprintName   string
 	SprintState  string
-	// Минуты; ExplicitMin nil — оценка минус потрачено.
+	// Minutes; nil ExplicitMin means estimate minus spent.
 	ExplicitMin    *int
 	RemainingMin   *int
 	SpentMin       int
@@ -67,22 +67,22 @@ type Task struct {
 	// reported by a repository of the task's project
 	HasBranch bool
 	PullState string // "", open, passed, failed, running, merged, closed
-	// для маркера «Blocked by KEY Title»
+	// for the "Blocked by KEY Title" marker
 	BlockerRefs []BlockerRef
 	Parent      int64
 	Subtasks    *Rollup
 	LabelInfo   []*Label
-	// был в закрытом спринте при завершении, потом переоткрыт и вынут
+	// was in a closed sprint at completion, then reopened and taken out
 	LeftSprint bool
-	// Только списки, включённые в проекте.
+	// Only the lists the project has on.
 	Fields map[string]*ChecklistBlock
 	// Set values of the custom fields that are not archived.
 	Values map[string]json.RawMessage
 	// the keys of Values whose field is a text one
 	TextValues []string
-	// только в ответе на правку с ack_warnings
+	// only in the answer to an edit with ack_warnings
 	Warnings []string
-	// отметки чеклистов, JSON
+	// checklist ticks, JSON
 	Custom string
 
 	// the assignee name is linked to a user
@@ -91,7 +91,7 @@ type Task struct {
 	AuthorID       int64 // 0 — no account
 }
 
-// Забытое кодирование мимо DTO падает, а не меняет ответ молча.
+// Encoding that skips the DTO fails instead of silently changing the answer.
 func (Task) MarshalJSON() ([]byte, error) {
 	return nil, errors.New("issue.Task:not-encodable:use-service.TaskDTO")
 }
@@ -146,7 +146,7 @@ func (t *Task) ExplicitRemaining() *float64 {
 	return &h
 }
 
-// Отменённые не считаются ни в итог, ни в готовое.
+// Cancelled ones count neither in total nor in done.
 type Rollup struct {
 	Total, Done, Points, DonePoints, Unestimated int
 }

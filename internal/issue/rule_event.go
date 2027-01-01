@@ -9,13 +9,13 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// RuleEvent is one thing a write does to an issue, as the rules see it. What is not in the issue itself is read when a
-// rule asks for it, once for the write.
+// One thing a write does to an issue, as rules see it. Facts outside the issue are read when a rule asks,
+// once per write.
 type RuleEvent struct {
 	Name     string // luaapi.Event…
-	Task     int64  // 0 while the issue is not there yet
+	Task     int64  // 0 while the issue does not exist yet
 	Who, By  string
-	State    *State // the issue after the change
+	State    *State // after the change
 	From, To *workflow.WStatus
 	Comment  string
 	Sprint   string // that it enters or leaves
@@ -27,20 +27,18 @@ type RuleEvent struct {
 	event map[string]any
 }
 
-// RuleFamily is what the links of an issue say about it.
 type RuleFamily struct {
-	Parent       string // key; "" when there is none or it is in another project
+	Parent       string // key; "" if there is none or it is in another project
 	SubtasksOpen int
 	BlockersOpen int
 }
 
-// RuleBoard is what a rule is told of the board.
 type RuleBoard struct {
 	Today string
-	URL   string // of the board, without a slash at the end; "" when it is not set
+	URL   string // board URL without a trailing slash; "" if unset
 }
 
-// ruleReads keeps what was read for one issue in one write. Lists, once read, are not changed.
+// Reads of one issue in one write; lists are not changed once read.
 type ruleReads struct {
 	custom   string
 	tags     []string // nil: read them
@@ -56,12 +54,12 @@ type ruleReads struct {
 
 type byKey struct{}
 
-// WithBy says who makes the changes of ctx: a person or an agent.
+// The changes of ctx are made by a person or an agent.
 func WithBy(ctx context.Context, by string) context.Context {
 	return context.WithValue(ctx, byKey{}, by)
 }
 
-// ByOf takes a write that nobody signed in for as an agent's.
+// A write that nobody signed in for counts as an agent's.
 func ByOf(ctx context.Context) string {
 	if by, _ := ctx.Value(byKey{}).(string); by != "" {
 		return by
@@ -106,7 +104,7 @@ func (r *ruleReads) fields() string {
 	return r.custom
 }
 
-// Git facts are of one project: an issue on its way to another has none there.
+// Git facts belong to one project: an issue moving to another has none there.
 func (e *RuleEvent) Git() (RuleGit, error) {
 	r, project := e.reads, e.State.Project
 	if e.Task == 0 {
@@ -181,7 +179,6 @@ func statusFacts(s *workflow.WStatus) map[string]any {
 	return map[string]any{"key": s.Key, "label": s.Label, "category": s.Category}
 }
 
-// issueFacts are the fields that a read of the issue alone gives.
 func issueFacts(s *State, st *workflow.WStatus, board RuleBoard) map[string]any {
 	iss := map[string]any{
 		"key": s.Key, "type": s.Type, "title": s.Title, "project": s.Project,
@@ -204,7 +201,7 @@ func issueFacts(s *State, st *workflow.WStatus, board RuleBoard) map[string]any 
 	return iss
 }
 
-// Facts is all a function of a rule sees: one issue, the change and who makes it.
+// All that a rule function sees.
 func (e *RuleEvent) Facts() (map[string]any, error) {
 	if e.event != nil {
 		return e.event, nil
@@ -274,7 +271,7 @@ func (e *RuleEvent) Facts() (map[string]any, error) {
 	return e.event, nil
 }
 
-// Change is one change put to the rules outside a write of the board: by the test runner of extensions.
+// A change put to the rules outside a board write, by the test runner of extensions.
 type Change struct {
 	Event    string
 	Task     int64 // 0 for a new issue
@@ -288,14 +285,13 @@ type Change struct {
 	Why      string
 }
 
-// Ask builds the event and asks as a write of the board does.
+// Asks as a write of the board does.
 func Ask(ctx context.Context, tx RuleFacts, s RuleSession, c Change) ([]RuleAnswer, error) {
 	return s.Ask(&RuleEvent{Name: c.Event, Task: c.Task, Who: c.Who, By: c.By, State: c.State, From: c.From, To: c.To,
 		Comment: c.Comment, Sprint: c.Sprint, Why: c.Why, ctx: ctx, tx: tx,
 		reads: &ruleReads{custom: c.State.Custom, tags: c.Tags, blockers: c.Blockers}})
 }
 
-// Handle is how a text names the issue.
 func (e *RuleEvent) Handle() string {
 	if e.State.Key != "" {
 		return e.State.Key

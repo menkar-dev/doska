@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// У removed статуса уже нет, заново заведённый с тем же ключом — не он.
+// A removed status is gone, and one created later under the same key is a different one.
 var wfStatusAudit = []string{"au.wf_status_added", "au.wf_status_renamed", "au.wf_status_cat", "au.wf_status_color",
 	"au.wf_status_wip", "au.wf_status_queue"}
 
@@ -25,7 +25,7 @@ type wfKey struct {
 }
 
 type statusIndex struct {
-	id    map[wfKey]int64 // (процесс, ключ) → номер
+	id    map[wfKey]int64 // (workflow, key) -> number
 	label map[int64]string
 	wfOf  map[string]int64
 }
@@ -50,7 +50,8 @@ func loadStatusIndex(db pgxRunner) (*statusIndex, error) {
 	return ix, nil
 }
 
-// Записанный процесс — точное указание. Без него берётся процесс проекта задачи, но только если записанная подпись совпала с нынешней: иначе рендер изменился бы, а ключ мог быть из другого процесса.
+// A recorded workflow is exact. The project's one is used only if the label still matches,
+// or the key could be of another workflow.
 func (ix *statusIndex) resolve(wf int64, key, label string, fallback int64) (id, in int64) {
 	if wf != 0 {
 		id, ok := ix.id[wfKey{wf, key}]
@@ -71,7 +72,7 @@ func numOf(v any) int64 {
 	return i
 }
 
-// subjectWF — процесс записи настроек, taskWF — процесс проекта задачи.
+// subjectWF is the workflow of a settings record, taskWF the one of the task's project.
 func (ix *statusIndex) convert(v any, subjectWF, taskWF int64, st *journalIDStats, changed *bool) {
 	switch x := v.(type) {
 	case []any:

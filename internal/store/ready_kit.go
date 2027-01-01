@@ -10,8 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// «Готова к работе» стоит в категории active (колонка доски), но «в работе» не
-// считается — флаг очереди у статуса.
+// The ready status is of category active (a board column) but is a queue, so it is not in progress.
 
 func WithReady(t *testing.T, s *Store, project string, queue bool) *workflow.Workflow {
 	t.Helper()

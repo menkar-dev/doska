@@ -18,7 +18,7 @@ func TestPGRunsUnderAppRole(t *testing.T) {
 	if _, err := admin.Exec(`CREATE DATABASE ` + name + ` TEMPLATE ` + tpl); err != nil {
 		t.Fatal(err)
 	}
-	// Роль общая на кластер: логин даём на время теста.
+	// The role is shared by the cluster, so it can log in only during the test.
 	const pass = "app-role-test-pass"
 	if _, err := admin.Exec(`ALTER ROLE taskboard_app LOGIN PASSWORD '` + pass + `'`); err != nil {
 		t.Fatal(err)

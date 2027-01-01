@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Права (администратор) проверяет вызывающий — service.SprintService.
+// The caller (service.SprintService) checks for an administrator.
 
 func SprintSubject(id int64) string { return "sprint:" + strconv.FormatInt(id, 10) }
 
@@ -45,9 +45,8 @@ func insertSprint(ctx context.Context, u SprintUnit, in SprintInput, author stri
 	return id, adopted, u.Audit(ctx, author, SprintSubject(id), Ev("au.sprint_created", name))
 }
 
-// Adds a planned sprint and gives the nearest one the issues that waited for the next. With no planned sprint before it,
-// the draft becomes the new one, and its issues are in it already.
-// Issues the writer may not plan go on waiting; only the visible ones are reported.
+// Adds a planned sprint and gives the nearest one the issues waiting for the next; with none planned before,
+// it is the new one. Issues the writer may not plan go on waiting; only visible ones are reported.
 func plantSprint(ctx context.Context, u SprintUnit, name string, sp Sprint, author string) (int64, Adopted, error) {
 	var out Adopted
 	tx := u.SprintTx()
@@ -82,7 +81,7 @@ func plantSprint(ctx context.Context, u SprintUnit, name string, sp Sprint, auth
 	if len(all) == 0 {
 		return id, out, nil
 	}
-	// Не новый: не пущенные правилами не должны перепрыгнуть ближайший.
+	// Not the new one: issues the rules held back must not jump over the nearest.
 	nearest, _, err := u.ResolveSprint(ctx, "next")
 	if err != nil || nearest == nil {
 		return id, out, err
@@ -153,7 +152,7 @@ func plantSprint(ctx context.Context, u SprintUnit, name string, sp Sprint, auth
 	return id, out, nil
 }
 
-// id перечитывает вызывающий.
+// The caller reads id again.
 func CreateSprint(ctx context.Context, r SprintUnits, in SprintInput) (id int64, adopted Adopted, err error) {
 	ctx = prefetchMarkedRuleGit(ctx, r)
 	err = r.Write(ctx, func(u SprintUnit) error {
@@ -216,7 +215,7 @@ func UpdateSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) 
 	})
 }
 
-// Обещание — SP состава.
+// The commitment is the SP of the sprint's issues.
 func StartSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) error {
 	return r.Write(ctx, func(u SprintUnit) error {
 		tx := u.SprintTx()
@@ -262,7 +261,7 @@ func StartSprint(ctx context.Context, r SprintUnits, id int64, in SprintInput) e
 	})
 }
 
-// nil — в бэклог.
+// nil means the backlog.
 func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in CompleteInput, author string, res *CompleteResult) (*Sprint, error) {
 	tx := u.SprintTx()
 	switch ParseTailChoice(in.MoveTo) {
@@ -325,7 +324,7 @@ func tailTarget(ctx context.Context, u SprintUnit, sp *Sprint, open []Ref, in Co
 	return target, CheckTailTarget(target)
 }
 
-// Начатая работа статус сохраняет: завершение и удаление спринта из-за неё не отказывают.
+// Started work keeps its status, so completing or deleting a sprint never fails because of it.
 func leaveToBacklog(ctx context.Context, u SprintUnit, t Ref, msg i18n.M) (i18n.M, error) {
 	project, err := u.ProjectOf(ctx, t.ID)
 	if err != nil {
@@ -336,7 +335,7 @@ func leaveToBacklog(ctx context.Context, u SprintUnit, t Ref, msg i18n.M) (i18n.
 		return msg, err
 	}
 	st, err := SprintMoveStatus(wf, Placed{Status: t.Status, StatusLabel: t.StatusLabel, Category: t.Category, Handle: t.Handle()}, nil)
-	// через очередь сам по себе завершённый спринт задачу не ведёт
+	// a finished sprint does not lead an issue through the queue by itself
 	if err != nil || st == "" || !wf.CanMove(t.Status, st) {
 		return msg, nil
 	}
@@ -346,7 +345,7 @@ func leaveToBacklog(ctx context.Context, u SprintUnit, t Ref, msg i18n.M) (i18n.
 	return Join(msg, Ev("ev.chg", Fld("State"), St{WF: wf.ID, Key: t.Status, Lab: t.StatusLabel}, StOf(wf, wf.Status(st)), Paren(nil))), nil
 }
 
-// Sprint в ответе заполняет вызывающий: числа зависят от принципала.
+// The caller fills Sprint in the answer, as its numbers depend on the principal.
 func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInput) (*CompleteResult, error) {
 	res := &CompleteResult{Moved: []Ref{}}
 	ctx = prefetchMarkedRuleGit(ctx, r)
@@ -367,7 +366,7 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 		if res.Archived, err = tx.ArchivedSprintTasks(ctx, id); err != nil {
 			return err
 		}
-		// до закрытия, пока спринт активен
+		// before closing, while the sprint is active
 		if err := tx.SnapBurndown(ctx); err != nil {
 			return err
 		}
@@ -440,7 +439,7 @@ func CompleteSprint(ctx context.Context, r SprintUnits, id int64, in CompleteInp
 	return res, nil
 }
 
-// Только запланированный.
+// Planned sprints only.
 func DeleteSprint(ctx context.Context, r SprintUnits, id int64, confirm int, author string) error {
 	return r.Write(ctx, func(u SprintUnit) error {
 		tx := u.SprintTx()

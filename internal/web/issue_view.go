@@ -21,15 +21,15 @@ type issuePage struct {
 	common
 	T            *store.TaskDetail
 	Workflow     string
-	Assignees    []string              // owner и известные имена
-	TaskVersions []*service.VersionDTO // невыпущенные и текущая задачи
-	TaskSprints  []*service.SprintDTO  // идущий, затем запланированные по дате начала
+	Assignees    []string              // owner and known names
+	TaskVersions []*service.VersionDTO // unreleased versions and the issue's own
+	TaskSprints  []*service.SprintDTO  // the running one, then planned ones by start date
 	Parents      []*store.Task
 	TypeChoices  issue.Types
 	Reporter     string
 	ReporterAt   string
 	LastAuthor   string
-	AttachMax    int64 // 0 — вложения выключены
+	AttachMax    int64 // 0: attachments are off
 	Activity     store.ActivityView
 	Workflows    []service.WorkflowView
 	Runs         *service.IssueRunsDTO
@@ -39,7 +39,7 @@ type issuePage struct {
 	ShowRefs     bool
 }
 
-// the "Code" block: what repositories reported, or how to get them to
+// what repositories reported, or how to make them report
 type codeBlock struct {
 	Show, Connected bool
 	Project, Handle string
@@ -57,7 +57,7 @@ func (a *app) codeBlock(ctx context.Context, d *store.TaskDetail) codeBlock {
 	return b
 }
 
-// прошла спринт кроме нынешнего
+// went through a sprint other than the current one
 func (p *issuePage) SprintPast() bool {
 	for _, s := range p.T.Sprints {
 		if p.T.SprintID == nil || s.ID != *p.T.SprintID {
@@ -67,7 +67,7 @@ func (p *issuePage) SprintPast() bool {
 	return false
 }
 
-// SprintMoves is how often the issue was carried over; 0 leaves the sprints as a plain list.
+// 0 leaves the sprints as a plain list
 func (p *issuePage) SprintMoves() int {
 	n := 0
 	for _, s := range p.T.Sprints {
@@ -104,7 +104,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 			}
 		}
 	}
-	// в закрытый спринт задачу не кладут
+	// no issue is put into a closed sprint
 	p.TaskSprints, _ = a.svc.Sprints().List(ctx, false)
 	p.Parents = a.parentCandidates(ctx, p.Types, d)
 	p.TypeChoices = p.typeChoices(d)
@@ -112,7 +112,7 @@ func (a *app) issueData(ctx context.Context, c common, d *store.TaskDetail) *iss
 	return p
 }
 
-// the top level has no parent; a subtask goes under a standard issue, the rest under the top level
+// The top level has no parent, a subtask goes under a standard issue, the rest under the top level.
 func (a *app) parentCandidates(ctx context.Context, types issue.Types, d *store.TaskDetail) []*store.Task {
 	level := types.Level(d.Type)
 	if level == issue.LevelTop {
@@ -139,7 +139,7 @@ func (a *app) parentCandidates(ctx context.Context, types issue.Types, d *store.
 	return out
 }
 
-// the types the issue may be changed to: the set of its project and the one it has
+// the project's type set plus the issue's own type
 func (p *issuePage) typeChoices(d *store.TaskDetail) issue.Types {
 	set := p.TypeSets[d.Project]
 	out := issue.Types{}
@@ -163,7 +163,7 @@ func fileKind(name, mime string) string {
 	return "file"
 }
 
-// «claude-design» → «CD», «owner» → «OW»
+// "claude-design" gives "CD", "owner" gives "OW"
 func initials(name string) string {
 	parts := strings.FieldsFunc(name, func(r rune) bool { return r == '-' || r == '_' || r == '.' || unicode.IsSpace(r) })
 	var b []rune
@@ -185,7 +185,7 @@ func initials(name string) string {
 	return strings.ToUpper(string(b))
 }
 
-// owner всегда синий, агенты — по хэшу имени
+// owner is always blue, agents get a color by name hash
 var avaColors = []string{"#8146d8", "#b54708", "#0c8599", "#2b8a3e", "#c2255c", "#5f3dc4", "#e8590c", "#1971c2"}
 
 func avaColor(name string) string {
@@ -197,7 +197,7 @@ func avaColor(name string) string {
 	return avaColors[h.Sum32()%uint32(len(avaColors))]
 }
 
-// агента отличает форма, а не только цвет
+// an agent differs by shape as well as color
 func avatar(lang string, people service.People, name string, large bool) template.HTML {
 	if name == "" {
 		return ""

@@ -9,30 +9,29 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// ScreenRow is a stored line of the field configuration; an empty project or type means any.
+// An empty project or type means any.
 type ScreenRow struct {
 	Project, Type, Field       string
 	OnCreate, OnView, Required bool
-	Pos                        int      // 0 — the default place
-	Simple                     []string // projects in the simple mode: no line is about them
+	Pos                        int      // 0 is the default place
+	Simple                     []string // projects in simple mode, which no line is about
 }
 
-// ScreenField is what holds for one field of the issues of one project and type.
 type ScreenField struct {
-	Key, Name, Type string // Name and Type only of custom fields
+	Key, Name, Type string // Name and Type of custom fields only
 	OnCreate        bool
 	OnView          bool
 	Required        bool
 	Pos             int
 	// what a configuration may change
 	Locked, Creatable, Requirable bool
-	// where the values come from: "project+type", "project", "type", "default", "builtin"
+	// "project+type", "project", "type", "default" or "builtin"
 	Source string
 }
 
 type Screen []ScreenField
 
-// systemScreen is the built-in screen, in the order of the issue page.
+// The built-in screen, in the order of the issue page.
 var systemScreen = []struct {
 	key                           string
 	locked, creatable, requirable bool
@@ -60,7 +59,7 @@ var systemScreen = []struct {
 	{"watchers", false, false, false},
 }
 
-// the custom fields stand between the system ones and the watchers
+// custom fields stand between the system ones and the watchers
 const (
 	screenStep    = 10
 	screenCustom  = 1000
@@ -83,7 +82,7 @@ func builtinScreen(custom []FieldDef, project string) Screen {
 		if d.Archived {
 			continue
 		}
-		// counted whether it is here or not: a field keeps its default place in every project
+		// counted even when absent, so a field keeps its default place in every project
 		n++
 		if d.In(project) {
 			out = append(out, ScreenField{Key: d.Key, Name: d.Name, Type: d.Type, OnView: true, Pos: screenCustom + n*screenStep,
@@ -93,7 +92,7 @@ func builtinScreen(custom []FieldDef, project string) Screen {
 	return out
 }
 
-// specificity of a row for a project and type: 0 — not about them
+// 0 means the row does not apply
 func (r ScreenRow) specificity(project, typ string) (int, string) {
 	if r.Project != "" && r.Project != project || r.Type != "" && r.Type != typ || slices.Contains(r.Simple, project) {
 		return 0, ""
@@ -122,7 +121,7 @@ func winningRow(rows []ScreenRow, project, typ, field string) (best ScreenRow, s
 	return best, source
 }
 
-// ResolveScreen lays the stored rows over the built-in screen: the most specific row of a field wins.
+// The most specific row of a field wins.
 func ResolveScreen(rows []ScreenRow, custom []FieldDef, project, typ string) Screen {
 	out := builtinScreen(custom, project)
 	for i := range out {
@@ -143,7 +142,7 @@ func ResolveScreen(rows []ScreenRow, custom []FieldDef, project, typ string) Scr
 	return out
 }
 
-// FieldOff: the field is neither shown nor asked here, so its value is not taken and not given out.
+// An off field is neither shown nor asked, and its value is neither taken nor given out.
 func FieldOff(rows []ScreenRow, d FieldDef, project, typ string) bool {
 	if !d.In(project) {
 		return true
@@ -152,7 +151,6 @@ func FieldOff(rows []ScreenRow, d FieldDef, project, typ string) bool {
 	return source != "" && !r.OnView && !r.OnCreate
 }
 
-// Shown is the order the fields of an issue are shown in.
 func (s Screen) Shown() []string {
 	out := []string{}
 	for _, f := range s {
@@ -170,7 +168,7 @@ func (f ScreenField) label() any {
 	return f.Key
 }
 
-// requiredScreen is nil while no line requires a field.
+// nil while no line requires a field.
 func requiredScreen(ctx context.Context, r ValueReads, project, typ string) (Screen, error) {
 	rows, err := r.ScreenRows(ctx)
 	if err != nil || !slices.ContainsFunc(rows, func(x ScreenRow) bool { return x.Required }) {
@@ -222,7 +220,7 @@ func filledNew(n NewTask, custom, key string) bool {
 	return hasCustom(custom, key)
 }
 
-// emptied: the edit takes away what a required field held.
+// The edit removes what a required field held.
 func (u *upd) emptied(key string) bool {
 	d := u.d
 	cur, next := d.cur, d.next

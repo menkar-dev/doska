@@ -13,7 +13,7 @@ type RuleReads interface {
 	Audit(ctx context.Context, author, subject string, e i18n.M) error
 }
 
-// Хранилище встраивает Rules в свою единицу работы и больше ничего не решает.
+// The store embeds Rules in its unit of work and decides nothing else.
 type Rules struct{ R RuleReads }
 
 func (r Rules) ProjectWritable(ctx context.Context, project string) error {

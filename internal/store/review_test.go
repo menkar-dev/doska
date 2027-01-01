@@ -14,7 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Ловит гонки под -race.
+// Catches races under -race.
 func TestParallelWriters(t *testing.T) {
 	s, err := OpenMem(t, 0)
 	if err != nil {

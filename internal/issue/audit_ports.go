@@ -7,7 +7,7 @@ import (
 )
 
 type AuditRepo interface {
-	// after 0 — с начала.
+	// after 0: from the start.
 	AuditEntries(ctx context.Context, after int64, asc bool, limit int) ([]AuditEntry, error)
 	AuditCount(ctx context.Context) (int, error)
 }

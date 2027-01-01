@@ -32,7 +32,7 @@ type ChecklistItemState struct {
 	At       string `json:"at,omitempty"`
 }
 
-// Порядок применения: add, edit, check, uncheck, move, remove.
+// Applied in this order: add, edit, check, uncheck, move, remove.
 type ChecklistOps struct {
 	Add     []ChecklistNew  `json:"add,omitempty"`
 	Edit    []ChecklistEdit `json:"edit,omitempty"`
@@ -98,7 +98,7 @@ func checkItemText(k, text string) (string, error) {
 	return text, nil
 }
 
-// Поля идут по возрастанию ключа.
+// Fields are processed in key order.
 func ApplyChecks(ctx context.Context, l Lists, project, customRaw string, ops map[string]ChecklistOps, author, at string) (string, []i18n.M, error) {
 	custom, err := ParseCustom(customRaw)
 	if err != nil {

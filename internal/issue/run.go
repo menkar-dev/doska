@@ -105,7 +105,7 @@ func (p Person) check() error {
 	return nil
 }
 
-// Until the owner account has a password, the shared token opens its session, so that session is not a person.
+// Until owner has a password the shared token opens its session, so that session is not a person.
 func PersonOf(ctx context.Context, sessions SessionRepo, users UserRepo, runs RunRepo, session string, now time.Time) (Person, error) {
 	if session == "" {
 		return Person{}, i18n.Forbidden("err.runs.person")
@@ -236,7 +236,7 @@ func launch(ctx context.Context, units UserUnits, p Person, now time.Time, task 
 	return out, err
 }
 
-// A plain edit: only Assigned turns an assignment into a launch.
+// Only Assigned turns an assignment into a launch; this is a plain edit.
 func assignRun(ctx context.Context, u UserUnit, r *Run, agent string) error {
 	var warned []string
 	return Apply(ctx, u.TaskScope(), r.Task, Patch{Author: r.StartedBy, Assignee: &agent}, &warned)
@@ -444,7 +444,7 @@ func SweepRuns(ctx context.Context, units UserUnits, r RunRepo, now time.Time, l
 			case x.State == RunQueued && x.CreatedAt < stampOf(now.Add(-RunQueueTTL)):
 				ok, err = rt.EndRun(ctx, id, RunQueued, RunStopped, RunNoteExpired, "", at)
 			case x.Held() && lost && x.Lease < at:
-				// stopped_by stays in the row: a runner that comes back sees the stop.
+				// stopped_by stays in the row, so a runner that comes back sees the stop.
 				if ok, err = rt.EndRun(ctx, id, x.State, RunLost, x.Note, x.StoppedBy, at); err == nil && ok {
 					err = returnName(ctx, u.AgentTx(), x.Agent, i.Key)
 				}
@@ -459,7 +459,7 @@ func SweepRuns(ctx context.Context, units UserUnits, r RunRepo, now time.Time, l
 	return changed, err
 }
 
-// claim is chosen by the runner: a retry after a lost answer gets the same run, never a second one.
+// The runner chooses claim: a retry after a lost answer gets the same run, never a second one.
 func ClaimRun(ctx context.Context, units UserUnits, now time.Time, runner *Runner, id int64, claim string) (*Run, error) {
 	if len(claim) < minClaim || len(claim) > maxClaim {
 		return nil, i18n.Invalid("err.runs.claim", minClaim, maxClaim)

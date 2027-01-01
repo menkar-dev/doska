@@ -17,7 +17,7 @@ func LoadWorkflow(ctx context.Context, r WorkflowReader, id int64) (*workflow.Wo
 	return w, nil
 }
 
-// "" — процесс по умолчанию.
+// "" gives the default workflow.
 func WorkflowOf(ctx context.Context, r WorkflowReader, project string) (*workflow.Workflow, error) {
 	var id int64
 	var err error
@@ -52,7 +52,7 @@ func Workflows(ctx context.Context, r WorkflowRepo) ([]*workflow.Workflow, error
 	return out, nil
 }
 
-// all — видит все.
+// all means sees everything.
 func OnlyVisible(w *workflow.Workflow, all bool, canSee func(project string) bool) *workflow.Workflow {
 	if w == nil || all {
 		return w

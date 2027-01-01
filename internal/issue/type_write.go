@@ -10,9 +10,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Rights are not checked here: the service requires an administrator.
+// The service requires an administrator; rights are not checked here.
 
-// TypeInput: nil — keep.
+// nil keeps the value.
 type TypeInput struct {
 	Key      string    `json:"key"`
 	Name     *string   `json:"name"`
@@ -28,12 +28,12 @@ type TypeInput struct {
 type TypeTx interface {
 	TypeReads
 	InsertType(ctx context.Context, t TaskType, pos int) error
-	// pos < 0 — keep the place
+	// pos < 0 keeps the place
 	SaveType(ctx context.Context, t TaskType, pos int) error
 	DeleteType(ctx context.Context, key string) error
-	// how many issues have the type and how many projects name it in their set
+	// issues with the type and projects that name it in their set
 	TypeUse(ctx context.Context, key string) (issues, projects int, err error)
-	// how many projects in use have the type as their default: the set of an archived one cannot be changed
+	// only projects in use count: the set of an archived one cannot change
 	DefaultOf(ctx context.Context, key string) (int, error)
 	SetProjectTypes(ctx context.Context, project string, set ProjectTypes) error
 }
@@ -97,7 +97,7 @@ func (in TypeInput) apply(t *TaskType) error {
 	return nil
 }
 
-// standardName turns the name of a built-in type in any language into the stored one, which the catalog translates.
+// The catalogue translates the stored name of a built-in type, so any language of it maps to that.
 func standardName(key, name string) string {
 	std, ok := StandardTypes.Find(key)
 	if !ok {
@@ -111,8 +111,7 @@ func standardName(key, name string) string {
 	return name
 }
 
-// keepOldName makes the name a type had an alias of it, so that searches by it go on working. The words of a type are
-// its own, so no other type has it.
+// The old name stays as an alias so searches by it still work.
 func keepOldName(t *TaskType, old string) {
 	old = strings.ToLower(old)
 	if old == strings.ToLower(t.Label) || old == t.Key || slices.Contains(t.Aliases, old) || len(t.Aliases) >= maxAliases {
@@ -199,7 +198,7 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 			return err
 		}
 		if t.Level != level {
-			// the hierarchy of the issues that have it was checked for the old level
+			// the hierarchy of its issues was checked for the old level
 			issues, _, err := tx.TypeUse(ctx, key)
 			if err != nil {
 				return err
@@ -240,7 +239,7 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 	})
 }
 
-// DeleteType removes a type nothing uses.
+// Only a type nothing uses.
 func DeleteType(ctx context.Context, r AdminRepo, key, author string) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.TypeTx()
@@ -272,7 +271,7 @@ func DeleteType(ctx context.Context, r AdminRepo, key, author string) error {
 	})
 }
 
-// SetProjectTypes replaces the set of a project. One type at least stays in it, with one default.
+// At least one type stays in the set, with one default.
 func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set ProjectTypes, author string) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		ptx := atx.ProjectTx()
@@ -333,7 +332,7 @@ func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set Proje
 	})
 }
 
-// typeKeyOf is the key a name gives, "type" when it gives none.
+// "type" when the name gives none.
 func typeKeyOf(name string) string {
 	key := latinSlug(name)
 	if len(key) > 32 {
@@ -345,7 +344,7 @@ func typeKeyOf(name string) string {
 	return key
 }
 
-// freeTypeKey numbers a made-up key that another type has. The same name twice stays a conflict.
+// Numbers a generated key that is taken. The same name twice stays a conflict.
 func freeTypeKey(all Types, t TaskType) string {
 	if o, taken := all.Find(t.Key); t.Key != "type" && (!taken || strings.EqualFold(o.Label, t.Label)) {
 		return t.Key
@@ -358,7 +357,6 @@ func freeTypeKey(all Types, t TaskType) string {
 	}
 }
 
-// OrderTypes puts the named types first, in the order given; the others follow as they were.
 func OrderTypes(ctx context.Context, r AdminRepo, keys []string, author string) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.TypeTx()

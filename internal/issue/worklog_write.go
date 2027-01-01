@@ -58,7 +58,7 @@ func LogWork(ctx context.Context, units WorklogUnits, id int64, in LogWorkInput,
 		if t.Archived {
 			return i18n.Invalid("err.worklog.archived", t.Project, t.Handle)
 		}
-		before := t.Remaining // явный или от оценки
+		before := t.Remaining // explicit or from the estimate
 		after := want
 		if after == nil && before != nil {
 			v := max(0, *before-mins)
@@ -90,7 +90,7 @@ func LogWork(ctx context.Context, units WorklogUnits, id int64, in LogWorkInput,
 	return wid, err
 }
 
-// Возвращает в остаток ровно то, на что запись его уменьшила.
+// Returns to the remainder exactly what the entry took from it.
 func DeleteWorklog(ctx context.Context, units WorklogUnits, wid int64, author string, anyAuthor bool) error {
 	author = AuthorOr(author)
 	return units.Write(ctx, func(u WorklogUnit) error {

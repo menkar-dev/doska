@@ -45,7 +45,7 @@ func TestSprintStatusRule(t *testing.T) {
 			t.Fatalf("%s после отказа: %+v", st, tk)
 		}
 	}
-	// начатая, у которой есть путь через To Do, уходит одним движением, и история помнит оба шага
+	// started, with a path through To Do: one move, and the history keeps both steps
 	via := D46Task(t, s, "via", "in_progress", cur)
 	tk, err = s.Update(ctx, via, Patch{Sprint: Ptr(""), Author: "test"})
 	if err != nil || tk.Status != "backlog" || tk.SprintID != nil || !LogHas(t, s, via, "State: In Progress → To Do, State: To Do → Backlog") {

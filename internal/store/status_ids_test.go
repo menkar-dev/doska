@@ -178,7 +178,7 @@ func TestProjectWorkflowChangeRemapsStatusIDs(t *testing.T) {
 	}
 }
 
-// На него могут ссылаться записи, хранящие номер.
+// Entries that store the number may refer to it.
 func TestStatusIDNotReused(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

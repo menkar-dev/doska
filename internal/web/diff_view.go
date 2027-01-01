@@ -18,12 +18,12 @@ import (
 
 type diffView struct {
 	Lines []textdiff.Line
-	// Whole: too large to compare, both texts are shown
+	// too large to compare, both texts are shown
 	Whole    bool
 	Old, New string
 }
 
-// pageDiff is the fragment the history opens: {entry}/{n} is the n-th change of a journal record or the n-th earlier version of a comment.
+// The fragment the history opens: change {n} of journal record {entry}, or earlier version {n} of a comment.
 func (a *app) pageDiff(w http.ResponseWriter, r *http.Request) {
 	id, err := a.svc.Resolve(r.Context(), r.PathValue("key"))
 	if err != nil {
@@ -60,7 +60,7 @@ func (a *app) pageDiff(w http.ResponseWriter, r *http.Request) {
 	writeHTML(w, http.StatusOK, buf.Bytes())
 }
 
-// textsOf are the text before a change and the text after it: that before the next change of the same field, or today's one.
+// The old text and the new one, which is the text before the next change of the field, else today's.
 func (a *app) textsOf(r *http.Request, d *store.TaskDetail, entry int64, n int) (old, now string, ok bool) {
 	at := slices.IndexFunc(d.Log, func(e store.Entry) bool { return e.ID == entry })
 	if at < 0 || n < 0 {
@@ -108,7 +108,7 @@ func (a *app) textsOf(r *http.Request, d *store.TaskDetail, entry int64, n int) 
 	return "", "", false
 }
 
-// fieldText is today's value of an own field as the journal writes it; not ok when the issue does not show the field.
+// Today's value as the journal writes it, not ok when the issue does not show the field.
 func (a *app) fieldText(r *http.Request, d *store.TaskDetail, key string) (string, bool) {
 	defs := a.customDefs(r.Context())
 	i := slices.IndexFunc(defs, func(f jql.ApiField) bool { return f.Key == key })

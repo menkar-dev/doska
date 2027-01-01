@@ -10,16 +10,16 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пустой Project — общий фильтр пространства.
+// An empty Project is a filter of the whole workspace.
 type QuickFilter struct {
 	ID          int64  `json:"id"`
 	Project     string `json:"-"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
-	JQL         string `json:"jql"` // статусы номерами, как у сохранённых фильтров
+	JQL         string `json:"jql"` // statuses as numbers, as in saved filters
 }
 
-// Номера не переиспользуются: ссылка на удалённый фильтр не должна включить другой.
+// Numbers are never reused, so a link to a deleted filter cannot switch on another.
 type QuickBook struct {
 	Next      int64                     `json:"next"`
 	Workspace []*QuickFilter            `json:"workspace,omitempty"`
@@ -68,7 +68,7 @@ func (b *QuickBook) find(id int64) (*QuickFilter, bool) {
 
 type QuickRepo interface {
 	QuickBook(ctx context.Context) (*QuickBook, error)
-	// Только то, что читающему не выдаёт скрытого (правила сохранённых фильтров); запрос сужен до его статусов.
+	// Only what discloses nothing hidden (as for saved filters); the query is narrowed to the reader's statuses.
 	VisibleQuick(ctx context.Context, fs []*QuickFilter) ([]*QuickFilter, error)
 	ShowJQL(ctx context.Context, jql string) string
 }
@@ -80,12 +80,12 @@ type QuickTx interface {
 	Sorts(ctx context.Context, jql string) (bool, error)
 }
 
-// nil-поле — «не менять»; при создании обязательны имя и запрос.
+// A nil field means unchanged; name and query are required on create.
 type QuickInput struct {
 	Name        *string
 	Description *string
 	JQL         *string
-	Position    *int // с нуля, внутри своей области
+	Position    *int // from zero, within its scope
 	Author      string
 }
 
@@ -130,7 +130,7 @@ func checkQuickJQL(ctx context.Context, tx QuickTx, project, v string) (typed, s
 	if sorts {
 		return "", "", i18n.Invalid("err.quick.order_by")
 	}
-	// сохранённое, но невидимое пишущему, он не смог бы ни поправить, ни удалить
+	// a saved filter the writer cannot see could be neither edited nor deleted
 	seen, err := tx.VisibleQuick(ctx, []*QuickFilter{{Project: project, JQL: stored}})
 	if err != nil {
 		return "", "", err
@@ -219,7 +219,7 @@ func CreateQuick(ctx context.Context, r AdminRepo, project string, in QuickInput
 	return id, err
 }
 
-// Номер ищет и область: права сервис проверяет по ней до вызова.
+// The number is looked up with the scope, as the service checks rights by it before the call.
 func UpdateQuick(ctx context.Context, r AdminRepo, project string, id int64, in QuickInput) error {
 	return quickWrite(ctx, r, project, func(atx AdminTx, tx QuickTx, b *QuickBook) error {
 		list := b.List(project)
@@ -283,7 +283,7 @@ func DeleteQuick(ctx context.Context, r AdminRepo, project string, id int64, aut
 	})
 }
 
-// Номер → область; скрытый проект решает вызывающий.
+// The caller decides about a hidden project.
 func QuickScopeOf(ctx context.Context, r QuickRepo, id int64) (project string, err error) {
 	b, err := r.QuickBook(ctx)
 	if err != nil {
@@ -296,7 +296,7 @@ func QuickScopeOf(ctx context.Context, r QuickRepo, id int64) (project string, e
 	return f.Project, nil
 }
 
-// Примеры нового проекта: обычные фильтры, удалённые не возвращаются.
+// The examples are ordinary filters; deleted ones do not come back.
 func SeedQuick(ctx context.Context, tx QuickTx, project string) error {
 	b, err := tx.QuickBook(ctx)
 	if err != nil {

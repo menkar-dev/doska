@@ -1,25 +1,12 @@
--- Миграция №3 схемы Postgres (DOSKA-126, часть «c»): текстовый поиск через pg_trgm.
--- Условие «содержит» (JQL text/title/description ~ и поиск ?q=) — LIKE по нижнему регистру на обоих бэкендах
--- (store.go, textMatch) — под него и триграммные GIN-индексы: подстрока любой длины от трёх символов
--- находится по индексу, короче — последовательным чтением, ответ тот же.
+-- Text search by substring: trigram GIN indexes over lower case. The database must be UTF-8 with a ctype that
+-- knows Cyrillic; with LC_CTYPE C the indexes do not help for it (pgTextCheck warns).
 --
--- ТРЕБОВАНИЕ К БАЗЕ: UTF-8 и ctype, знающий кириллицу (en_US.utf8, C.UTF-8; в compose — ICU + ctype контейнера).
--- При LC_CTYPE C pg_trgm не видит букв в многобайтовых символах и триграмм из кириллицы не строит: ответы
--- верные (условие перепроверяется по строке), но GIN для русского текста бесполезен — поиск идёт последовательным
--- чтением. Миграция этого не ловит (ASCII работает), OpenPG пишет предупреждение в лог (pgTextCheck).
--- Идемпотентна (IF NOT EXISTS, CREATE OR REPLACE).
---
--- pg_trgm — «доверенное» расширение (с PG 13): ставит владелец базы (право CREATE на базу), суперпользователь не нужен.
+-- pg_trgm is a trusted extension since PG 13: the database owner can create it.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
--- ulower нужен Юникод: «Вложения» должно находиться по «вложения». lower() в Postgres понижает
--- кириллицу по локали базы, а в базе с локалью C (и по умолчанию в некоторых образах) — только ASCII.
--- Поэтому проверяем на деле: если lower() по умолчанию кириллицу понижает — оставляем (поведение
--- совпадает с Go strings.ToLower, которым понижены search и значение запроса; у libc lower() посимвольный,
--- у ICU — полное отображение с контекстом (конечная сигма ς, İ), там возможны расхождения для греческого и
--- турецкого), иначе подставляем ICU-сортировку, а если нет и её — миграция падает, не оставляя
--- поиск, который молча расходится с SQLite.
+-- ulower must lower Cyrillic as Go strings.ToLower does. The default lower() is kept if it does, else an ICU
+-- collation is used, and without one the migration fails.
 DO $$
 BEGIN
 	IF lower('ЖУК Ёё') = 'жук ёё' THEN
@@ -37,8 +24,7 @@ BEGIN
 END
 $$;
 
--- search — готовый нижний регистр (его понижает код при записи), title/description — через ulower, как в запросе:
--- индекс по выражению подхватывается только при точном совпадении выражения.
+-- search is already lower case. An expression index is used only when the query has the same expression.
 CREATE INDEX IF NOT EXISTS tasks_search_trgm ON tasks USING gin (search gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS tasks_title_trgm ON tasks USING gin (ulower(title) gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS tasks_description_trgm ON tasks USING gin (ulower(description) gin_trgm_ops);

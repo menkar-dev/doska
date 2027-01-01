@@ -1,4 +1,4 @@
--- Миграция №21 схемы Postgres (SQLite №42): след импорта задач. Идемпотентна.
+-- Where imported issues came from. Idempotent.
 
 CREATE TABLE IF NOT EXISTS task_imports (
 	task_id     bigint      PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,

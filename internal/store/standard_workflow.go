@@ -140,7 +140,7 @@ func (r pgxRunner) column(q string, args ...any) ([]string, error) {
 	return out, nil
 }
 
-// flow_rev сдвигают триггеры.
+// the triggers move flow_rev
 func standardWorkflowPG(ctx context.Context, tx pgx.Tx) error {
 	return applyStandardWorkflow(pgxRunner{ctx, tx})
 }

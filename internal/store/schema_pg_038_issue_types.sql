@@ -1,7 +1,7 @@
--- Input aliases of issue types move to their rows, a type can be archived, and every project gets its own set of
--- types. Idempotent; the whole file is one transaction.
+-- Aliases of issue types move to their rows, types can be archived, every project gets its own set.
+-- Idempotent, one transaction.
 
--- The same lock as beginWrite, and a long reader must not hold everybody up: see 037.
+-- Same lock and timeout as in 037.
 SELECT pg_advisory_xact_lock(727502);
 SET LOCAL lock_timeout = '30s';
 
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS project_issue_types (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS project_issue_types_default ON project_issue_types(project) WHERE is_default;
 
--- Only a project that has no set yet: a second run brings back nothing an administrator removed.
+-- Only a project without a set: a repeated run restores nothing an administrator removed.
 INSERT INTO project_issue_types (project, type, is_default)
 SELECT p.key, t.key, t.key = 'task' FROM projects p
 	JOIN issue_types t ON t.key IN ('task', 'bug', 'story', 'epic', 'subtask')

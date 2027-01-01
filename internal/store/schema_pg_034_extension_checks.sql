@@ -1,3 +1,2 @@
--- The tables of doska.validate as they were read at installing, so that a change asks them without the script. Empty for
--- a version installed before: such a package has none.
+-- doska.validate tables as read at installation, so a change needs no script run. Empty for older versions.
 ALTER TABLE extension_versions ADD COLUMN IF NOT EXISTS checks text NOT NULL DEFAULT '';

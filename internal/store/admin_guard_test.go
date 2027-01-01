@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// NotFound и Conflict по ключу строки — не правила, но Conflict — это решение о дубликате: он тоже запрещён.
+// NotFound and Conflict by row key are no rules, but a Conflict that decides on a duplicate is.
 var bannedCalls = map[string]string{
 	"i18n.Invalid": "отказ валидации", "i18n.Forbidden": "отказ в праве", "i18n.Conflict": "отказ-конфликт",
 	"issue.NewConfirmError": "запрос подтверждения", "issue.Ev": "событие журнала", "issue.Join": "событие журнала",
@@ -44,10 +44,10 @@ var adminRuleFuncs = map[string]bool{
 	"applyChecks": true, "checkItemText": true, "newItemID": true, "checkPasswordRules": true, "resolveSprint": true,
 }
 
-// Заливка демо пишет строки напрямую: сторожа пропускают в ней только SQL записи, не правила и события.
+// Seeding the demo writes rows directly: only its write SQL is let through, not rules or events.
 const seedFile = "demo_repo.go"
 
-// Запись, которой в хранилище больше нет, — ошибка: уберите её.
+// An entry for something the store no longer has is an error.
 var leftovers = map[string]string{
 	"task_repo.go:List":  "чтение: разбор фильтра списка (отказ по неверному параметру)",
 	"filters.go:Search":  "чтение: пустой запрос поиска",

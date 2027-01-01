@@ -116,7 +116,7 @@ func TestStoreHasNoSocialDecisions(t *testing.T) {
 	}
 }
 
-// Иначе сторож смотрел бы не на тот файл.
+// Otherwise the guard would watch the wrong file.
 func TestSocialRepositoriesWriteTheirTables(t *testing.T) {
 	fset := token.NewFileSet()
 	written := map[string]bool{}

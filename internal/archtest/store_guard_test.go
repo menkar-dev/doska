@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// Список только убывает. Помощники *_kit.go (под !prod) в проде не живут.
+// The list only shrinks. The *_kit.go helpers (!prod) are not in the production build.
 var storeInfra = map[string]string{
 	"sprint_tails_migration.go":  "миграция хвостов закрытых спринтов",
 	"directory_migration.go":     "миграция справочника пользователей и токенов",
@@ -27,7 +27,7 @@ var storeInfra = map[string]string{
 	"write.go":                   "транзакция записи и помощники запросов",
 }
 
-// обращение к полю DB (передача базы хелперу) не запрос
+// access to the DB field (handing the base to a helper) is not a query
 func storeSQLCalls(n ast.Node) bool {
 	c, ok := n.(*ast.CallExpr)
 	if !ok || len(c.Args) == 0 {
@@ -161,7 +161,7 @@ func TestStoreGuardSelf(t *testing.T) {
 	if len(got) != 2 || !strings.Contains(got[0]+got[1], "mix.go:fooUnit.Read") || !strings.Contains(got[0]+got[1], "mix.go:helper") {
 		t.Fatalf("ловит не то: %v", got)
 	}
-	// метод единицы работы с запросом запрещён и там
+	// a unit of work method that queries is refused there too
 	got = storeFindings(t, "foo_repo.go", storeFixture)
 	if len(got) != 1 || !strings.Contains(got[0], "единицы работы") {
 		t.Fatalf("метод единицы в репозитории не пойман: %v", got)
@@ -169,7 +169,7 @@ func TestStoreGuardSelf(t *testing.T) {
 	if got = storeFindings(t, "pgstore.go", storeFixture); len(got) != 1 {
 		t.Fatalf("инфраструктура: %v", got)
 	}
-	// допустим только вне прод-сборки
+	// allowed outside the production build only
 	if got = storeFindings(t, "foo_kit.go", storeFixture); len(got) != 2 {
 		t.Fatalf("kit без !prod пропущен: %v", got)
 	}

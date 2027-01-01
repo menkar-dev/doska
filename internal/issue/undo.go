@@ -10,10 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// UndoWindow is how long a move between sprints and the backlog can be taken back.
 const UndoWindow = 10 * time.Minute
 
-// LoggedEvent is an entry of an issue's history as it was written.
 type LoggedEvent struct {
 	Author, At, Key string
 	Args            []any
@@ -26,8 +24,8 @@ type UndoInput struct {
 	Author      string            `json:"author"`
 }
 
-// UndoMove puts back the sprint and the status of every issue, or of none. Where to is read from the history,
-// never from the request: otherwise it would be a way round the workflow.
+// Restores sprint and status of every issue or of none. The target comes from history, never from the request,
+// or undo would be a way around the workflow.
 func UndoMove(ctx context.Context, r Repo, in UndoInput) (*BatchOut, error) {
 	return RunBatch(ctx, r, Batch{IDs: in.IDs, Perms: []string{PermPlan}, Do: func(ctx context.Context, tx Tx, cur *State) error {
 		return undoOne(ctx, tx, cur, in.IfUpdatedAt[strconv.FormatInt(cur.ID, 10)], in.Author)
@@ -83,7 +81,6 @@ func readMove(e LoggedEvent) (m sprintMove, ok bool) {
 	return m, len(parts) > 0
 }
 
-// is cur where the event says the issue went
 func (m sprintMove) arrived(cur *State) bool {
 	switch x := m.to.(type) {
 	case i18n.K:
@@ -126,18 +123,18 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 	if cur.ProjectArchived {
 		return i18n.Invalid("err.task.archived_project", cur.Project, cur.ID)
 	}
-	// completing a sprint writes nothing on its finished issues, so the history does not show it
+	// completing a sprint writes nothing on finished issues, so the history does not show it
 	if cur.SprintState == "closed" {
 		return i18n.Conflict("err.undo.completed", handle)
 	}
-	// reopening tells the blocked issues and lets go of sprints: not something an undo does
+	// reopening notifies blocked issues and releases sprints, which an undo does not do
 	if m.statusFrom != nil && workflow.IsClosed(cur.Category) {
 		return i18n.Conflict("err.undo.done", handle)
 	}
 	next := *cur
 	next.SprintID, next.NextSprint, next.SprintName = nil, false, ""
 	var back any = i18n.Key("ev.v.backlog")
-	// a draft that has become a sprint since is that sprint
+	// a draft that became a sprint since counts as that sprint
 	from, filled := m.from, false
 	if k, ok := from.(i18n.K); ok && k.Key == "ev.v.next_sprint" {
 		id, found, err := tx.FilledSince(ctx, events[i].At)
@@ -188,14 +185,14 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 			if m.statusFrom.WF != wf.ID || st == nil {
 				return i18n.Conflict("err.undo.gone", handle)
 			}
-			// one step is what the sprint itself does to a status, under the right to plan alone
+			// one step is what the sprint itself does to a status, under the plan right alone
 			if m.steps > 1 {
 				if err := (&upd{tx: tx, d: d}).may(ctx, PermTransition); err != nil {
 					return err
 				}
 			}
 		}
-		// the planned sprint the draft became takes nothing that stays in the backlog
+		// the sprint the draft became takes nothing that stays in the backlog
 		if filled && wf.Project == "" && st != nil && st.Category == "backlog" {
 			if to := wf.SprintEnterStatus(st.Key); to != "" {
 				st = wf.Status(to)
@@ -213,7 +210,7 @@ func undoOne(ctx context.Context, tx Tx, cur *State, seen, author string) error 
 	return d.write(ctx, tx, cur.ID)
 }
 
-// by id, which outlives a rename of the key
+// by id, which outlives a key rename
 func statusOf(wf *workflow.Workflow, s St) *workflow.WStatus {
 	for i, x := range wf.Statuses {
 		if s.ID != 0 && x.ID == s.ID || s.ID == 0 && x.Key == s.Key {

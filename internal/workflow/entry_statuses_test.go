@@ -22,7 +22,7 @@ func TestEntryStatuses(t *testing.T) {
 	if got := keys(true); !slices.Equal(got, []string{"todo", "doing"}) {
 		t.Errorf("в спринт: %v", got)
 	}
-	w.Statuses[1].Queue = false // без очереди спринт статус не меняет
+	w.Statuses[1].Queue = false // without a queue a sprint does not change the status
 	if got := keys(true); !slices.Equal(got, []string{"idea", "todo", "asked", "later"}) {
 		t.Errorf("в спринт без очереди: %v", got)
 	}

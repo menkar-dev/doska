@@ -19,7 +19,7 @@ func (r reportRepo) OpenCounts(ctx context.Context) (map[string]int, int, error)
 	if vis != "" {
 		vis = " AND " + vis
 	}
-	// #nosec G202 -- константа FlowCatSQL и VisSQL (плейсхолдеры)
+	// #nosec G202 -- a constant and VisSQL (placeholders)
 	rows, err := r.q.QueryContext(ctx, `SELECT `+FlowCatSQL+`, COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id
 		WHERE st.category IN ('backlog', 'active', 'waiting') AND NOT st.project_archived`+vis+` GROUP BY 1`, vargs...)
 	if err != nil {
@@ -64,7 +64,7 @@ func (r reportRepo) WaitsOwnerTasks(ctx context.Context) (map[int64]bool, error)
 	return out, rows.Err()
 }
 
-// Пустая строка в срезах — «без проекта», поэтому «никакой» не должен с ней совпасть.
+// "" in the snapshots means no project, so "none" must not match it.
 func hiddenFlow(ctx context.Context) string {
 	if h := issue.HiddenProject(ctx); h != "" {
 		return h
@@ -74,7 +74,7 @@ func hiddenFlow(ctx context.Context) string {
 
 func (r reportRepo) FlowSeedDay(ctx context.Context, before string) (string, bool, error) {
 	var day sql.NullString
-	// Убранный из отчёта проект не должен и заводить в нём дни.
+	// A project removed from the report must not add days to it either.
 	if err := r.q.QueryRowContext(ctx, `SELECT MAX(day) FROM flow_daily WHERE day < ? AND project <> ?`, before, hiddenFlow(ctx)).Scan(&day); err != nil {
 		return "", false, err
 	}
@@ -110,7 +110,7 @@ func (r reportRepo) FlowSums(ctx context.Context, since, project string, points 
 	} else if vis, va := VisSQL(ctx, "f.project"); vis != "" {
 		proj, pargs = proj+" AND "+vis, va
 	}
-	// #nosec G202 -- col — одна из констант tasks/points, proj — константа или плейсхолдеры
+	// #nosec G202 -- col is tasks or points, proj is a constant or placeholders
 	rows, err := r.q.QueryContext(ctx, `SELECT f.day, f.category, SUM(f.`+col+`) FROM flow_daily f
 		WHERE f.day >= ? AND `+proj+` GROUP BY f.day, f.category`, append([]any{since}, pargs...)...)
 	if err != nil {
@@ -154,7 +154,7 @@ func (r reportRepo) EpicTotals(ctx context.Context, ids []int64) ([]issue.EpicTo
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	// #nosec G202 -- число плейсхолдеров и VisLit (только слаги); значения — аргументами
+	// #nosec G202 -- placeholders and VisLit (slugs only)
 	q := `SELECT l.src, MIN(c.start_date), MAX(c.due),
 		COUNT(CASE WHEN cs.category <> 'cancelled' THEN 1 END), COUNT(CASE WHEN cs.category = 'done' THEN 1 END),
 		COALESCE(SUM(CASE WHEN cs.category <> 'cancelled' THEN c.points END), 0),
@@ -181,7 +181,7 @@ func (r reportRepo) EpicTotals(ctx context.Context, ids []int64) ([]issue.EpicTo
 	return out, rows.Err()
 }
 
-// Учитывает все прежние и новые формы событий смены статуса.
+// Knows all former and current forms of status change events.
 func (r reportRepo) StatusChangedAt(ctx context.Context, ids []int64) (map[int64]string, error) {
 	out := map[int64]string{}
 	if len(ids) == 0 {
@@ -192,7 +192,7 @@ func (r reportRepo) StatusChangedAt(ctx context.Context, ids []int64) (map[int64
 	for i, id := range ids {
 		args[i], ph[i] = id, "?"
 	}
-	// #nosec G202 -- плейсхолдеры по числу id: значения идут аргументами
+	// #nosec G202 -- placeholders for the ids
 	rows, err := r.q.QueryContext(ctx, `SELECT task_id, MAX(at) FROM entries WHERE kind = 'event' AND (text LIKE 'Статус: %' OR text LIKE 'Спринт: %, Статус: %' OR text LIKE 'Статус «%'
 		OR key IN ('ev.status_remap', 'ev.status_cat') OR (key IN ('ev.chg', 'ev.join') AND args LIKE '%"v":"State"%'))
 		AND task_id IN (`+strings.Join(ph, ",")+`) GROUP BY task_id`, args...)

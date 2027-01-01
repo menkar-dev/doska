@@ -2,7 +2,8 @@ package issue
 
 import "strings"
 
-// Ключи сравниваются побайтово, как в ORDER BY … COLLATE "C". Ключ никогда не кончается на '0': иначе между "a" и "a0" ничего не поместилось бы.
+// Keys compare bytewise, like ORDER BY … COLLATE "C". A key never ends in '0', or nothing would fit between
+// "a" and "a0".
 
 const rankDigits = "0123456789abcdefghijklmnopqrstuvwxyz"
 
@@ -16,10 +17,10 @@ func rankDigit(c byte) int {
 	return 0
 }
 
-// Пустой a — начало списка, пустой b — конец; требует a < b, когда оба непусты.
+// An empty a is the start of the list, an empty b the end; a < b when both are set.
 func RankBetween(a, b string) string {
 	if b != "" {
-		// a дополняется нулями справа
+		// a is padded with zeros on the right
 		n := 0
 		for n < len(b) {
 			ca := byte('0')
@@ -50,7 +51,7 @@ func RankBetween(a, b string) string {
 	if db-da > 1 {
 		return string(rankDigits[(da+db)/2])
 	}
-	// Цифры соседние: если у b есть хвост, его первая цифра уже больше a.
+	// The digits are adjacent: if b has a tail, its first digit is already greater than a.
 	if b != "" && len(b) > 1 {
 		return b[:1]
 	}
@@ -65,12 +66,12 @@ const RankMaxLen = 16
 
 const RankAppendWidth = 4
 
-// +1 в последнем разряде ("hxz" → "hy"), а не середина до конца: ключ не растёт на каждом добавлении.
+// +1 in the last digit ("hxz" to "hy") instead of halving towards the end, so keys do not grow on every append.
 func RankAfter(a string) string {
 	if a == "" {
 		return RankBetween("", "")
 	}
-	// Дополняется нулями: иначе через 18 добавлений ключи упёрлись бы в "z".
+	// Padded with zeros, or keys would hit "z" after 18 appends.
 	b := []byte(a)
 	for len(b) < RankAppendWidth {
 		b = append(b, '0')
@@ -84,7 +85,7 @@ func RankAfter(a string) string {
 	return a + "1"
 }
 
-// Промежутки не меньше 4, нижняя половина пространства: сверху остаётся место для добавлений.
+// Gaps of at least 4 in the lower half of the space, which leaves room for appends.
 func SpacedRanks(n int) []string {
 	w, span := 1, int64(len(rankDigits))
 	for span < 8*int64(n+1) && w < 12 {

@@ -9,11 +9,10 @@ import (
 	"time"
 )
 
-// pgbackup and pgoffsite write the Unix time of the last daily dump into a file each; the board sees nothing else of
-// the copies.
+// pgbackup and pgoffsite write the Unix time of the last daily dump to a file, all the board knows of the copies.
 const (
 	backupLateAfter = 26 * time.Hour
-	backupGrace     = time.Hour // a first start: no dump yet
+	backupGrace     = time.Hour // no dump yet right after a first start
 	backupReread    = time.Minute
 	backupSkew      = 5 * time.Minute
 )
@@ -26,7 +25,7 @@ type backupWatch struct {
 	mu     sync.Mutex
 	readAt time.Time
 	last   time.Time
-	// the second place holds copies of another key: nothing goes there
+	// The second place holds copies of another key, so nothing goes there.
 	otherKey bool
 }
 
@@ -56,7 +55,7 @@ func (b *backupWatch) state() (last time.Time, late bool) {
 	if b.otherKey {
 		return time.Time{}, true
 	}
-	// a time ahead of the clock would stay fresh for ever
+	// a time ahead of the clock would stay fresh forever
 	if b.last.IsZero() || b.last.After(now.Add(backupSkew)) {
 		return time.Time{}, now.Sub(b.started) >= backupGrace
 	}

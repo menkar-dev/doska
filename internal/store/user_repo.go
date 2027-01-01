@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Хэш пароля отдаётся только CredentialsOf.
+// Only CredentialsOf returns the password hash.
 type userRepo struct{ q Querier }
 
 type userTx struct {
@@ -188,7 +188,7 @@ func (r userTx) InsertUser(ctx context.Context, username, name, hash, role strin
 	return id, r.bindBuiltin(ctx, id)
 }
 
-// Агенты не входят.
+// Agents are left out.
 func (r userTx) bindBuiltin(ctx context.Context, id int64) error {
 	_, err := r.tx.ExecContext(ctx, `INSERT INTO user_identities(provider, subject, user_id, created_at)
 		SELECT 'builtin', username, id, ? FROM users WHERE id = ? AND kind <> 'agent' ON CONFLICT DO NOTHING`, r.stamp(), id)
@@ -268,7 +268,7 @@ func (r userTx) SetPasswordHash(ctx context.Context, id int64, hash string) erro
 	return r.bindBuiltin(ctx, id)
 }
 
-// project_role_members — источник правды, project_members выводится из него в той же транзакции.
+// project_role_members is the truth; project_members is derived in the same transaction.
 func (r userTx) ReplaceMember(ctx context.Context, project string, user int64, role string) error {
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM project_role_members WHERE project = ? AND user_id = ?`,
 		project, user); err != nil {
@@ -310,7 +310,7 @@ func (r userTx) DirectMember(ctx context.Context, project string, user int64) (s
 	return role, legacy, err
 }
 
-// Роли, токены и профиль уходят по внешним ключам.
+// Roles, tokens and profile go by foreign keys.
 func deleteAgentRow(ctx context.Context, tx *sql.Tx, id int64) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ? AND kind = 'agent'`, id)
 	return err
@@ -343,7 +343,7 @@ func (u userUnit) Audit(ctx context.Context, author, subject string, e i18n.M) e
 	return u.s.auditTx(u.tx).Audit(ctx, author, subject, e)
 }
 
-// Запоминает и подпись owner из справочника.
+// Also stores the owner's signature from the directory.
 func (s *Store) EnsureOwner(ctx context.Context) error {
 	return issue.EnsureOwner(ctx, s.UserUnits(), s.UserRepo())
 }

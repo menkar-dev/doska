@@ -15,9 +15,9 @@ import (
 )
 
 type boardLane struct {
-	groupValue        // Kind: none without grouping, uncat for the lane without a value
-	NoValue    string // the message of that lane
-	Parent     int64  // родитель для «+ Add card» (эпик)
+	groupValue // Kind is none without grouping and uncat for the lane without a value
+	NoValue    string
+	Parent     int64 // epic for "+ Add card"
 	Assignee   string
 	Cells      [][]card
 	Cards      int
@@ -30,7 +30,7 @@ func (l *boardLane) Done() bool { return l.Cards > 0 && l.DoneCards == l.Cards }
 
 func (l *boardLane) Header() bool { return l.Kind != "none" }
 
-// по очкам, а без оценок — по числу карточек
+// By points, without estimates by card count.
 func (l *boardLane) Pct() int {
 	if l.Points > 0 {
 		return l.DonePoints * 100 / l.Points
@@ -69,7 +69,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, by *grouping) []*b
 		if v.Kind == "none" {
 			v.Kind, v.Key = "uncat", "uncat"
 		} else if v.Kind == "epic" {
-			v.rank = "" // lanes of epics go by their number, groups of lists by rank
+			v.rank = "" // lanes of epics go by number, groups of lists by rank
 		}
 		l := byKey[v.Key]
 		if l == nil {
@@ -94,7 +94,7 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, by *grouping) []*b
 		}
 	}
 	sort.SliceStable(order, func(i, j int) bool { return order[i].before(order[j].groupValue) })
-	if len(order) == 0 { // пустая доска всё равно показывает дорожку «остальное»
+	if len(order) == 0 { // an empty board still shows the catch-all lane
 		l := newLane(groupValue{Kind: "uncat", Key: "uncat"})
 		l.NoValue = by.noneLane
 		order = append(order, l)
@@ -102,12 +102,11 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, by *grouping) []*b
 	return order
 }
 
-// AddsHere: the window of a new issue takes no own field and no release from a lane.
+// The new issue window takes no own field or release from a lane.
 func (l *boardLane) AddsHere() bool {
 	return l.Kind != "option" && l.Kind != "user" && l.Kind != "release"
 }
 
-// Of a lane by kind: what the new issue starts with.
 func (l *boardLane) Starts(kind string) string {
 	if l.Kind != kind {
 		return ""
@@ -156,11 +155,11 @@ type backlogPanel struct {
 	Total   int
 	Points  int
 	Query   string
-	Error   string // отказ не из-за запроса
+	Error   string // an error not caused by the query
 	Problem *jqlProblem
 }
 
-// ошибка разбора показывается в панели, а не роняет доску
+// A parse error is shown in the panel and the board still renders.
 func (a *app) boardBacklog(r *http.Request, f store.Filter, q string) backlogPanel {
 	p := backlogPanel{Query: q}
 	bf := store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject, JQL: q, Sort: "rank"}
@@ -197,17 +196,17 @@ type boardPage struct {
 	Size        string
 	Panel       backlogPanel
 	Workflow    *workflow.Workflow
-	ShowPanel   bool // настройка «Show the Backlog on the board»
+	ShowPanel   bool
 	Archived    bool
 	Sprint      *service.SprintDTO
 	SprintNote  string
 	ProjectName string
-	Problem     *jqlProblem // jql доски не разобрался и не применён
+	Problem     *jqlProblem // the JQL of the board did not parse and is not applied
 	Quick       quickBar
-	Shown       int // карточек на доске
-	Hidden      int // issues of hidden columns
+	Shown       int
+	Hidden      int
 	HiddenURL   string
-	Simple      *simpleView // the board of a simple project
+	Simple      *simpleView
 }
 
 func (p boardPage) ClearJQL() string {
@@ -220,7 +219,7 @@ func (p boardPage) ClearJQL() string {
 	return "/?" + q.Encode()
 }
 
-// Empty — the column is drawn as a strip; a board with no cards at all keeps its columns
+// An empty column is drawn as a strip. A board without cards keeps its columns.
 func (p boardPage) Empty(c *column) bool {
 	if len(c.Cards) > 0 {
 		return false
@@ -233,7 +232,6 @@ func (p boardPage) Empty(c *column) bool {
 	return false
 }
 
-// FewOpen — one or two open columns do not take the whole width
 func (p boardPage) FewOpen() bool {
 	open := 0
 	for _, c := range p.Columns {
@@ -259,7 +257,7 @@ func (p boardPage) without(key, value string) string {
 	return "/?" + q.Encode()
 }
 
-// Active — what narrows the board and is not in sight otherwise: the query is in its field, a pinned filter is lit
+// Filters not visible otherwise: the query has its field and a pinned filter is lit.
 func (p boardPage) Active() []activeFilter {
 	var out []activeFilter
 	add := func(key, label string) {

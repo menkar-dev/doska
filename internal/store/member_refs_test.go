@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// '02', ' 3' и 'DEVS' записаны неканонически и прав никогда не давали.
+// '02', ' 3' and 'DEVS' are not canonical and never granted anything.
 var memberRefsSeed = []string{
 	`INSERT INTO projects(key, name, workflow_id, created_at) VALUES ('alfa', 'Alfa', 1, '2026-01-01T00:00:00Z'),
 		('bravo', 'Bravo', 1, '2026-01-01T00:00:00Z'), ('charlie', 'Charlie', 1, '2026-01-01T00:00:00Z')`,

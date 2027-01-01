@@ -10,10 +10,10 @@ const (
 	apiLegacy = "/api"
 )
 
-// без префикса версии
+// without the version prefix
 type route struct{ Method, Path string }
 
-// всё идёт через неё: тест обходит каждый адрес и проверяет, что он закрыт без входа
+// All routes go through it: a test walks each address and checks it is closed without login.
 type Mux interface {
 	Handle(string, http.Handler)
 	HandleFunc(string, func(http.ResponseWriter, *http.Request))
@@ -34,13 +34,13 @@ func (m *recMux) HandleFunc(p string, h func(http.ResponseWriter, *http.Request)
 	m.ServeMux.HandleFunc(p, h)
 }
 
-// /api/v1/<имя> и старый /api/<имя>; единственное переименование — issues → tasks
+// /api/v1/<name> and the old /api/<name>, where only issues was renamed, from tasks
 type router struct {
 	*recMux
 	table []route
 }
 
-// "METHOD /ресурс/..." с именами v1
+// "METHOD /resource/..." with v1 names
 func (rt *router) api(pattern string, h http.HandlerFunc) {
 	method, path, _ := strings.Cut(pattern, " ")
 	rt.table = append(rt.table, route{method, path})
@@ -55,7 +55,7 @@ func legacyPath(p string) string {
 	return p
 }
 
-// по нему работают проверки и привязка курсора
+// checks and cursor binding go by it
 func canonAPIPath(p string) string {
 	if rest, ok := strings.CutPrefix(p, apiV1+"/"); ok {
 		p = apiLegacy + "/" + rest

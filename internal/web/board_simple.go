@@ -9,25 +9,24 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// topBar replaces the header of the layout on the board of a simple project.
 type topBar struct {
 	Key    string
 	Name   string
 	People []string
 	Agents bool
 	Find   string
-	Keep   string // the query a card link carries, so that closing it returns to the same board
+	Keep   string // the query a card link carries, so closing it returns to the same board
 }
 
 type simpleView struct {
 	Admin    bool
-	Edit     bool // columns may be changed: an archived project is read only
+	Edit     bool // columns may be changed, false for an archived project
 	Room     bool // one more column fits
-	Empty    bool // no card at all: the first column opens its new card field
+	Empty    bool // with no card at all the first column opens its new card field
 	Labels   int
-	Archived int // cards the board hides as old
+	Archived int // cards hidden as old
 	Showing  bool
-	Card     *cardWindow    // the card open over the board
+	Card     *cardWindow
 	All      map[string]int // cards per column, hidden ones included
 }
 
@@ -102,7 +101,7 @@ func (a *app) simpleBoard(r *http.Request, c *common, f store.Filter, name strin
 
 type checks struct{ Done, Total int }
 
-// Checks sums the lists shown in the project; nil when they are empty.
+// nil when the lists shown in the project are empty
 func (c card) Checks() *checks {
 	var out checks
 	for _, b := range c.Fields {

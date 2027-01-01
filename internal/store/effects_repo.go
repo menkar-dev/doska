@@ -13,10 +13,10 @@ func (p effectPorts) WatchTarget(ctx context.Context, task int64) (string, int64
 	return assignee, eid, err
 }
 
-// Seen — имя уже встречается на доске: наблюдатель, автор записи или исполнитель.
+// Seen reports whether the name already appears on the board: watcher, entry author or assignee.
 func (p effectPorts) Seen(ctx context.Context, who string) (bool, error) {
 	var x bool
-	// Пользователь доски известен, пока не отключён; прочие имена (агенты) — по следам на доске.
+	// A user is known until disabled; other names (agents) by their traces on the board.
 	err := p.tx.QueryRowContext(ctx, `SELECT CASE WHEN EXISTS (SELECT 1 FROM users WHERE username = ?)
 		THEN EXISTS (SELECT 1 FROM users WHERE username = ? AND disabled_at IS NULL)
 		ELSE EXISTS (SELECT 1 FROM watchers WHERE who = ?) OR EXISTS (SELECT 1 FROM entries WHERE author = ?)

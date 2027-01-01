@@ -74,7 +74,7 @@ func CheckEntryAdmin(ctx context.Context, r EntryRepo, tasks TaskProjects, right
 	return nil
 }
 
-// Старые первыми; запись невидимой задачи отвечает как несуществующая.
+// Oldest first; an entry of a hidden issue answers like a missing one.
 func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights ProjectRights, red LogRedactor, id int64) (*Entry, []Revision, error) {
 	if rights.Scoped(ctx) {
 		task, err := taskOfEntry(ctx, r, id)
@@ -89,7 +89,7 @@ func CommentHistory(ctx context.Context, r EntryRepo, tasks TaskProjects, rights
 	if err != nil {
 		return nil, nil, err
 	}
-	// событие, назвавшее невидимую задачу, скрыто так же, как в журнале
+	// an event naming a hidden issue is hidden here as in the log
 	if red != nil && e.Kind == "event" {
 		vis, err := red.RedactLog(ctx, []Entry{*e})
 		if err != nil {

@@ -1,6 +1,6 @@
 package store
 
-// Принципал лежит в контексте; общий токен и внутренние вызовы без него видят всё.
+// The principal travels in the context. Without one (shared token, internal calls) everything is visible.
 
 import (
 	"context"
@@ -19,10 +19,10 @@ func canSee(ctx context.Context, project string) bool { return issue.CanSee(ctx,
 
 func IsAdmin(ctx context.Context) bool { return issue.WriterOf(ctx).IsAdmin() }
 
-// nil — ограничений нет.
+// nil means no restriction.
 func visibleProjects(ctx context.Context) []string { return issue.WriterOf(ctx).VisibleKeys() }
 
-// orNoProject — видны и задачи без проекта: в tasks у них NULL, в срезах потока — пустая строка из списка ключей.
+// orNoProject lets issues without a project through: NULL in tasks, "" in the flow snapshots.
 func orNoProject(keys []string) bool { return slices.Contains(keys, issue.NoProject) }
 
 func VisSQL(ctx context.Context, col string) (string, []any) {
@@ -57,7 +57,7 @@ func visKeys(ctx context.Context, col string) (string, []any) {
 	return in, args
 }
 
-// CanSeeTask — задача существует и видна; для невидимой — тот же 404, что для несуществующей.
+// CanSeeTask answers an invisible task with the same 404 as a missing one.
 func (s *Store) CanSeeTask(ctx context.Context, id int64) error {
 	if issue.WriterOf(ctx) == nil {
 		return nil
@@ -74,8 +74,7 @@ func (s *Store) CanSeeTask(ctx context.Context, id int64) error {
 
 func hiddenProject(p string) error { return i18n.NotFound("err.nf.project", p) }
 
-// WhoFor — чьи уведомления и сводку показывать: вошедший пользователь видит только свои
-// (owner — под своей подписью из справочника).
+// WhoFor is whose notifications to show: a signed-in user sees only their own.
 func WhoFor(ctx context.Context, who string) string {
 	if p := PrincipalOf(ctx); p != nil && !p.Owner {
 		return p.Name
@@ -88,12 +87,12 @@ var refTokenRe = regexp.MustCompile(`\b[A-Za-z][A-Za-z0-9]*-\d+\b|#\d+\b`)
 type hiddenView struct {
 	s      *Store
 	ctx    context.Context
-	hidden []string        // ключи невидимых проектов (нижний регистр)
-	pref   map[string]bool // префиксы видимых проектов (верхний регистр)
+	hidden []string        // keys of the invisible projects, lower case
+	pref   map[string]bool // prefixes of the visible projects, upper case
 	seen   map[string]bool
 }
 
-// Сбой чтения — ошибка, а не «не нашлось».
+// A failed read is an error, never "not found".
 func (h *hiddenView) unresolved(ctx context.Context, tok string) (bool, error) {
 	id, err := ResolveRef(ctx, h.s.DB, tok)
 	if err == nil {
@@ -105,7 +104,7 @@ func (h *hiddenView) unresolved(ctx context.Context, tok string) (bool, error) {
 	return false, err
 }
 
-// Отказ закрытый: неразобранная ссылка тоже скрывает событие.
+// Fails closed: a reference that cannot be resolved hides the event too.
 func (h *hiddenView) hides(ctx context.Context, text string) (bool, error) {
 	for _, tok := range refTokenRe.FindAllString(text, -1) {
 		bad, ok := h.seen[tok]
@@ -114,7 +113,7 @@ func (h *hiddenView) hides(ctx context.Context, text string) (bool, error) {
 			if bad, err = h.unresolved(ctx, tok); err != nil {
 				return false, err
 			}
-			// прежний ключ видимой задачи может нести префикс скрытого проекта
+			// a former key of a visible issue may carry the prefix of a hidden project
 			if i := strings.LastIndexByte(tok, '-'); !bad && i > 0 && !h.pref[strings.ToUpper(tok[:i])] {
 				bad = true
 			}
@@ -144,7 +143,7 @@ func movesProject(text string) bool {
 	return false
 }
 
-// При сбое чтения записей нет ни одной: неполный журнал выдал бы сбой за скрытие.
+// A failed read returns no entries: a partial journal would pass the failure off as hidden entries.
 func (s *Store) RedactLog(ctx context.Context, entries []Entry) ([]Entry, error) {
 	entries, err := s.dropHiddenFields(ctx, entries)
 	if err != nil {
@@ -183,8 +182,8 @@ func (s *Store) RedactLog(ctx context.Context, entries []Entry) ([]Entry, error)
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
-// VisLit — то же, что visSQL, но ключи вписаны литералами (они по схеме — слаги): для запросов, где
-// аргументы неудобно протаскивать. Ключ не из слага отбрасывается — виден меньше, а не больше.
+// VisLit is VisSQL with the keys written in as literals, for queries where arguments are awkward.
+// A key that is no slug is dropped, so less is visible, never more.
 func VisLit(ctx context.Context, col string) string {
 	cond := visLitKeys(ctx, col)
 	hidden := issue.HiddenProject(ctx)

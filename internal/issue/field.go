@@ -37,7 +37,7 @@ const (
 	maxTextValue     = 2000
 	maxLongTextValue = 10000
 	maxLinkValue     = 2000
-	// float64 keeps 15 significant digits exactly, so no client that reads JSON rounds a value.
+	// float64 keeps 15 significant digits exactly, so a client that reads JSON rounds nothing.
 	maxNumberDigits = 15
 )
 
@@ -65,21 +65,21 @@ type FieldDef struct {
 	Archived        bool
 }
 
-// In: the issues of the project have the field; "" is the scope of any project.
+// "" is the scope of any project.
 func (d FieldDef) In(project string) bool {
 	return !d.Config.Limited || project == "" || slices.Contains(d.Config.Projects, project)
 }
 
-// mayMissFields: there may be a field the writer of ctx is not to learn of, whatever projects they see.
+// True if there may be a field that the writer must not learn of, whatever projects they see.
 func mayMissFields(ctx context.Context) bool {
 	w := WriterOf(ctx)
 	return w != nil && !w.Admin
 }
 
-// VisibleTo: a reader who sees none of the projects of a field is not to learn that there is one.
+// A reader who sees none of the projects of a field must not learn that it exists.
 func (d FieldDef) VisibleTo(ctx context.Context) bool {
 	w := WriterOf(ctx)
-	// not SeesAll: a field of no project is the administrator's, or deleting a hidden project would reveal it
+	// A field of no project is the administrator's: SeesAll would reveal it when a hidden project is deleted.
 	return !d.Config.Limited || w == nil || w.Admin || slices.ContainsFunc(d.Config.Projects, w.CanSee)
 }
 
@@ -99,20 +99,20 @@ func (d FieldDef) Option(ref string) (FieldOption, bool) {
 
 type ValueReads interface {
 	TypeReads
-	// every custom field, archived ones included; checklists are not among them
+	// Archived ones included, checklists not.
 	CustomFields(ctx context.Context) ([]FieldDef, error)
 	ScreenRows(ctx context.Context) ([]ScreenRow, error)
-	// the accounts with a role in the project, their own or of a group
+	// Roles of the accounts themselves or of their groups.
 	FieldPeople(ctx context.Context, project string) ([]FieldPerson, error)
 }
 
-// FieldPerson: Author is the signature the board shows in issues, Name the display name; the login is not here on purpose.
+// Author is the signature shown in issues, Name the display name. The login is left out on purpose.
 type FieldPerson struct {
 	Author, Name string
 	Disabled     bool
 }
 
-// memberNamed finds an enabled member by the signature, else by a display name only one of them has.
+// By signature first, then by a display name that only one member has.
 func memberNamed(people []FieldPerson, name string) (string, bool) {
 	found := ""
 	for _, p := range people {
@@ -135,7 +135,7 @@ func memberNamed(people []FieldPerson, name string) (string, bool) {
 
 var numberRe = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
 
-// CanonNumber gives the one spelling a number is stored and compared in.
+// The one spelling a number is stored and compared in.
 func CanonNumber(s string) (string, bool) {
 	s = strings.TrimSpace(s)
 	if !numberRe.MatchString(s) {
@@ -189,8 +189,8 @@ func jsonString(s string) json.RawMessage {
 	return b
 }
 
-// CheckFieldValue is the only validator of a custom value: it returns the stored form, nil to remove the key.
-// cur is the stored value, which keeps what it already holds (an archived option, a person who left the project).
+// The only validator of a custom value: it returns the stored form, nil to remove the key.
+// cur keeps what it already holds (an archived option, a person who left the project).
 func CheckFieldValue(ctx context.Context, r ValueReads, project string, d FieldDef, raw, cur json.RawMessage) (json.RawMessage, error) {
 	if emptyValue(raw) {
 		return nil, nil
@@ -230,7 +230,7 @@ func CheckFieldValue(ctx context.Context, r ValueReads, project string, d FieldD
 			}
 			chosen[o.ID] = true
 		}
-		// in the order of the definition, so the same set is the same value
+		// definition order, so the same set is the same value
 		ids := []string{}
 		for _, o := range d.Config.Options {
 			if chosen[o.ID] {
@@ -294,7 +294,7 @@ func CheckFieldValue(ctx context.Context, r ValueReads, project string, d FieldD
 		if err != nil {
 			return nil, err
 		}
-		// as it was asked: neither who "owner" is nor whether there is such an account
+		// do not reveal who "owner" is or whether such an account exists
 		if s, ok = memberNamed(people, s); !ok {
 			return nil, i18n.Invalid("err.field.user", d.Key, asked)
 		}
@@ -314,7 +314,6 @@ func optionList(d FieldDef) string {
 	return strings.Join(ids, ", ")
 }
 
-// shown is the value as the journal writes it.
 func shown(d FieldDef, raw json.RawMessage) string {
 	if raw == nil {
 		return ""
@@ -357,18 +356,18 @@ func compactJSON(raw json.RawMessage) string {
 	return string(b)
 }
 
-// ValueEdit is a write of custom values: to a new issue, to an old one, or by a move to another project.
+// A write to a new or an old issue, or a move to another project.
 type ValueEdit struct {
-	Project string // where the issue is after the write
-	Type    string // and what it is
+	Project string // the project after the write
+	Type    string // the type after the write
 	Moved   bool
 	Custom  string
 	Values  map[string]json.RawMessage
 	Reason  Paren
 }
 
-// ApplyValues validates values over the stored object and returns the new object with one event per changed field.
-// A move clears the user fields whose person is not in the new project.
+// Returns the new object and one event per changed field. A move clears the user fields whose person is
+// not in the new project.
 func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18n.M, error) {
 	custom, err := ParseCustom(in.Custom)
 	if err != nil {
@@ -435,7 +434,7 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 		}
 		from, to := shown(d, cur), shown(d, next)
 		if long(from) || long(to) {
-			// the old text and the key are kept for the diff; the catalogue prints neither
+			// the old text and the key are for the diff; the catalogue prints neither
 			events = append(events, Ev("ev.cf_text", d.Name, reason, from, k))
 		} else {
 			events = append(events, Ev("ev.cf", d.Name, OptStr(from), OptStr(to), reason, k))
@@ -450,7 +449,7 @@ func ApplyValues(ctx context.Context, r ValueReads, in ValueEdit) (string, []i18
 	return string(b), events, err
 }
 
-// withStrangers adds to the values of the write an empty one for every user field whose person is not in the new project.
+// Adds an empty value for each user field whose person is not in the new project.
 func withStrangers(ctx context.Context, r ValueReads, in ValueEdit, defs []FieldDef, custom map[string]json.RawMessage) (map[string]json.RawMessage, error) {
 	values := maps.Clone(in.Values)
 	for _, d := range defs {

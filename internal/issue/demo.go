@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	DemoPending   = "pending" // демо встанет при первом старте
+	DemoPending   = "pending" // the demo installs on the first start
 	DemoInstalled = "installed"
 	DemoRemoved   = "removed"
 )
@@ -22,9 +22,9 @@ type DemoState struct {
 
 type DemoRepo interface {
 	DemoState(ctx context.Context) (DemoState, error)
-	// auto — только в ожидающую пустую базу; ожидание снимается в любом случае.
+	// auto installs only into an empty database that is waiting; the waiting state is cleared either way.
 	InstallDemo(ctx context.Context, set *demo.Set, author string, auto bool) (DemoState, error)
-	// Неархивные, кроме except.
+	// Projects not archived, other than except.
 	HasOtherProjects(ctx context.Context, except string) (bool, error)
 }
 
@@ -70,11 +70,11 @@ func DemoRanks(last string, n int) []string {
 
 type DemoTx interface {
 	DemoState(ctx context.Context) (DemoState, error)
-	// Чужое и используемое остаётся.
+	// What others own or use stays.
 	RemoveDemoRest(ctx context.Context) error
 }
 
-// Карточки, заведённые или перенесённые в демо людьми, уходят только при confirm, равном их числу.
+// Cards that people created or moved into the demo are removed only when confirm equals their number.
 func RemoveDemo(ctx context.Context, units AdminRepo, confirm int, author string) error {
 	author = AuthorOr(author)
 	return units.Write(ctx, func(atx AdminTx) error {
@@ -122,7 +122,7 @@ func RemoveDemo(ctx context.Context, units AdminRepo, confirm int, author string
 
 type hiddenKey struct{}
 
-// Только для чтений.
+// For reads only.
 func HideProject(ctx context.Context, project string) context.Context {
 	return context.WithValue(ctx, hiddenKey{}, project)
 }

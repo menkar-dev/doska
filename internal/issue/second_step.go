@@ -18,7 +18,7 @@ import (
 const (
 	// how long a right password waits for the code
 	PendingTTL = 5 * time.Minute
-	// a pending sign-in is a row of sessions with an id that is not hex: it ends with all sessions of the person
+	// a pending sign-in is a session row with a non-hex id, so it ends with all sessions of the person
 	pendingPrefix = "p"
 
 	recoveryCodes = 10
@@ -26,20 +26,20 @@ const (
 
 	// wrong six-digit codes in a row before the first pause
 	freeWrongCodes = 5
-	// wrong codes after which a pending sign-in ends
+	// wrong codes that end a pending sign-in
 	pendingWrongCodes = 5
 )
 
-// the pauses after the fifth wrong code in a row, the sixth and so on; the last one repeats
+// pauses after the fifth wrong code in a row, the sixth and so on; the last one repeats
 var codePauses = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
 
 var (
-	// ErrSecondStep: a password alone opens no session for this account.
+	// A password alone opens no session for this account.
 	ErrSecondStep = errors.New("second step required")
-	// ErrNoPending: the time for the code ran out, or the pending sign-in ended.
+	// The time for the code ran out, or the pending sign-in ended.
 	ErrNoPending = errors.New("no pending sign-in")
 	ErrBadCode   = i18n.Invalid("err.second.code")
-	// ErrPendingSpent: too many wrong codes, the password is asked again.
+	// Too many wrong codes; the password is asked again.
 	ErrPendingSpent = i18n.Invalid("err.second.spent")
 )
 
@@ -65,14 +65,12 @@ func openSecret(key string, s SecondStep) ([]byte, error) {
 
 const secondDomain = "doska-second-step-v1:"
 
-// SecondStepOn tells whether a password alone is not enough for the account.
 func SecondStepOn(ctx context.Context, r SecondStepRepo, userID int64) (bool, error) {
 	s, found, err := r.SecondStepOf(ctx, userID)
 	return found && s.Enabled, err
 }
 
-// MustEnroll, where the board requires the second step from administrators: this one has none. An account without
-// a password cannot turn it on and is left out.
+// For boards that require it from administrators. Accounts without a password cannot turn it on and are skipped.
 func MustEnroll(ctx context.Context, r SecondStepRepo, u *User) (bool, error) {
 	if u == nil || u.Kind == KindAgent || !u.HasPassword || !GlobalAdmin(u.Role, u.Kind) {
 		return false, nil
@@ -81,13 +79,13 @@ func MustEnroll(ctx context.Context, r SecondStepRepo, u *User) (bool, error) {
 	return !on && err == nil, err
 }
 
-// Enrollment is what the person puts into the authenticator.
+// What the person puts into the authenticator.
 type Enrollment struct {
 	Secret string
 	URI    string
 }
 
-// StartSecondStep makes a new secret that waits for its first code. The password is checked by the caller.
+// The new secret waits for its first code. The caller checks the password.
 func StartSecondStep(ctx context.Context, units UserUnits, key string, u *User) (Enrollment, error) {
 	secret := make([]byte, totpBytes)
 	if _, err := rand.Read(secret); err != nil {
@@ -108,8 +106,7 @@ func StartSecondStep(ctx context.Context, units UserUnits, key string, u *User) 
 	return Enrollment{Secret: text, URI: "otpauth://totp/Doska:" + url.PathEscape(u.Username) + "?secret=" + text + "&issuer=Doska"}, err
 }
 
-// ConfirmSecondStep turns the second step on by a code of the pending secret and returns the recovery codes,
-// the only time they exist in the clear. Every other session of the person ends.
+// The recovery codes are returned in the clear this once. Every other session of the person ends.
 func ConfirmSecondStep(ctx context.Context, units UserUnits, key string, u *User, keepSession, code string, now time.Time) ([]string, error) {
 	codes, hashes, err := newRecoveryCodes()
 	if err != nil {
@@ -163,8 +160,7 @@ func normCode(v string) string {
 	return strings.ToLower(strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(v)))
 }
 
-// useCode spends a code of the authenticator or a recovery code; either works once. A refusal comes back in
-// refused with no error: the count of wrong codes has to be committed with it.
+// Each code works once. A refusal comes back in refused with a nil error, so the wrong-code count commits.
 func useCode(ctx context.Context, w UserUnit, key string, u *User, code string, now time.Time) (refused, err error) {
 	tx := w.SecondStepTx()
 	s, found, err := tx.LockSecondStep(ctx, u.ID)
@@ -172,7 +168,7 @@ func useCode(ctx context.Context, w UserUnit, key string, u *User, code string, 
 		return ErrBadCode, err
 	}
 	code = normCode(code)
-	// recovery codes are long enough not to be paused, so their owner always has a way in
+	// recovery codes are long enough to skip the pause, so their owner always has a way in
 	if len(code) != totpDigits {
 		ok, err := tx.UseRecoveryCode(ctx, u.ID, recoveryHash(code))
 		if err != nil || !ok {
@@ -210,7 +206,7 @@ func useCode(ctx context.Context, w UserUnit, key string, u *User, code string, 
 	return ErrBadCode, w.Audit(ctx, u.Author, "user:"+u.Username, Ev("au.second_pause", u.Username, int(pause/time.Minute)))
 }
 
-// spendCode runs what follows a right code; a refused one is committed as it is and returned.
+// Runs what follows a right code; a refused one is committed as it is and returned.
 func spendCode(ctx context.Context, units UserUnits, key string, u *User, code string, now time.Time, then func(UserUnit) error) error {
 	var refused error
 	err := units.Write(ctx, func(w UserUnit) (err error) {
@@ -225,7 +221,7 @@ func spendCode(ctx context.Context, units UserUnits, key string, u *User, code s
 	return refused
 }
 
-// TurnOffSecondStep removes it by a code. Every other session of the person ends.
+// Every other session of the person ends.
 func TurnOffSecondStep(ctx context.Context, units UserUnits, key string, u *User, keepSession, code string, now time.Time) error {
 	return spendCode(ctx, units, key, u, code, now, func(w UserUnit) error {
 		if _, err := w.SecondStepTx().DropSecondStep(ctx, u.ID); err != nil {
@@ -238,7 +234,7 @@ func TurnOffSecondStep(ctx context.Context, units UserUnits, key string, u *User
 	})
 }
 
-// RenewRecoveryCodes replaces all recovery codes by new ones. Every other session of the person ends.
+// Every other session of the person ends.
 func RenewRecoveryCodes(ctx context.Context, units UserUnits, key string, u *User, keepSession, code string, now time.Time) ([]string, error) {
 	codes, hashes, err := newRecoveryCodes()
 	if err != nil {
@@ -259,8 +255,7 @@ func RenewRecoveryCodes(ctx context.Context, units UserUnits, key string, u *Use
 	return codes, nil
 }
 
-// ResetSecondStep removes it without a code: for a lost phone. The owner's is reset on the server only,
-// and nobody resets their own this way.
+// For a lost phone. The owner's is reset on the server only, and nobody resets their own this way.
 func ResetSecondStep(ctx context.Context, units UserUnits, username string, onServer bool) error {
 	name := NormUsername(username)
 	return units.Write(ctx, func(w UserUnit) error {
@@ -297,7 +292,7 @@ func ResetSecondStep(ctx context.Context, units UserUnits, username string, onSe
 	})
 }
 
-// RequireSecondStep sets whether administrators must have it. Without the server key nobody could turn it on.
+// Without the server key nobody could turn it on.
 func RequireSecondStep(ctx context.Context, units UserUnits, key string, on bool) error {
 	if on && key == "" {
 		return i18n.Invalid("err.second.no_key")
@@ -314,7 +309,7 @@ func RequireSecondStep(ctx context.Context, units UserUnits, key string, on bool
 	})
 }
 
-// OpenPending remembers a right password until the code arrives. The row opens nothing by itself.
+// The row opens nothing by itself.
 func OpenPending(ctx context.Context, units UserUnits, userID int64, issued time.Time) (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
@@ -331,7 +326,6 @@ func OpenPending(ctx context.Context, units UserUnits, userID int64, issued time
 	return id, err
 }
 
-// PendingUser is whose code is awaited.
 func PendingUser(ctx context.Context, sessions SessionRepo, users UserRepo, id string, now time.Time) (*User, bool) {
 	if !strings.HasPrefix(id, pendingPrefix) {
 		return nil, false
@@ -340,7 +334,7 @@ func PendingUser(ctx context.Context, sessions SessionRepo, users UserRepo, id s
 	return u, ok
 }
 
-// PassSecondStep spends the code and the pending sign-in together and opens the session.
+// Spends the code and the pending sign-in together and opens the session.
 func PassSecondStep(ctx context.Context, units UserUnits, key, pending, code string, now, expires time.Time) (string, error) {
 	if !strings.HasPrefix(pending, pendingPrefix) {
 		return "", ErrNoPending
@@ -361,7 +355,7 @@ func PassSecondStep(ctx context.Context, units UserUnits, key, pending, code str
 		if err != nil || !found || u.Disabled {
 			return orNoPending(err)
 		}
-		// take the account's turn, then look again: an attempt beside this one may have ended the pending sign-in
+		// lock the account, then look again: a parallel attempt may have ended the pending sign-in
 		if _, _, err := w.SecondStepTx().LockSecondStep(ctx, u.ID); err != nil {
 			return err
 		}
@@ -408,7 +402,7 @@ func orNoPending(err error) error {
 	return ErrNoPending
 }
 
-// eighty random bits each, so a plain hash of one cannot be searched back
+// eighty random bits each, so a plain hash cannot be searched back
 func newRecoveryCodes() (codes, hashes []string, err error) {
 	for range recoveryCodes {
 		b := make([]byte, recoveryBytes)
@@ -427,7 +421,7 @@ func recoveryHash(code string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// KeyTrouble tells whether this server key can check the codes of those who have the second step.
+// Whether this server key can check the codes of those who have the second step.
 func KeyTrouble(key string, steps []SecondStep) (missing, changed bool) {
 	for _, s := range steps {
 		if key == "" {

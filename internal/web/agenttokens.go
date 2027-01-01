@@ -46,11 +46,11 @@ func (a *app) apiAgentTokenRevoke(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, okReply, a.svc.Agents().RevokeOwnSession(r.Context()))
 }
 
-// The one route that takes the issuing secret; a Bearer token means nothing here. It stands before
-// requireAuth and limits wrong secrets on its own, so a stranger's bad tokens do not spend that limit.
+// The only route that takes the issuing secret. It stands before requireAuth and limits wrong secrets itself,
+// so a stranger's bad tokens do not spend that limit.
 func (a *app) issueRoutes(c Config) *recMux {
 	mux := &recMux{ServeMux: http.NewServeMux()}
-	// the content type is looked at only after the secret: a stranger learns nothing past 401
+	// The content type is checked after the secret, so a stranger learns nothing past 401.
 	body := requireJSON(http.MaxBytesHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var in service.AgentTokenInputDTO
 		if err := readJSON(r, &in); err != nil {
@@ -61,7 +61,7 @@ func (a *app) issueRoutes(c Config) *recMux {
 		reply(w, r, http.StatusCreated, out, err)
 	}), 4<<10))
 	mux.HandleFunc("POST "+issuePath, func(w http.ResponseWriter, r *http.Request) {
-		// the right secret never waits: behind a proxy a stranger may share the address with our agents
+		// The right secret never waits: behind a proxy a stranger may share our agents' address.
 		if c.IssueSecret == "" || !equalSecret(r.Header.Get(issueHeader), c.IssueSecret) {
 			if !c.issueLimiter.Acquire(limitKey(c.clientIP(r))) {
 				tooMany(w, r)
@@ -76,7 +76,7 @@ func (a *app) issueRoutes(c Config) *recMux {
 	return mux
 }
 
-// only the exact path: any other spelling falls through to requireAuth
+// Only the exact path, any other spelling falls through to requireAuth.
 func issueGate(mux http.Handler, next http.Handler) http.Handler {
 	inner := reqLang(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -88,8 +88,7 @@ func issueGate(mux http.Handler, next http.Handler) http.Handler {
 	})
 }
 
-// A session token signs with any name it holds: the one named by the request decides whose rights apply.
-// userAuthor, further in, still refuses every other name.
+// A session token signs with any name it holds, and the name in the request decides whose rights apply.
 func (c Config) sessionName(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s := sessionOf(r)
@@ -129,7 +128,7 @@ func (c Config) sessionName(next http.Handler) http.Handler {
 	})
 }
 
-// the author of a JSON body; the body stays readable
+// The body stays readable.
 func bodyAuthor(r *http.Request) string {
 	if r.Body == nil || !isJSON(r) || isUpload(r) {
 		return ""

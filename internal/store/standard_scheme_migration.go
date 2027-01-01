@@ -27,7 +27,7 @@ func standardGrants() map[string][]string {
 	return out
 }
 
-// "role/permission", sorted; the roles in skip are left out.
+// sorted "role/permission" pairs without the roles in skip
 func grantList(g map[string][]string, skip ...string) []string {
 	var out []string
 	for role, perms := range g {

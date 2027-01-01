@@ -10,9 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// A session token "dsa_<prefix>_<secret>" is issued for the issuing secret. It acts only under the names
-// leased to it (agent_profiles.lease_session). Use keeps only the first name; one claimed later lives like any
-// lease, by writes under it, or one-off agents of a long-lived token would fill the pool.
+// A session token "dsa_<prefix>_<secret>" acts only under the names leased to it. Use renews only the first:
+// a later one lives like any lease, or one-off agents of a long-lived token would fill the pool.
 
 const (
 	AgentTokenScheme = "dsa_"
@@ -57,7 +56,6 @@ type AgentSessionAuth struct {
 	Project string
 }
 
-// SessionRef marks a context as acting through a session token.
 type SessionRef struct {
 	ID int64
 }
@@ -68,7 +66,7 @@ func WithAgentSession(ctx context.Context, id int64) context.Context {
 	return context.WithValue(ctx, sessionRefKey{}, SessionRef{ID: id})
 }
 
-// 0 — not a session token.
+// 0: not a session token.
 func AgentSessionOf(ctx context.Context) int64 {
 	r, _ := ctx.Value(sessionRefKey{}).(SessionRef)
 	return r.ID

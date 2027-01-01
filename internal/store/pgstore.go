@@ -16,7 +16,7 @@ import (
 //go:embed schema_pg.sql schema_pg_002_triggers.sql schema_pg_003_search.sql schema_pg_005_fields.sql schema_pg_006_users.sql schema_pg_007_events.sql schema_pg_008_status_ids.sql schema_pg_009_drop_status.sql schema_pg_010_directory.sql schema_pg_011_roles.sql schema_pg_012_demo.sql schema_pg_013_member_refs.sql schema_pg_014_identities.sql schema_pg_015_agents.sql schema_pg_016_next_sprint.sql schema_pg_017_task_imports.sql schema_pg_018_runs.sql schema_pg_019_assignee.sql schema_pg_020_agent_tokens.sql schema_pg_021_launch_tokens.sql schema_pg_022_git.sql schema_pg_023_github.sql schema_pg_024_git_servers.sql schema_pg_025_author.sql schema_pg_026_simple_mode.sql schema_pg_027_board_columns.sql schema_pg_028_second_step.sql schema_pg_029_usage.sql schema_pg_030_extensions.sql schema_pg_031_extension_settings.sql schema_pg_032_draft_sprint.sql schema_pg_033_extension_answers.sql schema_pg_034_extension_checks.sql schema_pg_035_custom_fields.sql schema_pg_036_field_config.sql schema_pg_037_dictionaries.sql schema_pg_038_issue_types.sql schema_pg_039_user_lang.sql
 var pgSchemaFS embed.FS
 
-// Номер миграции — позиция + 1. Применённая миграция не правится, новая схема — новый файл в конец; исключение — защиты повторного наката, не меняющие результат первого.
+// A migration number is position + 1. An applied migration is never changed (bar guards for a repeated run).
 var PgMigrations = []string{"schema_pg.sql", "schema_pg_002_triggers.sql", "schema_pg_003_search.sql", pgGoStep + "standard-workflow", "schema_pg_005_fields.sql", "schema_pg_006_users.sql", "schema_pg_007_events.sql", pgGoStep + "closed-sprint-tails", "schema_pg_008_status_ids.sql", "schema_pg_009_drop_status.sql", pgGoStep + "journal-status-ids", "schema_pg_010_directory.sql", pgGoStep + "directory-agents", "schema_pg_011_roles.sql", pgGoStep + "project-roles", "schema_pg_012_demo.sql", pgGoStep + "member-refs", "schema_pg_014_identities.sql", "schema_pg_015_agents.sql", "schema_pg_016_next_sprint.sql", "schema_pg_017_task_imports.sql", "schema_pg_018_runs.sql", pgGoStep + "branch-catch-up", pgGoStep + "assignee-link", pgGoStep + "split-rights", "schema_pg_020_agent_tokens.sql", pgGoStep + "assignee-role", "schema_pg_021_launch_tokens.sql", pgGoStep + "ready-matrix", "schema_pg_022_git.sql", "schema_pg_023_github.sql", "schema_pg_024_git_servers.sql", pgGoStep + "author-link", pgGoStep + "standard-scheme", "schema_pg_026_simple_mode.sql", "schema_pg_027_board_columns.sql", "schema_pg_028_second_step.sql", "schema_pg_029_usage.sql", "schema_pg_030_extensions.sql", "schema_pg_031_extension_settings.sql", "schema_pg_032_draft_sprint.sql", "schema_pg_033_extension_answers.sql", "schema_pg_034_extension_checks.sql", "schema_pg_035_custom_fields.sql", "schema_pg_036_field_config.sql", "schema_pg_037_dictionaries.sql", "schema_pg_038_issue_types.sql", "schema_pg_039_user_lang.sql"}
 
 const pgGoStep = "go:"
@@ -51,13 +51,13 @@ func catchUpPG(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-// Разные ключи миграций и записи, но одно пространство int8 на базу.
+// Different keys for migrations and writes, in one int8 space per database.
 const (
 	pgLockMigrate = 727501
 	pgLockWrite   = 727502
 )
 
-// Миграции накатывает владелец схемы: у роли taskboard_app только DML.
+// Only the schema owner migrates: taskboard_app has DML only.
 var ErrSchemaBehind = errors.New("the database schema is older than this binary")
 
 // HoldsBoard reports whether the database has any project or issue. It only reads, so it also works before the migrations.
@@ -75,7 +75,7 @@ func HoldsBoard(ctx context.Context, url string) (bool, error) {
 	return held, err
 }
 
-// DDL не выполняет и ничего не блокирует, так что служит и под ролью taskboard_app.
+// Runs no DDL and takes no lock, so it works as taskboard_app too.
 func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	db, err := openPGDB(url)
 	if err != nil {
@@ -117,7 +117,7 @@ func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	return s, nil
 }
 
-// dump/restore или ручной CREATE OR REPLACE могли это испортить; только предупреждение — падать на старте из-за локали нельзя.
+// A dump and restore or a manual CREATE OR REPLACE can break this. Warns only: locale must not stop the start.
 func pgTextCheck(ctx context.Context, db *sql.DB) {
 	var folds bool
 	var trgm int
@@ -138,14 +138,14 @@ func pgTextCheck(ctx context.Context, db *sql.DB) {
 func MigratePG(ctx context.Context, url string) error {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
-		return errors.New("DATABASE_URL cannot be parsed") // сама ошибка могла бы напечатать пароль
+		return errors.New("DATABASE_URL cannot be parsed") // the error itself could print the password
 	}
 	conn, err := pgx.ConnectConfig(ctx, cfg)
 	if err != nil {
 		return err
 	}
 	defer conn.Close(ctx)
-	// Одновременно стартующие экземпляры не должны применять схему наперегонки.
+	// Instances that start together must not apply the schema at once.
 	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, pgLockMigrate); err != nil {
 		return err
 	}
@@ -197,7 +197,7 @@ func MigratePG(ctx context.Context, url string) error {
 		if step != nil {
 			err = step(ctx, tx)
 		} else {
-			// Без аргументов pgx шлёт простым протоколом — несколько операторов за раз.
+			// With no arguments pgx uses the simple protocol, which takes several statements.
 			_, err = tx.Exec(ctx, string(src))
 		}
 		if err == nil && fresh {
@@ -218,7 +218,7 @@ func MigratePG(ctx context.Context, url string) error {
 	return nil
 }
 
-// Новая доска помечена таблицей fresh_init с первой миграции до последней: прерванное создание продолжается как новое.
+// fresh_init marks a new board until the last migration, so an interrupted creation goes on as new.
 func freshStepPG(ctx context.Context, tx pgx.Tx, i int) error {
 	if i == 0 {
 		if _, err := tx.Exec(ctx, `CREATE TABLE fresh_init(x INTEGER)`); err != nil {

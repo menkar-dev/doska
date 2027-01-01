@@ -123,7 +123,7 @@ func checkReadyUpgrade(t *testing.T, db *sql.DB, upgrade func() *sql.DB, rerun f
 	}
 }
 
-// A role key, a role name and a scheme name somebody already uses stay theirs.
+// A role key, role name or scheme name already in use stays as it is.
 func checkReadyTaken(t *testing.T, db *sql.DB, upgrade func() *sql.DB, rerun func()) {
 	t.Helper()
 	MustExec(t, db, `INSERT INTO roles(key, name) VALUES ('contributor', 'Outsider'), ('helper', 'contributor')`)

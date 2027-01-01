@@ -1,5 +1,5 @@
--- The next sprint not planned yet is a row of its own instead of tasks.next_sprint. Idempotent.
--- sprints is a view without that row: a new column of sprint_rows needs the view recreated.
+-- The unplanned next sprint is a row hidden from the view sprints; a new column of sprint_rows needs the
+-- view recreated. Idempotent.
 
 DO $$
 BEGIN

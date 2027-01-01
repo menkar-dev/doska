@@ -9,26 +9,24 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// TrialFacts is the board as a trial of a rule reads it.
 type TrialFacts interface {
 	RuleFacts
 	WorkflowReader
 }
 
 type ExtensionTrials interface {
-	// ReadTrial runs fn on one snapshot, without the write lock and with nothing that can be written.
+	// Runs fn on one snapshot, without the write lock and with nothing writable.
 	ReadTrial(ctx context.Context, fn func(TrialFacts) error) error
 }
 
-// TrialMove is the change to try. From is "" for the status the issue is in.
+// From is "" for the status the issue is in.
 type TrialMove struct {
 	Task          int64
 	From, To, Who string
 	New           bool // as if the issue were created in To
 }
 
-// AskTrial gives fn what the rules are asked about when the issue moves so; they may read only until fn returns. An issue
-// out of sight is as one that is not there.
+// fn may read only until it returns. An issue out of sight is like a missing one.
 func AskTrial(ctx context.Context, r ExtensionTrials, move TrialMove, fn func(events []*RuleEvent) error) error {
 	return r.ReadTrial(ctx, func(tx TrialFacts) error {
 		st, err := tx.Current(ctx, move.Task)
@@ -42,7 +40,7 @@ func AskTrial(ctx context.Context, r ExtensionTrials, move TrialMove, fn func(ev
 		if err != nil {
 			return err
 		}
-		if found && w.Project != "" { // the simple mode: rules sleep
+		if found && w.Project != "" { // rules do not run in the simple mode
 			return i18n.Invalid("err.ext.trial_not_asked")
 		}
 		if move.From == "" {
@@ -66,7 +64,6 @@ func AskTrial(ctx context.Context, r ExtensionTrials, move TrialMove, fn func(ev
 				return err
 			}
 		}
-		// the board asks nothing about these
 		if from != nil && from.Key == to.Key {
 			return i18n.Invalid("err.ext.trial_not_asked")
 		}

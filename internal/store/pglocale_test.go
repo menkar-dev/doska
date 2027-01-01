@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// Падает, если базу развернули с локалью C/POSIX.
+// Fails on a database created with the C or POSIX locale.
 func TestPGLocaleFoldsCyrillic(t *testing.T) {
 	raw := PgAdminURL(t)
 	_, admin, err := PgTemplate(raw)

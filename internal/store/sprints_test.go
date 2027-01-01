@@ -193,7 +193,7 @@ func TestBacklogFilterSkipsOpenSprintTasks(t *testing.T) {
 	inAct := Mk(t, s, "в активном", func(n *NewTask) { n.Project = "infra"; n.Sprint = "Акт"; n.Points = PtrInt(2) })
 	inPlan := Mk(t, s, "в плане", func(n *NewTask) { n.Project = "infra"; n.Sprint = "План" })
 	tail := Mk(t, s, "хвост", func(n *NewTask) { n.Project = "infra"; n.Sprint = "Акт" })
-	// В процессе owner «в спринте, не начато» — категории backlog.
+	// In the owner's workflow "in the sprint, not started" is of category backlog.
 	for _, id := range []int64{inAct, inPlan, tail} {
 		RawSetStatus(t, s.DB, id, "todo")
 	}

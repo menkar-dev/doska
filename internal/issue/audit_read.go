@@ -4,7 +4,7 @@ import "context"
 
 const DefaultAuditLimit = 50
 
-// Лишняя запись сверх limit говорит, что есть ещё.
+// One entry beyond limit tells that there are more.
 func ReadAudit(ctx context.Context, r AuditRepo, q AuditQuery) (AuditPage, error) {
 	var p AuditPage
 	if q.WithTotal {

@@ -11,7 +11,7 @@ import (
 
 const grantRows = `SELECT s.name || '/' || g.role || '/' || g.permission FROM scheme_grants g JOIN permission_schemes s ON s.id = g.scheme_id`
 
-// The default scheme, an own scheme and a role without edit, as they were before the split.
+// A default scheme, an own one and a role without edit, as before the split.
 func seedOldGrants(t *testing.T, db *sql.DB) []string {
 	t.Helper()
 	MustExec(t, db, `INSERT INTO roles(key, name) VALUES ('mover', 'Mover'), ('writer', 'Writer')`)

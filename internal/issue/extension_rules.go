@@ -8,15 +8,14 @@ import (
 	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
-// RuleSession asks the rules of extensions during one write; a nil session means there are none.
+// Asks the rules of extensions during one write; nil means there are none.
 type RuleSession interface {
-	// Wants reports whether a rule is on in the project, so that nothing is read for it otherwise.
+	// Lets the caller skip reading anything for a project without rules.
 	Wants(project string) bool
-	// Ask runs the rules of the project of the event.
 	Ask(e *RuleEvent) ([]RuleAnswer, error)
-	// Created gives the errors met before the issue was there its number.
+	// Gives the errors met before the issue existed its number.
 	Created(task int64)
-	// Preview marks a write that is rolled back on purpose: its errors are not counted.
+	// The write is rolled back on purpose, so its errors are not counted.
 	Preview()
 }
 
@@ -26,32 +25,30 @@ const (
 	RuleBroken = "broken"
 )
 
-// RuleAnswer is what one rule said when it did not let the change pass in silence.
+// A rule that passes silently gives no answer.
 type RuleAnswer struct {
 	ID, Name, Kind string
 	Rule           string // extension/check; "" for doska.rule.status, which has no name
-	Text           string // of the rule, plain and bounded
+	Text           string // the rule's own text, plain and bounded
 	Reason         i18n.M // why a broken one did not answer
 	Strict         bool
 }
 
-// RuleFacts is what a write reads for the rules besides the issue itself.
 type RuleFacts interface {
 	Lists
 	Tags(ctx context.Context, id int64) ([]string, error)
 	Current(ctx context.Context, id int64) (*State, error)
-	// Extensions is nil when no rule can be asked in this write.
+	// nil when no rule can be asked in this write
 	Extensions() RuleSession
 	RuleGit(ctx context.Context, task int64, project string) (RuleGit, error)
-	// RuleFamily counts what is not closed and takes the parent as it will be, or reads it when nil; a new issue is task 0.
+	// Counts what is not closed, with the parent as it will be (read when nil). A new issue is task 0.
 	RuleFamily(ctx context.Context, task int64, parent *int64, project string) (RuleFamily, error)
 	RuleBoard() RuleBoard
 	NeighbourReads
-	// a rule is not given the values of fields the project does not have
+	// a rule does not get values of fields the project lacks
 	CustomFields(ctx context.Context) ([]FieldDef, error)
 }
 
-// RuleGit is what the board knows from git about an issue.
 type RuleGit struct {
 	Project  string
 	Branches []string
@@ -62,12 +59,12 @@ type ruleGitKey struct{}
 
 type knownTagsKey struct{}
 
-// RuleGitPrefetcher reads the git facts before the write lock is taken.
+// Reads the git facts before the write lock is taken.
 type RuleGitPrefetcher interface {
 	PrefetchRuleGit(ctx context.Context, ids []int64) map[int64]RuleGit
 }
 
-// MarkedRuleGitPrefetcher does it for the issues that wait for the next sprint.
+// The same for the issues that wait for the next sprint.
 type MarkedRuleGitPrefetcher interface {
 	PrefetchMarkedRuleGit(ctx context.Context) map[int64]RuleGit
 }
@@ -96,7 +93,6 @@ type RuleRefusal struct {
 	Text any // the rule's own string, or why it could not run
 }
 
-// RefusedError is a change an extension did not let through.
 type RefusedError struct {
 	Event  string
 	Handle any
@@ -142,17 +138,15 @@ func (e *RefusedError) Error() string        { return e.Text(i18n.LangEN) }
 func (e *RefusedError) Code() string         { return "err.ext.refused" }
 func (e *RefusedError) Is(target error) bool { return target == i18n.ErrInvalid }
 
-// RuleRun is the session of one write; End is called after it, outside the write lock.
+// The session of one write. End is called after it, outside the write lock.
 type RuleRun interface {
 	RuleSession
 	End(ctx context.Context)
 }
 
 type RuleSource interface {
-	// Active reports whether any rule is on anywhere.
 	Active() bool
-	// Wants reports whether a rule is on in the project.
 	Wants(project string) bool
-	// Begin returns nil when none is.
+	// nil when no rule is on in the project.
 	Begin() RuleRun
 }

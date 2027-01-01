@@ -1,8 +1,5 @@
--- Миграция №10 схемы Postgres (DOSKA-246, SQLite №32): текстовый tasks.status и триггеры, выводившие из него
--- status_id, уходят; status_id NOT NULL. Статус пишет слой статусов приложения, целостность «статус из процесса
--- проекта» — его проверка, внешний ключ status_id → workflow_statuses(id) стережёт существование.
--- Идемпотентна. Задача без статуса из процесса проекта не теряется и не чинится молча: миграция отказывает,
--- откатывается вся транзакция, база остаётся прежней.
+-- Drops the text tasks.status, status_id becomes NOT NULL. Idempotent. An issue with a status outside its
+-- project's workflow makes the migration fail and roll back.
 
 DO $$
 DECLARE
@@ -24,7 +21,7 @@ DROP FUNCTION IF EXISTS tasks_status_id_sync();
 DROP TRIGGER IF EXISTS projects_status_ids ON projects;
 DROP FUNCTION IF EXISTS projects_status_ids();
 
--- Триггер движения потока читал status: пересоздаётся на status_id до удаления колонки.
+-- The flow trigger reads status, so it moves to status_id before the column goes.
 DO $$
 BEGIN
 	IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'flow_rev_task_upd' AND tgrelid = 'tasks'::regclass) THEN

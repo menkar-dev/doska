@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Копия живой базы — только по DOSKA_LIVE_DB_COPY.
+// A copy of a live database is used only with DOSKA_LIVE_DB_COPY.
 
 func itoa64(v int64) string { return strconv.FormatInt(v, 10) }
 
@@ -116,7 +116,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Fatalf("eve через группу Viewer: %q", old["bravo"])
 	}
 
-	// Строка роли у owner осталась от прежних версий: теперь роль owner не меняется.
+	// Former versions left owner a role row; the owner role is fixed now.
 	owner, found, err := s.UserRepo().OwnerRow(ctx)
 	Must(t, err)
 	if found {
@@ -130,7 +130,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 		t.Error("в базе нет owner")
 	}
 
-	// На них стоит перенос прежних участников.
+	// The move of former members relies on these.
 	for _, k := range issue.BuiltinRoles {
 		if err := issue.DeleteRole(ctx, units, k); !errors.Is(err, i18n.ErrConflict) {
 			t.Errorf("удаление роли посева %s: %v", k, err)
@@ -138,7 +138,7 @@ func TestLegacyMembersFollowRoles(t *testing.T) {
 	}
 }
 
-// Строка member у owner могла остаться от прежних версий; отключённый — никто.
+// owner may still have a member row from former versions; a disabled user is nobody.
 func TestAdminPredicateAgrees(t *testing.T) {
 	defer FastPasswords()()
 	s, err := OpenMem(t, 0)

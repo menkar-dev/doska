@@ -14,8 +14,8 @@ type checklistField struct {
 	key, name string
 	rest      map[string]json.RawMessage
 	Projects  map[string]ChecklistCfg
-	raw       map[string]json.RawMessage // записи проектов как лежат: незнакомые ключи не теряем
-	stale     bool                       // в config остался шаблон пунктов прежней модели
+	raw       map[string]json.RawMessage // project records as stored, so that unknown keys survive
+	stale     bool                       // config still holds an item template of the former model
 }
 
 func LoadChecklistFields(ctx context.Context, q Querier) (map[string]*checklistField, error) {

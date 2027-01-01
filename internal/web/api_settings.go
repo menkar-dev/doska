@@ -96,7 +96,7 @@ func (a *app) apiProjectUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, p, err)
 }
 
-// только администратору и только по REST
+// administrators only, REST only
 func (a *app) apiDemo(w http.ResponseWriter, r *http.Request) {
 	d, err := a.svc.Demo().State(r.Context())
 	reply(w, r, http.StatusOK, d, err)
@@ -113,7 +113,7 @@ func (a *app) apiDemoRemove(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, service.DemoDTO{}, err)
 }
 
-// с задачами только при delete_tasks, равном их числу (иначе 409)
+// With issues it needs delete_tasks equal to their count, else 409.
 func (a *app) apiProjectDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("delete_tasks"))
@@ -146,7 +146,7 @@ func (a *app) apiProjectUnarchive(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, p, err)
 }
 
-// dry_run — only what would move and what the screen keeps and hides
+// dry_run only reports what would move, stay and be hidden
 func (a *app) apiProjectMode(w http.ResponseWriter, r *http.Request) {
 	var in service.ModeInputDTO
 	if err := readJSON(r, &in); err != nil {
@@ -177,7 +177,7 @@ func (a *app) apiColumnUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, c, err)
 }
 
-// to — where the cards of the removed column go
+// to: where the cards of the removed column go
 func (a *app) apiColumnRemove(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	c, err := a.svc.Projects().RemoveColumn(r.Context(), r.PathValue("key"), r.PathValue("status"), q.Get("to"), q.Get("author"))
@@ -186,7 +186,7 @@ func (a *app) apiColumnRemove(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) apiProjectWorkflow(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
-	if key == "-" { // задачи без проекта
+	if key == "-" { // issues with no project
 		key = ""
 	}
 	wf, err := a.svc.Workflows().ForProject(r.Context(), key)
@@ -207,7 +207,7 @@ func (a *app) apiProjectSetWorkflow(w http.ResponseWriter, r *http.Request) {
 	replyPlan(w, r, plan, err)
 }
 
-// план и при отказе: клиенту нужно и что предлагалось
+// The plan comes with a refusal too, the client needs what was proposed.
 func replyPlan(w http.ResponseWriter, r *http.Request, plan *service.WorkflowPlanDTO, err error) {
 	if err != nil && plan != nil {
 		logFailure(r, i18n.ErrCode(err), err)
@@ -259,7 +259,7 @@ func (a *app) apiWorkflowGet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// mapping — куда карточки удаляемых статусов; if_seen — процесс, каким его открыли
+// mapping: where cards of removed statuses go. if_seen: the workflow as it was opened.
 func (a *app) apiWorkflowSave(w http.ResponseWriter, r *http.Request) {
 	id, err := wfID(r)
 	if err != nil {
@@ -285,7 +285,7 @@ func (a *app) apiWorkflowDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// без project — статусы всех процессов
+// without project, the statuses of all workflows
 func (a *app) apiStatuses(w http.ResponseWriter, r *http.Request) {
 	if p, ok := r.URL.Query()["project"]; ok {
 		wf, err := a.svc.Workflows().ForProject(r.Context(), strings.Join(p, ""))
@@ -345,7 +345,7 @@ func (a *app) apiLabelMerge(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, l, err)
 }
 
-// с задач метка снимается только при confirm, равном их числу (иначе 409 и count)
+// With issues it needs confirm equal to their count, else 409 with count.
 func (a *app) apiLabelDelete(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("confirm"))
@@ -384,7 +384,7 @@ func (a *app) apiChecklists(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// неупомянутые списки не трогает
+// lists that are not named stay
 func (a *app) apiChecklistsSet(w http.ResponseWriter, r *http.Request) {
 	var raw map[string]json.RawMessage
 	if err := readJSON(r, &raw); err != nil {
@@ -417,12 +417,12 @@ func (a *app) apiBoardSettings(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// заданные поля меняются, остальные как были
+// only the given fields change
 func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ShowBacklog    *bool `json:"show_backlog"`
 		CollapseGroups *bool `json:"collapse_groups"`
-		// absent — unchanged, null or [] — the default board
+		// absent: unchanged, null or []: the default board
 		Columns json.RawMessage `json:"columns"`
 		Author  string          `json:"author"`
 	}
@@ -442,7 +442,7 @@ func (a *app) apiBoardSettingsSet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// preliminary: the shape of a system field may still change
+// Preliminary: the shape of a system field may still change.
 func (a *app) apiFields(w http.ResponseWriter, r *http.Request) {
 	ss := newSorts[jql.ApiField]("order", nil).
 		add("key", func(x jql.ApiField) []string { return []string{ks(x.JQL)} }).
@@ -488,7 +488,7 @@ func (a *app) apiFieldOrder(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"keys": in.Keys}, a.svc.Fields().Order(r.Context(), in))
 }
 
-// apiFieldArchive archives the field; with forever=1 it deletes an archived one.
+// With forever=1 it deletes an archived field.
 func (a *app) apiFieldArchive(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	key, author, forever := r.PathValue("key"), q.Get("author"), q.Get("forever")

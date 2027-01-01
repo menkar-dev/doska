@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Отказ обработчика откатывает единицу работы целиком.
+// A failing handler rolls back the whole unit of work.
 
 type Sink interface {
 	Emit(ctx context.Context, e Event) error
@@ -17,7 +17,7 @@ type Sink interface {
 
 type Event interface{ event() }
 
-// Комментарий будит упомянутых. Touch сдвигает updated_at задачи до записи. ID заполняет обработчик.
+// A comment wakes the mentioned. Touch moves updated_at of the issue before the write. The handler sets ID.
 type EntryAppended struct {
 	Task    int64
 	Author  string
@@ -27,14 +27,14 @@ type EntryAppended struct {
 	ID      int64
 }
 
-// Prev — прежний текст при правке: уже упомянутых не будят снова.
+// Prev is the text before an edit, so those already mentioned are not woken again.
 type Mentioned struct {
 	Task, Entry int64
 	Author      string
 	Text, Prev  string
 }
 
-// Будят исполнителя только последней разблокированной.
+// The assignee is woken only by the last blocker that frees the issue.
 type BlockerStateChanged struct {
 	Blocker int64
 	Closed  bool
@@ -61,11 +61,11 @@ type Ports interface {
 	AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error)
 	AppendComment(ctx context.Context, task int64, author, text string) (int64, error)
 	TouchTask(ctx context.Context, task int64) error
-	// Известно имя действующего пользователя или со следом на доске.
+	// The name belongs to a user that has acted or has left a trace on the board.
 	Seen(ctx context.Context, who string) (bool, error)
 	NotifyMention(ctx context.Context, who string, task, entry int64) error
 	NotifyWatch(ctx context.Context, who string, task, entry int64) error
-	// entry 0 — записей нет.
+	// entry 0: no entries.
 	WatchTarget(ctx context.Context, task int64) (assignee string, entry int64, err error)
 	Dependents(ctx context.Context, blocker int64) ([]Dependent, error)
 	OpenBlockers(ctx context.Context, task int64) ([]int64, error)
@@ -178,7 +178,7 @@ func (e *Effects) blocker(ctx context.Context, b *BlockerStateChanged) error {
 	return nil
 }
 
-// Архивные задачи только для чтения.
+// Archived issues are read-only, so they are left out.
 func BlockedDependents(deps []Dependent) []int64 {
 	var out []int64
 	for _, d := range deps {
@@ -189,7 +189,7 @@ func BlockedDependents(deps []Dependent) []int64 {
 	return out
 }
 
-// Будят, только когда закрыт последний из открытых блокеров; open — блокеры зависимой после изменения.
+// Wakes only when the last open blocker closes; open holds the blockers of the dependent after the change.
 func BlockerEntry(ctx context.Context, closed bool, open []int64, f BlockerFacts) (i18n.M, bool, error) {
 	switch {
 	case closed && len(open) == 0:
@@ -208,12 +208,12 @@ var serviceNames = map[string]bool{"api": true, "неизвестно": true}
 
 func IsServiceName(who string) bool { return serviceNames[who] }
 
-// Не себя и не служебное имя.
+// Never the author and never a service name.
 func WakesAssignee(assignee, author string, entry int64) bool {
 	return assignee != "" && assignee != author && !IsServiceName(assignee) && entry != 0
 }
 
-// Почта user@host — не упоминание.
+// An address like user@host is not a mention.
 var mentionRe = regexp.MustCompile(`(?:^|[^\pL\pN_.@/-])@([\pL\pN][\pL\pN._-]{0,63})`)
 
 const mentionMax = 20

@@ -54,7 +54,7 @@ func SprintRef(ctx context.Context, r SprintRepo, ref string) (int64, error) {
 	return id, nil
 }
 
-// open — открытые спринты в порядке доски; без них nil.
+// open are the open sprints in board order; nil without them.
 func QuickSprint(open []*Sprint) *Sprint {
 	for _, sp := range open {
 		if !sp.Demo {
@@ -78,7 +78,7 @@ type BurnDay struct {
 
 func HasBurndown(sp *Sprint) bool { return sp.StartDate != "" && sp.State != "planned" }
 
-// Точки сняты по всей доске: тому, от кого часть проектов скрыта, дни считаются по видимым задачам.
+// Points cover the whole board, so for a reader with hidden projects the days are computed from visible issues.
 func SprintBurndown(ctx context.Context, r SprintRepo, id int64, seesAll bool, today string) ([]BurnDay, error) {
 	sp, err := LoadSprint(ctx, r, id)
 	if err != nil || !HasBurndown(sp) {
@@ -101,14 +101,14 @@ func SprintBurndown(ctx context.Context, r SprintRepo, id int64, seesAll bool, t
 	return Burndown(&own, pts, today), nil
 }
 
-// DoneAt пуст, если момент закрытия не известен.
+// DoneAt is empty when the closing moment is unknown.
 type BurnTask struct {
 	Points int
 	Done   bool
 	DoneAt string
 }
 
-// Объём постоянный, остаток падает в день закрытия задачи.
+// The scope is constant, the remainder drops on the day an issue closes.
 func visibleBurn(sp *Sprint, ts []BurnTask) ([]BurnPoint, int) {
 	day := func(at string) string {
 		t, err := time.Parse(TimeLayout, at)
@@ -139,7 +139,7 @@ func visibleBurn(sp *Sprint, ts []BurnTask) ([]BurnPoint, int) {
 	return pts, total
 }
 
-// Дни без записи наследуют предыдущую.
+// A day without a record inherits the previous one.
 func Burndown(sp *Sprint, pts []BurnPoint, today string) []BurnDay {
 	end := sp.EndDate
 	last := today
@@ -198,7 +198,7 @@ func (m HistMember) Cancelled() bool { return m.Category == "cancelled" }
 
 func (m HistMember) Open() bool { return !m.Done() && !m.Cancelled() }
 
-// Только видимое принципалу; отменённые не в счёте.
+// Only what the principal sees; cancelled ones do not count.
 func ApplyHist(sp *Sprint, ms []HistMember) {
 	sp.Tasks, sp.Done, sp.Points, sp.DonePoints, sp.Unestimated = 0, 0, 0, 0, 0
 	for _, m := range ms {
@@ -222,11 +222,11 @@ func ApplyHist(sp *Sprint, ms []HistMember) {
 
 const (
 	SprintDone      = "done"
-	SprintCarried   = "carried_over" // не закончена: ушла в другой спринт или в бэклог
+	SprintCarried   = "carried_over" // unfinished: moved to another sprint or the backlog
 	SprintCancelled = "cancelled"
 )
 
-// По категории, замороженной при завершении.
+// By the category frozen at completion.
 func (m HistMember) Outcome() string {
 	switch {
 	case m.Done():
@@ -244,7 +244,7 @@ type TaskSprint struct {
 	Points      *int
 }
 
-// Сделанная в закрытом спринте не добавляется второй раз.
+// An issue done in a closed sprint is not added twice.
 func SprintPath(past []TaskSprint, t *Task) []TaskSprint {
 	if t.SprintID == nil || slices.ContainsFunc(past, func(p TaskSprint) bool { return p.ID == *t.SprintID }) {
 		return past

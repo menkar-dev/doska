@@ -1,16 +1,9 @@
--- Миграция №2 схемы Postgres (DOSKA-125, часть «b»): триггеры SQLite, которые не стали ограничениями.
--- Карта «какой триггер куда» — шапка schema_pg.sql. Поведение то же, что у SQLite после миграции v25
--- (schema.go); сообщения об отказе те же. Идемпотентна (CREATE OR REPLACE, DROP TRIGGER IF EXISTS).
---
--- Что здесь и почему именно в базе, а не в коде: «кто следит и кого будить», «журнал не переписывают»,
--- «осиротевший файл вложения» — инварианты, которые не должен обойти ни один путь записи (в том числе
--- ручной SQL владельца), как и в SQLite. Счётчик flow_rev — тоже триггерами: write() сравнивает его до и
--- после, и код записи не обязан помнить, какие его операции задевают срез cumulative flow.
+-- Triggers live in the database so that no write path, manual SQL included, gets around them.
+-- write() compares flow_rev before and after.
 
--- ---------- счётчик правок flow_rev ----------
+-- ---------- flow_rev counter ----------
 
--- Построчно, как в SQLite: оператор без строк (DELETE ... WHERE без совпадений) счётчик не двигает и
--- лишнего среза cumulative flow в write() не вызывает.
+-- Per row, so a statement that matches nothing takes no extra flow snapshot.
 
 CREATE OR REPLACE FUNCTION flow_rev_bump() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -23,7 +16,7 @@ DROP TRIGGER IF EXISTS flow_rev_task_ins ON tasks;
 CREATE TRIGGER flow_rev_task_ins AFTER INSERT ON tasks FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
 DROP TRIGGER IF EXISTS flow_rev_task_del ON tasks;
 CREATE TRIGGER flow_rev_task_del AFTER DELETE ON tasks FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
--- Только когда статус, проект или оценка правда другие.
+-- only when status, project or estimate really differ
 DROP TRIGGER IF EXISTS flow_rev_task_upd ON tasks;
 CREATE TRIGGER flow_rev_task_upd AFTER UPDATE OF status, project, points ON tasks FOR EACH ROW
 	WHEN (NEW.status IS DISTINCT FROM OLD.status OR NEW.project IS DISTINCT FROM OLD.project OR NEW.points IS DISTINCT FROM OLD.points)
@@ -41,9 +34,9 @@ CREATE TRIGGER flow_rev_proj_upd AFTER UPDATE OF workflow_id ON projects FOR EAC
 DROP TRIGGER IF EXISTS flow_rev_proj_del ON projects;
 CREATE TRIGGER flow_rev_proj_del AFTER DELETE ON projects FOR EACH ROW EXECUTE FUNCTION flow_rev_bump();
 
--- ---------- наблюдатели и уведомления ----------
+-- ---------- watchers and notifications ----------
 
--- Исполнитель становится наблюдателем.
+-- The assignee becomes a watcher.
 CREATE OR REPLACE FUNCTION watch_assignee() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
 	INSERT INTO watchers(task_id, who, since) VALUES (NEW.id, NEW.assignee, now()) ON CONFLICT DO NOTHING;
@@ -58,8 +51,8 @@ CREATE TRIGGER watch_assignee_upd AFTER UPDATE OF assignee ON tasks FOR EACH ROW
 	WHEN (NEW.assignee <> '' AND NEW.assignee IS DISTINCT FROM OLD.assignee)
 	EXECUTE FUNCTION watch_assignee();
 
--- Запись журнала будит наблюдателей (кроме автора); автор первой записи (создатель) и каждый
--- комментатор начинают следить сами; служебные имена — нет.
+-- An entry notifies the watchers but its author. The creator and commenters start watching,
+-- service names do not.
 CREATE OR REPLACE FUNCTION notify_watchers() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
 	INSERT INTO notifications(who, task_id, entry_id, kind, at)
@@ -76,9 +69,9 @@ $$;
 DROP TRIGGER IF EXISTS notify_watchers ON entries;
 CREATE TRIGGER notify_watchers AFTER INSERT ON entries FOR EACH ROW EXECUTE FUNCTION notify_watchers();
 
--- ---------- вложения ----------
+-- ---------- attachments ----------
 
--- Удалённое вложение: файл по хэшу — кандидат на сборку мусора (см. attachments.go).
+-- The file of a deleted attachment becomes a candidate for the GC (attachments.go).
 CREATE OR REPLACE FUNCTION attachments_orphan() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
 	INSERT INTO attachment_orphans(sha256, since) VALUES (OLD.sha256, now())
@@ -89,7 +82,7 @@ $$;
 DROP TRIGGER IF EXISTS attachments_orphan ON attachments;
 CREATE TRIGGER attachments_orphan AFTER DELETE ON attachments FOR EACH ROW EXECUTE FUNCTION attachments_orphan();
 
--- ---------- журнал не переписывают ----------
+-- ---------- the journal is not rewritten ----------
 
 CREATE OR REPLACE FUNCTION entries_events_frozen() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -102,8 +95,7 @@ CREATE TRIGGER entries_events_frozen BEFORE UPDATE OF text, kind, author, task_i
 		OR NEW.at <> OLD.at)
 	EXECUTE FUNCTION entries_events_frozen();
 
--- История комментария неизменна — кроме одного пути: владелец стирает прежние тексты навсегда
--- (text -> '', отметка purged_*; остальное как было).
+-- Comment history changes only when the owner purges former texts (text -> '', purged_* set).
 CREATE OR REPLACE FUNCTION entry_revisions_frozen() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
 	RAISE EXCEPTION 'история комментария не меняется — стереть её навсегда может только владелец' USING ERRCODE = '23000';
@@ -116,7 +108,7 @@ CREATE TRIGGER entry_revisions_frozen BEFORE UPDATE ON entry_revisions FOR EACH 
 		AND NEW.at = OLD.at AND NEW.action = OLD.action))
 	EXECUTE FUNCTION entry_revisions_frozen();
 
--- Строку истории удаляют только вместе с записью (каскад); в WHEN подзапрос нельзя — условие в теле.
+-- History rows go only with their entry (cascade). WHEN takes no subquery, so the check is in the body.
 CREATE OR REPLACE FUNCTION entry_revisions_kept() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
 	IF EXISTS (SELECT 1 FROM entries WHERE id = OLD.entry_id) THEN
@@ -128,9 +120,8 @@ $$;
 DROP TRIGGER IF EXISTS entry_revisions_kept ON entry_revisions;
 CREATE TRIGGER entry_revisions_kept BEFORE DELETE ON entry_revisions FOR EACH ROW EXECUTE FUNCTION entry_revisions_kept();
 
--- ---------- функции для запросов ----------
+-- ---------- functions for queries ----------
 
--- ulower — lower() с Юникодом под этим именем (в SQLite его регистрирует код, jql.go): JQL и поиск
--- пишутся одним текстом. lower() в Postgres Юникод понижает по локали базы (en_US.utf8 и подобные).
+-- ulower is the Unicode lower() that JQL and search call.
 CREATE OR REPLACE FUNCTION ulower(text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
 	AS 'SELECT lower($1)';

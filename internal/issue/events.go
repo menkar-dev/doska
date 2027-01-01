@@ -14,10 +14,10 @@ func (f Fld) Text(lang string) string { return i18n.Tr(lang, "fld.h."+string(f))
 
 type Typ string
 
-// a type the dictionary renamed or added is resolved by the store when the journal is read
 func (t Typ) Text(lang string) string { return StandardTypes.Name(lang, string(t)) }
 
-// Записанные ключ и подпись — запасные: статус мог исчезнуть. ID заполняет хранилище по (WF, Key); у прежних записей 0, они читаются по ключу.
+// The stored key and label are a fallback for a removed status. The store sets ID from (WF, Key);
+// entries with ID 0 are read by key.
 type St struct {
 	WF, ID   int64
 	Key, Lab string
@@ -25,7 +25,7 @@ type St struct {
 
 func (s St) Text(string) string { return s.Lab }
 
-// При чтении берётся текущий ключ статуса по ID.
+// Reading takes the current key of the status by ID.
 type StKey struct {
 	WF, ID int64
 	Key    string
@@ -37,7 +37,7 @@ type Cat string
 
 func (c Cat) Text(lang string) string { return i18n.Tr(lang, "cat."+string(c)) }
 
-// Пустые пропускаются.
+// Empty values are skipped.
 type Paren []any
 
 func (p Paren) Items(lang string) []string {
@@ -102,7 +102,7 @@ func OptInt(p *int) string {
 	return strconv.Itoa(*p)
 }
 
-// Прежний текст остаётся целиком: журнал — единственное место, откуда его можно вернуть.
+// The old text is kept whole: the log is the only place to restore it from.
 func TextChange(field Fld, old string, reason Paren) i18n.M {
 	if old == "" {
 		return Ev("ev.text_added", field, reason)

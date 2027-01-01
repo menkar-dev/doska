@@ -11,11 +11,11 @@ import (
 type nextGroup struct {
 	Tasks  []*store.Task
 	Points int
-	// спринт есть: оставшихся не пустили его правила
+	// the sprint exists, its rules kept the rest out
 	Planned bool
 }
 
-// начатые с отметкой (хвост завершённого спринта) тоже в группе
+// Started issues with the mark (left from a completed sprint) are in the group too.
 func (a *app) splitNext(ctx context.Context, f store.Filter, list []*store.Task) ([]*store.Task, nextGroup, error) {
 	f.Backlog, f.NextMarked, f.Sprint, f.Sort, f.Limit = false, true, "", "rank", 0
 	f.Category = []string{"backlog", "active", "waiting"}

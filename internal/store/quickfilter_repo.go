@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Одна строка fields, как у настроек доски: схема баз не меняется.
+// One row of fields, as for board settings, so the schema stays.
 const fieldQuickFilters = "ui_quick"
 
 type quickRepo struct{ filterRepo }
@@ -54,7 +54,7 @@ func (r quickRepo) VisibleQuick(ctx context.Context, fs []*issue.QuickFilter) ([
 	for i, f := range fs {
 		byID[f.ID], list[i] = f, &issue.SavedFilter{ID: f.ID, JQL: f.JQL}
 	}
-	// проект фильтра проекта назван самой доской
+	// the board itself names the project of a project filter
 	seen, err := r.narrow(ctx, list, func(s *issue.SavedFilter) bool { return byID[s.ID].Project != "" })
 	if err != nil {
 		return nil, err

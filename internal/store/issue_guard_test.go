@@ -69,7 +69,7 @@ var updateDecisions = map[string]bool{
 	"applyChecks": true, "ApplyChecks": true,
 }
 
-// Переезд проекта на другой процесс — решение миграции процессов, уйдёт из хранилища вместе с ней.
+// Moving a project to another workflow belongs to the workflow migration and leaves the store with it.
 var migrationOnly = map[string]map[string]bool{
 	"workflow.go": {"MapTo": true, "UnknownStatusErr": true},
 }

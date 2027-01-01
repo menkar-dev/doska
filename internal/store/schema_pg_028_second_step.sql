@@ -1,4 +1,4 @@
--- The second step at sign-in. secret is sealed with the server key; recovery codes are kept as hashes only.
+-- secret is sealed with the server key, recovery codes are stored as hashes only.
 CREATE TABLE IF NOT EXISTS second_steps (
 	user_id    bigint      PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 	secret     text        NOT NULL,

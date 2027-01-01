@@ -20,24 +20,23 @@ import (
 
 const (
 	GitEvery = 5 * time.Minute
-	// Data older than this is shown with its time.
+	// Older data is shown with its time.
 	GitStale = 3 * GitEvery
-	// pull requests kept per issue, the newest
+	// newest ones, per issue
 	gitKeptPulls = 20
 )
 
-// the only server the hook script knows how to name
 const gitHubServer = "github"
 
 var gitHubPathRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$`)
 
-// gitHubPath reports whether what the hook sent is "owner/name" safe to put into an address.
+// Whether the hook sent an "owner/name" that is safe to put into an address.
 func gitHubPath(v string) bool {
 	_, name, _ := strings.Cut(v, "/")
 	return gitHubPathRe.MatchString(v) && name != "." && name != ".."
 }
 
-// GitRemoteRow is a connection of a project: a hook token, a repository of a git server, or both.
+// A hook token, a repository of a git server, or both.
 type GitRemoteRow struct {
 	RepoID      int64
 	Name        string
@@ -47,19 +46,18 @@ type GitRemoteRow struct {
 	LastAt      string // the last report of the hook
 	CommittedAt string
 	Server      string
-	Suggested   string // the path the hook saw; the server is read only after an administrator says so
+	Suggested   string // the path the hook saw; the server is read only after an administrator approves it
 	Path        string // the repository read from the server
 	CheckedAt   string // the last time something was read from it
 	Error       string // why the last reading failed: token, missing, limit, net, key
 	Missing     []string
 }
 
-// GitUnit is one repository as people see it.
 type GitUnit struct {
 	Key    string
 	Server string
 	Path   string // "" for one known from the hook only
-	// Rows: the one the server is read into comes first.
+	// The one read from the server comes first.
 	Rows []GitRemoteRow
 }
 
@@ -74,8 +72,8 @@ func (u *GitUnit) Name() string {
 
 func gitUnitKey(server, path string) string { return server + ":" + strings.ToLower(path) }
 
-// FoldGitRemotes joins the connections that stand for one repository of a server: those reading it and the hooks that
-// named it. Oldest first.
+// Joins the connections that stand for one repository: those reading it and the hooks that named it.
+// Oldest first.
 func FoldGitRemotes(rows []GitRemoteRow) []*GitUnit {
 	read := map[string]*GitUnit{}
 	for _, m := range rows {
@@ -111,7 +109,6 @@ func FoldGitRemotes(rows []GitRemoteRow) []*GitUnit {
 	return out
 }
 
-// GitServerToken is the one token of the board for a server.
 type GitServerToken struct {
 	Server  string
 	Token   string // sealed
@@ -126,7 +123,7 @@ type GitPull struct {
 	Tests  string // "", passed, failed, running
 	Branch string // empty for a fork's branch
 	Head   string
-	// Trusted: a branch of the repository itself, or a fork of one of its people.
+	// A branch of the repository itself, or a fork of one of its people.
 	Trusted bool
 }
 
@@ -140,12 +137,12 @@ type GitPullRow struct {
 	GitPull
 }
 
-// ServerTokenScope is what a board token is sealed for; no project key holds a zero byte.
+// A project key holds no zero byte, so the scopes cannot collide.
 func ServerTokenScope(server string) string { return "\x00server\x00" + server }
 
 const gitDomain = "doska-github-token-v1:"
 
-// each use of the server key derives its own
+// each use of the server key derives its own key
 func cipherFor(domain, key string) (cipher.AEAD, error) {
 	sum := sha256.Sum256([]byte(domain + key))
 	block, err := aes.NewCipher(sum[:])
@@ -155,7 +152,7 @@ func cipherFor(domain, key string) (cipher.AEAD, error) {
 	return cipher.NewGCM(block)
 }
 
-// SealGitToken encrypts for one scope, a project or a server: a row copied to another does not open.
+// The scope is a project or a server; a row copied to another does not open.
 func SealGitToken(key, scope, token string) (string, error) {
 	return sealWith(gitDomain, key, scope, []byte(token))
 }
@@ -195,7 +192,6 @@ func openWith(domain, key, scope, sealed string) ([]byte, error) {
 
 func serverSubject(server string) string { return "server:" + server }
 
-// SaveGitServerToken sets the token of the board for a server.
 func SaveGitServerToken(ctx context.Context, units AdminRepo, key, server, token, expires, author string) error {
 	sealed, err := SealGitToken(key, ServerTokenScope(server), token)
 	if err != nil {
@@ -209,7 +205,7 @@ func SaveGitServerToken(ctx context.Context, units AdminRepo, key, server, token
 	})
 }
 
-// DropGitServerToken forgets the token; what was read stays and grows old.
+// What was read stays and grows old.
 func DropGitServerToken(ctx context.Context, units AdminRepo, server, author string) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		found, err := atx.GitTx().DropGitServerToken(ctx, server)
@@ -226,7 +222,7 @@ func SaveGitServerState(ctx context.Context, units AdminRepo, t *GitServerToken,
 	})
 }
 
-// DropGitProjectToken removes the former token of a project once the common one reads all its repositories.
+// For when the common token reads all repositories of the project.
 func DropGitProjectToken(ctx context.Context, units AdminRepo, project, server string) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		found, err := atx.GitTx().DropGitProjectToken(ctx, project, server)
@@ -237,8 +233,7 @@ func DropGitProjectToken(ctx context.Context, units AdminRepo, project, server s
 	})
 }
 
-// AddGitRemote gives the project a repository of a server. A hook that already named it gets it; otherwise a new
-// connection is made.
+// A hook that already named the repository gets it, otherwise a new connection is made.
 func AddGitRemote(ctx context.Context, units AdminRepo, project, server, path, author string) (id int64, err error) {
 	err = units.Write(ctx, func(atx AdminTx) error {
 		if err := CheckProjectWritable(ctx, atx.ProjectTx(), project); err != nil {
@@ -278,7 +273,7 @@ func AddGitRemote(ctx context.Context, units AdminRepo, project, server, path, a
 	return id, err
 }
 
-// ReadSuggestedGitRemote reads from the server the repository the hook of a connection named.
+// Reads the repository that the hook of a connection named.
 func ReadSuggestedGitRemote(ctx context.Context, units AdminRepo, project string, repo int64, author string) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		if err := CheckProjectWritable(ctx, atx.ProjectTx(), project); err != nil {
@@ -306,7 +301,7 @@ func ReadSuggestedGitRemote(ctx context.Context, units AdminRepo, project string
 	})
 }
 
-// GitReading is what a poll writes for: it writes only while the token and the repository it started from stand.
+// A poll writes only while the token and the repository it started from still stand.
 type GitReading struct {
 	Project, Server, Path string
 	Repo                  int64
@@ -338,8 +333,7 @@ func gitStill(ctx context.Context, atx AdminTx, s GitReading) (bool, error) {
 	return tx.GitRemoteIs(ctx, s.Project, s.Repo, s.Server, s.Path)
 }
 
-// ApplyGitBranches links what the server told of the branches, by the rules of the hook: the keys of a branch name
-// apply to all its commits, the keys of a message to that commit.
+// Keys in a branch name apply to all its commits, keys in a message to that commit.
 func ApplyGitBranches(ctx context.Context, units AdminRepo, s GitReading, list gitserver.Branches) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		if ok, err := gitStill(ctx, atx, s); err != nil || !ok {
@@ -406,13 +400,13 @@ func ApplyGitBranches(ctx context.Context, units AdminRepo, s GitReading, list g
 					touched[task] = true
 				}
 			}
-			// a renamed branch: its commits follow it
+			// the commits of a renamed branch follow it
 			if list.Complete {
 				if err := tx.MoveGitCommits(ctx, s.Repo, branch, shas, names); err != nil {
 					return err
 				}
 			}
-			// a whole list of the branch: what was rewritten is gone
+			// the branch is listed whole, so rewritten commits are gone
 			if b.Total > 0 && len(b.Commits) >= b.Total {
 				if err := tx.KeepGitServerCommits(ctx, s.Repo, branch, shas); err != nil {
 					return err
@@ -436,8 +430,7 @@ func ApplyGitBranches(ctx context.Context, units AdminRepo, s GitReading, list g
 	})
 }
 
-// ApplyGitPulls keeps the pull requests of one repository whose branch or title names an issue of the project, by the
-// rules of a commit. It returns those it kept.
+// Keeps those whose branch or title names an issue of the project, by the rules of a commit, and returns them.
 func ApplyGitPulls(ctx context.Context, units AdminRepo, s GitReading, pulls []GitPull) (kept []GitPull, err error) {
 	err = units.Write(ctx, func(atx AdminTx) error {
 		kept = nil
@@ -496,7 +489,7 @@ func ApplyGitPulls(ctx context.Context, units AdminRepo, s GitReading, pulls []G
 	return kept, err
 }
 
-// SaveGitTests stores the result for the commit it was read for.
+// Stores the result for the commit it was read for.
 func SaveGitTests(ctx context.Context, units AdminRepo, s GitReading, p GitPull) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		if ok, err := gitStill(ctx, atx, s); err != nil || !ok {
@@ -506,7 +499,7 @@ func SaveGitTests(ctx context.Context, units AdminRepo, s GitReading, p GitPull)
 	})
 }
 
-// DropGonePull removes a pull request the server no longer has.
+// The server no longer has it.
 func DropGonePull(ctx context.Context, units AdminRepo, s GitReading, number int) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		if ok, err := gitStill(ctx, atx, s); err != nil || !ok {
@@ -516,7 +509,7 @@ func DropGonePull(ctx context.Context, units AdminRepo, s GitReading, number int
 	})
 }
 
-// SaveGitResult records the outcome of one repository; @read says that something was read now.
+// @read says that something was read now.
 func SaveGitResult(ctx context.Context, units AdminRepo, s GitReading, read bool, code string, missing []string) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		if ok, err := gitStill(ctx, atx, s); err != nil || !ok {
@@ -530,7 +523,6 @@ func SaveGitResult(ctx context.Context, units AdminRepo, s GitReading, read bool
 	})
 }
 
-// SaveGitAccess records what a check of the common token found for one repository.
 func SaveGitAccess(ctx context.Context, units AdminRepo, project, server, path, code string, missing []string) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		return atx.GitTx().SetGitResult(ctx, project, server, path, "", code, missing)

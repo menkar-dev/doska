@@ -11,7 +11,7 @@ type SavedFilter struct {
 	UpdatedAt string
 }
 
-// nil-поле — «не менять»; при создании оба обязательны.
+// A nil field means unchanged; both are required on create.
 type FilterInput struct {
 	Name   *string
 	JQL    *string
@@ -21,17 +21,17 @@ type FilterInput struct {
 type FilterRepo interface {
 	Filters(ctx context.Context) ([]*SavedFilter, error)
 	Filter(ctx context.Context, id int64) (f *SavedFilter, found bool, err error)
-	// Строго по имени, не по номеру.
+	// By name only, never by number.
 	FilterByName(ctx context.Context, name string) (f *SavedFilter, found bool, err error)
 	FilterNames(ctx context.Context) ([]string, error)
-	// Статусы переписаны номерами.
+	// Returns the query with statuses replaced by numbers.
 	StoreJQL(ctx context.Context, jql string) (string, error)
 	ShowJQL(ctx context.Context, jql string) string
 }
 
 type FilterTx interface {
 	FilterRepo
-	// Скрытый от пишущего фильтр не найден и в списке имён не назван.
+	// A filter hidden from the writer is not found and not listed among the names.
 	Visible() FilterRepo
 	InsertFilter(ctx context.Context, name, jql, author string) (int64, error)
 	SaveFilter(ctx context.Context, id int64, name, jql string) error

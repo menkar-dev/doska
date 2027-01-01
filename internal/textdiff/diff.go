@@ -45,7 +45,7 @@ const (
 	pairAhead  = 4
 )
 
-// Lines compares the texts. ok is false when they are too large to compare; no lines and ok — nothing but line endings differs.
+// ok is false when too large to compare. No lines with ok means only line endings differ.
 func Lines(old, new string) (out []Line, ok bool) {
 	if len(old) > maxBytes || len(new) > maxBytes {
 		return nil, false
@@ -110,7 +110,7 @@ func hunk(del, add []string, budget *int) []Line {
 	return append(d, a...)
 }
 
-// words marks what differs between two lines; alike is false when too little is common to call one the edit of the other.
+// alike is false when too little is common to call one line an edit of the other.
 func words(old, new string, budget *int) (x, y []Part, alike bool) {
 	a, b := tokens(old), tokens(new)
 	limit := min(wordCells, *budget)
@@ -202,7 +202,7 @@ func script(a, b []string, cells int) ([]op, bool) {
 	if n > 0 && m > 0 && n > cells/m {
 		return nil, false
 	}
-	// t[i][j] — the length common to x[i:] and y[j:]
+	// t[i][j] is the common length of x[i:] and y[j:]
 	t := make([]int32, (n+1)*(m+1))
 	at := func(i, j int) int { return i*(m+1) + j }
 	for i := n - 1; i >= 0; i-- {
@@ -238,7 +238,6 @@ func script(a, b []string, cells int) ([]op, bool) {
 	return out, true
 }
 
-// fold keeps a few unchanged lines around each change.
 func fold(lines []Line) []Line {
 	keep := make([]bool, len(lines))
 	for i, l := range lines {

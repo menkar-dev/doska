@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пишет только tasks, task_tags и task_keys. Записи других доменов в задачах названы по тем доменам.
+// Writes only tasks, task_tags and task_keys. Other domains' records are named after their domains.
 type TaskTx interface {
 	// newest first
 	RecentEvents(ctx context.Context, task int64, limit int) ([]LoggedEvent, error)
@@ -17,36 +17,36 @@ type TaskTx interface {
 	Snapshot(ctx context.Context, id int64) (*Task, error)
 	Preview(ctx context.Context, ids []int64) ([]*Task, error)
 	Tags(ctx context.Context, id int64) ([]string, error)
-	// 0 — нет.
+	// 0 means none.
 	ParentOf(ctx context.Context, id int64) (int64, error)
-	// пусто — записей нет
+	// empty if there are no entries
 	LastAuthor(ctx context.Context, id int64) string
 	TaskLabel(ctx context.Context, id int64) string
 	ParentType(ctx context.Context, parent int64) (string, error)
 	TypeReads
-	// found == false — задачи нет.
+	// found is false if there is no issue.
 	SprintOf(ctx context.Context, id int64) (sprint *int64, found bool, err error)
 	AssigneeID(ctx context.Context, id int64) (int64, error)
 	AuthorID(ctx context.Context, id int64) (int64, error)
 	Linkable(ctx context.Context, id int64) (bool, error)
 	LinkAssignee(ctx context.Context, id int64) error
-	// пусто — соседа нет
+	// empty if there is no neighbour
 	NextRank(ctx context.Context) (string, error)
 	NeighborRank(ctx context.Context, rank string, except int64, below bool) (string, error)
 
 	Insert(ctx context.Context, r Row) (int64, error)
 	Save(ctx context.Context, id int64, s State) error
 	ValueReads
-	// Правка была, но полей не изменила.
+	// The edit changed no fields.
 	Touch(ctx context.Context, id int64) error
-	// SetRank сдвигает updated_at.
+	// SetRank moves updated_at.
 	SetRank(ctx context.Context, id int64, rank string) error
 	Rebalance(ctx context.Context) error
 	AddTags(ctx context.Context, id int64, tags []string) error
 	ReplaceTags(ctx context.Context, id int64, tags []string) error
-	// Прежний ключ находит задачу и после переноса.
+	// The old key still finds the issue after a move.
 	RememberKey(ctx context.Context, key string, id int64) error
-	// Точка сохранения одна.
+	// There is one savepoint.
 	Savepoint(ctx context.Context) error
 	RollbackToSavepoint(ctx context.Context) error
 	ReleaseSavepoint(ctx context.Context) error
@@ -61,9 +61,9 @@ type TaskTx interface {
 	SprintTaskTx
 }
 
-// SetStatus переезда процесса пишет ещё метку закрытия и updated_at, а SetSprintStatus — только статус.
+// The SetStatus of a workflow move also writes the closing mark and updated_at; SetSprintStatus only status.
 type SprintTaskTx interface {
-	// нет задачи — ошибка чтения
+	// a missing issue is a read error
 	TaskProject(ctx context.Context, task int64) (string, error)
 	MoveTask(ctx context.Context, task int64, to *int64) error
 	SetSprintStatus(ctx context.Context, task int64, status string) error
@@ -72,15 +72,15 @@ type SprintTaskTx interface {
 
 type ProjectNumbers interface {
 	ProjectReader
-	// пустой проект — без номера
+	// no number without a project
 	NextSeq(ctx context.Context, project string) (*int64, error)
-	// префикс проекта и номер
+	// project prefix and number
 	KeyOf(ctx context.Context, project string, seq *int64) (string, error)
 }
 
 type VersionNames interface {
 	VersionReader
-	// «—», если версии не прочитать
+	// "—" if the version cannot be read
 	VersionName(ctx context.Context, id int64) string
 }
 
@@ -88,12 +88,12 @@ type TaskSprints interface {
 	FilledSince(ctx context.Context, at string) (int64, bool, error)
 	SprintRefReads
 	SprintName(ctx context.Context, id int64) string
-	// незакрытые спринты
+	// unclosed sprints
 	SprintLoads(ctx context.Context) (map[int64]Load, error)
 	SprintHead(ctx context.Context, id int64) (SprintHead, error)
 }
 
-// Своих запросов и решений у неё нет.
+// It has no queries or decisions of its own.
 type TaskUnit interface {
 	Sink
 	Tasks() TaskTx
@@ -177,7 +177,7 @@ type scope struct {
 	u TaskUnit
 }
 
-// Ни запросов, ни решений, только раздача по репозиториям.
+// No queries or decisions, only delegation to the repositories.
 func NewScope(u TaskUnit) Tx {
 	return scope{TaskTx: u.Tasks(), Rules: UnitRules(u), WorkflowReader: u.Workflows(), Sink: u, LinkTx: u.Links(), Lists: u.Checklists(), NeighbourReads: u.Neighbours(), u: u}
 }
@@ -237,7 +237,7 @@ func (a TaskAccess) project(ctx context.Context, project, perm string) error {
 	return a.Rights.Writer(ctx).Require(perm, project)
 }
 
-// Родитель и блокирующие — связи: правка на их стороне.
+// Parent and blockers are links, so the edit is on their side.
 func (a TaskAccess) CheckWrite(ctx context.Context, project string, parent int64, blockedBy []int64) error {
 	if err := a.project(ctx, project, PermCreate); err != nil {
 		return err
@@ -257,7 +257,7 @@ func (a TaskAccess) CheckWrite(ctx context.Context, project string, parent int64
 	return nil
 }
 
-// Первая невидимая или без права задача отклоняет всё.
+// The first hidden or forbidden issue refuses all.
 func (a TaskAccess) CheckIDs(ctx context.Context, perms []string, ids ...int64) error {
 	for _, id := range ids {
 		if id == 0 {
@@ -277,7 +277,8 @@ func (a TaskAccess) CheckUpdate(ctx context.Context, id int64, p Patch) error {
 	return a.CheckTargets(ctx, p, id)
 }
 
-// Перенос требует create в проекте назначения, новый и прежний родитель — правки на его стороне. Отказ тот же, что у несуществующего.
+// A move needs create in the target project, a new or old parent needs edit on its side.
+// The refusal is the same as for a missing issue.
 func (a TaskAccess) CheckTargets(ctx context.Context, p Patch, ids ...int64) error {
 	if a.Rights.Writer(ctx) == nil {
 		return nil
@@ -337,7 +338,7 @@ func (a TaskAccess) checkOldParents(ctx context.Context, next int64, ids []int64
 	return nil
 }
 
-// Edit on the parent; or, for issues editable only as their assignee, comment on it.
+// Edit on the parent, or comment on it for issues editable only as their assignee.
 func (a TaskAccess) checkParent(ctx context.Context, parent int64, ids []int64) error {
 	refusal := CheckTask(ctx, a.Tasks, a.Rights, parent, PermEdit)
 	if refusal == nil || len(ids) == 0 {
@@ -351,8 +352,8 @@ func (a TaskAccess) checkParent(ctx context.Context, parent int64, ids []int64) 
 	return nil
 }
 
-// patchRights names the right each field of Patch asks for, "" none of its own. A field without a row fails a test
-// and asks for administer. Assignee asks for take at least; who may set whom is decided in the write transaction.
+// The right each Patch field needs, "" for none. A field without a row fails a test and needs administer.
+// Assignee needs at least take; who may set whom is decided in the write transaction.
 var patchRights = map[string]string{
 	"Title": PermEdit, "Description": PermEdit, "Type": PermEdit, "Refs": PermEdit, "Tags": PermEdit,
 	"Points": PermEdit, "Hours": PermEdit, "Remaining": PermEdit, "Fields": PermEdit, "Values": PermEdit, "Parent": PermEdit,
@@ -413,7 +414,7 @@ type PlanReads interface {
 	Velocity(ctx context.Context) (float64, error)
 }
 
-// После пробного прогона — из его транзакции, иначе перечитываются в порядке ids.
+// After a dry run they come from its transaction, otherwise they are read again in the order of ids.
 func BatchedTasks(ctx context.Context, r TaskRepo, ids []int64, dry bool, out *BatchOut) ([]*Task, error) {
 	if dry {
 		return out.Preview, nil

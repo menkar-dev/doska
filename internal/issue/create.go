@@ -11,9 +11,9 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи нет вовсе.
+// Parent and BlockedBy are written in the same transaction: a wrong number means no issue at all.
 type NewTask struct {
-	Type        string   `json:"type"` // пусто — task, а с родителем: в эпике task, иначе subtask
+	Type        string   `json:"type"` // empty: task; under a parent, task in an epic and subtask otherwise
 	FixVersion  string   `json:"fix_version"`
 	Sprint      string   `json:"sprint"`
 	Title       string   `json:"title"`
@@ -32,17 +32,16 @@ type NewTask struct {
 	Author      string   `json:"author"`
 	Parent      int64    `json:"parent"`
 	BlockedBy   []int64  `json:"blocked_by"`
-	// Без него неизвестная метка — отказ.
-	CreateLabels bool `json:"create_labels"`
-	AckWarnings  bool `json:"ack_warnings"`
-	// custom field values by key
-	Values map[string]json.RawMessage `json:"fields"`
+	// Without it an unknown label is refused.
+	CreateLabels bool                       `json:"create_labels"`
+	AckWarnings  bool                       `json:"ack_warnings"`
+	Values       map[string]json.RawMessage `json:"fields"`
 }
 
 type Row struct {
 	Title, Description, Status, Project string
 	Priority                            int
-	Assignee, Refs, Due, Start          string // пусто — NULL
+	Assignee, Refs, Due, Start          string // empty is stored as NULL
 	Author                              string // the signature; its account is stored
 	Points                              *int
 	Hours                               *float64
@@ -59,7 +58,7 @@ type Created struct {
 	Type      string
 	Workflow  *workflow.Workflow
 	Status    *workflow.WStatus
-	ViaSprint bool // статус выбран правилом «спринт ⇔ статус»
+	ViaSprint bool // the status follows from the sprint
 	Points    *int
 }
 
@@ -93,20 +92,18 @@ type Reads interface {
 	// 0 — no user is linked.
 	AssigneeID(ctx context.Context, id int64) (int64, error)
 	AuthorID(ctx context.Context, id int64) (int64, error)
-	// a user bears the unlinked assignee name
 	Linkable(ctx context.Context, id int64) (bool, error)
 }
 
-// Откатываются, если решение дальше откажет; порядок вызовов определяет порядок отказов.
+// Claims are rolled back if a later check refuses. The order of the calls sets the order of the refusals.
 type Claims interface {
 	EnsureLabels(ctx context.Context, tags []string, create bool, author string) error
 	NextSeq(ctx context.Context, project string) (*int64, error)
 	RememberKey(ctx context.Context, key string, id int64) error
 }
 
-// Записи без решений.
+// Rows only, no decisions.
 type Tx interface {
-	// The sprint made of the draft that existed at that moment.
 	FilledSince(ctx context.Context, at string) (id int64, found bool, err error)
 	Reads
 	ParentType(ctx context.Context, parent int64) (string, error)
@@ -119,7 +116,7 @@ type Tx interface {
 	LinkTx
 	RankOverflow(rank string) bool
 	Rebalance(ctx context.Context) error
-	// Сосед — кроме except; SetRank сдвигает updated_at.
+	// The neighbour is never except; SetRank moves updated_at.
 	NeighborRank(ctx context.Context, rank string, except int64, below bool) (string, error)
 	SetRank(ctx context.Context, id int64, rank string) error
 	TaskLabel(ctx context.Context, id int64) string
@@ -133,7 +130,7 @@ type Tx interface {
 	ReplaceTags(ctx context.Context, id int64, tags []string) error
 	Snapshot(ctx context.Context, id int64) (*Task, error)
 
-	// RollbackToSavepoint откатывает к единственной точке сохранения задачи; found у SprintOf — задача есть.
+	// RollbackToSavepoint goes back to the only savepoint of the issue. found from SprintOf: the issue exists.
 	Savepoint(ctx context.Context) error
 	RollbackToSavepoint(ctx context.Context) error
 	ReleaseSavepoint(ctx context.Context) error
@@ -143,7 +140,7 @@ type Tx interface {
 	Preview(ctx context.Context, ids []int64) ([]*Task, error)
 }
 
-// newType is the named type, or the one the place in the hierarchy gives; the project must have it.
+// Without a named type the place in the hierarchy gives it; the project must have the type.
 func newType(ctx context.Context, tx Tx, project, named string, parent int64) (string, error) {
 	types, err := tx.Types(ctx)
 	if err != nil {
@@ -171,7 +168,7 @@ func newType(ctx context.Context, tx Tx, project, named string, parent int64) (s
 	return typ, CheckProjectType(types, set, project, typ)
 }
 
-// Порядок проверок и записей важен: от него зависит, какой отказ получит клиент при двух ошибках сразу.
+// The order of checks and writes decides which refusal a client gets when two things are wrong.
 func Create(ctx context.Context, r Repo, n NewTask) (id int64, warned []string, err error) {
 	ctx = Guarded(ctx)
 	if err := r.CheckWrite(ctx, n.Project, n.Parent, n.BlockedBy); err != nil {
@@ -215,12 +212,12 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 	if st == nil {
 		return 0, w.UnknownStatusErr(n.Status)
 	}
-	// Иначе создание было бы переходом в обход процесса. Свои колонки проекта свободны: карточку заводят в любой.
+	// Otherwise creating would be a move around the workflow. Columns of a simple project are all open.
 	if st.Category != "backlog" && w.Project == "" {
 		return 0, ruled(RuleCreateBacklog, i18n.Invalid("err.task.create_backlog",
 			workflow.StatusNames(w.InitialStatuses()), st.Label, workflow.CategoryLabel(st.Category)))
 	}
-	// The first column of a simple project needs only create; any other is a move there.
+	// Outside the first column of a simple project, creating is also a move, which needs its right.
 	placed := w.Project != "" && st.Key != w.InitialStatus().Key
 	prio, err := ParsePriority(n.Priority)
 	if err != nil {
@@ -297,7 +294,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 			n.Status, st = to, w.Status(to)
 		}
 	}
-	// Заведённая сразу в спринт — To Do.
+	// An issue created straight into a sprint is To Do.
 	viaSprint := false
 	if spr != nil {
 		to, err := SprintMoveStatus(w, Placed{Status: st.Key, Category: st.Category}, spr)
@@ -324,7 +321,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		}
 	}
 
-	// DoR проверяется как на переходе: у новой задачи отметок нет.
+	// DoR is checked as on a move; a new issue has no ticks.
 	var checkEvents []i18n.M
 	started := st.Category != "backlog" && !(w.Project != "" && st.Key == w.InitialStatus().Key)
 	rules := tx.Extensions() != nil
@@ -371,7 +368,7 @@ func create(ctx context.Context, tx Tx, n NewTask, warned *[]string) (int64, err
 		s.Created(id)
 	}
 	if placed {
-		// @author counts for the account the card got
+		// @author stands for the account stored on the card
 		by, err := tx.AuthorID(ctx, id)
 		if err != nil {
 			return 0, err

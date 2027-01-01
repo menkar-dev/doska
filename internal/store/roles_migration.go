@@ -8,9 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Прежняя project_members остаётся: по ней работают проверки, пока их не переведут на Can.
-
-// Только пока схем нет: повторный накат не возвращает снятых администратором участников.
+// Applies only while there are no schemes: a repeated run must not restore removed members.
 var seedRoleGrants = map[string][]string{
 	issue.RoleKeyViewer:    {issue.PermBrowse},
 	issue.RoleKeyDeveloper: {issue.PermBrowse, issue.PermCreate, issue.PermEdit, issue.PermTransition, issue.PermComment},
@@ -53,7 +51,7 @@ func seedRoles(r pgxRunner) error {
 		FROM project_members m WHERE true ON CONFLICT DO NOTHING`, issue.RoleKeyDeveloper, issue.RoleKeyViewer); err != nil {
 		return err
 	}
-	// Агенты пишут общим токеном во все проекты.
+	// Agents write to every project with the shared token.
 	if err := r.exec(`INSERT INTO project_role_members(project, subject_kind, subject, role)
 		SELECT p.key, 'user', CAST(u.id AS TEXT), ? FROM projects p, users u WHERE u.kind = 'agent' ON CONFLICT DO NOTHING`,
 		issue.RoleKeyDeveloper); err != nil {

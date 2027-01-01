@@ -20,8 +20,8 @@ var screenNames = map[string]string{
 	"GET /settings/permissions": "screen.settings",
 }
 
-// fullLoad: a person opens a page in a browser. A script's fetch, the automatic refresh among them,
-// does not ask for text/html; Sec-Fetch-Dest is sent only over https and localhost.
+// A person opening a page. A script's fetch, auto refresh included, does not ask for text/html.
+// Sec-Fetch-Dest is sent only over https and localhost.
 func fullLoad(r *http.Request) bool {
 	via := authOf(r)
 	dest := r.Header.Get("Sec-Fetch-Dest")
@@ -42,7 +42,7 @@ func (a *app) countEmptySearch(r *http.Request) {
 	}
 }
 
-// countUsage counts what the server sees. Agents are the callers that come with a token.
+// Counts what the server sees. Callers with a token are agents.
 func (a *app) countUsage(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		agent := authOf(r) == viaBearer

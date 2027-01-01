@@ -1,5 +1,4 @@
--- Миграция №18 схемы Postgres (SQLite №38): привязки личностей (provider, subject) → пользователь; существующие
--- люди и владелец получают привязку встроенного входа. Идемпотентна.
+-- Identities (provider, subject) -> user. Existing people get one of the built-in sign-in. Idempotent.
 
 CREATE TABLE IF NOT EXISTS user_identities (
 	provider   text        NOT NULL CHECK (char_length(provider) BETWEEN 1 AND 32),

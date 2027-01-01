@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Секрет не хранится; хэш отдаёт только TokenByPrefix.
+// The secret is not stored, and only TokenByPrefix returns the hash.
 
 type tokenRepo struct{ q Querier }
 

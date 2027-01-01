@@ -8,9 +8,9 @@ import (
 )
 
 type jqlProblem struct {
-	Param               string // имя параметра и поля: jql или bq
+	Param               string // name of the parameter and field: jql or bq
 	Query               string
-	Pos                 int // с единицы; 0 — позиции нет
+	Pos                 int // one based, 0 for none
 	Message             string
 	Before, Mark, After string
 	Fixes               []jqlFixLink
@@ -20,7 +20,7 @@ type jqlFixLink struct{ Text, URL string }
 
 const jqlContext = 24
 
-// nil — запрос разбирается: отказ не из-за него
+// nil when the query parses, so the failure is not its fault
 func (a *app) jqlProblem(r *http.Request, param, query string) *jqlProblem {
 	se, err := a.svc.Suggest().Explain(r.Context(), query)
 	if err != nil {

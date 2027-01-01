@@ -21,7 +21,7 @@ type PlanRun struct {
 	Out    *BatchOut
 }
 
-// Всё или ничего; пробный прогон откатывается.
+// All or nothing; a dry run is rolled back.
 func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, in PlanInput) (*PlanRun, error) {
 	if err := r.CheckIDs(ctx, []string{PermPlan}, append(append([]int64{}, in.Add...), in.Remove...)...); err != nil {
 		return nil, err
@@ -33,7 +33,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 	if before.State == "closed" {
 		return nil, i18n.Invalid("err.sprint.frozen", before.Name)
 	}
-	// refused, not ignored: without it started work would go to the backlog
+	// refused, not ignored: ignoring it would send started work to the backlog
 	if in.Undo {
 		return nil, i18n.Invalid("err.sprint.undo_moved")
 	}
@@ -51,7 +51,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 	}
 	ids := append(append([]int64{}, in.Add...), in.Remove...)
 	ref := strconv.FormatInt(sprintID, 10)
-	// Только задачи этого пакета: иначе проверка молча не сработала бы.
+	// Only issues of this batch, or the check would silently not run.
 	ifUpdated := map[string]string{}
 	inBatch := map[int64]bool{}
 	for _, id := range ids {
@@ -73,7 +73,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 		}
 		ifUpdated[strconv.FormatInt(id, 10)] = v
 	}
-	// Иначе «убрать из спринта» молча выбросило бы задачу из соседнего.
+	// Otherwise "remove from the sprint" would silently take an issue out of another one.
 	check := func(tx Tx) ([]BulkFailure, error) {
 		var fails []BulkFailure
 		for _, id := range in.Remove {
@@ -105,7 +105,7 @@ func Plan(ctx context.Context, r PlanRepo, sprints SprintRepo, sprintID int64, i
 	return &PlanRun{Sprint: before, IDs: ids, Out: out}, nil
 }
 
-// Без закрытых спринтов в пакете — среднее по доске.
+// Without closed sprints in the batch it is the board average.
 func (p *PlanRun) Summary(ctx context.Context, r PlanRepo) (SprintLoad, float64, error) {
 	after := SprintLoad{Points: p.Sprint.Points, Tasks: p.Sprint.Tasks}
 	var velocity float64

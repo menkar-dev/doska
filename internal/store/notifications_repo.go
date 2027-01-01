@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Подписчиков (автора, исполнителя, комментаторов) добавляют триггеры базы.
+// Database triggers add the watchers: author, assignee and commenters.
 
 type (
 	Notification = issue.Notification
@@ -91,7 +91,7 @@ func (r notificationRepo) Notifications(ctx context.Context, f issue.NotifyQuery
 		qargs = append(qargs, f.After)
 	}
 	q += ` ORDER BY n.id ` + order + ` LIMIT ?`
-	rd := newRenderer(ctx, r.q) // до запроса: на одном соединении чтение процессов под открытыми строками зависло бы
+	rd := newRenderer(ctx, r.q) // before the query: on one connection, reading workflows under open rows would hang
 	rows, err := r.q.QueryContext(ctx, q, append(qargs, f.Limit)...)
 	if err != nil {
 		return nil, 0, err
@@ -145,7 +145,7 @@ func (t notificationTx) TaskExists(ctx context.Context, task int64) (bool, error
 
 func (t notificationTx) MarkRead(ctx context.Context, who string, ids []int64, all bool) (int, error) {
 	q, args := markReadQuery(who, t.stamp(), ids, all)
-	// невидимые не отмечаются: их число выдало бы ответ
+	// invisible ones are left unmarked: their count in the answer would reveal them
 	if vis, va := VisSQL(ctx, "t.project"); vis != "" {
 		q += ` AND task_id IN (SELECT t.id FROM tasks t WHERE ` + vis + `)`
 		args = append(args, va...)
@@ -162,7 +162,7 @@ func markReadQuery(who, stamp string, ids []int64, all bool) (string, []any) {
 	q := `UPDATE notifications SET read_at = ? WHERE who = ? AND read_at IS NULL`
 	args := []any{stamp, who}
 	if !all {
-		// #nosec G202 -- плейсхолдеры по числу id
+		// #nosec G202 -- placeholders for the ids
 		q += ` AND id IN (` + strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",") + `)`
 		for _, id := range ids {
 			args = append(args, id)

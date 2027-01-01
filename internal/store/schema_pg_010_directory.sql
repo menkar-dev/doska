@@ -1,6 +1,4 @@
--- Миграция №12 схемы Postgres (DOSKA-99, DOSKA-112; SQLite №34): справочник пользователей — вид записи и
--- подпись в данных; личные API-токены; учёт запросов по общему токену. Агентов из данных заводит следующий
--- шаг (directory-agents). Идемпотентна.
+-- User directory, personal API tokens and use of the shared token. Idempotent.
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'human' CHECK (kind IN ('owner', 'human', 'agent'));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS author text NOT NULL DEFAULT '';

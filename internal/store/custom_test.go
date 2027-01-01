@@ -72,7 +72,7 @@ func TestPgUpgradeToCustomFields(t *testing.T) {
 		t.Errorf("the checklist after the upgrade: %+v %v", b, task.Values)
 	}
 
-	// the binary before this step does not take the new database
+	// the previous binary refuses the new database
 	PgMigrations = all[:len(all)-1]
 	if _, err := OpenPG(url, time.Hour); err == nil || !strings.Contains(err.Error(), "schema") {
 		t.Errorf("the previous version opened the database: %v", err)

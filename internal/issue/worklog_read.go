@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Невидимая отвечает как несуществующая.
+// A hidden one answers like a missing one.
 func seeTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64) (string, error) {
 	project, found, err := tasks.ProjectOf(ctx, id)
 	if err != nil {
@@ -18,7 +18,7 @@ func seeTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id i
 	return project, nil
 }
 
-// Номер задачи в отказе выдал бы, что запись есть и к какой задаче относится.
+// An issue number in the refusal would reveal that the entry exists and which issue it belongs to.
 func seeOwner(ctx context.Context, tasks TaskProjects, rights ProjectRights, task, id int64) error {
 	project, found, err := tasks.ProjectOf(ctx, task)
 	if err != nil {
@@ -30,7 +30,7 @@ func seeOwner(ctx context.Context, tasks TaskProjects, rights ProjectRights, tas
 	return nil
 }
 
-// Невидимая — 404, без права — 403.
+// 404 if hidden, 403 without the permission.
 func CheckTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64, perms ...string) error {
 	own, err := checkTask(ctx, tasks, rights, id, perms...)
 	if own && err == nil {
@@ -42,7 +42,7 @@ func CheckTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id
 	return err
 }
 
-// own: the answer depends on who the assignee or the author is.
+// own: the answer depends on who the assignee or author is.
 func checkTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id int64, perms ...string) (own bool, err error) {
 	w := checked(ctx, rights)
 	if w == nil {
@@ -84,7 +84,7 @@ func checkTask(ctx context.Context, tasks TaskProjects, rights ProjectRights, id
 	return own, nil
 }
 
-// claims: the same request makes a free issue the writer's by the role's take, so take and start go together.
+// The same request takes a free issue by the role's take, so take and start go together.
 // Never for take itself: nobody gets an issue by the right that having it would give.
 func claims(ctx context.Context, w *Principal, perm, project, cur string) bool {
 	claim := claimOf(ctx)
@@ -97,7 +97,6 @@ func claims(ctx context.Context, w *Principal, perm, project, cur string) bool {
 
 type claimKey struct{}
 
-// claiming marks the assignee the checked request sets.
 func claiming(ctx context.Context, assignee *string) context.Context {
 	return context.WithValue(ctx, claimKey{}, assignee)
 }
@@ -113,7 +112,7 @@ type guards struct {
 	list []func(context.Context, TaskProjects) error
 }
 
-// Guarded collects the checks that rest on an assignee, for the write to repeat inside its transaction.
+// Collects the assignee-based checks for the write to repeat inside its transaction.
 func Guarded(ctx context.Context) context.Context {
 	if g, _ := ctx.Value(guardsKey{}).(*guards); g != nil {
 		return ctx
@@ -127,7 +126,7 @@ func guard(ctx context.Context, check func(context.Context, TaskProjects) error)
 	}
 }
 
-// RunGuards is for the store, first thing in a write transaction.
+// For the store, first thing in a write transaction.
 func RunGuards(ctx context.Context, tx TaskProjects) error {
 	g, _ := ctx.Value(guardsKey{}).(*guards)
 	if g == nil {
@@ -142,8 +141,8 @@ func RunGuards(ctx context.Context, tx TaskProjects) error {
 	return nil
 }
 
-// CheckLink: edit on both ends. The assignee's own edit on dependent (the child, the blocked one, the duplicate) needs
-// only comment on the other end; the reverse would change somebody else's issue. mutual: either end may be the own one.
+// Edit on both ends. The assignee's own edit on dependent (child, blocked, duplicate) needs only comment on
+// the other end; the reverse would change another's issue. mutual: either end may be the own one.
 func CheckLink(ctx context.Context, tasks TaskProjects, rights ProjectRights, dependent, other int64, mutual bool) error {
 	own, err := checkLink(ctx, tasks, rights, dependent, other, mutual)
 	if own && err == nil {
@@ -175,7 +174,7 @@ func checkLink(ctx context.Context, tasks TaskProjects, rights ProjectRights, de
 	return false, errO
 }
 
-// Своя запись — по праву comment, чужую удаляет только интерфейс и по праву delete. Возвращает anyAuthor для правил домена.
+// Own entry needs comment; another's needs delete and only the UI does it. Returns anyAuthor.
 func checkItem(ctx context.Context, tasks TaskProjects, rights ProjectRights, task, ref int64, itemAuthor, author string, del, ui bool) (bool, error) {
 	w := checked(ctx, rights)
 	if w == nil {
@@ -225,7 +224,7 @@ func CheckWorklogDelete(ctx context.Context, r WorklogRepo, tasks TaskProjects, 
 	return checkItem(ctx, tasks, rights, w.TaskID, id, w.Author, author, true, ui)
 }
 
-// Запись невидимой задачи отвечает как несуществующая.
+// An entry of a hidden issue answers like a missing one.
 func LoadWorklog(ctx context.Context, r WorklogRepo, tasks TaskProjects, rights ProjectRights, id int64) (*Worklog, error) {
 	if rights.Scoped(ctx) {
 		task, err := taskOfWorklog(ctx, r, id)
@@ -253,7 +252,7 @@ func TaskWorklogs(ctx context.Context, r WorklogRepo, tasks TaskProjects, rights
 	return r.TaskWorklogs(ctx, task)
 }
 
-// У администратора проверок нет, и запись не ищут: «не найдено» остаётся за доменом.
+// Administrators are not checked and the entry is not looked up: "not found" stays with the domain.
 func checked(ctx context.Context, rights ProjectRights) *Principal {
 	if w := rights.Writer(ctx); w != nil && !w.Admin {
 		return w

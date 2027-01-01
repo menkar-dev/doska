@@ -1,4 +1,4 @@
-// Package issue не знает ни SQL, ни store: работает через Repo.
+// Package issue knows neither SQL nor the store; it works through Repo.
 package issue
 
 import (
@@ -16,11 +16,11 @@ const (
 	DateLayout = "2006-01-02"
 	TimeLayout = "2006-01-02T15:04:05.000Z"
 
-	// Заголовок — в символах, тексты — в байтах. Те же числа в CHECK таблицы tasks.
+	// The title is counted in characters, texts in bytes. The CHECK of the tasks table has the same numbers.
 	MaxTitle = 200
 	MaxText  = 64 << 10
 
-	// Больше — опечатка, а бесконечность не пережила бы JSON.
+	// More is a typo, and infinity would not survive JSON.
 	MaxHours = 10000
 )
 

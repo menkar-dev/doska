@@ -189,7 +189,7 @@ func setStatusUnchecked(t *testing.T, st *Store, id int64, status string) {
 	RawSetStatus(t, st.DB, id, status)
 }
 
-// Возврат из cancelled в работу — не выход из Backlog: DoR не срабатывает.
+// Going from cancelled back to work does not leave Backlog, so the DoR does not apply.
 func TestTransitionRulesCancelledReopenSkipsDoR(t *testing.T) {
 	st := RuleStore(t)
 	SetList(t, st, "alpha", FieldDoR, "block", true)

@@ -1,5 +1,4 @@
--- Миграция №7 схемы Postgres (DOSKA-165, SQLite №29): событие журнала и аудита — ключ каталога
--- и JSON-аргументы; text остаётся, у прежних записей он и есть содержимое. Идемпотентна.
+-- Journal and audit events as a catalog key and JSON arguments; older entries keep only text. Idempotent.
 
 ALTER TABLE entries ADD COLUMN IF NOT EXISTS key  text;
 ALTER TABLE entries ADD COLUMN IF NOT EXISTS args text;
