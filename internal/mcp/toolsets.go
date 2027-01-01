@@ -219,7 +219,7 @@ type instructionPart struct {
 }
 
 var instructionParts = []instructionPart{
-	{text: `Doska — a shared task board for people and AI agents. This connection has the "{set}" tool set: only its tools are listed (connect with ?tools=all for every tool).`},
+	{text: `Doska — a shared task board for people and AI agents. This connection has the "{set}" tool set (?tools=all gives every tool).`},
 	{need: []string{"get_workflow"}, text: `Each project has its own workflow: do not guess status keys, see get_workflow(project). Every status has a category ({categories}). An issue is named by number (12) or key (TSK-12).`},
 	{need: []string{"list_tasks"}, text: `Before you start: list_tasks (everything open; backlog=true — the backlog in rank order).`},
 	{need: []string{"search_tasks"}, unless: []string{"list_tasks"}, text: `Find issues with search_tasks (JQL: project = x AND status != done).`},
