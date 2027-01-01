@@ -50,7 +50,7 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 			t.Errorf("delete_sprint с author %q принят: %s", a, txt)
 		}
 	}
-	// обхода запуска через update_sprint нет
+	// update_sprint cannot be used to start a sprint.
 	tool("update_sprint", map[string]any{"sprint": "Альфа 2", "state": "active", "author": "claude-test"})
 	if txt, _ = tool("get_sprint", map[string]any{"sprint": "Альфа 2"}); !strings.Contains(txt, `"state": "planned"`) {
 		t.Fatalf("update_sprint запустил спринт: %s", txt)
@@ -69,7 +69,7 @@ func TestMCPUpdateAndDeleteSprint(t *testing.T) {
 	if txt, bad = tool("get_sprint", map[string]any{"sprint": "Бета"}); bad {
 		t.Fatalf("спринт удалён при неверном confirm: %s", txt)
 	}
-	// слова-ссылки не годятся для удаления
+	// Reference words are not accepted for deletion.
 	for _, w := range []string{"next", "Next", "active", "current"} {
 		if txt, bad = tool("delete_sprint", map[string]any{"sprint": w, "confirm": 1, "author": "claude-test"}); !bad {
 			t.Fatalf("delete_sprint принял слово %q: %s", w, txt)

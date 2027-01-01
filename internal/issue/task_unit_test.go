@@ -77,7 +77,7 @@ func okOr(err error) string {
 	return code(err)
 }
 
-// Порядок отказов — часть контракта.
+// The order of refusals is part of the contract.
 func TestTaskAccessRefusalOrder(t *testing.T) {
 	ctx := context.Background()
 	acc, _ := newAccess(true)

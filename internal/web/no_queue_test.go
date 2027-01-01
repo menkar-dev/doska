@@ -31,7 +31,7 @@ type nqEnv struct {
 	s1, s2 int64 // S1 is running, S2 is planned
 }
 
-// Projects flat and flat2 work by one workflow without a queue, plain by another; infra has the default one, with a queue.
+// flat and flat2 share a workflow without a queue, plain has another; infra has the default one, with a queue.
 func newNoQueueEnv(t *testing.T) *nqEnv {
 	t.Helper()
 	e := &nqEnv{t: t, srv: newTestServer(t)}
@@ -54,7 +54,7 @@ func (e *nqEnv) sprint(name string) int64 {
 	return sp.ID
 }
 
-// started: the issue is moved to In Progress after it is created
+// started: the issue is moved to In Progress after creation.
 func (e *nqEnv) issue(project, sprint string, started bool) nsTask {
 	e.t.Helper()
 	body := map[string]any{"project": project}
@@ -147,7 +147,6 @@ func TestNoQueueSprintTakesToDo(t *testing.T) {
 		e.want(what, m.id, "to_do", e.s1)
 	}
 
-	// planning and its undo
 	i := e.issue("flat", "", false)
 	plan := fmt.Sprintf("/api/v1/sprints/%d/plan", e.s1)
 	call(t, srv, "POST", plan, map[string]any{"add": []int64{i.ID}, "author": "claude-test"}, 200)
@@ -162,7 +161,7 @@ func TestNoQueueSprintTakesToDo(t *testing.T) {
 	call(t, srv, "POST", "/api/v1/issues/undo-move", map[string]any{"ids": []int64{i.ID}, "if_updated_at": map[string]string{fmt.Sprint(i.ID): seen.UpdatedAt}, "author": "claude-test"}, 200)
 	e.want("undone", i.ID, "in_progress", e.s1)
 
-	// finished work opened again stays in its sprint; a sprint that ends lets To Do go as it is
+	// Reopened finished work stays in its sprint; ending the sprint leaves To Do as it is.
 	nsPatch(t, srv, i.ID, map[string]any{"status": "review"}, 200)
 	nsPatch(t, srv, i.ID, map[string]any{"status": "done"}, 200)
 	nsPatch(t, srv, i.ID, map[string]any{"status": "to_do"}, 200)
@@ -170,7 +169,7 @@ func TestNoQueueSprintTakesToDo(t *testing.T) {
 	call(t, srv, "POST", fmt.Sprintf("/api/v1/sprints/%d/complete", e.s1), map[string]any{"move_to": "next", "author": "claude-test"}, 200)
 	e.want("carried over", i.ID, "to_do", e.s2)
 
-	// no sprint is planned: the issue waits for the next one, and the new sprint takes it as it is
+	// With no sprint planned the issue waits, and the new sprint takes it as is.
 	call(t, srv, "POST", fmt.Sprintf("/api/v1/sprints/%d/start", e.s2), map[string]any{"author": "claude-test"}, 200)
 	j := nsNew(t, srv, map[string]any{"project": "flat", "sprint": "next"})
 	if got := nsGet(t, srv, j.ID); !got.Next || got.SprintID != nil || got.Status != "to_do" {
@@ -197,7 +196,7 @@ func TestNoQueueMoveToAnotherProject(t *testing.T) {
 	nsPatch(t, srv, c.ID, map[string]any{"project": "flat", "status": "to_do"}, 200)
 	e.want("out of a workflow with a queue", c.ID, "to_do", e.s1)
 
-	// into a workflow with a queue: what waited in a sprint waits in its queue; its backlog takes no issue of a sprint, as before
+	// Into a workflow with a queue, waiting work waits in its queue; its backlog takes no sprint issue.
 	d := e.issue("flat", "S1", false)
 	if out := string(nsPatch(t, srv, d.ID, map[string]any{"project": "infra", "status": "todo"}, 400)); !slices.Equal(rulesIn(t, out), []string{"sprint.enter.no_backlog"}) {
 		t.Errorf("the backlog of a workflow with a queue: %s", out)

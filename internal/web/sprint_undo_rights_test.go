@@ -13,7 +13,7 @@ func TestUndoMoveRights(t *testing.T) {
 	srv, _, admin, grant := rightsBoard(t)
 	tok, _ := agentWithRole(t, srv, admin, "bot-crew", "crew")
 	admin.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "S1"}, 201)
-	// начатая уходит из спринта только через To Do
+	// A started issue leaves a sprint only through To Do.
 	f := store.DoskaFlow()
 	f.Statuses[1].Queue = true
 	var wf struct{ ID int64 }
@@ -47,7 +47,7 @@ func TestUndoMoveRights(t *testing.T) {
 		}
 	}
 
-	// добавил под одним правом планировать — под ним же и отменяет
+	// Added under the right to plan, undone under the same one.
 	grant("plan")
 	a := mk("infra")
 	patch(tok, a, map[string]any{"sprint": "S1"})
@@ -56,7 +56,7 @@ func TestUndoMoveRights(t *testing.T) {
 	grant("plan")
 	undo(tok, a, get(a).UpdatedAt, "", 200, "")
 
-	// начатая ушла через To Do: назад — только с правом менять статус
+	// Started work left through To Do: going back needs the right to change status.
 	grant("plan", "transition")
 	b := mk("infra")
 	patch(tok, b, map[string]any{"sprint": "S1"})
@@ -71,7 +71,7 @@ func TestUndoMoveRights(t *testing.T) {
 	grant("plan", "transition")
 	undo(tok, b, left.UpdatedAt, "", 200, "")
 
-	// чужого проекта не видно: смотреть оставлено только участникам с ролью crew
+	// The other project is invisible, as viewing is left to crew only.
 	hidden := mk("docs")
 	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", hidden), map[string]any{"sprint": "S1"}, 200)
 	var schemes struct{ Items []struct{ ID int64 } }
@@ -81,7 +81,7 @@ func TestUndoMoveRights(t *testing.T) {
 	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/permission-schemes/%d", schemes.Items[0].ID), map[string]any{"grants": grants}, 200)
 	undo(tok, hidden, get(hidden).UpdatedAt, "", 404, "")
 
-	// общим токеном можно назваться кем угодно, но отменяет всё равно тот, чьим именем переносили
+	// The shared token can name anyone, but the undo is by whoever did the move.
 	d := mk("infra")
 	patch(usersToken, d, map[string]any{"sprint": "S1", "author": "script"})
 	undo(usersToken, d, get(d).UpdatedAt, "other", 409, "somebody else")

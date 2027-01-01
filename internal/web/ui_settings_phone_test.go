@@ -18,7 +18,7 @@ func TestBrowserSettingsPhone(t *testing.T) {
 		u.send("POST", "/api/v1/groups", fmt.Sprintf(`{"key":"quality","name":"Quality","members":[%d]}`, lena.ID))
 		u.role("alpha", lena.ID, "administrator")
 		dir := shotDir()
-		// пусто — всё помещается
+		// empty means everything fits
 		wide := `(() => {
 			const w = window.innerWidth, out = [];
 			if (document.documentElement.scrollWidth > screen.width || w > screen.width) out.push("страница " + document.documentElement.scrollWidth);

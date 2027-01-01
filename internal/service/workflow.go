@@ -24,7 +24,7 @@ func (s *WorkflowService) visible(ctx context.Context, w *workflow.Workflow) *wo
 	return issue.OnlyVisible(w, s.acl.IsAdmin(ctx), func(k string) bool { return s.acl.CanSee(ctx, k) })
 }
 
-// с видимыми читающему проектами и ничьих
+// those with projects the reader sees, and those with none
 func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, error) {
 	wfs, err := issue.Workflows(ctx, s.repo)
 	if err != nil {
@@ -32,12 +32,12 @@ func (s *WorkflowService) workflows(ctx context.Context) ([]*workflow.Workflow, 
 	}
 	out := wfs[:0]
 	for _, w := range wfs {
-		// private columns follow their project; those a project does not work by now are not listed
+		// A private column set follows its project and is listed only while the project uses it.
 		if w.Project != "" && (len(w.Projects) == 0 || !s.acl.CanSee(ctx, w.Project)) {
 			continue
 		}
 		v := s.visible(ctx, w)
-		// процесс только чужих проектов участнику не показывается: его статусы выдали бы проект
+		// A workflow of foreign projects only is not shown: its statuses would give the project away.
 		if len(w.Projects) > 0 && len(v.Projects) == 0 {
 			continue
 		}
@@ -65,7 +65,7 @@ func (s *WorkflowService) Views(ctx context.Context) ([]WorkflowView, error) {
 	return out, nil
 }
 
-// Shared are the workflows one chooses from: a project's private columns are not among them.
+// Private columns of a project are not among the shared workflows.
 func (s *WorkflowService) Shared(ctx context.Context) ([]WorkflowView, error) {
 	all, err := s.Views(ctx)
 	out := []WorkflowView{}
@@ -88,7 +88,7 @@ func (s *WorkflowService) keptFor(ctx context.Context, id int64) ([]string, erro
 	return out, err
 }
 
-// только администратору, остальным nil
+// nil for anyone but an administrator
 func (s *WorkflowService) AdminViews(ctx context.Context) []WorkflowView {
 	if !s.acl.IsAdmin(ctx) {
 		return nil
@@ -97,7 +97,7 @@ func (s *WorkflowService) AdminViews(ctx context.Context) []WorkflowView {
 	return v
 }
 
-// без справочников
+// without the reference lists
 func (s *WorkflowService) List(ctx context.Context) ([]WorkflowDTO, error) {
 	wfs, err := s.workflows(ctx)
 	if err != nil {
@@ -110,7 +110,7 @@ func (s *WorkflowService) List(ctx context.Context) ([]WorkflowDTO, error) {
 	return out, nil
 }
 
-// администратору — с числом карточек в каждом статусе
+// an administrator also gets the card count per status
 func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, error) {
 	w, err := issue.LoadWorkflow(ctx, s.repo, id)
 	if err != nil {
@@ -136,7 +136,7 @@ func (s *WorkflowService) Get(ctx context.Context, id int64) (*WorkflowView, err
 	return &v, nil
 }
 
-// "" — процесс задач без проекта; скрытый проект отвечает как отсутствующий
+// "" means the workflow of issues without a project; a hidden project answers like a missing one
 func (s *WorkflowService) ofProject(ctx context.Context, project string) (*workflow.Workflow, error) {
 	if project != "" && !s.acl.CanSee(ctx, project) {
 		return nil, i18n.NotFound("err.nf.project", project)
@@ -153,7 +153,7 @@ func (s *WorkflowService) ForProject(ctx context.Context, project string) (*Work
 	return &v, nil
 }
 
-// один ключ с одной категорией — одна запись
+// one entry per key and category
 func (s *WorkflowService) AllStatuses(ctx context.Context) ([]StatusInfo, error) {
 	wfs, err := s.workflows(ctx)
 	if err != nil {
@@ -175,8 +175,7 @@ func (s *WorkflowService) AllStatuses(ctx context.Context) ([]StatusInfo, error)
 	return out, nil
 }
 
-// PageModel is the workflow whose words a page speaks: the project's, or the default one for "", an unknown or a hidden
-// project. nil when there is none.
+// The default workflow serves "", an unknown or a hidden project; nil when there is none.
 func (s *WorkflowService) PageModel(ctx context.Context, project string) *workflow.Workflow {
 	w, err := s.ofProject(ctx, project)
 	if err != nil && project != "" {
@@ -200,7 +199,7 @@ func (s *WorkflowService) DefaultRoles(ctx context.Context) (string, workflow.St
 	return w.Name, w.Roles(), nil
 }
 
-// только для страниц, где ещё живут правила процесса; остальным — DTO
+// Only for pages that still run workflow rules; everything else gets a DTO.
 
 func (s *WorkflowService) Model(ctx context.Context, id int64) (*workflow.Workflow, error) {
 	w, err := issue.LoadWorkflow(ctx, s.repo, id)
@@ -232,7 +231,7 @@ func (s *WorkflowService) Create(ctx context.Context, in WorkflowInputDTO) (*Wor
 	return &v, nil
 }
 
-// план отдаётся и вместе с отказом
+// The plan comes with a refusal too.
 func (s *WorkflowService) Save(ctx context.Context, id int64, in WorkflowInputDTO) (*WorkflowPlanDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err

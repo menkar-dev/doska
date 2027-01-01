@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// every window of the field panel shows its form whole
 func TestBrowserIssueFieldWindowsFit(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()

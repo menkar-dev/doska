@@ -23,7 +23,7 @@ func shortTool(t *testing.T, m func(string, map[string]any) (string, bool), name
 	return out
 }
 
-// статус в changed, хотя его не просили
+// Status is in changed although nobody asked for it.
 func TestShortSprintMovesStatus(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "T", "project": "infra", "author": "claude-test"}, 201)

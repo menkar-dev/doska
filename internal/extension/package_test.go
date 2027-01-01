@@ -118,7 +118,7 @@ func (busy) Run(map[string]any, map[string]any, luarule.Limits) (luarule.Verdict
 	return luarule.Verdict{}, luarule.ErrBusy
 }
 
-// A rule that was not started because of the others is not to blame: a strict one still refuses, but nothing is counted.
+// A rule not started because of others is not to blame: a strict one still refuses, but nothing is counted.
 func TestBusyIsNotAnError(t *testing.T) {
 	g := &Registry{}
 	g.Set([]*Rule{{ID: "ok", Rules: Rules{Status: true}, Program: busy{}, Projects: map[string]bool{"infra": true}}})

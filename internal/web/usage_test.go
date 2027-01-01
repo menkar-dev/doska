@@ -74,7 +74,7 @@ func TestUsageCounting(t *testing.T) {
 	}
 	bearer := []string{"Authorization", "Bearer " + usersToken}
 
-	// off: nothing is written, by pages, agents or the endpoint
+	// Off: nothing is written by pages, agents or the endpoint.
 	page("/backlog", owner)
 	do("GET", "/api/v1/issues", "", nil, bearer...)
 	if code := do("POST", "/api/v1/usage/counts", `{"counts":{"use.fold_all":1}}`, anna); code != 200 {
@@ -94,7 +94,7 @@ func TestUsageCounting(t *testing.T) {
 		t.Fatalf("on: %d", code)
 	}
 
-	// a page once; the refresh of the page is a fetch that asks for anything
+	// One page once; a page refresh is a fetch that asks for anything.
 	page("/backlog", anna)
 	do("GET", "/backlog", "", anna, "Accept", "*/*")
 	do("GET", "/backlog", "", anna, "Accept", "text/html", "Sec-Fetch-Dest", "empty")

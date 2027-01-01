@@ -10,10 +10,10 @@ type FilterDTO struct {
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 
-	stored string // с номерами статусов: по нему считает Counts
+	stored string // statuses by number; Counts reads this one
 }
 
-// nil-поле — «не менять»
+// A nil field means no change.
 type FilterInputDTO struct {
 	Name   *string `json:"name"`
 	JQL    *string `json:"jql"`

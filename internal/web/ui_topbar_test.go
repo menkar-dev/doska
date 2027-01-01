@@ -19,7 +19,7 @@ func TestBrowserTopBar(t *testing.T) {
 		box := func(menu string) string {
 			return `[...document.querySelectorAll("header.top details.` + menu + ` .menu-box a.o")].filter((a) => getComputedStyle(a).display !== "none").map((a) => a.getAttribute("href")).join(" ")`
 		}
-		// reachable: inside the window and the topmost thing where it is
+		// Reachable: inside the window and topmost where it is.
 		seen := func(menu string) string {
 			return `[...document.querySelectorAll("header.top details.` + menu + ` .menu-box .o")].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return !(r.width && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))); }).map((e) => e.textContent.trim()).join(",")`
 		}
@@ -56,7 +56,7 @@ func TestBrowserTopBar(t *testing.T) {
 			if got := u.jsStr(box("me")); got != me {
 				u.Errorf("%d the avatar menu: %q", x.w, got)
 			}
-			// each of these is at one place: the header of a computer or the avatar menu of a phone
+			// Each of these is in one place: the computer header or the phone avatar menu.
 			for _, sel := range []string{"[data-command-open]", "[data-keys-help]", ":is(.hlang, form.lang)", `a[href="/settings"]`} {
 				at := u.jsStr(`(() => { const on = [...document.querySelectorAll('header.top ' + ` + jsq(sel) + `)].filter((e) => { for (let n = e; n && !n.matches("header, .menu-box"); n = n.parentElement) if (getComputedStyle(n).display === "none") return false; return true; });
   return [on.filter((e) => !e.closest(".menu-box")).length, on.filter((e) => e.closest("details.me")).length].join(" "); })()`)
@@ -71,7 +71,7 @@ func TestBrowserTopBar(t *testing.T) {
 				}
 			}
 			if x.w >= 1200 {
-				// the longest active section and a scrollbar take their room too
+				// The longest active section and a scrollbar take room too.
 				u.open("/activity")
 				if h := u.jsInt(`(() => { const t = document.querySelector("header.top"); t.style.marginRight = "17px"; return Math.round(Math.max(...[...t.children].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().right)) - t.getBoundingClientRect().right); })()`); h > 0 {
 					u.Errorf("%s %d: with a scrollbar the header does not fit by %d px", x.lang, x.w, h)
@@ -84,7 +84,7 @@ func TestBrowserTopBar(t *testing.T) {
 			if side := u.jsInt(`document.documentElement.scrollWidth - document.documentElement.clientWidth`); side > 0 {
 				u.Errorf("%s %d: sideways %d", x.lang, x.w, side)
 			}
-			// by keyboard: Enter opens, Escape closes and returns the focus
+			// By keyboard: Enter opens, Escape closes and returns focus.
 			menus := []string{"more", "me"}
 			if x.w >= 1200 {
 				menus = menus[1:]
@@ -113,7 +113,7 @@ func TestBrowserTopBar(t *testing.T) {
 			u.viewport(1440, 900)
 		}
 
-		// one at a time, a press outside closes, a refresh does not
+		// One at a time; a press outside closes, a refresh does not.
 		u.viewport(1100, 900)
 		u.click("header.top .more > summary")
 		u.click("header.top .me > summary")
@@ -123,14 +123,14 @@ func TestBrowserTopBar(t *testing.T) {
 		u.click(".board .colh .colh-t")
 		u.wait("closed by a press outside", `!document.querySelector("details.menu[open]")`)
 
-		// an open page of "More" is shown in the row
+		// An open page of "More" is shown in the row.
 		u.nav(func() { u.menu("more", `header.top .more a[href="/roadmap"]`) })
 		if got := u.jsStr(row); got != "/dashboard / /backlog /sprints /reports /roadmap" && got != "/dashboard / /backlog /sprints /roadmap /reports" {
 			u.Errorf("on the roadmap: %q", got)
 		}
 		u.wait("marked", `document.querySelector("header.top nav > a.on").getAttribute("href") === "/roadmap"`)
 
-		// the phone keeps the search behind its button
+		// The phone keeps the search behind its button.
 		u.viewport(390, 844)
 		u.open("/")
 		u.wait("hidden", `!document.querySelector("header.top .search input").checkVisibility()`)

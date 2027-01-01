@@ -10,21 +10,21 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// ORDER BY переписывается по позициям лексера, а не регуляркой: «order by» в кавычках не сортировка.
+// ORDER BY is rewritten by lexer positions, so "order by" inside quotes is not taken for a sort.
 
 type ListCol struct {
 	Key   string
 	Label string
-	Order string // пусто — не сортируется
-	Desc  bool   // первый щелчок по убыванию
+	Order string // empty: not sortable
+	Desc  bool   // first click sorts descending
 	Num   bool
-	Hide  bool // на узком экране прячется
-	Fixed bool // не отключается в «Columns»
+	Hide  bool // hidden on a narrow screen
+	Fixed bool // cannot be turned off in "Columns"
 	// a column of a custom field: named by its field, off until it is turned on in «Columns»
 	Custom bool
 }
 
-// ok=false — не разобрался или сортировки нет (тогда head — весь запрос).
+// ok is false when parsing fails or there is no sort (head is then the whole query).
 func jqlOrderSplit(src string) (head, field string, desc, ok bool) {
 	src = strings.TrimSpace(src)
 	toks, err := LexJQL(src)
@@ -48,12 +48,12 @@ func jqlOrderSplit(src string) (head, field string, desc, ok bool) {
 
 type ListHead struct {
 	ListCol
-	URL    string // пусто — не сортируется или запрос не разобрался
+	URL    string // empty: not sortable or the query did not parse
 	Sorted bool
 	Desc   bool
 }
 
-// даты — сначала по убыванию
+// dates sort descending first
 func ListHeads(src string, archived bool, custom []ListCol) []ListHead {
 	head, cur, curDesc, hasOrder := jqlOrderSplit(src)
 	_, err := LexJQL(strings.TrimSpace(src))

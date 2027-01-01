@@ -11,7 +11,7 @@ type WorklogService struct {
 	units issue.WorklogUnits
 	tasks issue.TaskProjects
 	acl   Access
-	today func() string // день списания по умолчанию и граница будущего
+	today func() string // the default day of a worklog and the limit on future days
 }
 
 func NewWorklogService(repo issue.WorklogRepo, units issue.WorklogUnits, tasks issue.TaskProjects, acl Access, today func() string) *WorklogService {
@@ -20,7 +20,7 @@ func NewWorklogService(repo issue.WorklogRepo, units issue.WorklogUnits, tasks i
 
 func (s *Service) Worklogs() *WorklogService { return s.worklogs }
 
-// запись невидимой задачи отвечает как несуществующая задача
+// An entry of an invisible issue answers like a missing issue.
 func (s *WorklogService) Get(ctx context.Context, id int64) (*WorklogDTO, error) {
 	w, err := issue.LoadWorklog(ctx, s.repo, s.tasks, s.acl, id)
 	if err != nil {
@@ -29,7 +29,7 @@ func (s *WorklogService) Get(ctx context.Context, id int64) (*WorklogDTO, error)
 	return worklogDTO(w), nil
 }
 
-// свежие сверху
+// newest first
 func (s *WorklogService) List(ctx context.Context, task int64) ([]*WorklogDTO, error) {
 	ws, err := issue.TaskWorklogs(ctx, s.repo, s.tasks, s.acl, task)
 	if err != nil {
@@ -50,7 +50,7 @@ func (s *WorklogService) Log(ctx context.Context, task int64, in LogWorkInputDTO
 	return s.Get(ctx, wid)
 }
 
-// чужую — только администратор в интерфейсе
+// Only an administrator in the UI deletes another's.
 func (s *WorklogService) Delete(ctx context.Context, id int64, author string) error {
 	ctx = issue.Guarded(ctx)
 	anyAuthor, err := issue.CheckWorklogDelete(ctx, s.repo, s.tasks, s.acl, id, author, s.acl.ViaUI(ctx))

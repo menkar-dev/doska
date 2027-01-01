@@ -192,7 +192,7 @@ func TestForwardedForOnlyFromTrustedProxy(t *testing.T) {
 	if c := l.bearer("10.9.0.1", "nope", "203.0.113.2"); c != 401 {
 		t.Errorf("другой клиент: %d", c)
 	}
-	// дописанное клиентом слева не считается
+	// What the client prepends on the left does not count.
 	if c := l.bearer("10.9.0.1", "nope", "198.51.100.7, 203.0.113.1"); c != 429 {
 		t.Errorf("подставной левый адрес: %d", c)
 	}

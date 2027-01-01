@@ -36,7 +36,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 func call(t *testing.T, srv *httptest.Server, method, path string, body any, wantCode int) []byte {
 	t.Helper()
 	var rd io.Reader
-	// задачи без проекта не бывает
+	// A task cannot exist without a project.
 	if m, ok := body.(map[string]any); ok && method == "POST" && strings.HasPrefix(path, "/api/tasks") && !strings.Contains(path[len("/api/tasks"):], "/") {
 		if _, has := m["project"]; !has {
 			c := map[string]any{"project": "infra"}
@@ -104,7 +104,7 @@ func TestRESTRoundTrip(t *testing.T) {
 	call(t, srv, "PATCH", "/api/tasks/99", map[string]any{"title": "x"}, 404)
 	call(t, srv, "POST", "/api/tasks/1/comments", map[string]any{"author": "claude", "text": "коммит abc123, 42 теста зелёные"}, 201)
 	call(t, srv, "POST", "/api/tasks/1/links", map[string]any{"type": "blocked_by", "to": b.ID}, 400)
-	call(t, srv, "POST", "/api/tasks/2/move", map[string]any{"before": a.ID}, 400) // #1 уже не в бэклоге
+	call(t, srv, "POST", "/api/tasks/2/move", map[string]any{"before": a.ID}, 400)
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?backlog=1", nil, 200), &list)
 	if list.Count != 1 || list.Tasks[0].ID != b.ID {
 		t.Fatalf("после взятия #1 в работу в бэклоге %+v", list)
@@ -148,7 +148,7 @@ func TestPagesRender(t *testing.T) {
 	call(t, srv, "GET", "/browse/99", nil, 404)
 }
 
-// сервер stateless и отвечает JSON
+// The MCP server is stateless and answers in JSON.
 func mcpCall(t *testing.T, srv *httptest.Server, method string, params any) map[string]any {
 	t.Helper()
 	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})

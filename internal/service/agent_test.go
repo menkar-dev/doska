@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// лишний вызов уронит тест паникой
+// Any unexpected call panics the test.
 type countingAgents struct {
 	issue.AgentRepo
 	issue.UserRepo

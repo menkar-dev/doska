@@ -12,8 +12,7 @@ import (
 
 const trialTime = 3 * time.Second
 
-// Trial asks the rule of the files about a move of an issue that the person sees. The issue is read outside the write
-// lock and nothing is stored, counted or sent.
+// Trial asks the rule about a move of a visible issue. It reads outside the write lock, stores and sends nothing.
 func (s *ExtensionService) Trial(ctx context.Context, in ExtensionTrialIn) (*ExtensionTrialDTO, error) {
 	who, files, err := s.editing(ctx, in.Files)
 	if err != nil {

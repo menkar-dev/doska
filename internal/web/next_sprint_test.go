@@ -78,7 +78,7 @@ func TestNextSprintWithoutPlanned(t *testing.T) {
 	if x := nsGet(t, srv, todo.ID); !x.Next || x.Category != "backlog" {
 		t.Fatalf("To Do уходит в бэклог: %+v", x)
 	}
-	// отказ процесса — issue.TestDecideRefusals
+	// Process refusals are covered by issue.TestDecideRefusals.
 	work := nsNew(t, srv, map[string]any{})
 	nsPatch(t, srv, work.ID, map[string]any{"status": "in_progress"}, 200)
 	done := nsNew(t, srv, map[string]any{})
@@ -271,7 +271,7 @@ func TestNextSprintSkippedStayNearest(t *testing.T) {
 	}
 }
 
-// спринт общий: заведший его забирает отмеченные и там, где прав у него нет
+// Sprints are shared: whoever creates one takes the marked issues even where they have no rights.
 func TestNextSprintRights(t *testing.T) {
 	srv, _ := usersServer(t, "infra", "secret")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -340,7 +340,7 @@ func TestNextSprintRights(t *testing.T) {
 		json.Unmarshal(admin.want(t, "GET", fmt.Sprintf("/api/tasks/%d", id), nil, 200), &x)
 		return x
 	}
-	// the creator manages nothing in the hidden project, so its marks wait for someone who does
+	// The creator manages nothing in the hidden project, so its marks wait for someone who does.
 	if x := get(moved.ID); !x.Next || x.SprintID != nil {
 		t.Fatalf("скрытая без прав заведшего: %+v", x)
 	}

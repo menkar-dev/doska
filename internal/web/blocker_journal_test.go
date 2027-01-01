@@ -10,12 +10,11 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// A reader of "infra" only; the blockers live in "zebra" and, for the visible ones, in "infra".
+// The reader sees only "infra"; blockers live in "zebra" and, the visible ones, in "infra".
 type blockerReader struct {
 	*oneProject
-	session *sess
-	token   string
-	// the blocked issue, its blockers
+	session                        *sess
+	token                          string
 	mine, theirs, theirs2, visible int64
 }
 
@@ -54,7 +53,6 @@ func (b blockerReader) key(t *testing.T, id int64) string {
 	return task.Key
 }
 
-// every place that prints the journal, as the reader
 func (b blockerReader) views(t *testing.T) map[string]string {
 	t.Helper()
 	get := func(path string) string {
@@ -86,7 +84,7 @@ func (b blockerReader) views(t *testing.T) map[string]string {
 	}
 	store.Must(t, rows.Close())
 	for _, id := range events {
-		// an entry naming a hidden issue in another way is not found at all
+		// An entry naming a hidden issue any other way is not found at all.
 		if ok, text := mcpTool(t, b.srv, b.token, "comment_history", map[string]any{"id": id}); ok {
 			out["mcp history"] += text
 		}
@@ -123,7 +121,7 @@ func TestBlockerEntriesFollowTheReader(t *testing.T) {
 	b.status(t, b.theirs, "done")
 	b.status(t, b.theirs2, "done")
 	b.status(t, b.visible, "done")
-	// the last one closed is visible: its key and title stay
+	// The last blocker closed is visible, so its key and title stay.
 	b.check(t, "Unblocked: "+b.key(t, b.visible)+" plain blocker")
 	b.status(t, b.theirs, "todo")
 	b.status(t, b.theirs, "done")
@@ -188,7 +186,6 @@ func TestBlockerEntriesWrittenAsTextFollowTheReader(t *testing.T) {
 	b.check(t)
 }
 
-// the journal lines about blockers, as the reader gets them
 func (b blockerReader) blockerLines(t *testing.T) string {
 	t.Helper()
 	var card struct {

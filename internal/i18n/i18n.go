@@ -7,7 +7,8 @@ import (
 	"slices"
 )
 
-// <язык>.json рядом. Английский — источник ключей, остальные обязаны содержать тот же набор. Казахские термины — GLOSSARY.md.
+// <lang>.json files sit next to this. English is the source of keys and the others hold the same set.
+// Kazakh terms are in GLOSSARY.md.
 
 const LangEN = "en"
 
@@ -42,10 +43,10 @@ func loadCatalogs() map[string]map[string]string {
 
 func ValidLang(l string) bool { return slices.Contains(Langs, l) }
 
-// крючок тестов; в работе nil
+// test hook, nil in production
 var TrMissing func(key string)
 
-// с запасными именами статусов, для текстов вне страниц
+// with fallback status names, for texts outside pages
 func Tr(lang, key string, args ...any) string {
 	var names Names
 	if hasNameToken(RawTr(lang, key)) {
@@ -54,7 +55,7 @@ func Tr(lang, key string, args ...any) string {
 	return TrWith(lang, key, names, args...)
 }
 
-// токены имён статусов не раскрыты
+// status name tokens are left unexpanded
 func RawTr(lang, key string) string {
 	s, ok := Catalogs[lang][key]
 	if !ok {
@@ -68,7 +69,8 @@ func RawTr(lang, key string) string {
 	return s
 }
 
-// names раскрываются ДО Sprintf: аргумент с токеном не раскрывается, имя с «%» не ломает формат. Указатели на числа разыменовываются (nil — 0), иначе *int печатался бы адресом.
+// names are expanded before Sprintf, so an argument with a token is not expanded and a name with "%" is safe.
+// Pointers to numbers are dereferenced (nil is 0).
 func TrWith(lang, key string, names Names, args ...any) string {
 	s := RawTr(lang, key)
 	if len(args) == 0 {
@@ -115,7 +117,7 @@ func pluralForm(lang string, n int) string {
 	return "other"
 }
 
-// n подставляется первым аргументом
+// n becomes the first argument
 func TrnWith(lang, key string, names Names, n any, args ...any) string {
 	var c int
 	switch v := n.(type) {

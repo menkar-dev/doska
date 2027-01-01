@@ -65,7 +65,7 @@ func TestDashboard(t *testing.T) {
 		t.Fatalf("релизы: %+v", d.Releases)
 	}
 
-	// owner в «ждут» нет
+	// The owner is not among those waiting.
 	d, err = New(s).Reports().Dashboard(ctx, "claude-a")
 	if err != nil || d.MineTotal != 2 || len(d.WaitingOnMe) != 0 {
 		t.Fatalf("агент: %v %+v", err, d)

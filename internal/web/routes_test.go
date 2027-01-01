@@ -17,7 +17,7 @@ import (
 
 var clock = regexp.MustCompile(`"at":"[^"]*"`)
 
-// несуществующие id дают отказ без побочных эффектов, поэтому повтор возвращает то же тело
+// Nonexistent ids are refused without side effects, so a repeat returns the same body.
 func TestRoutesV1MatchLegacy(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestRoutesV1MatchLegacy(t *testing.T) {
 			body = map[string]any{}
 		}
 		if r.Method == "POST" && r.Path == "/sprints" || r.Path == "/demo" && r.Method != "GET" {
-			continue // побочный эффект даже при пустом теле: второй вызов дал бы другое тело
+			continue // has a side effect even on an empty body, so a second call would differ
 		}
 		same(r.Method, p, body)
 	}

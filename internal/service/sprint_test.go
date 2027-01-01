@@ -14,8 +14,8 @@ import (
 type fakeSprintReads struct {
 	issue.SprintRepo
 	list   []*issue.Sprint
-	points int // сколько раз прочитали точки burndown
-	reads  int // сколько раз прочитали спринт
+	points int // how many times burndown points were read
+	reads  int // how many times the sprint was read
 }
 
 func (r *fakeSprintReads) SprintProjects(context.Context, int64) ([]string, error) {

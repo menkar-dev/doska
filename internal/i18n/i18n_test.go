@@ -7,10 +7,10 @@ import (
 	"testing"
 )
 
-// иначе язык молча теряет строки
+// or a language silently loses lines
 func TestI18nCatalogParity(t *testing.T) {
 	en, ru := Catalogs[LangEN], Catalogs[LangRU]
-	// формы множественного числа у языков свои
+	// plural forms differ between languages
 	plural := regexp.MustCompile(`\.(one|few|many|other)$`)
 	verb := regexp.MustCompile(`%[a-zA-Z]`)
 	isPlural := func(m map[string]string, k string) bool {
@@ -100,7 +100,7 @@ func TestKazakhCatalogParity(t *testing.T) {
 	}
 }
 
-// указатель печатается числом, а не адресом памяти
+// a pointer prints as a number, not an address
 func TestTrDereferencesPointers(t *testing.T) {
 	n := 7
 	var none *int
@@ -112,7 +112,7 @@ func TestTrDereferencesPointers(t *testing.T) {
 	}
 }
 
-// так же, как он подписан в подсказках
+// the same as it is labelled in hints
 func TestUnknownLabelNamesTheMenuItem(t *testing.T) {
 	for lang, m := range Catalogs {
 		item, _, _ := strings.Cut(m["hint.create_label"], " «")

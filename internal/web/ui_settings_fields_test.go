@@ -45,7 +45,7 @@ func TestBrowserSettingsFields(t *testing.T) {
 		u.open("/settings/workspace")
 		u.wait("count", `document.querySelector('[data-field="cf_environment"] .n').textContent === "Issues: 1"`)
 
-		// rename, and an option an issue holds cannot be removed
+		// Rename; an option held by an issue cannot be removed.
 		u.clickUntil(`[data-field="cf_environment"] [data-field-edit]`, "dialog", `document.getElementById("dlg-field").open`)
 		u.click("[data-options] li:nth-child(2) [data-option-del]")
 		u.click("#dlg-field button.primary")
@@ -69,7 +69,7 @@ func TestBrowserSettingsFields(t *testing.T) {
 		u.nav(func() { u.click(`[data-field="cf_environment"] [data-field-restore]`) })
 		u.wait("restored", `!!document.querySelector('[data-field="cf_environment"]:not(.archived)')`)
 
-		// someone else renames the field while the window is open: nothing is overwritten unseen
+		// Someone else renames the field while the window is open: nothing is overwritten unseen.
 		u.open("/settings/workspace")
 		u.clickUntil(`[data-field="cf_environment"] [data-field-edit]`, "dialog", `document.getElementById("dlg-field").open`)
 		u.api("PATCH", "/api/v1/fields/cf_environment", map[string]any{"name": "Stand"}, nil)
@@ -95,7 +95,7 @@ func TestBrowserSettingsFields(t *testing.T) {
 	})
 }
 
-// invented data for the pictures
+// Invented data for the pictures.
 func TestBrowserSettingsFieldsPictures(t *testing.T) {
 	uiTest(t, func(u *U) {
 		dir := shotDir()

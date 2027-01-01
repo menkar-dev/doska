@@ -72,7 +72,7 @@ func TestTransitionsOnEveryPath(t *testing.T) {
 		t.Fatalf("bulk category=active: %q, %s", st, out)
 	}
 
-	// обычный переход, и он проверяется
+	// An ordinary transition, and it is checked.
 	wf2 := store.StrictFlow()
 	wf2.Name = "Строгий-2"
 	w2, err := s.CreateWorkflow(ctx, wf2)

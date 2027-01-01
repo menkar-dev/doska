@@ -1,6 +1,6 @@
 package intake
 
-// Текст чужой и может быть враждебным: всё линейно по длине, без регулярок и повторных поисков от одной точки.
+// The text is untrusted: all is linear in its length, with no regexps or repeated searches from one point.
 
 import (
 	"strings"
@@ -13,18 +13,18 @@ const (
 	TextPlain = "plain"
 )
 
-// разрывает «#12» и «@имя»: доска не сделает из них ссылку и упоминание
+// breaks "#12" and "@name" so the board makes no link or mention of them
 const joiner = "\u2060"
 
 const (
 	cellWidth = 30
 	cellCols  = 30
-	// после этого объёма не выравниваются: всё равно обрежется по пределу поля
+	// tables beyond this are not padded, the field limit cuts them anyway
 	padBudget  = 128 << 10
 	paramLimit = 200
 )
 
-// непонятное и не показываемое доской остаётся текстом; {code} и {noformat} не меняются
+// What is unknown or not shown stays text; {code} and {noformat} are left as they are.
 func FromJira(s string) string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	c := &converter{}
@@ -99,7 +99,7 @@ func (c *converter) line(s string) {
 	c.b.WriteByte('\n')
 }
 
-// строка с ``` закрыла бы блок доски раньше времени
+// a line with ``` would close the block early
 func (c *converter) code(body string) {
 	body = strings.TrimSuffix(strings.TrimPrefix(body, "\n"), "\n")
 	c.line("```")
@@ -113,7 +113,7 @@ func (c *converter) code(body string) {
 }
 
 func (c *converter) text(s string, quote bool) {
-	// перевод строки вокруг макроса принадлежит ему
+	// the newlines around a macro belong to it
 	s = strings.TrimSuffix(strings.TrimPrefix(s, "\n"), "\n")
 	lines := strings.Split(s, "\n")
 	out := func(v string) {
@@ -165,7 +165,7 @@ func listItem(t string) (depth int, ordered bool, rest string, ok bool) {
 	return n, t[n-1] == '#', strings.TrimSpace(t[n:]), true
 }
 
-// доска таблиц не показывает
+// the board shows no tables
 func (c *converter) table(lines []string) {
 	rows := make([][]string, len(lines))
 	header := make([]bool, len(lines))
@@ -234,7 +234,7 @@ func splitRow(t string) []string {
 		}
 	}
 	cells = append(cells, t[min(start, len(t)):])
-	// до первого разделителя и после последнего — пусто
+	// empty before the first separator and after the last
 	if len(cells) > 0 && strings.TrimSpace(cells[0]) == "" {
 		cells = cells[1:]
 	}
@@ -246,7 +246,7 @@ func splitRow(t string) []string {
 
 type piece struct {
 	s                 string
-	mark              byte // '*' или '_' у знака-кандидата
+	mark              byte // '*' or '_' at the candidate mark
 	canOpen, canClose bool
 	paired            bool
 }
@@ -262,7 +262,7 @@ func inlineJira(s string, plain bool) string {
 		last = at + n
 	}
 	nextOpen, nextClose, nextTick, nextMono := -1, -1, -1, -1
-	opened := map[byte]bool{} // был открывающий знак без пары
+	opened := map[byte]bool{} // an opening mark without a pair was seen
 	next := func(pos *int, from int, c byte) int {
 		if *pos < from {
 			if j := strings.IndexByte(s[from:], c); j >= 0 {
@@ -279,7 +279,7 @@ func inlineJira(s string, plain bool) string {
 			emit(i, piece{s: s[i+1 : i+2]}, 2)
 			i++
 		case c == '{' && strings.HasPrefix(s[i:], "{{"):
-			// запоминаются: иначе каждое «{{» искало бы их заново
+			// remembered, or every "{{" would search again
 			if nextMono < i+2 {
 				if j := strings.Index(s[i+2:], "}}"); j >= 0 {
 					nextMono = i + 2 + j
@@ -315,7 +315,7 @@ func inlineJira(s string, plain bool) string {
 				i = end
 			}
 		case c == 'h' && (strings.HasPrefix(s[i:], "http://") || strings.HasPrefix(s[i:], "https://")):
-			// «_» и «*» в адресе не разметка
+			// "_" and "*" in an address are not markup
 			j := i
 			for j < len(s) && s[j] != ' ' && s[j] != '\t' && s[j] != ']' && s[j] != '|' && !colorTag(s[j:]) {
 				j++
@@ -325,11 +325,11 @@ func inlineJira(s string, plain bool) string {
 				before = s[i-1]
 			}
 			end := j
-			// знаки разметки в конце не часть адреса, если открыты раньше
+			// trailing marks opened earlier are not part of the address
 			for end > i && strings.IndexByte("*_+-~^?", s[end-1]) >= 0 && (before == s[end-1] || opened[s[end-1]]) {
 				end--
 			}
-			// внутри жирного голый адрес доска ссылкой не сделает
+			// inside bold the board would not link a bare address
 			if u := s[i:end]; !plain && isWeb(u) && (before == '*' && opened['*'] || strings.HasPrefix(s[end:], "*")) {
 				emit(i, piece{s: "[" + u + "](" + strings.ReplaceAll(u, ")", "%29") + ")"}, end-i)
 			}
@@ -338,7 +338,7 @@ func inlineJira(s string, plain bool) string {
 			prev, _ := utf8.DecodeLastRuneInString(s[:i])
 			after, _ := utf8.DecodeRuneInString(s[i+1:])
 			p := piece{s: s[i : i+1], mark: c}
-			// сдвоенный знак («__init__») не разметка
+			// a doubled mark ("__init__") is not markup
 			single := prev != rune(c) && after != rune(c)
 			p.canOpen = single && (i == 0 || !isWord(prev)) && i+1 < len(s) && !unicode.IsSpace(after)
 			p.canClose = single && i > 0 && !unicode.IsSpace(prev) && (i+1 == len(s) || !isWord(after))
@@ -388,7 +388,7 @@ func isWeb(u string) bool {
 	return (strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")) && !strings.ContainsAny(u, " \t<>\"")
 }
 
-// прочее (вложения, якоря, не веб) остаётся текстом
+// anything else (attachments, anchors, non-web) stays text
 func jiraLink(body string, plain bool) (string, bool) {
 	label, url, both := strings.Cut(body, "|")
 	if !both {
@@ -400,7 +400,7 @@ func jiraLink(body string, plain bool) (string, bool) {
 		}
 		return "", false
 	}
-	url, _, _ = strings.Cut(url, "|") // третья часть — подсказка
+	url, _, _ = strings.Cut(url, "|") // the third part is a tooltip
 	url = strings.TrimSpace(url)
 	if !isWeb(url) {
 		return "", false
@@ -413,11 +413,11 @@ func jiraLink(body string, plain bool) (string, bool) {
 	if plain {
 		return label + " (" + url + ")", true
 	}
-	// скобка закрыла бы ссылку раньше времени
+	// a bracket would end the link early
 	return "[" + label + "](" + strings.ReplaceAll(url, ")", "%29") + ")", true
 }
 
-// вне кода, чтобы не стали ссылкой на чужую задачу и упоминанием
+// outside code, so no link to a foreign issue and no mention appears
 func Neutralize(s string) string {
 	if !strings.ContainsAny(s, "#@") {
 		return s
@@ -475,7 +475,7 @@ func neutralizeLine(b *strings.Builder, line string) {
 	b.WriteString(line[last:])
 }
 
-// вне кода, ссылок и адресов; ключ — то, что доска сделала бы ссылкой
+// Outside code, links and addresses; a key is what the board would turn into a link.
 func RewriteKeys(s string, fn func(key string) string) string {
 	if !strings.Contains(s, "-") {
 		return s
@@ -500,7 +500,7 @@ func RewriteKeys(s string, fn func(key string) string) string {
 	return b.String()
 }
 
-// чтобы доска не сделала из него ссылку
+// keeps the board from linking it
 func JoinKey(key string) string { return strings.Replace(key, "-", "-"+joiner, 1) }
 
 func rewriteLine(b *strings.Builder, line string, fn func(string) string) {

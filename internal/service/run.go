@@ -427,7 +427,7 @@ func (s *RunService) runnerDid(ctx context.Context, r *Runner) func(*issue.Run, 
 	}
 }
 
-// The token the agent of a held run works with; a new one replaces the previous.
+// A new token for a held run replaces the previous one.
 func (s *RunService) Token(ctx context.Context, r *Runner, id int64, claim, gen string) (*LaunchTokenDTO, error) {
 	t, task, err := issue.IssueLaunchToken(ctx, s.units, s.now(), gen, r.m, id, claim)
 	if err != nil {
@@ -445,7 +445,7 @@ func (s *RunService) Defer(ctx context.Context, r *Runner, id int64, reason stri
 	return issue.DeferRun(ctx, s.units, r.m, id, reason)
 }
 
-// Nothing turns lost during the first RunLease after start: runners could not reach the board.
+// Nothing turns lost during the first RunLease after start, when runners could not reach the board.
 func (s *RunService) sweep(ctx context.Context) {
 	now := s.now()
 	changed, err := issue.SweepRuns(ctx, s.units, s.repo, now, now.Sub(s.started) >= issue.RunLease)

@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Имена выдуманные.
-
 type feedPage struct {
 	Items  []*service.NotificationDTO
 	Unread int
@@ -111,7 +109,7 @@ func TestPersonalTokenReadsOwnFeed(t *testing.T) {
 	if p := feedOf(t, srv, ana, ""); p.Unread != 0 {
 		t.Errorf("своё прочитано, осталось %d", p.Unread)
 	}
-	// так читает входящие пейсер
+	// This is how the pacer reads the inbox.
 	if code, out := asAgent(t, srv, "POST", "/api/v1/notifications/read", map[string]any{"author": "bot-ben", "ids": []int64{ben}}); code != 200 || !strings.Contains(string(out), `"marked":1`) {
 		t.Errorf("общий токен, отметка: %d %s", code, out)
 	}

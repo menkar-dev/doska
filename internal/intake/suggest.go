@@ -13,7 +13,7 @@ var priorities = map[string]string{
 	"low": "P3", "lowest": "P3", "minor": "P3", "trivial": "P3", "p3": "P3",
 }
 
-// known=false — значение незнакомо, предложен P2
+// known is false for an unfamiliar value, and P2 is suggested
 func Priority(v string) (p string, known bool) {
 	if p, ok := priorities[strings.ToLower(strings.TrimSpace(v))]; ok {
 		return p, true
@@ -34,7 +34,7 @@ func Type(v string) string {
 	return "task"
 }
 
-// allowed по возрастанию: иначе следующая большая; выше наибольшей, ноль и не число — пусто
+// allowed is ascending: the next larger one; empty above the largest, for zero and for non-numbers
 func Estimate(v string, allowed []int) string {
 	n, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(v), ",", "."), 64)
 	if err != nil || math.IsNaN(n) || n <= 0 {

@@ -105,8 +105,8 @@ func listed(t *testing.T, cs *mcp.ClientSession) map[string]*jsonschema.Schema {
 	return out
 }
 
-// testdata/tools_snapshot.json is what agents already send: a new tool or parameter is added to it, none is ever
-// removed or retyped. Removing one needs a deprecation note in its description for a release first.
+// The snapshot holds what agents already send: tools and parameters are added, never removed or retyped.
+// Removing one takes a release with a deprecation note in its description.
 func TestToolsKeepTheSnapshot(t *testing.T) {
 	raw, err := os.ReadFile("testdata/tools_snapshot.json")
 	if err != nil {
@@ -183,7 +183,7 @@ func call(t *testing.T, cs *mcp.ClientSession, tool string, args map[string]any)
 	return text
 }
 
-// testdata/agent_calls.json: calls in the shape agents make them, with invented content.
+// calls in the shape agents make them, with invented content
 func TestRecordedAgentCalls(t *testing.T) {
 	raw, err := os.ReadFile("testdata/agent_calls.json")
 	if err != nil {

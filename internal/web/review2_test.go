@@ -56,7 +56,7 @@ func TestSessionExpiryRevocationAndMCP(t *testing.T) {
 			t.Errorf("%s: %d", name, resp.StatusCode)
 		}
 	}
-	// подпись верна, но сессии нет в базе
+	// The signature is valid but the session is not in the database.
 	if resp, _ := do(t, "GET", srv.URL+"/api/tasks", "", withCk(&http.Cookie{Name: authCookie,
 		Value: sessionCookie(testSessionKey, strings.Repeat("0", 32), now, now.Add(time.Hour))})); resp.StatusCode != 401 {
 		t.Fatalf("неизвестная сессия: %d", resp.StatusCode)
@@ -89,7 +89,7 @@ func TestSafeNext(t *testing.T) {
 		"https://evil":      "/",
 		"":                  "/",
 		"evil.example":      "/",
-		"/%2F%2Fevil":       "/%2F%2Fevil", // закодированное браузер не раскроет в путь хоста
+		"/%2F%2Fevil":       "/%2F%2Fevil", // a browser does not decode this into a host path
 		"/settings?wf=2#ab": "/settings?wf=2#ab",
 	} {
 		if got := safeNext(in); got != want {
@@ -102,11 +102,11 @@ func TestHostAllowedPortsAndIPv6(t *testing.T) {
 	allowed := ParseHosts("127.0.0.1:8095, [::1]:8095, ::2, [fe80::1], taskboard.nebula")
 	for host, want := range map[string]bool{
 		"127.0.0.1:8095":       true,
-		"127.0.0.1:9999":       false, // другой порт
+		"127.0.0.1:9999":       false, // another port
 		"127.0.0.1":            false,
 		"[::1]:8095":           true,
 		"[::1]:9000":           false,
-		"[::2]:1234":           true, // голый IPv6 — с любым портом
+		"[::2]:1234":           true, // bare IPv6 goes with any port
 		"[fe80::1]:80":         true,
 		"taskboard.nebula:443": true,
 		"TASKBOARD.nebula":     true,
@@ -125,7 +125,7 @@ func TestCSRFVariants(t *testing.T) {
 	ck := login(t, srv)
 	js := header("Content-Type", "application/json")
 	evil := header("Origin", "http://evil.example")
-	// без Sec-Fetch-Site (старый браузер)
+	// No Sec-Fetch-Site, as from an old browser.
 	if resp, _ := do(t, "POST", srv.URL+"/api/tasks", `{"title":"x"}`, withCk(ck), js, evil); resp.StatusCode != 403 {
 		t.Fatalf("POST с чужим Origin без Sec-Fetch-Site: %d", resp.StatusCode)
 	}

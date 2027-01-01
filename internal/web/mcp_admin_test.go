@@ -109,7 +109,7 @@ func TestMCPVersionsAndDailyWork(t *testing.T) {
 		t.Fatalf("all: %s", txt)
 	}
 
-	// reason в update_task
+	// reason in update_task.
 	txt = m.ok("get_task", map[string]any{"id": 1, "verbose": true})
 	seen := regexp.MustCompile(`"updated_at": "([^"]+)"`).FindStringSubmatch(txt)[1]
 	m.ok("update_task", with(map[string]any{"id": 1, "estimate": 5, "if_updated_at": seen, "reason": "оценка агента"}))
@@ -227,13 +227,13 @@ func TestMCPWorkflows(t *testing.T) {
 		t.Fatalf("list_workflows id: %s", txt)
 	}
 
-	// по умолчанию только план
+	// Plan only by default.
 	drop := flow()
 	drop["statuses"] = drop["statuses"].([]map[string]any)[:2]
 	drop["statuses"] = append(drop["statuses"].([]map[string]any), map[string]any{"key": "shipped", "label": "Выкачено", "category": "done"})
 	drop["transitions"] = []map[string]string{{"from": "new", "to": "doing"}, {"from": "doing", "to": "shipped"}}
 	drop["id"] = json.Number(id)
-	// без mapping: план показывает обязательный выбор, применение — отказ
+	// Without mapping the plan shows the required choice and apply is refused.
 	if txt = m.ok("save_workflow", w(copyMap(drop))); !strings.Contains(txt, `"required": true`) || !strings.Contains(txt, `"applied": false`) {
 		t.Fatalf("план без mapping: %s", txt)
 	}
@@ -361,7 +361,7 @@ func TestMCPReferenceTools(t *testing.T) {
 	}
 }
 
-// и с owner
+// With owner too.
 func TestMCPAdminToolsNeedAuthor(t *testing.T) {
 	m := newAdminMCP(t)
 	m.ok("create_version", map[string]any{"author": "claude-a", "project": "infra", "name": "1.0"})
@@ -429,7 +429,7 @@ func (m *adminMCP) refused(name string, args map[string]any, want string) string
 	return txt
 }
 
-// и для последнего backlog-статуса, с need_backlog
+// The last backlog status too, with need_backlog.
 func TestMCPDeleteStatusWithCards(t *testing.T) {
 	m := newAdminMCP(t)
 	w := func(kv map[string]any) map[string]any {

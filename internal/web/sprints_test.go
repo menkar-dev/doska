@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// имя по умолчанию — первое свободное
+// The default name is the first free one.
 func TestReservedNamesAndDefaultSprintName(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

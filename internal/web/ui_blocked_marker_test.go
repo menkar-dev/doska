@@ -10,7 +10,7 @@ import (
 
 func TestBrowserBlockedMarker(t *testing.T) {
 	uiTest(t, func(u *U) {
-		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
+		legacyStandardWorkflow(t, u.st) // a common board column takes its color from the first workflow with that key
 		u.project("mk", "Marker")
 		sp := u.sprint("", "Sprint M", nil)
 		u.startSprint(sp.ID)
@@ -52,7 +52,7 @@ func TestBrowserBlockedMarker(t *testing.T) {
 		if u.count(cardSel(free.ID)) != 0 || u.count(cardSel(single.ID)) != 1 {
 			u.Errorf("фильтр Blocked на доске: свободная %d, заблокированная %d", u.count(cardSel(free.ID)), u.count(cardSel(single.ID)))
 		}
-		// заблокированные из спринта в бэклог не попадают
+		// Blocked tasks from the sprint do not get into the backlog.
 		u.task("mk", "Loose held", map[string]any{"blocked_by": []int64{b1.ID}})
 		u.open("/backlog?project=mk&blocked=1&sprint=")
 		u.wait("бэклог", `document.querySelector(".backlog") !== null`)
@@ -61,7 +61,7 @@ func TestBrowserBlockedMarker(t *testing.T) {
 		}
 		u.open("/search?jql=" + "is%3A+blocked")
 		u.wait("результаты поиска", `document.querySelector(".search-results") !== null`)
-		if n := u.count(".search-results tr.yt-row .blockers a.blk"); n != 3 { // held, single и loose
+		if n := u.count(".search-results tr.yt-row .blockers a.blk"); n != 3 { // held, single and loose
 			u.Errorf("поиск is: blocked: маркеров %d", n)
 		}
 		u.open("/sprints/plan?sprint=" + id(sp.ID))

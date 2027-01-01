@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// без номера — «удалить и добавить»
+// Without an id it is "delete and add".
 func TestWorkflowStatusKeyRename(t *testing.T) {
 	srv := newTestServer(t)
 	var wf service.WorkflowView
@@ -31,7 +31,7 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 		return string(call(t, srv, "GET", "/api/search?jql="+strings.ReplaceAll(jql, " ", "%20"), nil, code))
 	}
 
-	// переходы идут за новыми ключами своих статусов
+	// Transitions follow the new keys of their statuses.
 	put := func(mut func(ss []map[string]any) []map[string]any, dry bool, code int) []byte {
 		t.Helper()
 		var cur struct {
@@ -158,7 +158,7 @@ func TestWorkflowStatusKeyRename(t *testing.T) {
 	}, "dropped")
 	refuse(rekey("doing", "Bad Key", true), "Bad Key")
 
-	// нужен mapping
+	// A mapping is needed.
 	var np service.WorkflowPlanDTO
 	json.Unmarshal(put(rekey("doing", "doing_two", false), true, 200), &np)
 	if len(np.Moves) != 1 || !np.Moves[0].Required || np.Moves[0].Count != 1 {

@@ -46,7 +46,7 @@ func TestBrowserGroupingIsTheSameEverywhere(t *testing.T) {
 	})
 }
 
-// The fold button and the count of folded groups come and go; the modes must not move under the cursor.
+// The fold button and folded count come and go; the modes must not move under the cursor.
 func TestBrowserGroupingModesStayInPlace(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("grp", "Groups")

@@ -140,7 +140,7 @@ func TestLoginRotatesSession(t *testing.T) {
 	(&sess{srv, ck}).want(t, "GET", "/api/meta", nil, 200)
 }
 
-// неудачи тратят лимит: дальше 429 на неверный пароль, верный проходит
+// Failures spend the limit: then a wrong password gets 429 and the right one passes.
 func TestLoginUniformErrorAndLimiter(t *testing.T) {
 	srv, _ := providerServer(t, Config{Limiter: NewLimiter(3, time.Hour)})
 	post := func(user, pw string) (int, string) {
@@ -215,7 +215,7 @@ func bindIdentity(t *testing.T, srv *httptest.Server, st *store.Store, login, pr
 		map[string]any{"provider": provider, "subject": subject}, 200)
 }
 
-// после явной привязки входит своим subject
+// After an explicit binding, signs in with its own subject.
 func TestAdminLoginNeedsBinding(t *testing.T) {
 	srv, st := providerServer(t, Config{Providers: []IdentityProvider{fakeRedirect{}}})
 	ctx := context.Background()

@@ -84,7 +84,7 @@ func TestBrowserGroupFoldButton(t *testing.T) {
 		}
 		u.click(foldBtn)
 		u.wait("ru: развернуть", `document.querySelector('`+foldBtn+` [data-fold-label]').textContent === "Развернуть все"`)
-		// русская раскладка — та же KeyZ
+		// The Russian layout gives the same KeyZ.
 		u.key("z")
 		u.wait("ru: Z разворачивает", `document.querySelectorAll('[data-group].collapsed').length === 0`)
 	})
@@ -94,7 +94,7 @@ func TestBrowserGroupDefaults(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
 		sp := u.sprint("grp", "Спринт", nil)
-		for _, tk := range []*service.TaskDTO{kids[0], kids[1], kids[3]} { // в бэклоге тоже должно быть две группы
+		for _, tk := range []*service.TaskDTO{kids[0], kids[1], kids[3]} { // the backlog needs two groups too
 			u.patch(tk.ID, map[string]any{"sprint": sp.Name})
 		}
 		u.login()
@@ -155,7 +155,7 @@ func TestBrowserGroupDefaults(t *testing.T) {
 			if u.text("[data-fold-state]") != fmt.Sprintf("%d of %d collapsed", total-1, total) {
 				u.Errorf("%s: смешанное состояние: %q", p.path, u.text("[data-fold-state]"))
 			}
-			// часть свёрнута — «Collapse all»
+			// With part of them collapsed the button says "Collapse all".
 			u.click(foldBtn)
 			u.click(foldBtn)
 			u.wait("все развёрнуты", `document.querySelectorAll('[data-group].collapsed').length === 0`)
@@ -165,7 +165,7 @@ func TestBrowserGroupDefaults(t *testing.T) {
 			}
 		}
 
-		// старый формат ключа — свёрнутые id массивом
+		// The old key format is an array of collapsed ids.
 		u.api("PUT", "/api/projects/grp/board", map[string]any{"collapse_groups": false, "author": "t"}, nil)
 		u.open("/backlog?project=grp&group=epic")
 		u.js(`localStorage.setItem("tb.groups.backlog", JSON.stringify(["epic/" + document.querySelector("[data-group]").dataset.group])); localStorage.removeItem("tb.groups.backlog.open")`, nil)

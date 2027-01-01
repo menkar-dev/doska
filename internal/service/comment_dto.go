@@ -11,7 +11,7 @@ type EntryDTO struct {
 	EditedAt  string `json:"edited_at,omitempty"`
 	DeletedAt string `json:"deleted_at,omitempty"`
 	DeletedBy string `json:"deleted_by,omitempty"`
-	Revisions int    `json:"revisions,omitempty"` // прежних текстов в истории
+	Revisions int    `json:"revisions,omitempty"` // number of earlier texts
 }
 
 type RevisionDTO struct {
@@ -38,10 +38,10 @@ type ActivityDTO struct {
 type ActivityQueryDTO struct {
 	Project string
 	Author  string
-	Kind    string // comment | event; пусто — всё
-	Before  int64  // записи старше этой
+	Kind    string // comment or event; empty means both
+	Before  int64  // entries older than this
 	Limit   int
-	// Limit уже проверен, без потолка; After/Asc — keyset по id.
+	// Limit is already validated and has no ceiling; After and Asc page by id.
 	Page      bool
 	After     int64
 	Asc       bool
@@ -53,7 +53,7 @@ func (q ActivityQueryDTO) model() issue.ActivityFilter {
 		Page: q.Page, After: q.After, Asc: q.Asc, WithTotal: q.WithTotal}
 }
 
-// LastID — до скрытия (по нему строится курсор); Total -1 — не считали или читающему знать нельзя.
+// LastID is taken before hiding, for the cursor. Total is -1 when not counted or not for this reader to know.
 type ActivityPageDTO struct {
 	Items  []*ActivityDTO
 	More   bool

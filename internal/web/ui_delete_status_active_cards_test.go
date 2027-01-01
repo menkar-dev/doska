@@ -60,7 +60,7 @@ func TestBrowserDeleteStatusActiveCards(t *testing.T) {
 	})
 }
 
-// в процессах доски это todo
+// In the board workflows it is todo.
 func TestBrowserDeleteLastBacklogStatus(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -247,7 +247,7 @@ func TestBrowserDeleteLastBacklogConfirm(t *testing.T) {
 	})
 }
 
-// число архивных названо отдельно
+// The number of archived ones is named separately.
 func TestBrowserDeleteTwoStatuses(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -284,7 +284,6 @@ func TestBrowserDeleteTwoStatuses(t *testing.T) {
 	})
 }
 
-// 409
 func TestBrowserDeleteStatusConflict(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)

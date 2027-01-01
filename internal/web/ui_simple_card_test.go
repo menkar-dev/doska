@@ -19,7 +19,7 @@ func (u *U) openCard(id int64) {
 	u.wait("the card window", `!!document.querySelector("[data-cardwin]")`)
 }
 
-// opens the popover and picks the item
+// Opens the popover and picks the item.
 func (u *U) pick(name, item string) {
 	u.clickUntil(`[data-pop="`+name+`"]`, "popover "+name, `!document.querySelector('[data-cpop="`+name+`"]').hidden`)
 	u.click(`[data-cpop="` + name + `"] ` + item)
@@ -47,7 +47,7 @@ func TestBrowserSimpleCard(t *testing.T) {
 
 		u.click(`[data-open-edit="description"]`)
 		u.fill(`[data-editor]`, "Three tents")
-		// a refresh of the board keeps the open field, its text and the caret
+		// A board refresh keeps the open field, its text and the caret.
 		u.js(`document.querySelector("[data-editor]").setSelectionRange(3, 3)`, nil)
 		u.js(`window.TB.refresh()`, nil)
 		u.wait("the field is still open", `document.activeElement.dataset.f === "editor" && document.activeElement.value === "Three tents" && document.activeElement.selectionStart === 3`)
@@ -85,7 +85,7 @@ func TestBrowserSimpleCard(t *testing.T) {
 		u.wait("the label", `document.querySelector("[data-labels]").textContent.includes("money")`)
 		u.key("Escape")
 
-		// typed text survives a refresh of the board
+		// Typed text survives a board refresh.
 		u.fill(`[data-form="card-comment"] textarea`, "Four shops answered.")
 		u.refreshEvery(200)
 		u.wait("kept", `document.querySelector('[data-form="card-comment"] textarea').value === "Four shops answered."`)
@@ -152,7 +152,7 @@ func TestBrowserSimpleColumnFinished(t *testing.T) {
 			u.clickUntil(col+` [data-col-menu]`, "menu", `!document.querySelector("[data-col-pop]").hidden`)
 			u.click(`[data-col-pop] [data-act="finished"]`)
 		}
-		// unmarked, the column is what it was
+		// Unmarked, the column is what it was.
 		for _, want := range []string{"done", "waiting"} {
 			press()
 			u.wait(want, `document.querySelector('`+col+`').dataset.cat === "`+want+`"`)
@@ -166,7 +166,7 @@ func TestBrowserSimpleColumnFinished(t *testing.T) {
 	})
 }
 
-// screenshots next to the mock-ups go to CARD_SHOTS
+// Screenshots next to the mock-ups go to CARD_SHOTS.
 func TestBrowserSimpleCardShots(t *testing.T) {
 	dir := os.Getenv("CARD_SHOTS")
 	if dir == "" {
@@ -185,7 +185,7 @@ func TestBrowserSimpleCardShots(t *testing.T) {
 		u.loginUser("owner", "owner-password-1")
 		u.send("POST", "/api/v1/users", `{"kind":"agent","name":"scout","agent_role":"dev"}`)
 		u.api("POST", "/api/v1/labels", map[string]any{"key": "money", "name": "Money", "color": "#b54708"}, nil)
-		// people become known by their cards
+		// People become known by their cards.
 		for _, n := range []string{"mia", "tom", "ana"} {
 			u.task("fair", "Borrow two long tables", map[string]any{"assignee": n})
 		}
@@ -266,7 +266,7 @@ func TestBrowserSimpleCardShots(t *testing.T) {
 	})
 }
 
-// the viewport as it is, unlike shot
+// The viewport as it is, unlike shot.
 func (u *U) snap(file string) {
 	var out struct {
 		Data string `json:"data"`
@@ -300,7 +300,7 @@ func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
 		u.click(`[data-edit-save]`)
 		u.waitField("the second save replaces", `.cdesc .md`, "Three tents")
 
-		// a title in conflict is not sent by the question about closing
+		// The close question does not send a conflicting title.
 		u.click(`[data-open-edit="title"]`)
 		u.fill(`[data-editor]`, "Mine")
 		u.send("PATCH", issue, `{"title":"Theirs"}`)
@@ -316,7 +316,7 @@ func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
 		u.js(`document.querySelector("[data-editor]").focus()`, nil)
 		u.key("Escape")
 
-		// a label another person added is not wiped by one added here
+		// A label added by another person is not wiped by one added here.
 		u.send("PATCH", issue, `{"tags":["food"],"create_labels":true}`)
 		u.clickUntil(`[data-pop="labels"]`, "labels", `!document.querySelector('[data-cpop="labels"]').hidden`)
 		u.fill(`[data-form="card-label"] input`, "money")
@@ -324,7 +324,7 @@ func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
 		u.wait("both labels", `["food", "money"].every((x) => document.querySelector("[data-labels]").textContent.includes(x))`)
 		u.key("Escape")
 
-		// unsaved text is asked about
+		// Unsaved text is asked about.
 		u.fill(`[data-form="card-comment"] textarea`, "Not sent yet")
 		u.dismissNextDialog()
 		u.click(`[data-close]`)

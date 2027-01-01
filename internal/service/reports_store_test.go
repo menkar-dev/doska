@@ -68,10 +68,10 @@ func TestCumulativeFlow(t *testing.T) {
 	day = day.AddDate(0, 0, 1)
 	store.SetStatus(t, s, a, "done")
 	store.SetStatus(t, s, b, "cancelled")
-	day = day.AddDate(0, 0, 2) // день без записей наследует предыдущий
+	day = day.AddDate(0, 0, 2) // a day without entries inherits the previous one
 
 	f, err := New(s).Reports().Flow(ctx, "infra", 6, "")
-	if err != nil || len(f.Days) != 5 { // шестой день назад — данных ещё нет
+	if err != nil || len(f.Days) != 5 { // no data yet six days back
 		t.Fatalf("flow: %v %+v", err, f)
 	}
 	want := []map[string]int{
@@ -87,7 +87,7 @@ func TestCumulativeFlow(t *testing.T) {
 	if f, _ := New(s).Reports().Flow(ctx, "infra", 2, "points"); f.Days[1].Values["done"] != 2 || f.Days[1].Values["cancelled"] != 3 {
 		t.Fatalf("flow в SP: %+v", f)
 	}
-	// заполняется последним срезом до окна
+	// filled with the last snapshot before the window
 	day = day.AddDate(0, 0, 10)
 	if f, _ := New(s).Reports().Flow(ctx, "infra", 3, ""); len(f.Days) != 3 || f.Days[0].Values["done"] != 1 {
 		t.Fatalf("наследование до окна: %+v", f)

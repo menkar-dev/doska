@@ -18,13 +18,13 @@ import (
 const (
 	MaxSettings = 16
 	MaxOptions  = 32
-	// MaxValue bounds a text value and an option, in characters.
+	// in characters
 	MaxValue = 500
 )
 
 var settingKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 
-// Title is what people see; a plain text in the manifest is kept under "".
+// What people see; a plain text in the manifest is kept under "".
 type Title map[string]string
 
 func (t Title) In(lang string) string {
@@ -36,17 +36,16 @@ func (t Title) In(lang string) string {
 	return ""
 }
 
-// Setting is one value a project administrator fills in for the rule.
 type Setting struct {
 	Key      string
 	Title    Title
 	Type     string
 	Options  []string // of a choice
-	Default  any      // nil: none; a boolean always has one
+	Default  any      // nil means none; a boolean always has one
 	Required bool
 }
 
-// Value takes what a person or a test gave: the value as the rule gets it, or false when it is not of the type.
+// Value converts what a person or a test gave; false when it does not fit the type.
 func (s Setting) Value(v any) (any, bool) {
 	switch s.Type {
 	case luaapi.SettingText:
@@ -84,7 +83,6 @@ func (s Setting) Value(v any) (any, bool) {
 	return nil, false
 }
 
-// Display is a value as the pages and the history show it.
 func Display(v any) string {
 	switch x := v.(type) {
 	case string:
@@ -99,8 +97,8 @@ func Display(v any) string {
 	return ""
 }
 
-// Effective is what the rule gets from the values stored for a project: a stored value that no longer fits the setting
-// gives way to the default. missing is the first required setting left without a value.
+// A stored value that no longer fits gives way to the default.
+// missing is the first required setting without a value.
 func Effective(settings []Setting, stored map[string]any) (values map[string]any, missing string) {
 	values = map[string]any{}
 	for _, s := range settings {
@@ -185,7 +183,7 @@ func parseSettings(raw json.RawMessage) ([]Setting, error) {
 	return out, nil
 }
 
-// parseTitle takes a text, or texts by language with English among them; nil when it is neither.
+// A text, or texts by language with English among them; nil otherwise.
 func parseTitle(raw json.RawMessage) Title {
 	var one string
 	t := Title{}

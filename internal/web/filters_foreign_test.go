@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Занятое скрытым фильтром имя отвечает одинаково, без имени, номера и автора.
+// A name taken by a hidden filter answers the same way, without its name, id or author.
 
 func filterNames(t *testing.T, b []byte) []string {
 	t.Helper()
@@ -47,7 +47,7 @@ func TestForeignFilterWithUncheckableValuesIsHidden(t *testing.T) {
 			t.Fatalf("%s %s: %d %s", c[0], c[1], code, b)
 		}
 	}
-	// имена меток и спринтов общие: сузят списки — сузить и проверку чужих фильтров
+	// Label and sprint names are shared: if these lists get narrowed, narrow the foreign filter check too.
 	for path, name := range map[string]string{"/api/v1/labels": `"zq-label"`, "/api/v1/sprints": `"zq-sprint"`} {
 		if b := w.member.want(t, "GET", path, nil, 200); !strings.Contains(string(b), name) {
 			t.Errorf("%s участнику без %s: %s", path, name, b)
@@ -202,7 +202,7 @@ func TestHiddenFilterNameConflictIsNeutral(t *testing.T) {
 	if code, b = w.member.do(t, "DELETE", fmt.Sprintf("/api/v1/filters/%d", filterID(t, w.member, "shown")), nil); code != 403 {
 		t.Errorf("удаление видимого чужого: %d %s", code, b)
 	}
-	// как несуществующий номер
+	// Like an id that does not exist.
 	id := filterID(t, w.admin, "secret-f")
 	for _, method := range []string{"PATCH", "DELETE"} {
 		var body any
@@ -224,7 +224,7 @@ func TestHiddenFilterNameConflictIsNeutral(t *testing.T) {
 	w.admin.want(t, "GET", "/api/v1/filters/secret-f", nil, 200)
 }
 
-// после потери доступа — 404; администратор видит и правит
+// After access is lost it is 404; the administrator still sees and edits.
 func TestOwnFilterAfterLostAccess(t *testing.T) {
 	w := zqSeed(t, true)
 	ctx := context.Background()

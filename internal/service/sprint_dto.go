@@ -18,22 +18,22 @@ type SprintDTO struct {
 	Committed   *int   `json:"committed,omitempty"`
 	Tasks       int    `json:"tasks"`
 	Done        int    `json:"done"`
-	Demo        bool   `json:"demo,omitempty"` // демо рядом с настоящими проектами
+	Demo        bool   `json:"demo,omitempty"` // demo next to real projects
 	Points      int    `json:"points"`
 	DonePoints  int    `json:"done_points"`
 	Unestimated int    `json:"unestimated"`
 	DaysLeft    *int   `json:"days_left,omitempty"`
-	Partial     bool   `json:"partial,omitempty"` // часть задач скрыта: числа по видимым
-	// Только в ответе на создание; AdoptedInto — не обязательно этот спринт.
+	Partial     bool   `json:"partial,omitempty"` // some issues are hidden: the numbers cover the visible ones
+	// In the answer to a create only; AdoptedInto need not be this sprint.
 	AdoptedInto string      `json:"adopted_into,omitempty"`
 	Adopted     []issue.Ref `json:"adopted,omitempty"`
 	Skipped     []issue.Ref `json:"adopted_skipped,omitempty"`
-	// для шаблонов; в JSON их не было
+	// for templates, not in JSON
 	Over    bool `json:"-"`
 	Percent int  `json:"-"`
 }
 
-// nil — не трогать; Capacity 0 — снять
+// nil leaves a field alone; Capacity 0 clears it
 type SprintInputDTO struct {
 	Name      *string `json:"name"`
 	Goal      *string `json:"goal"`
@@ -41,23 +41,23 @@ type SprintInputDTO struct {
 	EndDate   *string `json:"end_date"`
 	Capacity  *int    `json:"capacity"`
 	Author    string  `json:"author"`
-	// изменённое с тех пор — 409; пусто — без проверки
+	// 409 when it changed since then; empty skips the check
 	IfSeen map[string]string `json:"if_seen,omitempty"`
 }
 
-// "next", "new", "backlog", номер или имя запланированного
+// "next", "new", "backlog", or the number or name of a planned one
 type CompleteInputDTO struct {
 	MoveTo string `json:"move_to"`
 	Author string `json:"author"`
-	// при move_to=new, вместо «<имя> (continued)»
+	// with move_to=new, instead of "<name> (continued)"
 	NewSprint *SprintInputDTO `json:"new_sprint,omitempty"`
 }
 
 type CompleteResultDTO struct {
 	Sprint  *SprintDTO  `json:"sprint"`
 	Moved   []issue.Ref `json:"moved"`
-	MovedTo string      `json:"moved_to,omitempty"` // имя спринта, пусто — бэклог
-	// хвост помечен отметкой «следующий спринт»
+	MovedTo string      `json:"moved_to,omitempty"` // sprint name, empty for the backlog
+	// the tail is marked "next sprint"
 	NextSprint bool `json:"moved_to_next,omitempty"`
 	// unfinished issues of archived projects, left in the closed sprint
 	Archived    []issue.Ref `json:"archived_kept,omitempty"`
@@ -66,7 +66,7 @@ type CompleteResultDTO struct {
 	Skipped     []issue.Ref `json:"adopted_skipped,omitempty"`
 }
 
-// Add и Remove клиент присылает ссылками, адаптер разбирает их в номера.
+// The client sends Add and Remove as references; the adapter resolves them to numbers.
 type PlanInputDTO struct {
 	Add         []int64           `json:"-"`
 	Remove      []int64           `json:"-"`
@@ -101,7 +101,7 @@ type BurnDayDTO struct {
 	Ideal     float64 `json:"ideal"`
 }
 
-// удалённые — только в числах
+// deleted ones appear in the numbers only
 type CarriedOverDTO struct {
 	Tasks  int      `json:"tasks"`
 	Points int      `json:"points"`

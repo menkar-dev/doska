@@ -116,7 +116,7 @@
   // ---- order and column of a card ----
   const mayEnter = (c, sec) => c.closest(".sc") === sec ? c.hasAttribute("data-plan") : (c.dataset.allowed || "").split(" ").includes(sec.dataset.col);
 
-  // index counts the cards of the column without the moved one
+  // index counts the column's cards without the moved one
   async function place(id, col, index) {
     const c = card(id), sec = section(col);
     if (!c || !sec || !mayEnter(c, sec)) return;
@@ -168,7 +168,7 @@
     clearMarks();
     main.querySelectorAll(".sc.dragging").forEach((x) => x.classList.remove("dragging"));
   });
-  // where the dragged thing would land, or null when it may not
+  // where the dragged thing would land, null if it may not
   function target(e) {
     const sec = e.target.closest(".sc");
     if (!sec || !dragged) return null;

@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// модель задачи сама не кодируется
+// The task model does not encode itself.
 func TestTaskListEncodesViaDTO(t *testing.T) {
 	_, s, _ := bulkServer(t)
 	ts, err := service.New(s).Tasks().List(context.Background(), store.Filter{IncludeArchived: true})

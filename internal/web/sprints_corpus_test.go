@@ -18,8 +18,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Ответы и дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestSprintsCorpus.
+// Responses and the table dump are compared byte for byte.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run TestSprintsCorpus.
 func TestSprintsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -266,7 +266,7 @@ func TestSprintsCorpus(t *testing.T) {
 	var cont obj
 	st.DB.QueryRow(`SELECT id FROM sprints WHERE name = ?`, "Следующий (continued)").Scan(&cont.ID)
 	rest("delete continued", "DELETE", sp(cont.ID, "?author=claude-dev"), nil, "en")
-	for _, name := range []string{"Sprint 6", "Sprint 7"} { // заведённые по умолчанию: «next» должен упереться в пустоту
+	for _, name := range []string{"Sprint 6", "Sprint 7"} { // made by default, so "next" has to run out
 		var id int64
 		st.DB.QueryRow(`SELECT id FROM sprints WHERE name = ?`, name).Scan(&id)
 		call(t, srv, "DELETE", sp(id, "?author=claude-dev"), nil, 200)
@@ -310,10 +310,10 @@ func TestSprintsCorpus(t *testing.T) {
 	mcpBoth("mcp move after by key", "move_in_backlog", map[string]any{"id": r[13], "after": r[4]})
 	mcpBoth("mcp move both", "move_in_backlog", map[string]any{"id": r[12], "before": r[3], "after": r[4]})
 	mcpBoth("mcp move self", "move_in_backlog", map[string]any{"id": r[12], "after": r[12]})
-	for i := 14; i < 18; i++ { // каждый встаёт между прежним и целью
+	for i := 14; i < 18; i++ { // each one lands between the previous and the target
 		rest(fmt.Sprintf("move squeeze %d", i), "POST", fmt.Sprintf("/api/tasks/%d/move", r[i]), mv(r[i], "before", r[1]), "en")
 	}
-	// следующий перенос даёт 17 знаков и пересчитывает ранги всей доски
+	// The next move gives 17 characters and reranks the whole board.
 	st.DB.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, "m"+strings.Repeat("z", 15), r[20])
 	st.DB.Exec(`UPDATE tasks SET rank = ? WHERE id = ?`, "n", r[22])
 	rest("move overflow rebalance", "POST", fmt.Sprintf("/api/tasks/%d/move", r[21]), mv(r[21], "after", r[20]), "en")
@@ -347,10 +347,10 @@ func TestSprintsCorpus(t *testing.T) {
 	}
 }
 
-// только REST: у MCP принципала нет
+// REST only: MCP has no principal.
 func TestSprintsRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t)
-	// даты по умолчанию — от часов стора: без фиксации эталон устаревает назавтра
+	// Default dates come from the store clock; unfixed, the golden file is stale the next day.
 	day := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	st.Now = func() time.Time { return day }
 	ctx := context.Background()

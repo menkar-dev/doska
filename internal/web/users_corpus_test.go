@@ -15,10 +15,10 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Дамп таблиц и счётчики сессий байт в байт; пароли и хэши в эталон не попадают.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestUsersCorpus|TestUsersRightsCorpus|TestNotifyCorpus'.
+// Table dump and session counts are compared byte for byte; passwords and hashes never reach the golden file.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestUsersCorpus|TestUsersRightsCorpus|TestNotifyCorpus'.
 
-// выдуманные пароли
+// Invented passwords.
 var corpusPasswords = []string{"corpus-pass-alice-1", "corpus-pass-bob-22", "corpus-pass-new-333", "corpus-pass-own-4444", "corpus-pass-owner-5", "owner-password-1"}
 
 func noSecrets(t *testing.T, res string) {
@@ -35,7 +35,7 @@ func noSecrets(t *testing.T, res string) {
 	}
 }
 
-// только есть ли хэш; сессии счётчиком — идентификаторы случайны
+// Only whether a hash exists; sessions are counted since their ids are random.
 func dumpUsers(t *testing.T, db *sql.DB, out *strings.Builder) {
 	t.Helper()
 	q := func(title, query string) {
@@ -305,7 +305,7 @@ func doLang(t *testing.T, srv *httptest.Server, s *sess, lang, method, path stri
 	return resp.StatusCode, raw
 }
 
-// owner заводит OpenMem до того, как корпус зафиксировал часы
+// OpenMem creates owner before the corpus fixes the clock.
 func fixOwnerStamp(t *testing.T, st *store.Store) {
 	t.Helper()
 	if _, err := st.DB.Exec(`UPDATE users SET created_at = ? WHERE username = ?`, st.Stamp(), store.OwnerUser); err != nil {

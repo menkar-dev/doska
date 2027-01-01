@@ -10,13 +10,13 @@ import (
 )
 
 const (
-	answersKept  = 50 // of each extension
+	answersKept  = 50 // per extension
 	answersDelay = 500 * time.Millisecond
 	answersTime  = 5 * time.Second
 )
 
-// answerLog gathers what the rules answered and writes it after the changes, never inside or before one. What cannot
-// be written is dropped: the list is for looking at, not a record.
+// answerLog writes the answers of rules after the changes, never inside or before one.
+// What cannot be written is dropped, since the list is only for looking.
 type answerLog struct {
 	repo  issue.ExtensionAnswers
 	stamp func() string
@@ -28,7 +28,7 @@ type answerLog struct {
 	writing sync.Mutex
 }
 
-// add is called after every write of the board, so it only keeps the list.
+// add is called after every write of the board, so it only appends.
 func (l *answerLog) add(list []issue.ExtensionAnswer) {
 	at := l.stamp()
 	l.mu.Lock()
@@ -70,10 +70,10 @@ func (l *answerLog) flush(ctx context.Context) {
 	}
 }
 
-// FlushAnswers writes what is still in memory; for the end of the process.
+// FlushAnswers writes what is still in memory, for the end of the process.
 func (s *ExtensionService) FlushAnswers(ctx context.Context) { s.answers.flush(ctx) }
 
-// latest answers of one extension; of an issue in a project out of sight only that there was one.
+// For an issue in a project out of sight only the fact of an answer is returned.
 func (s *ExtensionService) latest(ctx context.Context, id string) ([]ExtensionAnswerDTO, error) {
 	s.answers.flush(ctx)
 	rows, err := s.answers.repo.LatestExtensionAnswers(ctx, id, answersKept)
@@ -91,7 +91,7 @@ func (s *ExtensionService) latest(ctx context.Context, id string) ([]ExtensionAn
 	return out, nil
 }
 
-// millis with two digits after the point
+// milliseconds with two decimals
 func millis(d time.Duration) float64 {
 	return float64(d.Round(10*time.Microsecond).Microseconds()) / 1000
 }

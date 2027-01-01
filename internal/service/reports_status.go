@@ -16,14 +16,14 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// «Blocked» — не статус, а маркер по открытым блокерам: пересекается с остальными счётчиками.
+// "Blocked" is a marker by open blockers, so it overlaps the other counters.
 
 const (
 	statusListMax = 30
-	statusDays    = 7 // окно «сделано за …»
+	statusDays    = 7 // window of "done in"
 )
 
-// английские; страница подменяет их по языку через grpName
+// English; the page translates them by language through grpName
 const (
 	NoProjectName = "No project"
 	NoEpicName    = "No epic"
@@ -38,7 +38,7 @@ var StatusCatLabels = []struct{ Key, I18n string }{
 
 func statusSearch(jql string) string { return "/search?" + url.Values{"jql": {jql}}.Encode() }
 
-// с ведущим « AND »
+// starts with " AND "
 func statusScope(project, label string) string {
 	var b strings.Builder
 	if project != "" {
@@ -96,7 +96,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		infos[in.Key] = &in
 		keys = append(keys, in.Key)
 	}
-	// Один ключ в двух процессах сливается в запись первого.
+	// A key shared by two processes merges into the first entry.
 	defs, err := s.processStatuses(ctx, project)
 	if err != nil {
 		return nil, err
@@ -109,12 +109,12 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		add(statusInfo{StatusCounterDTO: StatusCounterDTO{Key: d.Key, Label: d.Label, Color: d.Color, Category: d.Category},
 			queue: d.Queue, waitsOwner: d.WaitsOwner})
 	}
-	// Задача со статусом вне собранных процессов (проект в архиве без ?project=) не пропадает.
+	// An issue whose status is in none of the processes (archived project without ?project=) is still counted.
 	for _, t := range tasks {
 		if infos[t.Status] != nil {
 			continue
 		}
-		// у задачи не хранится
+		// not stored on the issue
 		waits, err := s.statusWaitsOwner(ctx, t.Status, t.Project)
 		if err != nil {
 			return nil, err
@@ -136,7 +136,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		}
 		return 0
 	}
-	// статусы с одной подписью читаются как один: число и ссылка — по всем их ключам
+	// Statuses with one label read as one: the number and the link cover all their keys.
 	feeds := map[string][]string{}
 	labels, err := s.statuses.All(ctx)
 	if err != nil {
@@ -172,7 +172,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 			blocked.SP += pts(t)
 		}
 	}
-	// он про то же — работа стоит
+	// Work is stopped there too.
 	lastWait := -1
 	for i, k := range keys {
 		if infos[k].Category == "waiting" {
@@ -204,7 +204,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		return nil, err
 	}
 	top := func(t *issue.Task) bool { return types.Level(t.Type) == issue.LevelTop }
-	// Эпики-родители грузим отдельно: фильтр их убирает, и дети ушли бы в «No epic».
+	// Parent epics are loaded apart: the filter drops them and children would fall into "No epic".
 	epicOf := map[int64]*issue.Task{}
 	var need []int64
 	for _, t := range tasks {
@@ -229,7 +229,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 			}
 		}
 	}
-	// «No epic» — задачи без родителя: ровно их находит ссылка noTop.
+	// "No epic" is the issues without a parent, exactly what the noTop link finds.
 	noTop := noParentBelowTop(types.OfLevel(issue.LevelTop))
 	epicGroup := func(t *issue.Task) (string, *issue.Task, bool) {
 		if top(t) {
@@ -262,7 +262,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 	})
 
 	used := map[string]bool{}
-	cells := map[string]map[string]int{} // строка → статус → N
+	cells := map[string]map[string]int{} // row to status to count
 	rowName := map[string]string{}
 	rowHandle := map[string]string{}
 	var rowOrder []string
@@ -315,7 +315,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 		rep.Matrix.Rows = append(rep.Matrix.Rows, row)
 	}
 
-	// Ссылка строится из тех же ключей, что и отбор: число в заголовке совпадает с выдачей поиска.
+	// The link is built from the keys of the selection, so the number in the heading matches the search.
 	roleKeys := workflow.StatusRoles{}
 	for _, k := range keys {
 		in := infos[k]
@@ -323,10 +323,10 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 			roleKeys[role] = append(roleKeys[role], k)
 		}
 	}
-	// по её категории и флагам статуса
+	// by the category and flags of the status
 	taskRole := func(t *issue.Task) string {
 		in := infos[t.Status]
-		// waits_owner — по категории из infos, а не по задаче
+		// waits_owner goes by the category in infos, not by the issue
 		return workflow.StatusRole(t.Status, t.Category, in.queue, in.waitsOwner && in.Category == "waiting")
 	}
 	specs := StatusSections
@@ -338,7 +338,7 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 				picked[i] = append(picked[i], t)
 			}
 		}
-		// порядок по давности задаётся ниже
+		// ordered by age below
 		shown = append(shown, picked[i]...)
 	}
 	at, err := s.statusSince(ctx, shown)
@@ -378,10 +378,10 @@ func (s *ReportService) Status(ctx context.Context, project, label string) (*Sta
 	return rep, nil
 }
 
-// role — чьи задачи в списке (пустая — своя проверка).
+// role says whose issues the list holds; empty means its own check.
 type statusSection struct {
 	key, TitleKey string `json:"-"`
-	role          string // пусто — своя проверка задачи (blocked)
+	role          string // empty: its own check of the issue (blocked)
 	jql           func(roles workflow.StatusRoles) string
 }
 
@@ -397,7 +397,7 @@ var StatusSections = []statusSection{
 		return jql
 	}},
 	{"review", "st.list.review", workflow.RoleReview, func(r workflow.StatusRoles) string {
-		// У роли ревью ровно один статус (или ключ движка).
+		// The review role has exactly one status, or the engine's key.
 		return "category = active AND status = " + jql.QuoteJQL(r.Keys(workflow.RoleReview)[0])
 	}},
 	{"blocked", "st.list.blocked", "",
@@ -421,7 +421,7 @@ func roleJQL(keys []string, extra string) string {
 	return "status IN " + jqlKeyList(keys) + extra
 }
 
-// `is: blocked` сам находит и закрытые задачи, у которых блокер ещё открыт.
+// `is: blocked` also finds closed issues whose blocker is still open.
 const blockedJQL = "is: blocked AND category NOT IN (done, cancelled)"
 
 func isBlockedOpen(t *issue.Task) bool {
@@ -443,7 +443,7 @@ func jqlKeyList(keys []string) string {
 	return "(" + strings.Join(q, ", ") + ")"
 }
 
-// По номеру задачи, а не по строке («TSK-18» раньше «TSK-100»); «none» — в конец.
+// By issue number, not as a string (TSK-18 before TSK-100); "none" goes last.
 func EpicLess(ka, ha, kb, hb string) bool {
 	ia, ea := strconv.ParseInt(strings.TrimPrefix(ka, "e"), 10, 64)
 	ib, eb := strconv.ParseInt(strings.TrimPrefix(kb, "e"), 10, 64)
@@ -482,7 +482,7 @@ func (s *ReportService) statusSince(ctx context.Context, ts []*issue.Task) (map[
 	return s.repo.StatusChangedAt(ctx, ids)
 }
 
-// ok=false — задачу не считать
+// ok=false leaves the issue out.
 func statusGroups(tasks []*issue.Task, of func(*issue.Task) (key, name, color, href string, ok bool), fix func(*StatusGroupDTO)) []StatusGroupDTO {
 	byKey := map[string]*StatusGroupDTO{}
 	counts := map[string]map[string]int{}
@@ -547,13 +547,13 @@ func statusGroups(tasks []*issue.Task, of func(*issue.Task) (key, name, color, h
 	return out
 }
 
-// project "" — всех неархивных
+// An empty project means all that are not archived.
 func (s *ReportService) processStatuses(ctx context.Context, project string) ([]issue.Status, error) {
 	if project == "" {
 		return s.statuses.OfLiveProjects(ctx)
 	}
 	if !issue.CanSee(ctx, project) {
-		return nil, nil // как у несуществующего проекта
+		return nil, nil // as for a missing project
 	}
 	return s.statuses.OfProject(ctx, project)
 }

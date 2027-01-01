@@ -56,7 +56,7 @@ func newExt(t *testing.T) string {
 	return dir
 }
 
-// bothPoints: a test may put a rule in the earlier form into the template.
+// a test may put a rule in the earlier form into the template
 func bothPoints(manifest string) string {
 	return strings.Replace(manifest, `["validate"]`, `["validate", "rule.status"]`, 1)
 }
@@ -75,7 +75,7 @@ func TestNewTestPack(t *testing.T) {
 		t.Fatalf("%d %s", code, out)
 	}
 	a, b := filepath.Join(t.TempDir(), "a.zip"), filepath.Join(t.TempDir(), "b.zip")
-	// the time of a file and what is the author's own change nothing
+	// file times and the author's own files change nothing
 	put(t, dir, "tests/more.lua", "")
 	put(t, dir, "old.zip", "x")
 	put(t, dir, ".git/config", "x")
@@ -179,7 +179,7 @@ func TestFailureNamesFileAndLine(t *testing.T) {
 	}
 }
 
-// The type of a case is read as the board reads one, and the key follows the project of the issue.
+// The type of a case is read as the board reads it, and the key follows the project.
 func TestTypeAndKeyOfACase(t *testing.T) {
 	dir := newExt(t)
 	put(t, dir, "main.lua", "doska.rule.status(function(e) return doska.refuse(e.issue.type .. \" \" .. e.issue.key) end)")
@@ -255,7 +255,7 @@ func (c *capture) Ask(e *issue.RuleEvent) (_ []issue.RuleAnswer, err error) {
 	return nil, err
 }
 
-// The event the board builds holds what the description says, and nothing else.
+// The event the board builds holds exactly what the description says.
 func TestEventMatchesTheDescription(t *testing.T) {
 	c := &Case{Board: &Board{Project: "DEMO", Statuses: StandardStatuses}, From: "to_do", To: "done", Issue: map[string]any{
 		"estimate": int64(1), "estimate_hours": 1.5, "value": int64(2), "labels": []any{"a"}, "branches": []any{"b"},
@@ -345,7 +345,6 @@ func TestCommittedStub(t *testing.T) {
 	}
 }
 
-// Every function of the description is there for a rule, under doska.
 func TestBindingFollowsTheDescription(t *testing.T) {
 	var want []string
 	want = append(want, luaapi.Settings.Name)
@@ -375,7 +374,7 @@ doska.rule.status(function() return doska.refuse(table.concat(names, " ")) end)`
 	}
 }
 
-// The tables of the docs name the same fields and types as the description of the API, in both languages.
+// The doc tables name the same fields and types as the API description, in both languages.
 func TestDocsFollowTheDescription(t *testing.T) {
 	heading := regexp.MustCompile("^####? `(doska\\.[A-Za-z]+)`$")
 	row := regexp.MustCompile("^\\| `([a-z_]+\\??)` \\| `((?:[^`\\\\]|\\\\.)*)` \\|")

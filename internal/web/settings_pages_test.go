@@ -25,7 +25,7 @@ func getNoFollow(t *testing.T, srv *httptest.Server, tok, path string, cookies .
 	return resp, string(b)
 }
 
-// последнего, иначе первого неархивного; ?wf= — на Workspace
+// The last one, otherwise the first unarchived; ?wf= goes to Workspace.
 func TestSettingsRoutes(t *testing.T) {
 	srv, tok := i18nServer(t)
 

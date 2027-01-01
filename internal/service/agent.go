@@ -16,7 +16,7 @@ type AgentService struct {
 	users issue.UserRepo
 	units issue.UserUnits
 	acl   Access
-	now   func() time.Time // по часам хранилища истекает выдача имени
+	now   func() time.Time // name leases expire by the store's clock
 }
 
 func NewAgentService(repo issue.AgentRepo, users issue.UserRepo, units issue.UserUnits, acl Access, now func() time.Time) *AgentService {
@@ -29,19 +29,19 @@ func (s *AgentService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// неизвестное имя и отключённый агент — отказ
+// An unknown or disabled agent is refused.
 func (s *AgentService) Signer(ctx context.Context, name string) (string, error) {
 	return issue.SignerName(ctx, s.repo, s.users, name)
 }
 
-// сбой записи не портит
+// A failed write does no harm.
 func (s *AgentService) Touch(ctx context.Context, name string) {
 	if err := issue.TouchLease(ctx, s.units, s.repo, s.now(), name); err != nil && !i18n.Abandoned(ctx, err) {
 		log.Printf("срок имени агента не продлён: %v", err)
 	}
 }
 
-// Личный токен называет себя сам: берёт только общий токен или администратор.
+// A personal token names itself: only the shared token or an administrator claims.
 func (s *AgentService) Claim(ctx context.Context, in ClaimInputDTO) (*LeaseDTO, error) {
 	if PrincipalOf(ctx) != nil {
 		if err := s.requireAdmin(ctx); err != nil {
@@ -112,7 +112,7 @@ func (s *AgentService) List(ctx context.Context) ([]*AgentDTO, error) {
 	return out, nil
 }
 
-// псевдоним без своей роли берёт роль основного
+// An alias without a role of its own takes the role of the main name.
 func (s *AgentService) RoleOf(ctx context.Context) (map[string]string, error) {
 	all, err := s.repo.Agents(ctx)
 	if err != nil {
@@ -156,7 +156,7 @@ func (s *AgentService) SetRole(ctx context.Context, id int64, role string) error
 	return issue.SetAgentRole(ctx, s.units, id, role)
 }
 
-// lang — язык причин отказа
+// lang is the language of the refusal reasons.
 func (s *AgentService) Cleanup(ctx context.Context, in CleanupInputDTO, lang string) (*CleanupDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err

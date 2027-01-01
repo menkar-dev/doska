@@ -59,7 +59,7 @@ func TestEventWritersTakeCatalogKeys(t *testing.T) {
 	}
 	delete(used, i18n.EvJoinKey)
 	delete(used, i18n.EvJoinSemi)
-	// no longer written, but the journals of existing boards hold them
+	// Not written any more, but journals of existing boards hold them.
 	for _, k := range []string{"au.github_token", "au.github_off", "au.github_repo", "au.github_repo_off"} {
 		used[k] = true
 	}

@@ -35,7 +35,7 @@ func TestAPIMetaCategories(t *testing.T) {
 	}
 }
 
-// снимок вывода старого шаблона: форма SVG не должна измениться
+// The SVG shape must not change from what the old template produced.
 func TestTypeIconSnapshot(t *testing.T) {
 	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(nil)).Funcs((*app)(nil).rightFuncs(context.Background())).Funcs(langFuncs("en", i18n.FallbackNames("en"))).ParseFS(webFS, "web/layout.html")
 	if err != nil {
@@ -49,7 +49,7 @@ func TestTypeIconSnapshot(t *testing.T) {
 		{"story", "#2f9e6a", `<path d="M4.5 3.5h5v7.5L7 9.2l-2.5 1.8z" fill="#fff"/>`},
 		{"epic", "#8146d8", `<path d="M8 2.5 4 8h3l-1 3.5L10 6H7z" fill="#fff"/>`},
 		{"subtask", "#3b93cf", `<rect x="3" y="3" width="5" height="5" rx="1" fill="none" stroke="#fff" stroke-width="1.3"/><rect x="6" y="6" width="5" height="5" rx="1" fill="#fff"/>`},
-		{"zork", "#3d7be6", task}, // незнакомый тип — иконка по умолчанию
+		{"zork", "#3d7be6", task}, // an unknown type gets the default icon
 	}
 	for _, c := range cases {
 		var b bytes.Buffer

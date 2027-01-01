@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// custom fields on the search page: off until chosen in "Columns", then sortable and settable for the selected rows
+// Custom fields on search are off until chosen in "Columns", then sortable and settable for selected rows.
 func TestBrowserCustomListColumns(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("infra", "Infrastructure")

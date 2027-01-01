@@ -18,8 +18,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Ответы и дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestBulkCorpus.
+// Responses and the table dump are compared byte for byte.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run TestBulkCorpus.
 func TestBulkCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -62,7 +62,7 @@ func TestBulkCorpus(t *testing.T) {
 	type obj struct {
 		ID int64 `json:"id"`
 	}
-	// lang=ru — кука tb_lang
+	// lang=ru is the tb_lang cookie.
 	rest := func(name, method, path string, body any, lang string) []byte {
 		t.Helper()
 		fmt.Fprintf(&out, "## %s [%s]\n", name, lang)
@@ -348,7 +348,7 @@ func anyIDs(ids []int64) []any {
 	return out
 }
 
-// только REST: у MCP сессии, а значит и принципала, нет
+// REST only: MCP has no session and so no principal.
 func TestBulkRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t)
 	ctx := context.Background()

@@ -4,7 +4,7 @@ import "github.com/menkar-dev/doska/internal/issue"
 
 type ScreenFieldDTO struct {
 	Key string `json:"key"`
-	// only of custom fields
+	// custom fields only
 	Name       string `json:"name,omitempty"`
 	FieldType  string `json:"field_type,omitempty"`
 	OnCreate   bool   `json:"on_create"`

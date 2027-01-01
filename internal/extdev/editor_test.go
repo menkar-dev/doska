@@ -49,7 +49,7 @@ const manifestText = `{
   ]
 }`
 
-// The board's editor says what `doska ext pack` says, and knows the line.
+// The board editor says what `doska ext pack` says and knows the line.
 func TestCheckAnswersAsPack(t *testing.T) {
 	manifest := func(old, new string) []extension.File {
 		return with("manifest.json", strings.Replace(manifestText, old, new, 1))
@@ -128,7 +128,7 @@ func TestRunAllStops(t *testing.T) {
 	}
 }
 
-// What a test file asks for is Go memory that the engine does not count: it has limits of its own.
+// Go memory of test cases is not counted by the engine, so it has its own limits.
 func TestCasesAreLimited(t *testing.T) {
 	const c = `local c = { from = "to_do", to = "done", want = "pass" } `
 	for name, x := range map[string]struct{ lua, want string }{
@@ -159,7 +159,7 @@ func TestCasesAreLimited(t *testing.T) {
 	}
 }
 
-// What the editor offers is what the description and the engine have: neither more nor less.
+// the editor offers exactly what the description and the engine have
 func TestEditorDataFollowsDescriptionAndEngine(t *testing.T) {
 	d := luaapi.ForEditor()
 	names := func(class string, tests bool) []string {

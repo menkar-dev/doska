@@ -13,7 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// invented values
 const testIssueSecret = "invented-issuing-secret-0123456789abcdef"
 
 func newSessionEnv(t *testing.T, mod ...func(*Config)) *agentsEnv {
@@ -115,7 +114,6 @@ func TestAgentTokenNeedsTheSecret(t *testing.T) {
 	log := captureLog(t)
 	e := newSessionEnv(t)
 	tok := e.token(t, "dev")
-	// the secret alone reads nothing, and a token issues nothing
 	for _, path := range []string{"/api/v1/issues", "/api/v1/users", "/api/v1/audit", "/"} {
 		resp, _ := do(t, "GET", e.srv.URL+path, "", header(issueHeader, testIssueSecret), bearer(testIssueSecret))
 		if resp.StatusCode != 401 && resp.StatusCode != 303 {
@@ -155,7 +153,7 @@ func TestAgentTokenOnlyForAgents(t *testing.T) {
 			t.Errorf("%v: %d %s", body, code, out)
 		}
 	}
-	// no secret configured: nothing is issued and nothing already issued works
+	// Without a secret nothing is issued and issued tokens stop working.
 	off := newSessionEnv(t, func(c *Config) { c.IssueSecret = "" })
 	for _, s := range []string{"", testIssueSecret} {
 		if code, _, out := off.issue(t, s, map[string]any{"role": "dev"}); code != 401 {
@@ -186,7 +184,7 @@ func TestAgentTokenDoesNotAdminister(t *testing.T) {
 func TestAgentTokenExpiryAndRenewal(t *testing.T) {
 	e := newSessionEnv(t, func(c *Config) { c.AgentTokenTTL = time.Hour })
 	idle, busy := e.token(t, "dev"), e.token(t, "dev")
-	// use renews, silence does not
+	// Use renews the token, silence does not.
 	for range 3 {
 		e.advance(40 * time.Minute)
 		if rest, mcp := e.works(t, busy.Token); rest != 200 || mcp != 200 {
@@ -196,14 +194,14 @@ func TestAgentTokenExpiryAndRenewal(t *testing.T) {
 	if rest, mcp := e.works(t, idle.Token); rest != 401 || mcp != 401 {
 		t.Fatalf("expired token: %d %d", rest, mcp)
 	}
-	// the name of the dead token is free, the name of the live one is not
+	// Only the name of the dead token is free.
 	if code, d, out := e.issue(t, testIssueSecret, map[string]any{"role": "dev", "name": idle.Name}); code != 201 {
 		t.Fatalf("name of an expired token: %d %v %s", code, d, out)
 	}
 	if code, _, _ := e.issue(t, testIssueSecret, map[string]any{"role": "dev", "name": busy.Name}); code != 409 {
 		t.Fatalf("name of a live token: %d", code)
 	}
-	// no renewal past a day
+	// Renewal stops after a day.
 	for range 40 {
 		e.advance(40 * time.Minute)
 		e.works(t, busy.Token)
@@ -222,7 +220,7 @@ func TestAgentTokenRevoke(t *testing.T) {
 	if rest, mcp := e.works(t, a.Token); rest != 401 || mcp != 401 {
 		t.Fatalf("revoked: %d %d", rest, mcp)
 	}
-	// an administrator frees the name: the token standing on it dies
+	// Freeing the name kills the token that holds it.
 	e.admin.want(t, "POST", "/api/v1/agents/release", map[string]any{"name": b.Name}, 200)
 	if rest, mcp := e.works(t, b.Token); rest != 401 || mcp != 401 {
 		t.Fatalf("released by an administrator: %d %d", rest, mcp)
@@ -244,7 +242,7 @@ func TestAgentTokenSecretRotation(t *testing.T) {
 	if rest, mcp := restart(other).works(t, tok); rest != 401 || mcp != 401 {
 		t.Fatalf("after the change: %d %d", rest, mcp)
 	}
-	// what the start does: going back to the old secret revives nothing
+	// Going back to the old secret at start revives nothing.
 	if err := e.svc.Agents().RevokeSessions(t.Context(), service.SecretGen(other)); err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +251,6 @@ func TestAgentTokenSecretRotation(t *testing.T) {
 	}
 }
 
-// Two agents of one session: one token, one header, two names.
 func TestAgentTokenNames(t *testing.T) {
 	e := newSessionEnv(t)
 	task := e.task(t)
@@ -301,7 +298,6 @@ func TestAgentTokenNames(t *testing.T) {
 	if got := e.authors(t, task); got != want {
 		t.Errorf("authors: %s, want %s", got, want)
 	}
-	// the other session neither takes nor returns these names
 	if ok, out := rpc(other.Token, "claim_agent", map[string]any{"role": "review"}); ok {
 		t.Errorf("a held name was given out: %s", out)
 	}
@@ -319,7 +315,6 @@ func TestAgentTokenNames(t *testing.T) {
 	}
 }
 
-// The rights are those of the name that signs.
 func TestAgentTokenRightsOfTheName(t *testing.T) {
 	e := newSessionEnv(t)
 	task := e.task(t)
@@ -341,7 +336,6 @@ func TestAgentTokenRightsOfTheName(t *testing.T) {
 	}
 }
 
-// The secret holder is never locked out, whatever strangers from the same address spend.
 func TestAgentTokenLimiterSparesTheSecret(t *testing.T) {
 	l := NewLimiter(2, time.Hour)
 	e := newSessionEnv(t, func(c *Config) { c.issueLimiter = l })
@@ -353,7 +347,7 @@ func TestAgentTokenLimiterSparesTheSecret(t *testing.T) {
 	if codes[401] != 2 || codes[429] != 3 {
 		t.Fatalf("wrong secrets: %v", codes)
 	}
-	// and the queue of that address is full
+	// The queue of that address is now full.
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	for range slowQueue {
@@ -368,7 +362,6 @@ func TestAgentTokenLimiterSparesTheSecret(t *testing.T) {
 	e.token(t, "dev")
 }
 
-// What the name of a token becomes after the issue ends the token, or that name of it.
 func TestAgentTokenNameChangesLater(t *testing.T) {
 	for what, change := range map[string]string{"made an administrator": `role = 'admin'`, "disabled": `disabled_at = '2026-01-01T00:00:00Z'`, "not an agent": `kind = 'human'`} {
 		t.Run(what, func(t *testing.T) {
@@ -415,7 +408,7 @@ func TestAgentTokenNameChangesLater(t *testing.T) {
 	}
 }
 
-// A name claimed later is not kept by the use of the token.
+// A name claimed later is not kept alive by using the token.
 func TestAgentTokenExtraNameLapses(t *testing.T) {
 	e := newSessionEnv(t, func(c *Config) { c.AgentTokenTTL = time.Hour })
 	s := e.token(t, "dev")

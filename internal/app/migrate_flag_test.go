@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// flag.Parse() не должен отвергать -migrate до того, как main посмотрит os.Args
+// flag.Parse() must accept -migrate before main looks at os.Args
 func TestMigrateFlagIsParsed(t *testing.T) {
 	if os.Getenv("TASKBOARD_TEST_MIGRATE_CHILD") == "1" {
 		os.Args = []string{"doska", "-migrate"}

@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// layoutBreak is a fault made on purpose and the answer the probe owes to it.
 type layoutBreak struct {
 	name   string
 	lanes  string
@@ -16,10 +15,10 @@ type layoutBreak struct {
 	moved  bool // the board is scrolled
 	css    string
 	rule   string
-	where  string // a part of the name of the text's element or of the box
+	where  string // part of the name of the text's element or box
 }
 
-// The first three are the faults the owner found on screenshots: their old CSS is put back over the fix.
+// The first three are faults seen on screenshots: their old CSS is put back over the fix.
 var layoutBreaks = []layoutBreak{
 	{name: "DOSKA-404: a collapsed column shows its cards at size M", lanes: "none", folded: true,
 		css: `.board.m .col.collapsed > .card { display: flex !important; }`, rule: "shown", where: "article.card"},
@@ -46,8 +45,8 @@ var layoutBreaks = []layoutBreak{
 		css: `.yt-selbar[hidden] { display: flex !important; }`, rule: "shown", where: "yt-selbar"},
 }
 
-// TestBrowserLayoutGuardCatches breaks the board on purpose, one place at a time, and asks the probe: a guard that
-// stopped seeing is worse than none.
+// Breaks the board on purpose, one place at a time, and asks the probe: a guard that stopped seeing is
+// worse than none.
 func TestBrowserLayoutGuardCatches(t *testing.T) {
 	uiTest(t, func(u *U) {
 		project, sprint, _ := u.layoutDemo()
@@ -56,7 +55,7 @@ func TestBrowserLayoutGuardCatches(t *testing.T) {
 		}
 		u.login()
 		u.slowRefresh()
-		// without the open faults: here every answer counts
+		// Without the open faults, so every answer counts.
 		g := newLayoutGuard(u, layoutSkips)
 		g.setLang("en")
 		g.window(1366, false)

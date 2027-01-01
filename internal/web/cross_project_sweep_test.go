@@ -17,18 +17,17 @@ import (
 
 type sweepFixture struct {
 	mine, other, free, queued, theirs, child, comment, attachment, worklog, version, ownVersion, quick int64
-	// records of the actor itself in its project, by actor index
-	own   []sweepOwn
-	names []string
+	own                                                                                                []sweepOwn
+	names                                                                                              []string
 }
 
-// one of each per actor and per tool that changes it, so that one call does not starve another
+// One record per actor and changing tool, so one call does not starve another.
 type sweepOwn struct {
 	read, edit, drop, attachment, worklog, version, linked int64
 	sprint                                                 string
 }
 
-// Everything in "zebra" carries one of the words named() looks for.
+// Everything in "zebra" carries a word that named() looks for.
 func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	t.Helper()
 	ctx := context.Background()
@@ -44,7 +43,7 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 		ids[name] = int64(e.count(t, fmt.Sprintf(`SELECT id FROM users WHERE author = '%s'`, name)))
 		setRole(t, e.admin, "zebra", ids[name], "developer")
 	}
-	// subscribed while they still had a role there
+	// Subscribed while they still had a role there.
 	e.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", f.theirs), map[string]any{"assignee": "bot-one"}, 200)
 	f.comment = writtenID(t, e.admin.want(t, "POST", fmt.Sprintf("/api/v1/issues/%d/comments", f.theirs),
 		map[string]any{"text": "walrus talk @bot-one @bot-dev-1"}, 201))
@@ -67,9 +66,9 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	store.Must(t, e.st.Link(ctx, f.mine, "relates_to", f.theirs, "test"))
 	store.Must(t, e.st.Link(ctx, f.theirs, "parent_of", f.other, "test"))
 	store.Must(t, e.st.Link(ctx, f.theirs, "parent_of", f.child, "test"))
-	// closing "mine too" writes into the journal of the zebra issue
+	// Closing "mine too" writes into the journal of the zebra issue.
 	store.Must(t, e.st.Link(ctx, f.other, "blocks", f.child, "test"))
-	// and the zebra blocker closed and reopened writes into the journal of "mine"
+	// Closing and reopening the zebra blocker writes into the journal of "mine".
 	for _, status := range []string{"done", "in_progress"} {
 		e.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", f.theirs), map[string]any{"status": status}, 200)
 	}
@@ -108,7 +107,7 @@ func sweepBoard(t *testing.T, e *oneProject) (f sweepFixture) {
 	return f
 }
 
-// Two values per argument: one inside the token's project, one reaching for the closed one.
+// Two values per argument: one inside the token's project, one reaching into the closed one.
 func (f sweepFixture) samples() map[string][2]any {
 	both := func(v any) [2]any { return [2]any{v, v} }
 	n := f.theirs
@@ -118,7 +117,7 @@ func (f sweepFixture) samples() map[string][2]any {
 		"add": {[]any{f.mine}, []any{n}}, "remove": {[]any{f.mine}, []any{n}}, "blocked_by": {[]any{f.other}, []any{n}},
 		"project": {"infra", "zebra"}, "key": {"infra", "zebra"}, "sprint": {"S2", "S1"},
 		"version": {fmt.Sprint(f.ownVersion), fmt.Sprint(f.version)}, "fix_version": {"none", fmt.Sprint(f.version)},
-		// no word of the closed project: the answer to it is searched whole
+		// No word of the closed project here: the whole answer is searched for them.
 		"jql": {"project = infra", "project != infra"},
 		"q":   {"project = ", "sprint = S1 AND "}, "command": {"priority P1", "parent none"}, "filter": {"none", "1"},
 		"move_unfinished_to": {"backlog", "next"}, "workflow_id": both(1), "copy_from": both(1),
@@ -145,7 +144,6 @@ func (f sweepFixture) samples() map[string][2]any {
 	return m
 }
 
-// Where a tool means something else by the name.
 func (f sweepFixture) overrides(actor int) map[string][2]any {
 	o := f.own[actor]
 	return map[string][2]any{
@@ -168,13 +166,13 @@ func (f sweepFixture) overrides(actor int) map[string][2]any {
 	}
 }
 
-// Tools whose call inside the token's project is refused for a reason: the refusal has to say this.
+// Tools that refuse a call inside the token's project; the refusal has to say this.
 var sweepRefused = map[string]string{
 	"get_audit": "administrators only", "create_label": "administrators only", "update_label": "administrators only",
 	"create_project": "administrators only", "create_workflow": "administrators only", "save_workflow": "administrators only",
 	"set_project_workflow": "administrators only",
 	"claim_agent":          "already names", "release_agent": "already names",
-	// the sprints are shared with the closed project
+	// Sprints are shared with the closed project.
 	"complete_sprint": "forbidden", "start_sprint": "already running",
 }
 
@@ -191,7 +189,6 @@ type sweepTool struct {
 
 func (s sweepTool) reads() bool { return s.Annotations != nil && s.Annotations.ReadOnlyHint }
 
-// leak is foreign() without what the caller itself put into the call.
 func (e *oneProject) leak(out []byte, args map[string]any, ids ...int64) string {
 	text := string(out)
 	var said []string
@@ -235,7 +232,7 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 	if len(tools) < 40 {
 		t.Fatalf("tools/list: %d", len(tools))
 	}
-	// reads first, while nothing has been written; archiving the own project last
+	// Reads go first, before anything is written; archiving the own project goes last.
 	rank := func(x sweepTool) int {
 		switch {
 		case x.reads():

@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// «All projects» — включена хотя бы у одного видимого
+// "All projects" has a setting on when any visible project has it on.
 func TestBoardSettings(t *testing.T) {
 	st, srv := checklistBoard(t)
 	ctx := context.Background()
@@ -91,7 +91,7 @@ func TestBoardSettingsCollapseGroups(t *testing.T) {
 	}
 }
 
-// слияние идёт внутри транзакции
+// The merge runs inside the transaction.
 func TestBoardSettingsPartialWritesDoNotClobber(t *testing.T) {
 	st, _ := checklistBoard(t)
 	ctx := context.Background()

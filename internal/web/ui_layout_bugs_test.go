@@ -15,7 +15,7 @@ func TestBrowserDashboardAndBacklogSummaryLayout(t *testing.T) {
 		u.login()
 		u.viewport(1440, 900)
 		u.open("/dashboard")
-		// a title on a heading of a renamed person used to glue itself to the tag name
+		// A renamed person's title on a heading must not stick to the tag name.
 		if got := u.jsStr(`[...document.querySelectorAll(".report h2")].length + " " + new Set([...document.querySelectorAll(".report h2")].map((h) => getComputedStyle(h).fontWeight)).size`); got != "5 1" {
 			u.Errorf("заголовки и их насыщенности: %q", got)
 		}

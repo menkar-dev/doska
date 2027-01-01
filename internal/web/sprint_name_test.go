@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// у запланированного одно поле «конец»
 func TestSprintNameAndSingleEndField(t *testing.T) {
 	srv, st := newSecureServer(t)
 	store.Must(t, store.ErrOnly(st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"})))

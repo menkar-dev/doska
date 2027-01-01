@@ -62,7 +62,7 @@ func TestMarkdownTitleCannotInjectAttributesR5S3(t *testing.T) {
 	}
 }
 
-// рядом с буквой любого алфавита — не ссылка
+// A key next to a letter of any alphabet is not a link.
 func TestMarkdownKeysNextToNonASCIIR5S4(t *testing.T) {
 	refs := &mdRefs{prefix: func(p string) bool { return p == "DOSKA" }}
 	link := `<a href="/browse/DOSKA-12">DOSKA-12</a>`
@@ -104,7 +104,7 @@ func TestPlanIfUpdatedAtByKeyAndConflictR5(t *testing.T) {
 	}
 	call(t, srv, "POST", url, map[string]any{"add": []any{a}, "author": "claude-test",
 		"if_updated_at": map[string]string{strings.ToLower(ta.Key): ta.UpdatedAt}}, 200)
-	// 400, а не молчание
+	// A 400, never silence.
 	call(t, srv, "POST", url, map[string]any{"add": []any{b}, "author": "claude-test",
 		"if_updated_at": map[string]string{ta.Key: ta.UpdatedAt}}, 400)
 	call(t, srv, "POST", url, map[string]any{"add": []any{b}, "author": "claude-test",
@@ -119,7 +119,7 @@ func TestPlanUndoStartedTaskR5S7(t *testing.T) {
 	s, cur, _, _ := store.D46Store(t)
 	ctx := context.Background()
 	srv := d48Server(t, s)
-	// записью в базу: обычным путём из спринта начатую не вынуть
+	// Written to the database: a started task cannot leave a sprint the normal way.
 	started := store.D46Task(t, s, "Начатая", "in_progress", cur)
 	store.Must(t, store.ErrOnly(s.DB.Exec(`UPDATE tasks SET sprint = NULL WHERE id = ?`, started)))
 	plain := store.D46Task(t, s, "Обычная", "backlog", nil)
@@ -153,7 +153,7 @@ func TestPlanUndoStartedTaskR5S7(t *testing.T) {
 	if tk, _ := s.Get(ctx, plain); tk.SprintID != nil || tk.Status != "backlog" {
 		t.Fatalf("обычная после отмены: %+v", tk)
 	}
-	// undo не отменяет замок для того, что не remove
+	// Undo does not lift the lock for what is not a remove.
 	again := store.D46Task(t, s, "Ещё начатая", "review", cur)
 	call(t, srv, "POST", url, map[string]any{"remove": []any{again}, "author": "claude-test"}, 400)
 }

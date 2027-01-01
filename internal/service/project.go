@@ -44,7 +44,7 @@ func (s *ProjectService) List(ctx context.Context, includeArchived bool) ([]*Pro
 	return projectDTOs(issue.VisibleProjects(all, s.canSee(ctx))), nil
 }
 
-// скрытый отвечает как отсутствующий
+// A hidden project answers like a missing one.
 func (s *ProjectService) Get(ctx context.Context, key string) (*ProjectDTO, error) {
 	p, err := issue.LoadVisibleProject(ctx, s.repo, key, s.canSee(ctx))
 	return projectDTO(p), err
@@ -55,7 +55,7 @@ func (s *ProjectService) BoardSettings(ctx context.Context, project string) (Boa
 	return boardCfgDTO(c), err
 }
 
-// у скрытого проекта настройки нет, как у отсутствующего
+// A hidden project has no setting, like a missing one.
 func (s *ProjectService) boardRecs(ctx context.Context, project string) (map[string]issue.BoardRec, error) {
 	recs, err := s.repo.BoardRecs(ctx)
 	if project != "" && !s.acl.CanSee(ctx, project) {
@@ -64,7 +64,7 @@ func (s *ProjectService) boardRecs(ctx context.Context, project string) (map[str
 	return recs, err
 }
 
-// visible — проекты, которые видит читающий
+// visible are the projects the reader sees
 func (s *ProjectService) BoardBacklogShown(ctx context.Context, project string, visible []*ProjectDTO) bool {
 	recs, err := s.boardRecs(ctx, project)
 	if err != nil {
@@ -109,7 +109,7 @@ func (s *ProjectService) Update(ctx context.Context, key string, in ProjectInput
 	if err := s.requireAdminister(ctx, key); err != nil {
 		return nil, err
 	}
-	// switching moves cards and shows a plan first, so it is not an edit of a field
+	// Switching moves cards and shows a plan first, so it is more than an edit of a field.
 	if in.Mode != "" {
 		return nil, i18n.Invalid("err.project.mode_patch")
 	}
@@ -119,12 +119,12 @@ func (s *ProjectService) Update(ctx context.Context, key string, in ProjectInput
 	return s.Get(ctx, key)
 }
 
-// SetMode switches the project between the simple and the full mode; with DryRun only the plan.
+// With DryRun only the plan is returned.
 func (s *ProjectService) SetMode(ctx context.Context, key string, in ModeInputDTO) (*ModePlanDTO, error) {
 	if err := s.requireAdminister(ctx, key); err != nil {
 		return nil, err
 	}
-	// rules of extensions sleep in the simple mode, and a rule is not switched off by whom it restrains
+	// Extension rules sleep in simple mode, and whoever a rule restrains cannot switch it off.
 	if strings.TrimSpace(in.Mode) == issue.ModeSimple && s.extended != nil && !isPerson(ctx) {
 		on, err := s.extended(ctx, key)
 		if err != nil {
@@ -195,12 +195,12 @@ func (s *ProjectService) SetChecklists(ctx context.Context, project string, in m
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return nil, err
 	}
-	// a rule is not loosened by whom it restrains
+	// Whoever a rule restrains cannot loosen it.
 	v, err := issue.SetChecklists(ctx, s.units, project, checklistCfgs(in), isPerson(ctx), author)
 	return checklistViewDTOs(v), err
 }
 
-// BoardColumns is the saved choice; none for a hidden or unknown project.
+// Returns none for a hidden or unknown project.
 func (s *ProjectService) BoardColumns(ctx context.Context, project string) ([]issue.BoardColumn, error) {
 	if !s.acl.CanSee(ctx, project) {
 		return nil, nil
@@ -208,7 +208,7 @@ func (s *ProjectService) BoardColumns(ctx context.Context, project string) ([]is
 	return s.repo.BoardColumns(ctx, project)
 }
 
-// columns: nil — unchanged, empty — back to the default board
+// nil columns are unchanged, an empty list goes back to the default board
 func (s *ProjectService) SetBoardSettings(ctx context.Context, project string, show, collapse *bool, columns *[]BoardColumnDTO, author string) (BoardCfgDTO, error) {
 	if err := s.requireAdminister(ctx, project); err != nil {
 		return BoardCfgDTO{}, err

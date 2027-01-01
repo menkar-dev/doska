@@ -71,7 +71,7 @@ func TestBrowserEmptyColumnStrip(t *testing.T) {
 			u.Fatalf("strips: doing %d, review %d, ready %d", width("doing"), width("review"), width("ready"))
 		}
 
-		// over the strip the column opens, a drag that is given up closes it
+		// Over the strip the column opens, and a drag given up closes it.
 		over := fmt.Sprintf(`((src) => { const c = document.querySelector(src), dt = new DataTransfer();
   window.__dt = dt;
   c.dispatchEvent(new DragEvent("dragstart", {bubbles: true, cancelable: true, dataTransfer: dt}));
@@ -98,7 +98,7 @@ func TestBrowserEmptyColumnStrip(t *testing.T) {
 			u.Errorf("review has a card and is %d wide", width("review"))
 		}
 
-		// a strip opens by hand and closes again
+		// A strip opens by hand and closes again.
 		u.clickJS(`.board .colh[data-col="ready"] .vt`)
 		u.wait("opened", `!document.querySelector('.board .colh[data-col="ready"]').classList.contains("collapsed")`)
 		u.open("/?project=strips&sprint=")

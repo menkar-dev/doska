@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Перетаскивание двумя шагами: счётчик задач эпика приходит от сервера между dragstart и броском.
+// Drag in two steps: the epic's issue counter arrives from the server between dragstart and drop.
 const dragStartJS = `((sel) => {
   const s = document.querySelector(sel);
   if (!s) return "нет " + sel;
@@ -88,7 +88,7 @@ func (u *U) mvUndo(t *service.TaskDTO, at int64) {
 	u.inSprint(t, at)
 }
 
-// Выбор спринта кнопкой нижней панели; подтверждение может приняться само.
+// Chooses a sprint with the bottom panel button; the confirmation may accept itself.
 func (u *U) toSprint(value, toast string) {
 	u.click("[data-bulk] [data-sprint-pick=bulk]")
 	u.wait("выбор", `!!document.querySelector(".combo [data-value='`+value+`']")`)
@@ -103,7 +103,7 @@ func TestBrowserBacklogDrag(t *testing.T) {
 		u.login()
 		u.open("/backlog")
 
-		// порядок меняется броском на строку
+		// Order changes by a drop on a row.
 		u.dragStart(mvRow(w.b3))
 		if r := u.dragDrop(mvRow(w.b2), 0.1); !r.Accepted || !r.Marked {
 			u.Errorf("порядок: %+v", r)
@@ -111,7 +111,7 @@ func TestBrowserBacklogDrag(t *testing.T) {
 		u.wait("порядок", `(() => { const ids = [...document.querySelectorAll("ol.ranked li.row")].map((x) => x.dataset.id); return ids.indexOf("`+id(w.b3.ID)+`") < ids.indexOf("`+id(w.b2.ID)+`"); })()`)
 		u.inSprint(w.b3, 0)
 
-		// в спринт — галочками и кнопкой нижней панели
+		// Into the sprint with checkboxes and the bottom panel button.
 		u.wait("строка", `!!document.querySelector(`+jsq(mvRow(w.b1))+`)`)
 		tick(u, w.b1, w.b2)
 		if u.jsStr(`getComputedStyle(document.querySelector("[data-bulk]")).position`) != "fixed" {
@@ -161,7 +161,7 @@ func TestBrowserSprintsDrag(t *testing.T) {
 		if r := u.dragDrop(backlog+" h2", 0.5); r.Accepted || r.Marked {
 			u.Errorf("свой же список принимает бросок: %+v", r)
 		}
-		u.mvDrag(mvRow(w.b1), next+" h2") // пустой спринт
+		u.mvDrag(mvRow(w.b1), next+" h2") // empty sprint
 		u.waitToast("→ Sprint 5", false)
 		u.inSprint(w.b1, w.next.ID)
 		u.wait("перерисовка", `!!document.querySelector(`+jsq(next+" "+mvRow(w.b1))+`)`)
@@ -183,7 +183,7 @@ func TestBrowserSprintsDrag(t *testing.T) {
 		u.waitToast("2 tasks added to Sprint 4", false)
 		u.mvUndo(w.b2, 0)
 
-		// начатая уходит в бэклог через To Do, и об этом сказано
+		// A started issue goes to the backlog through To Do, and this is said.
 		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.wip))+`)`)
 		u.mvDrag(mvRow(w.wip), backlog+" h2")
 		u.waitToast("Started work went back through To Do", false)
@@ -193,7 +193,7 @@ func TestBrowserSprintsDrag(t *testing.T) {
 			u.Errorf("после Undo статус: %s", got.Status)
 		}
 
-		// сделанную из идущего не вынуть: не тащится, а в пакете отказ всего пакета
+		// A done issue of the running sprint cannot be taken out: it does not drag, and a batch is refused whole.
 		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.done))+`)`)
 		tick(u, w.todo, w.done)
 		u.wait("причина над панелью", `/Nothing changed. .*finished work stays/.test((document.querySelector(".bar-why") || {}).textContent) && document.querySelector("[data-bulk-sprint-remove]").getAttribute("aria-disabled") === "true"`)
@@ -339,7 +339,7 @@ func TestBrowserPlanStrip(t *testing.T) {
 		u.inSprint(child, later6.ID)
 		u.inSprint(epic, 0)
 
-		// отказ: сделанная из идущего не уходит
+		// Refused: a done issue does not leave the running sprint.
 		u.wait("перерисовка", `!!document.querySelector(`+jsq(mvRow(w.done))+`)`)
 		u.dragStart(mvRow(w.done))
 		u.wait("отказ в ячейке", `/finished work stays/.test(document.querySelector(`+jsq(later+" span")+`).textContent) && document.querySelector(`+jsq(later)+`).classList.contains("no")`)
@@ -375,7 +375,7 @@ func TestBrowserBoardToBacklog(t *testing.T) {
 			u.Errorf("после Undo статус: %s", got.Status)
 		}
 
-		// отмеченные вместе; сделанная не даёт уйти никому
+		// Marked together; a done one lets nobody leave.
 		u.open("/")
 		u.wait("перерисовка", `!!document.querySelector(`+jsq(card(w.done))+`)`)
 		tick := func(list ...*service.TaskDTO) {

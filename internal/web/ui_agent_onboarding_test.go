@@ -49,7 +49,7 @@ func (u *U) role(project string, user int64, role string) {
 	}
 }
 
-// menu presses an item of a <details> menu: "me", "more", "yt-filters"
+// menu presses an item of a <details> menu: "me", "more", "yt-filters".
 func (u *U) menu(name, sel string) {
 	u.wait("the menu "+name, `!!document.querySelector("details.`+name+`")`)
 	if !u.jsBool(`document.querySelector("details.` + name + `").open`) {
@@ -102,7 +102,7 @@ func TestBrowserAgentOnboarding(t *testing.T) {
 		u.setValue(`[data-member-add] [name=role]`, "developer")
 		u.click(`[data-member-add] button`)
 		u.confirmRights()
-		u.waitToast("Members saved", false) // иначе его примет ожидание смены роли
+		u.waitToast("Members saved", false) // Otherwise the wait for the role change takes it.
 		u.wait("участник", `!!document.querySelector('#people tr[data-label="bot-docs"]')`)
 		if c := u.asToken(tok, "POST", "/api/v1/issues", task); c != 201 {
 			t.Errorf("с ролью Developer: %d, ждали 201", c)
@@ -222,7 +222,7 @@ func TestBrowserProjectAdmin(t *testing.T) {
 	})
 }
 
-// confirms the preview that stands between a change and its saving
+// Confirms the preview between a change and its saving.
 func (u *U) confirmRights() {
 	u.wait("показ последствий", `document.querySelector("#dlg-rights").open`)
 	u.click(`#dlg-rights button.primary`)
@@ -286,7 +286,7 @@ func TestBrowserPermissions(t *testing.T) {
 	})
 }
 
-// UI_SHOTS=каталог
+// UI_SHOTS=directory
 func TestBrowserAccessShots(t *testing.T) {
 	dir := os.Getenv("UI_SHOTS")
 	if dir == "" {

@@ -9,12 +9,12 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// пока их домены не перенесены из хранилища
+// until their domains leave the store
 type TaskExtras interface {
 	Extras(ctx context.Context, id int64) (*store.TaskExtras, error)
 }
 
-// Видимость и права записи — через Access; в SQL списка видимость — предикат из принципала.
+// Access holds visibility and write rights; the SQL of a list filters by a predicate from the principal.
 type TaskService struct {
 	// the addresses of a pull request, built by the connector of its server
 	pullURL func(server, path string, number int) (string, string)
@@ -47,7 +47,7 @@ func (s *TaskService) canSee(ctx context.Context) func(string) bool {
 	return func(p string) bool { return s.acl.CanSee(ctx, p) }
 }
 
-// невидимая отвечает как несуществующая
+// An invisible issue answers like a missing one.
 func (s *TaskService) Get(ctx context.Context, id int64) (*issue.Task, error) {
 	return issue.LoadTask(ctx, s.repo, id, s.canSee(ctx))
 }
@@ -103,12 +103,11 @@ func (s *TaskService) List(ctx context.Context, f store.Filter) ([]*issue.Task, 
 	return s.repo.List(ctx, f)
 }
 
-// CardCounts reads the comments and files of a whole board at once.
 func (s *TaskService) CardCounts(ctx context.Context, project string) (map[int64]issue.CardCount, error) {
 	return s.repo.CardCounts(ctx, project)
 }
 
-// HasOwnIssue: is there an issue on which @assignee gives the caller anything.
+// Reports whether some issue has an @assignee that gives the caller anything.
 func (s *TaskService) HasOwnIssue(ctx context.Context) (bool, error) {
 	p := PrincipalOf(ctx)
 	if p == nil || !p.Rights.OwnAnywhere() {
@@ -130,17 +129,17 @@ func (s *TaskService) Summary(ctx context.Context, archivedProjects bool) (*issu
 
 func (s *TaskService) Assignees(ctx context.Context) ([]string, error) { return s.repo.Assignees(ctx) }
 
-// в том числе по прежнему ключу
+// former keys resolve too
 func (s *TaskService) Resolve(ctx context.Context, ref string) (int64, error) {
 	return issue.ResolveVisible(ctx, s.repo, ref, s.canSee(ctx))
 }
 
-// nil и пустая строка — 0
+// nil and an empty string give 0
 func (s *TaskService) ResolveAny(ctx context.Context, v any) (int64, error) {
 	return issue.ResolveAny(v, func(ref string) (int64, error) { return s.Resolve(ctx, ref) })
 }
 
-// id нужен и тогда, когда перечитать задачу не вышло
+// the id is needed even when the issue cannot be read back
 type Created struct {
 	ID      int64
 	Task    *issue.Task
@@ -156,7 +155,7 @@ type Updated struct {
 
 func (u *Updated) Full() (*issue.Task, error) { return u.After, u.ReadErr }
 
-// связи — той же транзакцией
+// Links are written in the same transaction.
 func (s *TaskService) Create(ctx context.Context, in TaskCreateDTO) (*Created, error) {
 	id, warned, err := issue.Create(ctx, s.writes, in.model())
 	if err != nil {
@@ -170,7 +169,7 @@ func (s *TaskService) Create(ctx context.Context, in TaskCreateDTO) (*Created, e
 	return &Created{ID: id, Task: t}, nil
 }
 
-// С withBefore ошибка перечитывания после записи — не ошибка запроса (After == nil).
+// With withBefore a failed read-back after the write is no request error (After is nil).
 func (s *TaskService) Update(ctx context.Context, id int64, p TaskPatchDTO, withBefore bool) (*Updated, error) {
 	var before *issue.Task
 	var snap func(issue.Tx) error
@@ -206,7 +205,7 @@ func (s *TaskService) UndoMove(ctx context.Context, in UndoMoveDTO) (*store.Bulk
 	return s.Batched(ctx, in.IDs, false, out)
 }
 
-// для разбора команд, у которого своя форма входа
+// for command parsing, which has its own input shape
 func (s *TaskService) bulk(ctx context.Context, in issue.BulkInput) (*store.BulkResult, error) {
 	out, err := issue.Bulk(ctx, s.writes, in)
 	if err != nil {
@@ -215,7 +214,7 @@ func (s *TaskService) bulk(ctx context.Context, in issue.BulkInput) (*store.Bulk
 	return s.Batched(ctx, in.IDs, in.DryRun, out)
 }
 
-// после пробного прогона — из его транзакции, иначе перечитываются
+// After a dry run they come from its transaction, otherwise they are read again.
 func (s *TaskService) Batched(ctx context.Context, ids []int64, dry bool, out *issue.BatchOut) (*store.BulkResult, error) {
 	tasks, err := issue.BatchedTasks(ctx, s.repo, ids, dry, out)
 	if err != nil {

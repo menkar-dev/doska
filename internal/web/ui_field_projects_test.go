@@ -47,7 +47,7 @@ func TestBrowserSettingsFieldProjects(t *testing.T) {
 	})
 }
 
-// only with FIELD_SHOTS=<folder>
+// Only with FIELD_SHOTS=<folder>.
 func TestBrowserFieldProjectShots(t *testing.T) {
 	dir := os.Getenv("FIELD_SHOTS")
 	if dir == "" {

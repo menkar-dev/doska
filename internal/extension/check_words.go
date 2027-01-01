@@ -11,14 +11,12 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Said is a check in words, for the people of a project.
 type Said struct {
 	Name string // of the check
 	When string
 	Then string
 }
 
-// Speaker knows the words of one project.
 type Speaker struct {
 	Lang     string
 	Workflow *workflow.Workflow // nil: statuses are named by their keys
@@ -35,7 +33,6 @@ func (s *Speaker) list(items []string) string {
 		strings.Join(items[max(len(items)-1, 0):], "")
 }
 
-// value names what a word of the table refers to.
 func (s *Speaker) value(v string) string {
 	if v == luaapi.RefWho {
 		return s.tr("who")
@@ -103,7 +100,7 @@ func (s *Speaker) statuses(list []StatusIs) string {
 	return s.list(out)
 }
 
-// Say puts the table in words; nothing of the package runs.
+// Nothing of the package runs.
 func (s *Speaker) Say(c Check) Said {
 	when := []string{s.values(c.Event, func(v string) string { return s.tr("event." + v) })}
 	add := func(key string, has bool, text func() string) {
@@ -128,7 +125,6 @@ func (s *Speaker) Say(c Check) Said {
 	return Said{Name: c.Name, When: strings.Join(when, ", "), Then: s.then(c)}
 }
 
-// Script is what can be said of doska.rule.status.
 func (s *Speaker) Script() Said {
 	return Said{When: s.tr("event." + luaapi.EventStatus), Then: s.tr("script")}
 }

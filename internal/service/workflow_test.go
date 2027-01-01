@@ -54,7 +54,7 @@ func (r *fakeWfRepo) MovableTasks(context.Context, string, issue.MoveScope) ([]i
 	return nil, nil
 }
 
-// считает вызовы Write и отказывает с errWrote
+// Counts Write calls and fails with errWrote.
 type fakeUnits struct {
 	issue.AdminRepo
 	writes int
@@ -78,7 +78,7 @@ func (a fakeAccess) CanSee(_ context.Context, p string) bool { return a.visible[
 func (a fakeAccess) CanAnyAuthor(context.Context) bool       { return a.admin }
 func (a fakeAccess) Scoped(context.Context) bool             { return true }
 
-// Writer — администратор или читатель видимых проектов.
+// Writer is an administrator or a reader of the visible projects.
 func (a fakeAccess) Writer(context.Context) *Principal {
 	if a.admin {
 		return &Principal{Admin: true}

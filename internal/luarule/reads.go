@@ -11,17 +11,16 @@ import (
 	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
-// Reader answers a function of luaapi.Reads in the time that is left. The arguments are plain data, an issue is its key.
-// ErrTime and a LostError end the call; any other error is a fault of the script, with its line.
+// Reader answers a luaapi.Reads function within the time left; an issue is passed as its key.
+// ErrTime and LostError end the call, any other error is a fault of the script.
 type Reader func(name string, args []any, left time.Duration) (any, error)
 
-// List is a list with the field total.
 type List struct {
 	Items []any
 	Total int
 }
 
-// LostError: what the write runs in is broken, so the write cannot go on.
+// LostError means what the write runs in is broken and it cannot go on.
 type LostError struct{ Err error }
 
 func (e *LostError) Error() string { return e.Err.Error() }
@@ -32,10 +31,9 @@ func isLost(err error) bool {
 	return errors.As(err, &lost)
 }
 
-// ErrReads: a script cannot catch it, as it cannot catch the limit of time.
+// A script cannot catch it, as with the time limit.
 var ErrReads = &Error{Text: fmt.Sprintf("a rule reads the board at most %d times in one call", luaapi.MaxReads)}
 
-// reader is how the goroutine of a call asks the one that waits for it.
 type reader func(name string, args []any) (any, error)
 
 type boardAsk struct {
@@ -64,7 +62,6 @@ func askFor(asks chan<- boardAsk, gone <-chan struct{}, name string, args []any)
 	}
 }
 
-// readState is of one call.
 type readState struct {
 	made int
 	stop error // what ended the call: a script that catches it changes nothing
@@ -115,7 +112,7 @@ func registerReads(r *rt.Runtime, env *rt.Table, g *loaded, l Limits, read reade
 	return s
 }
 
-// MaxQuery is how long the text of a search and one value of it may be, in bytes.
+// in bytes: the text of a search and each of its values
 const MaxQuery = 4000
 
 func readArgs(name string, given []rt.Value) ([]any, error) {
@@ -144,7 +141,7 @@ func readArgs(name string, given []rt.Value) ([]any, error) {
 		if !ok {
 			return nil, errors.New("the first value must be an issue, such as e.issue")
 		}
-		// a neighbour in another project has no key, and nothing is known of its own neighbours
+		// a neighbour in another project has no key and shows no neighbours of its own
 		key := ""
 		if hidden, _ := tb.Get(rt.StringValue("hidden")).TryBool(); !hidden {
 			var err error

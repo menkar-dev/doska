@@ -18,7 +18,7 @@ func (u *U) luaFile(name string) {
 	u.wait("open "+name, fmt.Sprintf(`document.querySelector("[data-lua-files] .on [data-file]").dataset.file === %q`, name))
 }
 
-// luaPut puts the cursor after the first occurrence of a text and types there.
+// Puts the cursor after the first occurrence of a text and types there.
 func (u *U) luaPut(after, text string) {
 	u.js(fmt.Sprintf(`(() => {
 		const ls = [...document.querySelectorAll(".cm-line")], l = ls.find((x) => x.textContent.includes(%q));
@@ -30,7 +30,7 @@ func (u *U) luaPut(after, text string) {
 	if text != "" {
 		u.typeText(text)
 	}
-	// the editor scrolls to the cursor in the next frame, a click in between would miss
+	// The editor scrolls to the cursor in the next frame, and a click in between would miss.
 	u.js(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))`, nil)
 }
 
@@ -48,14 +48,14 @@ func TestBrowserLuaEditorFromTemplateToInstalled(t *testing.T) {
 			u.Errorf("the template: save %q", u.text("[data-lua-save]"))
 		}
 
-		// a mistake is named at its line while typing, and goes with it
+		// A mistake is named at its line while typing and goes away with it.
 		u.luaPut("event =", " )")
 		u.wait("the mistake", `document.querySelector("[data-lua-state]").textContent.includes("main.lua:3") && !!document.querySelector(".cm-lintRange-error")`)
 		u.key("Backspace")
 		u.key("Backspace")
 		u.wait("no mistake", `document.querySelector("[data-lua-state]").textContent === "No mistakes" && !document.querySelector(".cm-lintRange-error")`)
 
-		// members of the event, then statuses of the board as values
+		// Members of the event, then statuses of the board as values.
 		u.luaPut("is not there", "\ndoska.validate \"x\" { event = \"status\", run = function(e) local x = e.issue.")
 		u.wait("fields", `[...document.querySelectorAll(".cm-completionLabel")].some((x) => x.textContent === "estimate") && document.querySelector(".cm-tooltip-autocomplete").textContent.includes("integer?")`)
 		u.typeText("estimate == nil and e.to.key == \"")
@@ -74,10 +74,10 @@ func TestBrowserLuaEditorFromTemplateToInstalled(t *testing.T) {
 		u.nav(func() { u.clickJS(`[data-ext-version]`) })
 		u.wait("installed", luaReady)
 
-		// the next version takes the next number by itself and waits to be installed
+		// The next version takes the next number and waits to be installed.
 		u.luaPut("Nobody is assigned to", " the issue")
 		u.wait("next number", `document.querySelector("[data-lua-save]").textContent.includes("0.1.1") && !document.querySelector("[data-lua-save]").disabled`)
-		// somebody else has taken the number: refused once, then the next one is offered
+		// Somebody else took the number: refused once, then the next one is offered.
 		u.js(`(async () => {
 			const files = [...document.querySelectorAll("pre[data-name]")].map((p) => ({name: p.dataset.name, text: p.textContent.replace('"0.1.0"', '"0.1.1"')}));
 			await TB.api("POST", "/api/v1/extensions/asks-for-a-reviewer/versions", {files}); return 1; })()`, nil)
@@ -108,7 +108,7 @@ func TestBrowserLuaEditorKeyboardAndReaders(t *testing.T) {
 			u.Errorf("requests to other servers: %d", n)
 		}
 
-		// files come and go, another version asks before it drops what was typed
+		// Files come and go; switching versions asks before dropping what was typed.
 		u.js(`TB.api("POST", "/api/v1/extensions/keys/versions", {new: true, files: [...document.querySelectorAll("pre[data-name]")].map((p) => ({name: p.dataset.name, text: p.textContent}))}).then(() => 1)`, nil)
 		u.open("/settings/extensions/keys")
 		u.wait("editor", luaReady)

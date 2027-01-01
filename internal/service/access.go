@@ -10,15 +10,15 @@ import (
 type Access interface {
 	IsAdmin(ctx context.Context) bool
 	CanSee(ctx context.Context, project string) bool
-	// У общего токена и внутренних вызовов проверок по проекту нет.
+	// The shared token and internal calls are not checked against a project.
 	Scoped(ctx context.Context) bool
 	SeesAll(ctx context.Context) bool
-	// nil — проверок нет (общий токен, loopback, внутренний вызов).
+	// nil means no checks: the shared token, loopback or an internal call.
 	Writer(ctx context.Context) *issue.Principal
-	// чужие записи задач и стирание истории — только из интерфейса
+	// Others' work logs and the erasing of history are allowed from the UI only.
 	ViaUI(ctx context.Context) bool
 	CanAnyAuthor(ctx context.Context) bool
-	// пустой список — хотя бы в одном проекте (или администратор)
+	// An empty list asks for the permission in at least one project, or an administrator.
 	CanAll(ctx context.Context, perm string, projects []string) error
 }
 
@@ -51,7 +51,7 @@ func (principalAccess) CanAll(ctx context.Context, perm string, projects []strin
 		}
 		return i18n.Forbidden("err.forbidden.perm_any", perm)
 	}
-	// среди проектов могут быть невидимые пишущему
+	// The list may hold projects the writer cannot see.
 	for _, p := range projects {
 		if !w.CanSee(p) || !w.Can(perm, p) {
 			return i18n.Forbidden("err.forbidden.perm_all", perm)

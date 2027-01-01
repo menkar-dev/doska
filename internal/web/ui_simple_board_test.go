@@ -12,7 +12,7 @@ func (u *U) simpleProject(key, name string) {
 	u.api("POST", "/api/v1/projects", map[string]any{"key": key, "name": name, "mode": "simple"}, nil)
 }
 
-// the ids of a column's cards, top down
+// The card ids of a column, top down.
 func (u *U) column(key string) string {
 	return u.jsStr(fmt.Sprintf(`[...document.querySelectorAll('.sc[data-col=%s] .scard')].map((c) => c.dataset.id).join(" ")`, jsq(key)))
 }
@@ -29,7 +29,7 @@ func (u *U) waitColumns(want string) {
 	u.wait("columns "+want, fmt.Sprintf(`[...document.querySelectorAll(".sc")].map((s) => s.dataset.label).join(",") === %s`, jsq(want)))
 }
 
-// drags the card onto the upper half of the card before, or below the cards of the column
+// Drags the card onto the upper half of card before, or below the cards of the column.
 func (u *U) dragCard(id int64, col string, before int64) {
 	to := fmt.Sprintf(`.sc[data-col="%s"] h2`, col)
 	y := `r.bottom + 400`
@@ -63,7 +63,7 @@ func (u *U) addCard(col, title string) int64 {
 	u.fill(field, title)
 	u.key("Enter")
 	u.wait("card "+title, fmt.Sprintf(`[...document.querySelectorAll('.sc[data-col="%s"] .stitle')].some((a) => a.textContent === %s)`, col, jsq(title)))
-	// the field stays open for the next one, empty
+	// The field stays open and empty for the next card.
 	u.wait("the field is empty again", fmt.Sprintf(`document.querySelector(%s)?.value === ""`, jsq(field)))
 	return u.cardID(title)
 }
@@ -73,7 +73,7 @@ func TestBrowserSimpleBoardCards(t *testing.T) {
 		u.simpleProject("fair", "Winter fair")
 		u.login()
 		u.open("/?project=fair")
-		// an empty board asks for the first card
+		// An empty board asks for the first card.
 		u.wait("the field of the first column", `document.activeElement.matches('.sc[data-col="todo"] .comp textarea')`)
 		a := u.addCard("todo", "Book the yard")
 		b := u.addCard("todo", "Print posters")
@@ -149,7 +149,7 @@ func TestBrowserSimpleBoardColumns(t *testing.T) {
 		names[i-1], names[i] = names[i], names[i-1]
 		u.waitColumns(strings.Join(names, ","))
 
-		// dragged by its head onto the first one
+		// Dragged by its head onto the first one.
 		var accepted bool
 		u.js(`(() => { const h = document.querySelector('.sc[data-col="ask_the_school"] h2'), t = document.querySelector('.sc[data-col="todo"]'), dt = new DataTransfer();
   const fire = (el, type) => { const r = el.getBoundingClientRect();
@@ -221,7 +221,7 @@ func TestBrowserSimpleBoardPhone(t *testing.T) {
 	})
 }
 
-// opens the board of a simple project with one card
+// Opens the board of a simple project with one card.
 func (u *U) fairBoard() {
 	u.simpleProject("fair", "Winter fair")
 	u.task("fair", "Stage lights", nil)
@@ -230,7 +230,7 @@ func (u *U) fairBoard() {
 	u.wait("the card", `!!document.querySelector(".scard")`)
 }
 
-// what the 15 s timer does, waited for
+// What the 15 s timer does, waited for.
 func (u *U) rereadBoard() {
 	var done bool
 	u.js(`(window.__old = document.querySelector(".sc"), TB.refresh().then(() => !window.__old.isConnected))`, &done)

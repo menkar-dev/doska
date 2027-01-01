@@ -19,7 +19,7 @@ func TestBrowserUsageStatistics(t *testing.T) {
 			return u.jsInt(`Number(document.querySelector('[data-counter="` + name + `"] td .num')?.textContent ?? 0)`)
 		}
 
-		// off: the browser sends nothing
+		// Off: the browser sends nothing.
 		u.open("/backlog?group=epic")
 		if u.jsBool(`document.body.hasAttribute("data-usage")`) {
 			u.Fatalf("on by default")
@@ -45,7 +45,7 @@ func TestBrowserUsageStatistics(t *testing.T) {
 		u.click(`#dlg-issue [data-dialog-close]`)
 		u.js(`TBUsage.send()`, nil)
 
-		// the batch travels on its own, so the page is asked again until it is there
+		// The batch travels on its own, so the page is asked until it is there.
 		for i := 0; ; i++ {
 			u.open("/settings/usage")
 			if week("use.fold_all") == 1 && week("use.filters_popup") == 1 && week("form.issue.dropped") == 1 {
@@ -61,7 +61,7 @@ func TestBrowserUsageStatistics(t *testing.T) {
 		}
 
 		if dir := shotDir(); dir != "" {
-			// a few more so that the bars differ
+			// A few more so the bars differ.
 			for _, p := range []string{"/", "/", "/", "/backlog", "/backlog", "/search?jql=text+~+zzz", "/reports"} {
 				u.open(p)
 			}

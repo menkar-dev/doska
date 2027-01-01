@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Имена выдуманные.
+// The names are made up.
 func TestPermissionServiceOnStore(t *testing.T) {
 	defer store.FastPasswords()()
 	st, err := store.OpenMem(t, 0)
@@ -80,7 +80,7 @@ func TestPermissionServiceOnStore(t *testing.T) {
 	wantErr("имя схемы занято", err, i18n.ErrConflict)
 	off := false
 	_, err = ps.UpdateScheme(ctx, sc.ID, SchemePatchDTO{Default: &off})
-	must(err) // Strict и так не по умолчанию
+	must(err) // Strict is off by default anyway.
 	schemes, err := ps.Schemes(ctx)
 	must(err)
 	var def int64
@@ -122,7 +122,7 @@ func TestPermissionServiceOnStore(t *testing.T) {
 		ProjectMemberInputDTO{SubjectKind: issue.SubjectUser, Subject: strconv.FormatInt(gil, 10), Role: issue.RoleKeyViewer})), i18n.ErrForbidden)
 	wantErr("схема проекта от участника", saved(ps.SetProjectScheme(member, "bravo", ProjectSchemeInputDTO{})), i18n.ErrForbidden)
 
-	// правка в том же запросе прав не меняет, новый запрос её видит
+	// An edit does not change the rights within the same request; a new request sees it.
 	req := WithRightsCache(ctx)
 	if !ps.Can(req, gil, issue.PermBrowse, "bravo") {
 		t.Fatal("gil читатель bravo")

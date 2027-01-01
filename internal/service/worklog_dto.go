@@ -14,11 +14,11 @@ type WorklogDTO struct {
 }
 
 type LogWorkInputDTO struct {
-	Time      string   `json:"time"` // «1h 30m»; или Hours
+	Time      string   `json:"time"` // "1h 30m"; or use Hours
 	Hours     float64  `json:"hours"`
-	Day       string   `json:"day"` // YYYY-MM-DD, по умолчанию сегодня
+	Day       string   `json:"day"` // YYYY-MM-DD, today by default
 	Comment   string   `json:"comment"`
-	Remaining *float64 `json:"remaining_hours"` // nil — уменьшить на списанное
+	Remaining *float64 `json:"remaining_hours"` // nil: reduce by the logged time
 	Author    string   `json:"author"`
 }
 

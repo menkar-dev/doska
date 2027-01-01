@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Names as long as the board lets them be: a title of 200 characters, a sprint, a label and a status of 60, a person and a
+// Names as long as the board allows: a title of 200 characters; sprint, label and status of 60; person and
 // project of 80.
 const (
 	longEpicEN  = "Vaccination reminders for every pet: by text message, by e-mail and by a call from the front desk"
@@ -28,7 +28,7 @@ const (
 	longColumn  = "Waiting for the stalls to arrive from the northern warehouse"
 )
 
-// what Markdown can do to the width of a page
+// What Markdown can do to the width of a page.
 const longText = `Three reminders in one morning look like spam: the owner unsubscribes and the pets miss their vaccines.
 
 | Pet | Vaccine | Due | Channel | Sent at | Result | Note of the front desk |
@@ -53,11 +53,11 @@ type layoutWorld struct {
 	Demo, Long, Simple string
 	Blank              string // a project with nothing in it
 	Active, Closed     int64
-	Issue, Rich        int64 // an issue of the demo with its history, and the one with every long thing
+	Issue, Rich        int64 // an issue of the demo with history, and the one with every long thing
 	Card               int64 // of the simple board
 }
 
-// layoutDemo installs the demo project and finds its running sprint and its last closed one.
+// Installs the demo project and finds its running sprint and last closed one.
 func (u *U) layoutDemo() (project string, active, closed int64) {
 	var demo service.DemoDTO
 	u.api("POST", "/api/v1/demo", map[string]any{}, &demo)
@@ -79,14 +79,14 @@ func (u *U) layoutDemo() (project string, active, closed int64) {
 	return demo.Project, active, closed
 }
 
-// layoutWorld is the demo project plus what the demo is too tidy for: names at their limits, a column over its limit,
-// blocked and overdue cards, an empty column, wide Markdown, and a simple project.
+// The demo project plus what it is too tidy for: names at their limits, a column over its limit, blocked and
+// overdue cards, an empty column, wide Markdown and a simple project.
 func (u *U) layoutWorld() *layoutWorld {
 	w := &layoutWorld{Long: "north", Simple: "fair", Blank: "blank"}
-	// first: beside another project the demo does not start its sprint
+	// First: beside another project the demo does not start its sprint.
 	w.Demo, w.Active, w.Closed = u.layoutDemo()
 	u.project(w.Blank, "Blank")
-	// one sprint runs at a time, so the long name goes to the demo's
+	// One sprint runs at a time, so the long name goes to the demo's.
 	u.api("PATCH", "/api/v1/sprints/"+id(w.Active), map[string]any{"name": longSprint}, nil)
 	var hit struct {
 		Items []*service.TaskDTO `json:"items"`
@@ -100,9 +100,9 @@ func (u *U) layoutWorld() *layoutWorld {
 		u.Fatalf("the person: %v", err)
 	}
 
-	// from today, as the demo's are: a timeline looks the same on any day
+	// From today, like the demo's, so the timeline looks the same on any day.
 	day := func(n int) string { return time.Now().AddDate(0, 0, n).Format(store.DateLayout) }
-	// the demo process is walked step by step
+	// The demo process is walked step by step.
 	path := map[string][]string{"in_progress": {"in_progress"}, "review": {"in_progress", "review"}, "qa": {"in_progress", "review", "qa"},
 		"done": {"in_progress", "review", "qa", "done"}, "waiting_owner": {"waiting_owner"}}
 	add := func(title, status string, extra map[string]any) int64 {

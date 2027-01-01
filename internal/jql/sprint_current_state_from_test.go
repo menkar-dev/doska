@@ -57,7 +57,7 @@ func TestSprintCurrentStateFromBacklog(t *testing.T) {
 	}
 }
 
-// Шаг sprint не открывает запрещённый переход.
+// A sprint step does not open a forbidden transition.
 func TestSprintStepDoesNotBypassWorkflow(t *testing.T) {
 	s := store.NewTestStore(t)
 	id, _ := strict3(t, s, "strict3")
@@ -89,7 +89,7 @@ func TestAlreadyInSprintUnchanged(t *testing.T) {
 	}
 }
 
-// Прямой Backlog → In Progress разрешён, а To Do → In Progress нет.
+// Backlog to In Progress directly is allowed, To Do to In Progress is not.
 func TestDirectTransitionStillAllowed(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

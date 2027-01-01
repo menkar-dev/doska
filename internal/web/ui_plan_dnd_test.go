@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// HTML5 DnD событиями с общим DataTransfer (как dragJS доски)
+// HTML5 DnD by events with a shared DataTransfer, like the board's dragJS.
 const planDragJS = `((src, dst, frac) => {
   const s = document.querySelector(src), d = document.querySelector(dst);
   if (!s) return {err: "нет " + src};

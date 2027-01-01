@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// issue creates one and gives its key; more goes over the plain task of the project infra.
 func (e *extEnv) issue(t *testing.T, title string, more map[string]any) (int64, string) {
 	t.Helper()
 	body := map[string]any{"title": title, "project": "infra", "ack_warnings": true}
@@ -67,7 +66,7 @@ func TestRulesOfNeighboursOnABoard(t *testing.T) {
 			first = key
 		}
 	}
-	// one write: every issue sees the ones moved before it
+	// One write: every issue sees the ones moved before it.
 	out := string(e.owner.want(t, "POST", "/api/v1/issues/bulk", map[string]any{"ids": ids[:3], "status": "in_progress"}, 400))
 	has(t, "bulk", out, "sam has 2 in progress: "+first, "flow/work_limit")
 	for _, id := range ids[:2] {
@@ -89,7 +88,6 @@ func TestRulesOfNeighboursOnABoard(t *testing.T) {
 	}
 }
 
-// say puts what a script finds into the text of a refusal.
 func (e *extEnv) say(t *testing.T, id int64, script string) string {
 	t.Helper()
 	var n int
@@ -154,13 +152,13 @@ func TestReadsSeeOneProject(t *testing.T) {
 		if got := e.count(t, `SELECT COUNT(*) FROM extension_errors WHERE reason LIKE '%Hidden plan%'`); got != 0 {
 			t.Errorf("%s: the title of the hidden issue is in the log", name)
 		}
-		// the extension is turned off after five errors in a row
+		// Five errors in a row turn the extension off.
 		_, err := e.st.DB.Exec(`UPDATE extensions SET fails = 0`)
 		store.Must(t, err)
 	}
 }
 
-// A read that runs out of time breaks the rule and not the write around it.
+// A read that times out breaks the rule, not the write around it.
 func TestSlowReadLeavesTheWriteAlive(t *testing.T) {
 	e := newExtEnv(t)
 	id := e.card(t, "one")

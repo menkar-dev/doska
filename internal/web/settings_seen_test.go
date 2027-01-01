@@ -62,7 +62,7 @@ func TestGroupSeen(t *testing.T) {
 	if got := members(); !slices.Equal(got, []int64{id["mia"]}) {
 		t.Fatalf("отозванный доступ вернулся: %v", got)
 	}
-	// изменённое другое поле не мешает
+	// Another field having changed does not get in the way.
 	admin.want(t, "PATCH", url, map[string]any{"name": "Ops team"}, 200)
 	second["if_seen"] = map[string]any{"members": []int64{id["mia"], id["mia"]}}
 	admin.want(t, "PATCH", url, second, 200)
@@ -166,7 +166,7 @@ func TestWorkflowSeen(t *testing.T) {
 	if got := read(); got.Name != "Flow" || len(got.Transitions) != 2 {
 		t.Fatalf("чужая правка затёрта: %+v", got)
 	}
-	// осознанное повторение — относительно нынешнего
+	// A deliberate repeat is against the current state.
 	mine.Statuses = slices.Clone(orig.Statuses)
 	mine.Statuses[3].ID = 0
 	admin.want(t, "PUT", url, body(mine, &now), 200)

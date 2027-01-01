@@ -20,7 +20,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Trial is a package asked about one event of the board. Nothing of it is kept.
+// nothing is kept
 type Trial struct {
 	Answer Answer
 	Broken i18n.M // why there was no answer
@@ -28,11 +28,11 @@ type Trial struct {
 	Event  map[string]any // what the rule was given; of several events, of the one whose answer counts
 	// Test is a file for tests/ with the same change of a made-up issue; "" when it cannot be written.
 	Test string
-	// Differs: with names and texts replaced the rule answers otherwise.
+	// the rule answers otherwise with names and texts replaced
 	Differs bool
 }
 
-// IDOf is the id the manifest names, "" when it cannot be read.
+// "" when the manifest cannot be read
 func IDOf(files []extension.File) string {
 	var m struct{ ID string }
 	for _, f := range files {
@@ -43,10 +43,9 @@ func IDOf(files []extension.File) string {
 	return m.ID
 }
 
-// ErrNoRule: nothing in the package is asked about the change.
 var ErrNoRule = errors.New("no rule is asked about this change")
 
-// Try asks the rules of the files about the events of one change, with what the project has filled in of its settings.
+// stored is what the project has filled in of the settings.
 func Try(files []extension.File, events []*issue.RuleEvent, stored map[string]any, types ...string) (*Trial, error) {
 	b, err := BuildFiles(files, types...)
 	if err != nil {
@@ -87,8 +86,7 @@ func Try(files []extension.File, events []*issue.RuleEvent, stored map[string]an
 	return t, nil
 }
 
-// asTest writes the event as a case, then takes the answer expected from a run of that very case: a text the rule makes
-// out of the title is then made out of the replaced one.
+// The expected answer comes from a run of the written case, so texts built from the title use the replaced one.
 func asTest(b *Built, event, stored map[string]any, kind string) (text string, differs bool) {
 	w := &caseWriter{people: map[string]string{"": ""}}
 	body := w.body(event, stored, b.Package.Settings)
@@ -115,8 +113,8 @@ func asTest(b *Built, event, stored map[string]any, kind string) (text string, d
 	return write(want), got.Kind != kind
 }
 
-// caseWriter lets through only what is a word of the board: types, priorities, labels, statuses, dates and numbers.
-// Names and texts are replaced, the same name by the same one, so that a comparison of two people still holds.
+// caseWriter keeps words of the board and replaces names and texts, the same name by the same one,
+// so comparisons of two people still hold.
 type caseWriter struct {
 	b      strings.Builder
 	people map[string]string
@@ -258,7 +256,7 @@ func (w *caseWriter) issue(m map[string]any, created bool) {
 	}
 }
 
-// value of a custom field or a setting. In a setting a text stays when it is a word of the board or a person met before.
+// In a setting a text stays when it is a word of the board or a person met before.
 func (w *caseWriter) value(v any, setting bool) (string, bool) {
 	switch x := v.(type) {
 	case bool:
@@ -328,7 +326,6 @@ func number(v any) (string, bool) {
 
 var control = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 
-// quote writes a text as Lua does.
 func quote(s string) string {
 	s = strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s)
 	return `"` + control.ReplaceAllStringFunc(s, func(c string) string { return fmt.Sprintf(`\%03d`, c[0]) }) + `"`

@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Every name and value here is made up.
-
 type screenField struct {
 	Key      string `json:"key"`
 	OnCreate bool   `json:"on_create"`
@@ -64,7 +62,7 @@ func TestFieldConfigREST(t *testing.T) {
 	}
 	admin.want(t, "GET", "/api/v1/field-config?project=nope", nil, 404)
 
-	// hidden for one type: omitted and refused there, kept for when it is back
+	// Hidden for one type, the field is omitted and refused there, and kept for when it returns.
 	admin.want(t, "PUT", "/api/v1/field-config?type=task", map[string]any{"fields": []any{
 		map[string]any{"key": "cf_env", "on_view": false, "on_create": false},
 		map[string]any{"key": "value", "on_view": false, "on_create": false},
@@ -123,7 +121,7 @@ func TestRequiredFields(t *testing.T) {
 	json.Unmarshal(call(t, srv, "POST", "/api/v1/issues", body, 201), &made)
 	path := "/api/v1/issues/" + store.Itoa(made.ID)
 
-	// an issue that never had them is edited as before
+	// An issue that never had them is edited as before.
 	call(t, srv, "PATCH", "/api/v1/issues/"+store.Itoa(old.ID), map[string]any{"title": "Renamed"}, 200)
 	for key, patch := range map[string]map[string]any{
 		"due":    {"due": ""},
@@ -135,7 +133,7 @@ func TestRequiredFields(t *testing.T) {
 			t.Errorf("clearing %s: %s", key, got)
 		}
 		if key == "due" {
-			continue // not a field of a bulk edit
+			continue // not a bulk edit field
 		}
 		got = string(call(t, srv, "POST", "/api/v1/issues/bulk", bulkOf(made.ID, patch), 400))
 		if !strings.Contains(got, key) || !strings.Contains(got, "required") {
@@ -161,7 +159,7 @@ func bulkOf(id int64, patch map[string]any) map[string]any {
 	return out
 }
 
-// The settings section is for the administer right of a full project only.
+// The settings section needs the administer right on a full project.
 func TestProjectSettingsFieldsSection(t *testing.T) {
 	srv, st := usersServer(t, "alpha")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -245,7 +243,7 @@ func TestRequiredParentUnlink(t *testing.T) {
 	if got := string(admin.want(t, "DELETE", link, nil, 400)); !strings.Contains(got, "parent is required") {
 		t.Errorf("%s", got)
 	}
-	// an epic is not asked for a parent
+	// An epic is not asked for a parent.
 	scrIssue(t, admin, map[string]any{"title": "Top", "project": "alpha", "type": "epic"})
 	admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "Orphan", "project": "alpha"}, 400)
 }

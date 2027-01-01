@@ -109,7 +109,7 @@ func TestErrorPageKeepsMenuAndStatus(t *testing.T) {
 	}
 }
 
-// без внутренних текстов
+// No internal texts in the page.
 func TestErrorPageWithDatabaseDown(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -147,7 +147,6 @@ func TestJqlProblemPages(t *testing.T) {
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
 	cookie := func(r *http.Request) { r.AddCookie(owner.cookie) }
 	q := url.QueryEscape("statsu = done")
-	// коды прежние
 	for _, c := range []struct {
 		p, param string
 		code     int

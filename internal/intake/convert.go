@@ -10,7 +10,7 @@ type Count struct {
 	Count int
 }
 
-// в порядке первого появления; метки — каждая отдельно
+// in order of first appearance; each label counts separately
 func (b *Batch) Values(get func(*Item) []string) []Count {
 	at := map[string]int{}
 	var out []Count
@@ -37,7 +37,7 @@ func DateValues(t *Table, mapping []string) []string {
 			}
 		case FComment:
 			for row := range t.Rows {
-				// Только похожее на дату: комментарий не той формы не должен сбивать выбор формата.
+				// Only what looks like a date counts: a malformed comment must not spoil the format detection.
 				if p := strings.SplitN(t.Cell(row, col), ";", 3); len(p) == 3 && readable(p[0]) {
 					out = append(out, p[0])
 				}
@@ -69,7 +69,7 @@ func comment(v, format string, loc *time.Location) Comment {
 	return Comment{Text: v, Whole: true}
 }
 
-// format пуст — даты не читаются
+// an empty format leaves dates unread
 func Convert(t *Table, mapping []string, format string, loc *time.Location, text string) *Batch {
 	b := &Batch{Source: Recognise(t.Header), Items: make([]Item, len(t.Rows)), HasKey: Has(mapping, FKey)}
 	for row := range t.Rows {
@@ -135,7 +135,7 @@ func Convert(t *Table, mapping []string, format string, loc *time.Location, text
 				}
 				switch f {
 				case FDue:
-					// календарная дата, а не момент: пояс её не сдвигает
+					// a calendar date, which a time zone must not shift
 					it.Due = d.Format("2006-01-02")
 				case FCreated:
 					it.Created = &d

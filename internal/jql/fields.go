@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Добавив дескриптор, вызвать rebuildFieldTables.
+// Call rebuildFieldTables after adding a descriptor.
 
 type FieldType string
 
@@ -26,11 +26,11 @@ const (
 )
 
 type FieldDesc struct {
-	Key    string   // в сообщениях и подсказках (fixVersion); в API — key
-	Names  []string // строчными; пусто — по полю не фильтруют
+	Key    string   // in messages and hints (fixVersion); the API uses key
+	Names  []string // lower case; empty: not filterable
 	Type   FieldType
 	Class  fieldClass
-	Filter jqlFieldFn // nil — по полю не фильтруют
+	Filter jqlFieldFn // nil: not filterable
 	Hint   string
 	Values string // status, project, label, assignee, sprint, version, type, category, epic, issue
 	Sort   []string
@@ -41,7 +41,7 @@ type FieldDesc struct {
 	Rest   []RestField
 	Pos    FieldPos
 	System bool
-	// только приведение типов REST, в /api/fields не отдаётся
+	// only REST type coercion, not listed by /api/fields
 	Internal bool
 }
 
@@ -52,15 +52,15 @@ type BulkParam struct {
 }
 
 type BulkPanel struct {
-	Select []string // непусто — выпадающий список, пусто — строка ввода
+	Select []string // non-empty gives a drop-down, empty a text input
 	Size   int
 	List   string
 	Ph     string
 	Aria   string
 	Hint   string
-	What   string // «что меняем» в подтверждении; пусто — список через запятую
-	Sign   string // знак перед списком, когда What == ""
-	Clear  bool   // «-» или «—» снимает значение
+	What   string // what the confirmation says is changed; empty gives a comma-separated list
+	Sign   string // sign before the list when What is empty
+	Clear  bool   // "-" or "—" clears the value
 }
 
 type RestKind int
@@ -78,17 +78,17 @@ type RestField struct {
 }
 
 type FieldPos struct {
-	Names   int // перечень в тексте ошибки и описании search_tasks
-	Suggest int // подсказки полей
-	Order   int // перечень сортировок
-	Col     int // столбцы списка
+	Names   int // list in the error text and in the search_tasks description
+	Suggest int // field hints
+	Order   int // list of sort fields
+	Col     int // list columns
 }
 
 var FieldRegistry []FieldDesc
 
 var (
-	fieldByName   map[string]*FieldDesc // по любому имени фильтра
-	fieldBySort   map[string]*FieldDesc // по любому имени сортировки
+	fieldByName   map[string]*FieldDesc // by every filter name
+	fieldBySort   map[string]*FieldDesc // by every sort name
 	JqlFields     map[string]jqlFieldFn
 	JqlFieldNames string
 	JqlOrder      map[string][]jqlOrderTerm
@@ -96,8 +96,8 @@ var (
 	SuggestFields []struct{ Name, hint string }
 	ListCols      []ListCol
 	CmdWords      []CmdWord
-	BulkParams    []BulkParam         // по порядку
-	RestFields    map[string]RestKind // имя ключа тела REST
+	BulkParams    []BulkParam         // in order
+	RestFields    map[string]RestKind // name of the REST body key
 )
 
 func init() {
@@ -185,7 +185,7 @@ func systemFields() []FieldDesc {
 			Sort: []string{"start", "startdate"}, Order: ordNullsLast("t.start_date")},
 		{Key: "key", Names: []string{"key", "id", "issue", "issuekey"}, Type: FieldKey, Class: fcKey, Filter: jqlKey, Hint: "Issue key", Values: "issue",
 			Sort: []string{"key", "id"}, Order: OrdNum("t.id"), Pos: FieldPos{Names: 17, Suggest: 19, Order: 5, Col: 1},
-			Col: &ListCol{Key: "id", Label: "ID", Order: "key", Fixed: true}}, // j/k/x ходят по ссылкам ID
+			Col: &ListCol{Key: "id", Label: "ID", Order: "key", Fixed: true}}, // j/k/x walk the ID links
 		{Key: "parent", Names: []string{"parent"}, Type: FieldKey, Class: fcEnum, Filter: jqlParent, Hint: "Epic or parent issue", Values: "epic",
 			Bulk: []BulkParam{{Name: "parent", Pos: 7}}, Rest: []RestField{{"parent", RestRef}},
 			Pos: FieldPos{Names: 18, Suggest: 10},
@@ -207,11 +207,11 @@ func systemFields() []FieldDesc {
 			Pos: FieldPos{Names: 22, Suggest: 22}},
 		{Key: "creator", Names: []string{"creator", "reporter"}, Type: FieldUser, Class: fcEnum, Filter: jqlCreator, Hint: "Person", Values: "assignee",
 			Pos: FieldPos{Names: 26, Suggest: 26}},
-		// нет ни в JQL, ни в списках
+		// in neither JQL nor lists
 		{Key: "value", Type: FieldNumber, Internal: true, Rest: []RestField{{"value", RestNumber}}},
 		{Key: "estimate_hours", Type: FieldNumber, Internal: true, Rest: []RestField{{"estimate_hours", RestNumber}}},
 		{Key: "remaining_hours", Type: FieldNumber, Internal: true, Rest: []RestField{{"remaining_hours", RestHours}}},
-		// порядок ранга доски
+		// board rank order
 		{Key: "rank", Type: FieldNumber, Sort: []string{"rank"}, Order: OrdNum("t.rank"), Pos: FieldPos{Order: 1}},
 	}
 	for i := range fs {
@@ -220,7 +220,7 @@ func systemFields() []FieldDesc {
 	return fs
 }
 
-// Вызывается при старте и тестом после изменения дескрипторов.
+// Called at startup, and by tests after changing descriptors.
 func RebuildFieldTables() {
 	fieldByName = map[string]*FieldDesc{}
 	fieldBySort = map[string]*FieldDesc{}
@@ -314,15 +314,15 @@ func BulkPanelFields() []bulkPanelField {
 	return out
 }
 
-// чем приведение при создании отличается от PATCH
+// how coercion on create differs from PATCH
 type RestMode int
 
 const (
-	RestCreate RestMode = iota // пустое число — поле не задано, «#» в начале срезается
-	RestPatch                  // пустое число — 0 (снять), parent разбирается отдельно
+	RestCreate RestMode = iota // an empty number leaves the field unset; a leading "#" is cut
+	RestPatch                  // an empty number is 0 (clear); parent is parsed separately
 )
 
-// число вместо строки и наоборот, как присылают формы и curl; parent вынимается из тела (nil — не присылали)
+// Forms and curl send numbers for strings and the reverse; parent is taken out of the body (nil: not sent).
 func CoerceREST(raw map[string]json.RawMessage, mode RestMode) *string {
 	var parent *string
 	for k, kind := range RestFields {
@@ -355,7 +355,7 @@ func CoerceREST(raw map[string]json.RawMessage, mode RestMode) *string {
 				var str string
 				json.Unmarshal(v, &str)
 				if str = strings.TrimSpace(strings.ReplaceAll(str, ",", ".")); str == "" {
-					str = "-1" // снять явный остаток
+					str = "-1" // clears an explicit remaining value
 				}
 				raw[k] = json.RawMessage(str)
 			}
@@ -378,7 +378,7 @@ func CoerceREST(raw map[string]json.RawMessage, mode RestMode) *string {
 				}
 				continue
 			}
-			// 0, "", "none" или null — снять
+			// 0, "", "none" or null clear it
 			var str string
 			switch {
 			case string(v) == "null":
@@ -398,7 +398,7 @@ func CoerceREST(raw map[string]json.RawMessage, mode RestMode) *string {
 	return parent
 }
 
-// незнакомое имя — fcUnknown
+// an unknown name gives fcUnknown
 func classOf(field string) fieldClass {
 	if f := fieldByName[field]; f != nil {
 		return f.Class

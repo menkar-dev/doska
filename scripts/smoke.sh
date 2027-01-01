@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# ЗАПИСЫВАЕТ задачи — только против одноразового контейнера:
+# WRITES issues: run only against a throwaway container:
 # docker run --rm -d --name doska-smoke -p 127.0.0.1:8096:8080 \
 #   -e TASKBOARD_TOKEN=smoke-token-0123456789 -e ALLOWED_HOSTS=127.0.0.1:8096 taskboard:local
-# docker exec doska-smoke /doska -token-for smoke >/dev/null   # неизвестным именем не подписаться
+# docker exec doska-smoke /doska -token-for smoke >/dev/null   # an unknown name cannot sign
 # TASKBOARD_TOKEN=smoke-token-0123456789 scripts/smoke.sh http://127.0.0.1:8096
 set -euo pipefail
 BASE=${1:-http://127.0.0.1:8096}

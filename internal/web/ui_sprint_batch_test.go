@@ -41,7 +41,7 @@ func TestBrowserBoardDragSeveralCards(t *testing.T) {
 		u.waitToast("State changed", false)
 		status(w.todo.ID, "in_progress")
 
-		// неотмеченная идёт одна
+		// An unmarked one goes alone.
 		u.open("/")
 		tickBoth()
 		u.js(`document.querySelector(`+jsq(card(w.todo.ID)+" input.pick")+`).click()`, nil)

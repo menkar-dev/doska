@@ -22,12 +22,12 @@ func TestUnknownNameIsRefusedBeforeItIsInstalled(t *testing.T) {
 	bad := extZip(t, "note", "1.0.0", slip)
 	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": bad}, 400)
 
-	// what an earlier board has let in goes on working
+	// Names let in by an earlier board keep working.
 	e.install(t, "note", "1.0.0", `return`)
 	_, err := e.st.DB.Exec(`UPDATE extension_versions SET package = ? WHERE extension = 'note'`, bad)
 	store.Must(t, err)
 	e.use(t, "note", "infra", false)
-	service.New(e.st) // as after a restart: the package is compiled anew
+	service.New(e.st) // compiles the package anew, as after a restart
 	if got := e.move(t, id, "in_progress", false, 400); !strings.Contains(got, "old") {
 		t.Errorf("the installed rule: %s", got)
 	}
@@ -47,7 +47,6 @@ func TestPrintIsInTheTestsAndNowhereElse(t *testing.T) {
 	e.use(t, "note", "infra", false)
 	e.move(t, id, "in_progress", false, 200)
 	e.move(t, id, "review", false, 200)
-	// the call that broke says why, and not what it printed
 	for _, got := range []string{e.history(t, id), string(e.owner.want(t, "GET", "/api/v1/extensions/note", nil, 200))} {
 		if i := strings.Index(got, "broken"); i < 0 {
 			t.Errorf("no error: %s", got)

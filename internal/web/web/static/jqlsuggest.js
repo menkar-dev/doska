@@ -1,4 +1,4 @@
-// Позиции у сервера в рунах, у DOM в UTF-16. Устаревший запрос отменяется, устаревший ответ отбрасывается по номеру.
+// The server counts positions in runes, the DOM in UTF-16. An outdated request is aborted, its answer dropped.
 (function () {
   "use strict";
   const T = window.t;
@@ -16,9 +16,9 @@
   }
 
   const CHECK_MS = 1500;
-  const boxes = new WeakMap(); // поле -> сообщение об ошибке
-  let shownBox = null;         // одно на страницу
-  let forced = null;           // поле с Enter или вариантом: проверить, даже если не менялось
+  const boxes = new WeakMap(); // field -> error message
+  let shownBox = null;         // one per page
+  let forced = null;           // the field taken by Enter or a variant: check it even if unchanged
 
   async function askServer(q, pos, signal) {
     const r = await TBErr.fetch("/api/v1/jql/suggest?q=" + encodeURIComponent(q) + "&pos=" + pos, { signal, headers: { Accept: "application/json" } });
@@ -73,7 +73,7 @@
     });
   }
 
-  // false — ошибка под полем
+  // false means an error under the field
   async function checkField(field, retry) {
     const q = field.value;
     if (!q.trim()) return true;
@@ -81,8 +81,8 @@
     try {
       res = await askServer(q, 0, AbortSignal.timeout(CHECK_MS));
     } catch (e) {
-      if (e.status === 0) throw e; // про связь скажет диалог
-      return true;                 // решит сама запись
+      if (e.status === 0) throw e; // the dialog reports the connection
+      return true;                 // the save itself decides
     }
     if (field.value !== q) return false;
     if (!res.error) return true;
@@ -110,7 +110,7 @@
 
   document.addEventListener("pointerdown", (e) => { if (shownBox && !shownBox.wrap.contains(e.target)) shownBox.unpin(300); });
 
-  const state = new WeakMap(); // ключи проверяемых и показанных значений
+  const state = new WeakMap(); // keys of the values being checked and shown
   document.addEventListener("submit", (e) => {
     const form = e.target;
     if (e.defaultPrevented || form.method === "dialog") return;
@@ -123,7 +123,7 @@
     const key = asked.map((i) => i.value).join("\n");
     const st = state.get(form) || {};
     state.set(form, st);
-    if (st.busy === key || (!enter && !e.submitter && st.shown === key)) return; // change следом за Enter
+    if (st.busy === key || (!enter && !e.submitter && st.shown === key)) return; // change right after Enter
     st.busy = key;
     check(form, asked, key, st, enter || (e.submitter && asked[0]));
   });
@@ -133,7 +133,7 @@
       await TBErr.fetch("/api/v1/ping", { signal: AbortSignal.timeout(CHECK_MS) });
       return true;
     } catch (e) {
-      return e.status !== 0; // медленная доска — не потеря связи
+      return e.status !== 0; // a slow board is not a lost connection
     }
   }
 
@@ -143,12 +143,12 @@
       const signal = AbortSignal.timeout(CHECK_MS);
       answers = await Promise.all(asked.map((i) => askServer(i.value, 0, signal)));
     } catch (e) {
-      // без связи переход увёл бы на страницу браузера
+      // offline, following would end on the browser's error page
       if (e.status === 0 || (!e.status && !await alive())) { st.busy = ""; return; }
     }
     if (st.busy !== key) return;
     st.busy = "";
-    if (asked.map((i) => i.value).join("\n") !== key) return; // набрали дальше
+    if (asked.map((i) => i.value).join("\n") !== key) return; // more was typed
     const bad = answers.findIndex((r) => r.error);
     if (bad < 0) { HTMLFormElement.prototype.submit.call(form); return; }
     st.shown = key;
@@ -156,7 +156,7 @@
     boxes.get(field).show(answers[bad].error, field.value, !!urgent || document.activeElement === field, () => { st.shown = ""; });
   }
 
-  // автообновление заменяет разметку: новые поля ловит наблюдатель
+  // auto-refresh replaces the markup: an observer catches the new fields
   const done = new WeakSet();
   function scan() {
     document.querySelectorAll("input[data-jql-suggest]").forEach((input) => {
@@ -172,7 +172,7 @@
   function attach(input, n) {
     const wrap = input.closest(".yt-query") || input.parentElement;
     const listId = "jql-sg-" + n;
-    // автообновление не блокирует: список открыт только при фокусе в поле, а это ловит typing()
+    // does not block auto-refresh: the list is open only with the field focused, which typing() sees
     const pop = el("div", "jql-pop");
     pop.hidden = true;
     const list = el("div");
@@ -200,17 +200,17 @@
 
     let items = [];
     let active = -1;
-    let explicit = false; // выбран стрелкой/мышью: Enter вставляет, а не ищет
+    let explicit = false; // picked by arrows or mouse: Enter inserts rather than searches
     let timer = 0;
     let ctl = null;
     let mySeq = 0;
     let lastErr = null;
     let lastFrom = 0;
-    let askQ = null;     // каретка в UTF-16
+    let askQ = null;     // caret in UTF-16
     let askSel = 0;
     let shownQ = null;
     let shownSel = 0;
-    let pinned = null;   // держится, пока не исправят или не закроют
+    let pinned = null;   // stays until fixed or closed
     const described = input.getAttribute("aria-describedby");
 
     const isOpen = () => !pop.hidden;
@@ -291,12 +291,12 @@
       return g;
     }
 
-    // «status = » посреди набора ошибкой не считается
+    // "status = " in the middle of typing is not an error
     function showError(res) {
       lastErr = res && res.error ? { e: res.error, from: lastFrom, q: res.q, asked: askQ } : null;
       paintError();
     }
-    // следом поле шлёт change, и сообщение открылось бы снова
+    // the field fires change next, which would open the message again
     function unpin(later) {
       if (!pinned) return;
       const done = pinned.done;
@@ -334,7 +334,7 @@
         wrap.classList.add("bad");
         input.setAttribute("aria-invalid", "true");
         input.setAttribute("aria-describedby", err.id + "-msg");
-        if (pinned.drawn) return; // перерисовка сняла бы фокус с кнопки варианта
+        if (pinned.drawn) return; // a redraw would take focus from the variant button
         pinned.drawn = true;
         fill(err, pinned.e, pinned.q, (fixed) => {
           unpin();
@@ -390,7 +390,7 @@
     function accept(i) {
       const it = items[i];
       if (!it) return;
-      // from/to устарели, вставка испортила бы запрос
+      // from and to are stale, inserting would corrupt the query
       if (input.value !== shownQ || input.selectionStart !== shownSel) {
         mySeq++;
         if (ctl) ctl.abort();
@@ -404,7 +404,7 @@
       const caret = a + it.insert.length;
       input.setSelectionRange(caret, caret);
       close();
-      ask(); // после поля — оператор, после оператора — значения
+      ask(); // after a field comes an operator, after an operator values
     }
 
     function move(d) {
@@ -422,7 +422,7 @@
       if (lastErr && lastErr.asked !== input.value) lastErr = null;
       paintError();
     });
-    // список под старое место устарел
+    // the list of the old position is stale
     const caretMoved = () => {
       if (pinned || input.value !== askQ || input.selectionStart === askSel) return;
       mySeq++;
@@ -463,7 +463,7 @@
         mySeq++;
         if (ctl) ctl.abort();
         close();
-        // на доске два поля в форме: по Enter браузер её не отправляет
+        // the board's form has two fields, so the browser does not submit it on Enter
         e.preventDefault();
         forced = input;
         input.form.requestSubmit();
@@ -474,13 +474,13 @@
         if (ctl) ctl.abort();
         close();
       } else if (e.key === "Escape") {
-        // запрос мог уйти — отменяем
+        // a request may be on its way: abort it
         mySeq++;
         if (ctl) ctl.abort();
         clearTimeout(timer);
       }
     });
-    // mousedown не отбирает фокус; наведение меняет только подсветку
+    // mousedown keeps focus; hover changes only the highlight
     pop.addEventListener("mousedown", (e) => e.preventDefault());
     pop.addEventListener("click", (e) => {
       const o = e.target.closest(".opt");

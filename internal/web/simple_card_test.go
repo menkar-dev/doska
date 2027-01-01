@@ -44,7 +44,7 @@ func TestSimpleCardWindowFollowsTheRights(t *testing.T) {
 		}
 		for _, absent := range []string{"sprint-pick", "data-pick-of", "yt-crumbs", `data-field="estimate"`, `data-field="type"`, `data-field="priority"`,
 			`data-form="link"`, "data-act-tab", "Sprint", "Estimate", "Subtasks"} {
-			// the page carries the texts of the scripts, so only the window is searched
+			// The page carries the script texts, so only the window is searched.
 			window, _, _ := strings.Cut(c.page[strings.Index(c.page, `class="cshade"`):], "<dialog")
 			if strings.Contains(window, absent) {
 				t.Errorf("%s: %q is on the window", c.name, absent)
@@ -123,7 +123,7 @@ func TestSimpleColumnMarkedFinished(t *testing.T) {
 	if c := card(); c.Category != "active" || c.DoneAt != "" {
 		t.Errorf("open again: %+v", c)
 	}
-	// somewhere must take cards
+	// Some column must take cards.
 	col(admin, "in_progress", "done", 200)
 	col(admin, "waiting_owner", "done", 200)
 	col(admin, "todo", "done", 400)
@@ -182,7 +182,6 @@ func TestSimpleModeKeepsAChecklistSetting(t *testing.T) {
 	}
 }
 
-// A column marked finished, and its cards, come back as they were from the full mode.
 func TestSimpleColumnFinishedSurvivesTheFullMode(t *testing.T) {
 	_, admin, _, _, id := cardBoard(t)
 	open, _ := made(t, admin, map[string]any{"project": "fair"})
@@ -217,7 +216,7 @@ func TestSimpleColumnFinishedSurvivesTheFullMode(t *testing.T) {
 	}
 }
 
-// A column whose cards leave by category may itself receive cards: those stay where they came.
+// A column whose cards leave by category may receive cards, and those stay where they came.
 func TestModeSwitchDoesNotChainMoves(t *testing.T) {
 	_, admin, _, _, _ := cardBoard(t)
 	const columns = "/api/v1/projects/fair/columns"

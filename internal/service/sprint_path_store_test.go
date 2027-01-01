@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// хвост c прошёл два спринта и сидит в третьем
+// c has passed two sprints and sits in the third
 func secondClose(t *testing.T, w *store.HistWorld) {
 	t.Helper()
 	ctx := context.Background()
@@ -61,12 +61,12 @@ func TestTaskSprintPath(t *testing.T) {
 			t.Errorf("%s: %q, ждали %q", c.name, got, c.want)
 		}
 	}
-	// прошлый исход остаётся
+	// the former outcome stays
 	store.SetStatus(t, w.S, w.B, "todo")
 	if got := pathOf(t, w.S, w.B); !strings.HasPrefix(got, "closed done 3") {
 		t.Errorf("переоткрытая: %q", got)
 	}
-	// историей не считается
+	// not counted as history
 	other := store.MkSprint(t, w.S, "infra", "Запасной", 0)
 	if _, err := w.S.Update(ctx, w.C, store.Patch{Sprint: store.Ptr(store.Itoa(other.ID)), Author: "test"}); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestJQLSprintCount(t *testing.T) {
 	ctx := context.Background()
 	secondClose(t, w)
 	loose := store.Mk(t, w.S, "Вне спринтов", func(n *store.NewTask) { n.Project = "infra" })
-	all := []int64{w.A, w.B, w.C, w.D, w.X, loose} // спринтов: 1, 1, 3, 1, 1, 0
+	all := []int64{w.A, w.B, w.C, w.D, w.X, loose} // sprints: 1, 1, 3, 1, 1, 0
 	one := []int64{w.A, w.B, w.D, w.X}
 	for q, want := range map[string][]int64{
 		"sprintCount > 1":          {w.C},
@@ -153,7 +153,7 @@ func TestReportsCarriedOver(t *testing.T) {
 	if co := rep.CarriedOver; co == nil || co.Tasks != 1 || co.Points != 8 || !slices.Equal(co.Keys, []string{c.Handle()}) {
 		t.Fatalf("перенесённое: %+v", co)
 	}
-	// перенесённое считается по составу, а не по scope_points
+	// Carried over is counted from the composition, not from scope_points.
 	if _, err := w.S.DB.Exec(`UPDATE sprints SET scope_points = scope_points + 5 WHERE id = ?`, w.Sp.ID); err != nil {
 		t.Fatal(err)
 	}

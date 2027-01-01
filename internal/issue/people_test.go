@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пароли выдуманные.
+// The passwords are made up.
 
 func wantErr(t *testing.T, err error, kind error, what string) {
 	t.Helper()
@@ -123,7 +123,7 @@ func TestReadNotificationsRules(t *testing.T) {
 	}
 }
 
-// У видящего всё скрывать нечего, и сбой его не касается.
+// Whoever sees all has nothing hidden, so a failure does not affect them.
 func TestRedactFailureIsAnError(t *testing.T) {
 	ctx := context.Background()
 	n := &fakeNotify{items: []*Notification{{ID: 4, EntryKind: "event", Text: "a"}}}
@@ -148,7 +148,7 @@ func TestRedactFailureIsAnError(t *testing.T) {
 type fakeRefs struct {
 	bySeq   map[string]int64
 	old     map[string]int64
-	sprints map[string]string // ключ «#n» — по номеру
+	sprints map[string]string // the key "#n" is by number
 	active  int64
 	next    int64
 }

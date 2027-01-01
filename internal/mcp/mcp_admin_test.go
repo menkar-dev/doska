@@ -43,7 +43,7 @@ func copyMap(in map[string]any) map[string]any {
 	return out
 }
 
-// Не-администратор: все настройки закрыты так же, как в REST.
+// For a non-administrator all settings are closed as in REST.
 func TestMCPAdminToolsRequireAdmin(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {

@@ -94,7 +94,7 @@ func TestCommandParseErrors(t *testing.T) {
 		offset int
 		length int
 		msg    string
-		expect string // что-то из expected
+		expect string // one of the expected entries
 	}{
 		{"", 0, 0, "empty command", "state"},
 		{"   ", 0, 0, "empty command", "sprint"},
@@ -179,7 +179,7 @@ func TestCommandAllOrNothing(t *testing.T) {
 	if _, err := suggester(s).ApplyCommand(ctx, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "tag brandnew", Author: "claude-a", CreateLabels: true}, s.BulkEdit); err != nil {
 		t.Fatal(err)
 	}
-	// не оставляет половины правки
+	// A failed command leaves no half of the edit.
 	if _, err := suggester(s).ApplyCommand(ctx, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "priority P3 estimate 5 type nonsense", Author: "claude-a"}, s.BulkEdit); err == nil {
 		t.Fatal("неизвестный тип должен быть отказом разбора")
 	}
@@ -301,7 +301,6 @@ func TestCommandTypeEstimateParent(t *testing.T) {
 	if tk.Points != nil || tk.Parent != 0 || tk.Assignee != "" {
 		t.Fatalf("none не снял: %+v", tk)
 	}
-	// даже не эпик и не из LIMIT-списка подсказки
 	if _, err = suggester(s).ApplyCommand(ctx, jql.CommandInput{IDs: []int64{id["bug"]}, Command: "parent INF-2", Author: "claude-a"}, s.BulkEdit); err != nil {
 		t.Fatalf("parent по ключу задачи: %v", err)
 	}

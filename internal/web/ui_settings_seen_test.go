@@ -151,7 +151,7 @@ func TestBrowserMemberSeen(t *testing.T) {
 		access := func() string {
 			return u.jsStr(fmt.Sprintf(`fetch("/api/v1/projects/alpha/access").then((r) => r.json()).then((d) => { const of = (id) => (d.members.find((m) => m.subject === String(id)) || {role: "-"}).role; return of(%d) + "/" + of(%d) + "/" + d.permission_scheme; })`, mia.ID, noa.ID))
 		}
-		// метка на старой разметке пропадает вместе с ней
+		// A mark on the old markup disappears with it.
 		mark := func() { u.js(`document.querySelector("[data-member-add]").dataset.qaOld = "1"`, nil) }
 		const reread = `!document.querySelector("[data-qa-old]")`
 		const row = `#people tr[data-label="mia"]`
@@ -178,7 +178,7 @@ func TestBrowserMemberSeen(t *testing.T) {
 		}
 		add(mia.ID, "viewer", true)
 		u.wait("mia в проекте", `!!document.querySelector('`+row+`')`)
-		// своя же правка — не чужая
+		// Their own edit is not somebody else's.
 		mark()
 		u.js(`for (const v of ["administrator", "developer"]) { const s = document.querySelector('`+row+` [data-member-role]'); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }`, nil)
 		u.confirmRights()

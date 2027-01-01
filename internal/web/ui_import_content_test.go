@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// снимки — с IMPORT_SHOTS
+// Screenshots with IMPORT_SHOTS.
 func TestBrowserImportContent(t *testing.T) {
 	shots := os.Getenv("IMPORT_SHOTS")
 	for _, lang := range []string{"en", "ru"} {

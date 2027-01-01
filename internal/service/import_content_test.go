@@ -109,14 +109,14 @@ func TestImportContent(t *testing.T) {
 	if count(t, s, "SELECT COUNT(*) FROM task_tags") != 0 {
 		t.Error("спринт без выбора не метка")
 	}
-	// 3 → 1 замыкает цикл.
+	// 3 to 1 would close a cycle.
 	if g := strings.Join(links(t, s, svc, "blocks"), " "); g != "1>2 2>3" {
 		t.Errorf("blocks: %s", g)
 	}
 	if g := strings.Join(links(t, s, svc, "duplicates"), " "); g != "3>4" {
 		t.Errorf("duplicates: %s", g)
 	}
-	// «relates to» хранится от меньшего номера
+	// "relates to" is stored from the smaller number.
 	if g := strings.Join(links(t, s, svc, "relates_to"), " "); g != "1>2 1>4" {
 		t.Errorf("relates: %s", g)
 	}
@@ -154,7 +154,7 @@ func TestImportContent(t *testing.T) {
 		t.Errorf("обрезано до %d", n)
 	}
 
-	// без уведомлений и наблюдателей
+	// no notifications and no watchers
 	if n := count(t, s, "SELECT COUNT(*) FROM notifications"); n != 0 {
 		t.Errorf("уведомлений %d", n)
 	}
@@ -170,7 +170,7 @@ func TestImportContent(t *testing.T) {
 		t.Errorf("версии: %v", versions)
 	}
 
-	// повтор ничего не добавляет
+	// A repeat adds nothing.
 	before := importState(t, s)
 	later := contentFile(
 		contentRow{title: "One", key: "ACME-1", comments: []string{"07/Jan/26 10:00;ann;late"}, blocks1: "ACME-5"},
@@ -253,7 +253,7 @@ func TestImportSprintLabelAndTextFormat(t *testing.T) {
 	}
 }
 
-// 5000 задач и 15000 комментариев — меньше минуты на обеих базах
+// 5000 issues and 15000 comments take under a minute on both databases.
 func TestImportSpeedWithComments(t *testing.T) {
 	if testing.Short() {
 		t.Skip("долгий")
@@ -308,7 +308,7 @@ func TestImportLinkDirectionAndExistingCycle(t *testing.T) {
 	}
 	s, svc, ctx := importBoard(t)
 	runImport(t, svc, ctx, contentFile(a, contentRow{title: "B", key: "D-2"}), newTarget("dir"))
-	// D-1 → D-2 уже на доске: D-3 не может замкнуть D-2 → D-3 → D-1.
+	// D-1 to D-2 is on the board already, so D-3 cannot close the cycle.
 	_, r := runImport(t, svc, ctx, contentFile(contentRow{title: "C", key: "D-3", blocks1: "D-1", blockedBy: "D-2"}, a, b), intoExisting("dir"))
 	if r.Links != 1 || notesOf(r.Notes)[issue.ImpLinkCycle] != 1 || count(t, s, "SELECT COUNT(*) FROM task_links") != 2 {
 		t.Errorf("%+v %v", r.ImportCountsDTO, notesOf(r.Notes))
@@ -363,7 +363,7 @@ func TestImportLinkToEarlierIsListedAndJournaled(t *testing.T) {
 	}
 }
 
-// чужую задачу ключ не открывает
+// A key does not open an issue of someone else.
 func TestImportKeysInText(t *testing.T) {
 	text := "see KK-1, KK-2, KK-9 and `KK-1` https://example.org/browse/KK-1\n{code}KK-1{code}"
 	file := contentFile(
@@ -382,7 +382,7 @@ func TestImportKeysInText(t *testing.T) {
 	}
 	const tail = " and `KK-1` https://example.org/browse/KK-1\n```\nKK-1\n```"
 
-	// неизвестный ключ своего префикса разорван
+	// An unknown key with the own prefix is broken.
 	s, svc, ctx := importBoard(t)
 	runImport(t, svc, ctx, file, newTarget("same"))
 	check("номера сохранены", s, svc, ctx, "KK-1", "see KK-1, KK-2, KK-\u20609"+tail, "after KK-2 and KK-\u20609")
@@ -405,10 +405,10 @@ func TestImportKeysInText(t *testing.T) {
 	runImport(t, svc, ctx, file, intoExisting("plain"))
 	check("номера не сохраняются", s, svc, ctx, "PL-2", "see PL-2, PL-3, KK-9"+tail, "after PL-3 and KK-9")
 
-	// номер занят
+	// the number is taken
 	s, svc, ctx = importBoard(t)
 	runImport(t, svc, ctx, contentFile(contentRow{title: "zero", key: "KK-5"}), newTarget("renum"))
-	_, err = svc.Tasks().Create(ctx, TaskCreateDTO{Project: "renum", Title: "native"}) // KK-6
+	_, err = svc.Tasks().Create(ctx, TaskCreateDTO{Project: "renum", Title: "native"})
 	store.Must(t, err)
 	runImport(t, svc, ctx, contentFile(
 		contentRow{title: "one", key: "KK-7", desc: "KK-6 KK-5 KK-7", comments: []string{"02/Jan/26 10:00;ann;KK-6"}},

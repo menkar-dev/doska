@@ -9,7 +9,8 @@ import (
 	"testing"
 )
 
-// Подпись — absolute в sticky-шапке (z-index 3), заголовок дорожки ниже (z-index 1) и растянут на всю сетку — проходит под свёрнутой колонкой.
+// The label is absolute in the sticky header (z-index 3); the lane title below (z-index 1), stretched across the
+// grid, passes under the collapsed column.
 func TestBrowserBoardCollapsedColsOverLanes(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Дорожки250", laneStatuses, nil)

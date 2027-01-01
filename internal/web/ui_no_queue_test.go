@@ -10,8 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// The workflow has no queue: To Do on the board of a sprint is the sprint's queue. "+" there adds to the sprint,
-// and a card dragged back to it stays in the sprint.
+// The workflow has no queue: To Do on a sprint board is the sprint's queue. "+" there adds to the sprint,
+// and a card dragged back stays in it.
 func TestBrowserNoQueueToDoOfASprint(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Flat", []workflow.WStatus{
@@ -38,7 +38,7 @@ func TestBrowserNoQueueToDoOfASprint(t *testing.T) {
 			u.wait("created", `!document.querySelector("#dlg-issue").open`)
 			u.wait(title+" is in To Do", inToDo(cards))
 		}
-		// the sprint is empty, and its queue is on the board all the same
+		// The sprint is empty, and its queue is on the board all the same.
 		add("The first one", 1)
 		add("The second one", 2)
 

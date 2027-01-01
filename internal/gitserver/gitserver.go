@@ -1,5 +1,5 @@
-// Package gitserver holds what the board and a connector to a git server say to each other: plain values and a few
-// kinds of errors. It imports nothing of the board, so that a connector can live outside it.
+// Package gitserver holds the plain values and errors shared by the board and a git server connector.
+// It imports nothing of the board, so a connector can live outside it.
 package gitserver
 
 import (
@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// The things a token may be allowed to read. A connector names each in the words of its server.
+// What a token may be allowed to read; a connector names each in its server's words.
 const (
 	PermBranches = "branches"
 	PermPulls    = "pulls"
@@ -15,26 +15,24 @@ const (
 	PermStatuses = "statuses" // results reported by other services
 )
 
-// About describes a server.
 type About struct {
 	ID          string // stored in the database: lower case, never renamed
 	Name        string
 	Permissions []Permission
-	NewTokenURL string // the form for a new token, the permissions already chosen when the server can
+	NewTokenURL string // form for a new token, with permissions preselected when the server can
 	TokensURL   string // the list of tokens
 }
 
 type Permission struct{ ID, Name string }
 
-// Access is what a token turned out to be allowed to do.
 type Access struct {
 	Missing []string  // Perm… values
 	Expires time.Time // zero: unknown or never
 }
 
-// Branches is the answer about the branches of a repository. The main branch is not among them.
+// The main branch is not among them.
 type Branches struct {
-	// Complete: Items name every branch, so one that is absent is gone.
+	// Items name every branch, so an absent one is gone.
 	Complete bool
 	Items    []Branch
 }
@@ -42,12 +40,11 @@ type Branches struct {
 type Branch struct {
 	Name string
 	Head string // the commit id
-	// Read: Total and Commits were read this time. A branch whose head the board already knows is not read, and one
-	// over the limit of a call is left for the next.
+	// False for a branch whose head the board knows, or one left over a call's limit.
 	Read bool
-	// Total is how many commits the branch has that the main branch has not.
+	// commits the branch has and the main branch does not
 	Total int
-	// Commits are the newest of them, newest first; fewer than Total for a long branch.
+	// newest first; fewer than Total for a long branch
 	Commits []Commit
 }
 
@@ -58,7 +55,6 @@ type Commit struct {
 	At      string // RFC 3339
 }
 
-// PullState is open, merged or closed.
 const (
 	Open   = "open"
 	Merged = "merged"
@@ -70,13 +66,13 @@ type Pull struct {
 	Title  string
 	State  string
 	Head   string // the commit the tests run on
-	Branch string // empty when the branch is not one of the repository itself
-	// Trusted: a branch of the repository itself, or a fork of one of its people. The board links no other: anyone may
-	// open a pull request from a fork and name any issue in it.
+	Branch string // empty when the branch is not in the repository itself
+	// A branch of the repository or a fork by one of its people. The board links no other: anyone may open a pull
+	// request from a fork and name any issue.
 	Trusted bool
 }
 
-// Tests is "", "passed", "failed" or "running".
+// "", "passed", "failed" or "running"
 type Tests string
 
 const (
@@ -86,20 +82,19 @@ const (
 )
 
 var (
-	// ErrToken: the server does not accept the token.
 	ErrToken = errors.New("token")
-	// ErrNotFound: there is no such thing, or the token does not see it; servers do not tell which.
+	// servers do not tell a missing thing from one the token does not see
 	ErrNotFound = errors.New("missing")
-	// ErrNetwork: no usable answer.
+	// no usable answer
 	ErrNetwork = errors.New("net")
 )
 
-// MissingError: the token lacks a permission.
+// the token lacks a permission
 type MissingError struct{ Permission string }
 
 func (e MissingError) Error() string { return "missing permission " + e.Permission }
 
-// LimitError: ask nothing with this token until then. A result returned along with it is usable.
+// Ask nothing with this token until then; a result returned with it is usable.
 type LimitError struct{ Until time.Time }
 
 func (LimitError) Error() string { return "limit" }

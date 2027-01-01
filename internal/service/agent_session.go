@@ -35,11 +35,10 @@ type AgentTokenSelfDTO struct {
 	Name    string   `json:"name"`
 	Names   []string `json:"names"`
 	Expires string   `json:"expires_at"`
-	// use does not renew the token past this
+	// Use does not renew the token past this.
 	MaxExpires string `json:"max_expires_at"`
 }
 
-// What a valid session token may act as.
 type AgentSession struct {
 	ID         int64
 	Expires    string
@@ -51,7 +50,7 @@ type AgentSession struct {
 	Project string
 }
 
-// nil — the token holds no such name.
+// Named returns nil when the token does not hold the name.
 func (s *AgentSession) Named(name string) *UserDTO {
 	for _, u := range s.Names {
 		if u.Author == name {
@@ -101,7 +100,7 @@ func (s *AgentService) AuthenticateSession(ctx context.Context, raw, gen string,
 	return out, true
 }
 
-// Only the token's own session: the context carries it.
+// Revokes only the token's own session, which the context carries.
 func (s *AgentService) RevokeOwnSession(ctx context.Context) error {
 	id := issue.AgentSessionOf(ctx)
 	if id == 0 {

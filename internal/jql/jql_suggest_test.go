@@ -142,7 +142,7 @@ func TestSuggestStatusValues(t *testing.T) {
 	if last.Kind != "shortcut" || last.Text != "category = active" || last.From != 0 || last.To != len("status = ") {
 		t.Errorf("последний пункт: %+v", last)
 	}
-	// 0, а не пропуск
+	// 0, not missing
 	for _, it := range r.Items {
 		if it.Kind == "value" && it.Count == nil {
 			t.Errorf("%s: нет счётчика", it.Text)
@@ -158,14 +158,14 @@ func TestSuggestStatusValues(t *testing.T) {
 	if len(r.Items) < 2 || r.Items[0].Text != "In Progress" {
 		t.Errorf("префикс «in»: %v", texts(r))
 	}
-	// «Waiting for a decision» содержит «in», но стоит после «In Progress».
+	// "Waiting for a decision" contains "in" but comes after "In Progress".
 	if it := find(r, "Waiting for a decision"); it == nil || r.Items[0].Text != "In Progress" {
 		t.Errorf("вхождение после префикса: %v", texts(r))
 	}
 	if r = sg(t, s, "status = zzz|"); len(r.Items) != 0 {
 		t.Errorf("zzz: %v", texts(r))
 	}
-	// ярлык заменяет весь список
+	// the label replaces the whole list
 	r = sg(t, s, `status IN ("Backlog", |`)
 	if r.Context != "value" {
 		t.Fatalf("контекст в списке: %q", r.Context)
@@ -180,7 +180,7 @@ func TestSuggestStatusValues(t *testing.T) {
 
 func TestSuggestPositions(t *testing.T) {
 	s, _ := jqlStore(t)
-	// префикс — до курсора
+	// the prefix ends at the cursor
 	r := sg(t, s, `status = "In Pr|ogress" AND type = bug`)
 	if r.Prefix != "In Pr" || r.Context != "value" {
 		t.Fatalf("внутри кавычек: prefix %q, контекст %q", r.Prefix, r.Context)
@@ -206,7 +206,7 @@ func TestSuggestPositions(t *testing.T) {
 	if r.Context != "keyword" || find(r, "AND") == nil {
 		t.Errorf("за закрытой строкой: %s %v", r.Context, texts(r))
 	}
-	// заменяется слово целиком
+	// the whole word is replaced
 	r = sg(t, s, "sta|tus = done")
 	if r.Context != "field" || r.Prefix != "sta" {
 		t.Errorf("в середине слова: %s %q", r.Context, r.Prefix)
@@ -218,13 +218,13 @@ func TestSuggestPositions(t *testing.T) {
 	if r.Context != "value" {
 		t.Errorf("хвост после курсора: %s", r.Context)
 	}
-	// позиция в символах: кириллица до курсора
+	// position in characters, with Cyrillic before the cursor
 	r = sg(t, s, `text ~ "миграция вложений" AND sta|`)
 	it = find(r, "status")
 	if r.Context != "field" || it == nil || it.From != 31 || it.To != 34 {
 		t.Errorf("юникод: %s %+v", r.Context, it)
 	}
-	// pos вне запроса — в конец
+	// a pos outside the query means the end
 	res, err := suggester(s).JQLSuggest(context.Background(), "status = ", 999)
 	if err != nil || res.Context != "value" || res.Pos != 9 {
 		t.Errorf("pos за краем: %+v %v", res, err)
@@ -233,7 +233,7 @@ func TestSuggestPositions(t *testing.T) {
 	if res.Context != "field" {
 		t.Errorf("pos 0: %s", res.Context)
 	}
-	// прилипшую вставку отделяем
+	// an insert that would stick is separated
 	r = sg(t, s, "status =|")
 	if it := find(r, "Done"); it == nil || it.Insert != " Done " {
 		t.Errorf("прилипшая вставка: %+v", it)
@@ -266,7 +266,7 @@ func TestSuggestValuesByField(t *testing.T) {
 	if ui == nil || api == nil || *ui.Count != 2 || *api.Count != 1 || ui.Category != "label" || ui.Insert != "ui" {
 		t.Fatalf("метки: %+v %+v", ui, api)
 	}
-	// currentUser() сверху
+	// currentUser() comes first
 	r = sg(t, s, "assignee = |")
 	if r.Items[0].Text != "currentUser()" || r.Items[0].Kind != "function" {
 		t.Errorf("assignee: первым currentUser(): %v", texts(r))
@@ -298,14 +298,14 @@ func TestSuggestValuesByField(t *testing.T) {
 	if it := find(r, "done"); it == nil || *it.Count != 1 || len(r.Items) != 5 {
 		t.Errorf("категории: %+v %v", it, texts(r))
 	}
-	// parent — эпики, key — последние задачи
+	// parent offers epics, key offers recent issues
 	r = sg(t, s, "key = |")
 	if len(r.Items) == 0 || r.Items[0].Category != "issue" || r.Items[0].Hint == "" {
 		t.Errorf("key: %+v", r.Items)
 	}
 }
 
-// вставка не должна ломать то, что было до неё
+// an insert must not break what was before it
 func TestSuggestInsertCompiles(t *testing.T) {
 	s, _ := jqlStore(t)
 	for _, f := range []string{"project", "status", "category", "type", "label", "assignee", "priority", "sprint", "fixVersion"} {
@@ -336,7 +336,7 @@ func TestSuggestError(t *testing.T) {
 	if r.Error == nil || r.Error.Pos != 11 || !strings.Contains(r.Error.Message, "nosuch") {
 		t.Errorf("project = nosuch: %+v", r.Error)
 	}
-	// в символах исходной строки
+	// in characters of the source line
 	r = sg(t, s, "   project = nosuch")
 	if r.Error == nil || r.Error.Pos != 14 {
 		t.Errorf("со сдвигом: %+v", r.Error)
@@ -373,7 +373,7 @@ func TestSuggestLimitAndPrefixOrder(t *testing.T) {
 	if len(r.Items) != SuggestMax {
 		t.Errorf("при 32 метках: %d вариантов, ждали %d", len(r.Items), SuggestMax)
 	}
-	// начало слова раньше вхождения
+	// word starts come before substrings
 	r = sg(t, s, "label = l|")
 	if len(r.Items) != SuggestMax || !strings.HasPrefix(r.Items[0].Text, "lbl") {
 		t.Errorf("префикс «l»: %d %v", len(r.Items), texts(r))
@@ -395,7 +395,7 @@ func TestSuggestLimitAndPrefixOrder(t *testing.T) {
 	}
 }
 
-// берём вдвое больше 200 задач и лучшее из трёх
+// twice the 200 issues, best of three
 func TestSuggestSpeed(t *testing.T) {
 	s, _ := jqlStore(t)
 	for i := 0; i < 250; i++ {

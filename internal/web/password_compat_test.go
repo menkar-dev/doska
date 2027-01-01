@@ -8,7 +8,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// пароль, заданный при прежнем минимуме, пускает дальше
 func TestShorterOwnerPasswordKeepsWorking(t *testing.T) {
 	srv, st := usersServer(t)
 	hash, err := st.Hasher().Hash("eight-ch")

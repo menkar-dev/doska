@@ -16,7 +16,7 @@ func statusWF(t *testing.T, s *store.Store, project string) {
 		{Key: "todo", Label: "Backlog", Category: "backlog"},
 		{Key: "ready", Label: "Ready", Category: "active", Queue: true},
 		{Key: "in_progress", Label: "In Progress", Category: "active"},
-		{Key: "testing", Label: "Verification", Category: "active"}, // не «Testing»: совпадение подписей с qa — баг
+		{Key: "testing", Label: "Verification", Category: "active"}, // not "Testing": equal labels with qa is a bug
 		{Key: "review", Label: "Review", Category: "active"},
 		{Key: "waiting_owner", Label: "Wait owner", Category: "waiting", WaitsOwner: true},
 		{Key: "waiting_device", Label: "Wait device", Category: "waiting"},

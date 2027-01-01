@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// made is the board of a test; it counts what is read.
+// counts what is read
 type made struct {
 	issue.RuleFacts
 	tags   []string
@@ -194,8 +194,7 @@ func TestPlacesOfAText(t *testing.T) {
 	}
 }
 
-// A change checked by tables alone, or not looked at by any function, does not start the engine and reads nothing it
-// was not asked for.
+// A change checked only by tables starts no engine and reads nothing it was not asked for.
 func TestTablesDoNotStartTheEngine(t *testing.T) {
 	tables := sessionOf(t, `
 doska.validate "a" { event = "status", to = "qa", need = { estimate = true }, say = "estimate" }
@@ -239,7 +238,7 @@ doska.validate "table" { event = "status", stop = true, say = "table" }`, nil)
 	}
 }
 
-// Failures are of the package: a check that works does not hide another that breaks in every write.
+// Failures count per package: a working check does not hide one that breaks on every write.
 func TestBrokenCheckIsCounted(t *testing.T) {
 	p, prog, err := compiled(t, `
 doska.validate "bad" { event = "status", run = function(e) error("oops") end }

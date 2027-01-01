@@ -1,19 +1,18 @@
 package luaapi
 
-// Function is what a rule calls by the way, not to register itself or to answer.
+// a function a rule calls, other than registering and answering
 type Function struct {
 	Name, Doc string
 	Generic   string  // a type parameter of the function, for the language server
-	Params    []Param // a name ends with ? when it may be left out
+	Params    []Param // a name ending in ? may be left out
 	Returns   string
-	// Known: the language server has it as a part of Lua.
+	// the language server already has it as part of Lua
 	Known bool
 }
 
-// UnitWork makes the functions of dates skip Saturdays and Sundays.
+// makes the date functions skip Saturdays and Sundays
 const UnitWork = "work"
 
-// Helpers are under doska.
 var Helpers = []Function{
 	{Name: "pick", Generic: "T", Returns: "T[]",
 		Doc: "Those of the list that are equal to a value, have the fields of a table, or for which a function returns true.",
@@ -27,7 +26,7 @@ var Helpers = []Function{
 		Params: []Param{{Name: "from", Type: "string"}, {Name: "to", Type: "string"}, {Name: "unit?", Type: `"` + UnitWork + `"`}}},
 }
 
-// Globals are functions of Lua that the board gives in its own way; a file under tests/ has none of them.
+// functions of Lua that the board provides itself; a file under tests/ has none of them
 var Globals = []Function{
 	{Name: "print", Known: true,
 		Doc:    "Shown next to the result of a test; on a working board it goes nowhere.",

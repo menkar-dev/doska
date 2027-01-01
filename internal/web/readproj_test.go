@@ -122,7 +122,7 @@ func TestGetTaskMaxText(t *testing.T) {
 func TestGetTaskFields(t *testing.T) {
 	f := newReadFixture(t)
 	out := f.get(map[string]any{"fields": []string{"status", "assignee"}})
-	if len(out) > 4 { // key, status, assignee, log_total
+	if len(out) > 4 {
 		t.Fatalf("лишние поля: %v", out)
 	}
 	if out["key"] != f.key || out["status"] == nil {
@@ -132,7 +132,7 @@ func TestGetTaskFields(t *testing.T) {
 		t.Fatal("description просочилось")
 	}
 	out = f.get(map[string]any{"fields": []string{"log"}})
-	if len(logOf(out)) != 4 { // комментариев всего четыре
+	if len(logOf(out)) != 4 { // four comments in all
 		t.Fatalf("log: %v", out)
 	}
 	f.get(map[string]any{"fields": []string{"relations", "allowed_statuses", "worklog"}})
@@ -175,7 +175,7 @@ func TestListAndSearchFields(t *testing.T) {
 	if len(out.Tasks) != 1 || len(out.Tasks[0]) != 2 {
 		t.Fatalf("search_tasks: %v", out.Tasks)
 	}
-	f.m.refused("list_tasks", map[string]any{"fields": []string{"description"}}, "allowed:") // у compact описания нет
+	f.m.refused("list_tasks", map[string]any{"fields": []string{"description"}}, "allowed:") // compact has no description
 	f.m.refused("search_tasks", map[string]any{"jql": "project = infra", "fields": []string{"zzz"}}, "allowed:")
 }
 
@@ -218,7 +218,6 @@ func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	call(t, ts, "GET", "/api/tasks?view=dev", nil, 400)
 }
 
-// проекция не обходит скрытие чужих проектов
 func TestRESTReadProjectionRespectsAccess(t *testing.T) {
 	w, _ := accessSetup(t)
 	tKey, dKey := fmt.Sprint(w.tID), fmt.Sprint(w.dID)

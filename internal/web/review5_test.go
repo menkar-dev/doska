@@ -18,7 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// тело «JSON» с другим автором не подменяет owner; файл больше 1 МБ хранится целиком
+// A "JSON" body with another author does not replace owner; a file over 1 MB is stored whole.
 func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 	srv, st := newSecureServer(t)
 	f, _ := store.NewFiles(t.TempDir(), 4<<20, time.Hour)
@@ -50,7 +50,7 @@ func TestBearerJSONUploadJudgedByQueryAuthor(t *testing.T) {
 }
 
 func TestMCPBodyCapped(t *testing.T) {
-	s, srv := filesStore(t, 1<<20) // потолок /mcp ≈ 1 МБ × 4/3 + 1 МБ
+	s, srv := filesStore(t, 1<<20) // the /mcp cap is about 1 MB * 4/3 + 1 MB
 	_ = s
 	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"attach_file","arguments":{"author":"claude-a","task":1,"name":"x","content_base64":"` +
 		strings.Repeat("A", 3<<20) + `"}}}`
@@ -92,7 +92,7 @@ func TestAttachTotalQuota(t *testing.T) {
 func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 	s, _ := filesStore(t, 1024)
 	dir := s.Files.Dir
-	// базу без единого вложения уборка не трогает
+	// Cleanup leaves a database without attachments alone.
 	_, err := s.Attach(context.Background(), store.Mk(t, s, "x"), "kept.txt", "claude-a", strings.NewReader("kept"))
 	store.Must(t, err)
 	old := time.Now().Add(-48 * time.Hour)
@@ -106,14 +106,14 @@ func TestGCTouchesOnlyContentFilesAndRespectsRestore(t *testing.T) {
 		_, err := s.DB.Exec(`INSERT INTO attachment_orphans(sha256, since) VALUES (?, ?)`, name, at.UTC().Format(store.TimeLayout))
 		store.Must(t, err)
 	}
-	write("notes.txt", old)             // чужой файл
-	write(strings.Repeat("g", 64), old) // не наш формат (не hex)
+	write("notes.txt", old)             // foreign file
+	write(strings.Repeat("g", 64), old) // not our format (not hex)
 	store.Must(t, os.Mkdir(filepath.Join(dir, "sub"), 0o750))
-	write(hexName("a"), old) // давняя сирота — уходит
+	write(hexName("a"), old) // old orphan, removed
 	orphan(hexName("a"), old)
-	write(hexName("d"), old)        // старый файл, который уборка видит впервые: срок с этой встречи
-	write(hexName("b"), time.Now()) // свежий файл без строки: как после восстановления старой базы
-	write(".upload-123", old)       // недописанная загрузка
+	write(hexName("d"), old)        // old file seen for the first time, so its age counts from now
+	write(hexName("b"), time.Now()) // fresh file without a row, as after restoring an old database
+	write(".upload-123", old)       // unfinished upload
 	if n, err := s.GCFiles(context.Background(), time.Hour); err != nil || n != 2 {
 		t.Fatalf("уборка: %d %v", n, err)
 	}
@@ -140,7 +140,7 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 	var event int64
 	st.DB.QueryRow(`SELECT id FROM entries WHERE task_id = ? AND kind = 'event' LIMIT 1`, id).Scan(&event)
 
-	// мимо кода
+	// bypassing the code
 	for _, q := range []string{
 		`UPDATE entry_revisions SET text = 'подмена'`,
 		`UPDATE entry_revisions SET author = 'кто-то'`,
@@ -184,7 +184,7 @@ func TestHistoryFrozenAndOwnerPurge(t *testing.T) {
 	if !strings.Contains(page, "text erased by the owner") || strings.Contains(page, "data-history-purge") {
 		t.Fatal("страница после стирания")
 	}
-	// триггер каскаду не мешает
+	// the trigger does not block the cascade
 	store.Must(t, st.DeleteProject(ctx, "infra", 1, "test"))
 	var n int
 	st.DB.QueryRow(`SELECT COUNT(*) FROM entry_revisions`).Scan(&n)

@@ -14,12 +14,12 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// ruleQuery is a query of an extension: a question mark is a value and never a word of JQL, and it does not search by
-// text, which would hold the write.
+// In a query of an extension a question mark is a value and never a word of JQL. It cannot search by text,
+// which would hold the write.
 type ruleQuery struct {
 	values []string
 	marks  int
-	made   *madeIssue // answer about it instead of writing SQL
+	made   *madeIssue // answers about it instead of writing SQL
 }
 
 func init() { store.CompileRuleJQL = compileRuleJQL }
@@ -69,7 +69,7 @@ func (v jqlVal) person() string {
 	return store.NormAssignee(v.s)
 }
 
-// madeIssue is an issue of a made-up board.
+// an issue of a made-up board
 type madeIssue struct {
 	*issue.RuleNeighbour
 	statuses []workflow.WStatus
@@ -81,12 +81,11 @@ var condOf = map[bool]string{true: "1", false: "0"}
 var condSteps = strings.NewReplacer("(1 AND 1)", "1", "(1 AND 0)", "0", "(0 AND 1)", "0", "(0 AND 0)", "0",
 	"(1 OR 1)", "1", "(1 OR 0)", "1", "(0 OR 1)", "1", "(0 OR 0)", "0", jqlNot("1"), "0", jqlNot("0"), "1")
 
-// MatchRuleQuery answers a query of a rule on a made-up board, in the order of the list: the same grammar and the fields
-// that such an issue has.
+// Answers a rule query on a made-up board in list order, with the same grammar and the fields such an issue has.
 func MatchRuleQuery(src string, values []string, now time.Time, list []*issue.RuleNeighbour, statuses []workflow.WStatus) ([]*issue.RuleNeighbour, error) {
 	var out []*issue.RuleNeighbour
 	probe := &issue.RuleNeighbour{State: &issue.State{}, Status: &workflow.WStatus{}}
-	for i, n := range append([]*issue.RuleNeighbour{probe}, list...) { // an empty board says about a mistake too
+	for i, n := range append([]*issue.RuleNeighbour{probe}, list...) { // an empty board reports a mistake too
 		c := &jqlCompiler{now: now, rule: &ruleQuery{values: values, made: &madeIssue{n, statuses}}}
 		q, err := compileRule(context.Background(), c, src)
 		if err != nil {
@@ -107,7 +106,7 @@ func MatchRuleQuery(src string, values []string, now time.Time, list []*issue.Ru
 	return out, nil
 }
 
-// neverEmpty have an error of their own for "is empty".
+// these fields have their own error for "is empty"
 var neverEmpty = map[string]string{"status": "err.jql.status_empty", "category": "err.jql.category_empty",
 	"type": "err.jql.type_empty", "priority": "err.jql.priority_ops", "key": "err.jql.key_empty"}
 
@@ -242,7 +241,7 @@ func (m *madeIssue) match(c *jqlCompiler, f *FieldDesc, name, op string, vals []
 
 func negative(op string) bool { return op == "!=" || op == "not in" }
 
-// compared reads != as =: it is turned over with the rest of the negative ones.
+// != is read as =; it is negated together with the other negative operators.
 func compared(op string, sign int) bool {
 	switch op {
 	case ">":

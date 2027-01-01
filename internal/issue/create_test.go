@@ -14,7 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Нереализованный метод падает на nil-интерфейсе.
+// An unimplemented method panics on the nil interface.
 type fakeTx struct {
 	Tx
 	calls []string
@@ -110,7 +110,7 @@ func (d *denyRepo) CheckIDs(context.Context, []string, ...int64) error       { r
 
 func ptr(v int) *int { return &v }
 
-// Иначе тесты store не смогли бы его импортировать.
+// or the store tests could not import it
 func TestIssueImportsNoStorage(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	fset := token.NewFileSet()

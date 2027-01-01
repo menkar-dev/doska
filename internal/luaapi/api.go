@@ -1,5 +1,5 @@
-// Package luaapi describes the script interface of extensions. The engine's binding, doska.lua, the test runner and the
-// tables of the docs follow this description or are tested against it.
+// Package luaapi describes the script interface of extensions. The engine binding, doska.lua, the test runner
+// and the docs follow it or are tested against it.
 package luaapi
 
 import (
@@ -7,21 +7,21 @@ import (
 	"strings"
 )
 
-// Version is what "api" in a manifest names. Inside a version things are only added.
+// what "api" in a manifest names; inside a version things are only added
 const Version = 1
 
-// Field of a class; Type is written as LuaLS writes it.
+// Type is written as LuaLS writes it.
 type Field struct {
 	Name, Type string
 	Optional   bool
 	Doc        string
-	// Values names the set the editor offers for the text, "" when any text goes.
+	// the value set the editor offers, "" for any text
 	Values string
-	// Made: the board gives it, a test does not.
+	// given by the board, not by a test
 	Made bool
 }
 
-// sets of values; statuses and labels are the board's own, the others are in ValueSets
+// statuses and labels are the board's own, the other sets are in ValueSets
 const (
 	ValuesStatus   = "status"
 	ValuesLabel    = "label"
@@ -41,19 +41,18 @@ type Class struct {
 	Fields    []Field
 }
 
-// Point is a place where the board asks an extension.
 type Point struct {
 	Name     string // as a manifest names it
-	Register string // the function under doska that takes the rule
-	Event    string // the class the rule gets
+	Register string // function under doska that takes the rule
+	Event    string // class the rule gets
 	Doc      string
-	// Table: the function takes a name and then a table of this class.
+	// The function takes a name and then a table of this class.
 	Table string
-	// Old: it works, and a new rule is written with the named one.
+	// it still works; new rules use the named one
 	Old string
 }
 
-// Answer is a function under doska that makes the verdict a rule returns.
+// function under doska that makes the verdict a rule returns
 type Answer struct{ Name, Doc string }
 
 const RuleStatus = "rule.status"
@@ -68,7 +67,6 @@ const (
 
 var SettingTypes = []string{SettingText, SettingNumber, SettingBoolean, SettingChoice}
 
-// Settings is the table doska.settings.
 var Settings = Field{Name: "settings", Type: "table<string, string|number|boolean>",
 	Doc: "The values of the settings of the manifest in the project, by key; a setting without a value is nil."}
 
@@ -84,7 +82,6 @@ var Answers = []Answer{
 	{Name: "refuse", Doc: "The move is not made; the text is shown to the person."},
 }
 
-// Classes are what a rule sees.
 var Classes = []Class{
 	{Name: "doska.Event", Doc: "One change of an issue.", Fields: []Field{
 		{Name: "event", Type: "string", Doc: "create, status, sprint.enter or sprint.leave.", Values: ValuesEvent},
@@ -148,7 +145,6 @@ var Classes = []Class{
 	}},
 }
 
-// TestClasses are what the files under tests/ give to test and board.
 var TestClasses = []Class{
 	{Name: "doska.Case", Doc: "One change to try and the answer expected.", Fields: []Field{
 		{Name: "event", Type: "string", Optional: true, Doc: `"status" when not given.`, Values: ValuesEvent},
@@ -173,13 +169,13 @@ var TestClasses = []Class{
 	}},
 }
 
-// caseClasses are what a test may give of what a rule sees: the same fields, every one left out at will.
+// a test may give the same fields a rule sees, each of them optional
 var caseClasses = map[string]string{
 	"doska.Issue": "doska.CaseIssue", "doska.Checklists": "doska.CaseChecklists", "doska.Check": "doska.CaseCheck",
 	"doska.Pull": "doska.CasePull", "doska.Status": "doska.CaseStatus",
 }
 
-// CaseClasses follow Classes, in their order.
+// follow Classes, in their order
 func CaseClasses() []Class {
 	var out []Class
 	for _, c := range Classes {
@@ -207,7 +203,7 @@ func CaseClasses() []Class {
 	return out
 }
 
-// All is every class of doska.lua.
+// every class of doska.lua
 func All() []Class {
 	return slices.Concat(Classes, ReadClasses(), TableClasses, CaseClasses(), TestClasses, []Class{BoardIssueClass()})
 }

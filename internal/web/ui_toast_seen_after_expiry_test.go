@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// say() гасит тост через 2500 мс
+// say() removes a toast after 2500 ms.
 func TestToastSeenAfterExpiry(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -35,7 +35,7 @@ func TestToastSeenAfterExpiry(t *testing.T) {
 	})
 }
 
-// первый щелчок не доходит
+// The first click does not arrive.
 func TestClickUntilRetriesLostClick(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()

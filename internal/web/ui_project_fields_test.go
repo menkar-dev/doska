@@ -2,8 +2,6 @@
 
 package web
 
-// Every name and value here is made up.
-
 import (
 	"encoding/base64"
 	"fmt"
@@ -103,7 +101,7 @@ func TestBrowserProjectFieldSettings(t *testing.T) {
 	})
 }
 
-// TestBrowserProjectFieldShots — только с FIELD_SHOTS=каталог
+// Only with FIELD_SHOTS=directory.
 func TestBrowserProjectFieldShots(t *testing.T) {
 	dir := os.Getenv("FIELD_SHOTS")
 	if dir == "" {
@@ -122,7 +120,7 @@ func TestBrowserProjectFieldShots(t *testing.T) {
 		}{{"desktop", 1280, 900, false, ""}, {"phone", 390, 844, false, ""}, {"desktop-dark", 1280, 900, true, ""}, {"desktop-bug", 1280, 900, false, "bug"}} {
 			u.dark(v.dark)
 			u.viewport(v.w, v.h)
-			// another page first: a change of the hash alone loads nothing
+			// Another page first: a change of the hash alone loads nothing.
 			u.open("/dashboard")
 			u.open("/settings/projects/demo#fields")
 			u.wait("таблица", `!!document.querySelector(".fs-table input:not(:disabled)")`)

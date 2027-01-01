@@ -1,4 +1,4 @@
-// Doska — доска задач для людей и агентов.
+// Doska is a task board for people and agents.
 package app
 
 import (
@@ -26,7 +26,7 @@ import (
 
 	_ "time/tzdata"
 
-	"github.com/menkar-dev/doska/internal/store" // в distroless нет зон, а TZ должен работать
+	"github.com/menkar-dev/doska/internal/store" // distroless has no zones and TZ must work
 )
 
 const defaultHosts = "127.0.0.1:8095,localhost:8095"
@@ -123,7 +123,7 @@ func Main() {
 		log.Printf("схема Postgres на версии %d", len(store.PgMigrations))
 		return
 	}
-	// its folder holds the attachments and session.key; the file itself is what a SQLite board left
+	// Its folder holds the attachments and session.key; the file itself is what a SQLite board left.
 	dbPath := env("DB_PATH", "/data/taskboard.db")
 	days, err := strconv.Atoi(env("ARCHIVE_DAYS", "7"))
 	if err != nil || days < 0 {
@@ -185,7 +185,7 @@ func Main() {
 		if err != nil {
 			log.Fatalf("-token-for: %v", err)
 		}
-		// только в stdout и один раз: в лог не пишется
+		// printed to stdout once, never logged
 		fmt.Println(t.Token)
 		log.Printf("выдан токен %s… пользователю %s", t.Prefix, *tokenFor)
 		if t.NewAgent {
@@ -222,7 +222,7 @@ func Main() {
 	st.Files.Total = int64(totalMB) << 20
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	// после CLI-команд, когда вложения уже настроены
+	// after the CLI commands, once attachments are set up
 	if err := svc.Demo().AutoInstall(ctx, env("DOSKA_DEMO", "on") != "off"); err != nil {
 		log.Printf("демо-проект не создан: %v", err)
 	}
@@ -313,7 +313,7 @@ func Main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// после занятого порта: неудачный второй запуск не затрёт секрет работающего
+	// after the port is taken, so a failed second start does not overwrite the running one's secret
 	if healthFile != "" {
 		if err := writeSecret(healthFile, cfg.HealthSecret); err != nil {
 			log.Printf("ПРЕДУПРЕЖДЕНИЕ: секрет проверки состояния не записан, doska -health не пройдёт: %v", err)
@@ -337,7 +337,7 @@ func Main() {
 	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	srv.Shutdown(sctx)
-	<-legacyDone // до закрытия базы
+	<-legacyDone // before the database closes
 	<-runsDone
 	<-extensionsDone
 	<-gitDone

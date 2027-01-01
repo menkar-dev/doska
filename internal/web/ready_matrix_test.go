@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// The rights of a user in a project as the server computes them, in the words of a preview.
+// rightsNow gives the server's rights in the words of a preview.
 func rightsNow(t *testing.T, svc *service.Service, user int64, project string) (can, own []string) {
 	t.Helper()
 	r, err := svc.Permissions().Rights(t.Context(), user)
@@ -57,7 +57,7 @@ func TestReadyMatrixPreviewAndThreeUsers(t *testing.T) {
 		delete(body, "dry_run")
 		return p
 	}
-	// saves what was previewed and compares the effect with it, user by user
+	// Saves what was previewed and compares the effect with it, user by user.
 	saveShown := func(s *sess, path string, body map[string]any) service.RightsPreviewDTO {
 		t.Helper()
 		p := preview(s, path, body)
@@ -142,7 +142,7 @@ func TestReadyMatrixPreviewAndThreeUsers(t *testing.T) {
 		}
 	}
 
-	// the legacy editor/viewer path leaves the finer role alone
+	// The legacy editor/viewer path leaves the finer role alone.
 	role := func() string {
 		var acc service.ProjectAccessDTO
 		json.Unmarshal(admin.want(t, "GET", "/api/v1/projects/infra/access", nil, 200), &acc)
@@ -164,7 +164,7 @@ func TestReadyMatrixPreviewAndThreeUsers(t *testing.T) {
 		t.Errorf("role after the legacy path: %q", got)
 	}
 
-	// changed since the preview: nothing is saved
+	// Changed since the preview, so nothing is saved.
 	stale := preview(olga, "members", member("group", "crew", "viewer"))
 	admin.want(t, "PATCH", "/api/v1/groups/crew", map[string]any{"members": []int64{ids["gus"], ids["kim"]}}, 200)
 	body := member("group", "crew", "viewer")
@@ -172,7 +172,6 @@ func TestReadyMatrixPreviewAndThreeUsers(t *testing.T) {
 	olga.want(t, "PUT", "/api/v1/projects/infra/access/members", body, 409)
 	saveShown(olga, "members", member("group", "crew", "viewer"))
 
-	// scheme of the project
 	var sc service.SchemeDTO
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/permission-schemes",
 		map[string]any{"name": "Narrow", "grants": map[string][]string{"browse": {"administrator", "contributor"}, "edit": {"@assignee"}}}, 201), &sc)

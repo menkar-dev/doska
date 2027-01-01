@@ -30,11 +30,10 @@ type labelList interface {
 const (
 	checkTime = 3 * time.Second
 	testsTime = 5 * time.Second
-	benchMax  = 2 // checks and runs of tests at once, of everybody: the rules of live writes need the processor too
+	benchMax  = 2 // for all users together; the rules of live writes need the processor too
 )
 
-// bench runs the code of the editor, one piece at a time for a person. What does not end in time keeps its place until
-// it does, so a hanging script cannot be started again and again.
+// A run that outlives its time keeps its place, so a hanging script cannot be started again and again.
 type bench struct {
 	mu   sync.Mutex
 	busy map[string]bool
@@ -75,7 +74,7 @@ func onBench[T any](b *bench, who string, limit time.Duration, run func(context.
 		}()
 		e.v = run(ctx)
 	}()
-	// a little longer than ctx, for the case that is running to end by its own limit
+	// a little longer than ctx, so a running case ends by its own limit
 	timer := time.NewTimer(limit + time.Second)
 	defer timer.Stop()
 	select {
@@ -86,7 +85,7 @@ func onBench[T any](b *bench, who string, limit time.Duration, run func(context.
 	}
 }
 
-// readable: who installs reads everything, who may administer a project the version in use.
+// Who installs reads every version; a project administrator reads the one in use.
 func (s *ExtensionService) readable(ctx context.Context, id string) (*issue.ExtensionRow, error) {
 	if CanManageTokens(ctx) {
 		return s.findAny(ctx, id)
@@ -104,7 +103,6 @@ func requireReader(ctx context.Context) error {
 	return RequireAdmin(ctx)
 }
 
-// versionsFor leaves out what the reader may not read.
 func (s *ExtensionService) versionsFor(ctx context.Context, e *issue.ExtensionRow) ([]issue.ExtensionVersion, error) {
 	versions, err := s.repo.ExtensionVersions(ctx, e.ID)
 	if err != nil || CanManageTokens(ctx) {
@@ -113,7 +111,6 @@ func (s *ExtensionService) versionsFor(ctx context.Context, e *issue.ExtensionRo
 	return slices.DeleteFunc(versions, func(v issue.ExtensionVersion) bool { return v.Seq != e.Current }), nil
 }
 
-// EditorAPI is what the editor completes: the description of the API and the board's own statuses and labels.
 func (s *ExtensionService) EditorAPI(ctx context.Context) (*ExtensionAPIDTO, error) {
 	if err := requireReader(ctx); err != nil {
 		return nil, err
@@ -143,7 +140,6 @@ func (s *ExtensionService) EditorAPI(ctx context.Context) (*ExtensionAPIDTO, err
 	return d, nil
 }
 
-// Source is the code of one version, tests included.
 func (s *ExtensionService) Source(ctx context.Context, id string, seq int64) (*ExtensionSourceDTO, error) {
 	e, err := s.readable(ctx, id)
 	if err != nil {
@@ -177,7 +173,7 @@ func (s *ExtensionService) files(ctx context.Context, seq int64) (files []Extens
 	return files, "", nil
 }
 
-// Template is what a new rule starts from; the name and the id are checked with everything else.
+// The name and the id are checked with everything else.
 func (s *ExtensionService) Template(ctx context.Context, id, name string) ([]ExtensionFileDTO, error) {
 	if err := requireInstaller(ctx); err != nil {
 		return nil, err
@@ -192,7 +188,6 @@ func (s *ExtensionService) Template(ctx context.Context, id, name string) ([]Ext
 	return out, nil
 }
 
-// editing is what every call that runs code from the editor asks first.
 func (s *ExtensionService) editing(ctx context.Context, in []ExtensionFileDTO) (who string, files []extension.File, err error) {
 	if err := requireInstaller(ctx); err != nil {
 		return "", nil, err
@@ -222,7 +217,7 @@ func problemDTO(ctx context.Context, p extdev.Problem) ExtensionProblemDTO {
 	return d
 }
 
-// Check says what `doska ext pack` would.
+// Check reports what `doska ext pack` would.
 func (s *ExtensionService) Check(ctx context.Context, in []ExtensionFileDTO) ([]ExtensionProblemDTO, error) {
 	who, files, err := s.editing(ctx, in)
 	if err != nil {
@@ -295,7 +290,7 @@ func (s *ExtensionService) Test(ctx context.Context, in []ExtensionFileDTO) (*Ex
 	return out, nil
 }
 
-// SaveVersion keeps the files as a version next to the one in use; projects get it when somebody installs it.
+// The saved version stays unused until somebody installs it.
 func (s *ExtensionService) SaveVersion(ctx context.Context, id string, in []ExtensionFileDTO, isNew bool) (*ExtensionVersionDTO, error) {
 	_, files, err := s.editing(ctx, in)
 	if err != nil {

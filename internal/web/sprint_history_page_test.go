@@ -77,7 +77,7 @@ func TestSprintHistoryPage(t *testing.T) {
 	if loc := resp.Header.Get("Location"); loc != "/sprints/999?iq=x" {
 		t.Errorf("переход по выбору: %q", loc)
 	}
-	// только число, не уводит на /sprints/plan
+	// A number only, never a redirect to /sprints/plan.
 	body, _ = histGet(t, srv, base+"?sprint=plan", "ru", 200)
 	histGet(t, srv, "/sprints/999", "ru", 404)
 	histGet(t, srv, "/sprints/abc", "ru", 404)
@@ -136,7 +136,7 @@ func handleOf(t *testing.T, w *store.HistWorld, id int64) string {
 	return tk.Handle()
 }
 
-// кириллица и несколько параметров: ссылка закодирована один раз
+// Cyrillic and several parameters: the link is encoded once.
 func TestSprintHistoryNeighbourLinksKeepFilter(t *testing.T) {
 	w := store.HistSetup(t)
 	ctx := context.Background()

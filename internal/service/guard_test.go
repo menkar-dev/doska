@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// вне internal/service и internal/store их звать нельзя
+// may be called only inside internal/service and internal/store
 var writeMethods = set(
 	"Write", "TaskUnits", "SprintRepo", "SprintUnits", "AdminRepo", "UserRepo", "UserUnits", "SessionRepo", "NotificationRepo", "NotificationUnits", "PlanReads", "LinkUnits", "CommentUnits", "EntryRepo", "WorklogRepo", "WorklogUnits", "AttachRepo", "AttachUnits", "AttachFiles", "PlanReply", "Create", "CreateRaw", "Update", "UpdateWithBefore", "UpdateSnap", "Bulk", "BulkEdit",
 	"Comment", "Link", "LinkAdded", "Unlink", "Move", "Plan",
@@ -29,7 +29,7 @@ var writeMethods = set(
 	"SeedOwnerPassword", "DropChecklistTemplates", "PruneNotifications", "GCFiles",
 )
 
-// запуск и уборка до того, как поднят обработчик
+// startup and cleanup before the handler is up
 var allowed = map[string]map[string]bool{
 	"app": set("DropChecklistTemplates", "GCFiles"),
 }
@@ -69,7 +69,7 @@ func addFields(m map[string]bool, fl *ast.FieldList) {
 	}
 }
 
-// Поля типа *store.Store собираются по всему пакету: структура и метод лежат в разных файлах.
+// Fields of type *store.Store are gathered over the whole package: struct and method sit in different files.
 func violations(t *testing.T, pkg string, srcs map[string]any) []string {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -113,7 +113,7 @@ func violations(t *testing.T, pkg string, srcs map[string]any) []string {
 				return true
 			})
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				// значение a.store.BulkEdit тоже запись
+				// A method value such as a.store.BulkEdit is a write too.
 				sel, ok := n.(*ast.SelectorExpr)
 				if !ok || !writeMethods[sel.Sel.Name] || allowed[pkg][sel.Sel.Name] {
 					return true
@@ -198,7 +198,7 @@ func scenarioCalls(t *testing.T, srcs map[string]any) []string {
 	return out
 }
 
-// Точечный импорт прячет обращения от сторожа, поэтому он ошибка.
+// A dot import would hide calls from the guard, so it is an error.
 func issueLocalName(t *testing.T, f *ast.File) string {
 	t.Helper()
 	for _, im := range f.Imports {
@@ -218,7 +218,7 @@ func issueLocalName(t *testing.T, f *ast.File) string {
 	return ""
 }
 
-// их гонит единица работы хранилища
+// run by the store's unit of work
 var issueScenarios = set("Create", "Update", "Apply", "Bulk", "RunBatch",
 	"CreateSprint", "UpdateSprint", "StartSprint", "CompleteSprint", "DeleteSprint", "Plan", "MoveInBacklog",
 	"CreateVersion", "UpdateVersion", "ReleaseVersion", "UnreleaseVersion", "DeleteVersion",

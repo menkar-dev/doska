@@ -30,13 +30,13 @@ func (s *FieldService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// custom is the fields the reader may learn of.
+// custom returns the fields the reader may learn of.
 func (s *FieldService) custom(ctx context.Context) ([]issue.FieldDef, error) {
 	defs, err := s.reads.CustomFields(ctx)
 	return slices.DeleteFunc(slices.Clone(defs), func(d issue.FieldDef) bool { return !d.VisibleTo(ctx) }), err
 }
 
-// Registry is the system fields followed by the custom ones; archived ones are for an administrator who asks.
+// Archived fields are listed only for an administrator who asks.
 func (s *FieldService) Registry(ctx context.Context, archived bool) ([]jql.ApiField, error) {
 	if archived {
 		if err := s.requireAdmin(ctx); err != nil {
@@ -56,7 +56,7 @@ func (s *FieldService) Registry(ctx context.Context, archived bool) ([]jql.ApiFi
 	return out, nil
 }
 
-// Custom is the custom fields with the number of issues holding each, archived fields last; for administrators.
+// For administrators; archived fields come last.
 func (s *FieldService) Custom(ctx context.Context) ([]FieldRowDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -130,13 +130,13 @@ func (s *FieldService) Order(ctx context.Context, in FieldOrderDTO) error {
 	return issue.OrderFields(ctx, s.units, in.Keys, in.Author)
 }
 
-// Archive hides the field; the values stay.
+// The values stay.
 func (s *FieldService) Archive(ctx context.Context, key, author string) (*jql.ApiField, error) {
 	yes := true
 	return s.Update(ctx, key, FieldInputDTO{Archived: &yes, Author: author})
 }
 
-// Delete removes an archived field with its values in the issues and says how many issues had one.
+// Delete works on an archived field only and returns how many issues had a value.
 func (s *FieldService) Delete(ctx context.Context, key, author string, seen *issue.FieldTold) (int, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return 0, err

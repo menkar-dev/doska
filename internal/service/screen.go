@@ -7,7 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// scope answers for a hidden project as for a missing one; the project is nil for "any".
+// A hidden project answers like a missing one; the project is nil for "any".
 func (s *FieldService) scope(ctx context.Context, project, typ string) (*ProjectDTO, string, error) {
 	types, err := s.reads.Types(ctx)
 	if err != nil {
@@ -24,7 +24,7 @@ func (s *FieldService) scope(ctx context.Context, project, typ string) (*Project
 	return p, typ, nil
 }
 
-// Screen is what holds for the issues of the project and type; "" is any.
+// "" means any project or type.
 func (s *FieldService) Screen(ctx context.Context, project, typ string) (*ScreenDTO, error) {
 	p, typ, err := s.scope(ctx, project, typ)
 	if err != nil {
@@ -49,13 +49,13 @@ func (s *FieldService) Screen(ctx context.Context, project, typ string) (*Screen
 	return out, nil
 }
 
-// Configured: is there any line of a field configuration.
+// Reports whether any field configuration exists.
 func (s *FieldService) Configured(ctx context.Context) (bool, error) {
 	rows, err := s.reads.ScreenRows(ctx)
 	return len(rows) > 0, err
 }
 
-// Offered are those of the fields that one of the projects shows for some issue type.
+// Keeps the fields that one of the projects shows for some issue type.
 func (s *FieldService) Offered(ctx context.Context, projects, fields []string) ([]string, error) {
 	rows, err := s.reads.ScreenRows(ctx)
 	if err != nil {
@@ -83,7 +83,6 @@ func (s *FieldService) Offered(ctx context.Context, projects, fields []string) (
 	}), nil
 }
 
-// People are those a user field of the project may name.
 func (s *FieldService) People(ctx context.Context, project string) ([]issue.FieldPerson, error) {
 	if !s.acl.CanSee(ctx, project) {
 		return nil, nil
@@ -92,7 +91,7 @@ func (s *FieldService) People(ctx context.Context, project string) ([]issue.Fiel
 	return slices.DeleteFunc(all, func(p issue.FieldPerson) bool { return p.Disabled }), err
 }
 
-// SetScreen needs the administer right of the project, for any project an administrator of the board.
+// Needs administer in the project; for any project, a board administrator.
 func (s *FieldService) SetScreen(ctx context.Context, in ScreenInputDTO) (*ScreenDTO, error) {
 	p, typ, err := s.scope(ctx, in.Project, in.Type)
 	if err != nil {
@@ -118,7 +117,7 @@ func (s *FieldService) SetScreen(ctx context.Context, in ScreenInputDTO) (*Scree
 	return s.Screen(ctx, project, typ)
 }
 
-// screenOf is the order an issue page shows its fields in; nil while nothing differs from the built-in screen.
+// nil while nothing differs from the built-in screen
 func (s *FieldService) screenOf(ctx context.Context, project, typ string) ([]string, issue.Screen, error) {
 	rows, err := s.reads.ScreenRows(ctx)
 	if err != nil {

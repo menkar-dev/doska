@@ -158,7 +158,7 @@ func TestBrowserIssueDialog(t *testing.T) {
 		if v := u.jsStr(`document.querySelector("#dlg-issue input[name=title]").value`); v != "" {
 			t.Fatalf("форма не очищена: %q", v)
 		}
-		u.key("n") // не должно ничего печатать мимо поля
+		u.key("n") // Must not type anything outside the field.
 		u.fill("#dlg-issue input[name=title]", "Создастся по Enter")
 		u.key("Enter")
 		u.waitToast("Created", false)
@@ -370,7 +370,7 @@ func TestBrowserDialogRejectsBlankName(t *testing.T) {
 	})
 }
 
-// UI_SHOTS=каталог
+// UI_SHOTS=directory
 func TestBrowserDialogShots(t *testing.T) {
 	dir := os.Getenv("UI_SHOTS")
 	if dir == "" {

@@ -10,13 +10,13 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// A member of one project and a launch token narrowed to it; both may administer it. "zebra" is closed to them.
+// A project member and a launch token narrowed to it, both allowed to administer it; "zebra" is closed.
 var zebraName = "Quokka works"
 
 type oneProject struct {
 	*launchEnv
 	actors []oneProjectActor
-	// of the closed project, as the store derived it
+	// Of the closed project, as the store derived it.
 	prefix string
 }
 
@@ -50,7 +50,7 @@ func (e *oneProject) card(t *testing.T, project, title string) int64 {
 	return store.Mk(t, e.st, title, func(n *store.NewTask) { n.Project = project })
 }
 
-// foreign returns what in text gives away the closed project or one of the given issues in it, "" if nothing.
+// Returns what in text gives away the closed project or one of the ids issues, "" if nothing.
 func (e *oneProject) foreign(text string, ids ...int64) string {
 	marks := []string{"zebra", "walrus", "quokka", `\b` + regexp.QuoteMeta(e.prefix) + `-\d+`}
 	for _, id := range ids {
@@ -144,7 +144,7 @@ func TestNewSprintLeavesForeignMarkedIssues(t *testing.T) {
 			for _, n := range []string{"bot-one", "bot-dev-1"} {
 				setRole(t, e.admin, "glass", int64(e.count(t, fmt.Sprintf(`SELECT id FROM users WHERE author = '%s'`, n))), "viewer")
 			}
-			// a launch token sees nothing outside its project
+			// A launch token sees nothing outside its project.
 			sees := i != 1
 			viewed := e.card(t, "glass", "marked there")
 			mine, foreign := e.card(t, "infra", "marked here"), e.card(t, "zebra", "walrus marked")
@@ -187,7 +187,7 @@ func TestNewSprintLeavesForeignMarkedIssues(t *testing.T) {
 			if !task.NextSprint || task.SprintID != nil {
 				t.Errorf("the viewed issue changed: %+v", task)
 			}
-			// whoever may plan them still takes them into the planned sprint
+			// Whoever may plan them still moves them into the planned sprint.
 			for _, id := range []int64{viewed, foreign} {
 				e.admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", id), map[string]any{"sprint": "next"}, 200)
 			}
@@ -239,7 +239,7 @@ func TestEmptyProjectDoesNotListForeignKeys(t *testing.T) {
 	}
 }
 
-// A parent in a project the writer sees: detaching asks what unlinking asks.
+// Detaching from a parent in a visible project needs what unlinking needs.
 func TestDetachFromAVisibleParent(t *testing.T) {
 	srv, st, admin, _ := assigneeBoard(t, "edit")
 	ctx := context.Background()

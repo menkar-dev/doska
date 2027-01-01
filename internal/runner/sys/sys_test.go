@@ -22,7 +22,7 @@ func TestMain(m *testing.M) {
 	if len(os.Args) == 4 && os.Args[1] == "role" {
 		out := os.Args[3]
 		switch os.Args[2] {
-		case "program": // поднимает агента и ждёт, пока её убьют
+		case "program": // starts the agent and waits to be killed
 			t, err := StartTree(exec.Command(os.Args[0], "role", "agent", out), "mark-of-the-test", time.Minute)
 			if err != nil {
 				panic(err)

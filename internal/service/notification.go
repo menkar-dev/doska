@@ -20,7 +20,7 @@ func NewNotificationService(repo issue.NotificationRepo, units issue.Notificatio
 
 func (s *Service) Notifications() *NotificationService { return s.notifications }
 
-// по личному токену — только свои
+// A personal token lists only its own.
 func (s *NotificationService) List(ctx context.Context, f NotifyFilterDTO) (*NotificationPageDTO, error) {
 	var err error
 	if f.Who, err = ActorOf(ctx).TokenReader(f.Who); err != nil {
@@ -33,7 +33,7 @@ func (s *NotificationService) List(ctx context.Context, f NotifyFilterDTO) (*Not
 	return notificationPageDTO(p), nil
 }
 
-// пустой — owner; по личному токену — только свои
+// Empty who means owner; a personal token sees only its own.
 func (s *NotificationService) Unread(ctx context.Context, who string) (int, error) {
 	who, err := ActorOf(ctx).TokenReader(who)
 	if err != nil {
@@ -58,7 +58,7 @@ func (s *NotificationService) Watchers(ctx context.Context, task int64) ([]*Watc
 	return watcherDTOs(ws), nil
 }
 
-// a reader may watch: whoever sees the issue
+// Whoever sees the issue may watch it.
 func (s *NotificationService) Watch(ctx context.Context, task int64, who string, on bool) ([]*WatcherDTO, error) {
 	who, err := ActorOf(ctx).TokenAuthor(who)
 	if err != nil {

@@ -6,11 +6,11 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// JSON-форма та же, что у issue.NewTask, Patch и BulkInput: контракт REST и MCP.
+// The JSON shape of issue.NewTask, Patch and BulkInput: the contract of REST and MCP.
 
-// Parent и BlockedBy создаются той же транзакцией: неверный номер — и задачи нет вовсе.
+// Parent and BlockedBy are written in the same transaction: a wrong number means no issue at all.
 type TaskCreateDTO struct {
-	Type        string   `json:"type"` // пусто — task, а с родителем: в эпике task, иначе subtask
+	Type        string   `json:"type"` // empty: task; with a parent: task in an epic, subtask otherwise
 	FixVersion  string   `json:"fix_version"`
 	Sprint      string   `json:"sprint"`
 	Title       string   `json:"title"`
@@ -29,7 +29,7 @@ type TaskCreateDTO struct {
 	Author      string   `json:"author"`
 	Parent      int64    `json:"parent"`
 	BlockedBy   []int64  `json:"blocked_by"`
-	// без него неизвестная метка — отказ
+	// without it an unknown label is refused
 	CreateLabels bool `json:"create_labels"`
 	AckWarnings  bool `json:"ack_warnings"`
 	// custom field values by key
@@ -43,12 +43,12 @@ func (n TaskCreateDTO) model() issue.NewTask {
 		CreateLabels: n.CreateLabels, AckWarnings: n.AckWarnings, Values: n.Values}
 }
 
-// nil — поле не трогаем; обнулить оценку, ценность или часы — 0, срок — пустая строка
+// nil leaves a field alone; 0 clears estimate, value or hours, an empty string clears the due date
 type TaskPatchDTO struct {
 	Type        *string                       `json:"type"`
-	FixVersion  *string                       `json:"fix_version"`     // "" или "none" — снять
-	Sprint      *string                       `json:"sprint"`          // "" или "backlog" — убрать из спринта
-	Remaining   *float64                      `json:"remaining_hours"` // ч; 0 — ничего не осталось; пустая строка — снять (считать от оценки)
+	FixVersion  *string                       `json:"fix_version"`     // "" or "none" removes it
+	Sprint      *string                       `json:"sprint"`          // "" or "backlog" takes it out of the sprint
+	Remaining   *float64                      `json:"remaining_hours"` // hours; 0 means nothing is left; empty clears it (then counted from the estimate)
 	Title       *string                       `json:"title"`
 	Description *string                       `json:"description"`
 	Status      *string                       `json:"status"`
@@ -58,25 +58,25 @@ type TaskPatchDTO struct {
 	Refs        *string                       `json:"refs"`
 	Tags        *[]string                     `json:"tags"`
 	Due         *string                       `json:"due"`
-	Start       *string                       `json:"start_date"` // пустая строка — снять
+	Start       *string                       `json:"start_date"` // an empty string clears it
 	Points      *int                          `json:"estimate"`
 	Hours       *float64                      `json:"estimate_hours"`
 	Value       *int                          `json:"value"`
 	Fields      map[string]issue.ChecklistOps `json:"fields"`
 	Values      map[string]json.RawMessage    `json:"-"`
-	// подтверждение переходов в режиме warn
+	// confirms transitions in warn mode
 	AckWarnings bool   `json:"ack_warnings"`
 	Author      string `json:"author"`
 	Comment     string `json:"comment"`
-	Reason      string `json:"reason"` // приписывается к событиям изменения полей
-	// задачу с тех пор меняли — правка отклоняется
+	Reason      string `json:"reason"` // attached to the field change events
+	// the edit is refused if the issue has changed since
 	IfUpdatedAt  string `json:"if_updated_at"`
 	CreateLabels bool   `json:"create_labels"`
-	// "" — снять
+	// "" removes it
 	Parent *string `json:"-"`
 }
 
-// принимает priority числом и estimate/value строкой из форм
+// Accepts priority as a number and estimate and value as strings from forms.
 func (p *TaskPatchDTO) UnmarshalJSON(b []byte) error {
 	var m issue.Patch
 	if err := m.UnmarshalJSON(b); err != nil {
@@ -116,24 +116,24 @@ func (r *FlexRefDTO) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// sprint и fix_version "" — «не менять»; снять: "backlog" / "none"
+// An empty sprint or fix_version means no change; "backlog" and "none" clear.
 type TaskBulkDTO struct {
 	IDs          []int64    `json:"-"`
 	Status       string     `json:"status"`
 	Category     string     `json:"category"`
 	Assignee     *string    `json:"assignee"`
 	Priority     string     `json:"priority"`
-	Sprint       string     `json:"sprint"`      // номер, имя, active; backlog — убрать
-	FixVersion   string     `json:"fix_version"` // номер, имя; none — снять
+	Sprint       string     `json:"sprint"`      // number, name or active; backlog removes
+	FixVersion   string     `json:"fix_version"` // number or name; none removes
 	AddLabels    []string   `json:"add_labels"`
 	RemoveLabels []string   `json:"remove_labels"`
 	CreateLabels bool       `json:"create_labels"`
 	Type         string     `json:"type"`     // task, bug, story, epic, subtask
-	Estimate     *int       `json:"estimate"` // 0 — снять оценку
-	Parent       FlexRefDTO `json:"parent"`   // none, 0 или "-" — снять
+	Estimate     *int       `json:"estimate"` // 0 removes the estimate
+	Parent       FlexRefDTO `json:"parent"`   // none, 0 or "-" removes it
 	Comment      string     `json:"comment"`
 	Author       string     `json:"author"`
-	// в откатываемой транзакции, без записи и уведомлений
+	// runs in a rolled back transaction, with no writes or notifications
 	DryRun      bool              `json:"dry_run"`
 	AckWarnings bool              `json:"ack_warnings"`
 	IfUpdatedAt map[string]string `json:"if_updated_at"`

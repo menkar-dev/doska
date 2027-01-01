@@ -76,7 +76,7 @@ func TestCanAnyAuthor(t *testing.T) {
 	}
 }
 
-// Ключ — «файл:функция» (для переменных пакета — имя переменной), значение — причина.
+// The key is "file:function" (the variable name for package variables), the value is the reason.
 var allowedOwnerUse = map[string]string{
 	"auth.go:routesLogin":      "вход: лимит попыток по нормализованному логину",
 	"issue_view.go:avaColor":   "показ: цвет аватара owner",
@@ -85,7 +85,6 @@ var allowedOwnerUse = map[string]string{
 	"ui.go:pageDashboard":      "показ: сводка owner",
 }
 
-// и service.OwnerUser/NormUsername, их зеркалу
 func TestAuthorRuleOnlyInService(t *testing.T) {
 	banned := map[string]bool{"Owner": true, "OwnerUser": true, "NormAssignee": true, "NormUsername": true}
 	used := map[string]bool{}

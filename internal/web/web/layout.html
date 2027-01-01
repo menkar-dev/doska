@@ -102,7 +102,7 @@
 </body>
 </html>{{end}}
 
-{{/* остальные блокеры — «+N» */}}
+{{/* the other blockers are "+N" */}}
 {{define "blk"}}{{with .BlockerRefs}}{{$f := index . 0}}<a class="blk" href="{{taskURL $f}}" title="{{tr "blk.by"}} {{range $i, $b := .}}{{if $i}}, {{end}}{{$b.Handle}} {{$b.Title}}{{end}}"><span class="blk-w">{{tr "blk.by"}} </span><span class="blk-key">{{$f.Handle}}</span> <span class="blk-t">{{shortTitle $f.Title}}</span></a>{{if gt (len .) 1}}<span class="blk-more" title="{{trn "blk.more" (sub (len .) 1)}}">+{{sub (len .) 1}}</span>{{end}}{{end}}{{end}}
 {{define "blocker-mark"}}{{if .BlockerRefs}}<div class="blockers">{{template "blk" .}}</div>{{end}}{{end}}
 
@@ -112,7 +112,7 @@
 {{if .Points}}<span class="sp" title="{{tr "badge.points"}}">{{pts .Points}} SP</span>{{else if .Subtasks}}<span class="sp" title="{{tr "badge.points_sum"}}">Σ {{.Subtasks.Points}} SP</span>{{else}}<span class="sp none" title="{{tr "badge.no_estimate_hint"}}">{{tr "badge.no_estimate"}}</span>{{end}}
 {{end}}
 
-{{/* только у включённых в проекте списков */}}
+{{/* only for the checklists turned on in the project */}}
 {{define "cl-badges"}}{{with index .Fields "cf_dor"}}{{if .Progress.Total}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dor" title="{{tr "cl.badge_dor"}}">DoR {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}{{with index .Fields "cf_dod"}}{{if .Progress.Total}}<span class="cl-badge{{if not .Progress.RequiredLeft}} ok{{end}}" data-cl-badge="cf_dod" title="{{tr "cl.badge_dod"}}">DoD {{.Progress.Done}}/{{.Progress.Total}}</span>{{end}}{{end}}{{end}}
 
 {{define "meta"}}
@@ -137,7 +137,7 @@
 
 {{define "type-icon"}}<span class="ti ti-{{.}}" style="--ti:{{typeColor .}}" title="{{typeLabel .}}" aria-label="{{typeLabel .}}">{{typeIcon .}}</span>{{end}}
 
-{{/* принимает Task или Ref */}}
+{{/* takes a Task or a Ref */}}
 {{define "tid"}}{{template "type-icon" .Type}}<a class="tid" href="{{taskURL .}}" title="{{.Title}}">{{.Handle}}</a>{{end}}
 
 {{define "move-attrs"}}data-id="{{.ID}}" data-sp="{{with .Points}}{{.}}{{else}}0{{end}}" data-title="{{.Title}}" data-at="{{if .SprintID}}{{.SprintID}}{{else if .NextSprint}}next{{end}}" data-at-name="{{.SprintName}}" data-type="{{.Type}}" data-handle="{{.Handle}}" data-status="{{.Status}}" data-status-label="{{.StatusLabel}}" data-updated="{{.UpdatedAt}}"{{end}}
@@ -199,7 +199,7 @@
     </select>
 {{end}}
 
-{{/* список и вид — из реестра полей (fields.go, bulkParam): в app.js перечня имён нет */}}
+{{/* the list and kinds come from the field registry (fields.go, bulkParam): app.js names no fields */}}
 {{define "bulk-field-inputs"}}{{range bulkPanel}}{{if .Select}}<select name="{{.Name}}" aria-label="{{tr .Aria}}" data-what="{{.What}}"><option value="">{{tr .Ph}}</option>{{range .Select}}<option>{{.}}</option>{{end}}</select>
       {{else}}<input name="{{.Name}}" size="{{.Size}}"{{if .List}} list="{{.List}}"{{end}} placeholder="{{tr .Ph}}" aria-label="{{tr .Aria}}"{{if .Hint}} title="{{tr .Hint}}"{{end}}{{if .What}} data-what="{{.What}}"{{end}}{{if .Sign}} data-list="{{.Sign}}"{{end}}{{if .Clear}} data-clear{{end}}>
       {{end}}{{end}}{{end}}
@@ -229,7 +229,7 @@
   </details>
 </div>{{end}}
 
-{{/* тот же .yt-selbar, что у доски, действия — как у бэклога (app.js, data-bulk-*) */}}
+{{/* the board's .yt-selbar with the actions of the backlog (app.js, data-bulk-*) */}}
 {{define "list-bar"}}<div class="yt-selbar" data-bulk role="status" hidden>
   <b data-bulk-count></b>
   <button type="button" class="yt-btn" data-bulk-assign title="{{tr "bulk.assign_me_hint"}}">{{tr "bulk.assign_me"}}</button>
@@ -252,14 +252,14 @@
   <button type="button" class="yt-btn" data-bulk-clear>{{tr "bulk.clear"}} <span class="yt-kbd">Esc</span></button>
 </div>{{end}}
 
-{{/* без идущего — ближайший запланированный; сделанную из идущего или закрытого спринта не вынуть */}}
+{{/* without an active sprint, the nearest planned one; done in an active or closed sprint cannot be taken out */}}
 {{define "sprint-create-fields"}}<label class="f-name"><span class="f-l">{{tr "spr.name_l"}}</span><input name="name" maxlength="60" required value="{{.Name}}" placeholder="{{tr "spr.new_ph"}}" aria-label="{{tr "spr.new_aria"}}" size="30"></label>
   <label class="f-goal"><span class="f-l">{{tr "spr.goal_l"}}</span><textarea name="goal" rows="3" placeholder="{{tr "spr.new_goal_ph"}}" aria-label="{{tr "spr.new_goal_aria"}}" cols="30"></textarea></label>
   <label class="f-start"><span class="f-l">{{tr "spr.start"}}</span><input type="date" name="start_date"></label>
   <label class="f-end"><span class="f-l">{{tr "spr.end"}}</span><input type="date" name="end_date"></label>
   <label class="f-cap"><span class="f-l">{{tr "spr.capacity_l"}}</span><input name="capacity" inputmode="numeric" size="4"></label>{{end}}
 
-{{/* единственная форма новой задачи; ключи ic.* */}}
+{{/* the only form for a new issue; keys ic.* */}}
 {{define "issue-create-fields"}}<label class="f-name"><span class="f-l">{{tr "ic.summary"}}</span><input name="title" required maxlength="200" autocomplete="off"></label>
   <label class="f-wide"><span class="f-l">{{tr "ic.description"}}</span><textarea name="description" rows="10"></textarea></label>
   {{$cur := .Query.Get "project"}}<label class="f-project"><span class="f-l">{{tr "f.project"}}</span><select name="project">{{if can "create" ""}}<option value=""{{if can "transition" ""}} data-moves{{end}}>{{tr "ic.no_project"}}</option>{{end}}{{range .Projects}}{{if and (not .Archived) (can "create" .Key)}}<option value="{{.Key}}"{{if can "transition" .Key}} data-moves{{end}} {{if eq .Key $cur}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}</select></label>
@@ -304,7 +304,7 @@
 
 {{define "project-options"}}{{range .Projects}}{{if not .Archived}}<option value="{{.Key}}">{{.Name}}</option>{{end}}{{end}}{{end}}
 
-{{/* ссылками — работает без скриптов */}}
+{{/* links, so it works without scripts */}}
 {{define "jql-problem"}}<div class="jql-problem" data-jql-problem="{{.Param}}" role="alert">
   <p id="jql-problem-{{.Param}}">{{if .Pos}}{{tr "jqlp.at" .Pos .Message}}{{else}}{{.Message}}{{end}}</p>
   {{if .Pos}}<code class="jql-ctx">{{.Before}}<mark>{{.Mark}}</mark>{{.After}}</code>{{else}}<code class="jql-ctx">{{.Query}}</code>{{end}}

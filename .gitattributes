@@ -1,4 +1,4 @@
-# Скрипты монтируются в Linux-контейнеры и запускаются в них: CRLF их ломает.
+# Scripts are mounted into Linux containers and run there: CRLF breaks them.
 *.sh text eol=lf
 internal/web/testdata/golden_* -text
 *.lua text eol=lf

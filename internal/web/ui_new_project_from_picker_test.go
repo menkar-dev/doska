@@ -33,7 +33,7 @@ func TestBrowserNewProjectFromPicker(t *testing.T) {
 		u.fill("#dlg-project input[name=name]", "Gamma")
 		u.clickUntil("#dlg-project button.primary", "подтверждение переноса", `document.querySelector("[data-ask]").open`)
 		u.click("[data-ask-ok]")
-		// a new project is simple by default, so the page becomes its card window
+		// A new project is simple by default, so the page becomes its card window.
 		u.wait("задача в новом проекте", `!!document.querySelector("[data-cardwin]")`)
 		if p := u.get(a.ID).Project; p != "gamma" {
 			t.Fatalf("проект задачи %q", p)
@@ -172,7 +172,7 @@ func TestBrowserNewSprintFromIssueAcks(t *testing.T) {
 	})
 }
 
-// нет отмеченных пунктов DoR, поэтому создание в спринт на warn обходится без подтверждения
+// No DoR items are ticked, so creating into a warn sprint needs no confirmation.
 func TestBrowserCreateIntoSprintDoRWarn(t *testing.T) {
 	uiTest(t, func(u *U) {
 		clProject(u, "dor", clOn("warn", "AC written", "Estimated"), nil)
@@ -217,7 +217,7 @@ func TestBrowserSaveFilterAgents(t *testing.T) {
 	})
 }
 
-// спринт, заведённый после загрузки, учтён
+// A sprint created after the load is counted.
 func TestBrowserSprintNameFresh(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -226,7 +226,7 @@ func TestBrowserSprintNameFresh(t *testing.T) {
 		if u.jsBool(`document.querySelector("#dlg-sprint").hasAttribute("data-next")`) {
 			t.Fatal("имя спринта снова считается на сервере при каждом показе страницы")
 		}
-		// сервер считает по всем, включая закрытые
+		// The server counts all sprints, closed ones included.
 		for _, n := range []string{"Sprint 1", "Sprint 2"} {
 			sp := u.sprint("alpha", n, nil)
 			u.startSprint(sp.ID)

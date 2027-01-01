@@ -19,7 +19,7 @@ var laneStatuses = []workflow.WStatus{
 	{Key: "cancelled", Label: "Won't Do", Category: "cancelled", Color: "#adb5bd"},
 }
 
-// карточки и кнопки дорожек могут быть за краем прокрутки: настоящий щелчок мышью их не достанет
+// Cards and lane buttons may be beyond the scroll edge, out of reach of a real mouse click.
 func (u *U) clickJS(sel string) {
 	var ok bool
 	u.js(fmt.Sprintf(`(() => { const el = document.querySelector(%s); if (!el) return false; el.scrollIntoView({block: "center", inline: "center"}); el.click(); return true; })()`, jsq(sel)), &ok)

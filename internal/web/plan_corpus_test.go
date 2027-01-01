@@ -18,8 +18,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Ответы и дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestPlanCorpus.
+// Responses and the table dump are compared byte for byte.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run TestPlanCorpus.
 func TestPlanCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {

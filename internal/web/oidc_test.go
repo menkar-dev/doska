@@ -15,7 +15,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// An identity provider that answers whatever the test tells it to.
 type fakeIDP struct {
 	*httptest.Server
 	claims    map[string]any
@@ -104,7 +103,6 @@ func (b oidcBoard) get(t *testing.T, path string, cookies []*http.Cookie) (*http
 	return resp, string(body)
 }
 
-// leaves for the provider and returns the state and the cookie
 func (b oidcBoard) start(t *testing.T, next string) (string, []*http.Cookie) {
 	t.Helper()
 	resp, body := b.get(t, oidcStart+"?next="+url.QueryEscape(next), nil)
@@ -240,7 +238,7 @@ func TestOIDCAnswersAreLimited(t *testing.T) {
 			t.Fatalf("a good sign-in: %d", resp.StatusCode)
 		}
 	}
-	for range 5 { // an answer nobody waits for costs nothing: any page can send a browser here
+	for range 5 { // An answer nobody waits for costs nothing, because any page can send a browser here.
 		if resp, _ := b.get(t, back("x", "c"), nil); resp.StatusCode != 401 {
 			t.Fatalf("an answer without a sign-in: %d", resp.StatusCode)
 		}

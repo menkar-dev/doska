@@ -7,7 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Shown is how an account is shown; the signature stays the key in data.
+// The signature stays the key in data.
 type Shown struct {
 	Name     string
 	Kind     string
@@ -17,7 +17,7 @@ type Shown struct {
 // People is the directory by signature, read once per page.
 type People map[string]Shown
 
-// People has no right check: pages only look up signatures they already show.
+// No right check: pages only look up signatures they already show.
 func (s *UserService) People(ctx context.Context) (People, error) {
 	us, err := s.repo.Users(ctx)
 	if err != nil {
@@ -30,7 +30,7 @@ func (s *UserService) People(ctx context.Context) (People, error) {
 	return p, nil
 }
 
-// Name is the display name; the signature for an unknown, disabled or unnamed account.
+// The signature stands in for an unknown, disabled or unnamed account.
 func (p People) Name(sig string) string {
 	if x, ok := p[sig]; ok && !x.Disabled && x.Name != "" {
 		return x.Name
@@ -38,7 +38,6 @@ func (p People) Name(sig string) string {
 	return sig
 }
 
-// Title keeps the signature findable where the name differs.
 func (p People) Title(sig string) string {
 	if n := p.Name(sig); n != sig {
 		return n + " (" + sig + ")"
@@ -46,7 +45,7 @@ func (p People) Title(sig string) string {
 	return sig
 }
 
-// IsAgent goes by the directory kind; a signature without a row is an agent unless it is the owner's.
+// A signature without a row is an agent unless it is the owner's.
 func (p People) IsAgent(sig string) bool {
 	if x, ok := p[sig]; ok {
 		return x.Kind == KindAgent
@@ -54,7 +53,7 @@ func (p People) IsAgent(sig string) bool {
 	return sig != "" && sig != issue.Owner()
 }
 
-// Resolve turns a typed display name into a signature: only among the offered ones and only when unambiguous.
+// Resolve matches a typed display name only among the offered signatures and only when unambiguous.
 func (p People) Resolve(v string, offered []string) string {
 	v = strings.TrimSpace(v)
 	found := ""

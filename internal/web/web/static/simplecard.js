@@ -27,7 +27,7 @@
   }
 
   // ---- popovers ----
-  let open = ""; // name of the popover
+  let open = "";
   const pop = () => open && win().querySelector('[data-cpop="' + open + '"]');
   const trigger = (name) => win().querySelector('[data-pop="' + name + '"]');
   const items = () => [...pop().querySelectorAll(".o, input, button:not(.o)")];
@@ -101,7 +101,7 @@
   }
   const backOf = (name) => name.startsWith("item-") ? "it-" + name.slice(5) : name;
 
-  // the card may have changed since the field was opened; only a change of this very text is a conflict
+  // the card may have changed since the field opened; only a change of this very text is a conflict
   const fresh = async () => {
     const r = await fetch(location.href, { cache: "no-store" });
     return new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-cardwin]");

@@ -204,7 +204,7 @@ func TestCheckNames(t *testing.T) {
 	if err := CheckNames(pack("a.lua", `function doska.mine() end`, "main.lua", `doska.mine()`)); err != nil {
 		t.Errorf("a name another file sets: %v", err)
 	}
-	// whatever the engine has under doska is known
+	// every name of the engine under doska is known
 	for n := range apiNames() {
 		if err := CheckNames(pack("main.lua", "local x = doska."+n)); err != nil {
 			t.Error(err)

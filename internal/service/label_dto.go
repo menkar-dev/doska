@@ -8,11 +8,11 @@ type LabelDTO struct {
 	Color       string `json:"color"`
 	Description string `json:"description,omitempty"`
 	Usage       int    `json:"usage"`
-	// задачи архивных проектов, которых слияние не коснулось
+	// issues of archived projects that the merge left alone
 	Skipped int `json:"skipped_archived,omitempty"`
 }
 
-// nil-поле — «не менять»
+// A nil field means no change.
 type LabelInputDTO struct {
 	Key         string  `json:"key"`
 	Name        *string `json:"name"`

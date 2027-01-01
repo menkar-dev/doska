@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// login() входит токеном как owner, а это вход формой
+// login() signs in as owner by token; this signs in with the form.
 func (u *U) loginUser(name, pw string) {
 	u.open("/login")
 	u.fill(`input[name=username]`, name)

@@ -69,7 +69,7 @@ func mcpRefusal(t *testing.T, srv *httptest.Server, tool string, args map[string
 	return refusal{text: out.Result.Content[0].Text}
 }
 
-// у отказа инструмента MCP кода нет — сверяется текст
+// An MCP refusal has no code, so the text is compared.
 func TestRefusalsSameOnRESTAndMCP(t *testing.T) {
 	srv, st := usersServer(t, "infra", "old")
 	ctx := context.Background()
@@ -212,7 +212,7 @@ func TestRefusalsSameOnRESTAndMCP(t *testing.T) {
 	}
 }
 
-// роли есть только в интерфейсе, у токена и MCP они недостижимы
+// Roles exist only in the UI; tokens and MCP cannot reach them.
 func TestRoleRefusalKeys(t *testing.T) {
 	srv, st := usersServer(t, "infra", "closed")
 	ctx := context.Background()

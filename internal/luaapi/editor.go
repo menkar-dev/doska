@@ -2,13 +2,13 @@ package luaapi
 
 import "strings"
 
-// Param of a function; Type is a class, or a function written fun(e: doska.Event).
+// Type is a class, or a function written fun(e: doska.Event).
 type Param struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
 }
 
-// Item is a name the editor offers. Params is nil for what is not a function.
+// Params is nil for anything but a function.
 type Item struct {
 	Name     string  `json:"name"`
 	Type     string  `json:"type"`
@@ -18,17 +18,16 @@ type Item struct {
 	Params   []Param `json:"params,omitempty"`
 	Tests    bool    `json:"tests,omitempty"` // only in files under tests/
 	Old      bool    `json:"old,omitempty"`   // known and not offered
-	Rules    bool    `json:"rules,omitempty"` // only in the other files
+	Rules    bool    `json:"rules,omitempty"` // only outside tests/
 }
 
-// Editor is this description as the editor on the board takes it: what is under each class, and the globals under "".
+// what is under each class, with globals under ""
 type Editor struct {
-	Classes  map[string][]Item   `json:"classes"`
-	Values   map[string][]string `json:"values"`
-	Keywords []string            `json:"keywords"`
-	Settings string              `json:"settings"` // the class whose fields are the settings of the manifest
-	// SettingsType is how the type of a table of settings is written.
-	SettingsType string `json:"settings_type"`
+	Classes      map[string][]Item   `json:"classes"`
+	Values       map[string][]string `json:"values"`
+	Keywords     []string            `json:"keywords"`
+	Settings     string              `json:"settings"` // the class whose fields are the settings of the manifest
+	SettingsType string              `json:"settings_type"`
 }
 
 const (
@@ -36,7 +35,6 @@ const (
 	classSettings = "doska.settings"
 )
 
-// ForEditor puts the functions under the table they are called from.
 func ForEditor() Editor {
 	d := Editor{Classes: map[string][]Item{}, Values: ValueSets, Keywords: Keywords, Settings: classSettings, SettingsType: Settings.Type}
 	for _, c := range All() {
@@ -114,7 +112,6 @@ func ForEditor() Editor {
 	return d
 }
 
-// TestFunctions are what a file under tests/ calls.
 var TestFunctions = []struct {
 	Name, Doc string
 	Params    []Param
@@ -125,7 +122,7 @@ var TestFunctions = []struct {
 
 var Keywords = strings.Fields("and break do else elseif end false for function goto if in local nil not or repeat return then true until while")
 
-// Library is what of Lua a rule may use; a test holds it to the engine.
+// the part of Lua a rule may use; a test holds the engine to it
 var Library = strings.Fields(`_VERSION assert error getmetatable ipairs next pairs pcall rawequal rawget rawlen rawset select
 setmetatable tonumber tostring type xpcall
 math.abs math.acos math.asin math.atan math.ceil math.cos math.deg math.exp math.floor math.fmod math.frexp math.huge

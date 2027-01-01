@@ -1,4 +1,4 @@
-// Package service — вход адаптеров (docs/service-layer.md).
+// Package service is the entry point of the adapters (docs/service-layer.md).
 package service
 
 import (
@@ -48,7 +48,7 @@ type Option func(*options)
 
 type options struct{ extensionsOff bool }
 
-// WithoutExtensions is the start flag: no package is read, compiled or run until the next start without it.
+// The start flag: no package is read, compiled or run until a start without it.
 func WithoutExtensions() Option { return func(o *options) { o.extensionsOff = true } }
 
 func New(st *store.Store, opts ...Option) *Service {
@@ -123,7 +123,7 @@ func (s *Service) Resolve(ctx context.Context, ref string) (int64, error) {
 
 func (s *Service) Ref(ctx context.Context, v any) (int64, error) { return s.tasks.ResolveAny(ctx, v) }
 
-// пустая ссылка — отказ empty: его текст у каждого канала свой
+// An empty reference is refused with empty(), whose text differs per channel.
 func (s *Service) RefRequired(ctx context.Context, v any, empty func() error) (int64, error) {
 	id, err := s.tasks.ResolveAny(ctx, v)
 	if err == nil && id == 0 {

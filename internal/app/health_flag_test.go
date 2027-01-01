@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// заданный в окружении секрет — в первую очередь
+// a secret set in the environment comes first
 func TestHealthSecretSources(t *testing.T) {
 	var got string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

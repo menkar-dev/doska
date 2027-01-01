@@ -49,7 +49,7 @@ func TestLabelServiceReads(t *testing.T) {
 	}
 }
 
-// контракт API: описание и счётчик слияния опускаются, пока пусты
+// API contract: description and the merge counter are omitted while empty.
 func TestLabelDTOJSONShape(t *testing.T) {
 	js, _ := json.Marshal(&LabelDTO{Key: "a", Name: "A", Color: ""})
 	if string(js) != `{"key":"a","name":"A","color":"","usage":0}` {

@@ -118,7 +118,7 @@ func TestErrorConstructorsTakeCatalogKeys(t *testing.T) {
 	}
 }
 
-// сводит i18n.Invalid(…), i18n.K{…} к именам без пакета
+// Reduces i18n.Invalid(…) and i18n.K{…} to names without the package.
 func normalizeQualified(file *ast.File) {
 	own := func(x ast.Expr) bool {
 		id, ok := x.(*ast.Ident)
@@ -178,7 +178,7 @@ func callLang(t *testing.T, base, method, path string, body any, hdr map[string]
 	return out
 }
 
-// кука важнее заголовка; без токена заголовок не слушаем
+// The cookie beats the header, and without a token the header is ignored.
 func TestRESTErrorLanguage(t *testing.T) {
 	srv, _ := newSecureServer(t)
 	tok := map[string]string{"Authorization": "Bearer " + testToken}

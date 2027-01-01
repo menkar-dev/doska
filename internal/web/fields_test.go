@@ -14,7 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// перечни попадают в тексты ошибок и описание search_tasks
+// The lists go into error texts and the search_tasks description.
 func TestFieldRegistryGeneratedLists(t *testing.T) {
 	if want := "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
 		"description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount, branch, pr, creator"; jql.JqlFieldNames != want {
@@ -244,10 +244,10 @@ func TestBulkPanelI18nKeys(t *testing.T) {
 
 func TestCoerceRESTTable(t *testing.T) {
 	type tc struct {
-		name, key, in string // in пусто — поля нет в теле
+		name, key, in string // empty in: the field is absent from the body
 		mode          jql.RestMode
-		want          string // "" — ключ удалён из тела
-		parent        string // "<nil>" — не вынут
+		want          string // "" means the key is removed from the body
+		parent        string // "<nil>" means not extracted
 	}
 	for _, c := range []tc{
 		{"нет поля", "priority", "", jql.RestPatch, "", "<nil>"},

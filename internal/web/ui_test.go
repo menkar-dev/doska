@@ -2,7 +2,7 @@
 
 package web
 
-// Один тест: scripts/ui-test.sh -run TestBrowserComment.
+// One test: scripts/ui-test.sh -run TestBrowserComment.
 
 import (
 	"context"
@@ -34,7 +34,7 @@ var strictTransitions = []workflow.Transition{
 	{From: "new", To: "dropped"}, {From: "doing", To: "dropped"},
 }
 
-// на 1440 не влезают
+// They do not fit at 1440.
 var wideStatuses = []workflow.WStatus{
 	{Key: "todo", Label: "Бэклог", Category: "backlog", Color: "#868e96"},
 	{Key: "ready", Label: "Готова", Category: "active", Color: "#1971c2"},
@@ -142,7 +142,7 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.typeText("qa/ui-suite")
 		u.ctrlEnter()
 		u.waitToast("References saved", false)
-		// страница короче после подмены: щелчок, нацеленный раньше, попадал в соседнее поле
+		// The page is shorter after the swap, so a click aimed earlier would hit the next field.
 		settled := func() {
 			if !fastRefresh {
 				u.wait("сохранённое на странице", `!document.querySelector(".fr.saving")`)
@@ -340,7 +340,7 @@ func TestBrowserComment(t *testing.T) {
 		ta := "form[data-form=comment] textarea"
 		btn := "form[data-form=comment] button"
 
-		u.click(btn) // required не даёт отправить
+		u.click(btn) // required blocks submit
 		u.never("тост после пустого комментария", `document.getElementById("toast").classList.contains("show")`, 500*time.Millisecond)
 		u.fill(ta, "   ")
 		u.click(btn)
@@ -348,7 +348,7 @@ func TestBrowserComment(t *testing.T) {
 		if c := u.comments(tk.ID); len(c) != 0 {
 			u.Fatalf("пустой комментарий принят: %q", c)
 		}
-		// the button is off until the page is read again after the refusal
+		// The button is off until the page is read again after the refusal.
 		u.wait("кнопка свободна после отказа", `!document.querySelector(`+jsq(btn)+`).disabled`)
 
 		u.fill(ta, "Первый комментарий из интерфейса")
@@ -519,7 +519,7 @@ func TestBrowserSharedSprintBoard(t *testing.T) {
 
 func TestBrowserAllProjectsColumnsByStatus(t *testing.T) {
 	uiTest(t, func(u *U) {
-		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
+		legacyStandardWorkflow(t, u.st) // a common board column takes its color from the first workflow with that key
 		colorize := func(f *store.WorkflowInput) {
 			for i := range f.Statuses {
 				switch f.Statuses[i].Key {
@@ -593,7 +593,7 @@ func TestBrowserAllProjectsColumnsByStatus(t *testing.T) {
 	})
 }
 
-// имя продолжения укладывается в 60
+// The continuation name fits in 60.
 func TestBrowserSprintCompleteLongName(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -766,7 +766,7 @@ func TestBrowserAutoRefreshPages(t *testing.T) {
 	}
 }
 
-// два пропущенных тика — пометка «не обновляется»
+// Two missed ticks show the "not updating" note.
 func TestBrowserAutoRefreshKeepsTypedForm(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -813,7 +813,7 @@ func TestBrowserAutoRefreshAfterAction(t *testing.T) {
 		u.open("/?project=alpha")
 		u.setValue(`select[data-status-of="`+id(tk.ID)+`"]`, "waiting_owner")
 		u.waitToast("State changed", false)
-		// фокус на списке после действия держит автообновление — отдельный баг, TestBrowserAutoRefreshAfterSelectFocus
+		// Focus left on the select holds auto refresh (TestBrowserAutoRefreshAfterSelectFocus).
 		u.wait("перечитано после действия", `!document.querySelector("select[data-status-of]").hasAttribute("aria-busy")`)
 		u.js(`document.activeElement.blur(); document.body.click()`, nil)
 		u.refreshMark()
@@ -871,7 +871,7 @@ func TestBrowserPriorityChip(t *testing.T) {
 			u.Errorf("приоритет на сервере P%d", p)
 		}
 		u.viewport(390, 844)
-		u.point(row) // виден и не перекрыт на телефоне
+		u.point(row) // visible and uncovered on a phone
 		u.viewport(1440, 900)
 
 		u.open("/browse/" + id(ro.ID))
@@ -949,7 +949,7 @@ func TestBrowserBulkEdit(t *testing.T) {
 
 		u.click(pick(t1.ID))
 		u.click(pick(t3.ID))
-		// тост прошлой правки ещё на экране: без очистки ожидание сработает на нём
+		// The previous toast is still on screen; without clearing, the wait would take it.
 		u.js(`document.getElementById("toast").textContent = ""`, nil)
 		u.setValue("[data-bulk-select]", "status:in_progress")
 		u.click("[data-bulk-apply]")
@@ -1048,7 +1048,7 @@ func TestBrowserHotkeys(t *testing.T) {
 		first := u.jsStr(cur)
 		u.key("j")
 		second := u.jsStr(cur)
-		u.keyRaw("л", "KeyK", 75) // k на русской раскладке
+		u.keyRaw("л", "KeyK", 75) // k on the Russian layout
 		back := u.jsStr(cur)
 		if first == "" || second == "" || first == second || back != first {
 			u.Errorf("j/k: %q → %q → %q", first, second, back)
@@ -1074,17 +1074,17 @@ func TestBrowserHotkeys(t *testing.T) {
 
 func TestBrowserBoardLayout1440(t *testing.T) {
 	uiTest(t, func(u *U) {
-		legacyStandardWorkflow(t, u.st) // колонка общей доски берёт цвет у первого процесса с таким ключом
+		legacyStandardWorkflow(t, u.st) // a common board column takes its color from the first workflow with that key
 		wf := u.workflow("Широкий", wideStatuses, nil)
 		u.projectWithWorkflow("wide", "Широкий проект", wf)
 		for _, st := range []string{"ready", "review", "test", "stage", "deploy", "verify", "done"} { // an empty column is a strip
 			u.task("wide", "Карточка "+st, map[string]any{"status": st})
 		}
-		for i := 1; i <= 20; i++ { // чтобы доске было куда листаться вниз
+		for i := 1; i <= 20; i++ { // so the board has room to scroll down
 			u.task("wide", fmt.Sprintf("В работе %d", i), map[string]any{"status": "doing"})
 		}
 		u.login()
-		u.viewport(1100, 900) // колонки сжимаются до 112px: окно уже, чтобы доске было куда листаться
+		u.viewport(1100, 900) // columns shrink to 112px: a narrower window leaves the board room to scroll
 		u.open("/?project=wide")
 		var m struct {
 			Cols, InnerW, InnerH, DocW, DocH, BoardScrollW, BoardClientW, BoardScrollH, BoardClientH int

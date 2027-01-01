@@ -129,7 +129,7 @@ func TestAddLinkRules(t *testing.T) {
 		from  int64
 		typ   string
 		to    int64
-		key   string // пусто — удача
+		key   string // empty means success
 		added bool
 	}
 	cases := []struct {

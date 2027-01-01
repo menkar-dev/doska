@@ -18,7 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Runs the downloaded script with the real git, sh and curl of the machine.
+// Runs the downloaded script with the machine's real git, sh and curl.
 func TestGitScript(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	for _, tool := range []string{"git", "curl"} {
@@ -34,7 +34,7 @@ func TestGitScript(t *testing.T) {
 	key := fmt.Sprintf("%d", id)
 	store.Must(t, e.st.DB.QueryRow(`SELECT p.prefix || '-' || t.seq FROM tasks t JOIN projects p ON p.key = t.project WHERE t.id = `+key).Scan(&key))
 
-	// the board the hooks see: it can be switched off and made slow
+	// the hooks' board can be switched off or made slow
 	var down, slow, busy bool
 	var posts atomic.Int32
 	board := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +73,7 @@ func TestGitScript(t *testing.T) {
 	store.Must(t, os.WriteFile(installer, []byte(script), 0o644))
 	env := append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=Lydia", "GIT_AUTHOR_EMAIL=l@example.com", "GIT_COMMITTER_NAME=Lydia", "GIT_COMMITTER_EMAIL=l@example.com")
-	// every argument the script hands to another program, as far as PATH reaches it
+	// Records every argument the script hands to another program found on PATH.
 	shims, argv := filepath.Join(root, "shims"), filepath.Join(root, "argv")
 	store.Must(t, os.MkdirAll(shims, 0o755))
 	for _, tool := range []string{"curl", "grep", "sed", "cat", "hostname"} {
@@ -105,19 +105,19 @@ func TestGitScript(t *testing.T) {
 	git("commit", "-q", "--allow-empty", "-m", "start")
 	git("push", "-q", "origin", "main")
 
-	// read from GitHub, pushed to the local one: the script names the repository and nothing else of the address
+	// Reads from GitHub, pushes to the local one: the script names only the repository of the address.
 	git("remote", "set-url", "origin", "https://lydia:sesame@github.com/lydia/greenhouse-api.git")
 	git("remote", "set-url", "--push", "origin", remote)
 
-	// somebody else's hooks, in shell and not
+	// Somebody else's hooks, in shell and not.
 	hooks := filepath.Join(repo, ".git", "hooks")
 	mine := "#!/bin/sh\necho ran >>\"$(git rev-parse --git-common-dir)/mine-post-commit\"\n"
 	store.Must(t, os.WriteFile(filepath.Join(hooks, "post-commit"), []byte(mine), 0o755))
-	// reads what git feeds pre-push: our block must hand it over untouched
+	// It reads what git feeds pre-push, so our block must pass that through untouched.
 	push := "#!/bin/sh\ncat >>\"$(git rev-parse --git-common-dir)/mine-pre-push\"\n"
 	store.Must(t, os.WriteFile(filepath.Join(hooks, "pre-push"), []byte(push), 0o755))
 
-	// a dispatcher that picks its job by its name, linked as a hook, and a hook that another one links to
+	// A dispatcher that picks its job by name, linked as a hook, and a hook that another one links to.
 	common := `"$(git rev-parse --git-common-dir)`
 	dispatch := "#!/bin/sh\nbasename \"$0\" >>" + common + "/dispatched\"\n[ ! -f " + common + "/refuse\" ] || exit 3\n"
 	store.Must(t, os.WriteFile(filepath.Join(hooks, "dispatch"), []byte(dispatch), 0o755))
@@ -136,7 +136,7 @@ func TestGitScript(t *testing.T) {
 	if !strings.Contains(out, "greenhouse-api is connected") {
 		t.Fatalf("install: %s", out)
 	}
-	run(repo, []string{"DOSKA_TOKEN=" + token}, sh, installer) // again: nothing doubles
+	run(repo, []string{"DOSKA_TOKEN=" + token}, sh, installer) // again, nothing doubles
 	body, err := os.ReadFile(filepath.Join(hooks, "post-commit"))
 	store.Must(t, err)
 	if strings.Count(string(body), "# >>> doska-git") != 1 || !strings.Contains(string(body), "echo ran") {
@@ -172,7 +172,7 @@ func TestGitScript(t *testing.T) {
 				t.Fatalf("the linked hook was not run as %s", name)
 			}
 		}
-		// the foreign hook's own refusal still counts
+		// The foreign hook's refusal still counts.
 		store.Must(t, os.WriteFile(filepath.Join(repo, ".git", "refuse"), nil, 0o644))
 		cmd := exec.Command("git", "checkout", "-q", "main")
 		cmd.Dir, cmd.Env = repo, env
@@ -183,7 +183,7 @@ func TestGitScript(t *testing.T) {
 		git("checkout", "-q", key+"-soil")
 	}
 
-	// a board that says "later" is asked once, not in a loop
+	// A board that says "later" is asked once, not in a loop.
 	time.Sleep(2 * time.Second)
 	busy = true
 	posts.Store(0)
@@ -194,7 +194,7 @@ func TestGitScript(t *testing.T) {
 	}
 	busy = false
 
-	// a slow board does not hold git back, a missing one loses nothing
+	// A slow board does not hold git back, a missing one loses nothing.
 	slow = true
 	started := time.Now()
 	git("commit", "-q", "--allow-empty", "-m", "while slow")
@@ -216,7 +216,7 @@ func TestGitScript(t *testing.T) {
 	wait("after", has("after"))
 	wait("after busy", has("while busy"))
 
-	// amend replaces, a worktree shares the hooks
+	// Amend replaces; a worktree shares the hooks.
 	git("commit", "-q", "--amend", "--allow-empty", "-m", "amended")
 	wait("amend", has("amended"))
 	wait("amend removes the old one", func() bool { return !has("after")() })
@@ -225,7 +225,7 @@ func TestGitScript(t *testing.T) {
 	run(tree, nil, "git", "commit", "-q", "--allow-empty", "-m", "from the worktree")
 	wait("worktree", has("from the worktree"))
 
-	// a rebase replaces the rewritten commits instead of adding to them
+	// A rebase replaces the rewritten commits.
 	git("checkout", "-q", "main")
 	git("commit", "-q", "--allow-empty", "-m", "moved on")
 	git("checkout", "-q", key+"-soil")
@@ -242,7 +242,7 @@ func TestGitScript(t *testing.T) {
 		t.Fatalf("github: %q", named)
 	}
 
-	// the token stays inside .git
+	// The token stays inside .git.
 	if status := git("status", "--porcelain"); status != "" {
 		t.Fatalf("the repository changed: %s", status)
 	}
@@ -264,7 +264,7 @@ func TestGitScript(t *testing.T) {
 	if strings.Contains(string(calls), token[17:]) {
 		t.Errorf("the token is in the arguments of a process")
 	}
-	// git on Windows puts its own programs first on PATH, so only elsewhere are the hooks surely seen
+	// Git on Windows puts its own programs first on PATH, so only elsewhere are the hooks surely seen.
 	if runtime.GOOS != "windows" && !strings.Contains(string(calls), "curl -q -K -") {
 		t.Errorf("the calls were not watched")
 	}

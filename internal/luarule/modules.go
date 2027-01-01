@@ -8,7 +8,7 @@ import (
 	rt "github.com/arnodel/golua/runtime"
 )
 
-// modules runs every file of a package once in a call: in its turn, or earlier when another one requires it.
+// Each file of a package runs once per call: in its turn, or earlier when another requires it.
 type modules struct {
 	env     *rt.Table
 	files   map[string]*module
@@ -49,7 +49,7 @@ func (m *modules) load(t *rt.Thread, file string) (rt.Value, error) {
 	return f.value, f.err
 }
 
-// register gives require: the files of the package by name, and nothing else.
+// require sees the files of the package only.
 func (m *modules) register(r *rt.Runtime) *rt.GoFunction {
 	return r.SetEnvGoFunc(m.env, "require", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if err := c.Check1Arg(); err != nil {

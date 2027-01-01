@@ -1,4 +1,4 @@
-// Страница и набранное остаются.
+// A failed request leaves the page and what is typed in it.
 (() => {
   "use strict";
   const T = window.t;
@@ -10,7 +10,7 @@
     if (box && (!only || kind === only)) { box.remove(); box = null; kind = ""; }
   }
 
-  // тост исчез бы раньше, чем человек вернётся из вкладки входа
+  // a toast would be gone before the person is back from the sign-in tab
   function banner(k, text) {
     if (box && kind === k) return;
     hide();
@@ -50,13 +50,13 @@
       if (r.ok && !r.redirected) hide("session");
       return r;
     } catch (e) {
-      if (opt && opt.signal && opt.signal.aborted || leaving) throw e; // отменили или истёк срок сами — не потеря связи
+      if (opt && opt.signal && opt.signal.aborted || leaving) throw e; // aborted or timed out by us, not a lost connection
       banner("offline", T("js.app.err_offline"));
       throw failure(T("js.app.err_offline"), 0);
     }
   }
 
-  // текст сервера на языке страницы, иначе по коду
+  // the server's text in the page language, else by the code
   function text(res, data) {
     if (data && data.error) return data.error;
     const key = "js.app.err_" + (res.status >= 500 ? 500 : res.status);
@@ -69,7 +69,7 @@
     return failure(T("js.app.err_session"), 401);
   }
 
-  // ни один отказ не молчит, даже без своего catch
+  // no refusal stays silent, even without its own catch
   window.addEventListener("unhandledrejection", (ev) => {
     const e = ev.reason;
     if (!e || e.cancelled || typeof e.status !== "number" || e.status === 0 || e.status === 401) return;

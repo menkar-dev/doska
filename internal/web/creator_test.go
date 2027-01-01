@@ -72,7 +72,6 @@ func TestCreatorInSearch(t *testing.T) {
 	}
 }
 
-// Visibility of the names is covered by TestInvisible*.
 func TestCreatorSuggestions(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

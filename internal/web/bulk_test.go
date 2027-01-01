@@ -66,7 +66,7 @@ func TestBulkEditFields(t *testing.T) {
 func TestBulkEditAllOrNothing(t *testing.T) {
 	_, s, id := bulkServer(t)
 	ctx := context.Background()
-	// спринт общий, релизы — по проектам
+	// Sprints are shared, releases belong to a project.
 	_, err := s.BulkEdit(ctx, store.BulkInput{IDs: []int64{id["bug"], id["web"]}, Priority: "P3", FixVersion: "1.0", Author: "claude-a"})
 	var be *store.BulkError
 	if !errors.As(err, &be) || len(be.Failures) != 1 || be.Failures[0].ID != id["web"] {
@@ -82,7 +82,7 @@ func TestBulkEditAllOrNothing(t *testing.T) {
 	if tk, _ := s.Get(ctx, id["story"]); tk.SprintID != nil {
 		t.Fatal("story попала в спринт при отказе пакета")
 	}
-	// переходы по умолчанию свободны, поэтому берём статус, которого нет в процессе
+	// Default transitions are free, so take a status the workflow does not have.
 	if _, err := s.BulkEdit(ctx, store.BulkInput{IDs: []int64{id["bug"]}, Status: "nope", Author: "claude-a"}); !errors.As(err, &be) {
 		t.Fatalf("неизвестный статус: %v", err)
 	}

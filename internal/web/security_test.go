@@ -26,7 +26,7 @@ var testSessionKey = []byte("invented-session-signing-key-of-the-tests")
 
 const testHealthSecret = "health-secret-0123456789"
 
-// порт известен до того, как поставлен обработчик
+// The port is known before the handler is set.
 func newSecureServer(t *testing.T) (*httptest.Server, *store.Store) {
 	t.Helper()
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -145,7 +145,7 @@ func TestLoginCookie(t *testing.T) {
 	if resp.StatusCode != 401 || len(resp.Cookies()) != 0 {
 		t.Fatalf("неверный токен: %d, cookies %v", resp.StatusCode, resp.Cookies())
 	}
-	// the shared token signs nobody in
+	// The shared token signs nobody in.
 	for _, f := range []string{"token=" + testToken, "password=" + testToken} {
 		if resp, _ = do(t, "POST", srv.URL+"/login", f, form); resp.StatusCode != 401 || len(resp.Cookies()) != 0 {
 			t.Fatalf("shared token at the login form: %d", resp.StatusCode)
@@ -264,7 +264,7 @@ func TestCreateWithBadLinkLeavesNoTask(t *testing.T) {
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "есть"}, 201)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "сирота", "parent": 99}, 404)
 	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "сирота", "blocked_by": []int{1, 77}}, 404)
-	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "сирота", "parent": 1, "blocked_by": []int{1}}, 201) // можно: родитель и блокер — разные связи
+	call(t, srv, "POST", "/api/tasks", map[string]any{"title": "сирота", "parent": 1, "blocked_by": []int{1}}, 201) // allowed: parent and blocker are different links
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "create_task", "arguments": map[string]any{
 		"author": "claude-test", "title": "сирота из MCP", "parent": 42}}))
 	if !isErr {

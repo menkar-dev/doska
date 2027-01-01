@@ -18,7 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Новая доска и доска, заведённая раньше: подпись берётся из строки owner.
+// On a new and on an older board the signature comes from the owner row.
 func TestOwnerSignature(t *testing.T) {
 	for _, sig := range []string{"owner", issue.LegacyOwnerAuthor} {
 		t.Run(sig, func(t *testing.T) { checkOwnerSignature(t, sig) })

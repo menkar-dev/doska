@@ -45,7 +45,7 @@ func TestVerdicts(t *testing.T) {
 	}
 }
 
-// Sources a package may hold: each must end in an error inside the limits and leave the engine usable.
+// each must end in an error inside the limits and leave the engine usable
 func TestHostileScripts(t *testing.T) {
 	cases := map[string]string{
 		"loop":         rule(`while true do end`),
@@ -97,7 +97,7 @@ func TestHostileScripts(t *testing.T) {
 		})
 	}
 	defer drain(t)
-	// one step of the engine that takes long: its own clock is looked at too rarely to stop these in time
+	// one slow engine step: the clock is looked at too rarely to stop these in time
 	slow := map[string]string{
 		"compare_long_strings": rule(`local a, b = ("x"):rep(7000000), ("x"):rep(7000000) while true do if a == b then end end`),
 		"next_on_emptied":      rule(`local t = {} for i = 1, 100000 do t[i] = i end for i = 1, 100000 do t[i] = nil end while true do next(t) end`),
@@ -123,7 +123,7 @@ func TestHostileScripts(t *testing.T) {
 	}
 }
 
-// drain waits for the engine to end what was left behind, so that the next test does not meet the cap.
+// waits for the calls left behind, so the next test does not meet the cap
 func drain(t *testing.T) {
 	t.Helper()
 	for at := time.Now(); abandoned.Load()+abandonedTrial.Load() > 0; time.Sleep(10 * time.Millisecond) {
@@ -176,7 +176,7 @@ func TestAbandonedCallsAreBounded(t *testing.T) {
 	}
 }
 
-// Calls that never end, of the editor and of one extension, leave a place for the rule of another.
+// Endless calls of the editor and of one extension leave a place for another's rule.
 func TestLeftBehindCallsLeaveAPlace(t *testing.T) {
 	drain(t)
 	defer drain(t)

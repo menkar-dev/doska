@@ -97,7 +97,7 @@ func TestCheckOfAnAgentAndDryRun(t *testing.T) {
 	}
 }
 
-// What was installed before the tables were kept is compiled as before, and the page says the script decides.
+// A package installed before the tables were kept compiles as before; the page says the script decides.
 func TestPackageInstalledBeforeTheTables(t *testing.T) {
 	e := newExtEnv(t)
 	e.install(t, "gate", "1.0.0", byTitle)
@@ -134,8 +134,8 @@ func TestProjectPageSaysTheRules(t *testing.T) {
 	has(t, "after the return", e.move(t, id, "in_progress", false, 400), "Estimate <it>")
 }
 
-// A process without a queue: To Do is a backlog status and holds the issues of a sprint too. doska.rule.status is not
-// asked about an issue created there, the events of its creation and of its sprint are.
+// A process without a queue: To Do is a backlog status and holds sprint issues too. doska.rule.status is not
+// asked about an issue created there, but the events of its creation and sprint are.
 func TestCreatedInASprintOfAProcessWithoutAQueue(t *testing.T) {
 	e := newExtEnv(t)
 	var wf struct{ ID int64 }
@@ -151,7 +151,7 @@ doska.validate "moved" { event = "status", stop = true, say = "no status has cha
 	e.use(t, "old", "flat", false)
 
 	both := []string{"made in To Do, First", "taken into First", "flow/made", "flow/taken"}
-	// "+" of a sprint's board sends the status of its column
+	// "+" on a sprint board sends the status of its column.
 	for name, body := range map[string]map[string]any{
 		"by its name":                     {"sprint": "First"},
 		"from the board, with the status": {"sprint": fmt.Sprint(sprint), "status": "to_do"},

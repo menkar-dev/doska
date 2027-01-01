@@ -17,12 +17,12 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Исключения — в i18n_allow.txt, у каждого записана причина.
+// Exceptions live in i18n_allow.txt, each with its reason.
 
 type guardAllow struct {
-	files map[string]bool // «область файл» целиком
-	lits  map[string]bool // «область файл литерал»
-	used  map[string]bool // что-то реально погасили
+	files map[string]bool // "scope file", whole file
+	lits  map[string]bool // "scope file literal"
+	used  map[string]bool // entries that silenced something
 }
 
 func loadGuardAllow(t *testing.T) guardAllow {
@@ -60,7 +60,7 @@ var (
 	reSQLStart   = regexp.MustCompile(`(?i)^\s*(select|insert|update|delete|create|alter|drop|with|pragma|begin|commit)\b`)
 )
 
-// одиночные слова («Saved») не ловятся — ограничение эвристики
+// Single words ("Saved") slip through, a limit of the heuristic.
 func isProse(s string) bool {
 	if reSQLStart.MatchString(s) {
 		return false
@@ -74,7 +74,7 @@ func isProse(s string) bool {
 	return reProseCap.MatchString(s) || reProseParen.MatchString(s) || reProseLower.MatchString(s)
 }
 
-// строки не видит пользователь или они сами ключ
+// Their strings are not seen by the user or are keys themselves.
 var quietCalls = map[string]bool{"log.Printf": true, "log.Println": true, "log.Fatalf": true, "log.Fatal": true,
 	"panic": true, "Fld": true, "change": true, "u.change": true, "flag.Bool": true, "flag.String": true}
 
@@ -90,7 +90,7 @@ func calleeName(c *ast.CallExpr) string {
 	return ""
 }
 
-// case-метки и ключи отображений (ввод, а не вывод) не в счёт
+// Case labels and map keys are input, so they do not count.
 func goHardcoded(src, name string) []string {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, name, src, 0)
@@ -127,7 +127,7 @@ func goHardcoded(src, name string) []string {
 				quiet = true
 			}
 		case *ast.Field:
-			return // теги структур
+			return // struct tags
 		case *ast.ImportSpec:
 			return
 		}
@@ -143,7 +143,7 @@ func goHardcoded(src, name string) []string {
 	return out
 }
 
-// технические обозначения (SP, Ctrl, имена полей JQL) не слова: нужен токен из ≥3 букв вне списка
+// Technical marks (SP, Ctrl, JQL fields) are not words: it takes a token of 3+ letters outside the list.
 var (
 	reTplDrop  = regexp.MustCompile(`(?s)\{\{/\*.*?\*/\}\}|<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->`)
 	reTplAct   = regexp.MustCompile(`(?s)\{\{.*?\}\}`)
@@ -160,7 +160,7 @@ func tplHardcoded(src string) []string {
 	var out []string
 	check := func(s string) {
 		s = strings.TrimSpace(strings.ReplaceAll(html.UnescapeString(s), "\x00", " "))
-		if s == "" || strings.ContainsAny(s, "=~") || strings.Contains(s, "()") { // примеры JQL и атрибуты разметки
+		if s == "" || strings.ContainsAny(s, "=~") || strings.Contains(s, "()") { // JQL examples and markup attributes
 			return
 		}
 		words := reWordLat.FindAllString(s, -1)
@@ -183,7 +183,7 @@ func tplHardcoded(src string) []string {
 	return out
 }
 
-// показываемые скриптом, но не через T(...)
+// Shown by a script without going through T(...).
 var (
 	jsSink = regexp.MustCompile("(?:\\.(?:textContent|innerText|title|placeholder|innerHTML|label)\\s*\\+?=|\\.append\\(|\\.createTextNode\\(|\\bsay\\(|\\bsayUndo\\(|setAttribute\\(\\s*[\"'](?:title|aria-label|placeholder)[\"']\\s*,|\\btext:)\\s*")
 	jsStr  = regexp.MustCompile("^(?:\"((?:[^\"\\\\]|\\\\.)*)\"|'((?:[^'\\\\]|\\\\.)*)'|`((?:[^`\\\\]|\\\\.)*)`)")
@@ -239,7 +239,7 @@ func TestNoHardcodedUserText(t *testing.T) {
 	for _, f := range webSources(t, "web/static/*.js") {
 		guardReport(t, "js", filepath.Base(f.name), jsHardcoded(f.src), a)
 	}
-	// без файла или ничего не гасящая — мусор
+	// An entry with no file or silencing nothing is stale.
 	var stale, dead []string
 	for k := range a.lits {
 		if !a.used[k] {
@@ -344,7 +344,7 @@ func visibleText(body string) string {
 	return html.UnescapeString(reHTMLTag.ReplaceAllString(body, " ") + " " + strings.Join(attrs, " "))
 }
 
-// латиница, законная на русской странице: данные, клавиши, поля JQL
+// Latin text allowed on a Russian page: data, keys, JQL fields.
 var ruPageData = strings.Fields(`Doska Backlog Bugs Code review decision Device Owner Progress Review Testing Waiting Won't for Standard
 	Child Hello Seeded Epic Done bug Blocked old cur next test work infra INF claude epic
 	Default Administrator Developer Viewer Contributor Reporter Project administrator developer viewer contributor reporter
@@ -355,7 +355,7 @@ func TestI18nNoEnglishInRussianPages(t *testing.T) {
 	for _, w := range ruPageData {
 		known[w] = true
 	}
-	// слово законно, если стоит и в en-, и в ru-значении того же ключа
+	// A word is allowed if both the en and ru values of one key have it.
 	for k, v := range i18n.Catalogs[i18n.LangRU] {
 		inEN := map[string]bool{}
 		for _, w := range reLatinWord.FindAllString(i18n.Catalogs[i18n.LangEN][k], -1) {

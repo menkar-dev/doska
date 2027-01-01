@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// смена роли его не возвращает
+// A role change does not bring it back.
 func TestMemberSeen(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

@@ -65,8 +65,8 @@ func (f layoutFault) String() string {
 	return fmt.Sprintf("%-9s %q in %s %s %g", f.Rule, f.Text, f.El, f.Box, f.Px)
 }
 
-// layoutSkip is a place the guard does not report: Sel is the element of the text, Other, when it has to be exact, the
-// box or the other text. One that meets nothing fails the guard: the lists stay short and true.
+// A place the guard does not report: Sel is the element of the text, Other the box or text when exact.
+// An entry that matches nothing fails the guard, so the lists stay short and true.
 type layoutSkip struct {
 	Rule  string `json:"rule"`
 	Sel   string `json:"sel"`
@@ -74,19 +74,19 @@ type layoutSkip struct {
 	Why   string `json:"-"`
 }
 
-// layoutSkips are the places where a rule is broken on purpose.
+// Places where a rule is broken on purpose.
 var layoutSkips = []layoutSkip{
 	{Rule: "tight", Sel: ".yt-ava", Why: "two initials fill a round avatar from side to side: that is its design, and a wide font leaves 2 px"},
 }
 
-// layoutOpen are the faults the guard found in today's UI and its branch left as they are: each has a card of its own
-// and goes away with it. Other keeps a line narrow: it names the box or the other text.
+// Faults the guard found and left open, each with its own card. Other keeps an entry narrow.
+// It names the box or the other text.
 var layoutOpen = []layoutSkip{
 	{Rule: "overlap", Sel: "svg.cfd text[text-anchor=middle]", Other: "svg.cfd text[text-anchor=middle]", Why: "DOSKA-420: the dates under a narrow chart run into each other, they are drawn on the server"},
 	{Rule: "cut", Sel: ".grp-h .grp-meta", Other: ".grp", Why: "DOSKA-421: on a phone the heading of a group does not fit, its count and progress are cut by the box of the group"},
 }
 
-// layoutHidden is what a state hides: nothing matching None inside When may be laid out, or When itself.
+// Nothing matching None inside When may be laid out, nor When itself.
 type layoutHidden struct {
 	When string `json:"when"`
 	None string `json:"none,omitempty"`
@@ -104,7 +104,7 @@ var layoutHiddens = []layoutHidden{
 // The windows, width to height.
 var layoutWindows = map[int]int{1920: 1080, 1366: 768, 390: 844}
 
-// Language, width and theme: every two values of English and Russian meet in one of the six looks; Kazakh is looked at where room is short.
+// Every two values of English and Russian meet in one of the six looks; Kazakh is checked where room is short.
 var layoutLooks = []struct {
 	lang  string
 	width int
@@ -115,15 +115,15 @@ var layoutLooks = []struct {
 	{"kk", 1366, false}, {"kk", 390, false},
 }
 
-// layoutPage is a screen in one state. It is opened once for a language and probed in the looks of that language.
+// A screen in one state, opened once per language and probed in that language's looks.
 type layoutPage struct {
 	name  string
 	path  string
 	ready string // the page is there
-	do    string // JS that brings the state, harmless when it is already there
+	do    string // JS that brings the state, harmless when already there
 	then  string // the state is there
-	root  string // the probe looks inside it only: a dialog
-	over  string // lies over the page by design: an open menu
+	root  string // the probe looks only inside it, as in a dialog
+	over  string // lies over the page by design, such as an open menu
 	moved bool   // one more probe with every scrolling area moved
 }
 
@@ -184,7 +184,7 @@ func layoutPages(w *layoutWorld) []layoutPage {
 	}
 }
 
-// layoutFoldJS collapses or opens the named columns of a board, the backlog panel as "panel:backlog".
+// Collapses or opens the named board columns; the backlog panel is "panel:backlog".
 func layoutFoldJS(on bool, keys ...string) string {
 	k, _ := json.Marshal(keys)
 	return fmt.Sprintf(`((keys, on) => { for (const h of document.querySelectorAll("#main .colh")) {
@@ -192,13 +192,13 @@ func layoutFoldJS(on bool, keys ...string) string {
   h.querySelector(on ? ".cc" : ".vt").click(); } })(%s, %t)`, k, on)
 }
 
-// opens the strips of the empty columns
+// Opens the strips of the empty columns.
 const layoutEmptyJS = `(() => { const all = document.querySelectorAll(".board .colh[data-empty]");
   if (!all.length) throw new Error("no empty column");
   for (const h of all) if (h.classList.contains("collapsed")) h.querySelector(".vt").click(); })()`
 
-// Every area a reader can scroll, a little way down and right, or back. A page whose body hides its overflow does not
-// scroll, whatever sticks out of it.
+// Moves every scrollable area a little down and right, or back. A body that hides its overflow does not
+// scroll, whatever sticks out.
 const layoutMoveJS = `((by) => { let n = 0; const top = document.scrollingElement;
   const still = /hidden|clip/.test(getComputedStyle(document.body).overflowY + getComputedStyle(document.documentElement).overflowY);
   for (const e of [top, ...document.querySelectorAll("body *")]) {
@@ -237,9 +237,9 @@ func (g *layoutGuard) window(width int, dark bool) {
 	u := g.u
 	if width != g.width {
 		u.viewport(width, layoutWindows[width])
-		// a phone has no pointer to hover with, and its controls are taller
+		// A phone has no pointer to hover with, and its controls are taller.
 		u.cdp("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": width < 700, "maxTouchPoints": 1})
-		// not innerWidth: a page wider than a phone is shown zoomed out, and innerWidth grows with it
+		// Not innerWidth: a page wider than a phone is shown zoomed out and innerWidth grows with it.
 		u.wait("the window", fmt.Sprintf(`matchMedia("(width: %dpx)").matches`, width))
 		g.width = width
 	}
@@ -255,7 +255,7 @@ func (g *layoutGuard) setLang(lang string) {
 	}
 }
 
-// ready is a wait that does not stop the guard: a state that did not come is told with the faults, the other screens go on.
+// A wait that does not stop the guard: a state that did not come is reported and other screens go on.
 func (g *layoutGuard) ready(name, expr string) bool {
 	if expr == "" {
 		return true
@@ -295,11 +295,11 @@ func (g *layoutGuard) state(name string) string {
 	return fmt.Sprintf("%s %s %d %s", name, g.lang, g.width, theme)
 }
 
-// probe runs the probe on the page as it is. root narrows it to a dialog, over names what lies over the page by design,
-// moved says that the areas are scrolled and a sticky heading may hide a line.
+// root narrows the probe to a dialog, over names what lies over the page by design, moved says the areas are
+// scrolled and a sticky heading may hide a line.
 func (g *layoutGuard) probe(root, over string, moved bool) ([]layoutFault, int) {
 	u := g.u
-	// nothing is under the pointer: a hovered card shows its tools over its priority
+	// Nothing is under the pointer: a hovered card shows its tools over its priority.
 	u.cdp("Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": g.width - 2, "y": 2})
 	overs := []string{}
 	if over != "" {
@@ -311,7 +311,7 @@ func (g *layoutGuard) probe(root, over string, moved bool) ([]layoutFault, int) 
 		Used   []int         `json:"used"`
 		Texts  int           `json:"texts"`
 	}
-	// after two frames: a ResizeObserver answers after the callbacks of the first
+	// After two frames: a ResizeObserver answers after the callbacks of the first.
 	u.js("Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise((r) => setTimeout(r, 100))]).then(() => ("+layoutProbeJS+")("+string(opts)+"))", &res)
 	g.probes++
 	g.texts += res.Texts
@@ -321,7 +321,7 @@ func (g *layoutGuard) probe(root, over string, moved bool) ([]layoutFault, int) 
 	return res.Faults, res.Texts
 }
 
-// unfit says why a probe of this page proves nothing: an error page has its places right too.
+// Why a probe of this page proves nothing: an error page has its places right too.
 func (g *layoutGuard) unfit(texts int) string {
 	if g.u.jsBool(`!!document.querySelector(".errpage")`) {
 		return "an error page"
@@ -334,7 +334,7 @@ func (g *layoutGuard) unfit(texts int) string {
 
 var layoutVolatile = regexp.MustCompile(`\[[^\]]*\]|\.(p[0-9]|is-blocked|unest|on|over|filtered)\b`)
 
-// check probes a state and keeps what it found: one finding for a fault met in many states.
+// Keeps one finding per fault met in many states.
 func (g *layoutGuard) check(name, root, over string, moved bool) {
 	state := g.state(name)
 	faults, texts := g.probe(root, over, moved)
@@ -361,20 +361,20 @@ func (g *layoutGuard) check(name, root, over string, moved bool) {
 // UI_SHOTS=<folder> keeps a picture of every fault.
 var layoutShots = os.Getenv("UI_SHOTS")
 
-// picture is the place of a fault as the reader sees it, the text outlined.
+// The place of a fault as the reader sees it, the text outlined.
 func (g *layoutGuard) picture(f layoutFault, n int) string {
 	if layoutShots == "" || len(f.At) != 4 {
 		return ""
 	}
 	u := g.u
 	const pad = 150
-	// below the window too: the picture is taken of the page, not of what is in sight
+	// Below the window too: the picture is of the page, not of what is in sight.
 	x0, y0 := math.Max(0, f.At[0]-pad), math.Max(0, f.At[1]-pad)
 	x1, y1 := math.Min(float64(g.width), f.At[2]+pad), f.At[3]+pad
 	if x1-x0 < 8 || y1-y0 < 8 {
 		return ""
 	}
-	// in a dialog the mark is fixed with it; on a page it scrolls with the page
+	// In a dialog the mark is fixed with it; on a page it scrolls with the page.
 	var scroll []float64
 	u.js(fmt.Sprintf(`((x, y, w, h) => { const d = document.createElement("div"), m = document.querySelector("dialog:modal");
   d.id = "layout-mark";
@@ -399,7 +399,6 @@ func (g *layoutGuard) picture(f layoutFault, n int) string {
 	return name
 }
 
-// page opens a screen in every language and probes it in its looks.
 func (g *layoutGuard) page(p layoutPage) {
 	u := g.u
 	for _, lang := range i18n.Langs {
@@ -432,8 +431,8 @@ func (g *layoutGuard) moved(name string) {
 	}
 }
 
-// The states of a board in one look: two of the six pairs of size and collapsed columns. The three looks of a load take
-// all six, and the next load starts one row later: every language and grouping meets every pair, and so does every width.
+// Each look takes two of six size and collapse pairs, three looks of a load take all six, and the next load
+// starts a row later, so every language, grouping and width meets every pair.
 var layoutBoardStates = [3][2]struct {
 	size   string
 	folded bool
@@ -443,9 +442,8 @@ var layoutBoardStates = [3][2]struct {
 	{{"m", false}, {"l", true}},
 }
 
-// board is the board of a project in its own states: they are switched on the page, a reload only for the language and
-// the grouping. The backlog panel is collapsed in half of the states, with open and with collapsed columns; once in a
-// load the areas are scrolled.
+// The states are switched on the page; a reload only for language and grouping. The backlog panel is collapsed
+// in half of them, and the areas are scrolled once per load.
 func (g *layoutGuard) board(name, query string, lanes, cols []string) {
 	u := g.u
 	load := 0
@@ -494,7 +492,7 @@ func (g *layoutGuard) report() {
 		if g.used[i] {
 			continue
 		}
-		// what meets a line depends on the fonts: only the machine of the full run judges the lists
+		// What meets a line depends on fonts, so only the full-run machine judges the lists.
 		say := u.Logf
 		if os.Getenv("UI_REQUIRE_CHROME") != "" {
 			say = u.Errorf
@@ -521,16 +519,15 @@ func (g *layoutGuard) report() {
 	u.Errorf("%d faults of place:\n%s", len(g.found), b.String())
 }
 
-// TestBrowserLayoutGuard looks at the places of things, not at their presence: on every main screen, in its states, it
-// asks the probe for texts over texts, texts across the edge of a box, cut texts, tight texts, a page wider than its
-// window and things a state hides.
+// Checks where things are, not whether they are there: texts over texts, over a box edge, cut or tight,
+// a page wider than its window, and things a state hides.
 func TestBrowserLayoutGuard(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := u.layoutWorld()
 		u.login()
 		u.slowRefresh()
 		g := newLayoutGuard(u, append(append([]layoutSkip{}, layoutSkips...), layoutOpen...))
-		// also when a step stops the test: what was found until then is told
+		// Reports what was found even when a step stops the test.
 		defer g.report()
 		g.board("board", "project="+w.Demo+"&sprint=active", []string{"none", "epic", "assignee"},
 			[]string{"ready", "in_progress", "review", "waiting_owner", "done"})

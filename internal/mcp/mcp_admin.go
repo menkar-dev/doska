@@ -12,11 +12,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Инструменты MCP для планирования, настроек проектов и меток, процессов и справочников:
-// тонкие обёртки над теми же методами Store, что и REST. Права и проверки — в Store.
-// Удаление версий/проектов/процессов/меток, слияние меток и бэкап агентам не отдаются.
+// Admin tools are thin wrappers over what REST uses, and the Store checks rights. Agents cannot delete versions,
+// projects, workflows or labels, merge labels or take backups.
 
-// wstatusIn — WStatus для схемы входа: цвет необязателен (его подбирает сервер).
+// WStatus for the input schema: the color is optional, the server picks it.
 type wstatusIn struct {
 	ID         int64  `json:"id,omitempty" jsonschema:"status number from get_workflow: with it a changed key renames the status (issues stay); without it the old key is removed and the new one added; create_workflow ignores it"`
 	Key        string `json:"key"`
@@ -213,7 +212,7 @@ type summaryIn struct {
 	ArchivedProjects bool `json:"archived_projects,omitempty" jsonschema:"count issues of archived projects too"`
 }
 
-// planResult — план процесса; при отказе вместе с текстом ошибки: агенту нужно и что предлагалось.
+// On a refusal the plan comes with the error, so the agent sees what was proposed.
 func planResult(ctx context.Context, plan *service.WorkflowPlanDTO, err error) (*mcp.CallToolResult, any, error) {
 	if err != nil && plan != nil {
 		logInternal(ctx, "workflow", err)
@@ -227,7 +226,7 @@ func planResult(ctx context.Context, plan *service.WorkflowPlanDTO, err error) (
 	return textResult(plan)
 }
 
-// wantDry: без явного dry_run=false процесс только планируется.
+// Without an explicit dry_run=false a workflow is only planned.
 func wantDry(v *bool) bool { return v == nil || *v }
 
 func suggestPos(pos *int) (int, error) {
@@ -695,9 +694,8 @@ func addAdminTools(s *mcp.Server, st *store.Store, svc *service.Service) {
 	})
 }
 
-// runPlan: сначала всегда пробный прогон; применять агенту можно, только если карточки
-// никуда не переезжают — перенос применяет администратор по плану. Повторно это проверяет Store
-// внутри транзакции (NoMoves): между планом и записью карточки могли переехать.
+// A dry run goes first, and an agent applies only when no card moves. The Store checks that again inside
+// the transaction (NoMoves), since cards may move in between.
 func runPlan(ctx context.Context, dry bool, run func(dry, noMoves bool) (*service.WorkflowPlanDTO, error)) (*mcp.CallToolResult, any, error) {
 	plan, err := run(true, false)
 	if err != nil || dry {

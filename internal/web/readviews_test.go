@@ -38,7 +38,7 @@ func TestGetTaskViews(t *testing.T) {
 		hasRels    bool
 		wantAbsent []string
 	}
-	// журнал хронологический
+	// The journal is chronological.
 	cases := map[string]want{
 		"brief":  {[]string{"ведущий"}, false, false, []string{"description", "relations", "worklog"}},
 		"dev":    {[]string{"review-2", "qa-отчёт"}, true, true, []string{"worklog", "watchers"}},

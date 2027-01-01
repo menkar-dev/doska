@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# govulncheck тем же Go, что в Dockerfile. 0 — чисто, 3 — достижимая уязвимость, 2 — проверить не удалось; оба останавливают выкат. Нужна сеть.
+# govulncheck with the Go of the Dockerfile. 0 clean, 3 reachable vulnerability, 2 check impossible;
+# both stop the deploy. Needs the network.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 unchecked() {
@@ -14,7 +15,7 @@ tools=$(mktemp -d)
 trap 'rm -rf "$tools"' EXIT
 gov=$(go env GOVERSION) || unchecked "Go $ver недоступен"
 echo "govulncheck $GOVULNCHECK_VERSION на $gov"
-# go run заменяет код возврата своим
+# go run replaces the exit code with its own
 GOBIN=$(cd "$tools" && pwd -W 2>/dev/null || pwd) go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ||
 	unchecked "govulncheck не установился"
 rc=0

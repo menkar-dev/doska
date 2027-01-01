@@ -40,7 +40,7 @@
     {{else if not $ro}}<section class="yt-block yt-refs-wrap" hidden data-refs-empty><h3>{{tr "iss.references"}}</h3><div class="yt-refs md" data-inline="refs" tabindex="0"></div></section>{{end}}
     <section class="yt-checklists">{{template "checklists" .}}</section>
     {{if .Code.Repos}}{{template "git-block" .Code}}{{else if .Code.Show}}<div class="yt-fold" data-fold="code">{{template "git-block" .Code}}</div>{{end}}
-    {{/* markdown как есть, экранирован шаблоном */}}
+    {{/* raw markdown, escaped by the template */}}
     {{if not $ro}}<template data-raw="title">{{$t.Title}}</template><template data-raw="description">{{$t.Description}}</template><template data-raw="refs">{{$t.Refs}}</template>{{end}}
 
     {{with $t.Relations}}
@@ -99,7 +99,7 @@
       {{if and .Code.Show (not .Code.Repos)}}<button type="button" class="yt-btn" data-unfold="code">+ {{tr "iss.add_repo"}}</button>{{end}}
     </div>
 
-    {{/* ставит issue.js из localStorage; без скрипта видно всё по порядку */}}
+    {{/* issue.js sets it from localStorage; without scripts everything is shown in order */}}
     {{$act := .Activity}}
     <section class="log yt-activity" data-activity data-show="all" data-order="oldest" aria-label="{{tr "iss.activity"}}">
       <div class="yt-acthead">
@@ -170,7 +170,7 @@
 </article>
 {{end}}
 
-{{/* Раскрыт тот, что по стадии: Ready — Backlog/To Do, Done — дальше. */}}
+{{/* The open one follows the stage: Ready in Backlog and To Do, Done after that. */}}
 {{/* the fragment a press on "changed" loads */}}
 {{define "diff"}}{{if .Whole}}<p class="muted small">{{tr "iss.diff_large"}}</p><pre class="diff-whole" data-sign="-">{{.Old}}</pre><pre class="diff-whole" data-sign="+">{{.New}}</pre>
 {{- else if not .Lines}}<p class="muted small">{{tr "iss.diff_none"}}</p>
@@ -205,7 +205,7 @@
 
 {{define "dialogs"}}{{if .IsAdmin}}{{template "dlg-project" .}}{{end}}{{template "dlg-launch" .}}{{end}}
 
-{{/* data-field — имя поля в PATCH; пункты выбора отрисовал и экранировал сервер */}}
+{{/* data-field is the field name in PATCH; the server draws and escapes the options */}}
 {{define "fields"}}{{$t := .T}}{{$ro := or $t.ProjectArchived $t.ReadOnly}}
 {{$ed := not $ro}}{{$live := not $t.ProjectArchived}}{{$pl := and $live (canOn "plan" $t.Project $t.AssigneeID $t.AuthorID)}}{{$as := and $live (can "assign" $t.Project)}}{{$tk := and $live (canOn "take" $t.Project $t.AssigneeID $t.AuthorID) (or (not $t.Assignee) (eq $t.Assignee $.Owner))}}{{$tr := and (not $t.ProjectArchived) (canOn "transition" $t.Project $t.AssigneeID $t.AuthorID)}}{{$com := canOn "comment" $t.Project $t.AssigneeID $t.AuthorID}}{{$del := can "delete" $t.Project}}
 {{range $f := .Rows}}{{with $}}

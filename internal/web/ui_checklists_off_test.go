@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// первые два пункта обязательные, id i1, i2…
+// The first two items are required, ids i1, i2…
 type clList struct {
 	mode  string
 	texts []string
@@ -27,7 +27,7 @@ func clProject(u *U, key string, dor, dod *clList) {
 	clSet(u, key, dor, dod)
 }
 
-// прямо в tasks.custom, чтобы id были предсказуемы
+// Written straight into tasks.custom so the ids are predictable.
 func clSet(u *U, key string, dor, dod *clList) {
 	body := map[string]any{}
 	lists := map[string]*clList{}
@@ -330,7 +330,7 @@ func TestBrowserChecklistWarnDialog(t *testing.T) {
 		u.clickJS(`#ack-dialog [data-ack-yes]`)
 		u.wait("закрыта", u.inCol(b.ID, "done"))
 
-		// не «задачу поменяли»
+		// Not "the task was changed".
 		u.openIssue(c.ID)
 		u.js(`void TBIssue.patch({status: "ready"}, "ok", "status")`, nil)
 		if dlg := u.ackDialog(); !strings.Contains(dlg, "AC written") {
@@ -458,7 +458,7 @@ func TestBrowserChecklistEnglishOnly(t *testing.T) {
 	})
 }
 
-// UI_SHOTS=каталог
+// UI_SHOTS=directory
 func TestBrowserChecklistShots(t *testing.T) {
 	dir := os.Getenv("UI_SHOTS")
 	if dir == "" {

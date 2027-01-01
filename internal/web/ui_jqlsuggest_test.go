@@ -59,7 +59,7 @@ func TestBrowserJqlSuggestKeyboard(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
 		u.open("/search")
-		// набор подряд не должен слать запрос на каждую букву
+		// Fast typing must not send a request per letter.
 		u.js(`(() => { window.__sg = 0; const f = window.fetch; window.fetch = (...a) => { if (String(a[0]).includes("/api/v1/jql/suggest")) window.__sg++; return f(...a); }; })()`, nil)
 		u.click("#jql")
 		for _, c := range []string{"s", "t", "a", "t"} {
@@ -178,7 +178,7 @@ func TestBrowserJqlSuggestThemeAndNarrow(t *testing.T) {
 	})
 }
 
-// __delay мс на каждый запрос, __sg — число запросов
+// __delay is ms per request, __sg the number of requests.
 const jqlDelayJS = `(() => { window.__sg = 0; window.__delay = 0; const f = window.fetch; window.fetch = (...a) => {
 	if (!String(a[0]).includes("/api/v1/jql/suggest")) return f(...a);
 	window.__sg++;
@@ -195,7 +195,7 @@ func (u *U) jqlOpen(prefix string) {
 	}
 }
 
-// вставка по старому списку превратила бы «stat» в «status t»
+// Inserting from a stale list would turn "stat" into "status t".
 func TestBrowserJqlSuggestStaleAccept(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()
@@ -267,7 +267,7 @@ func TestBrowserJqlSuggestCaretShift(t *testing.T) {
 	})
 }
 
-// Ctrl+Space снимает ожидающий таймер
+// Ctrl+Space drops the pending timer.
 func TestBrowserJqlSuggestHoverAndCtrlSpace(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.jqlSeed()

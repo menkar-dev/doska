@@ -11,7 +11,7 @@
       const u = await formDialog(dlg(id), { focus: "input[name=" + focus + "]", submit: (f) => api("POST", "/api/v1/users", body(f)) });
       if (u) { say(T(done, u.author)); refresh(); }
     };
-    // администратору пароль нужен длиннее
+    // an admin needs a longer password
     const newUser = document.querySelector("#dlg-user form");
     if (newUser) {
       newUser.elements.role.addEventListener("change", () => {
@@ -24,7 +24,7 @@
       new FormData(f).forEach((v, k) => { b[k] = k === "password" ? String(v) : String(v).trim(); });
       return b;
     }, "js.users.created");
-    // агент уже заведён при отказе второго запроса: диалог не держим
+    // the agent exists even if the second request fails: do not keep the dialog
     window.TB.creators.agent = async () => {
       let project = "", role = "";
       const u = await formDialog(dlg("dlg-agent"), {
@@ -162,7 +162,7 @@
       if (sel.value === "admin" && "agent" in sel.dataset) {
         const ok = await yes(T("js.users.confirm_agent_admin", row.dataset.login), { danger: true });
         if (ok) { patch(row, { role: "admin" }, T("js.users.saved")); return; }
-        // автообновление могло заменить строку, пока диалог открыт
+        // auto-refresh may have replaced the row while the dialog was open
         const live = main.querySelector('tr[data-user="' + row.dataset.user + '"] [data-role]');
         if (live) { live.value = "member"; live.focus(); }
         return;

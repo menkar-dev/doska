@@ -33,7 +33,7 @@ func trialEvent() map[string]any {
 	}
 }
 
-// caught keeps the event that the board would ask about.
+// keeps the event the board would ask about
 type caught struct{ events []*issue.RuleEvent }
 
 func (c *caught) Ask(e *issue.RuleEvent) ([]issue.RuleAnswer, error) {

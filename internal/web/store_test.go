@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// «Standard» как до миграции: без ready/review/qa и переходов
+// "Standard" before the migration: no ready, review or qa, and no transitions.
 func legacyStandardWorkflow(t testing.TB, s *store.Store) {
 	t.Helper()
 	store.FreeStandardWorkflow(t, s)

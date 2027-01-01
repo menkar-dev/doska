@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// подпись статуса та же, что у in_progress, а ключ свой
+// Same status label as in_progress, own key.
 func zqLabelTwin(t *testing.T, w zqWorld) {
 	t.Helper()
 	var wf struct{ ID int64 }
@@ -67,7 +67,7 @@ func TestJQLHintsNameOnlyVisible(t *testing.T) {
 	}
 }
 
-// виден участнику проекта с более поздним процессом по тому же ключу; чужой номер, набранный руками, этого не даёт
+// A member of a project with a later process under the same key sees it; a hand-typed foreign id does not.
 func TestFilterCoversVisibleWorkflowWithSameKey(t *testing.T) {
 	srv, st := usersServer(t, "infra", "aside")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

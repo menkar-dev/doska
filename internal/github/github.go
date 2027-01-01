@@ -1,4 +1,4 @@
-// Package github is the connector to GitHub. It only ever sends GET to one host, never asks for code, and its errors
+// Package github is the GitHub connector. It only sends GET to one host, never asks for code, and its errors
 // name a reason, never an answer or a token.
 package github
 
@@ -24,13 +24,13 @@ const API = "https://api.github.com"
 
 const (
 	answerMax = 8 << 20
-	// answers remembered per repository: the lists, the pulls asked by number and the tests
+	// answers cached per repository: lists, pulls asked by number and tests
 	cachePerRepo = 64
-	// requests left below this: wait for the window to reset
+	// below this many requests left, wait for the window to reset
 	reserve = 20
 	// pages of 100 branches
 	branchPages = 3
-	// commits listed of a branch and of the main one
+	// commits listed for a branch and for the main one
 	commitsPage = 100
 )
 
@@ -72,7 +72,7 @@ func (c *Client) About() gitserver.About {
 
 func (c *Client) ValidToken(token string) bool { return tokenRe.MatchString(token) }
 
-// ParseRepo takes "owner/name", a link to the repository or to a page of it, or an ssh address.
+// Takes "owner/name", a link to the repository or a page of it, or an ssh address.
 func (c *Client) ParseRepo(input string) (string, bool) {
 	v := strings.TrimSpace(input)
 	link := false
@@ -178,8 +178,7 @@ type ghCommit struct {
 	} `json:"parents"`
 }
 
-// Branches asks for the list of branches and, for those that moved, how far they are from the main one. Commits are
-// listed, never compared as files: the comparison is asked from its second page, which carries no diff.
+// Commits are listed, never compared as files: the comparison is asked from its second page, which has no diff.
 func (c *Client) Branches(ctx context.Context, token, path string, known map[string]string, most int) (gitserver.Branches, error) {
 	var out gitserver.Branches
 	var repo struct {
@@ -256,8 +255,7 @@ func (c *Client) Branches(ctx context.Context, token, path string, known map[str
 	return out, nil
 }
 
-// own walks from the head through the parents and stops at the main branch; the list is ordered by date, not by
-// history.
+// Walks from the head through parents up to the main branch; the list is ordered by date, not history.
 func own(list []ghCommit, head, base string, onMain map[string]bool, ahead int) []gitserver.Commit {
 	bySHA := map[string]ghCommit{}
 	for _, x := range list {
@@ -288,7 +286,7 @@ type ghPull struct {
 	Title  string `json:"title"`
 	State  string `json:"state"`
 	Merged string `json:"merged_at"`
-	// who opened it, as seen by the repository
+	// who opened it, as the repository sees it
 	Association string `json:"author_association"`
 	Head        struct {
 		Ref  string `json:"ref"`
@@ -315,7 +313,7 @@ func (p ghPull) plain(path string) gitserver.Pull {
 	return out
 }
 
-// Pulls returns the 50 pull requests changed last.
+// the 50 changed last
 func (c *Client) Pulls(ctx context.Context, token, path string) ([]gitserver.Pull, error) {
 	var list []ghPull
 	_, err := c.get(ctx, token, path, "/pulls?state=all&sort=updated&direction=desc&per_page=50", gitserver.PermPulls, &list)
@@ -335,7 +333,7 @@ func (c *Client) Pull(ctx context.Context, token, path string, number int) (gits
 	return p.plain(path), err
 }
 
-// worst of two
+// the worse of the two
 func join(a, b gitserver.Tests) gitserver.Tests {
 	for _, v := range []gitserver.Tests{gitserver.Failed, gitserver.Running, gitserver.Passed} {
 		if a == v || b == v {
@@ -345,7 +343,7 @@ func join(a, b gitserver.Tests) gitserver.Tests {
 	return ""
 }
 
-// Tests reads the Actions runs and the commit statuses; a token may be allowed only one of the two.
+// A token may be allowed only one of Actions runs and commit statuses.
 func (c *Client) Tests(ctx context.Context, token, path, sha string) (gitserver.Tests, error) {
 	var runs struct {
 		Runs []struct {
@@ -403,8 +401,8 @@ func (c *Client) Tests(ctx context.Context, token, path, sha string) (gitserver.
 	return out, refused
 }
 
-// get asks with If-None-Match: an unchanged answer costs nothing against the limit. The path is under the repository,
-// or under the server with repo "".
+// get sends If-None-Match: an unchanged answer costs nothing against the limit.
+// The path is under the repository, or under the server when repo is "".
 func (c *Client) get(ctx context.Context, token, repo, path, perm string, v any) (http.Header, error) {
 	at := c.base + path
 	if repo != "" {
@@ -490,7 +488,7 @@ func (c *Client) recall(repo [32]byte, path string) (cached, bool) {
 	return e, ok
 }
 
-// remember makes room by forgetting the answer of the repository used longest ago.
+// Makes room by dropping the repository's least recently used answer.
 func (c *Client) remember(repo [32]byte, path string, e cached) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -521,7 +519,7 @@ func (c *Client) reset(h http.Header) time.Time {
 	} else if at, err := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64); err == nil {
 		until = time.Unix(at, 0)
 	}
-	// whatever the header says, try again within an hour or so
+	// whatever the header says, try again within about an hour
 	if until.After(now.Add(65 * time.Minute)) {
 		until = now.Add(65 * time.Minute)
 	}

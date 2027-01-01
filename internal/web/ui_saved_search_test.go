@@ -65,7 +65,7 @@ func TestBrowserSavedSearchSidebar(t *testing.T) {
 		for i := 1; i <= 6; i++ {
 			u.open("/search?jql=" + url.QueryEscape(fmt.Sprintf("project = ss AND summary ~ \"q%d\"", i)))
 		}
-		u.open("/search?jql=" + url.QueryEscape("project = ss AND summary ~ \"q2\"")) // повтор пятого с конца
+		u.open("/search?jql=" + url.QueryEscape("project = ss AND summary ~ \"q2\"")) // repeats the fifth from the end
 		u.wait("недавние", `document.querySelectorAll("aside.ss-side [data-ss-recent] a").length > 0`)
 		recent := u.jsStr(`[...document.querySelectorAll("aside.ss-side [data-ss-recent] .nm")].map((e) => e.textContent).join("|")`)
 		parts := strings.Split(recent, "|")
@@ -89,7 +89,7 @@ func TestBrowserSavedSearchSidebar(t *testing.T) {
 			u.Errorf("способов сохранить поиск должно быть один")
 		}
 		u.clickUntil(`form.yt-qrow [data-new=filter]`, "диалог", `document.querySelector("#dlg-filter").open`)
-		u.fill(`#dlg-filter input[name=name]`, "bugs") // имя занято (без учёта регистра)
+		u.fill(`#dlg-filter input[name=name]`, "bugs") // the name is taken, case ignored
 		u.clickUntil(`#dlg-filter button.primary`, "ошибка имени", `document.querySelector("#dlg-filter").open && !document.querySelector("#dlg-filter [data-dialog-err]").hidden`)
 		u.fill(`#dlg-filter input[name=name]`, "Plain tasks")
 		u.click(`#dlg-filter button.primary`)

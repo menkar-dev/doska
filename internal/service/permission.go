@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Правка — глобальному администратору, участники проекта — ещё и тому, у кого в проекте administer.
+// A global administrator edits; who has administer in a project also edits its members.
 type PermissionService struct {
 	repo  issue.PermissionRepo
 	units issue.PermissionUnits
@@ -37,7 +37,7 @@ func Permissions() []string { return slices.Clone(issue.Permissions) }
 
 func OwnPermissions() []string { return slices.Clone(issue.OwnPermissions) }
 
-// можно переименовать, но не удалить
+// A built-in role can be renamed but not deleted.
 func BuiltinRole(key string) bool { return slices.Contains(issue.BuiltinRoles, key) }
 
 func NewPermissionService(repo issue.PermissionRepo, units issue.PermissionUnits, users issue.UserRepo, acl Access) *PermissionService {
@@ -57,12 +57,12 @@ type rightsCache struct {
 
 type rightsCacheKey struct{}
 
-// ставит адаптер на входе запроса
+// set by the adapter when a request comes in
 func WithRightsCache(ctx context.Context) context.Context {
 	return context.WithValue(ctx, rightsCacheKey{}, &rightsCache{m: map[int64]*issue.Rights{}})
 }
 
-// неизвестный пользователь — без прав
+// An unknown user has no rights.
 func (s *PermissionService) Rights(ctx context.Context, userID int64) (*issue.Rights, error) {
 	c, _ := ctx.Value(rightsCacheKey{}).(*rightsCache)
 	if c != nil {
@@ -86,7 +86,7 @@ func (s *PermissionService) Rights(ctx context.Context, userID int64) (*issue.Ri
 	return r, nil
 }
 
-// сбой чтения — отказ
+// A failed read refuses.
 func (s *PermissionService) Can(ctx context.Context, userID int64, perm, project string) bool {
 	r, err := s.Rights(ctx, userID)
 	if err != nil {
@@ -189,7 +189,7 @@ func (s *PermissionService) Schemes(ctx context.Context) ([]*SchemeDTO, error) {
 	return schemeDTOs(xs), err
 }
 
-// своя или по умолчанию
+// the project's own scheme or the default one
 func (s *PermissionService) SchemeOfProjects(ctx context.Context) (map[string]int64, error) {
 	schemes, err := s.Schemes(ctx)
 	if err != nil {
@@ -232,8 +232,8 @@ func (s *PermissionService) DeleteScheme(ctx context.Context, id int64) error {
 	return issue.DeleteScheme(ctx, s.units, id)
 }
 
-// схема решает права всех участников, поэтому только глобальному администратору; 0 — по умолчанию.
-// DryRun returns what would change and writes nothing; otherwise the preview is nil.
+// The scheme decides everyone's rights, so only a global administrator sets it; 0 is the default.
+// DryRun returns what would change and writes nothing.
 func (s *PermissionService) SetProjectScheme(ctx context.Context, project string, in ProjectSchemeInputDTO) (*RightsPreviewDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -263,7 +263,7 @@ func (s *PermissionService) ProjectAccess(ctx context.Context, project string) (
 	return &ProjectAccessDTO{Project: project, Scheme: id, Members: projectMemberDTOs(ms)}, nil
 }
 
-// администратору проекта из справочника достаются только имена и вид записи
+// A project administrator gets only names and kinds from the directory.
 func (s *PermissionService) ProjectPeople(ctx context.Context, project string) (*ProjectPeopleDTO, error) {
 	acc, err := s.ProjectAccess(ctx, project)
 	if err != nil {

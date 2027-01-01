@@ -13,7 +13,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// A new board has the role "reporter" already.
 func authorBoard(t *testing.T) (*httptest.Server, *store.Store, *sess) {
 	t.Helper()
 	srv, st, admin, _ := rightsBoard(t)
@@ -103,7 +102,7 @@ func TestAuthorRightsMatrix(t *testing.T) {
 			if (code == 201) != c.create {
 				t.Errorf("create: %d %s", code, out)
 			}
-			// a subtask under somebody else's issue needs only comment there, as linking one's own does
+			// A subtask under another's issue needs only comment there, like linking one's own.
 			code, out = withToken(t, srv, tok, "POST", "/api/v1/issues", map[string]any{"title": "sub", "project": "infra", "type": "subtask", "parent": fmt.Sprint(other)})
 			if (code == 201) != c.create {
 				t.Errorf("create under another's: %d %s", code, out)
@@ -148,7 +147,6 @@ func TestAuthorOfSharedTokenAndImportAndMerge(t *testing.T) {
 		t.Errorf("shared token: %q", who)
 	}
 	one := userByAuthor(t, admin, "bot-one")
-	// a merge needs no live token
 	_, err := st.DB.Exec(`UPDATE api_tokens SET revoked_at = now()`)
 	store.Must(t, err)
 	admin.want(t, "POST", "/api/v1/agents/cleanup", map[string]any{"action": "merge", "ids": []int64{one.ID}, "into": two}, 200)
@@ -206,7 +204,7 @@ func TestAuthorColumnInTheInterface(t *testing.T) {
 		t.Error("card: read-only mark")
 	}
 
-	// an existing scheme with edit for the role: the preview says what is lost and what stays on created issues
+	// With edit for the role, the preview tells what is lost and what stays on created issues.
 	var sc struct{ ID int64 }
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/permission-schemes", map[string]any{"name": "Old",
 		"grants": map[string][]string{"browse": {"reporter"}, "create": {"reporter"}, "edit": {"reporter"}}}, 201), &sc)
@@ -230,7 +228,7 @@ func TestAuthorColumnInTheInterface(t *testing.T) {
 	}
 }
 
-// Whoever edits by role gets nothing extra from authorship: the parent's side still needs edit.
+// A role that edits gains nothing from authorship: the parent's side still needs edit.
 func TestAuthorRightsDoNotWidenARole(t *testing.T) {
 	srv, _, admin := authorBoard(t)
 	tok, id := agentWithRole(t, srv, admin, "bot-dev", "developer")
@@ -255,7 +253,7 @@ func TestReporterIsBuiltIn(t *testing.T) {
 	admin.want(t, "DELETE", "/api/v1/roles/reporter", nil, 409)
 }
 
-// The standard scheme on a viewer: the assignee works on the issue, the old author gets nothing without create.
+// On the standard scheme the assignee works on the issue; the old author without create gets nothing.
 func TestViewerAsAssigneeAndOldAuthor(t *testing.T) {
 	srv, _, admin := authorBoard(t)
 	tok, id := agentWithRole(t, srv, admin, "bot-view", "developer")
@@ -281,7 +279,6 @@ func TestViewerAsAssigneeAndOldAuthor(t *testing.T) {
 			{"plan", "PATCH", path, map[string]any{"priority": "P0"}, 200, false},
 			{"take", "PATCH", path, map[string]any{"assignee": ""}, 200, true},
 		} {
-			// dropping an issue nobody holds changes nothing
 			if op.right == "take" && !c.ok {
 				continue
 			}

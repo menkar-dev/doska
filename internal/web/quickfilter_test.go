@@ -108,7 +108,7 @@ func TestQuickFilterCrud(t *testing.T) {
 	if got := qfNames(items); !slices.Equal(got, []string{"Bugs", "P0-P1", "Story"}) || items[2].Position != 2 || items[2].Description != "d" {
 		t.Fatalf("после правки: %+v", items)
 	}
-	// номера не переиспользуются: ссылка на удалённый не включит другой
+	// Ids are not reused, so a link to a deleted filter never turns on another.
 	call(t, srv, "DELETE", path+"?author=t", nil, 200)
 	var again qfItem
 	_ = json.Unmarshal(post(map[string]any{"project": "alpha", "name": "Next", "jql": "type = story"}, 201), &again)
@@ -186,11 +186,10 @@ func TestQuickFilterBoard(t *testing.T) {
 	if plain := qfGet(t, srv, base); !strings.Contains(plain, ">3 / 2<") || strings.Contains(plain, "data-qf-reset") {
 		t.Error("без фильтров счётчик прежний и сбрасывать нечего")
 	}
-	// ничего не подошло
 	if empty := qfGet(t, srv, base+"&qf="+bugs+"&jql=type+%3D+story"); !strings.Contains(empty, "No cards match the quick filters.") || !strings.Contains(empty, "0 of 3, limit 2") {
 		t.Error("пустой результат не назван")
 	}
-	// свой фильтр проекта не уезжает в другой проект и на общую доску; общий остаётся везде
+	// A project's own filter does not follow to another project or the common board; a shared one does.
 	for _, path := range []string{"/?project=beta&sprint=&qf=" + bugs, "/?sprint=&qf=" + bugs} {
 		p := qfGet(t, srv, path)
 		if strings.Contains(p, `data-qf-id="`+bugs+`"`) || strings.Contains(p, `name="qf"`) {
@@ -200,7 +199,6 @@ func TestQuickFilterBoard(t *testing.T) {
 			t.Errorf("%s: нет встроенных и общих", path)
 		}
 	}
-	// every quick filter is inside "Filters"
 	_, body := do(t, "GET", srv.URL+"/?project=alpha", "")
 	popup := strings.Index(body, `class="menu yt-filters"`)
 	for _, name := range []string{">Only my issues</button>", ">Waiting for me</button>", ">Created by me</button>", ">Wide</button>"} {
@@ -208,7 +206,7 @@ func TestQuickFilterBoard(t *testing.T) {
 			t.Errorf("%s: at %d, the popup at %d", name, at, popup)
 		}
 	}
-	// "Waiting for me" is what the dashboard calls so: the statuses that wait for the owner
+	// "Waiting for me" means what the dashboard does: statuses that wait for the owner.
 	add("alpha", "asks-the-owner", "task", "P2")
 	call(t, srv, "PATCH", "/api/v1/issues/"+keys[len(keys)-1], map[string]any{"status": "waiting_owner", "author": "t"}, 200)
 	if got := qfCards(qfGet(t, srv, base+"&qf=waiting")); !slices.Equal(got, []string{"asks-the-owner"}) {
@@ -257,7 +255,7 @@ func TestQuickFilterVisibility(t *testing.T) {
 	}
 }
 
-// администратор проекта с частичной видимостью не сохраняет то, чего сам потом не увидит
+// A project admin with partial sight cannot save a filter whose result they would not see.
 func TestQuickFilterHiddenFromAuthor(t *testing.T) {
 	w := zqSeed(t, true)
 	path := "/api/v1/quick-filters"
@@ -282,7 +280,7 @@ func TestQuickFilterHiddenFromAuthor(t *testing.T) {
 	var own qfItem
 	_ = json.Unmarshal(mk(w.member, "type = bug", 201), &own)
 	w.member.want(t, "PATCH", fmt.Sprintf("%s/%d", path, own.ID), map[string]any{"jql": "fixVersion = zqver"}, 400)
-	// уже сохранённый остаётся видящим всё, для остальных его нет
+	// A filter saved earlier still sees everything, and does not exist for others.
 	hidden := fmt.Sprintf("%s/%d", path, old.ID)
 	w.member.want(t, "PATCH", hidden, map[string]any{"name": "x"}, 404)
 	w.member.want(t, "DELETE", hidden, nil, 404)

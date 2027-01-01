@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Запускает команду с PG_TEST_URL одноразового postgres: локали и initdb как в compose.yaml (PG_IMAGE подменяет),
-# пароль только на прогон и не в argv.
+# Runs a command with PG_TEST_URL of a throwaway postgres: locales and initdb as in compose.yaml (PG_IMAGE
+# overrides), the password only for this run and not in argv.
 #   scripts/with-pg.sh go test ./internal/store
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,12 +15,12 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
-# UTF-8 + ICU: lower() понижает кириллицу (pglocale_test.go); fsync выключен — база на один прогон
+# UTF-8 + ICU so that lower() lowercases Cyrillic (pglocale_test.go); fsync off, the database is for one run
 docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD \
 	-e POSTGRES_INITDB_ARGS='--encoding=UTF8 --locale-provider=icu --icu-locale=und' \
 	-p 127.0.0.1::5432 "$PG_IMAGE" -c fsync=off -c full_page_writes=off -c synchronous_commit=off >/dev/null
 
-# например «127.0.0.1:49153»
+# for example "127.0.0.1:49153"
 PORT=""
 for _ in $(seq 1 20); do
 	PORT=$(docker port "$NAME" 5432/tcp 2>/dev/null | head -1 | sed 's/.*://') && [ -n "$PORT" ] && break
@@ -28,7 +28,7 @@ for _ in $(seq 1 20); do
 done
 [ -n "$PORT" ] || { echo "не удалось узнать порт контейнера" >&2; exit 1; }
 
-# pg_isready срабатывает и на временном сервере initdb, поэтому проверяем запросом по TCP.
+# pg_isready also answers on the temporary initdb server, so a query over TCP is the check.
 ready=""
 for _ in $(seq 1 60); do
 	if docker exec "$NAME" psql -h 127.0.0.1 -U postgres -tAc 'select 1' >/dev/null 2>&1; then ready=1; break; fi

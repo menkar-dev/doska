@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// the language goes with the person to another browser; until it is chosen the browser decides
+// The language follows the person to another browser; until chosen, the browser decides.
 func TestLanguageBelongsToThePerson(t *testing.T) {
 	srv, _ := usersServer(t)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")

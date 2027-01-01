@@ -39,7 +39,7 @@ func TestStoreAndShowJQLStatuses(t *testing.T) {
 		{`status != "Done"`, `status != ` + done},
 		{`project = infra AND status in (done, todo) ORDER BY priority`, `project = infra AND status in (` + done + `, ` + todo + `) ORDER BY priority`},
 		{`title ~ "status = done" AND status = todo`, `title ~ "status = done" AND status = ` + todo},
-		{`status = blocked`, `status = blocked`}, // прежний литерал blocked — не статус
+		{`status = blocked`, `status = blocked`}, // the former blocked literal is not a status
 		{`type = bug`, `type = bug`},
 	} {
 		stored, err := repo.StoreJQL(ctx, c.typed)
@@ -67,7 +67,7 @@ func TestStoreAndShowJQLStatuses(t *testing.T) {
 	}
 }
 
-// ключи из разных процессов собираются в in
+// keys of different processes are gathered into in
 func TestSavedFilterFollowsStatusRename(t *testing.T) {
 	s, ids := jqlStore(t)
 	ctx := context.Background()
@@ -110,7 +110,7 @@ func TestShowJQLSeveralKeys(t *testing.T) {
 		{fmt.Sprintf(`status != #%d/%d AND type = bug`, a, b), `status not in (todo, done) AND type = bug`},
 		{fmt.Sprintf(`status in (#%d/%d, in_progress)`, a, b), `status in (todo, done, in_progress)`},
 		{fmt.Sprintf(`status = #%d/%d`, a, a), `status = todo`},
-		{`status = #999999`, `status = #999999`}, // удалённый статус остаётся номером
+		{`status = #999999`, `status = #999999`}, // a deleted status stays as a number
 	} {
 		if got := repo.ShowJQL(ctx, c.stored); got != c.want {
 			t.Errorf("ShowJQL(%q) = %q; want %q", c.stored, got, c.want)
@@ -118,7 +118,7 @@ func TestShowJQLSeveralKeys(t *testing.T) {
 	}
 }
 
-// 1 — видимый статус, 2 — чужой с ключом видимого 1, 8 и 9 — чужие, 5 — удалён.
+// 1 is visible, 2 is foreign with the key of visible 1, 8 and 9 are foreign, 5 is deleted.
 func TestNarrowJQLStatuses(t *testing.T) {
 	s, _ := jqlStore(t)
 	sight := func(id int64) (int64, bool) {
@@ -151,7 +151,7 @@ func TestNarrowJQLStatuses(t *testing.T) {
 	}
 }
 
-// Фильтр идёт по ключам своих номеров, и счётчик на панели считает то же.
+// The filter goes by the keys of its numbers, and the count on the panel agrees.
 func TestSavedFilterCoversNewWorkflowWithSameKey(t *testing.T) {
 	s, ids := jqlStore(t)
 	ctx := context.Background()

@@ -55,7 +55,7 @@ type engine struct {
 	again    chan struct{}
 	wg       sync.WaitGroup
 	outdated atomic.Bool
-	// nil — the port was not free
+	// nil when the port was not free
 	bridge     *bridge
 	listenAddr string // tests only
 	listenWait time.Duration

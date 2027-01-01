@@ -37,7 +37,7 @@ func (s *DemoService) State(ctx context.Context) (DemoDTO, error) {
 	return DemoDTO{Installed: true, Project: st.Project}, nil
 }
 
-// только в новую пустую базу; enabled false лишь снимает ожидание
+// Installs only into a new empty database; with enabled false it just stops waiting.
 func (s *DemoService) AutoInstall(ctx context.Context, enabled bool) error {
 	st, err := s.repo.DemoState(ctx)
 	if err != nil || st.State != issue.DemoPending {
@@ -71,7 +71,7 @@ func (s *DemoService) Install(ctx context.Context) (DemoDTO, error) {
 	return DemoDTO{Installed: true, Project: st.Project}, nil
 }
 
-// confirm — число чужих карточек, которые можно удалить вместе с демо
+// confirm is the number of others' cards that may be deleted along with the demo.
 func (s *DemoService) Remove(ctx context.Context, confirm int) error {
 	if err := RequireAdmin(ctx); err != nil {
 		return err
@@ -80,12 +80,12 @@ func (s *DemoService) Remove(ctx context.Context, confirm int) error {
 }
 
 type demoScope struct {
-	sprints map[int64]bool // спринты демо
-	hide    bool           // демо из отчёта убрать
-	focus   bool           // чужих спринтов в нём нет
+	sprints map[int64]bool // demo sprints
+	hide    bool           // leave the demo out of the report
+	focus   bool           // the sprint holds nothing but the demo
 }
 
-// Доска из одного демо показывает его везде.
+// A board that holds only the demo shows it everywhere.
 func (s *DemoService) general(ctx context.Context, project string) (context.Context, demoScope, error) {
 	var sc demoScope
 	if s == nil {

@@ -13,7 +13,7 @@ type LeaseDTO struct {
 	Until string `json:"until"`
 }
 
-// IdleDays -1 — активности не было.
+// IdleDays is -1 when there was no activity.
 type AgentDTO struct {
 	ID        int64    `json:"id"`
 	Name      string   `json:"name"`

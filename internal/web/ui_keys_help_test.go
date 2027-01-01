@@ -40,7 +40,7 @@ func TestBrowserKeysAltgrIgnored(t *testing.T) {
 		u.login()
 		u.open("/?project=alpha")
 		u.js("document.activeElement && document.activeElement.blur()", nil)
-		// Ctrl+Alt+J как AltGr+J; «?», «j», «g» с AltGraph без ctrl/alt (Linux)
+		// Ctrl+Alt+J as AltGr+J; "?", "j", "g" with AltGraph and no ctrl or alt (Linux).
 		res := u.jsStr(`(() => {
 			const fire = (init) => { const e = new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true, modifierAltGraph: true }, init)); document.body.dispatchEvent(e); return e.defaultPrevented; };
 			return [

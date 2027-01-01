@@ -140,8 +140,7 @@ type mcpFile struct {
 	Servers map[string]mcpServer `json:"mcpServers"`
 }
 
-// Earlier versions kept the token of the agents in mcp.json for Claude Code to read; it moves into the
-// credential of this program, which alone uses it now.
+// Moves an agents' token found in mcp.json into this program's credential, its only user.
 func (h Home) adoptAgentToken(l *log.Logger) error {
 	old, address, err := h.legacyAgentToken()
 	if err != nil || old == "" {

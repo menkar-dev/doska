@@ -16,14 +16,14 @@ import (
 
 const healthSecretEnv = "TASKBOARD_HEALTH_SECRET"
 
-// Рядом с базой, где процесс заведомо может писать; читает только он сам (doska -health).
+// Next to the database, where the process can surely write; only it reads it (doska -health).
 func healthSecretPath(dbPath string) string {
 	return filepath.Join(filepath.Dir(dbPath), "health.secret")
 }
 
 func newHealthSecret() string { return rand.Text() }
 
-// права прежнего файла не переживают перезапись
+// the mode of an existing file does not survive the rewrite
 func writeSecret(path, secret string) error {
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return err

@@ -126,7 +126,7 @@ func fakeAgent(args []string) {
 	case "dirty":
 		os.WriteFile("draft.txt", []byte("draft"), 0o600)
 		os.Exit(3)
-	case "hook": // пишет хук в рабочую копию и коммитит
+	case "hook": // a hook writes in the worktree and commits
 		os.Mkdir(".githooks", 0o700)
 		for _, h := range []string{"pre-commit", "post-index-change"} {
 			os.WriteFile(".githooks/"+h, []byte("#!/bin/sh\necho ran > \"$FAKE_OUT/hook-$DOSKA_ISSUE\"\n"), 0o700)
@@ -138,7 +138,7 @@ func fakeAgent(args []string) {
 	case "detach":
 		sh("git", "checkout", "-q", "--detach")
 		sh("git", "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "aside")
-	case "plant": // раскладывает хуки всюду, куда git мог бы за ними прийти
+	case "plant": // plants hooks wherever git could look for them
 		os.WriteFile(".gitignore", []byte("hooks\n"), 0o600)
 		for _, dir := range hookPlaces {
 			plantHooks(func(f string, a ...any) { fmt.Printf(f+"\n", a...) }, dir)
@@ -156,7 +156,7 @@ func fakeAgent(args []string) {
 		} else {
 			os.WriteFile("x/commondir", []byte("../y\n"), 0o600)
 		}
-	case "trap": // подсовывает git свои репозитории: в подпапке и вместо своего, сам зовёт git и оставляет замок
+	case "trap": // plants its own repositories in a subfolder and in place of ours, calls git and leaves a lock
 		mark := func(n string) string {
 			return "echo ran > '" + filepath.ToSlash(filepath.Join(out, "trap-"+n)) + "'; cat"
 		}
@@ -191,7 +191,7 @@ func fakeAgent(args []string) {
 		if dir := os.Getenv("GIT_DIR"); dir != "" {
 			os.WriteFile(filepath.Join(dir, "index.lock"), nil, 0o600)
 		}
-	case "elsewhere": // тест, который заводит себе репозиторий
+	case "elsewhere": // a test that makes itself a repository
 		sh("git", "init", "-q", out+"/own")
 		c := exec.Command("git", "-C", out+"/own", "rev-parse", "--absolute-git-dir")
 		b, _ := c.Output()
@@ -205,7 +205,7 @@ func fakeAgent(args []string) {
 	case "leave":
 		child()
 		time.Sleep(300 * time.Millisecond)
-	case "tick": // живой потомок пишет, пока жив
+	case "tick": // a live child writes while it lives
 		for i := 0; ; i++ {
 			os.WriteFile(args[1], []byte(strconv.Itoa(i)), 0o600)
 			time.Sleep(20 * time.Millisecond)

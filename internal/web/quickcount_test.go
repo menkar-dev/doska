@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// без отбора колонки уже полные: второго запроса нет
+// Without narrowing the columns are already complete, so there is no second query.
 func TestCountColumnsOnlyWhenNarrowed(t *testing.T) {
 	limit := 2
 	for _, x := range []struct {
@@ -36,7 +36,7 @@ func TestCountColumnsOnlyWhenNarrowed(t *testing.T) {
 	}
 }
 
-// A column that holds only what waits in a sprint is counted so too, whatever the board has read.
+// A column holding only sprint waiters is counted that way too, whatever the board has read.
 func TestCountColumnsOfAQueueOfSprints(t *testing.T) {
 	limit := 2
 	queued := map[string]bool{}

@@ -55,7 +55,7 @@ func TestBrowserBoardBacklogDragIn(t *testing.T) {
 		}
 		u.waitToast(toDoing.Handle()+" added to Sprint P", false)
 		u.wait("в спринте, In Progress", u.inCol(toDoing.ID, "doing"))
-		// из To Do в Done перехода нет
+		// There is no transition from To Do to Done.
 		rowDrag(toDone.ID, "done")
 		u.waitToast("cannot go to that column", true)
 		if got := u.get(toDone.ID); got.Status != "ready" {

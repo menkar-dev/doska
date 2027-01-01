@@ -75,7 +75,7 @@ func TestBrowserSettingsArchived(t *testing.T) {
 		}
 		u.click("[data-act=unarchive]")
 		u.waitToast("Project restored", false)
-		// до конца загрузки обработчик select не повешен, и change уходит в пустоту
+		// Until loading ends the select has no handler and change is lost.
 		u.wait("перечитано", `document.readyState === "complete" && !document.querySelector("[data-act=unarchive]") && !!document.querySelector("[data-act=archive]")`)
 		u.nav(func() { u.setValue("select[data-project-pick]", "live") })
 		u.wait("выбор проекта работает", `location.pathname === "/settings/projects/live"`)
@@ -144,7 +144,7 @@ func TestBrowserSettingsGeneral(t *testing.T) {
 		if p = settingsProject(u, "gen"); p.Name != "Gen three" {
 			t.Fatalf("Ctrl+S: имя %q", p.Name)
 		}
-		// button.danger вне подвала с Save
+		// button.danger outside the footer with Save.
 		if !u.jsBool(`!!document.querySelector("#general .ps-zone button.danger[data-act=delete-project]") && !document.querySelector("#general > footer button.danger")`) {
 			t.Fatal("удаление не вынесено в отдельный блок")
 		}
@@ -297,7 +297,7 @@ func TestBrowserSettingsMobile(t *testing.T) {
 	})
 }
 
-// только с UI_SHOTS=каталог
+// Only with UI_SHOTS=directory.
 func TestBrowserSettingsShots(t *testing.T) {
 	dir := os.Getenv("UI_SHOTS")
 	if dir == "" {

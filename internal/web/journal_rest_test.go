@@ -21,7 +21,7 @@ type journalPage struct {
 
 func journalFixture(t *testing.T) (*readFixture, *httptest.Server, []int64) {
 	t.Helper()
-	f := newViewFixture(t) // 6 комментариев: dev, review, dev, review(длинный), qa, claude
+	f := newViewFixture(t) // 6 comments: dev, review, dev, long review, qa, claude
 	h, err := newEnrollingHandler(f.m.st, Config{noAuth: true, AllowedHosts: []string{"*"}})
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestRESTJournalCursorPaging(t *testing.T) {
 			seen[x] = true
 		}
 	}
-	// при created новые записи доезжают в хвосте, при -created не мешают
+	// With created new entries arrive at the tail; with -created they do not disturb.
 	n := 0
 	add := func() {
 		n++

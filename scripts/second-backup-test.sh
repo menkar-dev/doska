@@ -276,7 +276,7 @@ count() {
 		"select (select count(*) from tasks), (select count(*) from entries), (select count(*) from attachments)" </dev/null | tr -d '\r'
 }
 want=$(count)
-# files of deleted attachments stay on the disk for a while, the database no longer names them
+# files of deleted attachments stay on the disk for a while, after the database has dropped them
 want_files=$(docker compose exec -T postgres psql -X -qtA -U taskboard_owner -d taskboard -c \
 	"select distinct sha256 from attachments" </dev/null | tr -d '\r')
 [ -n "$want_files" ] || die "no attachments to compare"

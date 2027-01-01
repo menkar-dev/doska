@@ -13,8 +13,8 @@ import (
 
 type planWorld struct {
 	cur, next       *store.Sprint
-	todo, wip, done *service.TaskDTO // в Sprint 4
-	b1, b2, b3      *service.TaskDTO // в бэклоге: 3 SP, 5 SP, без оценки
+	todo, wip, done *service.TaskDTO // in Sprint 4
+	b1, b2, b3      *service.TaskDTO // in the backlog: 3 SP, 5 SP, no estimate
 	workflowID      int64
 }
 

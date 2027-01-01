@@ -61,7 +61,6 @@ func wantRefusal(t *testing.T, body []byte, words ...string) {
 	}
 }
 
-// addTypes puts types into the set of a project.
 func addTypes(t *testing.T, srv *httptest.Server, project string, types ...string) {
 	t.Helper()
 	path := "/api/v1/projects/" + project + "/issue-types"
@@ -95,7 +94,7 @@ var spikeIcon = issue.Pictograms[5].Body
 func TestNewIssueType(t *testing.T) {
 	srv := newTestServer(t)
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Spike", "color": "#aa5500", "icon": spikeIcon, "aliases": []string{"Research"}}, 201)
-	// a new type is in no project until it is added there
+	// A new type is in no project until added.
 	if got := typeOf(t, srv, "spike").Projects; len(got) != 0 {
 		t.Errorf("a new type is in %v", got)
 	}
@@ -165,7 +164,7 @@ func TestSecondTopTypeIsAnEpic(t *testing.T) {
 			t.Errorf("%s: no lane of the initiative: %v", path, regexp.MustCompile(`data-group="[^"]*"|data-lane="[^"]*"`).FindAllString(page, -1))
 		}
 	}
-	// the parent of a standard issue is picked among both top types
+	// The parent of a standard issue is picked among both top types.
 	page := pageOfServer(t, srv, "/browse/"+kid.Key)
 	if !strings.Contains(page, `data-value="`+strconv.FormatInt(other.ID, 10)+`"`) {
 		t.Error("no epic among the parents")
@@ -242,7 +241,7 @@ func TestFieldsOfATypeAddedToAProject(t *testing.T) {
 	wantRefusal(t, call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "s", "project": "infra", "type": "spike"}, 400), "Stand")
 	newIssueOf(t, srv, map[string]any{"title": "s", "type": "spike", "fields": map[string]any{"cf_stand": "a"}})
 	newIssueOf(t, srv, map[string]any{"title": "t", "type": "task"})
-	// the field is not of the other project, whatever the type
+	// The other project does not have the field, whatever the type.
 	call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "o", "project": "other", "type": "spike"}, 201)
 	call(t, srv, "POST", "/api/v1/issues", map[string]any{"title": "o", "project": "other", "type": "spike", "fields": map[string]any{"cf_stand": "a"}}, 400)
 }
@@ -257,7 +256,7 @@ func TestTypeWritesAnswerTheRow(t *testing.T) {
 		t.Error("POST dropped archived")
 	}
 
-	// the set of an archived project cannot be changed, so it holds nothing
+	// The set of an archived project cannot change, so it holds nothing.
 	call(t, srv, "POST", "/api/v1/projects", map[string]any{"key": "gone", "author": "owner"}, 201)
 	call(t, srv, "PUT", "/api/v1/projects/gone/issue-types", map[string]any{"types": []string{"bug"}, "default": "bug"}, 200)
 	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"archived": true}, 409)
@@ -292,7 +291,7 @@ func TestEditorKnowsTheTypesOfTheBoard(t *testing.T) {
 
 func TestTypeOrderKeyAndIcon(t *testing.T) {
 	srv := newTestServer(t)
-	// a key is made of a name in Russian letters; a name that gives none gets a number
+	// A key is transliterated from a Russian name; a name that gives none gets a number.
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Разведка", "icon": "flask"}, 201)
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "Разведка"}, 409)
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "研究"}, 201)
@@ -313,11 +312,11 @@ func TestTypeOrderKeyAndIcon(t *testing.T) {
 		search(jql, found.Key, bug.Key)
 	}
 	search("type = Баг", bug.Key, found.Key)
-	// a renamed type is still found by the name it had, which no other type takes
+	// A renamed type is still found by its old name, which no other type can take.
 	call(t, srv, "PATCH", "/api/v1/issue-types/razvedka", map[string]any{"name": "Поиск фактов"}, 200)
 	search("type = Разведка", found.Key, bug.Key)
 	call(t, srv, "POST", "/api/v1/issue-types", map[string]any{"name": "разведка"}, 409)
-	// a built-in type renamed back to its name in any language is translated again
+	// A built-in type renamed back to its name in any language is translated again.
 	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"name": "Дефект"}, 200)
 	call(t, srv, "PATCH", "/api/v1/issue-types/bug", map[string]any{"name": "Баг"}, 200)
 	if out := string(call(t, srv, "GET", "/api/v1/issue-types", nil, 200)); !strings.Contains(out, `"name":"Bug"`) {

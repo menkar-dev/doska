@@ -31,7 +31,7 @@ func (s *QuickService) visibleProject(ctx context.Context, key string) error {
 	return nil
 }
 
-// Области по порядку; видимость проверяется одним проходом на все.
+// Scopes come in order; one pass checks the visibility of all.
 func (s *QuickService) dtos(ctx context.Context, b *issue.QuickBook, projects ...string) ([]QuickDTO, error) {
 	var all []*issue.QuickFilter
 	pos := map[int64]int{}
@@ -53,7 +53,7 @@ func (s *QuickService) dtos(ctx context.Context, b *issue.QuickBook, projects ..
 	return out, nil
 }
 
-// Пустой project — только общие пространства.
+// An empty project lists only the shared ones.
 func (s *QuickService) List(ctx context.Context, project string) ([]QuickDTO, error) {
 	if project != "" {
 		if err := s.visibleProject(ctx, project); err != nil {
@@ -67,7 +67,7 @@ func (s *QuickService) List(ctx context.Context, project string) ([]QuickDTO, er
 	return s.dtos(ctx, b, project)
 }
 
-// Кнопки доски: общие, затем проекта; чужой или неизвестный проект своих не даёт.
+// Shared buttons first, then the project's; a hidden or unknown project adds none.
 func (s *QuickService) Board(ctx context.Context, project string) ([]QuickDTO, error) {
 	b, err := s.repo.QuickBook(ctx)
 	if err != nil {
@@ -114,7 +114,7 @@ func (s *QuickService) Create(ctx context.Context, project string, in QuickInput
 	return s.one(ctx, project, id)
 }
 
-// Фильтр невидимого проекта отвечает как отсутствующий.
+// A filter of an invisible project answers like a missing one.
 func (s *QuickService) scopeOf(ctx context.Context, id int64) (string, error) {
 	project, err := issue.QuickScopeOf(ctx, s.repo, id)
 	if err != nil {
@@ -126,7 +126,7 @@ func (s *QuickService) scopeOf(ctx context.Context, id int64) (string, error) {
 	if err := s.require(ctx, project); err != nil {
 		return "", err
 	}
-	// невидимый пишущему фильтр для него отсутствует
+	// A filter the writer cannot see is missing for them.
 	_, err = s.one(ctx, project, id)
 	return project, err
 }

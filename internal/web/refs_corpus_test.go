@@ -10,8 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestRefsCorpus.
+// The table dump is compared byte for byte.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run TestRefsCorpus.
 func TestRefsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -127,7 +127,7 @@ func TestRefsCorpus(t *testing.T) {
 	compareAdminGolden(t, "refs", stableStamps(h.out.String()))
 }
 
-// у инструмента чтения нет поля author
+// A reading tool has no author field.
 func (h *adm) mcpRead(name, tool string, args map[string]any) {
 	h.t.Helper()
 	for _, lang := range []string{"en", "ru"} {

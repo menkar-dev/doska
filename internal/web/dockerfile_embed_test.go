@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// всё, что встраивает go:embed, обязано попадать в COPY
+// Everything go:embed takes in has to be in a COPY.
 func TestDockerfileCopiesEmbeddedFiles(t *testing.T) {
 	df, err := os.ReadFile("../../Dockerfile")
 	if err != nil {

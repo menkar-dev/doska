@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// «|» — курсор
+// "|" marks the cursor.
 func cs(t *testing.T, s *store.Store, q string) *jql.Suggestion {
 	t.Helper()
 	rs := []rune(q)
@@ -84,7 +84,7 @@ func TestSuggestCommandValues(t *testing.T) {
 	if it := find(r, "next"); it.From != 7 || it.To != 9 || strings.HasSuffix(it.Insert, " ") {
 		t.Errorf("середина: %+v", it)
 	}
-	// позиция с единицы
+	// Positions count from one.
 	r = cs(t, s, "state nowhere|")
 	if r.Error == nil || r.Error.Pos != 7 {
 		t.Errorf("error: %+v", r.Error)
@@ -140,7 +140,7 @@ func TestSuggestCommandAPI(t *testing.T) {
 	}
 	call(t, srv, "GET", "/api/command/suggest?q=state&pos=-1", nil, 400)
 	call(t, srv, "GET", "/api/command/suggest?q=state&pos=x", nil, 400)
-	out = call(t, srv, "GET", "/api/command/suggest", nil, 200) // без q — слова
+	out = call(t, srv, "GET", "/api/command/suggest", nil, 200)
 	json.Unmarshal(out, &r)
 	if r.Context != "word" {
 		t.Fatalf("пустой запрос: %s", out)

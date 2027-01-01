@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// префикс до 10 букв: колонка ключа по самому длинному ключу, а не фиксированные 74px
+// A prefix can be 10 letters: the key column fits the longest key, never a fixed 74px.
 func TestBrowserDashKeyDoesNotOverlapTitle(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.api("POST", "/api/projects", map[string]any{"key": "longprefix", "name": "Long prefix", "prefix": "WAREHOUSEX"}, nil)

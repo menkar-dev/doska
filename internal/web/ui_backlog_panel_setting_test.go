@@ -28,7 +28,7 @@ func TestBrowserBacklogPanelSetting(t *testing.T) {
 			}
 		}
 
-		// у шапки колонки статуса тот же зазор
+		// A status column header keeps the same gap.
 		gap := func(sel string) int {
 			return u.jsInt(`(function(){var p=document.querySelector('` + sel + `'),h=p.querySelector(".colh");
 				return Math.round((h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientTop)*10)})()`)

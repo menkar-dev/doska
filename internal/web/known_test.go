@@ -31,11 +31,11 @@ func newKnown(t *testing.T) *known {
 	t.Cleanup(func() { st.Close() })
 	ctx := context.Background()
 	store.Must(t, st.SetPassword(ctx, store.OwnerUser, "owner-password-1"))
-	// sign-ins clean up by the real time, so the controlled clock starts there
+	// Sign-ins clean up by real time, so the controlled clock starts there.
 	k := &known{t: t, st: st, now: time.Now().Truncate(time.Second)}
 	k.lim = NewLimiter(knownBurst, time.Hour)
 	k.lim.now = func() time.Time { return k.now }
-	// a queued attempt waits until its request is cancelled
+	// A queued attempt waits until its request is cancelled.
 	k.lim.slow, k.lim.slowLogin = 0, time.Hour
 	k.h, err = newEnrollingHandler(st, Config{Token: testToken, AllowedHosts: []string{"*"}, Limiter: k.lim,
 		SessionKey: []byte("known-test-key"), now: func() time.Time { return k.now }})
@@ -81,7 +81,7 @@ func (k *known) signIn(from, user, password string, cookies ...*http.Cookie) *ht
 func (k *known) busy(user string) {
 	k.t.Helper()
 	k.lim.mu.Lock()
-	// its holder waits like the others, so the queue does not move
+	// Its holder waits like the others, so the queue does not move.
 	k.lim.gates["login:"+user] = &gate{turn: make(chan struct{}, 1), last: k.now}
 	k.lim.mu.Unlock()
 	ctx, stop := context.WithCancel(context.Background())
@@ -141,7 +141,7 @@ func TestMarkExpires(t *testing.T) {
 	mark := k.signIn("10.0.0.1", "owner", "owner-password-1")
 	k.now = k.now.Add(knownTTL - time.Second)
 	k.busy("owner")
-	// the signed time and the stored one end together
+	// The signed time and the stored one expire together.
 	k.now = k.now.Add(time.Second)
 	if code := k.code("10.0.0.1", "owner-password-1", mark); code != http.StatusTooManyRequests {
 		t.Errorf("expired: %d", code)
@@ -164,7 +164,7 @@ func TestAttemptsWithOneMarkAreLimited(t *testing.T) {
 	if code := k.code("10.3.1.1", "owner-password-1", mark); code != http.StatusTooManyRequests {
 		t.Errorf("after the bucket of the mark is empty: %d", code)
 	}
-	// from one address the mark adds nothing to the address's own share
+	// From one address the mark adds nothing to the address's own share.
 	k.now = k.now.Add(time.Duration(knownBurst) * time.Hour)
 	checked = 0
 	for range 40 {
@@ -211,7 +211,7 @@ func TestMarkIsNotASignIn(t *testing.T) {
 		t.Fatalf("mark: %+v", mark)
 	}
 	id := strings.Split(mark.Value, ".")[1]
-	// neither the mark itself nor a session cookie made of its number opens anything
+	// Neither the mark nor a session cookie made of its number opens anything.
 	for _, v := range []string{mark.Value, sessionCookie([]byte("known-test-key"), id, time.Now(), time.Now().Add(time.Hour))} {
 		r := httptest.NewRequest("GET", "/api/v1/issues", nil)
 		r.AddCookie(&http.Cookie{Name: authCookie, Value: v})

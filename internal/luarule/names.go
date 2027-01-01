@@ -15,7 +15,6 @@ import (
 
 const doskaName = "doska"
 
-// NameError is a name under doska that the board does not have.
 type NameError struct {
 	File         string
 	Line, Column int
@@ -27,7 +26,7 @@ func (e *NameError) Place() string { return fmt.Sprintf("%s:%d:%d", e.File, e.Li
 
 func (e *NameError) Error() string { return fmt.Sprintf("%s: there is no %s", e.Place(), e.Name) }
 
-// apiNames are read from the engine: "pick", "rule", "rule.status". A table maps to true.
+// names are read from the engine: "pick", "rule", "rule.status"; true means a table
 var apiNames = sync.OnceValue(func() map[string]bool {
 	r, env := newRuntime()
 	registerAPI(r, env, nil, newLoaded(), map[*rt.Table]Verdict{})
@@ -56,8 +55,8 @@ var apiNames = sync.OnceValue(func() map[string]bool {
 	return names
 })
 
-// CheckNames refuses a name of doska.* that is not in the API and that no file of the package sets itself. A file that
-// does not scan is left to Compile.
+// A name of doska.* is refused when it is neither in the API nor set by a file of the package.
+// A file that does not scan is left to Compile.
 func CheckNames(files []File) error {
 	known, own := apiNames(), map[string]bool{}
 	type use struct {
@@ -136,7 +135,7 @@ func scan(f File) []*token.Token {
 
 func isDoska(tk *token.Token) bool { return tk.Type == token.IDENT && string(tk.Lit) == doskaName }
 
-// assigned: what ends before i is set, alone or in a list: doska.a, doska.b = f, g.
+// whether what ends before i is assigned, alone or in a list: doska.a, doska.b = f, g
 func assigned(toks []*token.Token, i int) bool {
 	for i+1 < len(toks) && toks[i].Type == token.SgComma && toks[i+1].Type == token.IDENT {
 		_, i = pathAfter(toks, i+2)
@@ -144,7 +143,6 @@ func assigned(toks []*token.Token, i int) bool {
 	return i < len(toks) && toks[i].Type == token.SgAssign
 }
 
-// pathAfter reads .a.b and ["a"] from i on.
 func pathAfter(toks []*token.Token, i int) (path []*token.Token, next int) {
 	for i+1 < len(toks) {
 		switch {
@@ -171,8 +169,7 @@ func pathName(path []*token.Token) string {
 	return strings.Join(parts, ".")
 }
 
-// hidesDoska: the file has its own variable of this name, so its fields say nothing of the API. The usual
-// "local doska = doska" is not one.
+// A file with its own variable of this name says nothing of the API, except the usual "local doska = doska".
 func hidesDoska(toks []*token.Token) bool {
 	is := func(i int, t token.Type) bool { return i < len(toks) && toks[i].Type == t }
 	for i, tk := range toks {

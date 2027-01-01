@@ -17,7 +17,6 @@ func (e *extEnv) try(t *testing.T, who *sess, in map[string]any, code int) strin
 	return string(who.want(t, "POST", "/api/v1/extensions/trial", in, code))
 }
 
-// everything a write of the board would touch
 const boardTrace = `SELECT concat_ws('/', (SELECT count(*) FROM entries), (SELECT count(*) FROM notifications), (SELECT count(*) FROM extension_errors),
 	(SELECT count(*) FROM extension_answers), (SELECT count(*) FROM usage_counters), (SELECT string_agg(e::text, ',') FROM extensions e),
 	(SELECT md5(string_agg(t::text, ',' ORDER BY t.id)) FROM tasks t), (SELECT n FROM flow_rev))`
@@ -60,7 +59,7 @@ func TestTrialAnswersAboutARealIssueAndChangesNothing(t *testing.T) {
 	e.try(t, e.owner, map[string]any{"files": files, "issue": fmt.Sprint(id), "to": "todo"}, 400)
 	e.try(t, e.owner, map[string]any{"files": files, "issue": fmt.Sprint(id), "to": "nowhere"}, 400)
 	e.try(t, e.owner, map[string]any{"files": files, "issue": "999999", "to": "review"}, 404)
-	time.Sleep(700 * time.Millisecond) // longer than the answers wait to be written
+	time.Sleep(700 * time.Millisecond) // longer than answers wait to be written
 	if after := e.trace(t); after != before {
 		t.Errorf("a trial has left a trace:\n%s\n%s", before, after)
 	}
@@ -123,7 +122,7 @@ func TestLatestAnswersSayWhoAndWhatAndNoTexts(t *testing.T) {
 		t.Errorf("an issue of a project out of sight: %+v %v", unseen, err)
 	}
 
-	// a preview is not an answer, and only the latest stay
+	// A preview is not an answer, and only the latest ones are kept.
 	e.owner.want(t, "POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{id}, "status": "in_progress", "dry_run": true}, 200)
 	time.Sleep(700 * time.Millisecond)
 	if n := e.count(t, `SELECT count(*) FROM extension_answers`); n != 3 {

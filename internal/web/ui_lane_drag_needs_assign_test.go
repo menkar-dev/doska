@@ -55,7 +55,7 @@ func TestBrowserLaneDragNeedsAssign(t *testing.T) {
 			u.wait("lanes", `!!document.querySelector('.board .col[data-lane="a:zed"]')`)
 		}
 
-		// the owner holds assign: every lane accepts
+		// The owner holds assign, so every lane accepts.
 		open()
 		if !drag(other.ID, "a:zed", "review") {
 			u.Errorf("with assign another lane refuses the drop")

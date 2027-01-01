@@ -1,5 +1,6 @@
-// Перенос задач в спринт и обратно: /backlog, /sprints, /sprints/plan.
-// Строка — li[data-at] ("" — бэклог, "next", номер спринта), цель — [data-drop-to] ("backlog", "next", номер, "from:номер").
+// Moving issues into a sprint and back: /backlog, /sprints, /sprints/plan.
+// A row is li[data-at] ("" is the backlog, "next", a sprint number), a target [data-drop-to] ("backlog", "next",
+// number, "from:number").
 (function () {
   "use strict";
   const T = window.t, Tn = window.tn;
@@ -15,7 +16,7 @@
   const standsFor = (it, to) => isTop(it.type) && it.at === "" && (isSprint(to) || to === "next");
   const movable = (it, to) => to === "backlog" ? it.at !== "" : to.startsWith("from:") ? it.at === to.slice(5) : it.at !== to;
 
-  // эпик в спринт не входит: вместо него его открытые задачи из бэклога — по серверу, страница может быть обрезана
+  // an epic does not enter a sprint: its open backlog issues do, as the server lists them (the page may be cut)
   async function expand(items, to) {
     const out = [], seen = new Set();
     const put = (it) => { if (!seen.has(it.id)) { seen.add(it.id); out.push(it); } };
@@ -30,7 +31,6 @@
     return out;
   }
 
-  // отмеченные строки для пакетной кнопки «в спринт»
   async function expandItems(items, to) {
     return (await expand(items, to)).filter((it) => it.at === undefined || movable(it, to));
   }
@@ -79,7 +79,7 @@
 
   function message({ res, items, to }) {
     const one = items.length === 1 && res.tasks.length === 1 ? res.tasks[0] : null;
-    // «следующий» — запланированный спринт, если он есть: тогда называем его
+    // "next" is the planned sprint if there is one, then it is named
     const name = to === "next" ? res.tasks[0] && res.tasks[0].sprint || T("js.app.next_sprint") : res.sprint && res.sprint.name;
     const out = to === "backlog" || to.startsWith("from:");
     if (!one) return out ? Tn("js.move.n_back", items.length) : Tn("js.move.n_added", items.length, name);
@@ -98,20 +98,19 @@
     a.textContent = T("js.move.see");
     document.getElementById("toast").append(" ", a);
   }
-  // где встали: строки подсвечены четыре секунды
   function landed(ids) {
     const rows = ids.map(rowOf).filter(Boolean);
     rows.forEach((r) => r.classList.add("just-created"));
     setTimeout(() => rows.forEach((r) => r.classList.remove("just-created")), 4000);
   }
 
-  // не тронутые переносом отменять нечего
+  // nothing to undo for those the move did not touch
   function undo({ res, items }) {
     const before = new Map(items.map((it) => [it.id, it.updated]));
     TB.undoMove(res.tasks.filter((t) => t.updated_at !== before.get(t.id)));
   }
 
-  // группа встаёт подряд, в прежнем порядке, одним запросом
+  // the group lands together, in its order, with one request
   function rank(ids, anchor, after, say) {
     const [first, ...then] = ids;
     const body = { [after ? "after" : "before"]: anchor, then };
@@ -129,7 +128,7 @@
     n.textContent = text;
     return n;
   };
-  // плашка за курсором: одна задача — номер и название, несколько — число; у эпика оба
+  // the badge by the cursor: number and title for one issue, a count for several, both for an epic
   function paint() {
     if (!drag) return;
     const box = el("div", "", "");
@@ -149,7 +148,7 @@
   }
   const place = (e) => { chip.style.left = e.clientX + "px"; chip.style.top = e.clientY + "px"; };
 
-  // автопрокрутка у краёв: тем быстрее, чем ближе
+  // scroll near the edges, faster the closer
   const EDGE = 48, STEP = 16;
   let pull = 0, frame = 0;
   function scroll() {
@@ -163,7 +162,7 @@
   }
   document.addEventListener("dragover", (e) => { if (drag) { place(e); edge(e.clientY); } });
 
-  // Что скажет сервер о цели, спрашивается пробным прогоном: правила остаются у него.
+  // A dry run asks the server about the target, so the rules stay there.
   async function verdict(to, list) {
     const ids = list.filter((it) => movable(it, to)).map((it) => it.id);
     if (!ids.length) return null;
@@ -181,7 +180,7 @@
     cells();
     for (const to of tos) verdict(to, d.list || d.items).then((v) => { if (drag === d && v) { d.verdicts[to] = v; cells(); } });
   }
-  // ячейка полосы: сколько станет в спринте, или почему он не примет
+  // cell of the sprint bar: how many there will be, or why it refuses
   function cells() {
     for (const c of main.querySelectorAll(".drop-cell")) {
       const to = c.dataset.dropTo, own = c.dataset.sprint;
@@ -226,7 +225,7 @@
       rows = box && box.checked ? [...main.querySelectorAll("li[data-at]")].filter((r) => r.querySelector("input.pick:checked")) : [row];
     }
     const items = rows.map(item);
-    // чего страница не показала, сервер дописал в заголовок
+    // what the page does not show, the server put into the header
     if (head && head.dataset.more) items.push(...JSON.parse(head.dataset.more));
     const epics = !head && items.some((it) => standsFor(it, "next"));
     const epic = epics && items.length === 1 ? items[0] : null;
@@ -300,7 +299,7 @@
     else move(d.items, t.to);
   });
 
-  // заголовок эпика берётся целиком, если хоть одну его строку можно таскать
+  // an epic header is draggable if at least one of its rows is
   function grips() {
     for (const head of main.querySelectorAll(".grp-h.grp-epic")) {
       if (head.draggable || !head.closest("[data-group]").querySelector("li[data-at][draggable=true]")) continue;
@@ -310,13 +309,13 @@
       grip.setAttribute("aria-hidden", "true");
       head.prepend(grip);
     }
-    // иначе за название браузер тащит ссылку, а не строку
+    // or dragging the title drags the link instead of the row
     for (const a of main.querySelectorAll("li[data-at] a, .grp-h a")) a.draggable = false;
   }
   grips();
   TB.hooks.push({ save: () => null, restore: () => { grips(); why(); } });
 
-  // «В бэклог» нельзя — кнопка говорит почему до нажатия
+  // "To backlog" is off: the button says why before the press
   let asked = 0;
   async function why() {
     const btn = main.querySelector(":is([data-bulk], [data-board-bar]) [data-bulk-sprint-remove]");
@@ -338,7 +337,7 @@
   }
   main.addEventListener("change", (e) => { if (e.target.matches("input.pick")) why(); });
 
-  // карточки доски тащит app.js; отсюда им только панель «Бэклог»
+  // app.js drags the board cards; they only need the "Backlog" panel here
   let cards = null;
   main.addEventListener("dragstart", (e) => {
     const card = e.target.closest && e.target.closest(".card[data-at]");
@@ -347,7 +346,7 @@
     const rows = box && box.checked ? [...main.querySelectorAll(".card[data-at]")].filter((x) => x.querySelector("input.pick:checked")) : [card];
     const d = cards = { items: rows.map(item).filter((it) => movable(it, "backlog")) };
     if (d.items.length) verdict("backlog", d.items).then((v) => { d.verdict = v; });
-    // несколько карточек: вместо снимка одной — их число за курсором
+    // several cards: a count by the cursor instead of one card's image
     if (rows.length > 1) {
       e.dataTransfer.setDragImage(blank, 0, 0);
       const box = el("div", "", "");

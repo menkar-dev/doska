@@ -6,17 +6,17 @@ import (
 	"testing"
 )
 
-// имя берётся из процесса токеном {sn:роль}; DoR/DoD — не статусы
+// a status name comes from the workflow through {sn:role}; DoR and DoD are not statuses
 var literalStatusName = regexp.MustCompile(`(?:^|[^\p{L}])(Done|Won't Do|Code Review|Testing|Waiting for [Oo]wner|Waiting for [Dd]evice|Готово|Отменено|Ревью|Тестирование|К выполнению)(?:[^\p{L}]|$)|(?i:(?:^|[^\p{L}])(backlog|to do|in progress|бэклог[а-я]*|в работе)(?:[^\p{L}]|$))`)
 
 var snTokenInText = regexp.MustCompile(`\{(?:sn|place):[a-z:]+\}`)
 
-// слово здесь не имя статуса
+// the word is not a status name here
 var catalogAllow = map[string]bool{
 	"bulk.take_hint": true, "bulk.sprint_hint": true, "bulk.state_hint": true, "set.st_wait_hint": true,
 	"js.settings.queue_hint": true, "js.app.ack_cancelled": true, "js.app.undone": true,
 	"meta.subtasks_hint": true, "iss.prog": true, "brd.done_pct": true, "st.done_pct": true,
-	// backlog — значение параметра API или категория
+	// backlog is an API parameter value or a category
 	"place.backlog": true, "place.backlog.mid": true, "place.backlog.gen": true, "place.backlog.acc": true, "place.backlog.prep": true,
 	"err.plan.move_to_sprint": true, "err.wf.need_backlog": true, "err.sprint.hint_base": true,
 	"err.sprint.delete_confirm": true, "err.sprint.no_planned": true, "err.project.archive_confirm": true,
@@ -24,7 +24,7 @@ var catalogAllow = map[string]bool{
 	"err.settings.show_backlog": true, "err.sprint.no_way_back": true, "err.rank.not_backlog": true,
 	"err.sprint.not_planned": true, "err.task.create_backlog": true,
 	"hint.cmd_sprint": true, "hint.dod": true,
-	// бэклог — место в очереди
+	// backlog is the place in the queue
 	"ev.v.backlog": true, "ev.backlog_before": true, "ev.backlog_after": true, "au.sprint_deleted": true,
 	"au.board_settings": true, "au.sp_to_backlog": true,
 }
@@ -43,7 +43,7 @@ func TestCatalogHasNoLiteralStatusNames(t *testing.T) {
 	}
 }
 
-// форма, затем mid, затем основное имя
+// the form, then mid, then the main name
 func TestPlaceTokenExpandsFromCatalog(t *testing.T) {
 	old := map[string]string{}
 	for k, v := range Catalogs["ru"] {

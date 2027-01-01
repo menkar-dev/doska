@@ -2,7 +2,7 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// id в JSON не идёт, он нужен курсору
+// ID is left out of JSON; the cursor needs it.
 type AuditEntryDTO struct {
 	ID      int64  `json:"-"`
 	At      string `json:"at"`

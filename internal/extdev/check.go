@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
-// check holds a value of a test against the description of the API, so that a typo does not pass in silence.
+// checks a test value against the API description, so a typo does not pass silently
 func check(v any, typ, at string) error {
 	wrong := func() error { return fmt.Errorf("%s must be %s", at, typ) }
 	if elem, ok := strings.CutSuffix(typ, "[]"); ok {

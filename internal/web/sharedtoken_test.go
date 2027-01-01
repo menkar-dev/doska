@@ -18,9 +18,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Имена выдуманные.
-
-// лог пишут горутины сервера, читает тест
+// Server goroutines write the log and the test reads it.
 type syncBuf struct {
 	mu sync.Mutex
 	b  bytes.Buffer
@@ -183,7 +181,7 @@ func TestSharedTokenOff(t *testing.T) {
 	id := store.Mk(t, st, "x", func(n *store.NewTask) { n.Project = "infra" })
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 
-	// отказов больше, чем жетонов лимитера: агент видит подсказку, а не 429
+	// More refusals than limiter tokens: the agent gets the hint, never 429.
 	for i := 0; i < 4; i++ {
 		code, out := asAgent(t, srv, "GET", "/api/v1/issues", nil)
 		if code != 401 || !strings.Contains(string(out), "err.auth.shared_off") || !strings.Contains(string(out), "doska -token-for") {
@@ -244,7 +242,7 @@ func TestMCPAuthorOptional(t *testing.T) {
 				t.Errorf("%s: author обязателен", tl.Name)
 			}
 		}
-		if !ok || tl.Name == "project_activity" { // там author — фильтр
+		if !ok || tl.Name == "project_activity" { // author is a filter there
 			continue
 		}
 		n++

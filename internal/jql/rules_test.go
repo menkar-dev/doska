@@ -90,7 +90,7 @@ func planOp(t *testing.T, st *store.Store) ruleOp {
 	}}
 }
 
-// bad — без отметок, good — с обязательным пунктом (необязательный не считается).
+// bad has no ticks, good has the required item ticked (the optional one does not count).
 func TestTransitionRulesMatrix(t *testing.T) {
 	cases := []struct {
 		field, label, from, to string
@@ -102,7 +102,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 		for _, mode := range []string{"none", "warn", "block"} {
 			ops := ruleOps(c.to)
 			if c.field == store.FieldDoR {
-				ops = append(ops, ruleOp{name: "plan"}) // спринт нужен свой
+				ops = append(ops, ruleOp{name: "plan"}) // needs a sprint of its own
 			}
 			for i := range ops {
 				op := ops[i]
@@ -119,7 +119,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 					dry := strings.HasSuffix(op.name, "dryrun")
 					target := c.to
 					if op.name == "plan" {
-						target = "ready" // вход в спринт переводит Backlog в To Do
+						target = "ready" // entering a sprint moves Backlog to To Do
 					}
 					unchanged := func() {
 						t.Helper()
@@ -157,7 +157,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 						unchanged()
 						return
 					}
-					// и у «чистой» задачи тоже
+					// the clean issue too
 					if !errors.Is(err, i18n.ErrConflict) || !strings.Contains(err.Error(), "Tests green") || !strings.Contains(err.Error(), "ack_warnings") {
 						t.Fatalf("warn без ack: %v", err)
 					}
@@ -166,7 +166,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 					if err != nil {
 						t.Fatalf("warn с ack: %v", err)
 					}
-					if op.name != "bulk" { // Bulk не отдаёт итог пакета
+					if op.name != "bulk" { // Bulk does not return the batch result
 						if len(warned) != 1 || warned[0] != bad.ID {
 							t.Fatalf("предупреждения: %v, ждали только #%d", warned, bad.ID)
 						}
@@ -190,7 +190,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 	}
 }
 
-// в infra DoD в режиме none, чтобы сидеть без проверок
+// infra has DoD in mode none, so it sits without checks
 func seedChecklistJQL(t *testing.T, s *store.Store) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()

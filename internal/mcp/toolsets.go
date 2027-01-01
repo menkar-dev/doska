@@ -17,8 +17,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// A tool set narrows what a connection lists and calls, to keep the agent's context small. It is not a
-// permission: rights stay with the token and are checked by the handlers as for "all".
+// A tool set narrows what a connection lists and calls, to keep the agent's context small.
+// It is not a permission: rights stay with the token.
 
 const (
 	toolsParam  = "tools"
@@ -26,7 +26,6 @@ const (
 	setAll      = "all"
 )
 
-// roleSets — every set except "all", which is the unfiltered server.
 var roleSets = []string{"dev", "review", "qa", "analyst", "designer", "lead", "admin"}
 
 const (

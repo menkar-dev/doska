@@ -25,7 +25,7 @@ const (
 
 var Delimiters = []rune{',', ';', '\t', '|', '^'}
 
-// нулевые значения — определить самим
+// zero values are detected from the file
 type ReadOptions struct {
 	Delimiter rune
 	Encoding  string
@@ -41,7 +41,7 @@ func Read(data []byte, opt ReadOptions) (*Table, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Postgres не принимает NUL в тексте; в настоящем CSV его нет.
+	// Postgres rejects NUL in text, and a real CSV has none.
 	if strings.ContainsRune(text, 0) {
 		return nil, i18n.Invalid("err.import.not_text")
 	}
@@ -116,7 +116,7 @@ func decode(data []byte, enc string) (string, string, error) {
 	if rest, ok := bytes.CutPrefix(data, utf8BOM); ok && enc != Enc1251 {
 		return strings.ToValidUTF8(string(rest), "\uFFFD"), EncUTF8, nil
 	}
-	// UTF-16 не поддерживается: прочитался бы как windows-1251 мусором.
+	// UTF-16 is not supported and would read as windows-1251 garbage.
 	if bytes.HasPrefix(data, []byte{0xFF, 0xFE}) || bytes.HasPrefix(data, []byte{0xFE, 0xFF}) {
 		return "", "", i18n.Invalid("err.import.utf16")
 	}
@@ -134,7 +134,7 @@ func decode(data []byte, enc string) (string, string, error) {
 	return "", "", i18n.Invalid("err.import.encoding")
 }
 
-// байты 0x80–0xBF windows-1251; выше подряд «А»…«я»
+// windows-1251 bytes 0x80 to 0xBF; above them the Cyrillic letters run in order
 var high1251 = []rune("ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏђ‘’“”•–—\uFFFD™љ›њќћџ\u00a0ЎўЈ¤Ґ¦§Ё©Є«¬\u00ad®Ї°±Ііґµ¶·ё№є»јЅѕї")
 
 func decode1251(data []byte) string {
@@ -153,7 +153,7 @@ func decode1251(data []byte) string {
 	return b.String()
 }
 
-// вне кавычек; ничего — запятая
+// outside quotes; a comma when nothing is found
 func detectDelimiter(text string) rune {
 	text = strings.TrimLeft(text, "\r\n")
 	count := map[rune]int{}

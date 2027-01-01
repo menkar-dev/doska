@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// UI_SHOTS=<каталог>
+// UI_SHOTS=<directory>
 func TestBrowserPlanNewSprintAsksNameGoal(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()

@@ -17,8 +17,8 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Ответы на en и ru и дамп таблиц — байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestAdminCorpus|TestAdminRightsCorpus'.
+// Responses in en and ru and the table dump are compared byte for byte.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestAdminCorpus|TestAdminRightsCorpus'.
 
 var adminTables = []struct{ name, order string }{
 	{"tasks", "id"},
@@ -80,7 +80,7 @@ func (h *adm) rest(name, method, path string, body any, lang string) []byte {
 	return raw
 }
 
-// повтор изменил бы данные: только en
+// en only: a repeat would change the data.
 func (h *adm) one(name, method, path string, body any) []byte {
 	h.t.Helper()
 	return h.rest(name, method, path, body, "en")
@@ -593,7 +593,7 @@ func (u *usersAdm) do(name string, s *sess, method, path string, body any) []byt
 	return first
 }
 
-// нужен номер: только en
+// en only: the number is needed.
 func (u *usersAdm) once(name string, s *sess, method, path string, body any) int64 {
 	u.t.Helper()
 	fmt.Fprintf(&u.out, "## %s [en]\n", name)
@@ -722,7 +722,7 @@ func TestAdminRightsCorpus(t *testing.T) {
 	u.mcpBoth("mcp other agent deletes", "delete_filter", map[string]any{"author": "claude-b", "filter": "Агент mcp"})
 	u.mcpTool("mcp agent deletes own", "delete_filter", map[string]any{"author": "claude-a", "filter": "Агент mcp"}, "en")
 
-	// не администратор интерфейса, но настройки пишет (RequireAdmin пускает токен)
+	// Not an interface administrator, yet RequireAdmin lets the token write settings.
 	u.mcpTool("mcp agent creates label", "create_label", map[string]any{"author": "claude-a", "key": "mcp-l"}, "en")
 	u.mcpBoth("mcp agent label exists", "create_label", map[string]any{"author": "claude-a", "key": "mcp-l"})
 

@@ -25,11 +25,11 @@ func TestBrowserLuaTrial(t *testing.T) {
 		if s := u.text("#answers"); !strings.Contains(s, "Broke") || !strings.Contains(s, it.Key) || !strings.Contains(s, " ms") {
 			u.Errorf("the latest answers: %q", s)
 		}
-		// a failed run again, with what it prints
+		// A failed run again, with what it prints.
 		u.clickJS(`[data-trial-again]`)
 		u.wait("the same failure", `(() => { const o = document.querySelector("[data-trial-out]"); return o.textContent.includes("no such label") && o.querySelector("pre").textContent === "from\tready"; })()`)
 
-		// another move, on the code in the editor and not on the saved one
+		// Another move, on the code in the editor, not the saved one.
 		u.luaPut("Look ag", "XX")
 		u.js(`(() => { const s = document.querySelector('[data-trial] [name="to"]'); s.value = "review"; })()`, nil)
 		u.clickJS(`[data-trial] form button`)

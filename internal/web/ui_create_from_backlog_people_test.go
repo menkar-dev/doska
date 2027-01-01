@@ -16,7 +16,7 @@ import (
 
 const issueDlg = `document.querySelector("#dlg-issue")`
 
-// newForm открывает диалог щелчком по sel и отдаёт, чем он заполнен.
+// newForm opens the dialog by clicking sel and returns what it is filled with.
 func (u *U) newForm(sel string) map[string]string {
 	u.clickUntil(sel, "диалог", issueDlg+`.open`)
 	return u.formState()
@@ -54,7 +54,8 @@ func (u *U) byTitle(title string) *service.TaskDTO {
 	return nil
 }
 
-// Из бэклога: автор виден в форме и записан, исполнитель пуст, пока не выбран; «взять себе» назначает вошедшего.
+// From the backlog the author is shown and saved, the assignee is empty until chosen; "assign to me" takes
+// the signed-in user.
 func TestBrowserCreateFromBacklogPeople(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -94,7 +95,7 @@ func TestBrowserCreateFromBacklogPeople(t *testing.T) {
 	})
 }
 
-// Каждое место открывает один диалог со своим контекстом, и задача создаётся там, откуда её завели.
+// Every place opens one dialog with its own context, and the task is created where it was started.
 func TestBrowserCreatePlaces(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 10)
@@ -104,7 +105,7 @@ func TestBrowserCreatePlaces(t *testing.T) {
 		u.login()
 		for _, c := range []struct {
 			name, path, sel string
-			form            map[string]string // чем заполнена форма
+			form            map[string]string // what the form is filled with
 			status          string
 			sprint          int64
 			parent          int64
@@ -122,7 +123,7 @@ func TestBrowserCreatePlaces(t *testing.T) {
 			{"эпик", "/browse/" + epic.Handle(), ".yt-add-btn[data-new=issue]", map[string]string{"parent": id(epic.ID), "type": "task", "project": "alpha"}, "backlog", 0, epic.ID},
 			{"подзадача", "/browse/" + w.b1.Handle(), ".yt-add-btn[data-new=issue]", map[string]string{"parent": id(w.b1.ID), "type": "subtask"}, "backlog", 0, w.b1.ID},
 			{"дорожная карта", "/roadmap?project=beta", "#main [data-new=issue]", map[string]string{"type": "epic", "project": "beta"}, "backlog", 0, 0},
-			// no project on the page: the one the last card went to
+			// No project on the page: the one the last card went to.
 			{"импорт из CSV", "/settings/import", "header.top [data-new=issue]", map[string]string{"project": "beta", "sprint": ""}, "backlog", 0, 0},
 		} {
 			u.open(c.path)
@@ -138,7 +139,7 @@ func TestBrowserCreatePlaces(t *testing.T) {
 			if n := u.count("#dlg-issue .modal-form [hidden]:not(.f-link):not([data-create-parent-clear]):not(.form-err):not([type=hidden]):not(.f-parent)"); n != 0 {
 				u.Errorf("%s: скрыто полей %d", c.name, n)
 			}
-			if got["project"] == "" { // без проекта — другой процесс; в проекте выбранный статус остаётся
+			if got["project"] == "" { // without a project the workflow differs; with one the chosen status stays
 				u.setValue("#dlg-issue select[name=project]", "alpha")
 			}
 			tk := u.submitNew("From " + c.name)
@@ -159,7 +160,7 @@ func TestBrowserCreatePlaces(t *testing.T) {
 	})
 }
 
-// «Следующий спринт», когда он не заведён: задача остаётся в бэклоге с отметкой, тост называет место.
+// With no next sprint yet, the task stays in the backlog with a mark and the toast names the place.
 func TestBrowserCreateNextSprintMark(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -179,7 +180,7 @@ func TestBrowserCreateNextSprintMark(t *testing.T) {
 	})
 }
 
-// Из выбора связи: набранное становится заголовком, связь видна в форме и ставится после создания.
+// From the link picker the typed text becomes the title; the link shows in the form and is set after creation.
 func TestBrowserCreateLinked(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -191,7 +192,7 @@ func TestBrowserCreateLinked(t *testing.T) {
 		u.click("[data-link-pick]")
 		u.wait("комбобокс", `document.activeElement.matches(".combo input")`)
 		u.fill(".combo input", "Brand new")
-		u.key("Enter") // до ответа поиска Enter ничего не заводит
+		u.key("Enter") // Enter creates nothing before the search answers
 		if u.jsBool(issueDlg + `.open`) {
 			u.Fatalf("диалог открылся без выбора")
 		}
@@ -216,7 +217,7 @@ func TestBrowserCreateLinked(t *testing.T) {
 	})
 }
 
-// Родитель меняется в форме; Esc в выборе закрывает только выбор; эпику родитель не положен.
+// The parent changes in the form; Esc in the picker closes only the picker; an epic has no parent.
 func TestBrowserCreateParentPick(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Alpha")
@@ -250,7 +251,7 @@ func TestBrowserCreateParentPick(t *testing.T) {
 	})
 }
 
-// failFetch — следующий запрос method к API получает отказ сервера.
+// failFetch makes the server refuse the next API request of that method.
 func (u *U) failFetch(method string) {
 	u.js(`(() => { const real = window.fetch; window.fetch = (url, o) => {
   if (!o || o.method !== `+jsq(method)+`) return real(url, o);
@@ -259,7 +260,7 @@ func (u *U) failFetch(method string) {
 }; })()`, nil)
 }
 
-// Отказ создания оставляет набранное; отказ перевода после создания не заводит вторую задачу, а назван в тосте.
+// A refused create keeps the input; a refused move after create makes no second task and is named in a toast.
 func TestBrowserCreateFailures(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 10)
@@ -287,7 +288,7 @@ func TestBrowserCreateFailures(t *testing.T) {
 	})
 }
 
-// Клавиша n открывает диалог на любой странице; фокус возвращается туда, откуда его открыли, и после создания.
+// n opens the dialog on any page; focus returns to where it was opened from, also after creating.
 func TestBrowserCreateKeyboard(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 10)
@@ -311,7 +312,6 @@ func TestBrowserCreateKeyboard(t *testing.T) {
 	})
 }
 
-// Повторная n при открытом диалоге: набранное цело, задача создаётся одна.
 func TestBrowserCreateKeyTwice(t *testing.T) {
 	uiTest(t, func(u *U) {
 		planSetup(u, false, 10)
@@ -348,7 +348,7 @@ func TestBrowserCreateKeyTwice(t *testing.T) {
 	})
 }
 
-// Телефон: форма в ширину экрана, кнопки видны; снимки — в UI_SHOTS.
+// On a phone the form takes the screen width and the buttons are visible; screenshots go to UI_SHOTS.
 func TestBrowserCreatePhone(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 10)
@@ -401,7 +401,7 @@ func TestBrowserCreatePhone(t *testing.T) {
 	})
 }
 
-// capture — снимок видимой части окна: диалог и липкая шапка остаются там, где их видит человек.
+// capture shoots the visible part of the window, so the dialog and sticky header stay where a person sees them.
 func (u *U) capture(file string, w, h int) {
 	u.viewport(w, h)
 	var out struct {

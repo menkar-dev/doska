@@ -81,7 +81,7 @@ func TestJQLLikeEscapesAndArchivedReveal(t *testing.T) {
 }
 
 func TestSearchTruncationAndJQLOnTasks(t *testing.T) {
-	srv, s, _ := bulkServer(t) // 4 задачи, одна закрыта
+	srv, s, _ := bulkServer(t) // 4 tasks, one closed
 	ctx := context.Background()
 	res, err := s.Search(ctx, store.SearchInput{JQL: "ORDER BY key", Limit: 2})
 	if err != nil || !res.Truncated || res.Count != 2 || res.Total != 4 {
@@ -150,7 +150,7 @@ func TestSaveFilterByNameNotID(t *testing.T) {
 	srv, s, _ := bulkServer(t)
 	ctx := context.Background()
 	first, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("первый"), JQL: store.Ptr("type = bug"), Author: "claude-a"})
-	// имя из одних цифр — имя, а не номер фильтра
+	// An all-digit name is a name, not a filter id.
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "save_filter", "arguments": map[string]any{
 		"name": fmt.Sprint(first.ID), "jql": "type = story", "author": "claude-a"}}))
 	if !isErr || !strings.Contains(txt, "digits only") {
@@ -190,12 +190,12 @@ func TestFlowEdges(t *testing.T) {
 	if d := flowAt(t, s, "b", 2); d[0].Values["backlog"] != 0 || d[1].Values["backlog"] != 1 {
 		t.Fatalf("проект, куда переехали: %+v", d)
 	}
-	// никто не писал — день наследует день 2
+	// Nobody wrote, so the day inherits day 2.
 	day = day.AddDate(0, 0, 1)
 	if d := flowAt(t, s, "b", 3); len(d) != 3 || d[2].Values["backlog"] != 1 {
 		t.Fatalf("день без записей: %+v", d)
 	}
-	// запись без задач среза не пересчитывает
+	// An entry without tasks does not recount the snapshot.
 	var n0 int
 	s.DB.QueryRow(`SELECT COUNT(*) FROM flow_daily`).Scan(&n0)
 	if _, err := s.Comment(ctx, x, "test", "просто слово"); err != nil {
@@ -243,7 +243,7 @@ func TestWaitsOwnerFlagDrivesDashboard(t *testing.T) {
 		case "waiting_device":
 			in.Statuses[i].WaitsOwner = true
 		case "todo":
-			in.Statuses[i].WaitsOwner = true // не waiting — отказ
+			in.Statuses[i].WaitsOwner = true // not waiting, so refused
 		}
 	}
 	if _, err := s.SaveWorkflow(ctx, wf.ID, in); !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), "only possible for a status of category waiting") {

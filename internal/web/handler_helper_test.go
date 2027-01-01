@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// ЗАВОДИТ агента на каждое имя подписи: где проверяют отказ или состав справочника, берите NewHandler. Имена ghost-* не заводятся.
+// Enrols an agent for every signature, ghost-* aside. Use NewHandler to test a refusal or the user list.
 func newEnrollingHandler(st *store.Store, cfg Config) (http.Handler, error) {
 	svc := service.New(st)
 	svc.SecondStep().UseSecretKey(testSecretKey)

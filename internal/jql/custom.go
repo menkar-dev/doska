@@ -10,8 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// A custom field is named by its key or its name. System names are refused to it, and names are unique,
-// so the order system name, key, name is never ambiguous.
+// A custom field is named by key or name. System names are refused to it and names are unique, so the order
+// system name, key, name is never ambiguous.
 func findCustom(defs []issue.FieldDef, name string) *issue.FieldDef {
 	return matchCustom(defs, name, false)
 }
@@ -256,7 +256,7 @@ func (g *Suggester) suggestCustomValues(ctx context.Context, d issue.FieldDef, s
 	return out, nil
 }
 
-// Empty last in either direction. A select sorts by the place of the option in the definition, a multiselect by its first.
+// Empty goes last either way. A select sorts by the option's place, a multiselect by its first.
 func customOrder(d issue.FieldDef) []jqlOrderTerm {
 	col := customText(d.Key)
 	empty := jqlOrderTerm{expr: col + " IS NULL", nullFlag: true}

@@ -33,13 +33,13 @@ func TestRestoreClosedTailsFirstBlin(t *testing.T) {
 	if sp := h.Sprint; sp.DonePoints != 243 || sp.Points != 334 || sp.Done != 121 || sp.Tasks != 128 || h.UndoneN != 7 || h.UndoneSP != 91 {
 		t.Fatalf("после миграции: %d из %d SP, %d сделано из %d, не сделано %d/%d", sp.DonePoints, sp.Points, sp.Done, sp.Tasks, h.UndoneN, h.UndoneSP)
 	}
-	// «было» из первого изменения оценки после переноса; категория не «закончена»
+	// "Before" comes from the first estimate change after the move; the category is not done.
 	for _, id := range w.Tail {
 		if got := w.Members(t)[id]; got != "13/active" && got != "13/backlog" {
 			t.Errorf("хвост #%d: %s, ждали 13 SP", id, got)
 		}
 	}
-	// итоги не удвоились
+	// totals are not doubled
 	var scope int
 	if err := w.S.DB.QueryRow(`SELECT scope_points FROM sprints WHERE id = ?`, w.Sp.ID).Scan(&scope); err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestClosedSprintFreezeIncludesTailAtClose(t *testing.T) {
 	if cat == "done" || cat == "cancelled" || pts == nil || *pts != 8 {
 		t.Fatalf("хвост не заморожен при закрытии: %s %v", cat, pts)
 	}
-	// состав помнит прежний SP
+	// the sprint keeps the former SP
 	if _, err := w.S.Update(ctx, w.C, store.Patch{Points: store.PtrInt(13), Author: "test"}); err != nil {
 		t.Fatal(err)
 	}

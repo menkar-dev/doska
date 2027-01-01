@@ -61,7 +61,7 @@ func TestWorklogAndRemaining(t *testing.T) {
 	if len(ws) != 3 || ws[0].Day != "2026-12-03" || ws[2].Day != "2026-12-01" {
 		t.Fatalf("журнал работ: %+v", ws)
 	}
-	// запись уменьшила остаток только на 1 ч — удаление возвращает 1 ч, а не 4
+	// The entry reduced the remainder by 1 h only, so deleting it returns 1 h, not 4.
 	store.Must(t, s.DeleteWorklog(ctx, ws[0].ID, "owner", true))
 	if tk, _ := s.Get(ctx, id); *tk.RemainingHours != 1 || tk.Spent != 3.5 || !store.LogHas(t, s, id, "Work log entry deleted: 4 h for 2026-12-03 (claude-test); remaining 1 h") {
 		t.Fatalf("удаление записи: %+v", tk)

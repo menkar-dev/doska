@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// One run at a time for a person, even after its time is over; others are not held up until all places are taken.
+// A person runs one at a time, even past the time limit; others wait only when all places are taken.
 func TestBenchKeepsAHangingRunAlone(t *testing.T) {
 	b, release := &bench{}, make(chan struct{})
 	hang := func(context.Context) int { <-release; return 1 }

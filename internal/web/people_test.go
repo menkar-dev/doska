@@ -11,8 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Имена и пароли выдуманные.
-
 func newUser(t *testing.T, admin *sess, name string) (service.UserDTO, *sess) {
 	t.Helper()
 	var u service.UserDTO
@@ -121,7 +119,7 @@ func TestOwnerAccountIsGuarded(t *testing.T) {
 	mustLogin(t, srv, "owner", "owner-password-2")
 }
 
-// пароля у агента не бывает
+// An agent never has a password.
 func TestAgentAccountIsGuarded(t *testing.T) {
 	srv, _ := usersServer(t)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
@@ -143,7 +141,7 @@ func TestAgentAccountIsGuarded(t *testing.T) {
 	ms.want(t, "PATCH", path, map[string]any{"role": "member", "disabled": false}, 200)
 }
 
-// отключённый owner мог остаться от прежних версий; администратор-агент за второго не считается
+// A disabled owner may be left from older versions; an agent administrator does not count as a second one.
 func TestLastAdministratorStays(t *testing.T) {
 	srv, st := usersServer(t)
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
@@ -202,7 +200,7 @@ func TestProjectAdministratorPages(t *testing.T) {
 	member("infra", "", 200)
 	member("nowhere", "viewer", 403)
 	member("docs", "viewer", 403)
-	member("secret", "viewer", 403) // тот же ответ, что и у несуществующего
+	member("secret", "viewer", 403) // same answer as for a nonexistent one
 	ls.want(t, "PUT", "/api/v1/projects/infra/access/scheme", map[string]any{"scheme": 0}, 403)
 	ls.want(t, "POST", "/api/v1/permission-schemes", map[string]any{"name": "Own", "grants": map[string][]string{}}, 403)
 	ls.want(t, "POST", "/api/v1/groups", map[string]any{"key": "own", "name": "Own"}, 403)

@@ -14,15 +14,14 @@ import (
 	"github.com/menkar-dev/doska/internal/gitserver"
 )
 
-// Connector starts a stub server showing the world and returns a connector talking to it. The stub fails the test on a
-// request that writes or asks for code.
+// The stub fails the test on a request that writes or asks for code.
 type Connector struct {
-	// Token is one of the server's own kind, accepted by ValidToken.
+	// of the server's own kind, accepted by ValidToken
 	Token   string
 	Connect func(t *testing.T, w *World) Server
 }
 
-// Server is what the set asks a connector for: the method set of the board's service.GitServer.
+// the method set of the board's service.GitServer
 type Server interface {
 	About() gitserver.About
 	ValidToken(token string) bool
@@ -38,7 +37,6 @@ type Server interface {
 
 const repo = "lydia/greenhouse-api"
 
-// Run is the contract.
 func Run(t *testing.T, c Connector) {
 	ctx := context.Background()
 	Token := c.Token

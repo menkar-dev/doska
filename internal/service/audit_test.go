@@ -48,7 +48,6 @@ func TestAuditServiceReads(t *testing.T) {
 	}
 }
 
-// контракт API: id наружу не идёт
 func TestAuditEntryDTOJSONShape(t *testing.T) {
 	js, _ := json.Marshal(AuditEntryDTO{ID: 7, At: "t", Author: "a", Subject: "s", Text: "x"})
 	if string(js) != `{"at":"t","author":"a","subject":"s","text":"x"}` {

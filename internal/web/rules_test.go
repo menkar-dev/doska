@@ -60,13 +60,13 @@ func TestTransitionRulesOnlyOneListRESTandMCP(t *testing.T) {
 					}
 				}
 				if c.on == "cf_dod" {
-					move("in_progress", true) // выход из Backlog не проверяется
+					move("in_progress", true) // leaving Backlog is not checked
 					move("done", false)
 				} else {
-					move("in_progress", false) // DoR блокирует выход из Backlog
+					move("in_progress", false) // DoR blocks leaving Backlog
 					call(t, srv, "PATCH", "/api/tasks/"+store.Itoa(id), map[string]any{"fields": map[string]any{"cf_dor": map[string]any{"check": []string{items["Tests green"]}}}}, 200)
 					move("in_progress", true)
-					move("done", true) // DoD выключен: закрытие не проверяется
+					move("done", true) // DoD is off, so closing is not checked
 				}
 			}
 		})
@@ -145,7 +145,7 @@ func TestJQLChecklist(t *testing.T) {
 			t.Errorf("%s: %v", bad, err)
 		}
 	}
-	// w — unmet, у infra DoR по-прежнему пуст
+	// w is unmet; DoR of infra is still empty.
 	if _, err := s.SetChecklists(context.Background(), "web", map[string]store.ChecklistCfg{store.FieldDoR: {Enabled: true, Mode: "none"}}, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestJQLChecklist(t *testing.T) {
 	}
 }
 
-// пункт с «; » в тексте остаётся одним
+// An item with "; " in its text stays one item.
 func TestWarnUnmetStructured(t *testing.T) {
 	_, srv := checklistBoard(t)
 	call(t, srv, "PUT", "/api/projects/alpha/checklists", map[string]any{
@@ -193,7 +193,7 @@ func TestWarnUnmetStructured(t *testing.T) {
 	}
 }
 
-// в infra DoD в режиме none, чтобы сидеть без проверок
+// DoD is in mode none in infra, so it sits unchecked.
 func seedChecklistJQL(t *testing.T, s *store.Store) map[string]int64 {
 	t.Helper()
 	ctx := context.Background()

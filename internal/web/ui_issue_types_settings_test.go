@@ -39,7 +39,7 @@ func typeSettingsIn(u *U, lang string) {
 	u.wait("page fits", `document.documentElement.scrollWidth <= innerWidth`)
 	key := u.jsStr(`document.querySelector('[data-types] li[data-name="` + name + `"]').dataset.type`)
 
-	// the projects and the name change in the same window
+	// The projects and the name change in the same window.
 	u.clickUntil(row("[data-type-edit]"), "dialog", open)
 	u.wait("its project is ticked", `document.querySelector("#dlg-type [name=project][value=`+p+`]").checked && document.querySelector("#dlg-type [name=icon][value=flask]").checked`)
 	u.click("#dlg-type [name=project][value=" + other + "]")
@@ -50,7 +50,7 @@ func typeSettingsIn(u *U, lang string) {
 	u.wait("order saved", `fetch("/api/v1/issue-types").then((r) => r.json()).then((d) => { const k = (d.items || d).map((t) => t.key); return k.indexOf("`+key+`") < k.length - 1 })`)
 
 	u.task(p, "Look first", map[string]any{"type": key})
-	// the same address with a hash would not load the page again
+	// The same address with a hash would not load the page again.
 	u.open("/activity")
 	u.open("/settings/workspace#types")
 	u.wait("count", `document.querySelector('[data-types] li[data-type="`+key+`"]').dataset.usage === "1"`)

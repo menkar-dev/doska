@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Creating a card past the first column of a simple project is a move there.
+// Creating past the first column of a simple project is a move there.
 func TestSimpleCreateAsksForTheRightToMove(t *testing.T) {
 	srv, st, admin, _ := rightsBoard(t)
 	base := seededGrants(t, admin)

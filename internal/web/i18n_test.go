@@ -25,7 +25,7 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 	if _, err := st.CreateProject(context.Background(), store.ProjectInput{Key: "infra", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	// на пустой базе проверка «нет кириллицы» прошла бы вхолостую
+	// On an empty database the no-Cyrillic check would pass vacuously.
 	if _, err := st.CreateVersion(context.Background(), "infra", store.VersionInput{Name: store.Ptr("1.0")}); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func i18nServer(t *testing.T) (*httptest.Server, string) {
 		Assignee: "claude", Tags: []string{"ui"}, CreateLabels: true, Due: "2030-01-01", Author: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	// без них списки и отчёты рисуют только пустые состояния
+	// Without these, lists and reports render only empty states.
 	ctx := context.Background()
 	sp := func(name string, days int) *store.Sprint {
 		capacity := 10
@@ -132,12 +132,12 @@ func TestI18nLayoutChromeInEnglish(t *testing.T) {
 	}
 }
 
-// это данные, а не интерфейс: убираем только содержимое .entry-text и .text
+// This is data, not interface: only the content of .entry-text and .text is removed.
 var eventRu = regexp.MustCompile(`<(div|span) class="(entry-)?text">(<span class="muted">)?[^<]*(</span>)?</(div|span)>`)
 
-// убирает данные, а не подписи; исключение точечное
+// Removes data, never labels; each exception is narrow.
 func stripDataCyrillic(body string) string {
-	body = strings.ReplaceAll(body, "<b>миграция</b>", "<b>MIGRATION</b>") // автор записей миграции схемы
+	body = strings.ReplaceAll(body, "<b>миграция</b>", "<b>MIGRATION</b>") // author of the schema migration records
 	body = strings.ReplaceAll(body, store.Owner(), "OWNER")
 	body = strings.ReplaceAll(body, initials(store.Owner()), "OW")
 	return eventRu.ReplaceAllString(body, "")
@@ -235,7 +235,7 @@ func TestI18nPagesRenderInEveryLanguage(t *testing.T) {
 	i18n.TrMissing = func(k string) { mu.Lock(); missing[k] = true; mu.Unlock() }
 	t.Cleanup(func() { i18n.TrMissing = nil })
 	t.Cleanup(func() {
-		// ловит и составные ключи (cat.+…, prio.%d)
+		// Also catches composed keys (cat.+…, prio.%d).
 		for k := range missing {
 			t.Errorf("на странице запрошен ключ без перевода: %q", k)
 		}

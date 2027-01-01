@@ -12,15 +12,15 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Позиции в ошибках — в рунах, с нуля.
+// Positions in errors are in runes, from 0.
 
 const CmdMax = 2000
 
-// значение с пробелами: «in progress», имя спринта
+// most words of a value with spaces, such as "in progress" or a sprint name
 const cmdValueWords = 6
 
 type CommandError struct {
-	Offset   int      `json:"offset"` // с нуля, в символах
+	Offset   int      `json:"offset"` // from 0, in characters
 	Length   int      `json:"length"`
 	Message  string   `json:"message"`
 	Expected []string `json:"expected,omitempty"`
@@ -50,7 +50,7 @@ func (e *CommandError) Code() string { return e.Key }
 
 func (e *CommandError) Unwrap() error { return i18n.ErrInvalid }
 
-// [start, end) — символы.
+// [start, end) in characters
 type cmdTok struct {
 	s      string
 	start  int
@@ -95,18 +95,18 @@ func scanCommand(rs []rune) []cmdTok {
 
 type cmdVal struct {
 	text     string
-	accept   []string // без учёта регистра, включая text
+	accept   []string // ignoring case, text included
 	value    string
 	category string
 	hint     string
 	color    string
 	count    *int
-	named    bool // имя процесса, не переводится
+	named    bool // a workflow name, not translated
 }
 
 type CmdWord struct {
 	Name    string `json:"-"`
-	Field   string `json:"-"` // поле пакетной правки
+	Field   string `json:"-"` // bulk edit field
 	Hint    string `json:"-"`
 	free    bool
 	numeric bool
@@ -307,13 +307,13 @@ func (r *cmdRefs) values(w *CmdWord) []cmdVal {
 		}
 		return out
 	case "parent":
-		// Эпики — только подсказка; любой ключ задачи проверяется напрямую в разборе.
+		// Epics are only hints; the parser checks any issue key directly.
 		return append([]cmdVal{staticVal("none", "none", "Clear the parent")}, r.epics...)
 	}
 	return nil
 }
 
-// Самое длинное совпадение; значение в кавычках с соседями не склеивается.
+// The longest match wins; a quoted value is never joined with its neighbours.
 func matchValue(toks []cmdTok, i int, vals []cmdVal) (int, *cmdVal) {
 	for k := min(len(toks)-i, cmdValueWords); k >= 1; k-- {
 		parts := make([]string, k)
@@ -349,7 +349,7 @@ type CommandStep struct {
 	Length int    `json:"length"`
 }
 
-// без задач, автора и комментария
+// without the issues, the author and the comment
 type ParsedCommand struct {
 	Steps []CommandStep
 	In    store.BulkInput
@@ -366,7 +366,7 @@ func expectedOf(vals []cmdVal) []string {
 	return out
 }
 
-// author — кому «me»: пусто — owner.
+// author is who "me" means; empty means owner.
 func (g *Suggester) ParseCommand(ctx context.Context, text, author string) (*ParsedCommand, error) {
 	refs, err := g.loadCmdRefs(ctx)
 	if err != nil {
@@ -402,7 +402,7 @@ func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, a
 		if i+1 >= len(toks) {
 			return nil, cmdError(len(rs), 0, expectedOf(refs.values(w)), "err.cmd.need_value", w.Name)
 		}
-		// Метки копятся; for и assignee — оба про исполнителя.
+		// Labels accumulate; for and assignee both set the assignee.
 		if w.Field != "add_labels" && w.Field != "remove_labels" && used[w.Field] {
 			return nil, cmdError(wt.start, wt.end-wt.start, nil, "err.cmd.already_set", w.Name, w.Field)
 		}
@@ -436,7 +436,7 @@ func (g *Suggester) parseCommandWith(ctx context.Context, refs *cmdRefs, text, a
 		case w.free:
 			n, value, shown = 1, vt.s, vt.s
 			if w.Name == "for" && (strings.EqualFold(value, "none") || strings.TrimSpace(value) == "") {
-				value = "" // как assignee none
+				value = "" // like assignee none
 			}
 			if w.Name == "parent" {
 				id, err := g.tasks.ResolveAny(ctx, vt.s)
@@ -525,7 +525,7 @@ type CommandInput struct {
 	Comment      string
 	Author       string
 	DryRun       bool
-	CreateLabels bool // по умолчанию новая метка — отказ
+	CreateLabels bool // a new label is refused by default
 	AckWarnings  bool
 }
 

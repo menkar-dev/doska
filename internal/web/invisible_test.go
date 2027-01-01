@@ -20,13 +20,13 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Всё проекта zqhid помечено «zq»; ответ участника не несёт метки и совпадает с ответом в мире без zqhid — так ловятся и счётчики, и «есть, но чужое».
-// MCP — internal/mcp/invisible_test.go.
+// All of zqhid is marked "zq": a member's answer carries no mark and equals the one of a world without it,
+// which catches counters and "exists but not yours". MCP: internal/mcp/invisible_test.go.
 const zqMark = "zq"
 
 type zqWorld struct {
 	admin, member *sess
-	// ей не видно infra
+	// does not see infra
 	carol   *sess
 	readers map[string]zqGet
 	srv     *httptest.Server
@@ -42,7 +42,7 @@ func zqBySession(t *testing.T, s *sess) zqGet {
 
 func zqSeed(t *testing.T, hidden bool) zqWorld {
 	t.Helper()
-	// иначе без zqhid участник видел бы всё, и фильтр не включался бы вовсе
+	// Otherwise the member would see everything without zqhid and no filter would apply.
 	srv, st := usersServer(t, "infra", "aside")
 	ctx := context.Background()
 	var err error
@@ -105,7 +105,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 			t.Fatalf("git seed: %d %s", code, out)
 		}
 	}
-	// метка видна всем, но число и выборки — без чужих задач
+	// The label is visible to all, its count and lists skip foreign issues.
 	call("create_label", map[string]any{"key": "elsewhere"})
 	call("create_version", map[string]any{"project": "infra", "name": "v1"})
 	epic := key(call("create_task", map[string]any{"project": "infra", "title": "infra epic", "type": "epic", "estimate": 5}))
@@ -130,7 +130,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 			{"key": "zqtodo", "label": "zq-todo", "category": "backlog"}, {"key": "zqstate", "label": "zq-state", "category": "active"},
 			{"key": "zqdone", "label": "zq-done", "category": "done"}}})), &wf)
 		call("create_project", map[string]any{"key": "zqhid", "prefix": "ZQH", "name": "zq-project", "workflow_id": wf.ID})
-		// не по умолчанию: иначе чужая настройка не отличалась бы от отсутствующей
+		// Not the default, or a foreign setting would look like a missing one.
 		call("set_board_settings", map[string]any{"project": "zqhid", "show_backlog": false, "collapse_groups": true})
 		setRole(t, owner, "zqhid", botID, "")
 		if err := st.SetMember(ctx, "zqhid", carol.ID, store.RoleEditor); err != nil {
@@ -145,7 +145,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 		call("create_task", map[string]any{"project": "zqhid", "title": "zq-child", "assignee": "bob", "estimate": 5, "parent": epic})
 		call("update_task", map[string]any{"id": h, "status": "zqstate"})
 		call("link_tasks", map[string]any{"from": b, "to": h, "type": "blocked_by"})
-		// прежние подписки потерявшей доступ не должны ничего нести
+		// Old subscriptions of someone who lost access must carry nothing.
 		if err := st.SetMember(ctx, "zqhid", u.ID, store.RoleEditor); err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +177,7 @@ func zqSeed(t *testing.T, hidden bool) zqWorld {
 
 var zqTimeRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?`)
 
-// без времён и порядка: сортировка по updated сдвигается, когда к задаче infra цепляется чужое; пустая ссылка на скрытую ({"hidden":true}) видна по замыслу
+// Drops times and order, which foreign links shift, and empty hidden links ({"hidden":true}), shown by design.
 func zqNorm(s string) string {
 	var v any
 	if json.Unmarshal([]byte(s), &v) != nil {
@@ -251,13 +251,13 @@ func zqWalk(v any) any {
 
 type zqReq struct {
 	path string
-	// эхо адреса: метка может вернуться, сверяется только равенство миров
+	// echoes the address: only the equality of the worlds is checked
 	echo bool
-	// различие миров задумано: проверяется только метка
+	// the worlds differ by design: only the mark is checked
 	design bool
-	// видимая задача, заблокированная невидимой, заблокирована и для участника по замыслу
+	// an issue blocked by an invisible one is blocked for the member too
 	noBlocked bool
-	// администратор здесь чужое видит, иначе проверка участника ничего не доказывает
+	// the administrator must see it here, or the member check proves nothing
 	bait bool
 }
 
@@ -382,7 +382,7 @@ func zqRequests() []zqReq {
 		b(q("/api/v1/command/suggest", "q", "parent ")),
 		c(q("/api/v1/command/suggest", "q", "tag else")),
 	}
-	// невидимое обязано отвечать так же, как несуществующее
+	// The invisible has to answer like the nonexistent.
 	for i := 1; i <= 9; i++ {
 		out = append(out, c(fmt.Sprintf("/api/v1/issues/%d", i)), c(fmt.Sprintf("/api/v1/issues/%d/comments", i)),
 			c(fmt.Sprintf("/api/v1/issues/%d/events", i)), c(fmt.Sprintf("/api/v1/issues/%d/watchers", i)),
@@ -444,7 +444,7 @@ func TestEveryPageIsCheckedForForeignProject(t *testing.T) {
 	}
 }
 
-// ключ возвращает эхо: сверяются код и равенство с миром без такого проекта
+// The key is echoed: the code and equality with a world without the project are checked.
 var zqPagesForeign = func() []string {
 	out := []string{"/settings/projects/zqhid", "/search?jql=priority+%3D+P2+ORDER+BY+key&project=zqhid", "/?project=zqhid&sprint=",
 		"/?project=zqhid&archived_projects=1", "/browse/INF-2?project=zqhid", "/browse/ZQH-2/diff/1/0", "/backlog?project=zqhid&group=status"}
@@ -455,7 +455,7 @@ var zqPagesForeign = func() []string {
 	return out
 }()
 
-// пустая ссылка на скрытую или счётчик «Blocked» — различие по замыслу
+// A hidden link or a "Blocked" counter differs by design.
 var zqPagesDesign = []string{"/dashboard", "/browse/INF-1", "/browse/INF-3"}
 
 var zqAdminOnly = map[string]bool{"/audit": true, "/users": true, "/agents": true, "/agents/settings": true, "/projects/{key}/members": true,
@@ -554,7 +554,7 @@ func TestAgentTokenReadsMCPFiltered(t *testing.T) {
 		"get_report": {"kind": "velocity"}, "jql_suggest": {"q": "project = "}, "command_suggest": {"q": "state "},
 		"my_notifications": {"all": true}, "comment_history": {"id": 1}, "get_attachment": {"id": 1}, "get_audit": {},
 	}
-	// отказ законен: только администратору или номер чужой
+	// A refusal is fine only for admin tools or a foreign id.
 	mayRefuse := map[string]bool{"get_audit": true, "get_attachment": true, "comment_history": true}
 	for _, name := range zqReadTools(t, hid) {
 		args, known := calls[name]
@@ -667,7 +667,7 @@ func zqCrawl(t *testing.T, who string, hid zqWorld, member, clean zqGet, covered
 }
 
 var zqVolatileRe = regexp.MustCompile(`(?i)(csrf[^"]*"\s*(content|value)="[^"]*"|\d{4}-\d{2}-\d{2}[T ][0-9:.]+Z?|\b\d+\s*(s|m|h|d|min|sec)\b ago|just now|` +
-	// shown times: the two boards are seeded one after the other and may straddle a minute
+	// shown times: the two boards are seeded in turn and may straddle a minute
 	`\b\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) \d{1,2}, (\d{4} )?\d{2}:\d{2}\b)`)
 
 var zqPartialRe = regexp.MustCompile(` ?<span class="chip" title="[^"]*">partial</span>`)
@@ -738,7 +738,7 @@ func zqAPIRoutes(t *testing.T) []string {
 
 var zqIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
 
-// номера новых строк сдвинуты на число чужих
+// Ids of new rows are shifted by the number of foreign ones.
 func zqWrite(b []byte) string { return zqNorm(zqIDRe.ReplaceAllString(string(b), `"$1":0`)) }
 
 type zqDo func(t *testing.T, method, path string, body any) (int, []byte)
@@ -864,7 +864,7 @@ func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 			}
 			code, b := w.member.do(t, r.method, "/api/v1/filters"+p, r.body)
 			if r.method == "DELETE" && code == 200 {
-				return code, "" // номер своего фильтра в мирах разный
+				return code, "" // own filter ids differ between the worlds
 			}
 			return code, zqWrite(b)
 		}
@@ -888,7 +888,7 @@ func TestRESTWriteDoesNotRevealForeignFilter(t *testing.T) {
 	if len(log.Items) == 0 || !strings.Contains(log.Items[0].Text, "in_progress, zqdone") {
 		t.Errorf("журнал об удалении: %s", zqCut(raw))
 	}
-	// хранимое не тронуто
+	// Stored data is untouched.
 	b := string(hid.admin.want(t, "GET", "/api/v1/filters", nil, 200))
 	for _, q := range []string{"status in (zqtodo, in_progress, zqstate, todo, zqdone)", "status = zqstate OR type = bug"} {
 		if !strings.Contains(b, q) {

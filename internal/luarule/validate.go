@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
-// Table is one doska.validate of a package as it was read: the words as plain data, what they mean is not known here.
+// The words are plain data; their meaning is not known here.
 type Table struct {
 	File string
 	Line int
@@ -23,13 +23,11 @@ type Table struct {
 	Func bool
 }
 
-// Tables the package registered when it was compiled, in the order of the calls.
+// in the order of the calls
 func (p *Program) Tables() []Table { return p.tables }
 
-// HasStatusRule reports whether the package called doska.rule.status.
 func (p *Program) HasStatusRule() bool { return p.status }
 
-// RunCheck asks the function of the check with that name, as Run asks the status rule.
 func (p *Program) RunCheck(name string, event, settings map[string]any, l Limits) (Verdict, error) {
 	if event == nil {
 		event = map[string]any{}
@@ -39,10 +37,9 @@ func (p *Program) RunCheck(name string, event, settings map[string]any, l Limits
 
 var starts atomic.Int64
 
-// Starts is how many times the engine was started: a test holds the board to not starting it for a table.
+// A test uses it to check that a table does not start the engine.
 func Starts() int64 { return starts.Load() }
 
-// loaded is what the files of a package registered in one run.
 type loaded struct {
 	status  rt.Value
 	tables  []Table
@@ -56,7 +53,7 @@ func newLoaded() *loaded {
 	return &loaded{funcs: map[string]rt.Value{}, copied: copier{left: maxCopied}}
 }
 
-// handler is the function to ask; name "" is the status rule.
+// name "" is the status rule
 func (g *loaded) handler(name string) (rt.Value, error) {
 	if name == "" {
 		if g.status.IsNil() {
@@ -71,7 +68,6 @@ func (g *loaded) handler(name string) (rt.Value, error) {
 	return f, nil
 }
 
-// check is what loading alone tells.
 func (g *loaded) check() error {
 	g.done = true
 	if len(g.pending) > 0 {
@@ -94,7 +90,7 @@ func callLine(c *rt.GoCont) (file string, line int) {
 	return "", 0
 }
 
-// registerValidate gives doska.validate "name" { ... }: a function that returns the one taking the table.
+// registers doska.validate "name" { ... } as a function returning the one that takes the table
 func (g *loaded) registerValidate(r *rt.Runtime, doska *rt.Table) *rt.GoFunction {
 	const full = "doska." + luaapi.Validate
 	return r.SetEnvGoFunc(doska, luaapi.Validate, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// Every name and value here is made up.
 func TestBrowserGroupingByOwnFields(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("shop", "Shop")
@@ -86,7 +85,7 @@ func TestBrowserGroupingByOwnFields(t *testing.T) {
 
 		u.js(`document.cookie = "tb_lang=en; path=/"`, nil)
 
-		// a drop into the lane of another value changes the status only and lights the column, not the lane
+		// A drop into another value's lane changes only the status and lights the column, not the lane.
 		u.viewport(1280, 800)
 		u.open("/?project=shop&sprint=" + strconv.FormatInt(sp.ID, 10) + "&lanes=cf_platform")
 		var lit int

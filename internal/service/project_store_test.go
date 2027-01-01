@@ -75,7 +75,7 @@ func TestProjectServiceLifecycle(t *testing.T) {
 		t.Errorf("из архива: %+v, %v", u, err)
 	}
 
-	// новый проект с тем же ключом стартует с умолчаний
+	// A new project with the same key starts with the defaults.
 	store.Must(t, ps.Delete(ctx, "web", 0, "claude-a"))
 	if _, err := ps.Get(ctx, "web"); !errors.Is(err, i18n.ErrNotFound) {
 		t.Errorf("после удаления: %v", err)

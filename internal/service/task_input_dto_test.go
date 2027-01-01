@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// DTO читает то же, что модель сценария, и отдаёт без потерь.
+// The DTO reads what the scenario model reads and passes it on without loss.
 
 func TestTaskPatchDTOReadsLikeModel(t *testing.T) {
 	for _, body := range []string{

@@ -16,7 +16,7 @@ type ProjectDTO struct {
 	ArchivedAt string `json:"archived_at,omitempty"`
 	Open       int    `json:"open_tasks"`
 	Total      int    `json:"tasks"`
-	Mode       string `json:"mode"` // simple | full
+	Mode       string `json:"mode"` // simple or full
 }
 
 func projectDTO(p *issue.Project) *ProjectDTO {
@@ -66,7 +66,6 @@ type BoardColumnDTO struct {
 
 type ColumnSlot = issue.ColumnSlot
 
-// BoardLayout and BacklogInColumns are the board rules of issue, for the pages.
 func BoardLayout(w *workflow.Workflow, saved []issue.BoardColumn) []ColumnSlot {
 	return issue.BoardLayout(w, saved)
 }

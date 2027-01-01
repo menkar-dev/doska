@@ -61,7 +61,7 @@ func TestSharedModeByDatabase(t *testing.T) {
 			t.Errorf("new board, %q: %q %v", v, got, err)
 		}
 	}
-	// what the migration leaves in a board that existed before
+	// what the migration leaves in an existing board
 	if _, err := st.DB.Exec(`UPDATE fields SET config = '"warn"' WHERE key = 'shared_default'`); err != nil {
 		t.Fatal(err)
 	}

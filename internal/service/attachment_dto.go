@@ -15,7 +15,7 @@ type AttachmentDTO struct {
 	SHA256    string `json:"sha256"`
 	Author    string `json:"author"`
 	CreatedAt string `json:"created_at"`
-	// безопасная растровая картинка
+	// a raster image that is safe to show
 	Image bool   `json:"image"`
 	URL   string `json:"url"`
 }
@@ -39,7 +39,7 @@ func attachmentDTOs(as []*issue.Attachment) []*AttachmentDTO {
 	return out
 }
 
-// чтобы каталог файлов нашёл содержимое
+// The file store needs it to find the content.
 func (a *AttachmentDTO) model() *issue.Attachment {
 	return &issue.Attachment{ID: a.ID, Task: a.TaskID, Name: a.Name, Mime: a.Mime, Size: a.Size, SHA256: a.SHA256}
 }

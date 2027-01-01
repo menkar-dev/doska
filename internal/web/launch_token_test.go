@@ -101,7 +101,7 @@ func TestLaunchTokenActsAsItsAgentInItsProject(t *testing.T) {
 			t.Errorf("%s: %d", path, code)
 		}
 	}
-	// the header of the guard cannot be set by the caller
+	// The caller cannot set the guard's header.
 	if _, out := mcpRaw(t, e.srv, tok, map[string]string{"X-Doska-Launch": "other"}, comment(foreign, "")); !strings.Contains(out, `"isError":true`) {
 		t.Errorf("a sent header changed the project: %s", out)
 	}

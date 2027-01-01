@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Дорога в бэклог через To Do — два перехода, и каждый спрашивается.
+// The way to the backlog through To Do is two transitions, and each is asked.
 func TestStartedToBacklogAsksEveryStep(t *testing.T) {
 	e := newExtEnv(t)
 	f := store.DoskaFlow()
@@ -45,7 +45,7 @@ func TestStartedToBacklogAsksEveryStep(t *testing.T) {
 		e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/keep"+step, map[string]any{"on": false}, 200)
 	}
 
-	// право планировать без права менять статус
+	// The right to plan without the right to change status.
 	rights := issue.ComputeRights(issue.RightsFacts{
 		Members:       []issue.ProjectMember{{Project: "infra", SubjectKind: issue.SubjectUser, Subject: "99", Role: issue.RoleKeyDeveloper}},
 		Projects:      map[string]int64{"infra": 0},

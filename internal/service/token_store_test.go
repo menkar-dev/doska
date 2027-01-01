@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// у заведённого роли остаются
+// An agent that already exists keeps its roles.
 func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -27,7 +27,7 @@ func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 		}
 		return svc.Permissions().Can(ctx, u.ID, PermBrowse, "demo")
 	}
-	for _, created := range []bool{true, false} { // повторная выдача ролей тоже не даёт
+	for _, created := range []bool{true, false} { // issuing again gives no roles either
 		it, err := svc.Tokens().IssueFor(ctx, "bot-new", "cli")
 		if err != nil {
 			t.Fatal(err)
@@ -39,7 +39,7 @@ func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 			t.Fatalf("заведён ли агент: %v, ждали %v", it.NewAgent, created)
 		}
 	}
-	// выдача токена роль не меняет
+	// issuing a token does not change the role
 	if _, err := st.EnsureAgent(ctx, "Bot-Old"); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestTokenForNewAgentHasNoRoles(t *testing.T) {
 	}
 }
 
-// Имена выдуманные.
+// The names are made up.
 func TestTokenServiceOnStore(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {

@@ -4,14 +4,14 @@ import "github.com/menkar-dev/doska/internal/issue"
 
 type NotificationDTO struct {
 	ID        int64  `json:"id"`
-	Kind      string `json:"kind"` // watch — запись в задаче, за которой следите; mention — вас упомянули
+	Kind      string `json:"kind"` // watch: an entry in a watched issue; mention: you were mentioned
 	TaskID    int64  `json:"task_id"`
 	TaskKey   string `json:"task_key,omitempty"`
 	TaskTitle string `json:"task_title"`
 	EntryID   int64  `json:"entry_id"`
-	EntryKind string `json:"entry_kind"` // comment | event
+	EntryKind string `json:"entry_kind"` // comment or event
 	Author    string `json:"author"`
-	Text      string `json:"text"` // начало записи
+	Text      string `json:"text"` // start of the entry
 	At        string `json:"at"`
 	Read      bool   `json:"read"`
 }
@@ -21,7 +21,7 @@ type WatcherDTO struct {
 	Since string `json:"since"`
 }
 
-// Page — постраничный REST: Limit без потолка, курсор по номеру.
+// Paged REST: Limit has no ceiling and the cursor is an id.
 type NotifyFilterDTO struct {
 	Who        string
 	UnreadOnly bool
@@ -32,7 +32,7 @@ type NotifyFilterDTO struct {
 	WithTotal  bool
 }
 
-// Total == -1 — честного числа нет
+// Total is -1 when there is no honest number.
 type NotificationPageDTO struct {
 	Items  []*NotificationDTO
 	Unread int

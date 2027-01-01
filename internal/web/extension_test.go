@@ -93,7 +93,7 @@ func TestExtensionAnswersTheSameEverywhere(t *testing.T) {
 	e.install(t, "gate", "1.0.0", byTitle)
 	ok := e.card(t, "plain")
 	no, soft := e.card(t, "refuse me"), e.card(t, "warn me")
-	e.move(t, no, "in_progress", false, 200) // off in the project: not asked
+	e.move(t, no, "in_progress", false, 200) // off in the project, so not asked
 	e.move(t, no, "todo", false, 200)
 	e.use(t, "gate", "infra", false)
 
@@ -146,7 +146,7 @@ func TestExtensionAnswersTheSameEverywhere(t *testing.T) {
 			t.Errorf("issue %d lacks %s", id, want)
 		}
 	}
-	// creating an issue straight into a sprint moves it to To Do, and asks too
+	// Creating into a sprint moves the issue to To Do, and that asks too.
 	e.owner.want(t, "POST", "/api/v1/sprints", map[string]any{"name": "Sprint 1"}, 201)
 	out = string(e.owner.want(t, "POST", "/api/v1/issues", map[string]any{"title": "refuse new", "project": "infra", "sprint": "Sprint 1"}, 400))
 	if !strings.Contains(out, "No pull request") {
@@ -185,7 +185,7 @@ func TestBrokenExtensionPassesLeavesANoteAndTurnsItselfOff(t *testing.T) {
 	if h := e.history(t, id); !strings.Contains(h, "The rule of Rule bad did not work: it did not finish within 50 ms") {
 		t.Errorf("note: %s", h)
 	}
-	// a success in between starts the count anew
+	// A success resets the error count.
 	e.move(t, e.card(t, "good"), "in_progress", false, 200)
 	if n := e.count(t, `SELECT fails FROM extensions`); n != 0 {
 		t.Errorf("fails after a success: %d", n)
@@ -194,7 +194,7 @@ func TestBrokenExtensionPassesLeavesANoteAndTurnsItselfOff(t *testing.T) {
 	for i := range 5 {
 		e.move(t, e.card(t, fmt.Sprint("strict ", i)), "in_progress", false, 400)
 	}
-	// a preview counts nothing, and after five errors a strict rule is off like any other
+	// A preview counts nothing; after five errors a strict rule is off like any other.
 	var disabled string
 	store.Must(t, e.st.DB.QueryRow(`SELECT disabled FROM extensions`).Scan(&disabled))
 	if disabled != "errors" {
@@ -207,7 +207,7 @@ func TestBrokenExtensionPassesLeavesANoteAndTurnsItselfOff(t *testing.T) {
 	if n := e.count(t, `SELECT COUNT(*) FROM audit WHERE subject = 'extension:bad'`); n < 2 {
 		t.Errorf("audit: %d", n)
 	}
-	// turned on again by hand, it is asked again
+	// Turned on by hand, the rule is asked again.
 	e.owner.want(t, "PUT", "/api/v1/extensions/bad", map[string]any{"enabled": true}, 200)
 	e.move(t, e.card(t, "again"), "in_progress", false, 400)
 }
@@ -227,14 +227,13 @@ func TestExtensionPreviewCountsNoError(t *testing.T) {
 
 func TestExtensionTimeOfABulkEdit(t *testing.T) {
 	e := newExtEnv(t)
-	// about 10 ms a call: the write runs out of its 250 ms long before the last issue
+	// About 10 ms a call, so the 250 ms of the write run out long before the last issue.
 	e.install(t, "slow", "1.0.0", `local x = 0 for i = 1, 300000 do x = x + i end`)
 	e.install(t, "quick", "1.0.0", `return`)
 	var ids []int64
 	for i := range 200 {
 		ids = append(ids, e.card(t, fmt.Sprint("card ", i)))
 	}
-	// the queries and the time of one move of all of them
 	bulk := func(to string, code int) (int64, time.Duration) {
 		done := store.CountQueries()
 		at := time.Now()
@@ -252,18 +251,18 @@ func TestExtensionTimeOfABulkEdit(t *testing.T) {
 	if notes == 0 || notes >= 200 {
 		t.Errorf("unchecked issues: %d", notes)
 	}
-	// a fact is a query or a few for an issue that is asked about, and none for one that is not
+	// A fact costs a few queries per asked issue and none for the others.
 	if perIssue := (asked - plain) / 200; perIssue > 4 {
 		t.Errorf("queries an issue for the rules: %d", perIssue)
 	}
-	// an unchecked issue gets its note instead of the read of its facts, not beside it
-	if cut-plain > asked-plain+int64(notes/2) { // on a busy machine a few asked ones run out of time and get a note too
+	// An unchecked issue gets its note instead of the read of its facts, not beside it.
+	if cut-plain > asked-plain+int64(notes/2) { // a busy machine times out a few asked ones, which get a note too
 		t.Errorf("the unchecked issues still cost a read: %d against %d", cut-plain, asked-plain)
 	}
 	if n := e.count(t, `SELECT fails FROM extensions WHERE id = 'slow'`); n != 0 {
 		t.Errorf("what was not run counted as errors: %d", n)
 	}
-	// strict: the rest is refused, so the batch is
+	// A strict rule refuses the rest, so the whole batch fails.
 	e.use(t, "slow", "infra", true)
 	bulk("qa", 400)
 }
@@ -297,12 +296,12 @@ func TestExtensionVersionsAndRights(t *testing.T) {
 	if out := e.move(t, id, "in_progress", false, 400); !strings.Contains(out, "one") {
 		t.Errorf("going back: %s", out)
 	}
-	// the same files packed again are the same package
+	// The same files packed again are the same package.
 	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": extZip(t, "gate", "1.0.0", `return doska.refuse("one")`), "preview": true}, 200)
 	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": extZip(t, "gate", "1.0.0", `return doska.refuse("other")`)}, 400)
 	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": make([]byte, 1<<20+1)}, 400)
 
-	// the shared token and a project administrator change no code
+	// Neither the shared token nor a project administrator changes code.
 	if code, out := asAgent(t, e.srv, "POST", "/api/v1/extensions", map[string]any{"package": extZip(t, "more", "1.0.0", "")}); code != 403 {
 		t.Errorf("shared token installs: %d %s", code, out)
 	}
@@ -317,7 +316,7 @@ func TestExtensionVersionsAndRights(t *testing.T) {
 	p.want(t, "PUT", "/api/v1/projects/infra/extensions/gate", map[string]any{"on": false}, 200)
 	p.want(t, "PUT", "/api/v1/projects/other/extensions/gate", map[string]any{"on": true}, 404)
 
-	// an agent does not switch off what restrains it: by its own token with and without the right, nor the shared one
+	// An agent cannot switch off what restrains it: by its own token, with or without the right, or the shared one.
 	agent := func(name string) (int64, string) {
 		var v struct{ ID int64 }
 		store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/users", map[string]any{"kind": "agent", "name": name}, 201), &v))
@@ -404,7 +403,7 @@ func TestExtensionSettingsPages(t *testing.T) {
 	}
 }
 
-// The page holds the only buttons to turn an extension off, go back and remove it.
+// This page holds the only buttons to disable, roll back and remove an extension.
 func TestExtensionPageOpensForAnUnreadablePackage(t *testing.T) {
 	e := newExtEnv(t)
 	e.install(t, "old", "1.0.0", `return`)
@@ -438,7 +437,7 @@ func TestExtensionStartFlag(t *testing.T) {
 	id := e.card(t, "x")
 	e.move(t, id, "in_progress", false, 400)
 
-	// the next start with the flag: nothing of what is installed is read or run
+	// With the flag, the next start neither reads nor runs what is installed.
 	off := service.New(st, service.WithoutExtensions())
 	if off.Extensions().Rules().Active() {
 		t.Fatal("a rule was loaded despite the flag")
@@ -449,7 +448,7 @@ func TestExtensionStartFlag(t *testing.T) {
 	t.Cleanup(srv2.Close)
 	e = &extEnv{srv2, st, mustLogin(t, srv2, "owner", "owner-password-1")}
 	e.move(t, id, "in_progress", false, 200)
-	// installing would compile and run the code
+	// Installing would compile and run the code.
 	e.owner.want(t, "POST", "/api/v1/extensions", map[string]any{"package": extZip(t, "gate", "1.1.0", `return`)}, 400)
 	e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/gate", map[string]any{"on": true, "strict": false}, 200)
 	e.move(t, id, "review", false, 200)

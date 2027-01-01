@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Снят с master до рефакторинга ролей: ключи, числа, подписи и JQL строк те же.
+// Keys, numbers, labels and JQL rows taken before the roles refactoring stay the same.
 func TestStatusRolesSnapshot(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

@@ -257,7 +257,7 @@ func (e *engine) prepare(ctx context.Context, set *Settings, rec *record) (cmd *
 	c := exec.Command(name, argv...)
 	c.Dir = w.Dir
 	c.Stdout, c.Stderr = out, out
-	// NoDefaultCurrentDirectoryInExePath: Windows would search the worktree for programs first.
+	// Without NoDefaultCurrentDirectoryInExePath Windows searches the worktree for programs first.
 	c.Env = append(agentEnv(fullPaths(e.environ()), role.PassEnv), "NoDefaultCurrentDirectoryInExePath=1")
 	for k, v := range role.Env {
 		c.Env = append(c.Env, k+"="+v)

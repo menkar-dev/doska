@@ -73,7 +73,7 @@ func TestBrowserBacklogGrouping(t *testing.T) {
 		u.js(`document.querySelector('`+first+` .grp-toggle').focus()`, nil)
 		u.key("Enter")
 		u.wait("Enter разворачивает", `!document.querySelector('`+first+`').classList.contains("collapsed")`)
-		// свёртка исполнителей не стирает свёрнутые эпики
+		// Collapsing assignees does not forget the collapsed epics.
 		epicOff := u.count("section.grp.collapsed")
 		u.open("/backlog?group=assignee")
 		if n := u.count("section.grp.collapsed"); n != 0 {

@@ -96,7 +96,7 @@ func TestBrowserCommandPreviewRefusal(t *testing.T) {
 		if got := u.get(ready.ID); got.Status != "ready" {
 			u.Errorf("пробный прогон записал: %s", got.Status)
 		}
-		// из Backlog разрешён только To Do
+		// From Backlog only To Do is allowed.
 		u.cmdType("sprint current state to do")
 		u.wait("проходит", `document.getElementById("cmd-root").dataset.state === "ok"`)
 		if u.jsBool(`document.querySelector("` + cmdBox + ` footer .primary").disabled`) {
@@ -216,7 +216,7 @@ func TestBrowserCommandApplyIsWhatPreviewShowed(t *testing.T) {
 		u.open("/search?jql=project+%3D+cm")
 		u.wait("список", `document.querySelectorAll("table.yt-tbl tbody tr.yt-row").length === 2`)
 		u.cmdPick(ready.ID)
-		// замедленные пробные прогоны открывают окно между вводом и ответом
+		// Slowed dry runs open a window between typing and the answer.
 		u.js(`(() => { window.__cmd = []; window.__slow = 0; const f = window.fetch; window.fetch = async (url, o) => {
   if (String(url) === "/api/v1/command") { const b = JSON.parse(o.body); window.__cmd.push(b); if (b.dry_run && window.__slow) await new Promise((r) => setTimeout(r, window.__slow)); }
   return f(url, o); }; })()`, nil)
@@ -233,7 +233,7 @@ func TestBrowserCommandApplyIsWhatPreviewShowed(t *testing.T) {
 			u.Errorf("Apply осталась активной, хотя строка изменилась")
 		}
 		u.key("Ctrl+Enter")
-		// прогон ещё в пути: применять нельзя
+		// The run is still in flight, so it must not be applied.
 		u.js(`window.__slow = 700`, nil)
 		u.cmdType("priority P0")
 		u.key("Ctrl+Enter")
@@ -276,7 +276,7 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 		if !u.jsBool(`document.getElementById("main").hasAttribute("inert")`) {
 			u.Errorf("страница под окном не inert")
 		}
-		// первый Esc закрывает подсказки, второй — окно
+		// The first Esc closes the suggestions, the second the window.
 		u.cmdType("sta")
 		u.wait("подсказка", `!!document.querySelector("`+cmdBox+` [role=option]") && !document.querySelector("`+cmdBox+` .cmd-pop").hidden`)
 		if u.jsStr(`document.querySelector("`+cmdBox+` input").getAttribute("aria-expanded")`) != "true" {
@@ -303,7 +303,7 @@ func TestBrowserCommandDialogFocus(t *testing.T) {
 	})
 }
 
-// dry-run отдаёт задачи без decorate
+// The dry run returns tasks without decorate.
 func TestBrowserCommandPreviewShowsOnlyNamedFields(t *testing.T) {
 	uiTest(t, func(u *U) {
 		ready, _ := u.cmdSeed()
@@ -340,7 +340,7 @@ func TestBrowserCommandKeysDoNotReachPage(t *testing.T) {
 		if !u.jsBool(`document.querySelector("` + cmdBox + `").contains(document.activeElement)`) {
 			u.Errorf("фокус ушёл из окна после щелчка по заголовку")
 		}
-		u.js(`(() => { document.activeElement.blur(); document.body.focus(); })()`, nil) // фокус на body, как после щелчка мимо
+		u.js(`(() => { document.activeElement.blur(); document.body.focus(); })()`, nil) // focus goes to body, as after a click elsewhere
 		u.key("j")
 		u.key("x")
 		u.key("Delete")

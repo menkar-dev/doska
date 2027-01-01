@@ -25,7 +25,7 @@ const (
 	minIssueSecret  = 32
 )
 
-// The issuing secret must not double as another one: each opens something different. Errors name variables only.
+// The issuing secret must not double as another one, each opens something else. Errors name variables only.
 func issueSecret(v, shared, health string) (string, error) {
 	if v = strings.TrimSpace(v); v == "" {
 		return "", nil
@@ -61,8 +61,8 @@ func agentTokenTTL(v string) (time.Duration, error) {
 	return time.Duration(n) * time.Minute, nil
 }
 
-// An unset mode depends on the database: an installation older than session tokens keeps the shared token, unless
-// the board is reachable from outside.
+// An unset mode follows the database: one older than session tokens keeps the shared token, unless the board is
+// reachable from outside.
 func sharedMode(ctx context.Context, st *store.Store, v string, outside bool) (web.SharedTokenMode, error) {
 	if strings.TrimSpace(v) == "" {
 		def, err := st.SharedTokenDefault(ctx)
@@ -78,7 +78,7 @@ func sharedMode(ctx context.Context, st *store.Store, v string, outside bool) (w
 	return web.ParseSharedTokenMode(v)
 }
 
-// The cookie signing key lives next to the database, not in it: a copy of the database does not carry it.
+// The cookie signing key sits next to the database, so a copy of the database does not carry it.
 func sessionKey(dbPath string) (key []byte, created bool, err error) {
 	path := filepath.Join(filepath.Dir(dbPath), "session.key")
 	b, err := os.ReadFile(path)

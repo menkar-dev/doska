@@ -124,7 +124,7 @@ func TestVersionModelDerivations(t *testing.T) {
 		t.Errorf("по SP: %d", v.Percent())
 	}
 	v.Points = 0
-	if v.Percent() != 25 { // без оценок — по задачам
+	if v.Percent() != 25 { // without estimates it goes by issues
 		t.Errorf("по задачам: %d", v.Percent())
 	}
 	v.MarkOverdue("2026-12-11")

@@ -52,7 +52,7 @@ type sess struct {
 	cookie *http.Cookie
 }
 
-// пустой результат — отказ
+// An empty result means refused.
 func loginAs(t *testing.T, srv *httptest.Server, user, pw string) (*sess, int) {
 	t.Helper()
 	cl := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -154,7 +154,7 @@ func TestLoginFlow(t *testing.T) {
 	}
 }
 
-// the shared token signs nobody in, also while the owner has no password
+// The shared token signs nobody in, also while the owner has no password.
 func TestSharedTokenNeverSignsIn(t *testing.T) {
 	for _, mode := range []SharedTokenMode{"", SharedWarn, SharedOff} {
 		st, err := store.OpenMem(t, 0)

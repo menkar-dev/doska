@@ -28,7 +28,7 @@ func TestBrowserDiffOpensForDescriptionAndComment(t *testing.T) {
 		if got := u.jsInt(`document.documentElement.scrollWidth - innerWidth`); got > 0 {
 			u.Errorf("the page scrolls sideways by %d px", got)
 		}
-		// a change from elsewhere redraws the page; the open diffs stay
+		// A change from elsewhere redraws the page; open diffs stay.
 		u.patch(tk.ID, map[string]any{"title": "Gate again"})
 		u.wait("redrawn", `document.querySelector("article.yt-issue").textContent.includes("Gate again")`)
 		u.wait("still open", `document.querySelector(".yt-changes .dl.add mark") && document.querySelector("details.history .dl.del mark")`)

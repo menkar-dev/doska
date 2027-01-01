@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Пароли выдуманные.
+// The passwords are made up.
 
 const fakePW = "fake-pass-1234"
 
@@ -82,7 +82,7 @@ func TestUserServiceLifecycle(t *testing.T) {
 	}
 }
 
-// отказом, а не пустотой
+// a refusal, never an empty answer
 func TestUserServiceAdminOnly(t *testing.T) {
 	defer store.FastPasswords()()
 	st, err := store.OpenMem(t, 0)
@@ -149,7 +149,7 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	if _, ok := auth.UserForIdentity(ctx, ProviderBuiltin, "ghost"); ok {
 		t.Error("неизвестный логин провайдера")
 	}
-	// только встроенные провайдеры
+	// built-in providers only
 	if _, ok := auth.UserForIdentity(ctx, "ldap", OwnerUser); ok {
 		t.Error("чужой провайдер назвал owner")
 	}
@@ -161,7 +161,7 @@ func TestAuthServiceLoginAndSessions(t *testing.T) {
 	now := time.Now()
 	id, err := auth.OpenSession(ctx, u.ID, false, now, now.Add(time.Hour))
 	store.Must(t, err)
-	// обращение к живому входу отодвигает срок, поэтому истёкший проверяется первым
+	// Using a live session extends it, so the expired one is checked first.
 	if _, ok := auth.SessionUser(ctx, id, now.Add(2*time.Hour)); ok {
 		t.Error("истёкший вход жив")
 	}

@@ -1,4 +1,5 @@
-// localStorage: tb.groups.<стр> — свёрнутые вручную (прежний формат), .open — развёрнутые; остальные берут настройку доски. Режим входит в id, чтобы «none» эпиков не гасил «none» исполнителей.
+// localStorage: tb.groups.<page> holds groups folded by hand, .open the unfolded ones, the rest follow the board.
+// The mode is part of the id, so "none" of epics does not fold "none" of assignees.
 (() => {
   const page = document.querySelector("[data-groups]");
   if (!page) return;
@@ -12,23 +13,23 @@
   const storeOpen = store + ".open";
   const mode = (document.querySelector("[data-group-current]") || {}).dataset?.groupCurrent || "none";
   if (mode === "none") return;
-  // refresh подменяет #main: прежние узлы отцеплены
+  // a refresh replaces #main and detaches the old nodes
   const groups = () => [...document.querySelectorAll("[data-group]")];
   const id = (g) => mode + "/" + g.dataset.group;
   const defaultCollapsed = () => (document.querySelector("[data-group-current]") || {}).dataset?.groupDefault === "collapsed";
   const load = (key) => { try { return new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch (e) { return new Set(); } };
-  const save = (key, set) => { try { localStorage.setItem(key, JSON.stringify([...set])); } catch (e) { /* хранилище недоступно */ } };
+  const save = (key, set) => { try { localStorage.setItem(key, JSON.stringify([...set])); } catch (e) { /* storage unavailable */ } };
 
   const apply = (g, collapsed) => {
     g.classList.toggle("collapsed", collapsed);
-    // иначе массовое действие задело бы невидимые задачи
+    // or a bulk action would touch issues out of sight
     if (collapsed) for (const c of g.querySelectorAll("input.pick:checked")) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }
     const b = g.querySelector("[data-group-toggle]");
     if (b) b.setAttribute("aria-expanded", String(!collapsed));
   };
 
   const fold = () => document.querySelector("[data-group-fold]");
-  // подпись — следующее действие
+  // the label names the next action
   const paint = () => {
     document.dispatchEvent(new CustomEvent("tb:groups"));
     const b = fold();
@@ -51,7 +52,7 @@
     const old = JSON.parse(localStorage.getItem("tb.board.lanes-off") || "null");
     if (Array.isArray(old)) save(store, new Set([...load(store), ...old.map((x) => String(x).replace(":", "/"))]));
     localStorage.removeItem("tb.board.lanes-off");
-  } catch (e) { /* хранилище недоступно */ }
+  } catch (e) { /* storage unavailable */ }
 
   let n = 0;
   // was: what was folded before a live refresh; nothing folds or unfolds by itself before the reader's eyes
@@ -69,9 +70,9 @@
     paint();
   };
   setup();
-  // после refresh разметка приходит развёрнутой
+  // markup arrives unfolded after a refresh
   if (window.TB && window.TB.hooks) window.TB.hooks.push({ save: () => new Map(groups().map((g) => [id(g), g.classList.contains("collapsed")])), restore: setup });
-  // пишем только тронутые: остальные следуют настройке доски
+  // only the touched ones are stored, the rest follow the board setting
   const persist = (list) => {
     const off = load(store), on = load(storeOpen);
     for (const g of list) {
@@ -101,7 +102,7 @@
     persist([g]);
   });
 
-  // e.code: на русской раскладке это «я»
+  // e.code: on a Russian layout the key gives another letter
   document.addEventListener("keydown", (e) => {
     if (e.code !== "KeyZ" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     if (e.getModifierState && e.getModifierState("AltGraph")) return;

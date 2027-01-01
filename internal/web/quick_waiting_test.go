@@ -18,7 +18,6 @@ func TestWaitingFilterAndQuietColumns(t *testing.T) {
 	if !strings.Contains(page, "minmax(112px, 480px)") {
 		t.Error("a sole open column takes the whole width")
 	}
-	// the strip says what its header says
 	i := strings.Index(page, `class="vt" data-collapse="`+keys["active"]+`"`)
 	if i < 0 || !strings.Contains(page[i:i+300], "Expand the column · 0") {
 		t.Errorf("strip of %s: %.300s", keys["active"], page[max(i, 0):])

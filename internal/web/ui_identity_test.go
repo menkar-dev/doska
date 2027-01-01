@@ -4,7 +4,7 @@ package web
 
 import "testing"
 
-// на подтверждение отвечает стенд
+// The harness answers the confirmation.
 func TestBrowserIdentityLink(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.person("erin")

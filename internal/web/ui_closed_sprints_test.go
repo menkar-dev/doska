@@ -86,14 +86,14 @@ func TestBrowserClosedSprints(t *testing.T) {
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.setValue(`select[name=project]`, "beta")
 		u.wait("проект", `document.querySelectorAll("li.srow").length === 1`)
-		// скриптовый браузер выбор мышью не запоминает
+		// A scripted browser does not remember a mouse choice.
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.js(`document.querySelector(".hist-bar select[name=project]").focus()`, nil)
 		u.nav(func() { u.key("ArrowDown") })
 		u.wait("отбор с клавиатуры", `new URL(location.href).searchParams.get("project") !== null`)
 		u.nav(func() { u.js(`history.back()`, nil) })
 		u.wait("список без отбора", `document.querySelectorAll("li.srow").length === 4`)
-		time.Sleep(300 * time.Millisecond) // браузер возвращает значения полей после загрузки
+		time.Sleep(300 * time.Millisecond) // the browser restores field values after load
 		if v := u.jsStr(`document.querySelector(".hist-bar select[name=project]").value`); v != "" {
 			t.Errorf("после «Назад» в фильтре %q, а список без отбора", v)
 		}
@@ -121,7 +121,7 @@ func TestBrowserClosedSprints(t *testing.T) {
 	})
 }
 
-// UI_SHOTS=каталог
+// UI_SHOTS=directory
 func TestBrowserClosedSprintsShots(t *testing.T) {
 	dir := os.Getenv("UI_SHOTS")
 	if dir == "" {
