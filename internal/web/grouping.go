@@ -23,6 +23,7 @@ type groupValue struct {
 	Key   string // of the folded state
 	Name  string
 	Color string
+	Of    string // the project of a release, when the issues are of several
 	Epic  *store.Task
 	pos   int    // the place among the field's own values
 	rank  string // of an epic
@@ -49,7 +50,9 @@ var noValue = groupValue{Kind: "none", Key: "none"}
 // grouping is one way to group, the same for the lanes of the board and the groups of lists.
 type grouping struct {
 	Mode               string
-	Label              string // the name of an own field; the switch names the system ones itself
+	Label              string // the name of an own field
+	LabelKey           string // the message with the name of a system one in the list of fields
+	Off                bool   // listed, but there is nothing to choose: one project is open
 	noneList, noneLane string
 	listOnly           bool
 	read               func(*app, context.Context, []*store.Task) func(*store.Task) groupValue
@@ -61,6 +64,10 @@ var systemGroupings = groupings{
 	{Mode: "epic", noneList: "grp.no_epic", noneLane: "brd.uncategorized_cards", read: byEpic},
 	{Mode: "assignee", noneList: "brd.unassigned_lane", noneLane: "brd.unassigned_lane", read: byAssignee},
 	{Mode: "status", listOnly: true, read: byStatus},
+	{Mode: "priority", LabelKey: "badge.priority", read: byPriority},
+	{Mode: "type", LabelKey: "f.type", read: byType},
+	{Mode: "release", LabelKey: "f.release", noneList: "grp.no_release", noneLane: "grp.no_release", read: byRelease},
+	{Mode: "project", LabelKey: "f.project"},
 }
 
 // groupings are the system ones followed by the custom fields of type select and user that are not archived.
@@ -98,6 +105,7 @@ func (a *app) groupings(ctx context.Context) groupings {
 }
 
 // offered drops the own fields that none of the chosen projects shows; with none chosen, all full projects count.
+// Grouping by project needs several of them: it is off with one chosen and absent with only one to see.
 func (a *app) offered(ctx context.Context, gs groupings, visible []*service.ProjectDTO, chosen ...string) groupings {
 	var keys, full []string
 	for _, p := range visible {
@@ -107,6 +115,17 @@ func (a *app) offered(ctx context.Context, gs groupings, visible []*service.Proj
 		if p.Mode != "simple" {
 			full = append(full, p.Key)
 		}
+	}
+	gs = slices.Clone(gs)
+	for i, g := range gs {
+		if g.Mode == "project" {
+			p := *g
+			p.Off, p.read = len(keys) == 1, byProject(visible)
+			gs[i] = &p
+		}
+	}
+	if len(visible) < 2 {
+		gs = slices.DeleteFunc(gs, func(g *grouping) bool { return g.Mode == "project" })
 	}
 	if len(keys) == 0 {
 		keys = full
@@ -125,7 +144,12 @@ func (a *app) offered(ctx context.Context, gs groupings, visible []*service.Proj
 		}
 		return gs
 	}
-	return slices.DeleteFunc(slices.Clone(gs), func(g *grouping) bool { return g.Label != "" && !slices.Contains(shown, g.Mode) })
+	return slices.DeleteFunc(gs, func(g *grouping) bool { return g.Label != "" && !slices.Contains(shown, g.Mode) })
+}
+
+// Listed are the fields in the list of the switch: the system ones without a button, then the custom ones.
+func (gs groupings) Listed() groupings {
+	return slices.DeleteFunc(slices.Clone(gs), func(g *grouping) bool { return g.Label == "" && g.LabelKey == "" })
 }
 
 // Own are the custom fields the switch offers.
@@ -136,7 +160,7 @@ func (gs groupings) Own() groupings {
 // get is nil for no grouping, and for a choice this screen cannot apply.
 func (gs groupings) get(mode string, lanes bool) *grouping {
 	for _, g := range gs {
-		if g.Mode == mode && !(lanes && g.listOnly) {
+		if g.Mode == mode && g.read != nil && !g.Off && !(lanes && g.listOnly) {
 			return g
 		}
 	}
@@ -178,6 +202,65 @@ func byAssignee(*app, context.Context, []*store.Task) func(*store.Task) groupVal
 			return noValue
 		}
 		return groupValue{Kind: "assignee", Key: "a:" + t.Assignee, Name: t.Assignee}
+	}
+}
+
+func byPriority(*app, context.Context, []*store.Task) func(*store.Task) groupValue {
+	return func(t *store.Task) groupValue {
+		p := strconv.Itoa(t.Priority)
+		return groupValue{Kind: "priority", Key: "p:" + p, Name: "P" + p, pos: t.Priority}
+	}
+}
+
+func byType(a *app, ctx context.Context, _ []*store.Task) func(*store.Task) groupValue {
+	types, err := a.store.Types(ctx)
+	if err != nil && !i18n.Abandoned(ctx, err) {
+		log.Printf("grouping: types: %v", err)
+	}
+	pos := map[string]int{}
+	for i, t := range types {
+		pos[t.Key] = i
+	}
+	return func(t *store.Task) groupValue {
+		return groupValue{Kind: "type", Key: "t:" + t.Type, Name: t.Type, pos: pos[t.Type]}
+	}
+}
+
+// Releases go by their date, those without one after them.
+func byRelease(a *app, ctx context.Context, tasks []*store.Task) func(*store.Task) groupValue {
+	versions, err := a.svc.Versions().List(ctx, "", true)
+	if err != nil && !i18n.Abandoned(ctx, err) {
+		log.Printf("grouping: releases: %v", err)
+	}
+	date := map[int64]string{}
+	for _, v := range versions {
+		date[v.ID] = v.ReleaseDate
+	}
+	several := slices.ContainsFunc(tasks, func(t *store.Task) bool { return t.Project != tasks[0].Project })
+	return func(t *store.Task) groupValue {
+		if t.FixVersionID == nil {
+			return noValue
+		}
+		v := groupValue{Kind: "release", Key: "v:" + strconv.FormatInt(*t.FixVersionID, 10), Name: t.FixVersion, rank: cmp.Or(date[*t.FixVersionID], "9999")}
+		if several {
+			v.Of = t.ProjectName
+		}
+		return v
+	}
+}
+
+func byProject(projects []*service.ProjectDTO) func(*app, context.Context, []*store.Task) func(*store.Task) groupValue {
+	pos := map[string]int{}
+	for i, p := range projects {
+		pos[p.Key] = i
+	}
+	return func(*app, context.Context, []*store.Task) func(*store.Task) groupValue {
+		return func(t *store.Task) groupValue {
+			if t.Project == "" {
+				return noValue
+			}
+			return groupValue{Kind: "project", Key: "pr:" + t.Project, Name: cmp.Or(t.ProjectName, t.Project), Color: t.ProjectColor, pos: pos[t.Project]}
+		}
 	}
 }
 

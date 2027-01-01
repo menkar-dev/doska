@@ -389,6 +389,7 @@
         f.elements.type.value = o.type || (o.parent && o.parent !== "0" && !isTop(o.parentType) && subType(f)) || defaultType(f);
         f.dataset.typePicked = o.type ? "1" : "";
         f.elements.assignee.value = o.assignee || "";
+        choose(f.elements.priority, o.priority);
         const sp = o.inSprint && [...f.elements.sprint.options].find((x) => x.value === o.inSprint || x.dataset.id === o.inSprint);
         if (sp) sp.selected = true;
         setParent(o.parent && o.parent !== "0" ? o.parent : "", o.parentLabel, o.parentType);

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,7 +25,10 @@ type boardLane struct {
 	Points     int
 	DonePoints int
 	DoneCards  int
+	Folded     bool // all done while another lane is not: comes folded
 }
+
+func (l *boardLane) done() bool { return l.Cards > 0 && l.DoneCards == l.Cards }
 
 func (l *boardLane) Header() bool { return l.Kind != "none" }
 
@@ -92,6 +96,11 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, by *grouping) []*b
 		}
 	}
 	sort.SliceStable(order, func(i, j int) bool { return order[i].before(order[j].groupValue) })
+	if slices.ContainsFunc(order, func(l *boardLane) bool { return !l.done() }) {
+		for _, l := range order {
+			l.Folded = l.done()
+		}
+	}
 	if len(order) == 0 { // пустая доска всё равно показывает дорожку «остальное»
 		l := newLane(groupValue{Kind: "uncat", Key: "uncat"})
 		l.NoValue = by.noneLane
@@ -100,8 +109,23 @@ func (a *app) boardLanes(ctx context.Context, cols []*column, by *grouping) []*b
 	return order
 }
 
-// AddsHere: a new issue gets no own field, so a lane of a value does not offer one.
-func (l *boardLane) AddsHere() bool { return l.Kind != "option" && l.Kind != "user" }
+// AddsHere: the window of a new issue takes no own field and no release from a lane.
+func (l *boardLane) AddsHere() bool {
+	return l.Kind != "option" && l.Kind != "user" && l.Kind != "release"
+}
+
+// Of a lane by kind: what the new issue starts with.
+func (l *boardLane) Starts(kind string) string {
+	if l.Kind != kind {
+		return ""
+	}
+	return l.Name
+}
+
+func (l *boardLane) ProjectKey() string {
+	key, _ := strings.CutPrefix(l.Key, "pr:")
+	return key
+}
 
 func (l *boardLane) add(cd card) {
 	l.Cards++

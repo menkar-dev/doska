@@ -39,7 +39,7 @@ var (
 		"screen.inbox", "screen.activity", "screen.roadmap", "screen.settings", "screen.account"}
 	// what only the browser sees; the only names it may send
 	UsageBrowser = []string{"use.quick_filter", "use.filters_popup", "use.group.none", "use.group.epic",
-		"use.group.assignee", "use.group.status", "use.group.field", "use.fold_all", "form.issue.dropped", "error.shown"}
+		"use.group.assignee", "use.group.status", "use.group.priority", "use.group.type", "use.group.release", "use.group.project", "use.group.field", "use.fold_all", "form.issue.dropped", "error.shown"}
 	UsageServer     = []string{UsageJQL, UsageSearchEmpty, UsageErrorPage}
 	UsageAgentNames = []string{UsageAPIRead, UsageAPIWrite, UsageMCPCall, UsageAPIJQL, UsageAPIEmpty}
 )

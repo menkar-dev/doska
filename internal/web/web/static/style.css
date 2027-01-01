@@ -1778,10 +1778,14 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
    the switch does not clip then, or the list would be cut off */
 .yt-seg:has(> .grp-own) { overflow: visible; }
 .yt-seg:has(> .grp-own) > a:first-child { border-radius: calc(var(--r-ctl) - 1px) 0 0 calc(var(--r-ctl) - 1px); }
-.yt-seg > .grp-own { position: relative; display: block; width: 104px; flex: none; padding: 0; background: none; color: inherit; font-weight: inherit; border-left: 1px solid var(--line); }
-.grp-own > summary { display: flex; align-items: center; justify-content: center; gap: 4px; height: 100%; min-height: 28px; padding: 0 8px; box-sizing: border-box; font-size: var(--fs-s); color: var(--ink-2); border-radius: 0 calc(var(--r-ctl) - 1px) calc(var(--r-ctl) - 1px) 0; }
+.yt-seg > .grp-own { position: relative; display: block; width: 80px; flex: none; padding: 0; background: none; color: inherit; font-weight: inherit; border-left: 1px solid var(--line); }
+.grp-own > summary { display: flex; align-items: center; justify-content: center; gap: 4px; height: 100%; min-height: 28px; padding: 0 6px; box-sizing: border-box; font-size: var(--fs-s); color: var(--ink-2); border-radius: 0 calc(var(--r-ctl) - 1px) calc(var(--r-ctl) - 1px) 0; }
 .grp-own > summary > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grp-own.on > summary { background: var(--ink); color: var(--on-ink); font-weight: 600; }
+:lang(ru) .yt-seg > .grp-own { width: 96px; }
+.grp-own .grp-sub { margin: 4px 0 0; padding: 8px 10px 2px; border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--muted); }
+.grp-own .o.off { color: var(--muted); opacity: .6; cursor: default; }
+.grp-own .o.off:hover { background: none; }
 .grp-own > .menu-box { left: auto; right: 0; width: 240px; max-height: 60vh; overflow-y: auto; }
 .grp-own .o { display: block; flex: none; padding: 6px 10px; border-radius: var(--r-ctl); color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grp-own .o:hover, .grp-own .o:focus-visible { background: var(--chip); }
@@ -1790,14 +1794,14 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
 @media (min-width: 641px) { .grp-tools:has(.grp-own):not(:has(.grp-fold)):not(.yt-bform *) { padding-left: 42px; } }
 @media (max-width: 640px) {
   .grp-own > .menu-box { position: fixed; left: var(--s2); right: var(--s2); top: auto; width: auto; margin-top: 4px; }
-  .yt-seg > .grp-own { width: 64px; }
+  .yt-seg > .grp-own, :lang(ru) .yt-seg > .grp-own { width: 64px; }
   .grp-own > summary { gap: 2px; padding-inline: 4px; min-height: 36px; }
   .grp-own .o { min-height: 36px; box-sizing: border-box; padding-block: 8px; }
   .grp-tools:has(.grp-own) .yt-seg > a { padding-inline: 6px; }
   /* the switch has a line to itself with the place of the fold button kept, so neither it nor S/M/L ever moves */
   .grp-tools:has(.grp-own), .yt-bform .grp-tools:has(.grp-own) { flex-basis: 100%; padding-right: 42px; }
   .grp-tools:has(.grp-own) .grp-fold { position: absolute; right: 0; top: 50%; translate: 0 -50%; }
-  .yt-bform .yt-seg > .grp-own { width: clamp(64px, 100vw - 290px, 104px); }
+  .yt-bform .yt-seg > .grp-own, :lang(ru) .yt-bform .yt-seg > .grp-own { width: clamp(64px, 100vw - 290px, 96px); }
 }
 /* the longest words of the switch, with the status of the lists, on the narrowest phones */
 @media (max-width: 380px) {

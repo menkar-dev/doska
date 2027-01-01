@@ -619,7 +619,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	data.Group, data.GroupFields = by.mode(), offer.Own()
+	data.Group, data.GroupFields = by.mode(), offer.Listed()
 	if data.Result != nil && len(data.Result.Tasks) == 0 {
 		a.countEmptySearch(r)
 	}
@@ -1141,7 +1141,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		gs = a.offered(r.Context(), a.groupings(r.Context()), c.Projects, f.Project)
 	}
 	by := gs.get(boardPref(r, "lanes"), true)
-	c.GroupFields = gs.Own()
+	c.GroupFields = gs.Listed()
 	showPanel := !simple && !service.BacklogInColumns(layout, sprintBoard) &&
 		a.svc.Projects().BoardBacklogShown(r.Context(), f.Project, c.Projects)
 	shown, hidden, hiddenURL := len(tasks), 0, ""
@@ -1393,7 +1393,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 	gs := a.offered(r.Context(), a.groupings(r.Context()), c.Projects, r.URL.Query().Get("project"))
 	by := gs.choice(r, "backlog")
 	mode := by.mode()
-	c.GroupFields = gs.Own()
+	c.GroupFields = gs.Listed()
 	code := http.StatusOK
 	if problem != nil {
 		code = http.StatusBadRequest
@@ -1636,7 +1636,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	}{Via: map[int64]string{}, common: c, Project: proj, ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
 	gs := a.offered(ctx, a.groupings(ctx), c.Projects, r.URL.Query().Get("project"))
 	by := gs.choice(r, "sprints")
-	data.Group, data.GroupFields = by.mode(), gs.Own()
+	data.Group, data.GroupFields = by.mode(), gs.Listed()
 	data.ClosedReset = closedResetURL(r.URL.Query())
 	data.ClosedOpen = r.URL.Query().Get("closed") != "" || data.ClosedQ != ""
 	{
