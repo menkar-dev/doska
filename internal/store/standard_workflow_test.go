@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"sort"
 	"strings"
 	"testing"
 
@@ -166,4 +168,53 @@ func TestUpdateKeepsStandardOfWorkingBoard(t *testing.T) {
 			}
 		})
 	}
+}
+
+func stdFingerprint(s stdStatus) string {
+	wo, q := 0, 0
+	if s.WaitsOwner {
+		wo = 1
+	}
+	if s.Queue {
+		q = 1
+	}
+	return fmt.Sprintf("%s|%s|%s|%s|%d|%d|%d|%d", s.Key, s.Label, s.Color, s.Category, s.WIP, s.Pos, wo, q)
+}
+
+func verifyStandardWorkflow(tx pgxRunner) error {
+	w, err := loadStandardWorkflow()
+	if err != nil {
+		return err
+	}
+	got, err := tx.column(`SELECT key || '|' || label || '|' || color || '|' || category || '|' || CAST(COALESCE(wip, 0) AS TEXT)
+		|| '|' || CAST(pos AS TEXT) || '|' || CAST(CAST(waits_owner AS INTEGER) AS TEXT) || '|' || CAST(CAST(queue AS INTEGER) AS TEXT)
+		FROM workflow_statuses WHERE workflow_id = 1`)
+	if err != nil {
+		return err
+	}
+	var want []string
+	for _, s := range w.Statuses {
+		want = append(want, stdFingerprint(s))
+	}
+	sort.Strings(got)
+	sort.Strings(want)
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		return fmt.Errorf("statuses:\n got %q\nwant %q", got, want)
+	}
+	gt, err := tx.column(`SELECT from_key || '>' || to_key FROM workflow_transitions WHERE workflow_id = 1`)
+	if err != nil {
+		return err
+	}
+	var wt []string
+	for from, tos := range w.Transitions {
+		for _, to := range tos {
+			wt = append(wt, from+">"+to)
+		}
+	}
+	sort.Strings(gt)
+	sort.Strings(wt)
+	if strings.Join(gt, "\n") != strings.Join(wt, "\n") {
+		return fmt.Errorf("transitions: got %d, want %d", len(gt), len(wt))
+	}
+	return nil
 }

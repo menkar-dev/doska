@@ -36,6 +36,7 @@ Add these to `environment` of the `doska` service, `compose.yaml` does not pass 
 | Variable | Default | Meaning |
 |---|---|---|
 | `DOSKA_DEMO` | `on` | `off`: a new board gets no demo project |
+| `DATA_DIR` | `/data` | folder of the attachments and `session.key` |
 | `BACKUP_KEEP` | `14` | days, plus one, before files of deleted attachments are removed; not less than `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB`, `ATTACH_TOTAL_MB` | `10`, `2048` | limit of one attachment (1–1024) and of all (`0`: none) |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` only behind your own TLS proxy, without `HTTPS_ONLY` |
@@ -58,7 +59,7 @@ echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
 - A new password revokes the person's tokens; `-keep-tokens` or the unticked box keeps them.
 - A session ends after 7 days without requests, and after 30 at most.
 - Failed sign-ins are limited per address and username; under constant guessing a right password may get 429.
-- Without Docker run `./doska` with the board's `DB_PATH` and `DATABASE_URL`, here and for the other `/doska` commands.
+- Without Docker run `./doska` with the board's `DATA_DIR` and `DATABASE_URL`, here and for the other `/doska` commands.
 
 An agent needs a name in Settings → Users → Agents and a pool role (`dev`, `review`, `qa`, …). It uses an
 [agent token](#agent-tokens), or a personal one: `docker exec doska /doska -token-for NAME`, shown once.
@@ -356,24 +357,6 @@ docker compose run --rm --no-deps -v /path/to/doska-backup-secret.asc:/restore-k
 For an older copy add its name: `fetch taskboard-YYYYMMDD-HHMMSS.dump`. Then restore as under [Backups](#backups), without
 `prerestore`, with the attachments.
 
-## Coming from SQLite
-
-The last version that can move `taskboard.db` to Postgres is the git tag `sqlite-last`:
-
-1. If you have already started this version, remove the empty database it made:
-   `docker compose down && docker volume rm doska_pgdata`. **Never do that to a board you have worked on.**
-2. `git checkout sqlite-last`
-3. Follow "Postgres" in `docs/setup.md` of that version (`scripts/pg-import.sh check`, `dry`, `apply`) and check the board.
-4. `git checkout master && docker compose up -d --build`. Keep `taskboard.db` in the `taskboard-data` volume until you are
-   sure.
-
-The image published before 0.9.0 kept the file in the volume `doska-data`. Stop the old board, clone the repository, copy
-the volume, then follow the steps and stay with the `compose.yaml` of the clone:
-
-```bash
-docker run --rm -v doska-data:/from:ro -v taskboard-data:/to alpine cp -a /from/. /to/
-```
-
 ## Import from CSV
 
 Settings → Workspace → Import, for global administrators: up to 20 MB and 10,000 issues. A Jira export is recognised; for
@@ -420,14 +403,6 @@ With the published image the last line is `docker compose pull && docker compose
 - After `scripts/deploy.sh`: first `docker tag doska:previous doska:local`, then restore its `predeploy-*.dump`.
 - With the published image: set `DOSKA_TAG` to the previous version.
 - A version from before generated database passwords also needs its own `compose.yaml`.
-
-### From a version before 0.9.0
-
-- Set the password of `owner` before the update. Everyone signs in again once.
-- A board without a token is no longer open, also on `127.0.0.1`.
-- The time zone is UTC now. `docker compose exec postgres printenv TZ` prints the former one; put it into `TZ` in `.env`.
-- REST `/api/v1/projects/{key}/git/github` is replaced by `.../git/repos`, and by `/api/v1/git/servers/{server}/token` for
-  the token.
 
 ### Go and base images
 

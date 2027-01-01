@@ -665,11 +665,6 @@ func (t taskTx) DetachAll(ctx context.Context, sprint int64) error {
 	return err
 }
 
-func setSearch(ctx context.Context, tx *sql.Tx, id int64, text string) error {
-	_, err := tx.ExecContext(ctx, `UPDATE tasks SET search = ? WHERE id = ?`, text, id)
-	return err
-}
-
 type searchRow struct {
 	ID   int64  `json:"id"`
 	Text string `json:"text"`

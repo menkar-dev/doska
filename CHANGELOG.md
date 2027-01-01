@@ -158,9 +158,9 @@ The first public release.
 4. Give agents a pool role and set `TASKBOARD_ISSUE_SECRET`. The shared token still works; turn it off when no agent uses
    it.
 5. Rights stay as they were. Move a project to the ready permission scheme yourself, after the preview.
-6. SQLite is gone: [move the data to Postgres](docs/setup.md#coming-from-sqlite) first.
+6. SQLite is gone. A board in `taskboard.db` has to be moved to Postgres with the version tagged `sqlite-last` first.
 7. The default time zone is UTC. To keep yours, set `TZ` in `.env`.
-8. The REST addresses of the Git settings [have changed](docs/setup.md#from-a-version-before-090).
+8. The REST addresses of the Git settings have changed: `/api/v1/projects/{key}/git/repos`, and `/api/v1/git/servers/{server}/token` for the token.
 
 Details: [updating](docs/setup.md#update).
 

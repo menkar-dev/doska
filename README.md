@@ -48,7 +48,7 @@ Any other MCP client: `http://127.0.0.1:8095/mcp` with `Authorization: Bearer <t
 
 | | |
 |---|---|
-| [Setup](docs/setup.md) | settings, access, backups, updates, [moving from SQLite](docs/setup.md#coming-from-sqlite) |
+| [Setup](docs/setup.md) | settings, access, backups, updates |
 | [Permissions](docs/setup.md#permissions) | roles and rights |
 | [Git](docs/setup.md#git-branches-commits-pull-requests-and-tests-in-issues) | branches, pull requests and tests in an issue |
 | [Rules in Lua](docs/extensions.md) | checks and actions on a change |

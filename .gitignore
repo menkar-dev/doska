@@ -1,9 +1,6 @@
 # Local build, and the database of a run without Docker
 /taskboard
 /taskboard.exe
-*.db
-*.db-shm
-*.db-wal
 
 # The access token (TASKBOARD_TOKEN) is a secret
 .env

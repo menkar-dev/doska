@@ -18,8 +18,6 @@ services:
     ports:
       - "127.0.0.1:8095:8080"
     environment:
-      # names the directory of the attachments and session.key; the file itself is what a SQLite board leaves
-      DB_PATH: /data/taskboard.db
       ARCHIVE_DAYS: "7"
       SIMPLE_MAX_COLUMNS: ${SIMPLE_MAX_COLUMNS:-8}
       TZ: ${TZ:-UTC}

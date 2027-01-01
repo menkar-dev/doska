@@ -37,8 +37,6 @@ type mdRefs struct {
 }
 
 // Code, links and URLs become tokens at once, else #12 inside href would turn into a nested <a>.
-func inline(s string) string { return inlineRefs(s, nil) }
-
 func inlineRefs(s string, refs *mdRefs) string {
 	s = strings.ReplaceAll(s, "\uE000", "") // \uE000 (private use area) separates tokens and must not come from the input.
 	s = html.EscapeString(s)

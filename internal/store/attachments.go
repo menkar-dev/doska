@@ -222,7 +222,7 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	switch {
 	case spared > 0 && unknown:
 		log.Printf("уборка вложений пропущена: в базе нет ни одного вложения (демо не в счёт), а файлов в каталоге %d — они не тронуты; "+
-			"проверьте DB_PATH/DATABASE_URL или восстановите базу из копии", spared)
+			"проверьте DATA_DIR/DATABASE_URL или восстановите базу из копии", spared)
 	case spared > 0:
 		log.Printf("уборка вложений отложена: база восстановлена из копии %s, файлов без записи %d держатся ещё %s",
 			at, spared, (keep - time.Since(restored)).Round(time.Hour))

@@ -78,9 +78,9 @@ func sharedMode(ctx context.Context, st *store.Store, v string, outside bool) (w
 	return web.ParseSharedTokenMode(v)
 }
 
-// The cookie signing key sits next to the database, so a copy of the database does not carry it.
-func sessionKey(dbPath string) (key []byte, created bool, err error) {
-	path := filepath.Join(filepath.Dir(dbPath), "session.key")
+// The key that signs cookies is a file, so a copy of the database does not carry it.
+func sessionKey(dir string) (key []byte, created bool, err error) {
+	path := filepath.Join(dir, "session.key")
 	b, err := os.ReadFile(path)
 	if err == nil && len(b) >= 32 {
 		return b, false, nil

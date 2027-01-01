@@ -43,7 +43,7 @@ func TestResetSecondStepCommand(t *testing.T) {
 
 	cmd := exec.Command(os.Args[0], "-test.run=^TestResetSecondStepCommand$")
 	cmd.Env = append(os.Environ(), "TASKBOARD_TEST_RESET_CHILD="+url, "DATABASE_URL="+url, "DATABASE_PASSWORD_FILE=",
-		"DB_PATH="+t.TempDir()+"/taskboard.db", "TASKBOARD_TOKEN=", "TASKBOARD_ISSUE_SECRET=", "LISTEN_ADDR=127.0.0.1:0")
+		"DATA_DIR="+t.TempDir(), "TASKBOARD_TOKEN=", "TASKBOARD_ISSUE_SECRET=", "LISTEN_ADDR=127.0.0.1:0")
 	out, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "the second step of owner is off") {
 		t.Fatalf("%v: %s", err, out)

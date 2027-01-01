@@ -100,10 +100,6 @@ type getIn struct {
 	Verbose  bool     `json:"verbose,omitempty" jsonschema:"the former full response: the whole journal and whole texts (explicit comments, max_text and fields still apply; view, if given, wins)"`
 }
 
-type idIn struct {
-	ID any `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
-}
-
 type createIn struct {
 	Author        string         `json:"author" jsonschema:"your agent name (from claim_agent with the shared token)"`
 	Verbose       bool           `json:"verbose,omitempty" jsonschema:"the full response: the whole created card (default — short: id, key, status, updated_at, changed, ignored)"`

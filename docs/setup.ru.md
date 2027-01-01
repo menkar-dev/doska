@@ -36,6 +36,7 @@
 | Переменная | По умолчанию | Что значит |
 |---|---|---|
 | `DOSKA_DEMO` | `on` | `off`: новая доска без демо-проекта |
+| `DATA_DIR` | `/data` | папка вложений и `session.key` |
 | `BACKUP_KEEP` | `14` | через сколько дней, плюс один, убирать файлы удалённых вложений; не меньше `PG_BACKUP_KEEP` |
 | `ATTACH_MAX_MB`, `ATTACH_TOTAL_MB` | `10`, `2048` | предел одного вложения (1–1024) и всех (`0`: без предела) |
 | `TRUST_FORWARDED_PROTO` | `false` | `true` только за своим TLS-прокси, без `HTTPS_ONLY` |
@@ -58,7 +59,7 @@ echo 'PASSWORD' | docker exec -i doska /doska -set-password owner
 - Новый пароль отзывает токены человека; `-keep-tokens` или снятая галочка их оставляет.
 - Вход гаснет через 7 дней без обращений и не позже чем через 30.
 - Неудачные входы ограничены по адресу и логину; при постоянном переборе и верный пароль может получать 429.
-- Без Docker запускайте `./doska` с `DB_PATH` и `DATABASE_URL` доски, здесь и для остальных команд `/doska`.
+- Без Docker запускайте `./doska` с `DATA_DIR` и `DATABASE_URL` доски, здесь и для остальных команд `/doska`.
 
 Агенту нужны имя в «Настройки → Пользователи → Агенты» и роль в пуле (`dev`, `review`, `qa`, …). Он работает с
 [токеном агента](#токены-агентов) или с личным: `docker exec doska /doska -token-for ИМЯ`, показывается один раз.
@@ -361,25 +362,6 @@ docker compose run --rm --no-deps -v /путь/к/doska-backup-secret.asc:/resto
 Для более старой копии добавьте имя: `fetch taskboard-YYYYMMDD-HHMMSS.dump`. Затем восстановите, как в разделе
 [Резервные копии](#резервные-копии), без `prerestore`, вместе с вложениями.
 
-## Переход с SQLite
-
-Последняя версия, которая умеет перенести `taskboard.db` в Postgres, - git-тег `sqlite-last`:
-
-1. Если вы уже запускали эту версию, удалите созданную ею пустую базу:
-   `docker compose down && docker volume rm doska_pgdata`. **Никогда не делайте этого с доской, на которой работали.**
-2. `git checkout sqlite-last`
-3. Выполните раздел «Postgres» из `docs/setup.ru.md` той версии (`scripts/pg-import.sh check`, `dry`, `apply`) и проверьте
-   доску.
-4. `git checkout master && docker compose up -d --build`. Не удаляйте `taskboard.db` из тома `taskboard-data`, пока не
-   убедитесь.
-
-Образ, опубликованный до 0.9.0, хранил файл в томе `doska-data`. Остановите старую доску, склонируйте репозиторий,
-скопируйте том, затем выполните шаги и дальше пользуйтесь `compose.yaml` из клона:
-
-```bash
-docker run --rm -v doska-data:/from:ro -v taskboard-data:/to alpine cp -a /from/. /to/
-```
-
 ## Импорт из CSV
 
 «Настройки → Рабочее пространство → Импорт», для глобальных администраторов: до 20 МБ и 10 000 задач. Выгрузка Jira
@@ -428,14 +410,6 @@ git pull && docker compose up -d --build
 - После `scripts/deploy.sh`: сначала `docker tag doska:previous doska:local`, затем восстановите его `predeploy-*.dump`.
 - С опубликованным образом: задайте в `DOSKA_TAG` прежнюю версию.
 - Версии, вышедшей до создаваемых паролей базы, нужен и её `compose.yaml`.
-
-### С версии раньше 0.9.0
-
-- До обновления задайте пароль `owner`. Всем придётся один раз войти заново.
-- Доска без токена больше не открыта, и на `127.0.0.1` тоже.
-- Часовой пояс теперь UTC. Прежний печатает `docker compose exec postgres printenv TZ`; впишите его в `TZ` в `.env`.
-- Вместо REST `/api/v1/projects/{key}/git/github` теперь `.../git/repos`, а для токена
-  `/api/v1/git/servers/{server}/token`.
 
 ### Обновление Go и образов
 

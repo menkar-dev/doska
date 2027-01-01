@@ -283,10 +283,3 @@ func knownKey(key string) bool {
 func unfit(key string, args []any, out string) bool {
 	return strings.Contains(out, "%!") || len(args) == 0 && strings.Contains(i18n.Catalogs[i18n.DefaultLng][key], "%")
 }
-
-func nullKey(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}

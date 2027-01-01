@@ -21,8 +21,6 @@ func shortName(v string, n int) string {
 	return string([]rune(v)[:n-1]) + "…"
 }
 
-func VelocitySVG(v *service.VelocityDTO) template.HTML { return VelocitySVGLang(i18n.DefaultLng, v) }
-
 func VelocitySVGLang(lang string, v *service.VelocityDTO) template.HTML {
 	if v == nil || len(v.Sprints) == 0 {
 		return template.HTML(`<p class="muted small">` + store.Esc(i18n.Tr(lang, "vel.empty")) + `</p>`)
@@ -68,10 +66,6 @@ func FlowLabelUI(lang string, names i18n.Names, c string) string {
 		return v
 	}
 	return i18n.Tr(lang, "cat."+c)
-}
-
-func FlowSVG(f *service.FlowDTO) template.HTML {
-	return FlowSVGLang(i18n.DefaultLng, f, i18n.FallbackNames(i18n.DefaultLng))
 }
 
 func FlowSVGLang(lang string, f *service.FlowDTO, names i18n.Names) template.HTML {

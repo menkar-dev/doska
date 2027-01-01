@@ -49,7 +49,7 @@ DOSKA_ISSUE_SECRET_FILE=~/.config/doska/issue.secret scripts/claude-setup.sh
 
 | | |
 |---|---|
-| [Настройка](docs/setup.ru.md) | настройки, доступ, копии, обновление, [переход с SQLite](docs/setup.ru.md#переход-с-sqlite) |
+| [Настройка](docs/setup.ru.md) | настройки, доступ, копии, обновление |
 | [Права](docs/setup.ru.md#права) | роли и права |
 | [Git](docs/setup.ru.md#git-ветки-коммиты-pull-request-и-тесты-в-задачах) | ветки, pull request и тесты в задаче |
 | [Правила на Lua](docs/extensions.ru.md) | проверки и действия при изменении |

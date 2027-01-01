@@ -16,9 +16,9 @@ import (
 
 const healthSecretEnv = "TASKBOARD_HEALTH_SECRET"
 
-// Next to the database, where the process can surely write; only it reads it (doska -health).
-func healthSecretPath(dbPath string) string {
-	return filepath.Join(filepath.Dir(dbPath), "health.secret")
+// Only this program reads it (doska -health).
+func healthSecretPath(dir string) string {
+	return filepath.Join(dir, "health.secret")
 }
 
 func newHealthSecret() string { return rand.Text() }
@@ -39,7 +39,7 @@ func writeSecret(path, secret string) error {
 func runHealth() int {
 	secret := os.Getenv(healthSecretEnv)
 	if secret == "" {
-		b, err := os.ReadFile(healthSecretPath(env("DB_PATH", "/data/taskboard.db")))
+		b, err := os.ReadFile(healthSecretPath(dataDir()))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1

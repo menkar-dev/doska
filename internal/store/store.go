@@ -154,13 +154,7 @@ func likeEscape(s string) string {
 
 type Patch = issue.Patch
 
-func optID(p *int64) string { return issue.OptID(p) }
-
 func OptStr(s string) string { return issue.OptStr(s) }
-
-func textChange(field Fld, old string, reason Paren) i18n.M {
-	return issue.TextChange(field, old, reason)
-}
 
 type (
 	BulkFailure  = issue.BulkFailure

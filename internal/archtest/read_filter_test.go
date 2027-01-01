@@ -130,7 +130,6 @@ var unfiltered = reasons(map[string][]string{
 		"store/workflow_repo.go:movableQuery",
 		"store/worklog_repo.go:worklogTx.DeleteWorklog",
 	},
-	"проверка перед стартом: есть ли на доске хоть что-то": {"store/pgstore.go:HoldsBoard"},
 	"только администратору": {
 		"store/user_repo.go:userRepo.LastSeen",
 		"store/workflow_repo.go:workflowRepo.StatusCounts",

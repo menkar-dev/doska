@@ -60,21 +60,6 @@ const (
 // Only the schema owner migrates: taskboard_app has DML only.
 var ErrSchemaBehind = errors.New("the database schema is older than this binary")
 
-// HoldsBoard reports whether the database has any project or issue. It only reads, so it also works before the migrations.
-func HoldsBoard(ctx context.Context, url string) (bool, error) {
-	db, err := openPGDB(url)
-	if err != nil {
-		return false, err
-	}
-	defer db.Close()
-	var held bool
-	if err := db.QueryRowContext(ctx, `SELECT to_regclass('public.tasks') IS NOT NULL AND to_regclass('public.projects') IS NOT NULL`).Scan(&held); err != nil || !held {
-		return false, err
-	}
-	err = db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tasks) OR EXISTS (SELECT 1 FROM projects)`).Scan(&held)
-	return held, err
-}
-
 // Runs no DDL and takes no lock, so it works as taskboard_app too.
 func OpenPG(url string, archiveAfter time.Duration) (*Store, error) {
 	db, err := openPGDB(url)

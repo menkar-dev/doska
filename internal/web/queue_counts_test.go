@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/view"
 
 	"github.com/menkar-dev/doska/internal/service"
@@ -64,7 +65,7 @@ func TestQueueCountsApartFromWork(t *testing.T) {
 	if got := f.Days[0].Values; got["active"] != 1 || got["queue"] != 2 || got["waiting"] != 1 || got["backlog"] != 1 {
 		t.Fatalf("срез: %+v", got)
 	}
-	svg := string(view.FlowSVG(f))
+	svg := string(view.FlowSVGLang(i18n.DefaultLng, f, i18n.FallbackNames(i18n.DefaultLng)))
 	if !strings.Contains(svg, `class="c-queue"`) || !strings.Contains(svg, `class="c-active"`) {
 		t.Fatalf("CFD: %s", svg)
 	}
