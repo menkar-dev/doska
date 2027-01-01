@@ -1810,11 +1810,14 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
   .grp-own > summary { font-size: var(--fs-xs); }
   .yt-seg > .grp-own, :lang(ru) .yt-seg > .grp-own { width: 56px; }
 }
-/* no row has room for everything: with own fields the word of the switch goes and the fold button keeps its icon */
+/* no row has room for everything: the word of the switch goes, and on a narrower screen the fold button keeps its icon only */
 .grp-tools:has(.grp-own) .yt-lbl { font-size: 0; gap: 0; }
-.grp-tools:has(.grp-own) .grp-fold { min-width: 0; padding: 0 8px; }
-.grp-tools:has(.grp-own) kbd { display: none; }
-.grp-tools:has(.grp-own) [data-fold-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 1499px) {
+  .grp-tools:has(.grp-own) .grp-fold { min-width: 0; padding: 0 8px; }
+  .grp-tools:has(.grp-own) kbd { display: none; }
+  .grp-tools:has(.grp-own) [data-fold-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 1500px) { .grp-tools:has(.grp-own):not(:has(.grp-fold)):not(.yt-bform *) { padding-left: 164px; } }
 .grp-fold { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; min-width: 156px; padding: 0 10px 0 8px; font-size: var(--fs-s); color: var(--ink-2); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
 .grp-tools { position: relative; min-height: 30px; align-self: center; }
 .grp-fold svg { width: 16px; height: 16px; flex: none; }
