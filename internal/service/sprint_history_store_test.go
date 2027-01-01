@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -63,7 +64,10 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	if b == nil || b.Points == nil || *b.Points != 3 || b.Task.Category == "done" {
 		t.Fatalf("переоткрытая b: %+v", b)
 	}
-	if h.Sprint.DonePoints != 9 || h.Sprint.Done != 3 {
+	if c := HasID(h.Undone, w.C); c == nil || c.Points == nil || *c.Points != 8 {
+		t.Fatalf("SP хвоста поплыли: %+v", c)
+	}
+	if h.Sprint.DonePoints != 9 || h.Sprint.Done != 3 || h.Sprint.Points != 17 {
 		t.Fatalf("сводка поплыла: %+v", h.Sprint)
 	}
 	if a := HasID(h.Done, w.A); a == nil || a.Points == nil || *a.Points != 5 || a.Task.Title != "Новое название" {
@@ -137,7 +141,7 @@ func TestSprintHistoryFilters(t *testing.T) {
 		t.Helper()
 		ok := len(got) == len(want)
 		for _, id := range want {
-			ok = ok && hasInt(got, id)
+			ok = ok && slices.Contains(got, id)
 		}
 		if !ok {
 			t.Fatalf("получили %v, ждали %v", got, want)
@@ -155,15 +159,6 @@ func TestSprintHistoryFilters(t *testing.T) {
 	if h.Shown != 1 || h.Total != 4 || h.DoneN != 1 || h.DoneSP != 3 || h.UndoneN != 0 {
 		t.Fatalf("счётчики отобранного: shown %d total %d done %d/%d", h.Shown, h.Total, h.DoneN, h.DoneSP)
 	}
-}
-
-func hasInt(a []int64, v int64) bool {
-	for _, x := range a {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 func TestSprintHistoryNavigation(t *testing.T) {

@@ -117,6 +117,9 @@ func TestHostAllowedPortsAndIPv6(t *testing.T) {
 			t.Errorf("hostAllowed(%q) = %v, ждали %v", host, got, want)
 		}
 	}
+	if !hostAllowed([]string{"*"}, "anything") {
+		t.Error("* не пускает любой хост")
+	}
 }
 
 func TestCSRFVariants(t *testing.T) {

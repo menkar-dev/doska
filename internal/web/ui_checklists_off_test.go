@@ -238,10 +238,17 @@ func TestBrowserChecklistSettings(t *testing.T) {
 			u.Errorf("в настройках остался редактор пунктов: %d полей", n)
 		}
 		dor := `[data-cl-editors] [data-cl=cf_dor] `
+		if !u.jsBool(`document.querySelector("` + dor + `[data-cl-mode]").disabled`) {
+			u.Errorf("режим доступен у выключенного списка")
+		}
 		u.clickJS(dor + `[data-cl-on]`)
 		u.setValue(dor+`[data-cl-mode]`, "block")
+		if s := settingsState(u, "#checklists"); s != "Unsaved changes" {
+			u.Errorf("состояние %q", s)
+		}
 		u.clickJS(`[data-cl-save]`)
 		u.waitToast("Checklists saved", false)
+		u.wait("Saved", `/^Saved \d/.test(document.querySelector("#checklists [data-state]").textContent.trim())`)
 		if got := u.clGet("cfg")["cf_dor"]; !got.Enabled || got.Mode != "block" {
 			u.Fatalf("сохранено не то: %+v", got)
 		}
@@ -455,34 +462,6 @@ func TestBrowserChecklistEnglishOnly(t *testing.T) {
 		if m := u.jsStr(cyr("#ack-dialog")); m != "" {
 			u.Errorf("кириллица в диалоге: %q", m)
 		}
-	})
-}
-
-// UI_SHOTS=directory
-func TestBrowserChecklistShots(t *testing.T) {
-	dir := os.Getenv("UI_SHOTS")
-	if dir == "" {
-		t.Skip("UI_SHOTS не задан")
-	}
-	os.MkdirAll(dir, 0o755)
-	uiTest(t, func(u *U) {
-		clProject(u, "shot", nil, nil)
-		a := u.task("shot", "Checklists on the card", map[string]any{"status": "doing", "estimate": 3, "description": "Both lists are enabled in this project."})
-		clSet(u, "shot", clOn("warn", "Acceptance criteria are checkable items", "Platform label, epic and estimate are set", "Spec link, or «no spec impact» stated", "Dependencies are linked as blocked_by"),
-			clOn("block", "Review passed: no BLOCKER or SHOULD-FIX", "Tests are green, with numbers", "Autotests for the new behaviour are added", "Docs are updated"))
-		u.api("PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"fields": map[string]any{
-			"cf_dor": map[string]any{"check": []string{"i1", "i2", "i3"}},
-			"cf_dod": map[string]any{"check": []string{"i1"}}}}, nil)
-		u.login()
-		u.viewport(1440, 1000)
-		u.dark(false)
-		u.openIssue(a.ID)
-		u.js(`document.querySelector(".yt-cl[data-checklist=cf_dor]").open = true`, nil)
-		u.shot(filepath.Join(dir, "issue-light.png"), 1440)
-		u.open("/settings/projects/shot")
-		u.wait("редакторы", `document.querySelectorAll("[data-cl-editors] [data-cl]").length === 2`)
-		u.js(`document.querySelector("[data-checklists]").scrollIntoView()`, nil)
-		u.shot(filepath.Join(dir, "settings-light.png"), 1440)
 	})
 }
 

@@ -114,6 +114,7 @@ func TestTwoBrowsersEditsAttributedToEach(t *testing.T) {
 			}
 		}
 	}
+	alice.want(t, "POST", "/api/tasks", map[string]any{"title": "x", "project": "lab", "author": "carol"}, 400)
 }
 
 func jsonID(id int64) string { b, _ := json.Marshal(id); return string(b) }

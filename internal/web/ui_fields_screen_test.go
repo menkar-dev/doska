@@ -4,14 +4,10 @@ package web
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/menkar-dev/doska/internal/store"
 )
@@ -224,56 +220,5 @@ func TestBrowserScreenHidesAndOrders(t *testing.T) {
 		u.wait("у задачи Value в форме", value+` !== "none"`)
 		u.js(`const f = document.querySelector("#dlg-issue form"); f.elements.type.value = "bug"; f.elements.type.dispatchEvent(new Event("change", {bubbles: true}))`, nil)
 		u.wait("у бага Value в форме нет", value+` === "none"`)
-	})
-}
-
-// Only with FIELD_SHOTS=directory.
-func TestBrowserFieldShots(t *testing.T) {
-	dir := os.Getenv("FIELD_SHOTS")
-	if dir == "" {
-		t.Skip("FIELD_SHOTS не задан")
-	}
-	uiTest(t, func(u *U) {
-		w := u.screenWorld()
-		u.api("PUT", "/api/v1/field-config?project=demo&type=bug", map[string]any{"fields": []any{
-			map[string]any{"key": "cf_environment", "required": true}}}, nil)
-		u.patch(w.id, map[string]any{"fields": map[string]any{"cf_environment": "production", "cf_areas": []string{"checkout", "delivery"},
-			"cf_build": "2.4.1", "cf_customers_hit": 128, "cf_seen_on": "2026-03-04", "cf_tester": "mia",
-			"cf_report": "https://example.org/report/17", "cf_steps_to_reproduce": "Add a coupon\nPress Pay"}})
-		snap := func(name string) {
-			time.Sleep(200 * time.Millisecond)
-			var out struct {
-				Data string `json:"data"`
-			}
-			if err := u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png"}, &out); err != nil {
-				u.Fatalf("%v", err)
-			}
-			b, _ := base64.StdEncoding.DecodeString(out.Data)
-			os.WriteFile(filepath.Join(dir, name+".png"), b, 0o644)
-		}
-		for _, v := range []struct {
-			name string
-			w, h int
-			dark bool
-		}{{"desktop", 1280, 1100, false}, {"phone", 390, 844, false}, {"desktop-dark", 1280, 1100, true}, {"phone-dark", 390, 844, true}} {
-			u.dark(v.dark)
-			u.viewport(v.w, v.h)
-			u.openIssue(w.id)
-			snap("issue-" + v.name)
-			if v.w < 700 {
-				u.click(".yt-fields [data-more-fields]")
-				u.shot(filepath.Join(dir, "issue-all-"+v.name+".png"), v.w)
-				u.viewport(v.w, v.h)
-			}
-			u.open("/backlog?project=demo")
-			u.key("n")
-			u.wait("форма", `!!document.querySelector("#dlg-issue[open] form[data-screen]")`)
-			u.js(`const f = document.querySelector("#dlg-issue form"); f.elements.type.value = "bug"; f.elements.type.dispatchEvent(new Event("change", {bubbles: true})); f.elements.title.value = "Basket loses an item"`, nil)
-			u.wait("обязательное", `!!document.querySelector("#dlg-issue .f-req")`)
-			snap("create-" + v.name)
-			u.click("#dlg-issue [data-create-more]")
-			snap("create-all-" + v.name)
-			u.click("#dlg-issue [data-create-more]")
-		}
 	})
 }

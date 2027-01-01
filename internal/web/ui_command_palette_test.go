@@ -46,10 +46,6 @@ func (u *U) cmdPick(ids ...int64) {
 	}
 }
 
-func (u *U) cmdState() string {
-	return u.jsStr(`document.getElementById("cmd-root") ? document.getElementById("cmd-root").dataset.state : "closed"`)
-}
-
 func (u *U) cmdType(s string) {
 	u.js(`(() => { const i = document.querySelector(".yt-cmd input"); i.focus(); i.select(); })()`, nil)
 	u.key("Backspace")

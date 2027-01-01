@@ -22,11 +22,14 @@ func TestBrowserSprintPencilOpensEdit(t *testing.T) {
 		u.project("alpha", "Альфа")
 		act := u.sprint("alpha", "Идущий", nil)
 		u.startSprint(act.ID)
-		plan := u.sprint("alpha", "План", nil)
+		plan := u.sprint("alpha", "План", map[string]any{"start_date": "2027-01-04", "end_date": "2027-01-18"})
 		u.login()
 		u.open("/sprints?project=alpha")
 		if n := u.count("article.sprint button[data-sprint-edit-open]"); n != 2 {
 			u.Errorf("карандашей %d, ждали по одному у двух спринтов", n)
+		}
+		if n := u.count(`article[data-sprint="` + id(plan.ID) + `"] input[name=end_date]`); n != 1 {
+			u.Errorf("полей «конец» у запланированного спринта: %d, ждали одно", n)
 		}
 		for _, sp := range []*store.Sprint{act, plan} {
 			art := `article[data-sprint="` + id(sp.ID) + `"]`
@@ -62,5 +65,8 @@ func TestBrowserSprintPencilOpensEdit(t *testing.T) {
 			u.Errorf("имя после сохранения: %q", s.Name)
 		}
 		u.wait("после сохранения — просмотр с новым именем", `!document.querySelector('`+art+` details.rel-edit').open && document.querySelector('`+art+` header > h2').textContent.includes("План-2")`)
+		if !u.jsBool(`document.querySelector('article[data-sprint="` + id(act.ID) + `"] details.rel-edit').open`) {
+			u.Errorf("раскрытая «Изменить» другого спринта закрылась после сохранения")
+		}
 	})
 }

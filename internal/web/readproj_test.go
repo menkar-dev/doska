@@ -216,6 +216,10 @@ func TestRESTReadDefaultsUnchanged(t *testing.T) {
 	call(t, ts, "GET", "/api/tasks/"+f.key+"?fields=nope", nil, 400)
 	call(t, ts, "GET", "/api/tasks?max_text=x", nil, 400)
 	call(t, ts, "GET", "/api/tasks?view=dev", nil, 400)
+	if got := call(t, ts, "GET", "/api/tasks/"+f.key+"?view=qa", nil, 400); !strings.Contains(string(got), "MCP") {
+		t.Fatalf("view по REST: нет подсказки про MCP: %s", got)
+	}
+	call(t, ts, "GET", "/api/tasks/"+f.key+"?view=nope", nil, 400)
 }
 
 func TestRESTReadProjectionRespectsAccess(t *testing.T) {

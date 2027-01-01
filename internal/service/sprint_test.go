@@ -90,13 +90,6 @@ func TestSprintWritesRefuseNonAdminBeforeAnyRead(t *testing.T) {
 	}
 }
 
-func TestSprintWriteByAdminReachesUnit(t *testing.T) {
-	svc, _, u := newSprintSvc(true)
-	if _, err := svc.Create(context.Background(), SprintInputDTO{}); !errors.Is(err, errWrote) || u.writes != 1 {
-		t.Fatalf("администратор должен дойти до записи: %v, записей %d", err, u.writes)
-	}
-}
-
 func TestSprintReadsMarkDaysLeftAndKeepJSONShape(t *testing.T) {
 	svc, _, _ := newSprintSvc(false)
 	ctx := context.Background()

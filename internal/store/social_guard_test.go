@@ -39,7 +39,6 @@ var socialWrites = []struct {
 }
 
 var kitSocialWrites = map[string]string{
-	"sprint_tails_kit.go": "фикстура базы до миграции хвостов закрытых спринтов",
 }
 
 const socialSQLMsg = "вне репозитория"

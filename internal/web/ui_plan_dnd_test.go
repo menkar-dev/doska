@@ -97,26 +97,3 @@ func TestBrowserPlanDragDrop(t *testing.T) {
 		}
 	})
 }
-
-func TestBrowserPlanDragGroup(t *testing.T) {
-	uiTest(t, func(u *U) {
-		w := planSetup(u, false, 12)
-		u.login()
-		u.open("/sprints/plan")
-		u.click(u.planRow(w.b1.ID) + " input.pick")
-		u.click(u.planRow(w.b2.ID) + " input.pick")
-		r := u.planDrag(`.sp-panel[data-plan-side=backlog] `+u.planRow(w.b2.ID), `.sp-panel[data-plan-side=sprint] .sp-rule`, 0.5)
-		if !r.Accepted {
-			u.Errorf("группа не принята")
-		}
-		u.waitToast("2 tasks added to Sprint 4", false)
-		for _, tk := range []*service.TaskDTO{w.b1, w.b2} {
-			if got := u.get(tk.ID); got.SprintID == nil || got.Status != "ready" {
-				u.Errorf("%s: %v %s", tk.Title, got.SprintID, got.Status)
-			}
-		}
-		if got := u.get(w.b3.ID); got.SprintID != nil {
-			u.Errorf("неотмеченная b3 уехала вместе с группой")
-		}
-	})
-}

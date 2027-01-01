@@ -55,6 +55,12 @@ func TestDashboard(t *testing.T) {
 	if len(d.WaitingOnMe) != 2 || d.WaitingOnMe[0].Task.ID != w || d.WaitingOnMe[1].Task.ID != c || d.WaitingOnMe[1].Reason != "waits for INF-1" {
 		t.Fatalf("ждут меня: %+v", d.WaitingOnMe)
 	}
+	if d.WaitingOnMe[0].Reason != d.WaitingOnMe[0].Task.StatusLabel {
+		t.Errorf("причина у статуса «ждёт owner»: %q", d.WaitingOnMe[0].Reason)
+	}
+	if n := d.BoardCounts[len(d.BoardCounts)-1]; n.Key != "blocked" || n.N != 1 {
+		t.Errorf("заблокированных на доске: %+v", n)
+	}
 	if len(d.Blockers) != 1 || d.Blockers[0].Task.ID != a || len(d.Blockers[0].Blocked) != 1 || d.Blockers[0].Blocked[0] != c {
 		t.Fatalf("блокеры: %+v", d.Blockers)
 	}

@@ -238,26 +238,29 @@ doska.validate "table" { event = "status", stop = true, say = "table" }`, nil)
 	}
 }
 
-// Failures count per package: a working check does not hide one that breaks on every write.
+// Failures count per package: neither a working check nor a working status rule hides one that breaks on every write.
 func TestBrokenCheckIsCounted(t *testing.T) {
-	p, prog, err := compiled(t, `
+	p, prog, err := compiled(t, `doska.rule.status(function() end)
 doska.validate "bad" { event = "status", run = function(e) error("oops") end }
 doska.validate "good" { event = "status", run = function(e) end }`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &Rule{ID: "demo", Name: "Demo", Rules: p.Rules, Program: prog, Projects: map[string]bool{"infra": true}}
+	r := &Rule{ID: "demo", Name: "Demo", Rules: p.Rules, Program: prog, Projects: map[string]bool{"infra": false}}
 	g := &Registry{Persist: func(context.Context, issue.RuleReport) {}}
 	g.Set([]*Rule{r})
 	for range MaxFails {
+		if !g.Active() {
+			t.Fatal("turned off too early")
+		}
 		s := g.Begin()
 		if got := answers(t, s, &made{}, change()); !strings.HasPrefix(got, "broken") {
 			t.Fatal(got)
 		}
 		s.End(context.Background())
 	}
-	if r.Fails != MaxFails {
-		t.Errorf("%d failures counted", r.Fails)
+	if r.Fails != MaxFails || g.Active() {
+		t.Errorf("%d failures counted, active %v", r.Fails, g.Active())
 	}
 }
 
@@ -348,30 +351,6 @@ doska.validate "b" { event = "sprint.leave", why = "moved", settings = { on = tr
 		}
 	}
 	t.Log(strings.Join(got[2:], "\n"))
-}
-
-// A status rule that works does not forgive a check that fails at every move.
-func TestStatusRuleDoesNotForgiveACheck(t *testing.T) {
-	p, prog, err := compiled(t, `doska.rule.status(function() end)
-doska.validate "bad" { event = "status", run = function() error("oh") end }`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	g := &Registry{}
-	g.Set([]*Rule{{ID: "demo", Name: "Demo", Rules: p.Rules, Program: prog, Projects: map[string]bool{"infra": false}, Settings: map[string]map[string]any{"infra": {}}}})
-	for range MaxFails {
-		if !g.Active() {
-			t.Fatal("turned off too early")
-		}
-		s := g.Begin()
-		if _, err := issue.Ask(context.Background(), &made{}, s, issue.Change{Event: "status", Task: 1, State: &issue.State{Project: "infra"}, To: &workflow.WStatus{Key: "done"}}); err != nil {
-			t.Fatal(err)
-		}
-		s.End(context.Background())
-	}
-	if g.Active() {
-		t.Error("a check that always fails does not turn the package off")
-	}
 }
 
 func TestLimitsOfTables(t *testing.T) {

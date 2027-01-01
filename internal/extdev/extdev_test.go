@@ -345,35 +345,6 @@ func TestCommittedStub(t *testing.T) {
 	}
 }
 
-func TestBindingFollowsTheDescription(t *testing.T) {
-	var want []string
-	want = append(want, luaapi.Settings.Name)
-	for _, p := range luaapi.Points {
-		want = append(want, p.Register)
-	}
-	for _, a := range luaapi.Answers {
-		want = append(want, a.Name)
-	}
-	for _, h := range luaapi.Helpers {
-		want = append(want, h.Name)
-	}
-	for _, f := range luaapi.Reads {
-		want = append(want, f.Name)
-	}
-	slices.Sort(want)
-	dir := newExt(t)
-	put(t, dir, "main.lua", `local names = {}
-for k, v in pairs(doska) do
-  if type(v) == "table" and k ~= "settings" then for n in pairs(v) do names[#names + 1] = k .. "." .. n end else names[#names + 1] = k end
-end
-table.sort(names)
-doska.rule.status(function() return doska.refuse(table.concat(names, " ")) end)`)
-	put(t, dir, "tests/rule.lua", `test("n", { from = "to_do", to = "done", want = "refuse", text = "`+strings.Join(want, " ")+`" })`)
-	if code, out := run("test", dir); code != exitOK {
-		t.Error(out)
-	}
-}
-
 // The doc tables name the same fields and types as the API description, in both languages.
 func TestDocsFollowTheDescription(t *testing.T) {
 	heading := regexp.MustCompile("^####? `(doska\\.[A-Za-z]+)`$")

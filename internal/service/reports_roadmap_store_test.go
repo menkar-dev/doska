@@ -43,7 +43,7 @@ func TestRoadmapDerivesDates(t *testing.T) {
 	if it := got[own]; it.Start != "2026-05-01" || it.End != "2026-05-15" || it.StartFrom != "start_date" || it.EndFrom != "due" || !it.Overdue {
 		t.Fatalf("свои даты: %+v", it)
 	}
-	if it := got[kids]; it.Start != "2026-05-05" || it.End != "2026-06-20" || it.StartFrom != "subtasks" || it.Children != 2 || it.Done != 1 || it.Pct != 50 {
+	if it := got[kids]; it.Start != "2026-05-05" || it.End != "2026-06-20" || it.StartFrom != "subtasks" || it.EndFrom != "subtasks" || it.Children != 2 || it.Done != 1 || it.Pct != 50 {
 		t.Fatalf("по подзадачам: %+v", it)
 	}
 	if it := got[byVer]; it.End != "2026-07-01" || it.EndFrom != "version" {

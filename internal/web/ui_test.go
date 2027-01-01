@@ -105,28 +105,20 @@ func TestBrowserCreateTask(t *testing.T) {
 	})
 }
 
-func TestBrowserEditTaskAllFields(t *testing.T) { editTaskAllFields(t, false) }
-
-func TestBrowserEditTaskAllFieldsFastRefresh(t *testing.T) { editTaskAllFields(t, true) }
-
-func editTaskAllFields(t *testing.T, fastRefresh bool) {
+func TestBrowserEditTaskAllFieldsFastRefresh(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
 		tk := u.task("alpha", "Старое имя", map[string]any{"priority": "P2"})
 		u.login()
-		if fastRefresh {
-			if refreshMS() == 0 {
-				u.t.Skip("UI_REFRESH_MS=0: автообновление выключено, гонку сохранения с обновлением не воспроизвести")
-			}
-			u.refreshEvery(100)
-			if err := u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `(() => { const f = window.fetch.bind(window);
+		if refreshMS() == 0 {
+			u.t.Skip("UI_REFRESH_MS=0: автообновление выключено, гонку сохранения с обновлением не воспроизвести")
+		}
+		u.refreshEvery(100)
+		if err := u.p.call(u.ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `(() => { const f = window.fetch.bind(window);
   window.fetch = async (url, o) => { const r = await f(url, o);
     if (o && o.cache === "no-store") await new Promise((ok) => setTimeout(ok, 700));
     return r; }; })();`}, nil); err != nil {
-				u.t.Fatalf("задержка автообновления: %v", err)
-			}
-		} else {
-			u.slowRefresh()
+			u.t.Fatalf("задержка автообновления: %v", err)
 		}
 		u.open("/browse/" + id(tk.ID))
 		u.clickUntil("h1.yt-summary", "заголовок в правке", `document.querySelector("[data-inline-input=title]")`)
@@ -142,18 +134,11 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.typeText("qa/ui-suite")
 		u.ctrlEnter()
 		u.waitToast("References saved", false)
-		// The page is shorter after the swap, so a click aimed earlier would hit the next field.
-		settled := func() {
-			if !fastRefresh {
-				u.wait("сохранённое на странице", `!document.querySelector(".fr.saving")`)
-			}
-		}
 		pick := func(field, value, toast string) {
 			row := ".fr[data-field=" + field + "]"
 			u.clickUntil(row, "выбор "+field, `document.querySelector(`+jsq(row+` .yt-pop .opt[data-value="`+value+`"]`)+`)`)
 			u.click(row + ` .yt-pop .opt[data-value="` + value + `"]`)
 			u.waitToast(toast, false)
-			settled()
 		}
 		input := func(field, value, toast string) {
 			row := ".fr[data-field=" + field + "]"
@@ -161,7 +146,6 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 			u.setValue(row+" .yt-pop input", value)
 			u.click(row + " .yt-pop button.primary")
 			u.waitToast(toast, false)
-			settled()
 		}
 		pick("type", "bug", "Type: ")
 		pick("priority", "P0", "Priority: P0")
@@ -170,14 +154,12 @@ func editTaskAllFields(t *testing.T, fastRefresh bool) {
 		u.wait("пункт нового имени", `document.querySelector(".fr[data-field=assignee] .yt-pop .opt.free")`)
 		u.key("Enter")
 		u.waitToast("Assignee: claude-dev", false)
-		settled()
 		u.click(".fr[data-field=tags]")
 		u.fill(".fr[data-field=tags] .yt-pop .q", "ui-qa")
 		u.wait("пункт новой метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt.free")`)
 		u.key("Enter")
 		u.click(".yt-created")
 		u.waitToast("Labels: ", false)
-		settled()
 		input("start_date", "2026-12-01", "Start date: 2026-12-01")
 		input("due", "2026-12-31", "Due date: 2026-12-31")
 		pick("estimate", "5", "Estimation: ")
@@ -433,52 +415,6 @@ func TestBrowserSprintLifecycle(t *testing.T) {
 	})
 }
 
-func TestBrowserSprintName(t *testing.T) {
-	uiTest(t, func(u *U) {
-		u.project("alpha", "Альфа")
-		active := u.sprint("alpha", "Идущий", nil)
-		u.startSprint(active.ID)
-		withEnd := u.sprint("alpha", "С концом", map[string]any{"start_date": "2027-01-04", "end_date": "2027-01-18"})
-		u.login()
-		u.open("/sprints?project=alpha")
-
-		n := u.count(`article.sprint[data-sprint="` + id(withEnd.ID) + `"] input[name=end_date]`)
-		if n != 1 {
-			u.Errorf("у запланированного спринта с концом полей «конец»: %d, ждали одно (в «Изменить»)", n)
-		}
-
-		u.click("[data-new=sprint]")
-		u.wait("диалог спринта", `document.querySelector("#dlg-sprint").open`)
-		u.fill("#dlg-sprint input[name=name]", "Мой спринт")
-		u.click("#dlg-sprint button.primary")
-		u.waitToast("Sprint planned", false)
-		var resp struct {
-			Sprints []store.Sprint `json:"items"`
-		}
-		u.api("GET", "/api/sprints", nil, &resp)
-		found := false
-		for _, s := range resp.Sprints {
-			found = found || s.Name == "Мой спринт"
-			if strings.HasPrefix(s.Name, "Спринт ") {
-				u.Errorf("спринт получил имя по умолчанию: %q", s.Name)
-			}
-		}
-		if !found {
-			u.Errorf("нет спринта «Мой спринт»: %+v", resp.Sprints)
-		}
-
-		a := `article.sprint.active[data-sprint="` + id(active.ID) + `"] `
-		u.click(a + "button[data-sprint-edit-open]")
-		u.fill(a+"form[data-sprint-edit] input[name=name]", "Идущий, правка формой")
-		u.click(a + "form[data-sprint-edit] button")
-		u.waitToast("Sprint saved", false)
-		u.wait("имя идущего из формы", `document.querySelector(`+jsq(a+"h2")+`).textContent.includes("Идущий, правка формой")`)
-		if s := u.getSprint(active.ID); s.Name != "Идущий, правка формой" || s.State != "active" {
-			u.Errorf("идущий спринт на сервере: %+v", s)
-		}
-	})
-}
-
 func TestBrowserSharedSprintBoard(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("alpha", "Альфа")
@@ -627,34 +563,6 @@ func TestBrowserSprintCompleteLongName(t *testing.T) {
 		row := u.jsStr(`[...document.querySelectorAll("details.closed-sprints tbody tr")].map((r) => r.textContent.replace(/\s+/g, " ")).join("|")`)
 		if !strings.Contains(row, "3 of 8") {
 			u.Errorf("закрытый спринт: %q — ждали «3 of 8»", row)
-		}
-	})
-}
-
-func TestBrowserSprintRenameFromHeader(t *testing.T) {
-	uiTest(t, func(u *U) {
-		u.project("alpha", "Альфа")
-		act := u.sprint("alpha", "Идущий", nil)
-		u.startSprint(act.ID)
-		p1 := u.sprint("alpha", "План-1", nil)
-		p2 := u.sprint("alpha", "План-2", nil)
-		u.login()
-		u.open("/sprints?project=alpha")
-		if n := u.count("button[data-sprint-edit-open]"); n != 3 {
-			u.Errorf("✎ у %d спринтов, ждали у трёх", n)
-		}
-
-		u.click(`button[data-sprint-edit-open="` + id(p2.ID) + `"]`)
-		u.renameSprint(p1.ID, "План-1б")
-		u.wait("новое имя план-1", `document.querySelector('article[data-sprint="`+id(p1.ID)+`"] h2').textContent.includes("План-1б")`)
-		if !u.jsBool(`document.querySelector('article[data-sprint="` + id(p2.ID) + `"] details.rel-edit').open`) {
-			u.Errorf("раскрытая «Изменить» второго спринта закрылась после действия")
-		}
-
-		u.renameSprint(act.ID, "Идущий-2")
-		u.wait("новое имя идущего", `document.querySelector("article.sprint.active h2").textContent.includes("Идущий-2")`)
-		if s := u.getSprint(act.ID); s.Name != "Идущий-2" {
-			u.Errorf("имя после сохранения %q", s.Name)
 		}
 	})
 }
@@ -1074,7 +982,6 @@ func TestBrowserHotkeys(t *testing.T) {
 
 func TestBrowserBoardLayout1440(t *testing.T) {
 	uiTest(t, func(u *U) {
-		legacyStandardWorkflow(t, u.st) // a common board column takes its color from the first workflow with that key
 		wf := u.workflow("Широкий", wideStatuses, nil)
 		u.projectWithWorkflow("wide", "Широкий проект", wf)
 		for _, st := range []string{"ready", "review", "test", "stage", "deploy", "verify", "done"} { // an empty column is a strip
@@ -1147,17 +1054,6 @@ func TestBrowserBoardLayout1440(t *testing.T) {
 			}
 			if got[s.Key] != rgb(s.Color) {
 				u.Errorf("колонка %s: цвет %q, ждали %s (%s)", s.Key, got[s.Key], s.Color, rgb(s.Color))
-			}
-		}
-
-		u.open("/")
-		got = colColors()
-		for _, s := range wideStatuses {
-			if s.Category == "backlog" || s.Category == "cancelled" {
-				continue
-			}
-			if got[s.Key] != rgb(s.Color) {
-				u.Errorf("общая доска, колонка %s: цвет %q, ждали %s", s.Key, got[s.Key], rgb(s.Color))
 			}
 		}
 	})

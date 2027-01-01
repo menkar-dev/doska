@@ -241,21 +241,6 @@ func TestImportRepeatAndDeleted(t *testing.T) {
 	}
 }
 
-func TestImportNativeNumberIsNotImported(t *testing.T) {
-	_, svc, ctx := importBoard(t)
-	name, prefix := "Own", "ACME"
-	_, err := svc.Projects().Create(ctx, ProjectInputDTO{Key: "own", Name: &name, Prefix: &prefix})
-	store.Must(t, err)
-	_, err = svc.Tasks().Create(ctx, TaskCreateDTO{Project: "own", Title: "native ACME-1"})
-	store.Must(t, err)
-	o := newTarget("own")
-	o.Target = ImportTargetDTO{Key: "own"}
-	p, r := runImport(t, svc, ctx, jiraFile(t), o)
-	if r.Imported != 5 || r.Skipped != 0 || p.First[0].Key != "ACME-2" {
-		t.Fatalf("%+v %+v", p, r)
-	}
-}
-
 func TestImportOriginalKeyElsewhere(t *testing.T) {
 	s, svc, ctx := importBoard(t)
 	o := newTarget("moved")

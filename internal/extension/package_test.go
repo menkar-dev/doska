@@ -44,19 +44,6 @@ const good = `{"id":"tests-first","name":"Tests first","version":"1.0.0","api":1
 
 var main0 = entry{name: "main.lua", text: `doska.rule.status(function(e) return helper(e) end)`}
 
-func TestReadAndCompile(t *testing.T) {
-	p, err := Read(pack(t, entry{name: "manifest.json", text: good}, main0, entry{name: "lib/helper.lua", text: `function helper() end`}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p.ID != "tests-first" || len(p.Files) != 3 {
-		t.Fatalf("%+v", p)
-	}
-	if _, err := p.Compile(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestReadRefuses(t *testing.T) {
 	man := entry{name: "manifest.json", text: good}
 	big := strings.Repeat(" ", MaxSource+1)

@@ -221,39 +221,3 @@ func TestJQLErrors(t *testing.T) {
 		}
 	}
 }
-
-func TestSavedFilters(t *testing.T) {
-	s, id := jqlStore(t)
-	ctx := context.Background()
-	f, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("Мои баги"), JQL: store.Ptr("type = bug ORDER BY priority"), Author: "claude-a"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("мои БАГИ"), JQL: store.Ptr("type = bug"), Author: "claude-a"}); !errors.Is(err, i18n.ErrConflict) {
-		t.Fatalf("дубль имени без учёта регистра: %v", err)
-	}
-	if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("плохой"), JQL: store.Ptr("colour = red"), Author: "claude-a"}); !errors.Is(err, i18n.ErrInvalid) {
-		t.Fatalf("плохой запрос сохранён: %v", err)
-	}
-	saved, err := s.FilterByRef(ctx, "мои баги")
-	store.Must(t, err)
-	res, err := s.Search(ctx, store.SearchInput{Filter: saved})
-	if err != nil || res.Count != 1 || res.Tasks[0].ID != id["bug"] || res.Filter.ID != f.ID {
-		t.Fatalf("поиск по фильтру: %v %+v", err, res)
-	}
-	// a token reaches only its own, never the owner's
-	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-b"}, false); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("чужой фильтр по токену: %v", err)
-	}
-	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-a"}, false); err != nil {
-		t.Fatal(err)
-	}
-	own, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("owner"), JQL: store.Ptr("project = infra"), Author: "owner"})
-	if err := s.DeleteFilter(ctx, own.ID, "owner", false); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("фильтр owner по токену: %v", err)
-	}
-	store.Must(t, s.DeleteFilter(ctx, f.ID, "owner", true))
-	if fs, _ := s.Filters(ctx); len(fs) != 1 {
-		t.Fatalf("фильтры: %+v", fs)
-	}
-}

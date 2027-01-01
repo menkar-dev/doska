@@ -3,6 +3,7 @@ package issue
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -154,7 +155,7 @@ type fakeRefs struct {
 }
 
 func (f *fakeRefs) TaskBySeq(ctx context.Context, prefix string, seq int64) (int64, bool, error) {
-	id, ok := f.bySeq[prefix+"-"+itoa(seq)]
+	id, ok := f.bySeq[prefix+"-"+strconv.FormatInt(seq, 10)]
 	return id, ok, nil
 }
 func (f *fakeRefs) TaskByOldKey(ctx context.Context, key string) (int64, bool, error) {
@@ -168,7 +169,7 @@ func (f *fakeRefs) NextSprint(ctx context.Context) (int64, string, bool, error) 
 	return f.next, "planned", f.next != 0, nil
 }
 func (f *fakeRefs) SprintByID(ctx context.Context, id int64) (string, bool, error) {
-	s, ok := f.sprints["#"+itoa(id)]
+	s, ok := f.sprints["#"+strconv.FormatInt(id, 10)]
 	return s, ok, nil
 }
 func (f *fakeRefs) SprintByName(ctx context.Context, name string) (int64, string, bool, error) {
@@ -176,17 +177,6 @@ func (f *fakeRefs) SprintByName(ctx context.Context, name string) (int64, string
 	return 7, s, ok, nil
 }
 func (f *fakeRefs) OpenSprintNames(ctx context.Context) []string { return []string{"S1", "S2"} }
-
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for ; n > 0; n /= 10 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-	}
-	return string(b)
-}
 
 func TestResolveRef(t *testing.T) {
 	f := &fakeRefs{bySeq: map[string]int64{"DX-1": 11}, old: map[string]int64{"DV-2": 22}}

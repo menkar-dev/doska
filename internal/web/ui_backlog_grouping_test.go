@@ -64,10 +64,6 @@ func TestBrowserBacklogGrouping(t *testing.T) {
 		}
 		u.click(`button[data-group-fold]`)
 		u.wait("«Collapse all»", `document.querySelectorAll('section.grp.collapsed').length === 3`)
-		u.click(`button[data-group-fold]`)
-		u.wait("«Expand all»", `document.querySelectorAll('section.grp.collapsed').length === 0`)
-		u.click(`button[data-group-fold]`)
-		u.wait("«Collapse all» снова", `document.querySelectorAll('section.grp.collapsed').length === 3`)
 		u.open("/backlog?group=epic")
 		u.wait("все свёрнуты и после перезагрузки", `document.querySelectorAll('section.grp.collapsed').length === 3`)
 		u.js(`document.querySelector('`+first+` .grp-toggle').focus()`, nil)

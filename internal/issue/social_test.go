@@ -12,10 +12,9 @@ import (
 
 type memLinks struct {
 	LinkScope
-	tasks   map[int64]memTask
-	links   map[[3]any]bool // {kind, src, dst}
-	events  []string
-	removed int
+	tasks  map[int64]memTask
+	links  map[[3]any]bool // {kind, src, dst}
+	events []string
 }
 
 type memTask struct {

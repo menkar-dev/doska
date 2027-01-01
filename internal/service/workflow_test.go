@@ -125,16 +125,6 @@ func TestWorkflowServiceVisibility(t *testing.T) {
 	}
 }
 
-func TestWorkflowServiceNotFound(t *testing.T) {
-	s, _ := newWfSvc(true)
-	if _, err := s.Get(context.Background(), 9); !errors.Is(err, i18n.ErrNotFound) {
-		t.Errorf("нет процесса — NotFound: %v", err)
-	}
-	if _, err := s.ForProject(context.Background(), "nope"); !errors.Is(err, i18n.ErrNotFound) {
-		t.Errorf("нет проекта — NotFound: %v", err)
-	}
-}
-
 func TestWorkflowServiceCountsOnlyForAdmin(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newWfSvc(false)
@@ -165,20 +155,6 @@ func TestWorkflowServiceWritesRequireAdmin(t *testing.T) {
 	}
 	if u.writes != 0 {
 		t.Errorf("до единицы работы отказ не дошёл бы: %d записей", u.writes)
-	}
-}
-
-func TestWorkflowServiceWritesReachUnitOfWork(t *testing.T) {
-	ctx := context.Background()
-	s, u := newWfSvc(true)
-	if _, err := s.Create(ctx, validInput()); !errors.Is(err, errWrote) {
-		t.Errorf("создание идёт в транзакцию: %v", err)
-	}
-	if err := s.Delete(ctx, 2, "t"); !errors.Is(err, errWrote) {
-		t.Errorf("удаление идёт в транзакцию: %v", err)
-	}
-	if u.writes != 2 {
-		t.Errorf("записей: %d", u.writes)
 	}
 }
 

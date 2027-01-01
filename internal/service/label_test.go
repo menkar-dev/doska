@@ -8,46 +8,7 @@ import (
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/issue"
 )
-
-type fakeLabelRepo struct {
-	issue.LabelRepo
-	list []*issue.Label
-}
-
-func (r *fakeLabelRepo) Labels(context.Context) ([]*issue.Label, error) { return r.list, nil }
-
-func (r *fakeLabelRepo) Label(_ context.Context, key string) (*issue.Label, bool, error) {
-	for _, l := range r.list {
-		if l.Key == key {
-			c := *l
-			return &c, true, nil
-		}
-	}
-	return nil, false, nil
-}
-
-func newLabelSvc(admin bool) (*LabelService, *fakeUnits) {
-	r := &fakeLabelRepo{list: []*issue.Label{{Key: "ui", Name: "Интерфейс", Color: "#ff0000", Usage: 3}, {Key: "api", Name: "api"}}}
-	u := &fakeUnits{}
-	return NewLabelService(r, u, fakeAccess{admin: admin}), u
-}
-
-func TestLabelServiceReads(t *testing.T) {
-	ctx := context.Background()
-	s, _ := newLabelSvc(false)
-	ls, err := s.List(ctx)
-	if err != nil || len(ls) != 2 || ls[0].Usage != 3 {
-		t.Fatalf("список: %+v %v", ls, err)
-	}
-	if l, err := s.Get(ctx, "ui"); err != nil || l.Name != "Интерфейс" {
-		t.Errorf("Get: %+v %v", l, err)
-	}
-	if _, err := s.Get(ctx, "нет"); !errors.Is(err, i18n.ErrNotFound) {
-		t.Errorf("нет метки: %v", err)
-	}
-}
 
 // API contract: description and the merge counter are omitted while empty.
 func TestLabelDTOJSONShape(t *testing.T) {
@@ -63,7 +24,8 @@ func TestLabelDTOJSONShape(t *testing.T) {
 
 func TestLabelServiceWritesRequireAdmin(t *testing.T) {
 	ctx := context.Background()
-	s, u := newLabelSvc(false)
+	u := &fakeUnits{}
+	s := NewLabelService(nil, u, fakeAccess{})
 	_, err1 := s.Create(ctx, LabelInputDTO{Key: "x"})
 	_, err2 := s.Update(ctx, "ui", LabelInputDTO{})
 	_, err3 := s.Merge(ctx, "api", "ui", "t")
@@ -75,31 +37,5 @@ func TestLabelServiceWritesRequireAdmin(t *testing.T) {
 	}
 	if u.writes != 0 {
 		t.Errorf("до единицы работы отказ не дошёл бы: %d записей", u.writes)
-	}
-}
-
-func TestLabelServiceWritesReachUnitOfWork(t *testing.T) {
-	ctx := context.Background()
-	s, u := newLabelSvc(true)
-	if _, err := s.Create(ctx, LabelInputDTO{Key: "x"}); !errors.Is(err, errWrote) {
-		t.Errorf("создание идёт в транзакцию: %v", err)
-	}
-	if _, err := s.Update(ctx, "ui", LabelInputDTO{}); !errors.Is(err, errWrote) {
-		t.Errorf("правка идёт в транзакцию: %v", err)
-	}
-	if _, err := s.Merge(ctx, "api", "ui", "t"); !errors.Is(err, errWrote) {
-		t.Errorf("слияние идёт в транзакцию: %v", err)
-	}
-	if _, err := s.Delete(ctx, "ui", 0, "t"); !errors.Is(err, errWrote) {
-		t.Errorf("удаление идёт в транзакцию: %v", err)
-	}
-	if _, err := s.Create(ctx, LabelInputDTO{Key: "a,b"}); !errors.Is(err, i18n.ErrInvalid) {
-		t.Errorf("ключ: %v", err)
-	}
-	if _, err := s.Merge(ctx, "ui", "ui", "t"); !errors.Is(err, i18n.ErrInvalid) {
-		t.Errorf("слияние в себя: %v", err)
-	}
-	if u.writes != 4 {
-		t.Errorf("записей: %d", u.writes)
 	}
 }

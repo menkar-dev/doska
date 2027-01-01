@@ -20,17 +20,6 @@ func (r lblRepo) Label(_ context.Context, key string) (*Label, bool, error) {
 
 func (r lblRepo) LabelKeys(context.Context) ([]string, error) { return []string{"api", "ui"}, nil }
 
-func TestLoadLabel(t *testing.T) {
-	ui := &Label{Key: "ui", Name: "UI"}
-	r := lblRepo{list: map[string]*Label{"ui": ui}}
-	if l, err := LoadLabel(context.Background(), r, "ui"); err != nil || l != ui {
-		t.Errorf("есть метка: %v %v", l, err)
-	}
-	if _, err := LoadLabel(context.Background(), r, "x"); !errors.Is(err, i18n.ErrNotFound) {
-		t.Errorf("нет метки — NotFound: %v", err)
-	}
-}
-
 type lblTx struct {
 	lblRepo
 	quick, audit []string

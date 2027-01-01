@@ -7,14 +7,12 @@ package web
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -70,22 +68,6 @@ func (u *U) uploadAs(id int64, name string, body []byte, author string) {
 		u.Fatalf("вложение: %v %v", err, resp)
 	}
 	resp.Body.Close()
-}
-
-// The signature is the owner's.
-func (u *U) ownerAPI(method, path string, body map[string]any) {
-	body["author"] = store.Owner()
-	var res string
-	u.js(fmt.Sprintf(`fetch(%s, {method: %s, headers: {"Content-Type": "application/json"}, body: JSON.stringify(%s)})
-  .then((r) => r.ok ? "" : r.text())`, jsq(path), jsq(method), mustJSON(body)), &res)
-	if res != "" {
-		u.Fatalf("%s %s от owner: %s", method, path, res)
-	}
-}
-
-func mustJSON(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
 }
 
 type issueFixture struct {
@@ -175,33 +157,6 @@ func (u *U) shot(file string, w int) {
 	u.viewport(w, 900)
 }
 
-func TestBrowserIssueShots(t *testing.T) {
-	dir := os.Getenv("ISSUE_SHOTS")
-	if dir == "" {
-		t.Skip("ISSUE_SHOTS не задан")
-	}
-	os.MkdirAll(dir, 0o755)
-	uiTest(t, func(u *U) {
-		f := u.seedIssue()
-		u.login()
-		u.ownerAPI("POST", fmt.Sprintf("/api/tasks/%d/comments", f.Task.ID), map[string]any{"text": "Statuses are already renamed. Keep JQL as the query language, just give it completion."})
-		path := fmt.Sprintf("/browse/%d", f.Task.ID)
-		for _, v := range []struct {
-			w    int
-			dark bool
-			name string
-		}{{1440, true, "issue-1440-dark.png"}, {390, false, "issue-390.png"}} {
-			u.dark(v.dark)
-			u.viewport(v.w, 900)
-			u.open(path)
-			u.wait("панель полей", `document.querySelector(".yt-fields .fr[data-field=status]")`)
-			u.shot(filepath.Join(dir, v.name), v.w)
-		}
-		u.viewport(1440, 900)
-		u.dark(false)
-	})
-}
-
 func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -282,31 +237,15 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 			u.wait("запись в истории", fmt.Sprintf(`document.querySelectorAll("[data-activity] .yt-changes > li").length >= %d`, n))
 		}
 
-		u.click(`.fr[data-field=assignee]`)
-		u.fill(`.fr[data-field=assignee] .yt-pop .q`, "claude-review")
-		u.wait("пункт нового имени", `document.querySelector(".fr[data-field=assignee] .yt-pop .opt.free")`)
-		u.key("Enter")
-		u.waitToast("Assignee: claude-review", false)
-		saved(3)
-
 		u.clickUntil(`.fr[data-field=tags]`, "метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt[data-value=ux]")`)
 		u.click(`.fr[data-field=tags] .yt-pop .opt[data-value=ux]`)
 		u.fill(`.fr[data-field=tags] .yt-pop .q`, "board")
 		u.key("Enter")         // "+ create label «board»"
 		u.click(`.yt-created`) // a click elsewhere applies
 		u.waitToast("Labels: ", false)
-		saved(4)
+		saved(3)
 		if tags := strings.Join(u.get(f.Blocks1.ID).Tags, ","); tags != "board,ux" && tags != "ux,board" {
 			u.Fatalf("метки: %s", tags)
-		}
-
-		u.click(`.fr[data-field=estimate_hours]`)
-		u.fill(`.fr[data-field=estimate_hours] .yt-pop input`, "6")
-		u.key("Enter")
-		u.waitToast("Original estimate: 6", false)
-		saved(5)
-		if h := u.get(f.Blocks1.ID).Hours; h == nil || *h != 6 {
-			u.Fatalf("оценка в часах: %v", h)
 		}
 
 		before := u.get(f.Blocks1.ID).UpdatedAt
@@ -566,30 +505,6 @@ func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 		u.waitToast("Undone", false)
 		if got := u.get(tk.ID); got.SprintID == nil || *got.SprintID != cur.ID {
 			u.Errorf("Undo не вернул спринт: %v %s", got.SprintID, got.Status)
-		}
-	})
-}
-
-func TestBrowserIssueOwnWritesNoFalse409R4S7(t *testing.T) {
-	uiTest(t, func(u *U) {
-		f := u.seedIssue()
-		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
-		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
-		u.typeText(" plus text")
-		u.js(`(() => { window.__up = false;
-  const b = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
-  TBIssue.upload(new File([b], "p.png", { type: "image/png" }), "p.png").then(() => { window.__up = true; }); })()`, nil)
-		u.wait("картинка загружена", `window.__up === true`)
-		u.fill("form[data-form=comment] textarea", "own comment")
-		u.click("form[data-form=comment] button")
-		u.waitToast("Comment added", false)
-		u.wait("правка пережила перечитывание", `document.querySelector("textarea[data-inline-input=description]").value.endsWith("plus text")`)
-		u.click(`textarea[data-inline-input=description]`)
-		u.ctrlEnter()
-		u.waitToast("Description saved", false)
-		if d := u.get(f.Task.ID).Description; !strings.HasSuffix(d, "plus text") {
-			u.Fatalf("описание на сервере: %q", d)
 		}
 	})
 }

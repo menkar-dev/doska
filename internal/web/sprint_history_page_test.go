@@ -118,24 +118,6 @@ func TestClosedSprintsListPage(t *testing.T) {
 	}
 }
 
-func TestTaskPageLinksClosedSprint(t *testing.T) {
-	w := store.HistSetup(t)
-	srv := histServer(t, w)
-	body, _ := histGet(t, srv, "/browse/"+handleOf(t, w, w.A), "ru", 200)
-	if !strings.Contains(body, `href="/sprints/`+store.Itoa(w.Sp.ID)+`"`) {
-		t.Error("закрытый спринт в карточке задачи не ссылка")
-	}
-}
-
-func handleOf(t *testing.T, w *store.HistWorld, id int64) string {
-	t.Helper()
-	tk, err := w.S.Get(context.Background(), id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tk.Handle()
-}
-
 // Cyrillic and several parameters: the link is encoded once.
 func TestSprintHistoryNeighbourLinksKeepFilter(t *testing.T) {
 	w := store.HistSetup(t)

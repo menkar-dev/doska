@@ -2,12 +2,9 @@ package web
 
 import (
 	"context"
-	"encoding/json"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -101,25 +98,6 @@ func TestGetTaskUnknownView(t *testing.T) {
 			t.Errorf("в ошибке нет %q: %s", v, txt)
 		}
 	}
-}
-
-func TestRESTViewAndDefault(t *testing.T) {
-	f := newViewFixture(t)
-	h, err := newEnrollingHandler(f.m.st, Config{noAuth: true, AllowedHosts: []string{"*"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ts := httptest.NewServer(h)
-	t.Cleanup(ts.Close)
-	d, _ := f.m.st.Detail(context.Background(), f.id)
-	want, _ := json.Marshal(service.NewTaskDetailDTO(d))
-	if got := call(t, ts, "GET", "/api/tasks/"+f.key, nil, 200); strings.TrimSpace(string(got)) != string(want) {
-		t.Fatal("REST без view изменился")
-	}
-	if got := call(t, ts, "GET", "/api/tasks/"+f.key+"?view=qa", nil, 400); !strings.Contains(string(got), "MCP") {
-		t.Fatalf("view по REST: нет подсказки про MCP: %s", got)
-	}
-	call(t, ts, "GET", "/api/tasks/"+f.key+"?view=nope", nil, 400)
 }
 
 func viewHeads(out map[string]any) []string {

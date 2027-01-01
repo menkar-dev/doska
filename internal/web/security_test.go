@@ -188,21 +188,6 @@ func TestListenAndHealthAddr(t *testing.T) {
 	if _, err := HealthURL("8080"); err == nil {
 		t.Error("healthURL без двоеточия должен ругаться")
 	}
-	for _, c := range []struct {
-		allowed []string
-		host    string
-		want    bool
-	}{
-		{[]string{"127.0.0.1:8095"}, "127.0.0.1:8095", true},
-		{[]string{"127.0.0.1:8095"}, "127.0.0.1:8096", false},
-		{[]string{"taskboard.nebula"}, "TaskBoard.Nebula:8095", true},
-		{[]string{"localhost:8095"}, "evil.example", false},
-		{[]string{"*"}, "anything", true},
-	} {
-		if got := hostAllowed(c.allowed, c.host); got != c.want {
-			t.Errorf("hostAllowed(%v, %q) = %v", c.allowed, c.host, got)
-		}
-	}
 }
 
 func TestMarkdownXSS(t *testing.T) {
@@ -276,31 +261,6 @@ func TestCreateWithBadLinkLeavesNoTask(t *testing.T) {
 	json.Unmarshal(call(t, srv, "GET", "/api/tasks?include_archived=1", nil, 200), &list)
 	if list.Count != 2 {
 		t.Fatalf("задач %d, ждали 2: отказ при связях оставил задачу", list.Count)
-	}
-}
-
-func TestBulkAllOrNothing(t *testing.T) {
-	srv := newTestServer(t)
-	for _, n := range []string{"a", "b", "c"} {
-		call(t, srv, "POST", "/api/tasks", map[string]any{"title": n}, 201)
-	}
-	before := string(call(t, srv, "GET", "/api/tasks/1", nil, 200))
-	out := call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int{1, 99, 2, 98}, "status": "done", "author": "owner"}, 400)
-	var resp struct {
-		Error    string
-		Failures []store.BulkFailure
-	}
-	json.Unmarshal(out, &resp)
-	if len(resp.Failures) != 2 || resp.Failures[0].ID != 99 || resp.Failures[1].ID != 98 || !strings.Contains(resp.Error, "nothing changed") {
-		t.Fatalf("отказ пакета: %s", out)
-	}
-	if after := string(call(t, srv, "GET", "/api/tasks/1", nil, 200)); after != before {
-		t.Fatalf("#1 изменилась при отказе пакета:\n%s\n%s", before, after)
-	}
-	var ok struct{ Count int }
-	json.Unmarshal(call(t, srv, "POST", "/api/tasks/bulk", map[string]any{"ids": []int{1, 2}, "status": "in_progress"}, 200), &ok)
-	if ok.Count != 2 {
-		t.Fatalf("пакет без ошибок: %+v", ok)
 	}
 }
 

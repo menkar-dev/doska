@@ -6,8 +6,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -283,77 +281,5 @@ func TestBrowserPermissions(t *testing.T) {
 		if got := u.jsStr(`document.documentElement.lang`); got != "ru" {
 			t.Errorf("язык: %s", got)
 		}
-	})
-}
-
-// UI_SHOTS=directory
-func TestBrowserAccessShots(t *testing.T) {
-	dir := os.Getenv("UI_SHOTS")
-	if dir == "" {
-		t.Skip("UI_SHOTS не задан")
-	}
-	os.MkdirAll(dir, 0o755)
-	uiTest(t, func(u *U) {
-		u.project("alpha", "Alpha")
-		u.project("beta", "Beta")
-		d := u.task("alpha", "Check the export", nil)
-		u.task("alpha", "Write release notes", map[string]any{"status": "in_progress"})
-		lena, mia, vera := u.person("lena"), u.person("mia"), u.person("vera")
-		u.login()
-		for _, name := range []string{"bot-docs", "bot-review"} {
-			if got := u.send("POST", "/api/v1/users", `{"kind":"agent","name":"`+name+`"}`); got != "201" {
-				t.Fatalf("агент: %s", got)
-			}
-		}
-		u.send("POST", "/api/v1/groups", fmt.Sprintf(`{"key":"quality","name":"Quality","members":[%d,%d]}`, mia.ID, vera.ID))
-		u.send("POST", "/api/v1/roles", `{"key":"tester","name":"Tester"}`)
-		u.send("POST", "/api/v1/users/"+id(lena.ID)+"/tokens", `{"name":"laptop"}`)
-		u.role("alpha", lena.ID, "administrator")
-		u.role("alpha", vera.ID, "viewer")
-		u.send("PUT", "/api/v1/projects/alpha/access/members", `{"subject_kind":"group","subject":"quality","role":"developer"}`)
-		both := func(name string) {
-			for _, dark := range []bool{false, true} {
-				u.dark(dark)
-				theme := map[bool]string{false: "light", true: "dark"}[dark]
-				u.shot(filepath.Join(dir, name+"-"+theme+".png"), 1440)
-			}
-			u.dark(false)
-		}
-		u.open("/settings/users")
-		both("users")
-		u.shot(filepath.Join(dir, "users-390-light.png"), 390)
-		u.viewport(1440, 900)
-		u.clickUntil(`[data-new=agent]`, "диалог агента", `document.querySelector("#dlg-agent").open`)
-		both("new-agent")
-		u.key("Escape")
-		u.wait("диалог агента закрыт", `!document.querySelector("#dlg-agent").open`)
-		u.clickUntil(`tr[data-login="lena"] [data-act=tokens]`, "токены", `document.querySelector("#dlg-tokens").open`)
-		u.wait("список", `!!document.querySelector("#dlg-tokens tr[data-token]")`)
-		both("tokens")
-		u.open("/settings/permissions")
-		both("permissions")
-		u.open("/settings/projects/alpha")
-		both("project-people")
-		u.shot(filepath.Join(dir, "project-people-390-light.png"), 390)
-		u.logout()
-		u.loginUser("lena", "lena-password-1")
-		u.open("/settings/projects/alpha")
-		both("project-admin")
-		u.open("/account")
-		u.wait("список", `!!document.querySelector("#main tr[data-token]")`)
-		both("account")
-		u.logout()
-		if err := u.st.SetMember(context.Background(), "beta", vera.ID, store.RoleViewer); err != nil {
-			t.Fatal(err)
-		}
-		v2 := u.person("nora")
-		u.st.SetMember(context.Background(), "alpha", v2.ID, store.RoleViewer)
-		u.loginUser("nora", "nora-password-1")
-		u.open("/?project=alpha")
-		both("viewer-board")
-		u.open("/backlog?project=alpha")
-		both("viewer-backlog")
-		u.open("/browse/" + d.Handle())
-		both("viewer-issue")
 	})
 }

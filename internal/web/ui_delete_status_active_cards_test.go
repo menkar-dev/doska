@@ -3,7 +3,6 @@
 package web
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -47,33 +46,6 @@ func (u *U) deleteStatusModal(n int) {
 	}
 }
 
-func TestBrowserDeleteStatusActiveCards(t *testing.T) {
-	uiTest(t, func(u *U) {
-		wf := u.workflow("Удаление статуса", laneStatuses, nil)
-		u.projectWithWorkflow("ds", "Delete status", wf)
-		u.task("ds", "Card A", map[string]any{"status": "review"})
-		u.task("ds", "Card B", map[string]any{"status": "review"})
-		for _, e := range u.deleteStatusDelete(wf, "review", "active.png") {
-			u.Errorf("ошибка вместо выбора статуса: %q", e)
-		}
-		u.deleteStatusModal(2)
-	})
-}
-
-// In the board workflows it is todo.
-func TestBrowserDeleteLastBacklogStatus(t *testing.T) {
-	uiTest(t, func(u *U) {
-		wf := u.workflow("Удаление статуса", laneStatuses, nil)
-		u.projectWithWorkflow("ds", "Delete status", wf)
-		u.task("ds", "Card A", nil)
-		u.task("ds", "Card B", nil)
-		for _, e := range u.deleteStatusDelete(wf, "todo", "backlog.png") {
-			u.Errorf("ошибка вместо выбора статуса: %q", e)
-		}
-		u.deleteStatusModal(2)
-	})
-}
-
 func TestBrowserDeleteStatusArchivedCards(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
@@ -87,41 +59,6 @@ func TestBrowserDeleteStatusArchivedCards(t *testing.T) {
 			u.Errorf("ошибка вместо выбора статуса: %q", e)
 		}
 		u.deleteStatusModal(2)
-	})
-}
-
-func TestBrowserDeleteStatusREST(t *testing.T) {
-	uiTest(t, func(u *U) {
-		wf := u.workflow("Удаление статуса", laneStatuses, nil)
-		u.projectWithWorkflow("ds", "Delete status", wf)
-		a := u.task("ds", "Card A", map[string]any{"status": "review"})
-		u.task("ds", "Card B", map[string]any{"status": "review"})
-		path := fmt.Sprintf("/api/v1/workflows/%d", wf)
-		var cur struct {
-			Statuses []map[string]any `json:"statuses"`
-		}
-		u.api("GET", path, nil, &cur)
-		var left []map[string]any
-		for _, s := range cur.Statuses {
-			if s["key"] != "review" {
-				left = append(left, s)
-			}
-		}
-		body := map[string]any{"name": "Удаление статуса", "statuses": left, "transitions": []any{}}
-		code, b := u.apiStatus("PUT", path, body)
-		u.Logf("без mapping: %d %s", code, b)
-		if code != 409 || !strings.Contains(string(b), "2") {
-			u.Errorf("без mapping: %d %s, ждали 409 с числом карточек 2", code, b)
-		}
-		body["mapping"] = map[string]string{"review": "ready"}
-		code, b = u.apiStatus("PUT", path, body)
-		var plan struct {
-			Moved int `json:"moved"`
-		}
-		json.Unmarshal(b, &plan)
-		if code != 200 || plan.Moved != 2 || u.get(a.ID).Status != "ready" {
-			u.Errorf("с mapping: %d %s, ждали перенос 2 карточек в ready", code, b)
-		}
 	})
 }
 
@@ -227,7 +164,9 @@ func TestBrowserDeleteLastBacklogConfirm(t *testing.T) {
 		wf := u.workflow("Удаление статуса", laneStatuses, nil)
 		u.projectWithWorkflow("ds", "Delete status", wf)
 		a := u.task("ds", "Card A", nil)
-		u.deleteStatusDelete(wf, "todo", "backlog-choice.png")
+		for _, e := range u.deleteStatusDelete(wf, "todo", "backlog-choice.png") {
+			u.Errorf("ошибка вместо выбора статуса: %q", e)
+		}
 		if u.count(deleteStatusDlg+" select[data-backlog]") != 1 {
 			u.Fatalf("в модалке нет выбора статуса для новых карточек")
 		}

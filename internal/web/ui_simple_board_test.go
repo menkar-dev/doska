@@ -12,11 +12,6 @@ func (u *U) simpleProject(key, name string) {
 	u.api("POST", "/api/v1/projects", map[string]any{"key": key, "name": name, "mode": "simple"}, nil)
 }
 
-// The card ids of a column, top down.
-func (u *U) column(key string) string {
-	return u.jsStr(fmt.Sprintf(`[...document.querySelectorAll('.sc[data-col=%s] .scard')].map((c) => c.dataset.id).join(" ")`, jsq(key)))
-}
-
 func (u *U) waitColumn(key string, want ...int64) {
 	u.wait("column "+key+" is "+ids(want...), fmt.Sprintf(`[...document.querySelectorAll('.sc[data-col=%s] .scard')].map((c) => c.dataset.id).join(" ") === %s`, jsq(key), jsq(ids(want...))))
 }

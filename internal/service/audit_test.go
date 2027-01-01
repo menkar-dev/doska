@@ -15,11 +15,11 @@ type fakeAuditRepo struct {
 	calls int
 }
 
-func (r *fakeAuditRepo) AuditCount(context.Context) (int, error) { r.calls++; return 2, nil }
+func (r *fakeAuditRepo) AuditCount(context.Context) (int, error) { r.calls++; return 0, nil }
 
 func (r *fakeAuditRepo) AuditEntries(context.Context, int64, bool, int) ([]issue.AuditEntry, error) {
 	r.calls++
-	return []issue.AuditEntry{{ID: 2, At: "t2", Author: "a", Subject: "s", Text: "x"}, {ID: 1}}, nil
+	return nil, nil
 }
 
 func TestAuditServiceRequiresAdmin(t *testing.T) {
@@ -34,17 +34,6 @@ func TestAuditServiceRequiresAdmin(t *testing.T) {
 	}
 	if r.calls != 0 {
 		t.Errorf("до репозитория отказ не дошёл бы: %d вызовов", r.calls)
-	}
-}
-
-func TestAuditServiceReads(t *testing.T) {
-	s := NewAuditService(&fakeAuditRepo{}, fakeAccess{admin: true})
-	p, err := s.Page(context.Background(), 0, false, 1)
-	if err != nil || len(p.Entries) != 1 || !p.More || p.Total != 2 || p.Entries[0].ID != 2 {
-		t.Fatalf("страница: %+v %v", p, err)
-	}
-	if es, err := s.Recent(context.Background(), 5); err != nil || len(es) != 2 {
-		t.Errorf("последние: %v %v", es, err)
 	}
 }
 

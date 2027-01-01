@@ -828,12 +828,6 @@ func (u *U) inCol(taskID int64, status string) string {
 	return fmt.Sprintf(`!!document.querySelector('.board .col[data-drop-status="%s"] article.card[data-id="%d"]')`, status, taskID)
 }
 
-// data-drop-status or data-drop-cat
-func (u *U) colOf(id int64) string {
-	return u.jsStr(fmt.Sprintf(`(() => { const c = document.querySelector(%s); const col = c && c.closest(".col");
-  return col ? (col.dataset.dropStatus || col.dataset.dropCat) : ""; })()`, jsq(cardSel(id))))
-}
-
 // refresh replaces innerHTML, so the mark is gone while the document stays.
 func (u *U) refreshMark() {
 	u.js(`document.getElementById("main").firstElementChild.dataset.qaStale = "1"; window.__qaSame = 1`, nil)

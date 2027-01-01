@@ -99,7 +99,6 @@ func sprintViolations(t *testing.T, fset *token.FileSet, name string, f *ast.Fil
 }
 
 var kitSprintWrites = map[string]string{
-	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
 }
 
 func kitSQLOnly(name string, v []string) []string {

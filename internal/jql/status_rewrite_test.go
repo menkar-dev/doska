@@ -83,7 +83,7 @@ func TestSavedFilterFollowsStatusRename(t *testing.T) {
 		store.Must(t, err)
 		return res
 	}
-	if res := run(); res.Count != 1 || res.Tasks[0].ID != ids["done"] || res.JQL != "status = done" {
+	if res := run(); res.Count != 1 || res.Tasks[0].ID != ids["done"] || res.Filter.ID != f.ID || res.JQL != "status = done" {
 		t.Fatalf("до переименования: %d %q", res.Count, res.JQL)
 	}
 

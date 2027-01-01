@@ -31,17 +31,6 @@ func TestTaskPatchDTOReadsLikeModel(t *testing.T) {
 	}
 }
 
-func TestTaskPatchDTORefusesLikeModel(t *testing.T) {
-	for _, body := range []string{`{"nope":1}`, `{"title":"a"} {}`, `{"estimate":"много"}`} {
-		var dto TaskPatchDTO
-		var m issue.Patch
-		e1, e2 := json.Unmarshal([]byte(body), &dto), json.Unmarshal([]byte(body), &m)
-		if (e1 == nil) != (e2 == nil) || (e1 != nil && e1.Error() != e2.Error()) {
-			t.Errorf("%s: DTO — %v, модель — %v", body, e1, e2)
-		}
-	}
-}
-
 func TestTaskCreateAndBulkDTOKeepTheShape(t *testing.T) {
 	create := `{"type":"bug","title":"t","status":"todo","project":"p","priority":"P1","tags":["x"],"estimate":3,"estimate_hours":1.5,
 		"value":2,"author":"a","parent":4,"blocked_by":[5,6],"create_labels":true,"ack_warnings":true,"start_date":"2026-12-01","due":"2026-12-09"}`

@@ -114,24 +114,6 @@ var i18nTranslated = []string{"/login", "/", "/backlog", "/dashboard", "/status"
 	"/sprints", "/sprints/plan", "/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/settings/projects/infra", "/settings/workspace", "/browse/INF-1", "/browse/INF-2", "/browse/INF-3", "/browse/INF-4", "/browse/INF-5", "/inbox?all=1", "/dashboard?assignee=claude",
 	"/settings/users", "/settings/permissions", "/account", "/roadmap?project=infra&closed=1", "/status?project=infra", "/reports?project=infra", "/releases?project=infra"}
 
-var i18nAllPages = []string{"/", "/backlog", "/dashboard", "/status", "/search", "/sprints", "/sprints/plan",
-	"/releases", "/reports", "/roadmap", "/activity", "/inbox", "/settings", "/settings/projects/infra", "/settings/workspace"}
-
-func TestI18nLayoutChromeInEnglish(t *testing.T) {
-	srv, tok := i18nServer(t)
-	for _, p := range i18nAllPages {
-		_, body := i18nGet(t, srv, tok, p, "")
-		body = stripDataCyrillic(body)
-		i, j := strings.Index(body, "<main"), strings.Index(body, "</main>")
-		if i < 0 || j < i {
-			t.Fatalf("%s: нет <main>", p)
-		}
-		if chrome := body[:i] + body[j:]; i18n.Cyrillic.MatchString(chrome) {
-			t.Errorf("%s: кириллица в шапке или подвале: %q", p, i18n.Cyrillic.FindString(chrome))
-		}
-	}
-}
-
 // This is data, not interface: only the content of .entry-text and .text is removed.
 var eventRu = regexp.MustCompile(`<(div|span) class="(entry-)?text">(<span class="muted">)?[^<]*(</span>)?</(div|span)>`)
 

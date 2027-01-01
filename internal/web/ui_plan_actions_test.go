@@ -33,19 +33,6 @@ func TestBrowserPlanAddOneClick(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanRemoveToBacklog(t *testing.T) {
-	uiTest(t, func(u *U) {
-		w := planSetup(u, false, 12)
-		u.login()
-		u.open("/sprints/plan")
-		u.click(u.planRow(w.todo.ID) + " button[data-plan-remove]")
-		u.waitToast("left Sprint 4 and is back in Backlog (To Do → Backlog)", false)
-		if got := u.get(w.todo.ID); got.SprintID != nil || got.Status != "backlog" {
-			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
-		}
-	})
-}
-
 func TestBrowserPlanRemoveStartedRefused(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
@@ -145,6 +132,10 @@ func TestBrowserPlanUndo(t *testing.T) {
 			u.Errorf("тост без role=status: %q", r)
 		}
 		u.click(u.planRow(w.todo.ID) + " button[data-plan-remove]")
+		u.waitToast("left Sprint 4 and is back in Backlog (To Do → Backlog)", false)
+		if got := u.get(w.todo.ID); got.SprintID != nil || got.Status != "backlog" {
+			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
+		}
 		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
 		u.click("#toast .toast-undo")
 		u.waitToast("Undone", false)

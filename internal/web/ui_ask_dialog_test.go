@@ -3,8 +3,6 @@
 package web
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -367,47 +365,5 @@ func TestBrowserDialogRejectsBlankName(t *testing.T) {
 		if n := len(sprintNames(u)); n != 0 {
 			t.Fatalf("создан спринт из пробелов: %d", n)
 		}
-	})
-}
-
-// UI_SHOTS=directory
-func TestBrowserDialogShots(t *testing.T) {
-	dir := os.Getenv("UI_SHOTS")
-	if dir == "" {
-		t.Skip("UI_SHOTS не задан")
-	}
-	os.MkdirAll(dir, 0o755)
-	uiTest(t, func(u *U) {
-		u.project("alpha", "Альфа")
-		u.task("alpha", "Одна", nil)
-		u.login()
-		u.viewport(1440, 900)
-		shoot := func(name, path, open, dlg string, before func()) {
-			u.open(path)
-			if before != nil {
-				before()
-			}
-			u.click(open)
-			u.wait(name, `document.querySelector("`+dlg+`").open`)
-			for _, dark := range []bool{false, true} {
-				u.dark(dark)
-				theme := "light"
-				if dark {
-					theme = "dark"
-				}
-				u.shot(filepath.Join(dir, name+"-"+theme+".png"), 1440)
-			}
-			u.dark(false)
-			u.key("Escape")
-		}
-		shoot("new-sprint", "/sprints?project=alpha", "[data-new=sprint]", "#dlg-sprint", nil)
-		shoot("new-issue", "/?project=alpha", "#main [data-new=issue]:not([data-parent])", "#dlg-issue", nil)
-		shoot("new-release", "/releases?project=alpha", "[data-new=release]", "#dlg-release", nil)
-		shoot("save-filter", "/backlog?project=alpha", "[data-new=filter]", "#dlg-filter", nil)
-		shoot("new-project", "/settings/projects/alpha", "[data-new=project]", "#dlg-project", nil)
-		shoot("new-label", "/settings/workspace", "[data-new=label]", "#dlg-label", nil)
-		shoot("new-workflow", "/settings/workspace", "[data-new=workflow]", "#dlg-workflow", nil)
-		u.manualDialogs()
-		shoot("ask-delete-project", "/settings/projects/alpha", `button[data-act="delete-project"]`, "[data-ask]", nil)
 	})
 }

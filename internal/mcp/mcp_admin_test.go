@@ -11,38 +11,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-type adminMCP struct {
-	t    *testing.T
-	st   *store.Store
-	tool func(name string, args map[string]any) (string, bool)
-}
-
-func (m *adminMCP) ok(name string, args map[string]any) string {
-	m.t.Helper()
-	txt, bad := m.tool(name, args)
-	if bad {
-		m.t.Fatalf("%s %v: %s", name, args, txt)
-	}
-	return txt
-}
-
-func (m *adminMCP) refused(name string, args map[string]any, want string) string {
-	m.t.Helper()
-	txt, bad := m.tool(name, args)
-	if !bad || !strings.Contains(txt, want) {
-		m.t.Fatalf("%s %v: ждали отказ с %q, получили bad=%v %s", name, args, want, bad, txt)
-	}
-	return txt
-}
-
-func copyMap(in map[string]any) map[string]any {
-	out := make(map[string]any, len(in)+1)
-	for k, v := range in {
-		out[k] = v
-	}
-	return out
-}
-
 // For a non-administrator all settings are closed as in REST.
 func TestMCPAdminToolsRequireAdmin(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)

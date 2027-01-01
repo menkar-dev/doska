@@ -105,7 +105,8 @@ func TestJQLSprintCount(t *testing.T) {
 		"sprintCount IS EMPTY":     {loose},
 		"sprintCount IS NOT EMPTY": append([]int64{w.C}, one...),
 		"NOT sprintCount > 1":      append([]int64{loose}, one...),
-		`sprint = "Спринт 1" AND sprintCount > 1`: {w.C},
+		`sprint = "Спринт 1" AND sprintCount > 1`:       {w.C},
+		`sprint in closedSprints() AND sprintCount > 1`: {w.C},
 	} {
 		ts, err := w.S.List(ctx, store.Filter{JQL: q})
 		if err != nil {

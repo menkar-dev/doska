@@ -5,8 +5,6 @@ package web
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -348,25 +346,15 @@ func TestBrowserCreateKeyTwice(t *testing.T) {
 	})
 }
 
-// On a phone the form takes the screen width and the buttons are visible; screenshots go to UI_SHOTS.
+// On a phone the form takes the screen width and the buttons are visible.
 func TestBrowserCreatePhone(t *testing.T) {
 	uiTest(t, func(u *U) {
-		w := planSetup(u, false, 10)
-		u.task("alpha", "Big thing", map[string]any{"type": "epic"})
+		planSetup(u, false, 10)
 		u.login()
-		dir := os.Getenv("UI_SHOTS")
-		snap := func(name string, width, height int) {
-			if dir == "" {
-				return
-			}
-			os.MkdirAll(dir, 0o755)
-			u.capture(filepath.Join(dir, name+".png"), width, height)
-		}
 		for _, lang := range []string{"en", "ru"} {
 			u.lang(lang)
 			u.viewport(390, 844)
 			u.open("/backlog?project=alpha")
-			snap("phone-page-"+lang, 390, 844)
 			u.newForm("header.top [data-new=issue]")
 			if over := u.jsInt(`(() => { const d = ` + issueDlg + `; return Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth); })()`); over > 0 {
 				u.Errorf("%s: лишняя ширина %d", lang, over)
@@ -374,43 +362,6 @@ func TestBrowserCreatePhone(t *testing.T) {
 			if !u.jsBool(`(() => { const r = ` + issueDlg + `.querySelector("button.primary").getBoundingClientRect(); return r.bottom <= innerHeight && r.height >= 32; })()`) {
 				u.Errorf("%s: кнопка «Создать» не на экране", lang)
 			}
-			snap("phone-top-"+lang, 390, 844)
-			u.js(issueDlg+`.scrollTo(0, 420)`, nil)
-			snap("phone-fields-"+lang, 390, 844)
-			u.viewport(1280, 900)
-			for _, dark := range []bool{false, true} {
-				u.dark(dark)
-				theme := map[bool]string{false: "light", true: "dark"}[dark]
-				u.open("/backlog?project=alpha")
-				u.newForm("header.top [data-new=issue]")
-				snap("backlog-"+lang+"-"+theme, 1280, 900)
-				u.open("/?project=alpha")
-				snap("board-"+lang+"-"+theme, 1280, 900)
-				u.newForm(`[data-new=issue][data-status=ready]`)
-				snap("column-"+lang+"-"+theme, 1280, 900)
-				u.open("/sprints?project=alpha")
-				snap("sprints-"+lang+"-"+theme, 1280, 900)
-				u.open("/browse/" + w.b1.Handle())
-				u.newForm(`.yt-add-btn[data-new=issue]`)
-				u.click("[data-create-parent]")
-				u.wait("выбор", `!!document.querySelector(".combo [role=option], .combo .combo-empty")`)
-				snap("subtask-"+lang+"-"+theme, 1280, 900)
-			}
-			u.dark(false)
 		}
 	})
-}
-
-// capture shoots the visible part of the window, so the dialog and sticky header stay where a person sees them.
-func (u *U) capture(file string, w, h int) {
-	u.viewport(w, h)
-	var out struct {
-		Data []byte `json:"data"`
-	}
-	if err := u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png"}, &out); err != nil {
-		u.Fatalf("снимок: %v", err)
-	}
-	if err := os.WriteFile(file, out.Data, 0o644); err != nil {
-		u.Fatalf("снимок: %v", err)
-	}
 }

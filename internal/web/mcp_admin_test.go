@@ -317,20 +317,12 @@ func TestMCPSetProjectWorkflowApplyWithoutMoves(t *testing.T) {
 	}
 }
 
-func TestMCPAdminToolsListed(t *testing.T) {
+func TestMCPHasNoDeletingAdminTools(t *testing.T) {
 	srv := newTestServer(t)
 	tools := mcpCall(t, srv, "tools/list", map[string]any{})["tools"].([]any)
 	have := map[string]bool{}
 	for _, x := range tools {
 		have[x.(map[string]any)["name"].(string)] = true
-	}
-	for _, n := range strings.Fields(`get_version update_version unrelease_version delete_worklog delete_filter mark_notifications_read
-		create_project update_project archive_project unarchive_project set_project_checklists get_board_settings set_board_settings
-		create_label update_label get_audit list_workflows create_workflow save_workflow set_project_workflow
-		get_meta get_fields jql_suggest command_suggest get_summary`) {
-		if !have[n] {
-			t.Errorf("нет инструмента %s", n)
-		}
 	}
 	for _, n := range strings.Fields(`delete_version delete_project delete_workflow delete_label merge_labels backup`) {
 		if have[n] {

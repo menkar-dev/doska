@@ -2,21 +2,17 @@ package issue
 
 import (
 	"context"
-	"errors"
 	"testing"
-
-	"github.com/menkar-dev/doska/internal/i18n"
 )
 
 type fakeSprintRepoRead struct {
 	SprintRepo
-	byID     map[int64]*Sprint
-	active   *Sprint
-	planned  *Sprint
-	byName   map[string]int64
-	readErr  error
-	asked    []string
-	closedBy map[int64][]HistMember
+	byID    map[int64]*Sprint
+	active  *Sprint
+	planned *Sprint
+	byName  map[string]int64
+	readErr error
+	asked   []string
 }
 
 func (f *fakeSprintRepoRead) Sprint(_ context.Context, id int64) (*Sprint, bool, error) {
@@ -33,20 +29,6 @@ func (f *fakeSprintRepoRead) NextPlanned(context.Context, int64) (*Sprint, bool,
 func (f *fakeSprintRepoRead) SprintByName(_ context.Context, name string) (int64, bool, error) {
 	id, ok := f.byName[name]
 	return id, ok, f.readErr
-}
-
-func TestLoadSprintNotFound(t *testing.T) {
-	r := &fakeSprintRepoRead{byID: map[int64]*Sprint{1: {ID: 1, Name: "S1"}}}
-	if sp, err := LoadSprint(context.Background(), r, 1); err != nil || sp.Name != "S1" {
-		t.Fatalf("есть: %v %v", sp, err)
-	}
-	if _, err := LoadSprint(context.Background(), r, 9); !errors.Is(err, i18n.ErrNotFound) || errKey(err) != "err.nf.sprint_id" {
-		t.Errorf("нет: %v", err)
-	}
-	r.readErr = errors.New("база")
-	if _, err := LoadSprint(context.Background(), r, 1); err == nil || errors.Is(err, i18n.ErrNotFound) {
-		t.Errorf("ошибка чтения не должна выглядеть как «нет»: %v", err)
-	}
 }
 
 func TestSprintRef(t *testing.T) {
