@@ -7,6 +7,7 @@
 - Texts of issues and comments know nested lists, checkboxes, *italic*, ~~struck~~ and quotes of several lines; a numbered
   list keeps its numbers.
 - The Jira import turns tables into Markdown tables.
+- A "@name" in code inside a quote no longer notifies anyone; one after a lone backtick does.
 
 ## 0.12.0 - 31 December 2026
 

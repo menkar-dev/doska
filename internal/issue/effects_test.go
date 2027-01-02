@@ -170,3 +170,32 @@ func TestMentionsParse(t *testing.T) {
 		t.Fatalf("упоминания: %q, ждали %q", got, want)
 	}
 }
+
+func TestMentionsSkipWhatThePageShowsAsCode(t *testing.T) {
+	for _, c := range []struct{ name, text, want string }{
+		{"fence", "```\n@no\n```\n@yes", "yes"},
+		{"fence in a quote", "> ```\n> @no\n> ```\n> @yes", "yes"},
+		{"fence without spaces in a quote", ">```\n>@no\n>```\n>@yes", "yes"},
+		{"fence in a quote in a quote", "> > ```\n> > @no\n> > ```\n> @yes", "yes"},
+		{"fence in an item", "- a\n  ```\n  @no\n  ```\n  @yes", "yes"},
+		{"fence in a nested item", "1. a\n   - b\n     ```\n     @no\n     ```\n   - @yes", "yes"},
+		{"fence in an item in a quote", "> - a\n>   ```\n>   @no\n>   ```\n> - @yes", "yes"},
+		{"fence in a quote in an item", "- a\n  > ```\n  > @no\n  > ```\n- @yes", "yes"},
+		{"fence not closed ends with the quote", "> ```\n> @no\n\n@yes", "yes"},
+		{"fence not closed ends with the item", "- a\n\n  > ```\n  > @no\n- @yes", "yes"},
+		{"quote mark inside a fence", "```\n> @no\n> ```\n@no\n```\n@yes", "yes"},
+		{"windows line ends", "> ```\r\n> @no\r\n> ```\r\n> @yes\r\n", "yes"},
+		{"code in a line", "`@no` @yes", "yes"},
+		{"code in a line of a quote", "> `@no` @yes", "yes"},
+		{"code in a line of an item", "- [ ] `a @no` @yes", "yes"},
+		{"code between two double marks", "``@no`` @yes", "yes"},
+		{"code in a heading", "## `@no` @yes", "yes"},
+		{"code in a table", "| a | b |\n|---|---|\n| `x | @no` | @yes |", "yes"},
+		{"lone mark is text", "it`s for @yes\n@also", "yes also"},
+		{"text everywhere", "# @a\n> @b\n- @c\n  - @d\n\n|@e|@f|\n|-|-|\n|**@g**|@h|@i|\n", "a b c d e f g h i"},
+	} {
+		if got := strings.Join(Mentions(c.text), " "); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
