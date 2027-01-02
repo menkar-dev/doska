@@ -215,7 +215,7 @@ func loadPages(st *store.Store) (map[string]func() *pages, error) {
 func (a *app) pg(r *http.Request) *pages { return a.pages[langOf(r)]() }
 
 func loadPagesLang(st *store.Store, lang string) (*pages, error) {
-	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs(typeFuncs(lang, issue.StandardTypes)).Funcs((*app)(nil).rightFuncs(context.Background())).ParseFS(webFS, "web/layout.html")
+	base, err := template.New("").Funcs(funcs).Funcs(storeFuncs(st)).Funcs(langFuncs(lang, nil)).Funcs(typeFuncs(lang, issue.StandardTypes)).Funcs((*app)(nil).rightFuncs(context.Background())).ParseFS(webFS, "web/brand.html", "web/layout.html")
 	if err != nil {
 		return nil, err
 	}
