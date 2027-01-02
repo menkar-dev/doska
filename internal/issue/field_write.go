@@ -123,11 +123,9 @@ func checkOptions(d FieldDef, in []FieldOptionInput) ([]FieldOption, error) {
 			return nil, i18n.Invalid("err.field.option_twice", d.Key, name)
 		}
 		names[low] = true
-		color := ""
-		if o.Color != "" {
-			if color, err = NormColor(o.Color); err != nil {
-				return nil, err
-			}
+		color, err := NormColor(o.Color)
+		if err != nil {
+			return nil, err
 		}
 		id := o.ID
 		if id == "" {
@@ -144,12 +142,8 @@ func checkOptions(d FieldDef, in []FieldOptionInput) ([]FieldOption, error) {
 
 // Checks only what needs no database.
 func (in FieldInput) apply(d *FieldDef) error {
-	if in.Name != nil {
-		name, err := CheckName(i18n.Key("err.w.field_name"), *in.Name, maxFieldName)
-		if err != nil {
-			return err
-		}
-		d.Name = name
+	if err := setName(&d.Name, in.Name, i18n.Key("err.w.field_name"), maxFieldName); err != nil {
+		return err
 	}
 	if in.Options != nil {
 		if d.Type != TypeSelect && d.Type != TypeMultiselect {
@@ -191,15 +185,10 @@ func (in FieldInput) apply(d *FieldDef) error {
 		}
 		d.Config.Multiline = *in.Multiline
 	}
-	if in.Pos != nil {
-		if *in.Pos < 0 || *in.Pos > 1_000_000 {
-			return i18n.Invalid("err.field.pos")
-		}
-		d.Pos = *in.Pos
+	if err := setPos(&d.Pos, in.Pos); err != nil {
+		return err
 	}
-	if in.Archived != nil {
-		d.Archived = *in.Archived
-	}
+	setTo(&d.Archived, in.Archived)
 	return nil
 }
 
@@ -231,14 +220,14 @@ func setProjects(ctx context.Context, ft FieldTx, d *FieldDef, in *[]string) err
 	return nil
 }
 
-// The key of the other field with that name, "" if none.
+// A name may not be the key of another field either.
 func fieldNameTaken(names map[string]string, key, name string) string {
-	for k, n := range names {
-		if k != key && (strings.EqualFold(n, name) || strings.EqualFold(k, name)) {
+	for k := range names {
+		if k != key && strings.EqualFold(k, name) {
 			return k
 		}
 	}
-	return ""
+	return nameOwner(names, key, name)
 }
 
 func takenBy(ctx context.Context, ft FieldTx, there, key, name string) error {
@@ -335,22 +324,23 @@ func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(
 		if err := ft.InsertField(ctx, d); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, in.Author, FieldSubject(d.Key), Ev("au.field_created", d.Name, d.Type))
+		return record(ctx, tx, in.Author, FieldSubject(d.Key), Ev("au.field_created", d.Name, d.Type))
 	})
 	return d.Key, err
 }
+
+func fieldNotFound(key string) error { return i18n.NotFound("err.nf.field", key) }
 
 func customField(ctx context.Context, ft FieldTx, key string) (FieldDef, error) {
 	defs, err := ft.CustomFields(ctx)
 	if err != nil {
 		return FieldDef{}, err
 	}
-	for _, d := range defs {
-		if d.Key == key {
-			return d, nil
-		}
+	i := slices.IndexFunc(defs, func(d FieldDef) bool { return d.Key == key })
+	if i < 0 {
+		return FieldDef{}, fieldNotFound(key)
 	}
-	return FieldDef{}, i18n.NotFound("err.nf.field", key)
+	return defs[i], nil
 }
 
 // An option that tasks hold can be archived but not dropped.
@@ -458,7 +448,7 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 			if d.Config.Limited {
 				moved = Ev("au.field_projects", d.Name, OptStr(strings.Join(d.Config.Projects, ", ")))
 			}
-			if err := tx.Audit(ctx, in.Author, FieldSubject(key), moved); err != nil {
+			if err := record(ctx, tx, in.Author, FieldSubject(key), moved); err != nil {
 				return err
 			}
 			same := old
@@ -467,19 +457,13 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 				return nil
 			}
 		}
-		ev := Ev("au.field_changed", d.Name)
-		if d.Archived != old.Archived {
-			if d.Type == TypeText {
-				if err := ft.ReindexField(ctx, key); err != nil {
-					return err
-				}
-			}
-			ev = Ev("au.field_restored", d.Name)
-			if d.Archived {
-				ev = Ev("au.field_archived", d.Name)
+		if d.Archived != old.Archived && d.Type == TypeText {
+			if err := ft.ReindexField(ctx, key); err != nil {
+				return err
 			}
 		}
-		return tx.Audit(ctx, in.Author, FieldSubject(key), ev)
+		return record(ctx, tx, in.Author, FieldSubject(key), archiveEvent(old.Archived, d.Archived,
+			Ev("au.field_archived", d.Name), Ev("au.field_restored", d.Name), Ev("au.field_changed", d.Name)))
 	})
 }
 
@@ -508,7 +492,7 @@ func DeleteField(ctx context.Context, r AdminRepo, key, author string, seen *Fie
 		if seen != nil && (seen.Type != d.Type || seen.Issues != n) {
 			return i18n.Conflict("err.conflict.field_stale", d.Name)
 		}
-		return tx.Audit(ctx, author, FieldSubject(key), Ev("au.field_deleted", d.Name, key, n))
+		return record(ctx, tx, author, FieldSubject(key), Ev("au.field_deleted", d.Name, key, n))
 	})
 	return n, err
 }
@@ -521,25 +505,10 @@ func OrderFields(ctx context.Context, r AdminRepo, keys []string, author string)
 		if err != nil {
 			return err
 		}
-		active := map[string]FieldDef{}
-		for _, d := range defs {
-			if !d.Archived {
-				active[d.Key] = d
-			}
-		}
-		next := make([]FieldDef, 0, len(active))
-		for _, k := range keys {
-			d, ok := active[k]
-			if !ok {
-				return i18n.NotFound("err.nf.field", k)
-			}
-			delete(active, k)
-			next = append(next, d)
-		}
-		for _, d := range defs {
-			if _, ok := active[d.Key]; ok {
-				next = append(next, d)
-			}
+		active := slices.DeleteFunc(slices.Clone(defs), func(d FieldDef) bool { return d.Archived })
+		next, err := reorder(active, func(d FieldDef) string { return d.Key }, keys, fieldNotFound)
+		if err != nil {
+			return err
 		}
 		changed := false
 		names := make([]string, len(next))
@@ -556,6 +525,6 @@ func OrderFields(ctx context.Context, r AdminRepo, keys []string, author string)
 		if !changed {
 			return nil
 		}
-		return tx.Audit(ctx, author, "field", Ev("au.fields_ordered", strings.Join(names, ", ")))
+		return record(ctx, tx, author, "field", Ev("au.fields_ordered", strings.Join(names, ", ")))
 	})
 }

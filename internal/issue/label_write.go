@@ -9,22 +9,24 @@ import (
 
 // The service requires an administrator; rights are not checked here.
 
-func labelNameTaken(ctx context.Context, q LabelRepo, name, exceptKey string) (bool, error) {
+func labelNameFree(ctx context.Context, q LabelRepo, key, name string) error {
 	rows, err := q.LabelNames(ctx)
 	if err != nil {
-		return false, err
+		return err
 	}
+	names := map[string]string{}
 	for _, l := range rows {
-		if l.Key != exceptKey && strings.EqualFold(strings.TrimSpace(l.Name), strings.TrimSpace(name)) {
-			return true, nil
-		}
+		names[l.Key] = l.Name
 	}
-	return false, nil
+	if nameOwner(names, key, name) != "" {
+		return i18n.Conflict("err.conflict.label_name_exists", name)
+	}
+	return nil
 }
 
 func EnsureLabels(ctx context.Context, tx interface {
 	LabelTx() LabelTx
-	Audit(ctx context.Context, author, subject string, e i18n.M) error
+	AuditTx
 }, tags []string, create bool, author string) error {
 	lt := tx.LabelTx()
 	var missing []string
@@ -54,7 +56,7 @@ func EnsureLabels(ctx context.Context, tx interface {
 		if err := lt.InsertQuickLabel(ctx, t); err != nil {
 			return err
 		}
-		if err := tx.Audit(ctx, author, LabelSubject(t), Ev("au.label_created_edit")); err != nil {
+		if err := record(ctx, tx, author, LabelSubject(t), Ev("au.label_created_edit")); err != nil {
 			return err
 		}
 	}
@@ -70,38 +72,32 @@ func CreateLabel(ctx context.Context, r AdminRepo, in LabelInput) (string, error
 	if len([]rune(key)) > 60 {
 		return "", i18n.Invalid("err.label.key_long")
 	}
-	name := key
-	var err error
+	name, color, desc := key, "", ""
 	if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
-		if name, err = CheckName(i18n.Key("err.w.label_name"), *in.Name, 60); err != nil {
+		if err := setName(&name, in.Name, i18n.Key("err.w.label_name"), 60); err != nil {
 			return "", err
 		}
 	}
-	color, desc := "", ""
-	if in.Color != nil {
-		if color, err = NormColor(*in.Color); err != nil {
-			return "", err
-		}
+	if err := setColor(&color, in.Color); err != nil {
+		return "", err
 	}
 	if in.Description != nil {
 		desc = strings.TrimSpace(*in.Description)
 	}
-	err = r.Write(ctx, func(tx AdminTx) error {
+	err := r.Write(ctx, func(tx AdminTx) error {
 		lt := tx.LabelTx()
 		if _, found, err := lt.Label(ctx, key); err != nil {
 			return err
 		} else if found {
 			return i18n.Conflict("err.conflict.label_exists", key)
 		}
-		if taken, err := labelNameTaken(ctx, lt, name, key); err != nil {
+		if err := labelNameFree(ctx, lt, key, name); err != nil {
 			return err
-		} else if taken {
-			return i18n.Conflict("err.conflict.label_name_exists", name)
 		}
 		if err := lt.InsertLabel(ctx, key, name, color, desc); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, in.Author, LabelSubject(key), Ev("au.label_created", name))
+		return record(ctx, tx, in.Author, LabelSubject(key), Ev("au.label_created", name))
 	})
 	return key, err
 }
@@ -109,39 +105,26 @@ func CreateLabel(ctx context.Context, r AdminRepo, in LabelInput) (string, error
 func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		lt := tx.LabelTx()
-		row, found, err := lt.Label(ctx, key)
+		row, err := LoadLabel(ctx, lt, key)
 		if err != nil {
 			return err
 		}
-		if !found {
-			return i18n.NotFound("err.nf.label", key)
-		}
 		name, color, desc := row.Name, row.Color, row.Description
 		var ch []i18n.M
-		if in.Name != nil {
-			v, err := CheckName(i18n.Key("err.w.label_name"), *in.Name, 60)
-			if err != nil {
-				return err
-			}
-			if v != name {
-				if taken, err := labelNameTaken(ctx, lt, v, key); err != nil {
-					return err
-				} else if taken {
-					return i18n.Conflict("err.conflict.label_name_exists", v)
-				}
-				ch = append(ch, Ev("ev.name_change", name, v))
-				name = v
-			}
+		if err := setName(&name, in.Name, i18n.Key("err.w.label_name"), 60); err != nil {
+			return err
 		}
-		if in.Color != nil {
-			v, err := NormColor(*in.Color)
-			if err != nil {
+		if name != row.Name {
+			if err := labelNameFree(ctx, lt, key, name); err != nil {
 				return err
 			}
-			if v != color {
-				ch = append(ch, Ev("ev.color_change", OptStr(color), OptStr(v)))
-				color = v
-			}
+			ch = append(ch, Ev("ev.name_change", row.Name, name))
+		}
+		if err := setColor(&color, in.Color); err != nil {
+			return err
+		}
+		if color != row.Color {
+			ch = append(ch, Ev("ev.color_change", OptStr(row.Color), OptStr(color)))
 		}
 		if in.Description != nil && strings.TrimSpace(*in.Description) != desc {
 			desc = strings.TrimSpace(*in.Description)
@@ -156,7 +139,7 @@ func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) er
 		if err := lt.SaveLabel(ctx, key, name, color, desc); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, in.Author, LabelSubject(key), Ev("au.label_changed", Join(ch...)))
+		return record(ctx, tx, in.Author, LabelSubject(key), Ev("au.label_changed", Join(ch...)))
 	})
 }
 
@@ -168,19 +151,13 @@ func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (sk
 	author = AuthorOr(author)
 	err = r.Write(ctx, func(tx AdminTx) error {
 		lt := tx.LabelTx()
-		src, found, err := lt.Label(ctx, from)
+		src, err := LoadLabel(ctx, lt, from)
 		if err != nil {
 			return err
 		}
-		if !found {
-			return i18n.NotFound("err.nf.label", from)
-		}
-		dst, found, err := lt.Label(ctx, into)
+		dst, err := LoadLabel(ctx, lt, into)
 		if err != nil {
 			return err
-		}
-		if !found {
-			return i18n.NotFound("err.nf.label", into)
 		}
 		fn, in := src.Name, dst.Name
 		ids, err := lt.LabelTasks(ctx, from, false)
@@ -208,7 +185,7 @@ func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (sk
 		} else {
 			text = Ev("au.label_merged", fn, from, in, len(ids), Ev("au.label_merged_tail", skipped, fn))
 		}
-		return tx.Audit(ctx, author, LabelSubject(into), text)
+		return record(ctx, tx, author, LabelSubject(into), text)
 	})
 	return skipped, err
 }
@@ -218,12 +195,9 @@ func DeleteLabel(ctx context.Context, r AdminRepo, key string, confirm int, auth
 	author = AuthorOr(author)
 	err = r.Write(ctx, func(tx AdminTx) error {
 		lt := tx.LabelTx()
-		row, found, err := lt.Label(ctx, key)
+		row, err := LoadLabel(ctx, lt, key)
 		if err != nil {
 			return err
-		}
-		if !found {
-			return i18n.NotFound("err.nf.label", key)
 		}
 		name := row.Name
 		ids, err := lt.LabelTasks(ctx, key, false)
@@ -250,12 +224,12 @@ func DeleteLabel(ctx context.Context, r AdminRepo, key string, confirm int, auth
 			}
 		}
 		if skipped > 0 {
-			return tx.Audit(ctx, author, LabelSubject(key), Ev("au.label_unset", name, len(ids), skipped))
+			return record(ctx, tx, author, LabelSubject(key), Ev("au.label_unset", name, len(ids), skipped))
 		}
 		if err := lt.RemoveLabel(ctx, key); err != nil {
 			return err
 		}
-		return tx.Audit(ctx, author, LabelSubject(key), Ev("au.label_removed", name, len(ids)))
+		return record(ctx, tx, author, LabelSubject(key), Ev("au.label_removed", name, len(ids)))
 	})
 	return skipped, err
 }
