@@ -368,6 +368,8 @@ p.muted:only-child { margin: var(--s2) 0; }
 .jql-hl > span { display: block; }
 .jql-in:not(:focus-within) > .jql-hl > span:not(.moved) { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
 .jql-in > input.lit { -webkit-text-fill-color: transparent; caret-color: var(--ink); }
+/* Firefox leaves the last letters of a long selection unpainted otherwise */
+.jql-in > input.lit:focus { text-overflow: clip; }
 .jql-in > input.lit::selection { color: transparent; -webkit-text-fill-color: transparent; background: color-mix(in srgb, var(--focus) 32%, transparent); }
 /* nothing here may change the width of a letter: no bold, no italics */
 .jql-hl .tok-keyword, .jql-hl .tok-operator { -webkit-text-stroke: .45px; }
