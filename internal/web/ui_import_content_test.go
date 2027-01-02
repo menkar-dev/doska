@@ -74,10 +74,14 @@ func TestBrowserImportContent(t *testing.T) {
 			u.open("/browse/ZED-1")
 			shot("5-issue")
 			page := u.text("main")
-			for _, s := range []string{"Goal", "Looks good", "| pay | ann |"} {
+			for _, s := range []string{"Goal", "Looks good"} {
 				if !strings.Contains(page, s) {
 					t.Errorf("на странице задачи нет %q", s)
 				}
+			}
+			if !u.jsBool(`[...document.querySelectorAll("main table tr")].some(r =>
+				[...r.querySelectorAll("td")].map(c => c.textContent.trim()).join("|") === "pay|ann")`) {
+				t.Error("таблица из Jira не показана таблицей")
 			}
 		})
 	}
