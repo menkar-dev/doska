@@ -27,6 +27,9 @@ func TestMarkdownLists(t *testing.T) {
 		{"empty box", "- [ ]\n- [x]y", `<ul><li class="md-task"><input type="checkbox" disabled aria-label=""> </li><li>[x]y</li></ul>`},
 		{"list in a quote", "> - a\n>   - b\n>\n> c", "<blockquote><ul><li>a<ul><li>b</li></ul></li></ul><p>c</p></blockquote>"},
 		{"no space after the mark", ">a\n>\n>b", "<blockquote><p>a</p><p>b</p></blockquote>"},
+		{"a comparison after a quote", "> a\n>= 5\n>5", "<blockquote><p>a</p></blockquote><p>&gt;= 5<br>&gt;5</p>"},
+		{"a Python session", ">>> import os\n>>> os.name\n'nt'", "<p>&gt;&gt;&gt; import os<br>&gt;&gt;&gt; os.name<br>&#39;nt&#39;</p>"},
+		{"three people", "> a\n>> b\n>>> c", "<blockquote><p>a</p><blockquote><p>b</p><blockquote><p>c</p></blockquote></blockquote></blockquote>"},
 		{"a lone mark", ">\n\na", "<p>&gt;</p><p>a</p>"},
 	}
 	for _, c := range cases {
@@ -46,39 +49,14 @@ func TestMarkdownCheckboxLabel(t *testing.T) {
 	}
 }
 
-func TestEmphasis(t *testing.T) {
-	for in, want := range map[string]string{
-		"*a* _b_ ~~c~~ **d**":       "<em>a</em> <em>b</em> <del>c</del> <strong>d</strong>",
-		"***a***, ***a* b**":        "<strong><em>a</em></strong>, <strong><em>a</em> b</strong>",
-		"**a *b***":                 "<strong>a <em>b</em></strong>",
-		"*a **b***":                 "<em>a <strong>b</strong></em>",
-		"**_~~a~~_**":               "<strong><em><del>a</del></em></strong>",
-		"*a _b* c_":                 "<em>a _b</em> c_",
-		"*Привет*, _мир_!":          "<em>Привет</em>, <em>мир</em>!",
-		"*a *b*":                    "*a <em>b</em>",
-		"**a * b**":                 "<strong>a * b</strong>",
-		"*a * b*":                   "<em>a * b</em>",
-		"2**10 and 2**20":           "2**10 and 2**20",
-		"**Im**portant":             "<strong>Im</strong>portant",
-		"~~~a~~~ ****b**** ___c___": "~~~a~~~ ****b**** ___c___",
-		"_a_.go, b_":                "_a_.go, b_",
-		"/a/*.go, /b/*, c_d/_e_/f":  "/a/*.go, /b/*, c_d/_e_/f",
-		"src/** and lib/**":         "src/** and lib/**",
-		"g(**a), h(**b)":            "g(**a), h(**b)",
-		"(*p).a = (*q).b":           "(*p).a = (*q).b",
-		"":                          "",
-	} {
-		if got := emphasis(in); got != want {
-			t.Errorf("%s\n got %s\nwant %s", in, got, want)
-		}
-	}
-}
-
 // The text is untrusted: time and page must grow with its length only.
 func TestMarkdownLinear(t *testing.T) {
 	const size = 64 << 10
-	in := map[string]string{"wide table": "|" + strings.Repeat("a|", size/6) + "\n|" + strings.Repeat("-|", size/6) + "\n" + strings.Repeat("|\n", size/6)}
-	for _, s := range []string{">", "> ", "> - ", "- ", "- > ", "1. ", "[ ] ", "*", "*a ", "a* ", "_a", "_a ", "a_ ", "**a ", "***a", "**a*b ", "~~a ", "*a _b ",
+	in := map[string]string{
+		"wide table":   "|" + strings.Repeat("a|", size/6) + "\n|" + strings.Repeat("-|", size/6) + "\n" + strings.Repeat("|\n", size/6),
+		"narrow table": "|" + strings.Repeat("a|", 21) + "\n|" + strings.Repeat(":-:|", 21) + "\n" + strings.Repeat("|\n", size/2-64),
+	}
+	for _, s := range []string{">", "> ", "> - ", "- ", "- > ", "1. ", "[ ] ", "*", "*a ", "a* ", "_a", "_a ", "a_ ", "**a ", "***a", "**a*b ", "~~a ", "*a _b ", "\\*", "\\*a ", "a\\* ", "\\*a\\* ", "\\",
 		"`", "`a", "[", "[a](", "![", "[a](http://x ", "|", "|a\n|-\n", "- a\n", "- a\n\n", ">\n", "> a\n", "```\n", "- ```\n", "#", "# ", "\n", "\t", " "} {
 		in[s] = strings.Repeat(s, size/len(s))
 		in["- a\n"+s] = "- a\n  " + in[s]
@@ -104,7 +82,7 @@ func TestMarkdownLinear(t *testing.T) {
 
 // Every tag is known and closed in its order, whatever the marks.
 func TestMarkdownBalanced(t *testing.T) {
-	parts := []string{"*", "**", "***", "_", "~~", "`", "a", " ", "\n", "\n\n", "- ", "  - ", "1. ", "    ", "\t", "> ", ">", "[ ] ", "[x](https://x.test/_a_)", "|a|b|\n|-|-|\n", "```\n",
+	parts := []string{"\\*", "\\_", "\\", "*", "**", "***", "_", "~~", "`", "a", " ", "\n", "\n\n", "- ", "  - ", "1. ", "    ", "\t", "> ", ">", "[ ] ", "[x](https://x.test/_a_)", "|a|b|\n|-|-|\n", "```\n",
 		"# ", "#12", "INF-1", "<b>", "\"", "&", "https://x.test/*a*", "![*a](/api/v1/attachments/1/raw)", "\uE0000\uE000"}
 	refs := &mdRefs{
 		key:    func(int64) (string, string, bool) { return "INF-12", "*a* <i>_b_</i>", true },

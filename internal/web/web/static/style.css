@@ -734,7 +734,7 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 .md li + li { margin-top: 2px; }
 .md li > :is(p, ul, ol, pre, table, blockquote) { margin: 4px 0; }
 ul > .md-task { list-style: none; }
-.md-task > input[type=checkbox] { appearance: none; display: inline-block; position: relative; width: 14px; height: 14px; padding: 0; vertical-align: -2px; border: 1px solid var(--muted); border-radius: 3px; background: none; color: var(--panel); pointer-events: none; }
+.md-task > input[type=checkbox] { appearance: none; display: inline-block; position: relative; width: 14px; height: 14px; padding: 0; vertical-align: -2px; border: 1px solid var(--muted); border-radius: 3px; background: none; color: var(--panel); opacity: 1; pointer-events: none; }
 .md-task > input:checked { background: var(--ink-2); border-color: var(--ink-2); }
 .md-task > input:checked::before { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 7px; box-sizing: border-box; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .md ul > .md-task > input { margin-left: -1.3em; }

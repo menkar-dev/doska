@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/menkar-dev/doska/internal/emphasis"
 )
 
 const (
@@ -299,6 +301,7 @@ type piece struct {
 	mark              byte // '*' or '_' at the candidate mark
 	canOpen, canClose bool
 	paired            bool
+	escaped           bool
 }
 
 func inlineJira(s string, plain bool) string {
@@ -326,7 +329,7 @@ func inlineJira(s string, plain bool) string {
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; {
 		case c == '\\' && i+1 < len(s) && strings.IndexByte("*_{}[]|-#!+^~?", s[i+1]) >= 0:
-			emit(i, piece{s: s[i+1 : i+2]}, 2)
+			emit(i, piece{s: s[i+1 : i+2], escaped: true}, 2)
 			i++
 		case c == '{' && strings.HasPrefix(s[i:], "{{"):
 			// remembered, or every "{{" would search again
@@ -417,15 +420,22 @@ func inlineJira(s string, plain bool) string {
 		}
 	}
 	var b strings.Builder
+	var marks []emphasis.Mark
 	for _, p := range pieces {
 		switch {
 		case !p.paired:
+			if p.mark != 0 || p.escaped && strings.Contains("*_~", p.s) {
+				marks = append(marks, emphasis.Mark{At: b.Len(), Escaped: p.escaped})
+			}
 			b.WriteString(p.s)
 		case p.mark == '*' && !plain:
 			b.WriteString("**")
 		}
 	}
-	return b.String()
+	if plain {
+		return b.String()
+	}
+	return emphasis.Escape(b.String(), marks)
 }
 
 func colorTag(s string) bool {

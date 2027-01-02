@@ -293,6 +293,26 @@ snake_case_name, __init__ and __main__, _test.go, /opt/_next_/static, _a_.go, $_
 -----
 <p>snake_case_name, __init__ and __main__, _test.go, /opt/_next_/static, _a_.go, $_GET and $_POST, user_ and _id</p>
 
+===== underscores at the edges of names
+_id and user_, (_id, name_)
+-----
+<p><em>id and user</em>, (<em>id, name</em>)</p>
+
+===== backslashes
+C:\_build and C:\_cache, dir\*.go and lib\*.go, \_\w+ and \w+\_, \*\.\*
+-----
+<p>C:\_build and C:\_cache, dir\*.go and lib\*.go, \_\w+ and \w+\_, \*\.\*</p>
+
+===== escaped marks
+\*one\* and \_two\_, \~\~three\~\~, \*\*four\*\*, \*five
+-----
+<p>*one* and _two_, ~~three~~, **four**, \*five</p>
+
+===== marks beside addresses
+**see https://example.com/a**, *https://example.com*, https://example.com/*, *#12*
+-----
+<p><strong>see <a href="https://example.com/a" rel="noopener noreferrer" target="_blank">https://example.com/a</a></strong>, <em>https://example.com</em>, <a href="https://example.com/*," rel="noopener noreferrer" target="_blank">https://example.com/*,</a> <em><a href="/browse/INF-12" title="Dark lamp">INF-12 Dark lamp</a></em></p>
+
 ===== arguments
 def f(*args, **kwargs), g(**kwargs, **opts), char *a, char *b
 -----
@@ -393,6 +413,19 @@ answer
 <ul>
 <li>&gt; 90 % of pets</li>
 </ul>
+
+===== comparison after a quote
+> the limit
+>= 5 is fine
+
+>>> import os
+>>> os.name
+-----
+<blockquote>
+<p>the limit</p>
+</blockquote>
+<p>&gt;= 5 is fine</p>
+<p>&gt;&gt;&gt; import os<br>&gt;&gt;&gt; os.name</p>
 
 ===== table and code in a list
 - result:

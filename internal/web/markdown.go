@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/menkar-dev/doska/internal/emphasis"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -21,7 +22,7 @@ var (
 	// Saved descriptions still use the path without v1. Foreign image URLs are not loaded.
 	reImg    = regexp.MustCompile(`!\[([^\]]*)\]\((/api/(?:v1/)?attachments/[0-9]+/raw)\)`)
 	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)\x{E000}]+)`)
-	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
+	reTaskID = regexp.MustCompile(`(^|[\s(,;>])#(\d+)\b`) // ">" ends a tag, that of the text is "&gt;"
 	// The boundaries are checked in code, RE2 has no lookaround.
 	rePlainKey = regexp.MustCompile(`[A-Z][A-Z0-9]{1,9}-[0-9]+`)
 	reTableSep = regexp.MustCompile(`^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$`)
@@ -58,9 +59,14 @@ func inlineRefs(s string, refs *mdRefs) string {
 	})
 	s = reURL.ReplaceAllStringFunc(s, func(m string) string {
 		sm := reURL.FindStringSubmatch(m)
-		return sm[1] + hold(`<a href="`+sm[2]+`" rel="noopener noreferrer" target="_blank">`+sm[2]+`</a>`)
+		url, marks := sm[2], ""
+		// "**see https://example.com**", but "https://example.com/*"
+		if u := strings.TrimRight(url, "*.,;:!?"); strings.HasPrefix(url[len(u):], "*") && !strings.HasSuffix(u, "/") {
+			url, marks = u, url[len(u):]
+		}
+		return sm[1] + hold(`<a href="`+url+`" rel="noopener noreferrer" target="_blank">`+url+`</a>`) + marks
 	})
-	s = emphasis(s)
+	s = emphasis.HTML(s)
 	// before #id, so a key in the text of a ready link is not linked twice
 	if refs != nil && refs.prefix != nil {
 		s = linkPlainKeys(s, refs, hold)
@@ -134,8 +140,6 @@ func isWordRune(r rune) bool {
 	return r == '' || unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
-const maxEmptyCells = 20
-
 // A table needs a header and a separator row with the same number of cells.
 func isTableHead(head, next string) bool {
 	return strings.Contains(head, "|") && strings.Contains(next, "|") && reTableSep.MatchString(next) &&
@@ -189,14 +193,12 @@ func (w *mdWriter) table(lines []mdLine, i int) int {
 	row := func(tag string, cells []string) {
 		b.WriteString("<tr>")
 		for n := range head {
-			// short rows of a very wide table would multiply the page
-			if left := len(head) - n; n >= len(cells) && left > maxEmptyCells {
-				b.WriteString("<" + tag + ` colspan="` + strconv.Itoa(left) + `"></` + tag + ">")
-				break
-			}
 			text := ""
 			if n < len(cells) {
 				text = inlineRefs(cells[n], w.refs)
+			} else if w.padded++; w.padded > maxPadded {
+				b.WriteString("<" + tag + ` colspan="` + strconv.Itoa(len(head)-n) + `"></` + tag + ">")
+				break
 			}
 			b.WriteString("<" + tag + class[n] + ">" + text + "</" + tag + ">")
 		}
@@ -237,9 +239,14 @@ func renderMarkdownRefs(src string, refs *mdRefs) template.HTML {
 // a deeper ">" stays text.
 const maxDepth = 12
 
+// Cells added to short rows of all tables of a text. After that one wide cell ends a row, or a small text would
+// make a huge page.
+const maxPadded = 1000
+
 type mdWriter struct {
-	b    strings.Builder
-	refs *mdRefs
+	b      strings.Builder
+	refs   *mdRefs
+	padded int
 }
 
 type mdLine struct {
@@ -346,19 +353,24 @@ func startsTable(lines []mdLine, i int) bool {
 	return i+1 < len(lines) && isTableHead(lines[i].t, lines[i+1].t)
 }
 
-// ">5" and ">= 5" are comparisons. An empty ">" begins a quote only when the quote goes on.
+// ">5" and ">= 5" are comparisons, no quote.
+func isQuote(t string) bool {
+	return t == ">" || len(t) > 1 && t[0] == '>' && t[1] != '=' && (t[1] < '0' || t[1] > '9')
+}
+
+// ">>> " begins a line of a Python session. An empty ">" begins a quote only when the quote goes on.
 func startsQuote(lines []mdLine, i int) bool {
 	t := lines[i].t
 	if t == ">" {
-		return i+1 < len(lines) && strings.HasPrefix(lines[i+1].t, ">")
+		return i+1 < len(lines) && isQuote(lines[i+1].t)
 	}
-	return t[0] == '>' && t[1] != '=' && (t[1] < '0' || t[1] > '9')
+	return isQuote(t) && !strings.HasPrefix(t, ">>> ")
 }
 
 // Returns the number of the quote's last line.
 func (w *mdWriter) quote(lines []mdLine, i, depth int) int {
 	var inner []mdLine
-	for ; i < len(lines) && strings.HasPrefix(lines[i].t, ">"); i++ {
+	for ; i < len(lines) && isQuote(lines[i].t); i++ {
 		inner = append(inner, newMDLine(strings.TrimPrefix(lines[i].t[1:], " ")))
 	}
 	w.b.WriteString("<blockquote>")
