@@ -11,6 +11,8 @@
 - A person or an agent who does not see every project now opens a running or closed sprint with its burndown: the
   page, the report, REST and `get_sprint` answered with an internal error.
 - A "@name" in code inside a quote no longer notifies anyone; one after a lone backtick does.
+- The query field tells fields, operators, keywords, values and functions apart by colour and underlines the place of a
+  mistake.
 
 ## 0.12.0 - 31 December 2026
 

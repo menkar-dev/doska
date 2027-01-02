@@ -16,7 +16,7 @@
   }
 
   const CHECK_MS = 1500;
-  const boxes = new WeakMap(); // field -> error message
+  const boxes = new WeakMap(); // field -> error message and colours
   let shownBox = null;         // one per page
   let forced = null;           // the field taken by Enter or a variant: check it even if unchanged
 
@@ -26,17 +26,114 @@
     return r.json();
   }
 
+  // the word at the error, in characters
+  function wordAt(rs, pos) {
+    const i = Math.min(pos - 1, rs.length);
+    let j = i;
+    while (j < rs.length && !/[\s(),]/.test(rs[j])) j++;
+    return [i, j === i ? Math.min(i + 1, rs.length) : j];
+  }
+
+  // A coloured copy of the text lies under the field, the field's own text is transparent. The server names
+  // the tokens; until it answers, those around an edit move with the text.
+  function colours(input) {
+    const layer = el("span", "jql-hl"), line = el("span");
+    layer.setAttribute("aria-hidden", "true");
+    layer.append(line);
+    input.before(layer);
+    let text = "", tokens = [], bad = null, known = null; // positions in UTF-16; known: the query of the tokens
+
+    const scroll = () => {
+      const x = input.scrollLeft;
+      line.style.transform = x ? "translateX(" + -x + "px)" : "";
+      line.classList.toggle("moved", x !== 0);
+    };
+    function draw() {
+      const cuts = new Set([0, text.length]);
+      for (const x of bad ? [...tokens, bad] : tokens) cuts.add(x.from).add(x.to);
+      const at = [...cuts].sort((a, b) => a - b), parts = [];
+      let k = 0;
+      for (let i = 0; i + 1 < at.length; i++) {
+        while (k < tokens.length && tokens[k].to <= at[i]) k++;
+        const cls = [];
+        if (tokens[k] && tokens[k].from <= at[i]) cls.push("tok-" + tokens[k].kind);
+        if (bad && bad.from <= at[i] && at[i] < bad.to) cls.push("tok-bad");
+        const s = text.slice(at[i], at[i + 1]);
+        parts.push(cls.length ? el("span", cls.join(" "), s) : s);
+      }
+      if (bad && bad.from === text.length) parts.push(el("span", "tok-bad", " ")); // something is missing at the end
+      line.replaceChildren(...parts);
+      input.classList.toggle("lit", text !== "");
+      scroll();
+    }
+    function move(v) {
+      if (v === text) return;
+      const most = Math.min(v.length, text.length), d = v.length - text.length;
+      let a = 0, z = 0;
+      while (a < most && v[a] === text[a]) a++;
+      while (z < most - a && v[v.length - 1 - z] === text[text.length - 1 - z]) z++;
+      const end = text.length - z, word = /^[\p{L}\p{N}_-]*$/u.test(v.slice(a, v.length - z));
+      const moved = (x) => {
+        if (x.to < a || (x.to === a && !word)) return x;
+        if (x.from >= end) return { ...x, from: x.from + d, to: x.to + d };
+        const r = { ...x, from: Math.min(x.from, a), to: Math.max(x.to, end) + d };
+        return r.to > r.from ? r : null;
+      };
+      text = v;
+      tokens = tokens.map(moved).filter(Boolean);
+      // an edit can join two tokens: the first one keeps the place
+      tokens = tokens.filter((x, i) => !i || x.from >= tokens[i - 1].to);
+      bad = bad && bad.to > bad.from ? moved(bad) : null;
+      draw();
+    }
+    const api = {
+      set(q, list) {
+        if (q !== input.value || !list) return;
+        const at = [0];
+        for (const c of q) at.push(at[at.length - 1] + c.length);
+        text = known = q;
+        tokens = list.map((x) => ({ kind: x.kind, from: at[x.from], to: at[x.to] }));
+        draw();
+      },
+      // pos: in characters from 1, 0 for no error
+      error(q, pos) {
+        move(input.value);
+        const rs = Array.from(q), was = bad;
+        bad = null;
+        if (pos > 0 && q === text) {
+          const [i, j] = wordAt(rs, pos), from = rs.slice(0, i).join("").length;
+          const t = tokens.find((x) => x.from === from);
+          bad = { from, to: known === q && t ? t.to : rs.slice(0, j).join("").length };
+        }
+        if (bad || was) draw();
+      },
+      // for a text whose suggestions nobody asks for
+      async check() {
+        const q = input.value;
+        move(q);
+        if (known === q) return;
+        if (!q.trim()) { api.set(q, []); return; }
+        try { api.set(q, (await askServer(q, 0)).tokens); } catch { /* the next answer colours it */ }
+      },
+    };
+    for (const e of ["input", "change", "focus"]) input.addEventListener(e, () => move(input.value));
+    input.addEventListener("scroll", scroll);
+    for (const e of ["keyup", "pointerup", "blur"]) input.addEventListener(e, () => requestAnimationFrame(scroll));
+    new ResizeObserver(scroll).observe(input);
+    if (input.value === input.defaultValue) api.set(input.value, JSON.parse(input.dataset.jqlTokens || "[]"));
+    else api.check();
+    return api;
+  }
+  // the browser puts the typed text back after the scripts
+  addEventListener("pageshow", () => document.querySelectorAll("input[data-jql-suggest]").forEach((i) => boxes.get(i)?.colour.check()));
+
   function fill(box, e, q, pick) {
     box.textContent = "";
     const msg = el("span", "msg", e.pos > 0 ? T("js.jqlsuggest.err_at", e.pos, e.message) : e.message);
     msg.id = box.id + "-msg";
     box.append(msg);
     if (e.pos > 0) {
-      const rs = Array.from(q || "");
-      const i = Math.min(e.pos - 1, rs.length);
-      let j = i;
-      while (j < rs.length && !/[\s(),]/.test(rs[j])) j++;
-      if (j === i) j = Math.min(i + 1, rs.length);
+      const rs = Array.from(q || ""), [i, j] = wordAt(rs, e.pos);
       const code = el("code", "jql-ctx");
       code.append(rs.slice(Math.max(0, i - 24), i).join(""), el("mark", null, rs.slice(i, j).join("") || "␣"), rs.slice(j, j + 24).join(""));
       box.append(code);
@@ -153,7 +250,7 @@
     if (bad < 0) { HTMLFormElement.prototype.submit.call(form); return; }
     st.shown = key;
     const field = asked[bad];
-    boxes.get(field).show(answers[bad].error, field.value, !!urgent || document.activeElement === field, () => { st.shown = ""; });
+    boxes.get(field).show(answers[bad], field.value, !!urgent || document.activeElement === field, () => { st.shown = ""; });
   }
 
   // auto-refresh replaces the markup: an observer catches the new fields
@@ -212,6 +309,10 @@
     let shownSel = 0;
     let pinned = null;   // stays until fixed or closed
     const described = input.getAttribute("aria-describedby");
+
+    const colour = colours(input);
+    let pageErr = Number(input.dataset.jqlBad) || 0; // the error the page itself tells about
+    colour.error(input.defaultValue, pageErr);
 
     const isOpen = () => !pop.hidden;
 
@@ -307,13 +408,16 @@
       if (later) setTimeout(done, later); else done();
       paintError();
     }
-    function show(e, q, focus, done) {
+    function show(res, q, focus, done) {
+      const e = res.error;
       if (shownBox) shownBox.unpin();
       close();
       mySeq++;
       if (ctl) ctl.abort();
       const server = document.querySelector('.jql-problem[data-jql-problem="' + input.name + '"]');
       if (server) server.remove();
+      pageErr = 0;
+      colour.set(q, res.tokens);
       pinned = { e, q, done };
       shownBox = { wrap, unpin };
       lastErr = null;
@@ -325,11 +429,12 @@
         caretAt(input, e.pos);
       }
     }
-    boxes.set(input, { show });
+    boxes.set(input, { show, colour });
     boxKeys(err, input, () => unpin());
 
     function paintError() {
       if (pinned) {
+        colour.error(pinned.q, pinned.e.pos);
         err.hidden = false;
         wrap.classList.add("bad");
         input.setAttribute("aria-invalid", "true");
@@ -339,12 +444,15 @@
         fill(err, pinned.e, pinned.q, (fixed) => {
           unpin();
           input.value = fixed;
+          colour.error(fixed, 0);
           forced = input;
           input.form.requestSubmit();
         });
         return;
       }
       const shown = !!lastErr && (document.activeElement !== input || (lastErr.e.pos > 0 && lastErr.e.pos - 1 < lastErr.from));
+      if (shown) colour.error(lastErr.q, lastErr.e.pos);
+      else colour.error(input.defaultValue, pageErr);
       err.hidden = !shown;
       err.textContent = "";
       if (shown) input.setAttribute("aria-invalid", "true");
@@ -377,6 +485,7 @@
         if (e.name !== "AbortError" && me === mySeq) close();
         return;
       }
+      colour.set(q, res.tokens);
       if (me !== mySeq || input.value !== q) return;
       render(res);
       showError(res);
@@ -403,6 +512,7 @@
       input.value = v.slice(0, a) + it.insert + v.slice(b);
       const caret = a + it.insert.length;
       input.setSelectionRange(caret, caret);
+      colour.error(input.value, 0);
       close();
       ask(); // after a field comes an operator, after an operator values
     }
@@ -421,6 +531,7 @@
       if (ctl) ctl.abort();
       if (lastErr && lastErr.asked !== input.value) lastErr = null;
       paintError();
+      colour.check();
     });
     // the list of the old position is stale
     const caretMoved = () => {
@@ -473,11 +584,13 @@
         mySeq++;
         if (ctl) ctl.abort();
         close();
+        colour.check();
       } else if (e.key === "Escape") {
         // a request may be on its way: abort it
         mySeq++;
         if (ctl) ctl.abort();
         clearTimeout(timer);
+        colour.check();
       }
     });
     // mousedown keeps focus; hover changes only the highlight

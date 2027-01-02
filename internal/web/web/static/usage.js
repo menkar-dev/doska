@@ -2,9 +2,17 @@
 (function () {
   "use strict";
   const on = () => document.body.hasAttribute("data-usage");
-  let counts = {}, timer = 0;
+  const form = document.getElementById("dlg-issue");
+  let counts = {}, timer = 0, typed = false;
 
+  // "close" comes a moment after the form is closed, too late for a page that is being left
+  function dropped() {
+    if (!typed || form.open) return;
+    typed = false;
+    if (form.returnValue !== "ok") count("form.issue.dropped");
+  }
   function send() {
+    dropped();
     clearTimeout(timer);
     timer = 0;
     const batch = counts;
@@ -33,14 +41,9 @@
     if (group) count("use.group." + group.dataset.groupMode.replace(/^cf_.*/, "field"));
   }, true);
 
-  const form = document.getElementById("dlg-issue");
   if (form) {
-    let typed = false;
     form.addEventListener("input", () => { typed = true; });
-    form.addEventListener("close", () => {
-      if (typed && form.returnValue !== "ok") count("form.issue.dropped");
-      typed = false;
-    });
+    form.addEventListener("close", dropped);
   }
 
   const toast = document.getElementById("toast");

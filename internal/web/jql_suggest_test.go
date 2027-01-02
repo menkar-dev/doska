@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,6 +31,11 @@ func TestSuggestREST(t *testing.T) {
 	json.Unmarshal(call(t, srv, "GET", "/api/jql/suggest", nil, 200), &r)
 	if r.Context != "field" || len(r.Items) == 0 {
 		t.Errorf("пустой q: %+v", r)
+	}
+	var marks struct{ Tokens []jql.Token }
+	json.Unmarshal(call(t, srv, "GET", "/api/jql/suggest?q=%D0%B9+%3D+1", nil, 200), &marks)
+	if want := []jql.Token{{Kind: jql.TokField, From: 0, To: 1}, {Kind: jql.TokOperator, From: 2, To: 3}, {Kind: jql.TokValue, From: 4, To: 5}}; !slices.Equal(marks.Tokens, want) {
+		t.Errorf("tokens: %+v", marks.Tokens)
 	}
 	// Always an array, never null.
 	if b := call(t, srv, "GET", "/api/jql/suggest?q=title+~+", nil, 200); !strings.Contains(string(b), `"items": []`) && !strings.Contains(string(b), `"items":[]`) {

@@ -206,114 +206,119 @@ type sPos struct {
 
 func suggestWalk(toks []sTok) sPos {
 	p := sPos{state: sField}
-	for i := 0; i < len(toks); i++ {
-		t := toks[i]
-		word := t.kind == jWord || t.kind == jStr
-		switch p.state {
-		case sField:
-			switch {
-			case t.kind == jLP:
-				p.depth++
-			case t.is("not"):
-			case t.is("order") && !t.open:
-				p.state = sOrderBy
-			case t.kind == jWord && strings.EqualFold(t.s, "is:"):
-				p.state, p.fieldStart = sIsFlag, t.start
-			case t.kind == jWord && strings.HasPrefix(strings.ToLower(t.s), "is:"):
-				p.state = sAfter
-			case word:
-				p.state, p.field, p.fieldStart, p.op = sOp, strings.ToLower(t.s), t.start, ""
-			}
-		case sOp:
-			switch {
-			case t.kind == jOp:
-				p.state, p.op = sValue, t.s
-			case t.is("in"):
-				p.state, p.op = sIn, "in"
-			case t.is("not"):
-				p.state = sNotKw
-			case t.is("is"):
-				p.state = sIsKw
-			default:
-				p.state = sField
-			}
-		case sNotKw:
-			if t.is("in") {
-				p.state, p.op = sIn, "not in"
-			} else {
-				p.state = sField
-			}
-		case sIsKw:
-			if t.is("not") {
-				p.state = sIsNot
-			} else {
-				p.state = sAfter
-			}
-		case sIsNot, sIsFlag:
-			p.state = sAfter
-		case sIn:
-			switch {
-			case t.kind == jLP:
-				p.state = sList
-			case t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP:
-				p.state, p.afterFn = sFnOpen, sAfter
-			default:
-				p.state = sAfter
-			}
-		case sFnOpen:
-			if t.kind == jLP {
-				p.state = sFnClose
-			} else {
-				p.state = p.afterFn
-			}
-		case sFnClose:
-			p.state = p.afterFn
-		case sValue:
-			if t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP {
-				p.state, p.afterFn = sFnOpen, sAfter
-			} else if word {
-				p.state = sAfter
-			}
-		case sList:
-			switch {
-			case t.kind == jRP:
-				p.state = sAfter
-			case t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP:
-				p.state, p.afterFn = sFnOpen, sListAfter
-			case word:
-				p.state = sListAfter
-			}
-		case sListAfter:
-			switch t.kind {
-			case jComma:
-				p.state = sList
-			case jRP:
-				p.state = sAfter
-			}
-		case sAfter:
-			switch {
-			case t.is("and"), t.is("or"):
-				p.state = sField
-			case t.is("order"):
-				p.state = sOrderBy
-			case t.kind == jRP && p.depth > 0:
-				p.depth--
-			}
-		case sOrderBy:
-			if t.is("by") {
-				p.state = sOrderField
-			}
-		case sOrderField:
-			if word {
-				p.state = sOrderDir
-			}
-		case sOrderDir:
-			if t.kind == jComma {
-				p.state = sOrderField
-			}
-		}
+	for i := range toks {
+		p.step(toks, i)
 	}
 	return p
+}
+
+// step takes token i; the state before it tells what the token is
+func (p *sPos) step(toks []sTok, i int) {
+	t := toks[i]
+	word := t.kind == jWord || t.kind == jStr
+	switch p.state {
+	case sField:
+		switch {
+		case t.kind == jLP:
+			p.depth++
+		case t.is("not"):
+		case t.is("order") && !t.open:
+			p.state = sOrderBy
+		case t.kind == jWord && strings.EqualFold(t.s, "is:"):
+			p.state, p.fieldStart = sIsFlag, t.start
+		case t.kind == jWord && strings.HasPrefix(strings.ToLower(t.s), "is:"):
+			p.state = sAfter
+		case word:
+			p.state, p.field, p.fieldStart, p.op = sOp, strings.ToLower(t.s), t.start, ""
+		}
+	case sOp:
+		switch {
+		case t.kind == jOp:
+			p.state, p.op = sValue, t.s
+		case t.is("in"):
+			p.state, p.op = sIn, "in"
+		case t.is("not"):
+			p.state = sNotKw
+		case t.is("is"):
+			p.state = sIsKw
+		default:
+			p.state = sField
+		}
+	case sNotKw:
+		if t.is("in") {
+			p.state, p.op = sIn, "not in"
+		} else {
+			p.state = sField
+		}
+	case sIsKw:
+		if t.is("not") {
+			p.state = sIsNot
+		} else {
+			p.state = sAfter
+		}
+	case sIsNot, sIsFlag:
+		p.state = sAfter
+	case sIn:
+		switch {
+		case t.kind == jLP:
+			p.state = sList
+		case t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP:
+			p.state, p.afterFn = sFnOpen, sAfter
+		default:
+			p.state = sAfter
+		}
+	case sFnOpen:
+		if t.kind == jLP {
+			p.state = sFnClose
+		} else {
+			p.state = p.afterFn
+		}
+	case sFnClose:
+		p.state = p.afterFn
+	case sValue:
+		if t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP {
+			p.state, p.afterFn = sFnOpen, sAfter
+		} else if word {
+			p.state = sAfter
+		}
+	case sList:
+		switch {
+		case t.kind == jRP:
+			p.state = sAfter
+		case t.kind == jWord && i+1 < len(toks) && toks[i+1].kind == jLP:
+			p.state, p.afterFn = sFnOpen, sListAfter
+		case word:
+			p.state = sListAfter
+		}
+	case sListAfter:
+		switch t.kind {
+		case jComma:
+			p.state = sList
+		case jRP:
+			p.state = sAfter
+		}
+	case sAfter:
+		switch {
+		case t.is("and"), t.is("or"):
+			p.state = sField
+		case t.is("order"):
+			p.state = sOrderBy
+		case t.kind == jRP && p.depth > 0:
+			p.depth--
+		}
+	case sOrderBy:
+		if t.is("by") {
+			p.state = sOrderField
+		}
+	case sOrderField:
+		if word {
+			p.state = sOrderDir
+		}
+	case sOrderDir:
+		if t.kind == jComma {
+			p.state = sOrderField
+		}
+	}
 }
 
 type fieldClass int
