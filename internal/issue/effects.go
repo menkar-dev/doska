@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
+	"github.com/menkar-dev/doska/internal/markdown"
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
@@ -219,10 +220,9 @@ var mentionRe = regexp.MustCompile(`(?:^|[^\pL\pN_.@/-])@([\pL\pN][\pL\pN._-]{0,
 const mentionMax = 20
 
 func Mentions(text string) []string {
-	text = stripCode(text)
 	seen := map[string]bool{}
 	var out []string
-	for _, m := range mentionRe.FindAllStringSubmatch(text, -1) {
+	for _, m := range mentionRe.FindAllStringSubmatch(markdown.WithoutCode(text), -1) {
 		who := NormAssignee(strings.TrimRight(m[1], "._-"))
 		if who == "" || seen[who] {
 			continue
@@ -234,29 +234,4 @@ func Mentions(text string) []string {
 		}
 	}
 	return out
-}
-
-func stripCode(s string) string {
-	var b strings.Builder
-	inFence := false
-	for _, line := range strings.SplitAfter(s, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			inFence = !inFence
-			b.WriteString("\n")
-			continue
-		}
-		if inFence {
-			b.WriteString("\n")
-			continue
-		}
-		parts := strings.Split(line, "`")
-		for i, p := range parts {
-			if i%2 == 0 {
-				b.WriteString(p)
-			} else {
-				b.WriteString(" ")
-			}
-		}
-	}
-	return b.String()
 }
