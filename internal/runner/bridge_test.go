@@ -331,6 +331,8 @@ func TestBridgeVerifiesTheCertificate(t *testing.T) {
 	u.srv = httptest.NewTLSServer(u)
 	defer u.srv.Close()
 	b := newTestBridge(t, u.srv.URL)
+	// the certificate is checked here, not the speed of the machine
+	b.board.bridge.Transport.(*http.Transport).TLSHandshakeTimeout = time.Minute
 	b.open("local-secret", "board-token")
 	_, out := b.do("POST", "/mcp", toolCall(1, "add_comment", `{}`), nil)
 	if failed, text := says(t, out); !failed || !strings.HasPrefix(text, "Not sent") || !strings.Contains(text, "certificate") || u.calls() != 0 {
