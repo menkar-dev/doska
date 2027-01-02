@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"io/fs"
@@ -119,6 +120,10 @@ var funcs = template.FuncMap{
 	"list":     func(v ...any) []any { return v },
 	"inc":      func(n int) int { return n + 1 },
 	"groupURL": groupURL,
+	"jqlTokens": func(q string) (string, error) {
+		b, err := json.Marshal(jql.Tokens(q))
+		return string(b), err
+	},
 	"groupSummary": func(gs []*listGroup) []int {
 		n, p := groupSummary(gs)
 		return []int{n, p}

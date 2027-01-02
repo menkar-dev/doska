@@ -60,7 +60,7 @@
     </details>
     </div>
     {{with .Active}}<div class="f-on" role="group" aria-label="{{tr "brd.active_filters"}}">{{range .}}<a class="f-chip" href="{{.Remove}}" title="{{tr "brd.remove_filter" .Label}}" aria-label="{{tr "brd.remove_filter" .Label}}"><span>{{.Label}}</span>{{template "sic" "x"}}</a>{{end}}</div>{{end}}
-    <input type="text" name="jql" title="{{tr "brd.jql_hint"}}" data-jql-suggest value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}"{{if .Problem}} aria-invalid="true" aria-describedby="jql-problem-jql"{{end}} aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false">
+    <span class="jql-in"><input type="text" name="jql" title="{{tr "brd.jql_hint"}}" data-jql-suggest data-jql-tokens="{{jqlTokens ($.Query.Get "jql")}}"{{with .Problem}} data-jql-bad="{{.Pos}}"{{end}} value="{{$.Query.Get "jql"}}" placeholder="{{tr "brd.jql_ph"}}"{{if .Problem}} aria-invalid="true" aria-describedby="jql-problem-jql"{{end}} aria-label="{{tr "brd.jql_aria"}}" autocomplete="off" spellcheck="false"></span>
     <button type="button" class="ico" data-new="filter" data-jql="{{.Quick.SaveJQL $.Query}}" title="{{tr "fl.btn"}}" aria-label="{{tr "fl.btn"}}">★</button>
     {{if $.Query.Get "jql"}}<a class="ico x" href="{{.ClearJQL}}" title="{{tr "brd.clear_q"}}" aria-label="{{tr "brd.clear_q"}}">×</a>{{end}}
   </div>
@@ -96,7 +96,7 @@
   </h2>
   <label class="yt-query sm" title="{{tr "brd.bl_jql_hint"}}">
     <span class="ico" aria-hidden="true">⌕</span>
-    <input type="text" name="bq" data-jql-suggest form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}"{{if .Panel.Problem}} aria-invalid="true" aria-describedby="jql-problem-bq"{{end}} aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false">
+    <span class="jql-in"><input type="text" name="bq" data-jql-suggest data-jql-tokens="{{jqlTokens .Panel.Query}}"{{with .Panel.Problem}} data-jql-bad="{{.Pos}}"{{end}} form="board-filters" value="{{.Panel.Query}}" placeholder="{{tr "brd.bl_jql_ph"}}"{{if .Panel.Problem}} aria-invalid="true" aria-describedby="jql-problem-bq"{{end}} aria-label="{{tr "brd.bl_jql_aria"}}" autocomplete="off" spellcheck="false"></span>
   </label>
   {{with .Panel.Problem}}{{template "jql-problem" .}}{{end}}
   {{with .Panel.Error}}<p class="yt-bl-err" role="alert">✗ {{.}}</p>{{end}}

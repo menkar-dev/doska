@@ -358,6 +358,28 @@ p.muted:only-child { margin: var(--s2) 0; }
 }
 .yt-query:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 25%, transparent); }
 .yt-query input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: var(--ink); min-height: 0; padding: 0; box-shadow: none; outline: none; }
+/* the coloured copy and the field share one cell, the font and the line; a line of whole pixels, or a field
+   taller than its text rounds the place of the text in its own way */
+.jql-in { line-height: 20px; display: grid; align-items: center; flex: 1; min-width: 0; }
+.yt-query.sm > .jql-in { line-height: 17px; }
+.jql-in > * { grid-area: 1 / 1; }
+.yt-query .jql-in > input { width: 100%; box-sizing: border-box; font-kerning: none; font-variant-ligatures: none; letter-spacing: 0; }
+.jql-hl { width: 0; min-width: 100%; overflow: hidden; overflow: clip visible; white-space: pre; pointer-events: none; font-kerning: none; font-variant-ligatures: none; letter-spacing: 0; }
+.jql-hl > span { display: block; }
+.jql-in:not(:focus-within) > .jql-hl > span:not(.moved) { overflow: hidden; overflow: clip visible; text-overflow: ellipsis; }
+.jql-in > input.lit { -webkit-text-fill-color: transparent; caret-color: var(--ink); }
+.jql-in > input.lit::selection { color: transparent; -webkit-text-fill-color: transparent; background: color-mix(in srgb, var(--focus) 32%, transparent); }
+/* nothing here may change the width of a letter: no bold, no italics */
+.jql-hl .tok-keyword, .jql-hl .tok-operator { -webkit-text-stroke: .45px; }
+.jql-hl .tok-operator { color: var(--ink); }
+.jql-hl .tok-value, .jql-hl .tok-function { background: color-mix(in srgb, currentColor 11%, transparent); border-radius: 3px; }
+.jql-hl .tok-function { color: var(--warn); text-decoration: underline dotted; text-underline-offset: 2px; }
+.jql-hl .tok-bad { text-decoration: underline wavy var(--bad); text-decoration-skip-ink: none; text-underline-offset: 3px; }
+@media (forced-colors: active) {
+  .jql-hl { display: none; }
+  .jql-in > input.lit { -webkit-text-fill-color: currentColor; }
+  .jql-in > input.lit::selection { color: HighlightText; -webkit-text-fill-color: HighlightText; background: Highlight; }
+}
 .yt-query .ico { color: var(--muted); font-family: system-ui, sans-serif; text-decoration: none; }
 form.filters.yt-bform { display: contents; }
 .yt-pick { position: relative; display: inline-flex; align-items: center; gap: 6px; }
@@ -378,8 +400,8 @@ form.filters.yt-bform { display: contents; }
 /* one field: "Filters", the pinned ones, what is on, and the query itself */
 .yt-query.fq { color: var(--ink); flex: 1 1 260px; flex-wrap: wrap; gap: 4px 6px; min-width: 0; min-height: var(--ctl-h); padding: 2px 4px 2px 2px; box-sizing: border-box; }
 .fq:focus-within { border-color: var(--line); box-shadow: none; }
-.fq:has(> input:focus) { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 25%, transparent); }
-.fq > input { flex: 1 1 120px; padding-left: 4px; }
+.fq:has(> .jql-in > input:focus) { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 25%, transparent); }
+.fq > .jql-in { flex: 1 1 120px; padding-left: 4px; }
 .fq-in, .fq > .f-on { display: contents; }
 .fq-in > *, .fq .f-chip { font-family: system-ui, "Segoe UI", sans-serif; flex: none; }
 .fq .menu > summary { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; box-sizing: border-box; border-radius: var(--r-ctl); font-weight: 600; font-size: var(--fs-m); }
@@ -1229,7 +1251,8 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
   .yt-bform .grp-tools { flex-basis: auto; }
   .fq .menu > summary { height: 40px; }
   .fq .f-chip { min-height: 36px; height: 36px; }
-  .fq > input { flex-basis: 110px; height: 40px; }
+  .fq > .jql-in { flex-basis: 110px; }
+  .fq > .jql-in > input { height: 40px; }
   .yt-query.fq > :is(button, a).ico { width: 40px; height: 40px; }
   .fq .menu { position: static; }
   .fq .menu > .menu-box { left: -1px; right: -1px; top: 100%; width: auto; max-width: none; }
@@ -1426,7 +1449,7 @@ html { scroll-padding-top: calc(var(--top-offset) + var(--s2)); scroll-padding-b
 .yt-bl-row:hover .prio, .yt-bl-row:focus-within .prio { visibility: hidden; }
 @media (max-width: 640px) {
   form.filters.yt-bform button { width: auto; min-width: 0; }
-  form.filters.yt-bform .yt-query > input { width: 100%; }
+  form.filters.yt-bform .yt-query > .jql-in { width: 100%; }
   form.filters.yt-bform .menu-box input[type=checkbox] { width: auto; }
 }
 
@@ -1756,7 +1779,7 @@ html:has(.grp-tools):not(:has(.yt-board)) { scrollbar-gutter: stable; }
   .fq > .f-on { display: flex; flex: 0 1 auto; }
   .fq .f-chip { flex: 0 1 auto; min-width: 44px; }
   .yt-query.fq { container-type: inline-size; z-index: 10; }
-  .fq > input { min-width: 100px; }
+  .fq > .jql-in { min-width: 100px; }
   @container (max-width: 440px) { .fq > .f-on { display: none; } }
 }
 .fq summary .badge { background: var(--ink); color: var(--on-ink); }
@@ -2625,13 +2648,14 @@ body.simple .fl.add { border-style: dashed; background: transparent; color: var(
 .lua-ed .cm-editor .cm-changedText { background: color-mix(in srgb, var(--ok) 28%, transparent); }
 .lua-ed .cm-editor .cm-deletedChunk { background: color-mix(in srgb, var(--bad) 11%, transparent); }
 .lua-ed .cm-editor .cm-deletedChunk .cm-deletedText { background: color-mix(in srgb, var(--bad) 25%, transparent); }
-.lua-ed .tok-keyword { color: var(--lua-word); font-weight: 600; }
-.lua-ed .tok-string { color: var(--ok); }
+.lua-ed .tok-keyword, .jql-hl .tok-keyword { color: var(--code-word); }
+.lua-ed .tok-keyword { font-weight: 600; }
+.lua-ed .tok-string, .jql-hl .tok-value { color: var(--ok); }
 .lua-ed .tok-number, .lua-ed .tok-bool, .lua-ed .tok-atom, .lua-ed .tok-null { color: var(--warn); }
 .lua-ed .tok-comment { color: var(--muted); font-style: italic; }
-.lua-ed .tok-propertyName, .lua-ed .tok-variableName2 { color: var(--link); }
-.lua-sec { --lua-word: color-mix(in srgb, #7048e8 80%, var(--ink)); }
-@media (prefers-color-scheme: dark) { .lua-sec { --lua-word: color-mix(in srgb, #7048e8 58%, var(--ink)); } }
+.lua-ed .tok-propertyName, .lua-ed .tok-variableName2, .jql-hl .tok-field { color: var(--link); }
+.lua-sec, .jql-hl { --code-word: color-mix(in srgb, #7048e8 80%, var(--ink)); }
+@media (prefers-color-scheme: dark) { .lua-sec, .jql-hl { --code-word: color-mix(in srgb, #7048e8 58%, var(--ink)); } }
 @media (max-width: 760px) {
   .lua-phone { display: block; }
   .lua-sec .ext-file pre { max-height: none; }

@@ -134,7 +134,10 @@ func (a *app) apiJQLSuggest(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := a.svc.Suggest().JQLSuggest(r.Context(), q.Get("q"), pos)
 	res.Localize(apiLang(r))
-	reply(w, r, http.StatusOK, res, err)
+	reply(w, r, http.StatusOK, struct {
+		*jql.Suggestion
+		Tokens []jql.Token `json:"tokens"`
+	}{res, jql.Tokens(q.Get("q"))}, err)
 }
 
 // All or nothing. A parse error is 400 with offset, length and expected.
