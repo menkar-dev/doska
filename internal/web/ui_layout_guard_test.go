@@ -77,6 +77,7 @@ type layoutSkip struct {
 // Places where a rule is broken on purpose.
 var layoutSkips = []layoutSkip{
 	{Rule: "tight", Sel: ".yt-ava", Why: "two initials fill a round avatar from side to side: that is its design, and a wide font leaves 2 px"},
+	{Rule: "tight", Sel: ".jql-hl span", Why: "the tint of a value in a query lies under the letters of the field, a padding would move them off"},
 }
 
 // Faults the guard found and left open, each with its own card. Other keeps an entry narrow.

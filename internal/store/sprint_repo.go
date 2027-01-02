@@ -245,7 +245,7 @@ func (r sprintRepo) BurndownTasks(ctx context.Context, id int64) ([]issue.BurnTa
 		vis = " AND " + vis
 	}
 	// #nosec G202 -- VisSQL: placeholders
-	rows, err := r.q.QueryContext(ctx, `SELECT COALESCE(m.points, 0), m.category = 'done', COALESCE(t.done_at, '')
+	rows, err := r.q.QueryContext(ctx, `SELECT COALESCE(m.points, 0), m.category = 'done', t.done_at
 		FROM sprint_members m JOIN tasks t ON t.id = m.task_id WHERE m.sprint_id = ? AND m.category <> 'cancelled'`+vis, append([]any{id}, vargs...)...)
 	if err != nil {
 		return nil, err
@@ -254,9 +254,11 @@ func (r sprintRepo) BurndownTasks(ctx context.Context, id int64) ([]issue.BurnTa
 	var out []issue.BurnTask
 	for rows.Next() {
 		var t issue.BurnTask
-		if err := rows.Scan(&t.Points, &t.Done, &t.DoneAt); err != nil {
+		var done sql.NullString
+		if err := rows.Scan(&t.Points, &t.Done, &done); err != nil {
 			return nil, err
 		}
+		t.DoneAt = done.String
 		out = append(out, t)
 	}
 	return out, rows.Err()

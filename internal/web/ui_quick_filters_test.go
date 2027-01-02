@@ -195,10 +195,10 @@ func TestBrowserQuickFiltersRussian(t *testing.T) {
 			u.open("/?project=shop&qf=" + x.qf)
 			got := u.jsStr(`(() => {
 				const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-				const items = [...document.querySelectorAll(".fq-in > details > summary, .fq .f-chip, .fq > input[name=jql]")].filter((e) => e.checkVisibility());
+				const items = [...document.querySelectorAll(".fq-in > details > summary, .fq .f-chip, .fq input[name=jql]")].filter((e) => e.checkVisibility());
 				const spread = Math.round(Math.max(...items.map(mid)) - Math.min(...items.map(mid)));
 				const side = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-				const query = document.querySelector(".fq > input[name=jql]").clientWidth;
+				const query = document.querySelector(".fq input[name=jql]").clientWidth;
 				const count = document.querySelector("[data-qf-toggle] .badge")?.textContent || "";
 				return count === ` + jsq(x.count) + ` && items.length >= 2 && query >= 90 && side <= 0 && spread < 8 ? "ok" : JSON.stringify({items: items.length, count, query, side, spread});
 			})()`)

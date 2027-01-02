@@ -72,7 +72,7 @@ var exceptions = map[string]exception{
 	"internal/store/run_repo.go:runnerRow":                      {"379b229a", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/run_repo.go:runnerRows":                     {"71937cfe", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест"},
 	"internal/store/project_repo.go:PrefixKnown":                {"e53a64b4", "AndVis — ключи проектов проверенного вида; префикс — плейсхолдером"},
-	"internal/store/sprint_repo.go:BurndownTasks":               {"8432e68c", "литералы с `?` и VisSQL"},
+	"internal/store/sprint_repo.go:BurndownTasks":               {"0b2fbc70", "литералы с `?` и VisSQL"},
 	"internal/store/sprint_repo.go:SprintLoads":                 {"eaeae29d", "литералы с `?` и VisSQL"},
 	"internal/store/sprint_repo.go:scanSprints":                 {"9326b219", "обёртка: запрос приходит аргументом, места вызова проверяет этот же тест; sprintCols/sprintOwnCols/sprintOrder — литералы"},
 	"internal/store/task_repo.go:CardCounts":                    {"6a697dce", "of — литерал с `?` и AndVis (предикат видимости из принципала), project идёт плейсхолдером"},
