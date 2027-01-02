@@ -1,0 +1,519 @@
+===== plain report
+The lamp of the north stand is dark since Monday.
+Asked the clinic, no answer yet.
+
+See INF-12 and #12, photo: ![lamp.png](/api/v1/attachments/7/raw)
+-----
+<p>The lamp of the north stand is dark since Monday.<br>Asked the clinic, no answer yet.</p>
+<p>See <a href="/browse/INF-12">INF-12</a> and <a href="/browse/INF-12" title="Dark lamp">INF-12 Dark lamp</a>, photo: <a href="/api/v1/attachments/7/raw" target="_blank" rel="noopener"><img src="/api/v1/attachments/7/raw" alt="lamp.png" loading="lazy"></a></p>
+
+===== headings and a flat list
+## Why
+
+The stand is dark.
+
+## What to do
+- buy a lamp
+- replace it
+- close INF-12
+
+Done when the light is on.
+-----
+<h4>Why</h4>
+<p>The stand is dark.</p>
+<h4>What to do</h4>
+<ul>
+<li>buy a lamp</li>
+<li>replace it</li>
+<li>close <a href="/browse/INF-12">INF-12</a></li>
+</ul>
+<p>Done when the light is on.</p>
+
+===== list right after text
+Steps:
+1. open
+2. look
+That is all.
+-----
+<p>Steps:</p>
+<ol>
+<li>open</li>
+<li>look</li>
+</ol>
+<p>That is all.</p>
+
+===== nested by two spaces
+- stand
+  - lamp
+    - bulb
+    - wire
+  - cable
+- shop
+-----
+<ul>
+<li>stand</li>
+<li>lamp</li>
+<li>bulb</li>
+<li>wire</li>
+<li>cable</li>
+<li>shop</li>
+</ul>
+
+===== nested by four spaces
+- stand
+    - lamp
+        - bulb
+    - cable
+- shop
+-----
+<ul>
+<li>stand</li>
+<li>lamp</li>
+<li>bulb</li>
+<li>cable</li>
+<li>shop</li>
+</ul>
+
+===== nested by tabs
+- stand
+	- lamp
+		- bulb
+	- cable
+- shop
+-----
+<ul>
+<li>stand</li>
+<li>lamp</li>
+<li>bulb</li>
+<li>cable</li>
+<li>shop</li>
+</ul>
+
+===== mixed nesting
+1. Merge the letters
+   - one line per pet
+   - never two a day
+     1. check
+     2. send
+2. Call the owner
+   * at noon
+-----
+<ol>
+<li>Merge the letters</li>
+</ol>
+<ul>
+<li>one line per pet</li>
+<li>never two a day</li>
+</ul>
+<ol>
+<li>check</li>
+<li>send</li>
+<li>Call the owner</li>
+</ol>
+<ul>
+<li>at noon</li>
+</ul>
+
+===== bullets not indented under numbers
+1. Open
+- the door
+- the window
+2. Close
+-----
+<ol>
+<li>Open</li>
+</ol>
+<ul>
+<li>the door</li>
+<li>the window</li>
+</ul>
+<ol>
+<li>Close</li>
+</ol>
+
+===== numbers with empty lines
+1. Open the page
+
+2. Press the button
+
+3. Look at the result
+-----
+<ol>
+<li>Open the page</li>
+</ol>
+<ol>
+<li>Press the button</li>
+</ol>
+<ol>
+<li>Look at the result</li>
+</ol>
+
+===== numbers around a paragraph
+1. Open the page
+
+It takes a minute.
+
+2. Press the button
+3. Look
+-----
+<ol>
+<li>Open the page</li>
+</ol>
+<p>It takes a minute.</p>
+<ol>
+<li>Press the button</li>
+<li>Look</li>
+</ol>
+
+===== numbers around indented code
+1. Start:
+
+   ```
+   make run
+   ```
+
+2. Look at http://example.com/a_b_c
+3. Stop
+-----
+<ol>
+<li>Start:</li>
+</ol>
+<pre><code>   make run</code></pre>
+<ol>
+<li>Look at <a href="http://example.com/a_b_c" rel="noopener noreferrer" target="_blank">http://example.com/a_b_c</a></li>
+<li>Stop</li>
+</ol>
+
+===== all ones
+1. a
+1. b
+
+1. c
+-----
+<ol>
+<li>a</li>
+<li>b</li>
+</ol>
+<ol>
+<li>c</li>
+</ol>
+
+===== from the third
+3. third
+4. fourth
+7. seventh
+-----
+<ol>
+<li>third</li>
+<li>fourth</li>
+<li>seventh</li>
+</ol>
+
+===== a year is not a number of a list
+2031. The year of the fair
+-----
+<ol>
+<li>The year of the fair</li>
+</ol>
+
+===== bullets with empty lines
+- one
+
+- two
+
+
+- three
+-----
+<ul>
+<li>one</li>
+</ul>
+<ul>
+<li>two</li>
+</ul>
+<ul>
+<li>three</li>
+</ul>
+
+===== continued item
+- a long item
+  goes on here
+
+  and has a second paragraph
+- next
+after the list
+-----
+<ul>
+<li>a long item</li>
+</ul>
+<p>goes on here</p>
+<p>and has a second paragraph</p>
+<ul>
+<li>next</li>
+</ul>
+<p>after the list</p>
+
+===== checkboxes
+- [ ] buy a lamp
+- [x] find the **shop**
+  - [X] call INF-12
+- [x](https://example.com) is a link
+- [y] is text
+-----
+<ul>
+<li>[ ] buy a lamp</li>
+<li>[x] find the <strong>shop</strong></li>
+<li>[X] call <a href="/browse/INF-12">INF-12</a></li>
+<li><a href="https://example.com" rel="noopener noreferrer" target="_blank">x</a> is a link</li>
+<li>[y] is text</li>
+</ul>
+
+===== numbered checkboxes
+1. [x] first
+2. [ ] second
+-----
+<ol>
+<li>[x] first</li>
+<li>[ ] second</li>
+</ol>
+
+===== italic and struck
+*one* and _two_, ~~three~~, **bold with *italic* inside**, ***both***, (*a*), "_b_".
+-----
+<p>*one* and _two_, ~~three~~, **bold with *italic* inside<strong>, </strong>*both***, (*a*), &#34;_b_&#34;.</p>
+
+===== stars that are not marks
+2*3*4, a * b * c, price* and cost*, SELECT *, count(*) FROM t, (*) note (*)
+-----
+<p>2*3*4, a * b * c, price* and cost*, SELECT *, count(*) FROM t, (*) note (*)</p>
+
+===== globs and cron
+src/*.go and lib/*.go, **/*.go and **/*.ts, *.a *.b, a/**/b/**/c, */5 * * * *, doska-*-web-*
+-----
+<p>src/*.go and lib/*.go, **/*.go and **/*.ts, *.a *.b, a/<strong>/b/</strong>/c, */5 * * * *, doska-*-web-*</p>
+
+===== underscores that are not marks
+snake_case_name, __init__ and __main__, _test.go, /opt/_next_/static, _a_.go, $_GET and $_POST, user_ and _id
+-----
+<p>snake_case_name, __init__ and __main__, _test.go, /opt/_next_/static, _a_.go, $_GET and $_POST, user_ and _id</p>
+
+===== arguments
+def f(*args, **kwargs), g(**kwargs, **opts), char *a, char *b
+-----
+<p>def f(*args, <strong>kwargs), g(</strong>kwargs, **opts), char *a, char *b</p>
+
+===== bold as before
+**bold**, a**b**c, **INF-12**, **see https://example.com/x y**, ** loose **
+-----
+<p><strong>bold</strong>, a<strong>b</strong>c, <strong><a href="/browse/INF-12">INF-12</a></strong>, <strong>see <a href="https://example.com/x" rel="noopener noreferrer" target="_blank">https://example.com/x</a> y</strong>, <strong> loose </strong></p>
+
+===== unclosed marks
+*one _two ~~three **four `five [six](https://example.com
+-----
+<p>*one _two ~~three **four `five [six](<a href="https://example.com" rel="noopener noreferrer" target="_blank">https://example.com</a></p>
+
+===== marks in code
+`*a* _b_ ~~c~~` and `**d**`
+-----
+<p><code>*a* _b_ ~~c~~</code> and <code>**d**</code></p>
+
+===== marks in links
+[a *b* c](https://example.com/_a_/*b*) https://example.com/_x_/*y*/~~z~~ *[label](https://example.com)*
+-----
+<p><a href="https://example.com/_a_/*b*" rel="noopener noreferrer" target="_blank">a *b* c</a> <a href="https://example.com/_x_/*y*/~~z~~" rel="noopener noreferrer" target="_blank">https://example.com/_x_/*y*/~~z~~</a> *<a href="https://example.com" rel="noopener noreferrer" target="_blank">label</a>*</p>
+
+===== one line quote
+> said the owner
+no
+-----
+<blockquote>said the owner
+</blockquote>
+<p>no</p>
+
+===== long quote
+> first line
+> second line with *italic*
+>
+> second paragraph
+> - one
+> - two
+>   - three
+
+answer
+-----
+<blockquote>first line
+</blockquote>
+<blockquote>second line with *italic*
+</blockquote>
+<p>&gt;</p>
+<blockquote>second paragraph
+</blockquote>
+<blockquote>- one
+</blockquote>
+<blockquote>- two
+</blockquote>
+<blockquote>  - three
+</blockquote>
+<p>answer</p>
+
+===== quote in a quote
+> > asked
+>
+> answered
+-----
+<blockquote>&gt; asked
+</blockquote>
+<p>&gt;</p>
+<blockquote>answered
+</blockquote>
+
+===== quote with code and a table
+> ```
+> a > b
+> ```
+> | A | B |
+> |---|---|
+> | 1 | INF-12 |
+-----
+<blockquote>```
+</blockquote>
+<blockquote>a &gt; b
+</blockquote>
+<blockquote>```
+</blockquote>
+<blockquote>| A | B |
+</blockquote>
+<blockquote>|---|---|
+</blockquote>
+<blockquote>| 1 | <a href="/browse/INF-12">INF-12</a> |
+</blockquote>
+
+===== more than
+> 90 % of pets
+
+>90 is fine
+>= 5
+
+- > 90 % of pets
+-----
+<blockquote>90 % of pets
+</blockquote>
+<p>&gt;90 is fine<br>&gt;= 5</p>
+<ul>
+<li>&gt; 90 % of pets</li>
+</ul>
+
+===== table and code in a list
+- result:
+
+  | Pet | Due |
+  |---|---|
+  | Murka | #12 |
+
+- log:
+  ```
+  - not an item
+  ```
+- end
+-----
+<ul>
+<li>result:</li>
+</ul>
+<table><thead>
+<tr><th>Pet</th><th>Due</th></tr></thead><tbody>
+<tr><td>Murka</td><td><a href="/browse/INF-12" title="Dark lamp">INF-12 Dark lamp</a></td></tr></tbody></table>
+<ul>
+<li>log:</li>
+</ul>
+<pre><code>  - not an item</code></pre>
+<ul>
+<li>end</li>
+</ul>
+
+===== table between lists
+- a
+
+| A | B |
+|:-:|--:|
+| *1* | `x|y` |
+- b
+-----
+<ul>
+<li>a</li>
+</ul>
+<table><thead>
+<tr><th class="center">A</th><th class="right">B</th></tr></thead><tbody>
+<tr><td class="center">*1*</td><td class="right"><code>x|y</code></td></tr></tbody></table>
+<ul>
+<li>b</li>
+</ul>
+
+===== code of a list
+```
+- a
+  - b
+> c
+*d*
+```
+-----
+<pre><code>- a
+  - b
+&gt; c
+*d*</code></pre>
+
+===== html
+<b>x</b>
+- <i>y</i>
+  - <script>alert(1)</script>
+> <img src=x onerror=alert(1)>
+
+*<u>z</u>*
+-----
+<p>&lt;b&gt;x&lt;/b&gt;</p>
+<ul>
+<li>&lt;i&gt;y&lt;/i&gt;</li>
+<li>&lt;script&gt;alert(1)&lt;/script&gt;</li>
+</ul>
+<blockquote>&lt;img src=x onerror=alert(1)&gt;
+</blockquote>
+<p>*&lt;u&gt;z&lt;/u&gt;*</p>
+
+===== rule of dashes
+above
+---
+* * *
+below
+-----
+<p>above<br>---</p>
+<ul>
+<li>* *</li>
+</ul>
+<p>below</p>
+
+===== from Jira
+- one
+  - two
+    - three
+1. first
+1. second
+  - mixed
+
+> said
+> more
+-----
+<ul>
+<li>one</li>
+<li>two</li>
+<li>three</li>
+</ul>
+<ol>
+<li>first</li>
+<li>second</li>
+</ol>
+<ul>
+<li>mixed</li>
+</ul>
+<blockquote>said
+</blockquote>
+<blockquote>more
+</blockquote>
+
