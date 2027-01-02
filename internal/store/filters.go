@@ -11,10 +11,10 @@ import (
 
 type SearchInput struct {
 	JQL              string
-	Filter           *issue.SavedFilter // сохранённый фильтр: ссылку разрешает FilterService; его запрос заменяет JQL
+	Filter           *issue.SavedFilter // FilterService resolves the reference and its query replaces JQL
 	ArchivedProjects bool
 	Limit            int
-	// All — отдать всё найденное без потолка SearchMax: постраничный REST листает сам.
+	// All skips the SearchMax cap, for REST that pages on its own.
 	All bool
 }
 
@@ -30,10 +30,10 @@ type SearchResult struct {
 
 const SearchMax = 1000
 
-// Закрытые задачи не прячутся; задачи архивных проектов — только с ArchivedProjects или если запрос называет проект.
+// Archived projects are hidden unless ArchivedProjects is set or the query names the project.
 func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, error) {
 	res := &SearchResult{JQL: strings.TrimSpace(in.JQL)}
-	run := res.JQL // что исполнять: у сохранённого фильтра — его запрос с номерами статусов
+	run := res.JQL // what to run: a saved filter's query has status numbers
 	if in.Filter != nil {
 		run = in.Filter.JQL
 		shown := *in.Filter
@@ -66,7 +66,7 @@ func (s *Store) Search(ctx context.Context, in SearchInput) (*SearchResult, erro
 	}
 	res.Total = len(ts)
 	if len(ts) > in.Limit {
-		// Обрезать молча нельзя: отдаём и честный итог.
+		// Never cut silently: report the full total too.
 		ts, res.Truncated = ts[:in.Limit], true
 		f.Limit, f.CountInto = 0, &res.Total
 		if _, err := s.List(ctx, f); err != nil {

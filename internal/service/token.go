@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Секрет живёт только в ответе на выдачу.
+// The secret lives only in the answer to an issue.
 type TokenService struct {
 	users  issue.UserRepo
 	tokens issue.TokenRepo
@@ -18,7 +18,7 @@ type TokenService struct {
 	now    func() time.Time
 
 	mu     sync.Mutex
-	legacy map[string]*issue.LegacyUse // ещё не записанные в базу
+	legacy map[string]*issue.LegacyUse // not yet written to the database
 }
 
 func NewTokenService(users issue.UserRepo, tokens issue.TokenRepo, units issue.UserUnits) *TokenService {
@@ -34,7 +34,7 @@ func selfOrAdmin(ctx context.Context, userID int64) error {
 	return RequireAdmin(ctx)
 }
 
-// ответ — единственное место, где виден секрет
+// This answer is the only place the secret is shown.
 func (s *TokenService) Issue(ctx context.Context, userID int64, in TokenInputDTO) (*IssuedTokenDTO, error) {
 	if err := selfOrAdmin(ctx, userID); err != nil {
 		return nil, err
@@ -43,7 +43,7 @@ func (s *TokenService) Issue(ctx context.Context, userID int64, in TokenInputDTO
 	return issuedTokenDTO(t), err
 }
 
-// права не проверяет; нового агента заводит без ролей
+// Checks no rights; a new agent is created without roles.
 func (s *TokenService) IssueFor(ctx context.Context, author, name string) (*IssuedTokenDTO, error) {
 	u, created, err := s.userFor(ctx, author)
 	if err != nil {
@@ -97,22 +97,22 @@ func (s *TokenService) Revoke(ctx context.Context, userID, tokenID int64) error 
 	return issue.RevokeToken(ctx, s.units, userID, tokenID, s.now())
 }
 
-// ok == false — токен не годится (любая причина)
+// ok is false when the token is unusable, whatever the reason.
 func (s *TokenService) Authenticate(ctx context.Context, raw string) (*UserDTO, bool) {
 	u, ok := issue.TokenUser(ctx, s.units, s.tokens, s.users, raw, s.now())
 	return userDTO(u), ok
 }
 
-// ключей в памяти до сброса и срок строки в базе без запросов
+// keys held in memory between flushes, and how long a row lives without requests
 const (
 	legacyMaxKeys = 1000
 	legacyOther   = "(other)"
 	LegacyKeep    = 90 * 24 * time.Hour
-	// «все запросы, и чтения» режима warn; остальные строки — только записи
+	// "all requests, reads included" of warn mode; the other rows are writes only
 	LegacyAll = "(all requests)"
 )
 
-// сверх legacyMaxKeys — общий «(other)»
+// authors beyond legacyMaxKeys share "(other)"
 func (s *TokenService) CountLegacy(author string) {
 	if r := []rune(author); len(r) > 200 {
 		author = string(r[:200])
@@ -132,7 +132,7 @@ func (s *TokenService) CountLegacy(author string) {
 	u.LastSeen = at
 }
 
-// не записанное возвращается в счётчик
+// What is not written goes back into the counter.
 func (s *TokenService) FlushLegacy(ctx context.Context) error {
 	s.mu.Lock()
 	batch := s.legacy
@@ -165,7 +165,7 @@ func (s *TokenService) FlushLegacy(ctx context.Context) error {
 	return err
 }
 
-// и при остановке
+// also flushes on stop
 func (s *TokenService) LoopLegacy(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -184,7 +184,7 @@ func (s *TokenService) LoopLegacy(ctx context.Context, every time.Duration) {
 	}
 }
 
-// право (админ в интерфейсе) проверяет адаптер
+// The adapter checks the right (administrator in the UI).
 func (s *TokenService) LegacyUsage(ctx context.Context) ([]*LegacyUseDTO, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err

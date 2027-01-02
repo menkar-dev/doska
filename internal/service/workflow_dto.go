@@ -9,7 +9,7 @@ import (
 )
 
 type StatusDTO struct {
-	ID         int64  `json:"id,omitempty"` // во входе правки процесса признак переименования ключа
+	ID         int64  `json:"id,omitempty"` // in a save, marks a renamed key
 	Key        string `json:"key"`
 	Label      string `json:"label"`
 	Color      string `json:"color"`
@@ -41,9 +41,9 @@ type WorkflowView struct {
 	Allowed    map[string][]string `json:"allowed"`
 	Free       bool                `json:"free"`
 	Categories []map[string]string `json:"categories"`
-	// только администратору
+	// for an administrator only
 	Counts map[string]int `json:"counts,omitempty"`
-	// их карточки миграция не трогает
+	// the migration does not touch these cards
 	ArchivedCounts map[string]int `json:"archived_counts,omitempty"`
 	// simple projects that will return to this workflow: it is in use though they do not work by it now
 	KeptFor []string `json:"kept_for,omitempty"`
@@ -78,17 +78,17 @@ type WorkflowInputDTO struct {
 	Name        string            `json:"name"`
 	Statuses    []StatusDTO       `json:"statuses"`
 	Transitions []TransitionDTO   `json:"transitions"`
-	Mapping     map[string]string `json:"mapping"` // удаляемый статус -> куда карточки
+	Mapping     map[string]string `json:"mapping"` // removed status to where its cards go
 	DryRun      bool              `json:"dry_run"`
 	Author      string            `json:"author"`
-	CopyFrom    int64             `json:"copy_from"` // только при создании
-	// ставит MCP, REST — нет
+	CopyFrom    int64             `json:"copy_from"` // on creation only
+	// set by MCP, not REST
 	NoMoves bool `json:"-"`
-	// изменённый с тех пор — 409 с нынешним; nil — без проверки
+	// 409 with the current one if it changed since; nil skips the check
 	IfSeen *WorkflowSeenDTO `json:"if_seen,omitempty"`
 }
 
-// без любого из полей — 400
+// 400 without either field
 type WorkflowSeenDTO struct {
 	Name        *string          `json:"name"`
 	Statuses    *[]StatusDTO     `json:"statuses"`
@@ -111,7 +111,7 @@ func (in *WorkflowSeenDTO) model() *issue.WorkflowSeen {
 	return out
 }
 
-// что изменили другие и, для процесса, каков он сейчас
+// What others changed and, for a workflow, how it is now.
 func SeenConflict(lang string, err error) (changes []string, now *WorkflowDTO) {
 	var se *issue.SeenError
 	if !errors.As(err, &se) {
@@ -129,7 +129,7 @@ func SeenConflict(lang string, err error) (changes []string, now *WorkflowDTO) {
 
 type ProjectWorkflowInputDTO struct {
 	WorkflowID int64             `json:"workflow_id"`
-	Mapping    map[string]string `json:"mapping"` // статус старого процесса -> статус нового
+	Mapping    map[string]string `json:"mapping"` // old workflow status to new one
 	DryRun     bool              `json:"dry_run"`
 	Author     string            `json:"author"`
 	NoMoves    bool              `json:"-"`
@@ -141,8 +141,8 @@ type MoveDTO struct {
 	To           string      `json:"to"`
 	ToLabel      string      `json:"to_label"`
 	Count        int         `json:"count"`
-	Archived     int         `json:"archived,omitempty"` // сверх count: карточки архивных проектов
-	Required     bool        `json:"required"`           // без явного mapping не применится
+	Archived     int         `json:"archived,omitempty"` // on top of count: cards of archived projects
+	Required     bool        `json:"required"`           // does not apply without an explicit mapping
 	Options      []StatusDTO `json:"options"`
 	FromCategory string      `json:"from_category"`
 	ToCategory   string      `json:"to_category"`
@@ -153,16 +153,16 @@ type WorkflowPlanDTO struct {
 	Moves   []MoveDTO `json:"moves"`
 	Moved   int       `json:"moved"`
 	Applied bool      `json:"applied"`
-	// карточки архивных проектов: изменение их не касается
+	// cards of archived projects are left as they are
 	Skipped int `json:"skipped_archived"`
-	// назначьте категорию backlog одному из оставшихся
+	// assign the backlog category to one of the remaining statuses
 	NeedBacklog bool `json:"need_backlog,omitempty"`
 	moves       []issue.Move
 }
 
 func (p *WorkflowPlanDTO) NoMovesCheck() error { return issue.NoMovesCheck(p.moves) }
 
-// Срезы сохраняют nil: JSON различает null и [].
+// Slices keep nil: JSON tells null from [].
 
 func (in WorkflowInputDTO) model() issue.WorkflowInput {
 	return issue.WorkflowInput{Name: in.Name, Statuses: statusModels(in.Statuses), Transitions: transitionModels(in.Transitions),

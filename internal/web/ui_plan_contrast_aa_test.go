@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// как в WCAG: 4.5, крупный текст (от 24px или 18.66px жирный) — 3; отключённое и скрытое выпадает
+// As in WCAG: 4.5, large text (24px, or 18.66px bold) 3; disabled and hidden are left out.
 const planContrastJS = `(() => {
   const parse = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
@@ -109,7 +109,7 @@ func TestBrowserPlanKeyboardOnly(t *testing.T) {
 				u.Errorf("%s осталась в спринте после отмены", tk.Title)
 			}
 		}
-		// курсор идёт j до строки To Do
+		// The cursor moves with j down to the To Do row.
 		cur := u.planRow(w.todo.ID) + ".kb-cur"
 		for i := 0; i < 15 && u.count(cur) == 0; i++ {
 			u.key("j")

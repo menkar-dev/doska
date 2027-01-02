@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Через MCP под участником: подсказки отказа, чужие статусы и фильтры не раскрывают невидимого.
+// Through MCP as a member, refusal hints, foreign statuses and filters reveal nothing invisible.
 
 func TestJQLHintsNameOnlyVisible(t *testing.T) {
 	w := invSeed(t, true)

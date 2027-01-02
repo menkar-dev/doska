@@ -71,7 +71,7 @@
 </div>
 {{end}}
 
-{{/* launch.js polls and drives this block */}}
+
 {{define "card-run"}}{{$k := .Simple.Card}}{{$t := $k.T}}{{with $k.Runs}}{{$r := .Last}}{{if $r}}{{$open := not (or (eq $t.Category "done") (eq $t.Category "cancelled") $t.ProjectArchived)}}
 <div class="crun" data-runs="{{$t.ID}}" data-seen="{{.Seen}}"{{if .Active}} data-active{{end}}{{if eq $r.State "lost"}} data-lost="{{who $r.Who}}"{{end}}>
   {{if or $r.Active (and $open (or (eq $r.State "failed") (eq $r.State "lost") (eq $r.State "stopped")))}}<div class="agent-line{{if not $r.Active}} still{{end}}">

@@ -1,4 +1,4 @@
-// перечитывается страница только после переезда карточек, архива, удаления и структурных правок меток
+// The page is re-read only after cards move, archiving, deletion and structural edits of labels.
 (function () {
   "use strict";
   const T = window.t, Tn = window.tn;
@@ -7,7 +7,7 @@
   if (!root) return;
   const PROJECT = root.dataset.project || "";
   const toast = document.getElementById("toast");
-  let CATS = []; // [ключ, подпись] из /api/v1/meta: порядок, подписи и цвета на сервере
+  let CATS = []; // [key, caption] from /api/v1/meta: the server holds the order, captions and colours
 
   function say(msg, bad) {
     toast.textContent = msg;
@@ -78,7 +78,6 @@
   root.addEventListener("keydown", (e) => {
     if (!((e.ctrlKey || e.metaKey) && !e.altKey && e.code === "KeyS")) return;
     const sec = e.target.closest("[data-sec]");
-    // строка с фокусом, иначе все изменённые
     if (sec && sec.dataset.sec === "labels") {
       const rows = [...sec.querySelectorAll("tr[data-label]")].filter((r) => [...r.querySelectorAll("[data-track]")].some((i) => valOf(i) !== i.dataset.orig));
       const cur = e.target.closest("tr[data-label]");
@@ -351,7 +350,7 @@
   const wfSec = root.querySelector("[data-sec=workflows]");
   let wf = null; // { statuses: [...], transitions: Set("from>to") }
   let counts = {};
-  let seen = null; // изменённый с тех пор сервер не запишет
+  let seen = null; // the server will not write what changed since then
 
   function drawStatuses() {
     const tb = ed.querySelector("[data-statuses]");
@@ -442,12 +441,12 @@
     wfSec.querySelector("footer").before(el("p", { class: "conflict", role: "alert" }, text + " ", b));
   }
   const seenConflict = (e) => !!(e.data && e.data.code === "err.conflict.seen");
-  // набранное остаётся, повтор запишет поверх
+  // what is typed stays, a repeat writes over
   function failWF(e) {
     if (seenConflict(e)) {
       const w = e.data.now, ids = new Set(w.statuses.map((s) => s.id));
       seen = { name: w.name, statuses: w.statuses, transitions: w.transitions };
-      for (const s of wf.statuses) if (!ids.has(s.id)) delete s.id; // удалён другими: повтор заведёт заново
+      for (const s of wf.statuses) if (!ids.has(s.id)) delete s.id; // deleted by others: a repeat creates it again
       ed.querySelector("[data-plan]").innerHTML = "";
       wfNote(T("js.app.conflict_wf", e.data.changes.join("; ")));
     }
@@ -487,7 +486,7 @@
     }
     if (plan.need_backlog) {
       const sel = el("select", { "data-backlog": "" });
-      // закрытый статус новые карточки не принимает: смена его категории переоткрыла бы сделанные
+      // a closed status takes no new cards: changing its category would reopen done ones
       const opts = wf.statuses.filter((x) => x.category !== "done" && x.category !== "cancelled");
       const open = opts[0] || wf.statuses[0];
       for (const o of opts.length ? opts : wf.statuses) sel.add(new Option(o.label, o.key, false, o.key === (keep.backlog || open.key)));
@@ -523,10 +522,10 @@
         } catch (ex) {
           if (seenConflict(ex)) { form.removeEventListener("submit", onSubmit); reject(ex); dlg.close(); return; }
           if (!dlg.open) { resolve(null); fail(ex); return; }
-          // карточки сдвинулись (409): план перечитан, выбор за человеком
+          // the cards moved (409): the plan is re-read, the choice stays with the person
           if (ex.status === 409) {
             const fresh = await putWF(Object.assign(withBacklog(p.backlog), { dry_run: true, mapping: p.mapping })).catch(() => null);
-            // выбор для новых карточек остаётся на экране
+            // the choice for new cards stays on screen
             if (fresh && p.backlog) fresh.need_backlog = true;
             if (fresh) drawMoves(dlg, fresh, p);
           }
@@ -537,7 +536,7 @@
         } finally { busy = false; btn.disabled = false; }
       };
       form.addEventListener("submit", onSubmit);
-      // итог скажет сама запись
+      // the save itself reports the outcome
       dlg.addEventListener("close", () => { form.removeEventListener("submit", onSubmit); if (!busy) resolve(null); }, { once: true });
       openDialog(dlg, "select");
     });
@@ -558,7 +557,7 @@
     try {
       return await wfSaved(await putWF(collect()));
     } catch (e) {
-      // в пустой на предпросмотре статус попала карточка — план заново
+      // a card got into a status that was empty in the preview: plan again
       if (e.status !== 409 || again || seenConflict(e)) throw e;
       return saveWF(true);
     }
@@ -628,7 +627,7 @@
   function quickFilters(sec) {
     const project = sec.dataset.quick;
     const list = sec.querySelector("[data-quick-list]");
-    // только список: несохранённое в других разделах остаётся
+    // the list only: unsaved input in other sections stays
     async function redraw(focus) {
       const r = await TBErr.fetch(location.href, { cache: "no-store" });
       if (!r.ok) return location.reload();
@@ -652,7 +651,7 @@
           if (!await TBJql.checkField(f.elements.jql, () => f.requestSubmit())) throw new Error("");
           const b = {};
           new FormData(f).forEach((v, k) => { b[k] = String(v).trim(); });
-          // неизменённый запрос не шлём: сервер переписал бы его под видимые статусы
+          // an unchanged query is not sent: the server would rewrite it for the visible statuses
           if (row && b.jql === row.dataset.jql) delete b.jql;
           if (row) return api("PATCH", "/api/v1/quick-filters/" + row.dataset.quickId, b);
           return api("POST", "/api/v1/quick-filters", { project, ...b });
@@ -757,7 +756,7 @@
     });
   }
 
-  // пункты пишутся в задачах
+  // checklist items are written in the issues
   const clBox = root.querySelector("[data-cl-editors]");
   const CL_FIELDS = ["cf_dor", "cf_dod"];
   let clDraft = {};
@@ -833,7 +832,7 @@
   const screen = root.querySelector("[data-field-screen]");
   if (screen) fieldScreen(screen);
 
-  // one row of the configuration is a whole row: a save sends every line set for the chosen scope
+  // one configuration row is saved whole: every line of the chosen scope
   function fieldScreen(sec) {
     const body = sec.querySelector("tbody"), type = sec.querySelector("[data-fs-type]"), all = sec.querySelector("[data-fs-reset-all]");
     const readonly = sec.hasAttribute("data-readonly");
@@ -867,7 +866,7 @@
       }
     }
 
-    // saves go one after another; the table is redrawn from the answer of the last one
+    // saves run one after another; the table is redrawn from the last answer
     function run(request) {
       pending++;
       chain = chain.then(request).then((next) => {
@@ -941,7 +940,7 @@
     offer();
     if (save) save.addEventListener("click", async () => {
       try {
-        // only the ticks changed here are applied: the set may have changed since the page was read
+        // apply only the ticks changed here: the set may have changed since the page was read
         const at = "/api/v1/projects/" + encodeURIComponent(sec.dataset.projectTypes) + "/issue-types";
         const set = await api("GET", at);
         const changedTicks = [...sec.querySelectorAll("[name=type]")].filter((i) => valOf(i) !== i.dataset.orig);
@@ -976,7 +975,7 @@
     form.addEventListener("input", show);
     form.addEventListener("change", show);
 
-    // one project at a time: the set of each is saved whole
+    // one project at a time: each set is saved whole
     async function put(key, type, on) {
       const at = "/api/v1/projects/" + encodeURIComponent(key) + "/issue-types";
       try {
@@ -1061,7 +1060,7 @@
     root.querySelector("[data-type-new]").addEventListener("click", () => edit(null).catch(fail));
   }
 
-  // rows of a list are dragged into place; the archived ones stay last
+  // rows are dragged into place, the archived ones stay last
   function dragOrder(list, key, done) {
     let dragged = null, before = [];
     list.addEventListener("dragstart", (e) => {
@@ -1124,14 +1123,14 @@
     });
     const addOption = () => { const li = optionRow({}); opts.append(li); li.querySelector("input").focus(); };
     dlg.querySelector("[data-option-add]").addEventListener("click", addOption);
-    // Enter in a name asks for the next option, not for saving the field
+    // Enter in a name asks for the next option instead of saving the field
     opts.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); addOption(); } });
     form.elements.type.addEventListener("change", showType);
 
     const scopeList = dlg.querySelector("[data-projects]"), kept = dlg.querySelector("[data-kept]");
     const scope = () => form.querySelector("[name=scope]:checked")?.value;
     const ticks = () => [...scopeList.querySelectorAll("input")];
-    // what the field was opened with: its projects (null — all) and the issues holding a value in each
+    // what the field opened with: its projects (null means all) and the issues holding a value in each
     let had = null, used = {}, opened = "";
     const choice = () => JSON.stringify([scope() || "", ticks().filter((i) => i.checked).map((i) => i.value)]);
     const showScope = () => {
@@ -1186,7 +1185,7 @@
         submit() {
           const type = form.elements.type.value, body = { name: form.elements.name.value };
           if (!f) body.type = type;
-          // an untouched choice is not sent: the page may not know a project the field has got since
+          // an untouched choice is not sent: the field may have gained a project the page does not know
           if (!f || choice() !== opened) {
             const chosen = ticks().filter((i) => i.checked).map((i) => i.value);
             if (!scope() || scope() === "chosen" && !chosen.length) return Promise.reject(new Error(T("js.settings.field_pick")));

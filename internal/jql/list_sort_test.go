@@ -20,11 +20,11 @@ func TestJQLOrderSplit(t *testing.T) {
 		{"ORDER BY summary", "", "title", false, true},
 		{"project = doska", "project = doska", "", false, false},
 		{`text ~ "order by priority"`, `text ~ "order by priority"`, "", false, false},
-		// запрос не разобрался — не трогаем
+		// a query that does not parse is left alone
 		{`text ~ "order by`, `text ~ "order by`, "", false, false},
-		// позиция в символах
+		// position in characters
 		{"text ~ \"миграция\" ORDER BY key DESC", "text ~ \"миграция\"", "key", true, true},
-		{"id = 3 ORDER BY id", "id = 3", "key", false, true}, // id — псевдоним key
+		{"id = 3 ORDER BY id", "id = 3", "key", false, true}, // id is an alias of key
 	}
 	for _, c := range cases {
 		head, field, desc, ok := jqlOrderSplit(c.in)

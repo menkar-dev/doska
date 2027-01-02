@@ -19,8 +19,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Дампы entries, notifications, watchers и связей байт в байт, с номерами записей.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestEffectsCorpus.
+// Dumps of entries, notifications, watchers and links are compared byte for byte, ids included.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run TestEffectsCorpus.
 func TestEffectsCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -59,7 +59,7 @@ func TestEffectsCorpus(t *testing.T) {
 	do := func(name, method, path string, body map[string]any) []byte {
 		t.Helper()
 		fmt.Fprintf(&out, "## %s\n", name)
-		// чтобы updated_at зависимых задач различался между шагами
+		// Keeps updated_at of dependent issues different between steps.
 		day = day.Add(time.Minute)
 		if body != nil {
 			if _, ok := body["author"]; !ok {
@@ -226,7 +226,7 @@ func TestEffectsCorpus(t *testing.T) {
 
 var reStamp = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z`)
 
-// since у наблюдателей ставит триггер базы, а не st.Now
+// A database trigger, not st.Now, sets since of watchers.
 func stableStamps(s string) string {
 	return reStamp.ReplaceAllStringFunc(s, func(m string) string {
 		if m == "2026-12-01T10:00:00.000Z" {
@@ -236,7 +236,7 @@ func stableStamps(s string) string {
 	})
 }
 
-// метки шагающих часов корпуса (2026-12-01T10:xx) остаются
+// Stamps of the corpus clock (2026-12-01T10:xx) stay.
 func stableTickStamps(s string) string {
 	return reStamp.ReplaceAllStringFunc(s, func(m string) string {
 		if strings.HasPrefix(m, "2026-12-01T10:") {

@@ -19,7 +19,7 @@ type VersionService struct {
 	projects issue.ProjectReader
 	tasks    TaskLister
 	acl      Access
-	today    func() string // от него зависит просрочка
+	today    func() string // decides what is overdue
 }
 
 func NewVersionService(repo issue.VersionRepo, units issue.AdminRepo, projects issue.ProjectReader, tasks TaskLister, acl Access, today func() string) *VersionService {
@@ -32,7 +32,7 @@ func (s *VersionService) canSee(ctx context.Context) func(string) bool {
 	return func(p string) bool { return s.acl.CanSee(ctx, p) }
 }
 
-// репозиторий просрочку не знает
+// The repository does not know what is overdue.
 func (s *VersionService) mark(vs ...*issue.Version) {
 	today := s.today()
 	for _, v := range vs {
@@ -49,7 +49,7 @@ func (s *VersionService) version(ctx context.Context, id int64) (*issue.Version,
 	return v, nil
 }
 
-// чужой проект — как будто версии нет
+// A version of a hidden project reads as missing.
 func (s *VersionService) Get(ctx context.Context, id int64) (*VersionDTO, error) {
 	v, err := s.version(ctx, id)
 	if err != nil {
@@ -58,7 +58,7 @@ func (s *VersionService) Get(ctx context.Context, id int64) (*VersionDTO, error)
 	return versionDTO(v), nil
 }
 
-// released — и выпущенные
+// released includes the released ones
 func (s *VersionService) List(ctx context.Context, project string, released bool) ([]*VersionDTO, error) {
 	vs, err := issue.ProjectVersions(ctx, s.projects, s.repo, s.canSee(ctx), project, released)
 	if err != nil {
@@ -72,7 +72,7 @@ func (s *VersionService) Tasks(ctx context.Context, id int64) ([]*store.Task, er
 	return s.tasks.List(ctx, store.Filter{FixVersion: strconv.FormatInt(id, 10), IncludeArchived: true, ArchivedProject: true, Sort: "rank"})
 }
 
-// сначала ближайшая невыпущенная
+// the nearest unreleased one comes first
 func (s *VersionService) ReleaseTargets(ctx context.Context, id int64) ([]*VersionDTO, error) {
 	v, err := s.version(ctx, id)
 	if err != nil {
@@ -93,12 +93,12 @@ func (s *VersionService) ID(ctx context.Context, project, ref string) (int64, er
 	}, project, ref)
 }
 
-// administer в проекте
+// administer in the project
 func (s *VersionService) requireAdminister(ctx context.Context, project string) error {
 	return s.acl.Writer(ctx).Require(issue.PermAdminister, project)
 }
 
-// невидимая версия отвечает как несуществующая
+// An invisible version answers like a missing one.
 func (s *VersionService) requireVersion(ctx context.Context, id int64) error {
 	w := s.acl.Writer(ctx)
 	if w == nil {

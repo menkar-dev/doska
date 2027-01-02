@@ -28,7 +28,7 @@ func qaWF(t *testing.T, s *store.Store, project, name, key, label string) {
 	}
 }
 
-// стандартный процесс (id меньше) — «In Progress», pa — «В работе»
+// The standard workflow (lower id) says "In Progress", pa says "В работе".
 func TestSuggestStatusLabelOfQueryProject(t *testing.T) {
 	s := store.NewTestStore(t)
 	qaWF(t, s, "pa", "QA A", "in_progress", "В работе")
@@ -41,7 +41,7 @@ func TestSuggestStatusLabelOfQueryProject(t *testing.T) {
 	}
 }
 
-// подпись — только статус своего процесса, ключ — статусы всех
+// A label is a status of its own workflow only, a key is the status of all.
 func TestInsertedLabelFindsItsOwnWorkflow(t *testing.T) {
 	s := store.NewTestStore(t)
 	qaWF(t, s, "pa", "QA A", "in_progress", "В работе")
@@ -93,7 +93,7 @@ func TestSuggestStatusesByQueryProjects(t *testing.T) {
 	}
 }
 
-// одна подпись «Testing» при разных ключах; число считается по ключу, а ссылка ищет по подписи
+// One label "Testing" under different keys: the number counts by key, the link searches by label.
 func TestStatusNumbersMatchTheirSearchEqualLabels(t *testing.T) {
 	s := store.NewTestStore(t)
 	qaWF(t, s, "pa", "QA A", "testing", "Testing")

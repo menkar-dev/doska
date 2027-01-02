@@ -1,6 +1,6 @@
 package issue
 
-// Предпросмотр и импорт строят план одним кодом из одних чтений: разойтись они могут только из-за изменения доски.
+// Preview and import build the plan with the same code from the same reads; they differ only if the board changed.
 
 import (
 	"context"
@@ -24,11 +24,11 @@ import (
 type ImportTarget struct {
 	New        bool
 	Key, Name  string
-	Prefix     string // пусто — префикс файла, если свободен, иначе выведенный из ключа
-	WorkflowID int64  // 0 — по умолчанию
+	Prefix     string // empty: the file's prefix if free, else one derived from the key
+	WorkflowID int64  // 0 is the default
 }
 
-// Значения без карты берутся из предложения; статус, которому нечего предложить, — отказ.
+// Values without a mapping take the suggestion; a status with nothing to suggest is refused.
 type ImportSpec struct {
 	Target       ImportTarget
 	KeepNumbers  bool
@@ -36,9 +36,9 @@ type ImportSpec struct {
 	Statuses     map[string]string
 	Types        map[string]string
 	Priorities   map[string]string
-	Estimates    map[string]string // значение шкалы или пусто
-	People       map[string]string // исполнитель или пусто
-	LinkTypes    map[string]string // LinkSkip или «relates to»
+	Estimates    map[string]string // a value of the scale, or empty
+	People       map[string]string // an assignee, or empty
+	LinkTypes    map[string]string // LinkSkip or "relates to"
 	SprintLabel  bool
 }
 
@@ -103,7 +103,7 @@ type ImportIssue struct {
 	OrigKey  string
 	OrigID   string
 	Skip     bool
-	Moved    bool // пропущенная теперь в другом проекте: родителем ей здесь не быть
+	Moved    bool // the skipped one is in another project now, so it cannot be a parent here
 	Failed   bool
 	Existing int64
 
@@ -112,15 +112,15 @@ type ImportIssue struct {
 	Priority                               int
 	Points                                 *int
 	Assignee, Due                          string
-	Created, Updated, Done                 string // пусто в Created/Updated — момент импорта
+	Created, Updated, Done                 string // empty Created or Updated means the moment of import
 	Closed                                 bool
 	Labels                                 []string
 	Reporter                               string
 	KeyAlias                               bool
-	Parent                                 int // -1 — нет
+	Parent                                 int // -1 means none
 	ParentTask                             int64
-	Version                                string // пусто — без неё
-	VersionID                              int64  // 0 — версию заведёт импорт
+	Version                                string // empty: no version
+	VersionID                              int64  // 0: the import creates the version
 	Comments                               []ImportComment
 	Attached                               int
 }
@@ -132,7 +132,7 @@ type ImportPlan struct {
 	Keep       bool
 	KeepWhy    string
 	FilePrefix string
-	// Исходные ключи тогда только показываются.
+	// The original keys are then only shown.
 	PrefixTaken bool
 	HasKey      bool
 	NextNumber  int64
@@ -141,7 +141,7 @@ type ImportPlan struct {
 	NewLabels   []string
 	NewVersions []string
 	Links       []ImportEdge
-	// спринт не переносится
+	// sprints are not imported
 	SprintsLeft int
 }
 
@@ -176,7 +176,7 @@ func (p *ImportPlan) Count() (create, skip, fail int) {
 	return
 }
 
-// В отпечатке нет ни времени построения, ни рангов.
+// The fingerprint holds no build time and no ranks.
 func (p *ImportPlan) Fingerprint() string {
 	b, err := json.Marshal(p)
 	if err != nil {
@@ -195,14 +195,14 @@ type ImportFacts struct {
 	Next     int64
 	Used     map[int64]bool
 	Taken    map[string]bool
-	Versions []ImportVersion // читаются, только если в файле есть версии
-	Blocks   []ImportBlock   // читаются, только если в файле есть связи
+	Versions []ImportVersion // read only if the file has versions
+	Blocks   []ImportBlock   // read only if the file has links
 	Now      string          `json:"-"`
 	Types    Types           `json:"-"`
 	TypeSet  ProjectTypes    `json:",omitzero"`
 }
 
-// Тот же — и план тот же.
+// The same digest gives the same plan.
 func (f ImportFacts) digest() string {
 	b, err := json.Marshal(f)
 	if err != nil {
@@ -237,7 +237,7 @@ func FilePrefix(b *intake.Batch) (prefix, why string) {
 	return prefix, ""
 }
 
-// kept — номера в проекте уже сохраняли; пусто — можно.
+// kept: numbers are already kept in the project; allowed if why is empty.
 func KeepNumbers(b *intake.Batch, target string, next int64, kept bool) (prefix, why string) {
 	prefix, why = FilePrefix(b)
 	switch {
@@ -353,7 +353,7 @@ func LoadImportFacts(ctx context.Context, r ImportReads, t ImportTarget, b *inta
 	return f, err
 }
 
-// пусто — выбирает человек
+// empty: the person chooses
 func SuggestImportStatus(w *workflow.Workflow, value string, resolved bool) string {
 	for _, s := range w.Statuses {
 		if strings.EqualFold(s.Label, value) || strings.EqualFold(s.Key, value) {
@@ -379,7 +379,7 @@ func SuggestImportStatus(w *workflow.Workflow, value string, resolved bool) stri
 	return ""
 }
 
-// имя на двоих — никто
+// a name two users share matches nobody
 func SuggestPerson(users []*User, value string) string {
 	found := ""
 	for _, u := range users {
@@ -427,7 +427,7 @@ func estimateOf(spec ImportSpec, v string) (*int, error) {
 	return &n, nil
 }
 
-// max — в байтах, по границе символа.
+// max is in bytes, cut at a rune boundary.
 func clip(s string, max int) string {
 	if len(s) <= max {
 		return s
@@ -504,7 +504,7 @@ func droppedNames(list []string) string {
 	return out
 }
 
-// Ничего не читает и не пишет.
+// Reads and writes nothing.
 func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, error) {
 	w := f.Workflow
 	p := &ImportPlan{Project: f.Target, WorkflowID: f.Target.WorkflowID, Source: b.Source, HasKey: b.HasKey,
@@ -669,7 +669,7 @@ func PlanImport(f ImportFacts, b *intake.Batch, spec ImportSpec) (*ImportPlan, e
 	return p, nil
 }
 
-// Выпущенной версии задача не получает.
+// A released version gets no issues.
 func setVersion(out *ImportIssue, it *intake.Item, have map[string]ImportVersion, added map[string]bool, note func(kind, detail string)) {
 	var names []string
 	seen := map[string]bool{}
@@ -706,7 +706,7 @@ func setVersion(out *ImportIssue, it *intake.Item, have map[string]ImportVersion
 	out.Version, out.VersionID = name, v.ID
 }
 
-// Ключ, которого импорт не знает, а доска открыла бы как чужую задачу, разрывается.
+// A key the import does not know, which the board would open as another issue, is broken up.
 func finishTexts(p *ImportPlan, f ImportFacts) {
 	actual := map[string]string{}
 	key := func(seq int64) string { return f.Target.Prefix + "-" + strconv.FormatInt(seq, 10) }
@@ -749,7 +749,7 @@ func finishTexts(p *ImportPlan, f ImportFacts) {
 	}
 }
 
-// Будущее — момент импорта, решение не раньше создания; без даты создания создана тогда же, когда решена.
+// A future date becomes the import time, done is never before created, a missing created date equals done.
 func dates(out *ImportIssue, it *intake.Item, now string, note func(kind, detail string)) {
 	future := false
 	at := func(t *time.Time) string {
@@ -771,7 +771,7 @@ func dates(out *ImportIssue, it *intake.Item, now string, note func(kind, detail
 		case it.Resolved != nil:
 			out.Done = resolved
 		default:
-			out.Done = updated // пусто — момент импорта
+			out.Done = updated // empty: the moment of import
 			if out.Done == "" {
 				out.Done = created
 			}
@@ -828,14 +828,14 @@ func numberIssues(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec
 				f.Target.Prefix + "-" + strconv.FormatInt(out.Seq, 10)})
 			continue
 		}
-		// Спорил бы с номерами проекта: только показывается.
+		// It would clash with project numbers, so it is only shown.
 		m := reImportKey.FindStringSubmatch(out.OrigKey)
 		out.KeyAlias = m != nil && m[1] != f.Target.Prefix && !f.Taken[m[1]]
 	}
 	p.NextNumber = next
 }
 
-// Чего не позволяют правила типов — без родителя.
+// A parent the type rules forbid is dropped.
 func placeParents(p *ImportPlan, f ImportFacts, b *intake.Batch) {
 	at := map[string]int{}
 	for i := range p.Issues {
@@ -856,7 +856,7 @@ func placeParents(p *ImportPlan, f ImportFacts, b *intake.Batch) {
 		if r.Key != "" {
 			earlier[r.Key] = r
 		}
-		// Числовые id разных источников друг о друге не знают.
+		// Numeric ids of different sources are unrelated.
 		if r.ID != "" && r.Source == b.Source {
 			earlier[strings.ToUpper(r.ID)] = r
 		}
@@ -918,7 +918,7 @@ func reachesRow(p *ImportPlan, from, to int) bool {
 	return false
 }
 
-// SuggestType reads a type of another tracker: a word of the dictionary, else the usual names; only of the set.
+// A type of another tracker: a dictionary word, else one of the usual names; only from the set.
 func SuggestType(types Types, set ProjectTypes, source string) string {
 	for _, v := range []string{source, intake.Type(source)} {
 		key, err := types.Norm(v)

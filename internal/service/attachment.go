@@ -7,7 +7,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Правила (размер, тип, квота, кто удаляет) — в issue.
 type AttachmentService struct {
 	repo  issue.AttachRepo
 	units issue.AttachUnits
@@ -27,7 +26,7 @@ func (s *AttachmentService) Limits() (max int64, ok bool) {
 	return l.Max, ok
 }
 
-// невидимая задача отвечает как несуществующая
+// An invisible issue answers like a missing one.
 func (s *AttachmentService) List(ctx context.Context, task int64) ([]*AttachmentDTO, error) {
 	as, err := issue.TaskAttachmentList(ctx, s.repo, s.tasks, s.acl, task)
 	if err != nil {
@@ -48,7 +47,7 @@ func (s *AttachmentService) Open(a *AttachmentDTO) (io.ReadCloser, error) {
 	return s.files.Open(a.model())
 }
 
-// задача архивного проекта — только чтение
+// An issue of an archived project is read only.
 func (s *AttachmentService) Attach(ctx context.Context, task int64, in AttachInputDTO) (*AttachmentDTO, error) {
 	ctx = issue.Guarded(ctx)
 	if err := issue.CheckTask(ctx, s.tasks, s.acl, task, issue.PermEdit); err != nil {
@@ -61,7 +60,7 @@ func (s *AttachmentService) Attach(ctx context.Context, task int64, in AttachInp
 	return s.Get(ctx, id)
 }
 
-// чужое по токену нельзя
+// A token cannot delete another's file.
 func (s *AttachmentService) Delete(ctx context.Context, id int64, author string) error {
 	ctx = issue.Guarded(ctx)
 	anyAuthor, err := issue.CheckAttachmentDelete(ctx, s.repo, s.tasks, s.acl, id, author, s.acl.ViaUI(ctx))

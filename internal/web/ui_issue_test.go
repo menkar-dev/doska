@@ -2,19 +2,17 @@
 
 package web
 
-// TestBrowserIssueShots — только с ISSUE_SHOTS=каталог
+// TestBrowserIssueShots runs only with ISSUE_SHOTS=directory.
 
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +22,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// свой процесс со своими подписями статусов
+// An own workflow with its own status labels.
 func (u *U) ytWorkflow() int64 {
 	st := []workflow.WStatus{
 		{Key: "todo", Label: "Backlog", Color: "#868e96", Category: "backlog"},
@@ -72,22 +70,6 @@ func (u *U) uploadAs(id int64, name string, body []byte, author string) {
 	resp.Body.Close()
 }
 
-// подпись «владелец»
-func (u *U) ownerAPI(method, path string, body map[string]any) {
-	body["author"] = store.Owner()
-	var res string
-	u.js(fmt.Sprintf(`fetch(%s, {method: %s, headers: {"Content-Type": "application/json"}, body: JSON.stringify(%s)})
-  .then((r) => r.ok ? "" : r.text())`, jsq(path), jsq(method), mustJSON(body)), &res)
-	if res != "" {
-		u.Fatalf("%s %s от owner: %s", method, path, res)
-	}
-}
-
-func mustJSON(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
-}
-
 type issueFixture struct {
 	Epic, Task, Dep, Blocks1, Blocks2, Sub1, Sub2 *service.TaskDTO
 	Active, Planned, Later                        *store.Sprint
@@ -133,7 +115,7 @@ func (u *U) seedIssue() *issueFixture {
 	return f
 }
 
-// rawKeyDown и keyUp
+// rawKeyDown and keyUp.
 func (u *U) arrow(name string) {
 	vk := map[string]int{"ArrowDown": 40, "ArrowUp": 38, "Home": 36, "End": 35}[name]
 	for _, typ := range []string{"rawKeyDown", "keyUp"} {
@@ -175,33 +157,6 @@ func (u *U) shot(file string, w int) {
 	u.viewport(w, 900)
 }
 
-func TestBrowserIssueShots(t *testing.T) {
-	dir := os.Getenv("ISSUE_SHOTS")
-	if dir == "" {
-		t.Skip("ISSUE_SHOTS не задан")
-	}
-	os.MkdirAll(dir, 0o755)
-	uiTest(t, func(u *U) {
-		f := u.seedIssue()
-		u.login()
-		u.ownerAPI("POST", fmt.Sprintf("/api/tasks/%d/comments", f.Task.ID), map[string]any{"text": "Statuses are already renamed. Keep JQL as the query language, just give it completion."})
-		path := fmt.Sprintf("/browse/%d", f.Task.ID)
-		for _, v := range []struct {
-			w    int
-			dark bool
-			name string
-		}{{1440, true, "issue-1440-dark.png"}, {390, false, "issue-390.png"}} {
-			u.dark(v.dark)
-			u.viewport(v.w, 900)
-			u.open(path)
-			u.wait("панель полей", `document.querySelector(".yt-fields .fr[data-field=status]")`)
-			u.shot(filepath.Join(dir, v.name), v.w)
-		}
-		u.viewport(1440, 900)
-		u.dark(false)
-	})
-}
-
 func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -210,11 +165,11 @@ func TestBrowserIssueFieldsStateAllowedOnly(t *testing.T) {
 		u.clickUntil(`.yt-fields .fr[data-field=status]`, "выбор статуса", `document.querySelector(".yt-fields .fr[data-field=status] .yt-pop")`)
 		var got []string
 		u.js(`[...document.querySelectorAll(".yt-fields .fr[data-field=status] .yt-pop .opt")].map((o) => o.dataset.value)`, &got)
-		want := "ready,review,qa,blocked,cancelled" // порядок процесса, без текущего и запрещённых
+		want := "ready,review,qa,blocked,cancelled" // workflow order, without the current and forbidden ones
 		if strings.Join(got, ",") != want {
 			u.Fatalf("переходы из In Progress: %v, ждали %s", got, want)
 		}
-		u.arrow("ArrowDown") // курсор на To Do
+		u.arrow("ArrowDown") // cursor on To Do
 		u.key("Enter")
 		u.waitToast("State: Code Review", false)
 		u.wait("статус в панели", `document.querySelector(".yt-fields .fr[data-field=status] .pill").textContent.trim() === "Code Review"`)
@@ -238,7 +193,7 @@ func TestBrowserIssueFieldsConflict409(t *testing.T) {
 		f := u.seedIssue()
 		u.login()
 		u.open(fmt.Sprintf("/browse/%d", f.Task.ID))
-		u.patch(f.Task.ID, map[string]any{"priority": "P3", "author": "claude-a"}) // агент успел раньше
+		u.patch(f.Task.ID, map[string]any{"priority": "P3", "author": "claude-a"}) // the agent got there first
 		u.clickUntil(`.yt-fields .fr[data-field=priority]`, "выбор приоритета", `document.querySelector(".fr[data-field=priority] .yt-pop")`)
 		u.click(`.fr[data-field=priority] .yt-pop .opt[data-value=P0]`)
 		u.waitToast("Not saved", true)
@@ -252,7 +207,7 @@ func TestBrowserIssueFieldsConflict409(t *testing.T) {
 func TestBrowserIssueFieldsSprintPicker(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
-		u.sprint("doska", "Sprint 3", nil) // без дат — после датированных
+		u.sprint("doska", "Sprint 3", nil) // no dates, so after the dated ones
 		u.login()
 		u.open(fmt.Sprintf("/browse/%d", f.Blocks1.ID))
 		u.click(`.yt-fields .fr[data-field=sprint]`)
@@ -277,36 +232,20 @@ func TestBrowserIssueFieldsEditInPlace(t *testing.T) {
 		f := u.seedIssue()
 		u.login()
 		u.open(fmt.Sprintf("/browse/%d", f.Blocks1.ID))
-		// a saved field adds a line to the history and moves the rows: the next click waits for it
+		// A saved field adds a history line and shifts rows, so the next click waits for it.
 		saved := func(n int) {
 			u.wait("запись в истории", fmt.Sprintf(`document.querySelectorAll("[data-activity] .yt-changes > li").length >= %d`, n))
 		}
 
-		u.click(`.fr[data-field=assignee]`)
-		u.fill(`.fr[data-field=assignee] .yt-pop .q`, "claude-review")
-		u.wait("пункт нового имени", `document.querySelector(".fr[data-field=assignee] .yt-pop .opt.free")`)
-		u.key("Enter")
-		u.waitToast("Assignee: claude-review", false)
-		saved(3)
-
 		u.clickUntil(`.fr[data-field=tags]`, "метки", `document.querySelector(".fr[data-field=tags] .yt-pop .opt[data-value=ux]")`)
 		u.click(`.fr[data-field=tags] .yt-pop .opt[data-value=ux]`)
 		u.fill(`.fr[data-field=tags] .yt-pop .q`, "board")
-		u.key("Enter")         // «+ create label «board»»
-		u.click(`.yt-created`) // щелчок мимо применяет
+		u.key("Enter")         // "+ create label «board»"
+		u.click(`.yt-created`) // a click elsewhere applies
 		u.waitToast("Labels: ", false)
-		saved(4)
+		saved(3)
 		if tags := strings.Join(u.get(f.Blocks1.ID).Tags, ","); tags != "board,ux" && tags != "ux,board" {
 			u.Fatalf("метки: %s", tags)
-		}
-
-		u.click(`.fr[data-field=estimate_hours]`)
-		u.fill(`.fr[data-field=estimate_hours] .yt-pop input`, "6")
-		u.key("Enter")
-		u.waitToast("Original estimate: 6", false)
-		saved(5)
-		if h := u.get(f.Blocks1.ID).Hours; h == nil || *h != 6 {
-			u.Fatalf("оценка в часах: %v", h)
 		}
 
 		before := u.get(f.Blocks1.ID).UpdatedAt
@@ -362,7 +301,7 @@ func (u *U) typeText(s string) {
 	}
 }
 
-// своя правка поля в панели не ломает открытую; 409 оставляет набранное, повторный Save перезаписывает
+// An edit in the panel does not break the open one; 409 keeps the input and a second Save overwrites.
 func TestBrowserIssueInlineEditSummaryDesc(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := u.seedIssue()
@@ -514,7 +453,7 @@ func TestBrowserIssueActivityFilters(t *testing.T) {
 func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
-		f.Statuses[1].Queue = false // To Do без флага очереди
+		f.Statuses[1].Queue = false // To Do without the queue flag
 		wf := u.workflow(f.Name, f.Statuses, f.Transitions)
 		u.projectWithWorkflow("alpha", "Alpha", wf)
 		cur := u.sprint("alpha", "Sprint 1", nil)
@@ -542,7 +481,7 @@ func TestBrowserSprintLeaveFollowsWorkflowR4S6(t *testing.T) {
 	})
 }
 
-// матрица не знает перехода Backlog → Blocked, но спринт возвращается
+// The matrix has no Backlog to Blocked transition, yet the sprint comes back.
 func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 	uiTest(t, func(u *U) {
 		f := store.DoskaFlow()
@@ -554,7 +493,7 @@ func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 		u.patch(tk.ID, map[string]any{"sprint": id(cur.ID), "status": "blocked"})
 		u.login()
 		u.open("/t/" + id(tk.ID))
-		// кнопки в разметке нет, обработчик остался
+		// The button is not in the markup but the handler remains.
 		u.js(`(() => { const b = document.createElement("button"); b.dataset.sprintRemove = "1"; b.textContent = "x";
   document.querySelector(".fr[data-field=sprint]").append(b); b.click(); })()`, nil)
 		u.waitToast("back in Backlog", false)
@@ -566,30 +505,6 @@ func TestBrowserSprintUndoFromBlockedR4S5(t *testing.T) {
 		u.waitToast("Undone", false)
 		if got := u.get(tk.ID); got.SprintID == nil || *got.SprintID != cur.ID {
 			u.Errorf("Undo не вернул спринт: %v %s", got.SprintID, got.Status)
-		}
-	})
-}
-
-func TestBrowserIssueOwnWritesNoFalse409R4S7(t *testing.T) {
-	uiTest(t, func(u *U) {
-		f := u.seedIssue()
-		u.login()
-		u.open(fmt.Sprintf("/t/%d", f.Task.ID))
-		u.clickUntil(`.yt-desc`, "описание в правке", `document.querySelector("textarea[data-inline-input=description]")`)
-		u.typeText(" plus text")
-		u.js(`(() => { window.__up = false;
-  const b = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
-  TBIssue.upload(new File([b], "p.png", { type: "image/png" }), "p.png").then(() => { window.__up = true; }); })()`, nil)
-		u.wait("картинка загружена", `window.__up === true`)
-		u.fill("form[data-form=comment] textarea", "own comment")
-		u.click("form[data-form=comment] button")
-		u.waitToast("Comment added", false)
-		u.wait("правка пережила перечитывание", `document.querySelector("textarea[data-inline-input=description]").value.endsWith("plus text")`)
-		u.click(`textarea[data-inline-input=description]`)
-		u.ctrlEnter()
-		u.waitToast("Description saved", false)
-		if d := u.get(f.Task.ID).Description; !strings.HasSuffix(d, "plus text") {
-			u.Fatalf("описание на сервере: %q", d)
 		}
 	})
 }

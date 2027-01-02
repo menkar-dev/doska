@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Чтение связей задачи отдаёт TaskService.
+// TaskService reads the links of an issue.
 type LinkService struct {
 	units issue.LinkUnits
 	tasks issue.TaskProjects
@@ -19,7 +19,7 @@ func NewLinkService(units issue.LinkUnits, tasks issue.TaskProjects, acl Access)
 
 func (s *Service) Links() *LinkService { return s.links }
 
-// первая невидимая или read-only отклоняет всё
+// The first invisible or read-only issue rejects the whole call.
 func (s *LinkService) checkWrite(ctx context.Context, from int64, typ string, to int64) error {
 	if from != 0 && to != 0 {
 		dependent, other, mutual := issue.LinkDependent(from, typ, to)
@@ -31,7 +31,7 @@ func (s *LinkService) checkWrite(ctx context.Context, from int64, typ string, to
 	return nil
 }
 
-// added == false — такая уже стояла
+// added is false when the link already existed.
 func (s *LinkService) Link(ctx context.Context, from int64, in LinkInputDTO) (added bool, err error) {
 	ctx = issue.Guarded(ctx)
 	if err := s.checkWrite(ctx, from, in.Type, in.To); err != nil {

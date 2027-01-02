@@ -1,4 +1,4 @@
-// Package demo — выдуманный демо-проект из demo.json с датами от дня установки. SQL здесь нет: строки пишет internal/store.
+// Package demo builds the invented demo project of demo.json, dated from the day of installation.
 package demo
 
 import (
@@ -20,7 +20,7 @@ var screenshot []byte
 
 const (
 	sprintDays  = 14
-	currentDay  = 8 // каким днём идущего спринта приходится день установки
+	currentDay  = 8 // the day of the running sprint that the day of installation falls on
 	dayLayout   = "2006-01-02"
 	defaultFrom = "maya"
 )
@@ -58,7 +58,7 @@ type (
 	}
 	Filter struct {
 		Name   string `json:"name"`
-		JQL    string `json:"jql"` // {project} — ключ установленного проекта
+		JQL    string `json:"jql"` // {project} stands for the key of the installed project
 		Author string `json:"author"`
 	}
 	versionSrc struct {
@@ -86,14 +86,14 @@ type (
 		Who      string   `json:"who"`
 		Labels   []string `json:"labels"`
 		Sprints  []int    `json:"sprints"`
-		Added    int      `json:"added"` // день первого спринта, когда добавили посреди него
-		Work     []int    `json:"work"`  // [начало в первом спринте, готово в последнем]; второго нет — не готова
+		Added    int      `json:"added"` // the day of the first sprint, for an issue added in the middle of it
+		Work     []int    `json:"work"`  // [start in the first sprint, done in the last]; without the second the issue is not done
 		Status   string   `json:"status"`
 		Version  string   `json:"v"`
 		Age      int      `json:"age"`
 		Due      *int     `json:"due"`
 		Starts   *int     `json:"starts"`
-		DoD      *int     `json:"dod"` // отмеченных пунктов чек-листа
+		DoD      *int     `json:"dod"` // checked items of the checklist
 		Attach   string   `json:"attach"`
 		Reporter string   `json:"by"`
 	}
@@ -131,8 +131,8 @@ type (
 
 const (
 	EvCreated = "created"
-	EvStatus  = "status" // From → To: ключи статусов
-	EvSprint  = "sprint" // номера спринтов (0 — не был)
+	EvStatus  = "status" // From -> To are status keys
+	EvSprint  = "sprint" // sprint numbers, 0 for none
 	EvComment = "comment"
 	EvAttach  = "attach"
 )
@@ -205,7 +205,7 @@ type Attachment struct {
 	Data       []byte
 }
 
-// Builtin — содержимое, которое демо кладёт в любую новую доску, в том числе пустую по ошибке.
+// Builtin reports content that every new board may get from the demo.
 func Builtin(sha string) bool {
 	sum := sha256.Sum256(screenshot)
 	return sha == hex.EncodeToString(sum[:])
@@ -220,7 +220,7 @@ type Set struct {
 	ChecklistMode string
 	Versions      []Version
 	Sprints       []Sprint
-	Tasks         []Task // родитель всегда раньше потомков
+	Tasks         []Task // a parent always comes before its children
 	Links         []Link
 	Worklogs      []Worklog
 	Flow          []FlowRow
@@ -240,7 +240,7 @@ func load() (file, error) {
 type builder struct {
 	f     file
 	now   time.Time
-	today time.Time // полночь
+	today time.Time // midnight
 	cats  map[string]Status
 }
 
@@ -250,7 +250,7 @@ func (b *builder) sprintStart(n int) time.Time {
 	return b.day(-currentDay - (len(b.f.Sprints)-n)*sprintDays)
 }
 
-// не в будущем: события не опережают установку
+// never in the future: events must not precede the installation
 func (b *builder) at(d time.Time, hour, minute int) time.Time {
 	t := time.Date(d.Year(), d.Month(), d.Day(), hour, minute, 0, 0, d.Location())
 	if last := b.now.Add(-time.Minute); t.After(last) {
@@ -418,7 +418,7 @@ func (b *builder) task(i int, src taskSrc) (Task, error) {
 			joined = t.Created
 		}
 		t.Entries = append(t.Entries, Entry{Kind: EvSprint, ToSprint: first, Author: author, At: joined})
-		var events []Entry // переносы в следующий спринт встают в историю по времени
+		var events []Entry // moves into the next sprint take their place in the history by time
 		for k := 1; k < len(src.Sprints); k++ {
 			events = append(events, Entry{Kind: EvSprint, FromSprint: src.Sprints[k-1], ToSprint: src.Sprints[k],
 				Author: defaultFrom, At: b.inSprint(src.Sprints[k-1], sprintDays-1, 18, 0)})
@@ -499,7 +499,7 @@ func (b *builder) sprints(out *Set) {
 		start := b.sprintStart(n)
 		sp := Sprint{Name: s.Name, Goal: s.Goal, Capacity: s.Capacity, Closed: n < len(b.f.Sprints),
 			Start: start.Format(dayLayout), End: start.AddDate(0, 0, sprintDays-1).Format(dayLayout), Started: b.at(start, 9, 0)}
-		days := currentDay // сегодняшнюю точку идущего спринта снимает сама запись
+		days := currentDay // writing the running sprint records today's point
 		if sp.Closed {
 			sp.Completed, days = b.inSprint(n, sprintDays-1, 18, 0), sprintDays
 		}

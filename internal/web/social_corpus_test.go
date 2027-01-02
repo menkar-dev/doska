@@ -18,8 +18,8 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Ответы и дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestSocialCorpus|TestSocialRightsCorpus'.
+// Responses and the table dump are compared byte for byte.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestSocialCorpus|TestSocialRightsCorpus'.
 
 var socialTables = []struct{ name, order string }{
 	{"tasks", "id"},
@@ -441,7 +441,7 @@ func TestSocialCorpus(t *testing.T) {
 	compareSocialGolden(t, "social", stableStamps(stableItemIDs(out.String())))
 }
 
-// только REST: у MCP принципала нет
+// REST only: MCP has no principal.
 func TestSocialRightsCorpus(t *testing.T) {
 	srv, st := usersServer(t)
 	st.Now = func() time.Time { return time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC) }
@@ -514,7 +514,7 @@ func TestSocialRightsCorpus(t *testing.T) {
 		}
 		return first
 	}
-	// повтор не меняет данных только у отказов
+	// Only refusals leave the data unchanged on repeat.
 	once := func(name string, s *sess, method, path string, body any, hdr map[string]string) int64 {
 		t.Helper()
 		fmt.Fprintf(&out, "## %s [en]\n", name)

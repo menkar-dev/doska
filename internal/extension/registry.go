@@ -19,14 +19,12 @@ const (
 	CallTime   = 50 * time.Millisecond
 	WriteTime  = 250 * time.Millisecond
 	CallMemory = 16 << 20
-	// MaxFails errors in a row turn an extension off.
+	// errors in a row that turn an extension off
 	MaxFails = 5
 )
 
-// Program is a compiled package.
 type Program interface {
 	Run(event, settings map[string]any, l luarule.Limits) (luarule.Verdict, error)
-	// RunCheck asks the function of the named check.
 	RunCheck(name string, event, settings map[string]any, l luarule.Limits) (luarule.Verdict, error)
 }
 
@@ -43,7 +41,6 @@ func (b broken) RunCheck(string, map[string]any, map[string]any, luarule.Limits)
 	return b.Run(nil, nil, luarule.Limits{})
 }
 
-// Rule is one extension that is on somewhere.
 type Rule struct {
 	Version  int64
 	ID, Name string
@@ -56,7 +53,7 @@ type Rule struct {
 	Missing  map[string]string
 }
 
-// Registry keeps the compiled rules in memory, so that a write reads nothing about them.
+// Compiled rules live in memory, so a write reads nothing about them.
 type Registry struct {
 	Trial bool            // the rules are asked by the editor or a test, not by a change
 	Print *luarule.Output // where the rules of a trial print
@@ -100,7 +97,6 @@ func (g *Registry) Begin() issue.RuleRun {
 	return &session{g: g, rules: rules, off: map[*Rule]bool{}, broke: map[*Rule]bool{}, worked: map[*Rule]bool{}}
 }
 
-// session is one write: its share of time and what has to be stored after it.
 type session struct {
 	g       *Registry
 	rules   []*Rule
@@ -173,7 +169,7 @@ func (s *session) Ask(e *issue.RuleEvent) ([]issue.RuleAnswer, error) {
 	return out, nil
 }
 
-// check asks one doska.validate; an empty Kind lets the change pass.
+// An empty Kind lets the change pass.
 func (s *session) check(r *Rule, c *Check, e *issue.RuleEvent, a issue.RuleAnswer) (issue.RuleAnswer, error) {
 	settings := r.Settings[e.Project()]
 	a.Name, a.Rule = r.Name+" / "+c.Name, r.ID+"/"+c.Name
@@ -200,7 +196,7 @@ func (s *session) check(r *Rule, c *Check, e *issue.RuleEvent, a issue.RuleAnswe
 	return got, nil
 }
 
-// run starts the engine, name "" for the status rule. failed: the error is to be counted.
+// name "" is the status rule; failed means the error is to be counted.
 func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnswer) (_ issue.RuleAnswer, failed bool, _ error) {
 	left := WriteTime - s.spent
 	if left < time.Millisecond {
@@ -242,7 +238,6 @@ func (s *session) run(r *Rule, name string, e *issue.RuleEvent, a issue.RuleAnsw
 	return a, !errors.Is(err, luarule.ErrBusy) && (!errors.Is(err, luarule.ErrTime) || limit == CallTime), nil
 }
 
-// readerOf answers what the rule reads of the board while it runs.
 func readerOf(e *issue.RuleEvent) luarule.Reader {
 	return func(name string, args []any, left time.Duration) (any, error) {
 		v, total, err := e.Read(name, args, left)
@@ -275,7 +270,6 @@ func (s *session) Created(task int64) {
 	}
 }
 
-// Reason says in the reader's language why a rule did not answer.
 func Reason(err error) i18n.M {
 	switch {
 	case errors.Is(err, luarule.ErrTime):
@@ -339,8 +333,7 @@ func (s *session) End(ctx context.Context) {
 	}
 }
 
-// note keeps one answer for all the rules of the extension that were asked: the hardest. A move between
-// sprints has no statuses to show.
+// Keeps one answer for all rules of the extension, the hardest. A sprint move has no statuses.
 func (s *session) note(r *Rule, e *issue.RuleEvent) {
 	if s.preview || s.g.Answered == nil || len(s.kinds) == 0 {
 		return

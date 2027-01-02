@@ -228,7 +228,7 @@ func (redactFail) RedactLog(context.Context, []Entry) ([]Entry, error) { return 
 
 type redactOdd struct{}
 
-// Прячет записи с нечётным номером.
+// Hides entries with an odd number.
 func (redactOdd) RedactLog(_ context.Context, es []Entry) ([]Entry, error) {
 	var out []Entry
 	for _, e := range es {
@@ -268,7 +268,7 @@ func TestReadActivity(t *testing.T) {
 		t.Fatalf("постраничный режим: %+v", l.lastQ)
 	}
 
-	// Под принципалом итог не считается, LastID — до скрытия.
+	// Under a principal the total is not counted and LastID is taken before hiding.
 	reader := feedRightsFake{fakeRights: fakeRights{scoped: true, see: map[string]bool{}}}
 	p, err = ReadActivity(ctx, l, proj, reader, redactOdd{}, ActivityFilter{Limit: 5, Page: true, WithTotal: true})
 	if err != nil || len(p.Items) != 2 || p.LastID != 5 || p.Total != -1 || p.Items[0].ID != 2 {

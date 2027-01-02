@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// читает только администратор
+// Only an administrator reads it.
 type AuditService struct {
 	repo issue.AuditRepo
 	acl  Access
@@ -22,7 +22,7 @@ func (s *AuditService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// limit <= 0 — 50
+// limit <= 0 means 50
 func (s *AuditService) Recent(ctx context.Context, limit int) ([]AuditEntryDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err

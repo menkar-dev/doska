@@ -30,11 +30,14 @@ func TestBrowserBoardWIPOver(t *testing.T) {
 		if col := u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="doing"] .n')).color`); bad == "" || col == u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="ready"] .n')).color`) {
 			u.Errorf("число превышения не выделено цветом: %q (--bad %q)", col, bad)
 		}
-		// красная рамка налезала на полосу статуса в шапке
+		if u.jsBool(`getComputedStyle(document.querySelector('.colh[data-col="doing"]')).backgroundColor === getComputedStyle(document.querySelector('.colh[data-col="ready"]')).backgroundColor`) {
+			u.Errorf("an exceeded limit is not red")
+		}
+		// The red frame must not overlap the status strip of the header.
 		if sh := u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="doing"]')).boxShadow`); sh != u.jsStr(`getComputedStyle(document.querySelector('.colh[data-col="ready"]')).boxShadow`) {
 			u.Errorf("у шапки сверх лимита своя обводка: %q", sh)
 		}
-		// лимит не запрет
+		// A limit is not a ban.
 		c := u.task("wip", "Four", map[string]any{"status": "ready"})
 		u.refreshMark()
 		u.api("PATCH", "/api/tasks/"+id(c.ID), map[string]any{"status": "doing"}, nil)
@@ -43,7 +46,7 @@ func TestBrowserBoardWIPOver(t *testing.T) {
 	})
 }
 
-// The limit belongs to each project: two projects at their limit are not over it together.
+// Each project has its own limit: two projects at theirs are not over it together.
 func TestBrowserWIPOfAllProjects(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("WIP", laneStatuses, nil)

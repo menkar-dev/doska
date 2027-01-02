@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/store"
@@ -14,12 +15,12 @@ func TestJQLIsBlocked(t *testing.T) {
 	a := store.Mk(t, s, "ждёт", in)
 	free := store.Mk(t, s, "свободна", in)
 	store.Must(t, s.Link(context.Background(), a, "blocked_by", blk, "test"))
-	for _, q := range []string{"is: blocked", "is:blocked", "IS: Blocked", "blocked = true", "status = blocked", `status IN (blocked, done)`, "NOT blocked = false"} {
+	for _, q := range []string{"is: blocked", "is:blocked", "IS: Blocked", "blocked = true", "status = blocked", `status = "Blocked"`, `status = "blocked"`, `status IN (blocked, done)`, "NOT blocked = false"} {
 		if got := searchIDs(t, s, q); len(got) != 1 || got[0] != a {
 			t.Errorf("%s: %v", q, got)
 		}
 	}
-	for _, q := range []string{"NOT is: blocked", "blocked = false", "status != blocked"} {
+	for _, q := range []string{"NOT is: blocked", "blocked = false", "status != blocked", `status != "Blocked"`} {
 		if got := searchIDs(t, s, q); !sameSet(got, []int64{blk, free}) {
 			t.Errorf("%s: %v", q, got)
 		}
@@ -27,8 +28,18 @@ func TestJQLIsBlocked(t *testing.T) {
 	if got := searchIDs(t, s, "is: blocked AND project = infra ORDER BY key"); len(got) != 1 {
 		t.Errorf("с AND: %v", got)
 	}
-	if _, err := s.Search(context.Background(), store.SearchInput{JQL: "is: stuck"}); err == nil {
-		t.Error("is: stuck принято")
+	for _, q := range []string{"is: stuck", `status IN ("Blocked", "nothing-here")`} {
+		if _, err := s.Search(context.Background(), store.SearchInput{JQL: q}); err == nil {
+			t.Errorf("%s принято", q)
+		}
+	}
+	saved, err := s.CreateFilter(context.Background(), store.FilterInput{Name: store.Ptr("held"), JQL: store.Ptr(`status = "Blocked"`), Author: "test"})
+	store.Must(t, err)
+	if res, err := s.Search(context.Background(), store.SearchInput{Filter: saved}); err != nil || res.Count != 1 {
+		t.Errorf("фильтр: %+v %v", res, err)
+	}
+	if _, err := s.List(context.Background(), store.Filter{Status: []string{"blocked"}}); err == nil || !strings.Contains(err.Error(), "is: blocked") {
+		t.Errorf("status=blocked: %v", err)
 	}
 	store.SetStatus(t, s, blk, "done")
 	if got := searchIDs(t, s, "is: blocked"); len(got) != 0 {

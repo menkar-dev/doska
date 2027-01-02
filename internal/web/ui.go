@@ -140,7 +140,7 @@ type pages struct {
 	board, backlog, task, settings, settingsWS, usage, imports, users, permissions, account, releases, sprints, sprintHist, search, reports, dashboard, status, inbox, activity, roadmap, plan, extension *template.Template
 }
 
-// *Task, Ref или номер с необязательным ключом
+// A *Task, a Ref, or a number with an optional key.
 func taskURL(v any, key ...string) string {
 	switch x := v.(type) {
 	case interface{ URL() string }:
@@ -157,7 +157,7 @@ func taskURL(v any, key ...string) string {
 
 func storeFuncs(st *store.Store) template.FuncMap { return storeFuncsCtx(context.Background(), st) }
 
-// ссылки на невидимые задачи остаются текстом
+// Links to invisible issues stay plain text.
 func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
 	refs := &mdRefs{
 		key: func(id int64) (string, string, bool) {
@@ -188,8 +188,7 @@ func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
 	}
 }
 
-// loadPages keeps a set for a language, as its functions are bound in the set. The default one is built at the start, so
-// a broken template is seen then; the others, of the same files, on the first use.
+// A language has its own set, since functions are bound in it. Only the default one is built at start.
 func loadPages(st *store.Store) (map[string]func() *pages, error) {
 	first, err := loadPagesLang(st, i18n.DefaultLng)
 	if err != nil {
@@ -300,7 +299,6 @@ func loadPagesLang(st *store.Store, lang string) (*pages, error) {
 	return &p, nil
 }
 
-// fieldMemoMux makes every page read the field definitions once.
 type fieldMemoMux struct{ Mux }
 
 func (m fieldMemoMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
@@ -311,15 +309,15 @@ func (m fieldMemoMux) HandleFunc(pattern string, h func(http.ResponseWriter, *ht
 
 func (a *app) routesUI(mux Mux) {
 	static, _ := fs.Sub(webFS, "web/static")
-	// встроенные файлы без даты и ETag: без no-cache браузер держит старый JS при новой разметке
+	// Embedded files carry no date or ETag, so without no-cache the browser keeps stale JS.
 	files := http.StripPrefix("/static/", http.FileServerFS(static))
 	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/") { // листинг каталога не отдаётся
+		if strings.HasSuffix(r.URL.Path, "/") { // no directory listing
 			http.NotFound(w, r)
 			return
 		}
 		cache := "no-cache"
-		if r.URL.RawQuery != "" && r.URL.RequestURI() == editorScript { // its address changes with its content
+		if r.URL.RawQuery != "" && r.URL.RequestURI() == editorScript { // The address of the editor script changes with its content.
 			cache = "public, max-age=31536000, immutable"
 		}
 		w.Header().Set("Cache-Control", cache)
@@ -354,7 +352,7 @@ func (a *app) routesUI(mux Mux) {
 	mux.HandleFunc("GET /roadmap", a.pageRoadmap)
 }
 
-// по умолчанию первый неархивный
+// The first project that is not archived by default.
 func (a *app) pageRoadmap(w http.ResponseWriter, r *http.Request) {
 	c := a.common(r, "roadmap", "title.roadmap")
 	want := r.URL.Query().Get("project")
@@ -397,7 +395,7 @@ func (a *app) pageActivity(w http.ResponseWriter, r *http.Request) {
 	}{c, p.Items, next})
 }
 
-// без входа — owner
+// Without a login it is the owner.
 func (a *app) pageInbox(w http.ResponseWriter, r *http.Request) {
 	all := r.URL.Query().Get("all") != ""
 	p, err := a.svc.Notifications().List(r.Context(), service.NotifyFilterDTO{UnreadOnly: !all, Limit: store.NotifyMax})
@@ -476,7 +474,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 		Sprints    []*service.SprintDTO
 		Sprint     *service.SprintDTO
 		Burn       template.HTML
-		Carried    *service.CarriedOverDTO // у закрытого спринта
+		Carried    *service.CarriedOverDTO // of a closed sprint
 		Velocity   *service.VelocityDTO
 		VelChart   template.HTML
 		FlowChart  template.HTML
@@ -493,7 +491,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 	if proj != nil {
 		data.Title = c.Tr("title.reports") + " · " + proj.Name
 	}
-	// burndown и velocity от проекта не зависят
+	// Burndown and velocity do not depend on the project.
 	if data.Sprints, err = a.svc.Sprints().List(ctx, true); err != nil {
 		uiErr(w, r, err)
 		return
@@ -508,7 +506,7 @@ func (a *app) pageReports(w http.ResponseWriter, r *http.Request) {
 			data.Sprint = sp
 		}
 	}
-	if data.Sprint == nil && pick == "" { // идущего нет — последний закрытый
+	if data.Sprint == nil && pick == "" { // No sprint is running, so take the last closed one.
 		for _, sp := range data.Sprints {
 			if sp.State == "closed" && sp.Demo == demo && (data.Sprint == nil || sp.CompletedAt > data.Sprint.CompletedAt) {
 				data.Sprint = sp
@@ -592,7 +590,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	data.Counts = map[int64]string{} // пусто — не посчитался: панель покажет без числа
+	data.Counts = map[int64]string{} // empty: not counted, the panel shows no number
 	for id, n := range a.svc.Filters().Counts(ctx, data.Filters, c.ShowArchived) {
 		data.Counts[id] = strconv.Itoa(n)
 	}
@@ -618,7 +616,7 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 			return
 		default:
 			query := data.JQL
-			if saved != nil { // запрос сломанного фильтра — в поле, чтобы было что исправить
+			if saved != nil { // Keep the query of a broken filter in the field so it can be fixed.
 				if f, gerr := a.svc.Filters().Get(ctx, q.Get("filter")); gerr == nil {
 					query, data.JQL = f.JQL, f.JQL
 				}
@@ -636,45 +634,44 @@ func (a *app) pageSearch(w http.ResponseWriter, r *http.Request) {
 }
 
 type common struct {
-	Nav          string
-	Title        string // пусто — берётся TitleKey
-	TitleKey     string
-	Query        url.Values
-	Bar          *topBar               // nil — the usual header
-	Projects     []*service.ProjectDTO // без архивных, если их не показывают
-	Labels       []*service.LabelDTO
-	PointScale   []int
-	LinkTypes    any
-	Types        issue.Types
-	TopTypes     string // keys of the top and of the subtask level, for the scripts
-	SubTypes     string
-	TypeSets     map[string]issue.ProjectTypes // the narrowed sets of the projects the page lists
-	SetsJSON     string
-	Owner        string
-	ShowArchived bool
-	Scripts      []string
-	Versions     []*service.VersionDTO
-	Sprints      []*service.SprintDTO
-	Unread       int                // непрочитанные уведомления owner
-	Quick        *service.SprintDTO // идущий, иначе ближайший запланированный
-	Lang         string
-	URI          string
-	Me           string // пусто — вход без учёток (токен, loopback)
-	People       service.People
-	IsAdmin      bool
-	UsageOn      bool // the browser collects usage counters
-	OwnerNoPw    bool // админу — баннер «задайте пароль»
-	Backup       *lateBackup
-	SecondBackup *lateBackup
-	ctx          context.Context
-	ReadOnly     bool       // нигде нет права писать: кнопки изменения скрыты
-	SN           i18n.Names // имена статусов по ролям в процессе страницы
-	NoQueue      bool       // the workflow of the page has no queue: a sprint takes an issue as it is
-	Custom       []customColumn
-	// считается только для списков
+	Nav             string
+	Title           string // empty: TitleKey is used
+	TitleKey        string
+	Query           url.Values
+	Bar             *topBar               // nil — the usual header
+	Projects        []*service.ProjectDTO // archived ones only when shown
+	Labels          []*service.LabelDTO
+	PointScale      []int
+	LinkTypes       any
+	Types           issue.Types
+	TopTypes        string // keys of the top and of the subtask level, for the scripts
+	SubTypes        string
+	TypeSets        map[string]issue.ProjectTypes // the narrowed sets of the projects the page lists
+	SetsJSON        string
+	Owner           string
+	ShowArchived    bool
+	Scripts         []string
+	Versions        []*service.VersionDTO
+	Sprints         []*service.SprintDTO
+	Unread          int                // unread notifications of the owner
+	Quick           *service.SprintDTO // the running sprint, else the nearest planned
+	Lang            string
+	URI             string
+	Me              string // empty: no accounts (token or loopback)
+	People          service.People
+	IsAdmin         bool
+	UsageOn         bool
+	OwnerNoPw       bool // asks an admin to set a password
+	Backup          *lateBackup
+	SecondBackup    *lateBackup
+	ctx             context.Context
+	ReadOnly        bool       // no write permission anywhere: edit buttons are hidden
+	SN              i18n.Names // status names by role in the workflow of the page
+	NoQueue         bool       // the workflow of the page has no queue: a sprint takes an issue as it is
+	Custom          []customColumn
 	GroupsCollapsed bool
-	GroupFields     groupings  // the own fields of the switch, on the screens that have it
-	Create          createForm // lists of the new issue dialog
+	GroupFields     groupings // the own fields of the switch, on the screens that have it
+	Create          createForm
 }
 
 func (c common) language() string { return c.Lang }
@@ -742,7 +739,7 @@ func (a *app) common(r *http.Request, nav, title string) common {
 	if p := service.PrincipalOf(r.Context()); p != nil {
 		me = p.Name
 		if !p.Owner {
-			ownerName = p.Name // подпись записей из интерфейса — данные самого пользователя (userAuthor)
+			ownerName = p.Name // Entries made in the interface carry this name, see userAuthor.
 		}
 	}
 	noPw := false
@@ -763,11 +760,10 @@ func (a *app) common(r *http.Request, nav, title string) common {
 		PointScale: store.PointScale, LinkTypes: store.LinkTypes, Types: types, TypeSets: typeSets, SetsJSON: setsJSON(typeSets),
 		TopTypes: strings.Join(types.OfLevel(issue.LevelTop), " "), SubTypes: strings.Join(types.OfLevel(issue.LevelSub), " "), Owner: ownerName, ShowArchived: show,
 		Unread: unread, Quick: quick, Lang: langOf(r), URI: r.URL.RequestURI()}
-	// the lists with a bulk bar
 	if nav == "search" || nav == "backlog" || nav == "sprints" {
 		c.Custom = inChosen(a.customColumns(r.Context(), people), projects, r.URL.Query().Get("project"))
 	}
-	// страница задачи берёт имена процесса задачи сама
+	// The issue page takes the names of the issue's own workflow.
 	if nav != "task" {
 		c.forWorkflow(a.svc.Workflows().PageModel(r.Context(), r.URL.Query().Get("project")))
 	}
@@ -782,7 +778,7 @@ type pageNames interface {
 	people() service.People
 }
 
-// токены раскрываются внутри tr/trk/trh до экранирования, готовый HTML не трогаем
+// Tokens expand inside tr/trk/trh before escaping, so the ready HTML is left alone.
 func (a *app) render(w http.ResponseWriter, r *http.Request, t *template.Template, data pageNames) {
 	a.renderCode(w, r, http.StatusOK, t, data)
 }
@@ -832,12 +828,12 @@ type card struct {
 	*store.Task
 	Targets []workflow.WStatus
 	Run     *service.RunDTO
-	Via     string // очередь по дороге в бэклог
+	Via     string // the queue passed on the way to the backlog
 	// only the board of a simple project counts them
 	Comments, Files int
 }
 
-// через пробел, для перетаскивания
+// Space separated, for drag and drop.
 func (c card) Allowed() string {
 	keys := make([]string, len(c.Targets))
 	for i, s := range c.Targets {
@@ -846,7 +842,7 @@ func (c card) Allowed() string {
 	return strings.Join(keys, " ")
 }
 
-// в колонку категории карточка уходит в первый разрешённый статус
+// A card dropped on a category column takes the first allowed status.
 func (c card) CatTargets() string {
 	seen := map[string]bool{}
 	var parts []string
@@ -860,7 +856,7 @@ func (c card) CatTargets() string {
 }
 
 type column struct {
-	Key      string // ключ статуса (доска проекта) или категория (общая)
+	Key      string // status key (project board) or category (shared board)
 	Label    string
 	Color    string
 	ByStatus bool
@@ -869,15 +865,15 @@ type column struct {
 	WIP      *int
 	Category string
 	Chosen   bool // shown by the saved column setting
-	// the status holds the issues of a sprint though its category is backlog: workflow.SprintQueue
+	// The status holds sprint issues although its category is backlog, see workflow.SprintQueue.
 	SprintQueue bool
-	// on the board without a sprint: of the status only what waits in an open sprint is in the column
+	// Without a sprint on the board, the column holds only what waits in an open sprint.
 	sprintOnly bool
-	// on the board of all projects: the limit of each, nil where the status has none
+	// Per project on the board of all projects, nil where the status has none.
 	limits map[string]*int
 	Over   []overLimit
 	Add    bool // the workflow lets a new issue into the column
-	Total  int  // все карточки колонки в проекте и спринте, при любом фильтре; считается только при лимите
+	Total  int  // all cards of project and sprint whatever the filter, counted only with a limit
 }
 
 func (c *column) WIPText() string {
@@ -887,13 +883,12 @@ func (c *column) WIPText() string {
 	return strconv.Itoa(len(c.Cards)) + " / " + strconv.Itoa(*c.WIP)
 }
 
-// overLimit is a project with more cards in a column than its limit; no name on the board of one project.
 type overLimit struct {
 	Project      string
 	Cards, Limit int
 }
 
-// limit gives the column of the board of all projects the sum of their limits, archived ones only when they are shown; one project without a limit leaves no number.
+// On the board of all projects the limits add up. One project without a limit leaves no number.
 func (c *column) limit(projects []*service.ProjectDTO) {
 	sum, all := 0, true
 	for _, p := range projects {
@@ -922,7 +917,7 @@ func (c *column) InSprint() bool { return c.Category != "backlog" || c.SprintQue
 
 func (c *column) Limit() int { return *c.WIP }
 
-// фильтры скрыли часть карточек колонки с лимитом
+// Filters hid some cards of a column with a limit.
 func (c *column) Filtered() bool { return c.WIP != nil && c.Total != len(c.Cards) }
 
 func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
@@ -938,7 +933,7 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 			out[i].Run = runs[t.ID]
 		}
 		if t.ProjectArchived {
-			continue // только для чтения
+			continue // read only
 		}
 		w := wfs[t.WorkflowID]
 		if w == nil {
@@ -955,12 +950,12 @@ func (a *app) cards(r *http.Request, tasks []*store.Task) []card {
 
 func (a *app) pageBoard(w http.ResponseWriter, r *http.Request) { a.board(w, r, nil) }
 
-// board draws the board; open is a card of a simple project shown over it.
+// open is a card of a simple project shown over the board.
 func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDetail) {
 	q := r.URL.Query()
 	simple := a.simpleProject(r.Context(), q.Get("project"))
 	if simple {
-		// the full board's filter form comes along with the project, and this screen can neither show nor clear it
+		// The filter form of the full board comes along, and this screen can neither show nor clear it.
 		kept := url.Values{}
 		for _, k := range []string{"project", "q", "archived", "archived_projects"} {
 			if q.Has(k) {
@@ -977,11 +972,11 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	if f.Sort == "" {
 		f.Sort = "priority"
 	}
-	// без параметра — идущий спринт, sprint= пустой — вся доска
+	// No parameter means the running sprint, an empty sprint= means the whole board.
 	var sprint *service.SprintDTO
 	sprintNote := ""
 	if simple {
-		// the order is the one made by hand, and sprints go on unseen
+		// The order is made by hand and sprints are ignored.
 		f.Sort, f.Sprint = "rank", ""
 	}
 	if !q.Has("sprint") && !simple {
@@ -1003,7 +998,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 			f.Sprint = ""
 		}
 	}
-	// отменённое — только с «архивом»; доска спринта — все задачи, и не начатые
+	// Cancelled only with "archived". A sprint board also shows issues not started.
 	cats := []string{"active", "waiting", "done"}
 	if f.Sprint != "" && !strings.EqualFold(f.Sprint, "none") {
 		cats = append([]string{"backlog"}, cats...)
@@ -1024,8 +1019,8 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	}
 	backlogToo := cats[0] == "backlog"
 	sprintBoard := f.Sprint != "" && !strings.EqualFold(f.Sprint, "none")
-	// No sprint is chosen: the board of them all. A queue of sprints (workflow.SprintQueue) holds there what waits in an
-	// open sprint, the panel the rest. A column chosen for the board holds everything, as on any board.
+	// On the board of all sprints a queue holds what waits in an open sprint and the panel holds the rest.
+	// A column chosen for the board holds everything.
 	allSprints := !simple && f.Sprint == ""
 	type wfStatus struct {
 		wf  int64
@@ -1069,7 +1064,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 			byKey[st.Key] = c
 		}
 	} else {
-		// Процессы делят ключи статусов: колонка одна на ключ, порядок первого процесса, чужие ключи — после предыдущего соседа.
+		// Workflows share status keys: one column per key, in the order of the first workflow.
 		wfs, err := a.svc.Workflows().Models(r.Context())
 		if err != nil {
 			uiErr(w, r, err)
@@ -1078,7 +1073,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 		for _, w := range wfs {
 			prev := -1
 			for _, st := range w.Statuses {
-				// a workflow no project works by brings no queue of sprints to the board of everybody
+				// A workflow no project uses brings no sprint queue to the shared board.
 				queue := len(w.Projects) > 0 && w.SprintQueue(&st)
 				queues[wfStatus{w.ID, st.Key}] = queue
 				if (st.Category == "backlog" && !backlogToo && !(allSprints && queue)) || (st.Category == "cancelled" && !f.IncludeArchived) {
@@ -1086,7 +1081,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 				}
 				if c := byKey[st.Key]; c != nil {
 					c.SprintQueue = c.SprintQueue || queue
-					// the key is a status of another kind in this workflow: its issues are on the board whatever the sprint
+					// The key is another kind of status here, so its issues show whatever the sprint.
 					if allSprints && c.Category == "backlog" && st.Category != "backlog" {
 						c.Category = st.Category
 					}
@@ -1126,8 +1121,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 			c.Points += *cd.Points
 		}
 	}
-	// правило «статус ⇔ спринт» не оставляет в спринте задач бэклога
-	// a queue of sprints is not such a column: on the board of a sprint it stays, empty or not
+	// Status follows sprint, so a sprint holds no backlog issues. A sprint queue stays on its board.
 	kept := cols[:0]
 	for _, c := range cols {
 		if c.Category == "backlog" && len(c.Cards) == 0 && !simple && !c.Chosen && !(sprintBoard && c.SprintQueue) {
@@ -1138,7 +1132,7 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	cols = kept
 	a.markAddable(r.Context(), cols, f.Project, sprint)
 	for _, c := range cols {
-		// a new issue has no sprint here, so it would go to the panel
+		// A new issue has no sprint here, so it would go to the panel.
 		c.Add = c.Add && !c.sprintOnly
 	}
 	size := boardSize(boardPref(r, "size"))
@@ -1184,13 +1178,13 @@ func (a *app) board(w http.ResponseWriter, r *http.Request, open *store.TaskDeta
 	if showPanel {
 		panel = a.boardBacklog(r, f, q.Get("bq"))
 	}
-	projName := "" // пусто — «все проекты», подпись ставит шаблон
+	projName := "" // empty means all projects, the template names it
 	for _, p := range c.Projects {
 		if f.Project != "" && p.Key == f.Project {
 			projName = p.Name
 		}
 	}
-	if f.Sprint != q.Get("sprint") { // выбор в фильтре — как на самом деле открыта доска
+	if f.Sprint != q.Get("sprint") { // The filter shows the choice the board was opened with.
 		c.Query.Set("sprint", f.Sprint)
 	}
 	if sprint != nil {
@@ -1227,7 +1221,7 @@ func (a *app) simpleProject(ctx context.Context, key string) bool {
 	return err == nil && p.Mode == "simple"
 }
 
-// Отобрано ли на доске что-то сверх проекта и спринта.
+// Reports whether anything beyond project and sprint is filtered.
 func narrowed(f store.Filter) bool {
 	f.Project, f.Sprint, f.Category, f.Status, f.Sort = "", "", nil, nil, ""
 	f.IncludeArchived, f.ArchivedProject, f.Queued = false, false, false
@@ -1240,7 +1234,7 @@ func limitBy(c *column, w *workflow.Workflow, wip *int) {
 	}
 }
 
-// Лимит WIP и его цвет — по всем карточкам колонки, а не по видимым. Each project is held to its own limit.
+// The WIP limit and its color count all cards of the column, each project against its own limit.
 func countColumns(ctx context.Context, list func(context.Context, store.Filter) ([]*store.Task, error), cols []*column, f store.Filter,
 	projects []*service.ProjectDTO) error {
 	var keys, waiting []string // waiting: the columns that hold only what waits in a sprint, when f does not say so itself
@@ -1274,7 +1268,7 @@ func countColumns(ctx context.Context, list func(context.Context, store.Filter) 
 			}
 			for key, by := range all {
 				for p, k := range by {
-					n[key][p] = max(n[key][p], k) // JQL может показать и давно закрытые
+					n[key][p] = max(n[key][p], k) // JQL may also show long closed issues.
 				}
 			}
 		}
@@ -1302,7 +1296,7 @@ func countColumns(ctx context.Context, list func(context.Context, store.Filter) 
 	return nil
 }
 
-// не разобрался jql — список без него и объяснение
+// On a JQL error the list comes without it, with an explanation.
 func (a *app) listTasks(r *http.Request, f *store.Filter) ([]*store.Task, *jqlProblem, error) {
 	tasks, err := a.svc.Tasks().List(r.Context(), *f)
 	if err == nil || f.JQL == "" || i18n.ErrCode(err) != http.StatusBadRequest {
@@ -1326,7 +1320,7 @@ type kv struct {
 
 type bulkOption struct{ Value, Label string }
 
-// в проекте — статусы процесса, во всех — категории
+// Statuses of the workflow for a project, categories for all.
 func (a *app) bulkOptions(ctx context.Context, project, lang string) []bulkOption {
 	var bulk []bulkOption
 	if project != "" {
@@ -1359,13 +1353,13 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	// без пользовательских фильтров страницы
+	// The page's own filters do not apply.
 	all, err := a.svc.Tasks().List(r.Context(), store.Filter{Backlog: true, Project: f.Project, ArchivedProject: f.ArchivedProject})
 	if err != nil {
 		uiErr(w, r, err)
 		return
 	}
-	// отмеченные в сводку списка не входят
+	// Marked issues are not part of the list summary.
 	all = slices.DeleteFunc(all, func(t *store.Task) bool { return t.NextSprint })
 	sum := store.Summarize(all, f.ArchivedProject)
 	var byStatus, byProject []kv
@@ -1420,7 +1414,7 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Summary   *store.Summary
 		ByStatus  []kv
 		ByProject []kv
-		Ranked    bool // можно таскать и двигать стрелками
+		Ranked    bool // can be dragged and moved by arrows
 		Points    int
 		Bulk      []bulkOption
 		Group     string
@@ -1428,12 +1422,12 @@ func (a *app) pageBacklog(w http.ResponseWriter, r *http.Request) {
 		Problem   *jqlProblem
 		Next      nextGroup
 		Filtered  bool // a filter in the address opens the panel
-		ByValue   bool // value and score are what the list is ordered by
+		ByValue   bool
 	}{c, tasks, sum, byStatus, byProject, f.Sort == "rank", pts, bulk, mode, a.groupTasks(r.Context(), tasks, by), problem, next,
 		filtered, f.Sort == "score"})
 }
 
-// старые /t/{id|KEY}: 301 на /browse/KEY
+// Old /t/{id|KEY} addresses redirect to /browse/KEY.
 func (a *app) pageLegacyTask(w http.ResponseWriter, r *http.Request) {
 	a.browseRedirect(w, r, r.PathValue("key"))
 }
@@ -1447,7 +1441,7 @@ func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string)
 			if r.URL.RawQuery != "" {
 				to += "?" + r.URL.RawQuery
 			}
-			w.Header().Set("Cache-Control", "no-cache") // 301 без этого браузер помнит вечно: ключ мог уехать и вернуться
+			w.Header().Set("Cache-Control", "no-cache") // Browsers cache a 301 forever, and a key may move away and come back.
 			http.Redirect(w, r, to, http.StatusMovedPermanently)
 			return
 		}
@@ -1455,7 +1449,7 @@ func (a *app) browseRedirect(w http.ResponseWriter, r *http.Request, ref string)
 	uiErr(w, r, err)
 }
 
-// регистр не важен; номер и прежние ключи — 301 на текущий
+// Case is ignored. A number or a former key redirects to the current one.
 func (a *app) pageBrowse(w http.ResponseWriter, r *http.Request) {
 	raw := r.PathValue("key")
 	id, err := a.svc.Resolve(r.Context(), raw)
@@ -1497,7 +1491,7 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDe
 	}
 	c.Title = d.Handle() + " " + d.Title
 	c.Scripts = []string{"/static/issue.js", "/static/launch.js"}
-	// и свой проект, даже в архиве
+	// The issue's own project is listed even if archived.
 	open, _ := a.svc.Projects().List(r.Context(), false)
 	c.Projects = open
 	if d.Project != "" {
@@ -1512,7 +1506,6 @@ func (a *app) renderTask(w http.ResponseWriter, r *http.Request, d *store.TaskDe
 		}
 	}
 
-	// порядок ленты выбирает читатель
 	a.render(w, r, a.pg(r).task, a.issueData(r.Context(), c, d))
 }
 
@@ -1524,7 +1517,7 @@ func (a *app) attachMax() int64 {
 type relRow struct {
 	Version *service.VersionDTO
 	Tasks   []*store.Task
-	Targets []*service.VersionDTO // первая — ближайшая
+	Targets []*service.VersionDTO // the nearest first
 }
 
 func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
@@ -1556,7 +1549,7 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 				uiErr(w, r, err)
 				return
 			}
-			// без списка «куда перенести» страница всё равно нужна
+			// The page is still needed without the list of targets.
 			row.Targets, _ = a.svc.Versions().ReleaseTargets(ctx, v.ID)
 			rows = append(rows, row)
 		}
@@ -1571,13 +1564,13 @@ func (a *app) pageReleases(w http.ResponseWriter, r *http.Request) {
 type sprintBlock struct {
 	Sprint *service.SprintDTO
 	Tasks  []*store.Task
-	All    int // всего в спринте без фильтра проекта — для подтверждения удаления
+	All    int // all in the sprint ignoring the project filter, for the delete confirmation
 	Open   int
 	Chart  template.HTML
 	Groups []*listGroup
 }
 
-// ёмкость и обязательство остаются общими
+// Capacity and commitment stay those of the whole sprint.
 func sprintOfProject(sp *service.SprintDTO, tasks []*store.Task, project string) *service.SprintDTO {
 	c := *sp
 	c.Tasks, c.Done, c.Points, c.DonePoints, c.Unestimated = 0, 0, 0, 0, 0
@@ -1601,7 +1594,7 @@ func sprintOfProject(sp *service.SprintDTO, tasks []*store.Task, project string)
 	return &c
 }
 
-// пусто — соседа нет
+// empty: no neighbour
 func neighbour(sp *service.SprintDTO, q url.Values) template.URL {
 	if sp == nil {
 		return ""
@@ -1641,13 +1634,13 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 		ClosedQ       string
 		ClosedReset   string
 		ClosedN       int
-		ClosedOpen    bool // closed=1 или идёт поиск
+		ClosedOpen    bool // closed=1 or a search is on
 		Backlog       []*store.Task
 		BacklogGroups []*listGroup
 		Next          nextGroup
 		Targets       []*service.SprintDTO
 		Group         string
-		Via           map[int64]string // через какую очередь строка уйдёт в бэклог
+		Via           map[int64]string // the queue a row passes on its way to the backlog
 		Bulk          []bulkOption
 	}{Via: map[int64]string{}, common: c, Project: proj, ClosedQ: strings.TrimSpace(r.URL.Query().Get("cq"))}
 	gs := a.offered(ctx, a.groupings(ctx), c.Projects, r.URL.Query().Get("project"))
@@ -1679,7 +1672,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 			for _, row := range rows {
 				data.Via[row.T.ID] = row.Via
 			}
-			// по всему спринту: завершение и удаление действуют на весь
+			// Completing and deleting act on the whole sprint.
 			b.All = len(b.Tasks)
 			for _, t := range b.Tasks {
 				if !workflow.IsClosed(t.Category) {
@@ -1740,7 +1733,7 @@ func (a *app) pageSprints(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, a.pg(r).sprints, data)
 }
 
-// идущий и запланированные живут на /sprints
+// Running and planned sprints live on /sprints.
 func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
@@ -1808,10 +1801,10 @@ func (a *app) pageSprintHistory(w http.ResponseWriter, r *http.Request) {
 	}{c, h, f, assignees, chart, neighbour(h.Prev, q), neighbour(h.Next, q), projects})
 }
 
-// tb_settings_project — последний проект настроек
+// The last project opened in settings.
 const settingsProjectCookie = "tb_settings_project"
 
-// последнего, иначе первого неархивного
+// The last project, else the first that is not archived.
 func (a *app) pageSettings(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	projects, err := a.settingsProjects(ctx)
@@ -1902,7 +1895,7 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	// a simple project's own columns are not in the list of workflows
+	// The own columns of a simple project are not in the list of workflows.
 	if cur == nil {
 		if v, err := a.svc.Workflows().Get(ctx, proj.WorkflowID); err == nil {
 			cur = v
@@ -1960,14 +1953,13 @@ func (a *app) pageSettingsProject(w http.ResponseWriter, r *http.Request) {
 		uiErr(w, r, err)
 		return
 	}
-	// a simple project keeps the rules it has: they are named and not changed there
+	// A simple project keeps its rules, which are listed and cannot be changed there.
 	asleep := proj.Mode == "simple"
 	if len(list) > 0 && (!asleep || slices.ContainsFunc(list, func(e service.ProjectExtensionDTO) bool { return e.On })) {
 		ext = &projectExtensions{Asleep: asleep, Project: proj.Key, ReadOnly: proj.Archived, AllOff: a.svc.Extensions().AllOff(), MaxFails: extension.MaxFails, List: list}
 	}
 	var fields *projectFields
 	var typeRows []projectTypeRow
-	// a simple project keeps its own card
 	if proj.Mode != "simple" {
 		if typeRows, err = a.projectTypeRows(ctx, proj.Key); err != nil {
 			uiErr(w, r, err)
@@ -2024,7 +2016,6 @@ func (a *app) pageImport(w http.ResponseWriter, r *http.Request) {
 	}{c, projects, wfs})
 }
 
-// общее для всех проектов
 func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if err := service.RequireAdmin(ctx); err != nil {
@@ -2071,7 +2062,7 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ext := extensionList{List: installed, AllOff: a.svc.Extensions().AllOff(), CanInstall: service.CanManageTokens(ctx), MaxFails: extension.MaxFails}
-	// another process may have turned it
+	// Another process may have turned it on or off.
 	if err := a.svc.Usage().Load(ctx); err != nil {
 		log.Printf("usage statistics: %v", err)
 	}
@@ -2088,16 +2079,15 @@ func (a *app) pageSettingsWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, r, a.pg(r).settingsWS, struct {
 		common
-		Workflows []service.WorkflowView
-		Current   *service.WorkflowView
-		Audit     []service.AuditEntryDTO
-		Demo      service.DemoDTO
-		Quick     []service.QuickDTO
-		Git       []service.GitServerDTO
-		Ext       extensionList
-		Recording bool
-		Fields    []fieldLine
-		// what the window of a field chooses from
+		Workflows     []service.WorkflowView
+		Current       *service.WorkflowView
+		Audit         []service.AuditEntryDTO
+		Demo          service.DemoDTO
+		Quick         []service.QuickDTO
+		Git           []service.GitServerDTO
+		Ext           extensionList
+		Recording     bool
+		Fields        []fieldLine
 		FieldProjects []*service.ProjectDTO
 		TypeList      *typeSection
 	}{c, wfs, cur, audit, demo, quick, servers, ext, recording, fields, projects, types})

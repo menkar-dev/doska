@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Разворачивает копию в одноразовом контейнере (рабочая база не затрагивается) и сверяет строки с .counts.
-#   pg-restore-check.sh                  # последняя копия из тома <проект>_pgbackups
-#   pg-restore-check.sh <имя.dump>       # копия из тома
-#   pg-restore-check.sh ./путь/к.dump    # файл на хосте, .counts рядом
-# PG_BACKUP_VOLUME, PG_IMAGE подменяют.
+# Restores a copy into a throwaway container (the working database is untouched) and compares rows with .counts.
+#   pg-restore-check.sh                  # the latest copy in volume <project>_pgbackups
+#   pg-restore-check.sh <name.dump>      # a copy in the volume
+#   pg-restore-check.sh ./path/to.dump   # a file on the host, .counts next to it
+# PG_BACKUP_VOLUME and PG_IMAGE override.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PG_IMAGE=${PG_IMAGE:-postgres:17.6}
-# проект закреплён в compose.yaml (name: doska)
+# the project name is fixed in compose.yaml (name: doska)
 VOL=${PG_BACKUP_VOLUME:-${COMPOSE_PROJECT_NAME:-doska}_pgbackups}
 ARG=${1:-latest}
 NAME="doska-pgrestore-$$-$RANDOM"
 PASS=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
 export POSTGRES_PASSWORD="$PASS"
-export MSYS_NO_PATHCONV=1 # git bash на Windows не должен переписывать /backups в путь хоста
+export MSYS_NO_PATHCONV=1 # git bash on Windows must not turn /backups into a host path
 
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -30,7 +30,7 @@ else
 	SRC_HOST=""
 fi
 
-# тот же образ и initdb, что у рабочей базы
+# same image and initdb as the working database
 docker run --rm -d --name "$NAME" -e POSTGRES_PASSWORD \
 	-e POSTGRES_INITDB_ARGS='--encoding=UTF8 --locale-provider=icu --icu-locale=und' \
 	"${mount[@]}" "$PG_IMAGE" >/dev/null
@@ -48,7 +48,7 @@ if [ -n "$SRC_HOST" ]; then
 	DUMP=/tmp/check.dump
 else
 	if [ "$ARG" = latest ]; then
-		# «последняя» — по метке времени в имени, а не по префиксу
+		# "latest" is by the timestamp in the name, not by the prefix
 		DUMP=$(docker exec "$NAME" sh -c 'for f in /backups/*.dump; do [ -e "$f" ] && echo "$(basename "$f" .dump | sed "s/^[a-z]*-//") $f"; done | sort | tail -1 | cut -d" " -f2')
 	else
 		DUMP=/backups/$(basename "$ARG")
@@ -57,7 +57,7 @@ else
 fi
 echo "копия: $DUMP"
 
-# Роли нужны заранее: в копии есть права для taskboard_app. Владельцем объектов остаётся postgres (--no-owner).
+# Roles are needed first: the copy grants to taskboard_app. postgres stays the owner (--no-owner).
 docker exec "$NAME" bash -c "
 set -euo pipefail
 psql -X -q -v ON_ERROR_STOP=1 -U postgres -c 'CREATE ROLE taskboard_app NOLOGIN' -c 'CREATE ROLE taskboard_owner NOLOGIN' -c 'CREATE DATABASE chk'
@@ -68,7 +68,7 @@ COUNTS_SQL="SELECT tablename, (xpath('/row/c/text()', query_to_xml(format('selec
 GOT=$(docker exec "$NAME" psql -X -U postgres -d chk -tA -F "$(printf '\t')" -c "$COUNTS_SQL")
 echo "восстановлено таблиц: $(echo "$GOT" | grep -c .), строк всего: $(echo "$GOT" | awk -F'\t' '{s+=$2} END{print s+0}')"
 
-# файлы вложений лежат в томе рядом с копиями; у копии из файла на хосте их не проверить
+# attachment files lie next to the copies in the volume; a host file copy cannot check them
 if [ -z "$SRC_HOST" ] && docker exec "$NAME" test -f "$DUMP.files"; then
 	docker exec "$NAME" bash -c 'total=0 lost=0
 while read -r h; do total=$((total + 1)); [ -f "${0%/*}/attachments/$h" ] || lost=$((lost + 1)); done <"$0.files"

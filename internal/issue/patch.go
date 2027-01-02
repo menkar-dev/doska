@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Реестр полей живёт выше хранилища, хук ставит store.
+// The field registry lives above the store, which sets this hook.
 var CoercePatch func(map[string]json.RawMessage) *string
 
 func StrictUnmarshal(b []byte, v any) error {
@@ -31,12 +31,12 @@ func StrictUnmarshal(b []byte, v any) error {
 	return i18n.Invalid("err.body.json", err)
 }
 
-// nil — поле не трогаем; обнулить оценку, ценность или часы — 0, срок — пустая строка.
+// nil leaves a field alone; 0 clears points, value or hours, "" clears a date.
 type Patch struct {
 	Type        *string                 `json:"type"`
-	FixVersion  *string                 `json:"fix_version"`     // "" или "none" — снять
-	Sprint      *string                 `json:"sprint"`          // "" или "backlog" — убрать из спринта
-	Remaining   *float64                `json:"remaining_hours"` // ч; 0 — ничего не осталось; пустая строка — снять (считать от оценки)
+	FixVersion  *string                 `json:"fix_version"`     // "" or "none" clears it
+	Sprint      *string                 `json:"sprint"`          // "" or "backlog" removes from the sprint
+	Remaining   *float64                `json:"remaining_hours"` // hours; 0: nothing left; "" falls back to the estimate
 	Title       *string                 `json:"title"`
 	Description *string                 `json:"description"`
 	Status      *string                 `json:"status"`
@@ -46,26 +46,26 @@ type Patch struct {
 	Refs        *string                 `json:"refs"`
 	Tags        *[]string               `json:"tags"`
 	Due         *string                 `json:"due"`
-	Start       *string                 `json:"start_date"` // пустая строка — снять
+	Start       *string                 `json:"start_date"` // "" clears it
 	Points      *int                    `json:"estimate"`
 	Hours       *float64                `json:"estimate_hours"`
 	Value       *int                    `json:"value"`
 	Fields      map[string]ChecklistOps `json:"fields"`
-	// the custom values of the same "fields" object: everything but DoR and DoD, which hold operations
+	// the custom values of "fields": all but DoR and DoD, which hold operations
 	Values map[string]json.RawMessage `json:"-"`
-	// Подтверждение переходов в режиме warn.
+	// Confirms transitions in warn mode.
 	AckWarnings bool   `json:"ack_warnings"`
 	Author      string `json:"author"`
 	Comment     string `json:"comment"`
-	Reason      string `json:"reason"` // приписывается к событиям изменения полей
-	// Задачу с тех пор меняли — ErrConflict.
+	Reason      string `json:"reason"` // appended to the events of field changes
+	// ErrConflict if the issue changed since then.
 	IfUpdatedAt  string `json:"if_updated_at"`
 	CreateLabels bool   `json:"create_labels"`
-	// "" — снять.
+	// "" removes it.
 	Parent *string `json:"-"`
 }
 
-// Принимает priority числом и estimate/value строкой: так присылают формы и curl.
+// Also takes priority as a number and estimate or value as a string, as forms and curl send them.
 func (p *Patch) UnmarshalJSON(b []byte) error {
 	type plain Patch
 	var raw map[string]json.RawMessage

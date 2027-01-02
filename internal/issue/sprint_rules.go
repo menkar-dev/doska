@@ -17,7 +17,7 @@ const sprintGoalMax = 2000
 
 const sprintDefaultDays = 14
 
-// Самый длинный суффикс: основа укорачивается под него.
+// The longest suffix; the base name is shortened to fit it.
 const continuedSuffix = " (continued 999)"
 
 func ReservedName(v string) bool {
@@ -28,7 +28,7 @@ func ReservedName(v string) bool {
 	return false
 }
 
-// Не число и не зарезервированное слово.
+// Neither a number nor a reserved word.
 func CheckSprintName(v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
@@ -51,7 +51,7 @@ type SprintNames interface {
 	SprintNameTaken(ctx context.Context, name string, except int64) (bool, error)
 }
 
-// Счётчик спринтов после удаления запланированного мог бы совпасть с занятым именем.
+// After a planned sprint is deleted, the sprint counter could hit a taken name.
 func NextSprintName(ctx context.Context, q SprintNames) string {
 	n, _ := q.SprintCount(ctx)
 	for n++; ; n++ {
@@ -71,7 +71,7 @@ func checkSprintSeen(sp *Sprint, seen map[string]string) error {
 		"end_date": sp.EndDate, "capacity": capacity})
 }
 
-// Возвращает события журнала об изменениях.
+// Returns the log events of the changes.
 func SprintChanges(sp *Sprint, in SprintInput) ([]i18n.M, error) {
 	var ch []i18n.M
 	if in.Goal != nil {
@@ -121,7 +121,7 @@ func SprintChanges(sp *Sprint, in SprintInput) ([]i18n.M, error) {
 	return ch, nil
 }
 
-// У закрытого состав и поля заморожены.
+// A closed sprint is frozen.
 func CheckSprintWritable(sp *Sprint) error {
 	if sp.State == "closed" {
 		return i18n.Invalid("err.sprint.closed_unchangeable", sp.Name, sp.CompletedAt)
@@ -129,7 +129,7 @@ func CheckSprintWritable(sp *Sprint) error {
 	return nil
 }
 
-// Иначе burndown начинался бы в будущем или схлопывался в один день.
+// Otherwise the burndown would start in the future or collapse into one day.
 func CheckRunningEdit(sp *Sprint, in SprintInput) error {
 	if sp.State != "active" {
 		return nil
@@ -143,7 +143,7 @@ func CheckRunningEdit(sp *Sprint, in SprintInput) error {
 	return nil
 }
 
-// Начало не позже сегодня (иначе burndown начинался бы в будущем), конец — через две недели.
+// Start no later than today, or the burndown would start in the future; end two weeks on.
 func StartDates(sp *Sprint, today string) error {
 	if sp.StartDate == "" || sp.StartDate > today {
 		sp.StartDate = today
@@ -158,7 +158,7 @@ func StartDates(sp *Sprint, today string) error {
 	return nil
 }
 
-// Основа укорачивается под SprintNameMax, иначе CHECK базы давал 500.
+// The base is cut to fit SprintNameMax, or the database CHECK fails with 500.
 func ContinuedName(name string, taken func(string) (bool, error)) (string, error) {
 	base := name
 	if r := []rune(base); len(r) > SprintNameMax-len([]rune(continuedSuffix)) {
@@ -201,7 +201,7 @@ func ParseTailChoice(moveTo string) TailChoice {
 	return TailExplicit
 }
 
-// Подсказка называет ближайший запланированный спринт.
+// The hint names the nearest planned sprint.
 func AskTail(sp *Sprint, open []Ref, next *Sprint) error {
 	var hint any = i18n.Key("err.sprint.hint_base")
 	if next != nil {
@@ -210,7 +210,7 @@ func AskTail(sp *Sprint, open []Ref, next *Sprint) error {
 	return NewConfirmError(open, len(open), "err.sprint.unfinished_choose", sp.Name, len(open), hint)
 }
 
-// Запланирован, а не идёт и не закрыт.
+// Planned, neither active nor closed.
 func CheckTailTarget(target *Sprint) error {
 	if target.State != "planned" {
 		return i18n.Invalid("err.sprint.not_planned", target.Name)
@@ -232,7 +232,7 @@ func AskDeleteConfirm(sp *Sprint, tasks []Ref, confirm int) error {
 	return nil
 }
 
-// why может быть пустым.
+// why may be empty.
 func SprintDetached(name string, why i18n.M) i18n.M {
 	if why.Key == "" {
 		return Ev("ev.sprint_detached", name)

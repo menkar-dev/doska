@@ -20,5 +20,5 @@ type (
 	ConfirmError         = issue.ConfirmError
 )
 
-// Для тестов: после переезда карточек, до записи процесса.
+// For tests: called after the cards moved, before the workflow is written.
 var migrationHook func(step string) error

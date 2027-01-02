@@ -17,11 +17,11 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestScenarioDump.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run TestScenarioDump.
 
 var reWallClock = regexp.MustCompile(`"updated_at":"[^"]*"`)
 
-// номера статусов зависят от порядка вставки
+// Status ids depend on insertion order.
 var reStatusID = regexp.MustCompile(`\{"id":\d+,"key"`)
 
 var scenarioTables = []struct{ name, order string }{
@@ -34,7 +34,7 @@ var scenarioTables = []struct{ name, order string }{
 
 func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 	t.Helper()
-	// в дампе задачи статус — ключом, номер процесса не нужен
+	// The task dump gives status by key and needs no workflow id.
 	q := `SELECT * FROM ` + name + ` ORDER BY ` + order
 	if name == "tasks" {
 		q = `SELECT t.*, ws.key FROM tasks t JOIN workflow_statuses ws ON ws.id = t.status_id ORDER BY t.` + order
@@ -56,7 +56,7 @@ func dumpTable(t *testing.T, db *sql.DB, name, order string) string {
 		case c == "status_id" && name == "tasks":
 		case c == "link_type" && name == "task_links": // generated from kind
 		case c == "description" && name == "tasks":
-			// порядок status_id — от вставки
+			// status_id order follows insertion.
 			cols, keep = append(cols, c, "status"), append(keep, i, len(all))
 		default:
 			cols, keep = append(cols, c), append(keep, i)
@@ -125,7 +125,7 @@ func TestScenarioDump(t *testing.T) {
 		ID int64 `json:"id"`
 	}
 	json.Unmarshal(rest("POST", "/api/sprints", map[string]any{"name": "S1", "goal": "g", "start_date": "2026-12-01", "end_date": "2026-12-10", "author": "claude-dev"}, 201), &sp1)
-	rest("POST", fmt.Sprintf("/api/sprints/%d/plan", sp1.ID), map[string]any{"author": "claude-dev"}, 400) // без задач
+	rest("POST", fmt.Sprintf("/api/sprints/%d/plan", sp1.ID), map[string]any{"author": "claude-dev"}, 400) // no tasks
 	rest("PATCH", fmt.Sprintf("/api/tasks/%d", a.ID), map[string]any{"sprint": fmt.Sprint(sp1.ID), "author": "claude-dev"}, 200)
 	rest("PATCH", fmt.Sprintf("/api/tasks/%d", c.ID), map[string]any{"sprint": fmt.Sprint(sp1.ID), "author": "claude-dev"}, 200)
 	rest("POST", fmt.Sprintf("/api/sprints/%d/start", sp1.ID), map[string]any{"author": "claude-dev"}, 200)
@@ -158,14 +158,14 @@ func TestScenarioDump(t *testing.T) {
 	mcp("add_comment", map[string]any{"id": b.ID, "text": "из MCP", "author": "claude-dev"})
 	mcp("link_tasks", map[string]any{"from": b.ID, "type": "blocked_by", "to": c.ID, "author": "claude-dev"})
 	mcp("log_work", map[string]any{"id": b.ID, "time": "30m", "author": "claude-dev"})
-	mcp("update_task", map[string]any{"id": b.ID, "status": "done", "author": "owner"}) // отказ: от имени owner
+	mcp("update_task", map[string]any{"id": b.ID, "status": "done", "author": "owner"}) // refused: signed as owner
 
 	for _, tb := range scenarioTables {
 		out.WriteString(dumpTable(t, st.DB, tb.name, tb.order))
 	}
 	tools := mcpCall(t, srv, "tools/list", map[string]any{})
 	tl, _ := json.MarshalIndent(tools, "", " ")
-	// updated_at процесса ставится настоящими часами, а не st.Now
+	// A workflow's updated_at comes from the real clock, not st.Now.
 	meta := reStatusID.ReplaceAll(reWallClock.ReplaceAll(call(t, srv, "GET", "/api/meta", nil, 200), []byte(`"updated_at":"-"`)), []byte(`{"id":0,"key"`))
 
 	for name, got := range map[string]string{

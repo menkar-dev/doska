@@ -32,7 +32,7 @@ const (
 	exitUsage
 )
 
-// Main runs `doska ext`; args come after "ext".
+// args are those after "ext".
 func Main(args []string, out, errw io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprint(errw, usage)
@@ -138,7 +138,7 @@ func pack(dir, file string, out io.Writer) error {
 	if file == "" {
 		file = b.Package.ID + "-" + b.Package.Version + ".zip"
 	}
-	// so that a slip in -o does not write over a source
+	// so a slip in -o does not overwrite a source
 	if !strings.EqualFold(filepath.Ext(file), ".zip") {
 		return fmt.Errorf("%s: the package is a .zip file", file)
 	}
@@ -190,7 +190,6 @@ func create(dir string, out io.Writer) error {
 
 type templateFile struct{ name, text string }
 
-// Template is a new extension as the board opens it: the files of the package and its tests.
 func Template(id, name string) []extension.File {
 	var out []extension.File
 	for _, f := range template(id, name) {
@@ -256,7 +255,7 @@ test("the project may not ask for one", {
 	}
 }
 
-// LuaLS reads the types from types/; the libraries a rule does not have are not offered.
+// LuaLS reads the types from types/; libraries a rule lacks are not offered.
 const luarc = `{
   "runtime.version": "Lua 5.4",
   "runtime.builtin": { "io": "disable", "os": "disable", "debug": "disable", "package": "disable", "coroutine": "disable" },

@@ -79,44 +79,30 @@ func wantLog(t *testing.T, f *fakePorts, want ...string) {
 	}
 }
 
-func TestBlockerLastClosedUnblocksAndWakes(t *testing.T) {
-	f := &fakePorts{deps: []Dependent{{ID: 5, Category: "active"}}, assignee: map[int64]string{5: "claude-qa"}, lastEntry: map[int64]int64{5: 9}}
-	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
-		t.Fatal(err)
+func TestBlockerStateChanged(t *testing.T) {
+	one := func(category string) []Dependent { return []Dependent{{ID: 5, Category: category}} }
+	archived := Dependent{ID: 2, Category: "active", Archived: true}
+	for name, c := range map[string]struct {
+		deps   []Dependent
+		open   []int64 // blockers of 5 that are still open
+		closed bool
+		want   []string
+	}{
+		"last one closed unblocks and wakes": {one("active"), nil, true, []string{"touch 5", "event 5 claude-dev ev.unblocked", "watch claude-qa 5 9"}},
+		"one of two closed only logs":        {one("backlog"), []int64{7}, true, []string{"touch 5", "event 5 claude-dev ev.blocker_closed"}},
+		"reopened never wakes":               {one("active"), []int64{1}, false, []string{"touch 5", "event 5 claude-dev ev.blocker_reopened"}},
+		"archived and closed are skipped": {[]Dependent{archived, {ID: 3, Category: "done"}, {ID: 4, Category: "cancelled"}, {ID: 6, Category: "waiting"}},
+			nil, true, []string{"touch 6", "event 6 claude-dev ev.unblocked"}},
+		"archived is skipped on reopening": {[]Dependent{archived}, nil, false, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fakePorts{deps: c.deps, open: map[int64][]int64{5: c.open}, assignee: map[int64]string{5: "claude-qa"}, lastEntry: map[int64]int64{5: 9}}
+			if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: c.closed, Author: "claude-dev"}); err != nil {
+				t.Fatal(err)
+			}
+			wantLog(t, f, c.want...)
+		})
 	}
-	wantLog(t, f, "touch 5", "event 5 claude-dev ev.unblocked", "watch claude-qa 5 9")
-}
-
-func TestBlockerOneOfTwoClosedOnlyLogs(t *testing.T) {
-	f := &fakePorts{deps: []Dependent{{ID: 5, Category: "backlog"}}, open: map[int64][]int64{5: {7}}, assignee: map[int64]string{5: "claude-qa"}, lastEntry: map[int64]int64{5: 9}}
-	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
-		t.Fatal(err)
-	}
-	wantLog(t, f, "touch 5", "event 5 claude-dev ev.blocker_closed")
-}
-
-func TestBlockerReopenedNeverWakes(t *testing.T) {
-	f := &fakePorts{deps: []Dependent{{ID: 5, Category: "active"}}, open: map[int64][]int64{5: {1}}, assignee: map[int64]string{5: "claude-qa"}, lastEntry: map[int64]int64{5: 9}}
-	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: false, Author: "claude-dev"}); err != nil {
-		t.Fatal(err)
-	}
-	wantLog(t, f, "touch 5", "event 5 claude-dev ev.blocker_reopened")
-}
-
-func TestBlockerSkipsArchivedAndClosedDependents(t *testing.T) {
-	f := &fakePorts{deps: []Dependent{
-		{ID: 2, Category: "active", Archived: true}, {ID: 3, Category: "done"}, {ID: 4, Category: "cancelled"}, {ID: 6, Category: "waiting"},
-	}}
-	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: true, Author: "claude-dev"}); err != nil {
-		t.Fatal(err)
-	}
-	wantLog(t, f, "touch 6", "event 6 claude-dev ev.unblocked")
-
-	f = &fakePorts{deps: []Dependent{{ID: 2, Category: "active", Archived: true}}}
-	if err := NewEffects(f).Emit(context.Background(), &BlockerStateChanged{Blocker: 1, Closed: false, Author: "a"}); err != nil {
-		t.Fatal(err)
-	}
-	wantLog(t, f)
 }
 
 func TestBlockerFailureStopsFurtherWrites(t *testing.T) {

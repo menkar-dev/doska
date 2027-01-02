@@ -14,8 +14,8 @@ import (
 	"github.com/menkar-dev/doska/internal/nearest"
 )
 
-// Check is one doska.validate as the board keeps it. A list means any of its values, an empty one asks for nothing. A
-// value "@settings.key" or "@who" is put in when the check is asked.
+// A list means any of its values, an empty one asks nothing.
+// "@settings.key" and "@who" are filled in when the check is asked.
 type Check struct {
 	Name     string           `json:"name"`
 	Event    []string         `json:"event"`
@@ -33,7 +33,7 @@ type Check struct {
 	Say      string           `json:"say,omitempty"`
 }
 
-// StatusIs has one of the two.
+// Exactly one of the two is set.
 type StatusIs struct {
 	Key      string `json:"key,omitempty"`
 	Category string `json:"category,omitempty"`
@@ -52,24 +52,21 @@ type Need struct {
 	Comment     bool     `json:"comment,omitempty"`
 }
 
-// Rules is what a package registers.
 type Rules struct {
 	Status bool    // doska.rule.status
 	Checks []Check // in the order of the script
 }
 
-// NeedsScript: something in the package is answered by a function.
 func (r Rules) NeedsScript() bool {
 	return r.Status || slices.ContainsFunc(r.Checks, func(c Check) bool { return c.Run })
 }
 
-// Asks tells whether something of the package is asked at the event.
 func (r Rules) Asks(event string) bool {
 	return r.Status && event == luaapi.EventStatus ||
 		slices.ContainsFunc(r.Checks, func(c Check) bool { return slices.Contains(c.Event, event) })
 }
 
-// A table has no limit of time: every check is asked about every issue of a bulk edit while the board waits.
+// A table has no time limit: every check runs for every issue of a bulk edit while the board waits.
 const (
 	MaxChecks = 100
 	MaxValues = 100
@@ -92,7 +89,7 @@ func (r Rules) Stored() string {
 	return string(b)
 }
 
-// ReadStored is false for a version installed before the tables were kept, and for a form this board does not know.
+// False for a version installed before the tables were stored, and for an unknown form.
 func ReadStored(text string) (Rules, bool) {
 	var s storedRules
 	if text == "" || json.Unmarshal([]byte(text), &s) != nil || s.Form != storedForm {
@@ -103,7 +100,7 @@ func ReadStored(text string) (Rules, bool) {
 
 var checkNameRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,39}$`)
 
-// rules reads what a compiled package registered. A mistake is named with its file and line.
+// A mistake is named with its file and line.
 func (p *Package) rules(prog *luarule.Program) (Rules, error) {
 	out := Rules{Status: prog.HasStatusRule()}
 	tables := prog.Tables()
@@ -133,7 +130,6 @@ func (p *Package) rules(prog *luarule.Program) (Rules, error) {
 	return out, nil
 }
 
-// reader holds one table against its description.
 type reader struct {
 	pkg   *Package
 	table luarule.Table
@@ -150,7 +146,6 @@ func (r *reader) place(at ...string) string {
 
 func dotted(at []string) string { return strings.Join(at, ".") }
 
-// unknown names the nearest right word, or all of them when nothing is near.
 func (r *reader) unknown(says misses, word string, words []string, at ...string) error {
 	word = printable(word, 40)
 	if near := nearest.Words(word, words, 1); len(near) > 0 {
@@ -188,7 +183,6 @@ func (r *reader) tooLong(at ...string) error {
 	return i18n.Invalid("err.ext.check.long", r.place(at...), dotted(at), MaxValues)
 }
 
-// words refuses what the class does not have.
 func (r *reader) words(m map[string]any, class string, at ...string) error {
 	c, _ := luaapi.Find(class)
 	var known []string
@@ -246,7 +240,6 @@ func (r *reader) check() (Check, error) {
 	return c, r.answer(m, &c)
 }
 
-// answer reads the second half of the table: need, stop or run, and what is said.
 func (r *reader) answer(m map[string]any, c *Check) error {
 	need, hasNeed := m[luaapi.WordNeed]
 	stop, hasStop := m[luaapi.WordStop]
@@ -379,7 +372,6 @@ func (r *reader) need(v any) (*Need, error) {
 	return n, nil
 }
 
-// texts reads a text or a list of them under the last word of at.
 func (r *reader) texts(m map[string]any, values string, refs bool, at ...string) ([]string, error) {
 	v, ok := m[at[len(at)-1]]
 	if !ok {

@@ -30,12 +30,10 @@ const (
 	metaRetry    = 20 * time.Second
 )
 
-// OIDCConfig: an empty Issuer means there is no external sign-in.
 type OIDCConfig struct {
 	Issuer, ClientID, ClientSecret string
-	// what the button says after "Log in with"
-	Label string
-	// the address people open the board at; the provider sends them back there
+	Label                          string
+	// the address of the board, the provider sends people back there
 	PublicURL string
 }
 
@@ -50,23 +48,22 @@ type oidcProvider struct {
 	cfg  OIDCConfig
 	http *http.Client
 	now  func() time.Time
-	// signs the cookie of a sign-in under way; lives as long as the process
+	// signs the cookie of a sign-in under way, lives as long as the process
 	key []byte
 
-	// held while the provider is asked: the rest wait for that answer instead of asking too
+	// held while the provider is asked, so the others wait for that answer
 	mu      sync.Mutex
 	meta    *oidcMeta
 	metaErr error
 	askAt   time.Time
 }
 
-// Pending is what the browser keeps between leaving for the provider and coming back.
 type oidcPending struct {
 	State, Nonce, Verifier, Next string
 	Expires                      int64
 }
 
-// NewOIDC checks the settings only: the provider is asked at the first sign-in, so the board starts without it.
+// The provider is asked at the first sign-in only, so the board starts without it.
 func NewOIDC(c OIDCConfig) (RedirectProvider, error) {
 	c.Issuer, c.ClientID, c.Label = strings.TrimSpace(c.Issuer), strings.TrimSpace(c.ClientID), strings.TrimSpace(c.Label)
 	c.ClientSecret = strings.TrimSpace(c.ClientSecret)
@@ -92,7 +89,7 @@ func NewOIDC(c OIDCConfig) (RedirectProvider, error) {
 	return p, nil
 }
 
-// The signature of the ID token is not checked, so TLS is what vouches for it: plain http is for this machine only.
+// The ID token signature is not checked, TLS vouches for it, so plain http is for this machine only.
 func oidcURL(v string) error {
 	u, err := url.Parse(v)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
@@ -117,7 +114,7 @@ func (p *oidcProvider) Link() (path, label string) { return oidcStart, p.cfg.Lab
 func (p *oidcProvider) Routes(mux Mux, try tryGate, done func(http.ResponseWriter, *http.Request, *Identity)) {
 	mux.HandleFunc("GET /login/oidc/start", func(w http.ResponseWriter, r *http.Request) {
 		next := safeNext(r.URL.Query().Get("next"))
-		// the cookie of this address would not come back to PUBLIC_URL; "moved" stops a circle behind a proxy that rewrites Host
+		// A cookie set here would not return to PUBLIC_URL. "moved" stops a loop behind a proxy that rewrites Host.
 		if pub, err := url.Parse(p.cfg.PublicURL); err == nil && !strings.EqualFold(pub.Host, r.Host) && !r.URL.Query().Has("moved") {
 			http.Redirect(w, r, p.cfg.PublicURL+oidcStart+"?"+url.Values{"next": {next}, "moved": {"1"}}.Encode(), http.StatusSeeOther)
 			return
@@ -141,7 +138,7 @@ func (p *oidcProvider) Routes(mux Mux, try tryGate, done func(http.ResponseWrite
 	mux.HandleFunc("GET /login/oidc/callback", func(w http.ResponseWriter, r *http.Request) {
 		pend, ok := p.pending(r)
 		p.setCookie(w, "", -1)
-		// any page can send a browser here: such an answer costs nothing and reaches nobody
+		// any page can send a browser here, so this answer costs nothing and reaches nobody
 		if !ok || !equalSecret(r.URL.Query().Get("state"), pend.State) {
 			done(w, r, nil)
 			return
@@ -226,7 +223,7 @@ func (p *oidcProvider) pending(r *http.Request) (pend oidcPending, ok bool) {
 	return pend, p.now().Unix() < pend.Expires
 }
 
-// discover keeps the last good answer when the provider falls silent.
+// keeps the last good answer when the provider falls silent
 func (p *oidcProvider) discover() (*oidcMeta, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -246,7 +243,7 @@ func (p *oidcProvider) discover() (*oidcMeta, error) {
 	return m, nil
 }
 
-// ask is not tied to the request: a closed tab must not count as a silent provider.
+// Not tied to the request: a closed tab must not count as a silent provider.
 func (p *oidcProvider) ask() (*oidcMeta, error) {
 	req, err := http.NewRequest(http.MethodGet, strings.TrimRight(p.cfg.Issuer, "/")+"/.well-known/openid-configuration", nil)
 	if err != nil {
@@ -290,14 +287,13 @@ func (p *oidcProvider) call(req *http.Request, out any) error {
 	return json.Unmarshal(b, out)
 }
 
-// exchange trades the code for the ID token and returns whose it is.
 func (p *oidcProvider) exchange(ctx context.Context, code string, pend oidcPending) (string, error) {
 	m, err := p.discover()
 	if err != nil {
 		return "", err
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {p.redirectURI()}, "code_verifier": {pend.Verifier}}
-	// the standard's default is Basic; the other way only for whoever does not take it
+	// Basic is the standard's default, the form is for providers that refuse it.
 	basic := len(m.AuthMethods) == 0 || slices.Contains(m.AuthMethods, "client_secret_basic")
 	if !basic {
 		form.Set("client_id", p.cfg.ClientID)
@@ -331,8 +327,8 @@ func (a *audience) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, (*[]string)(a))
 }
 
-// The token comes straight from the provider over TLS, and OpenID Connect Core 3.1.3.7 (6) lets TLS stand in for the
-// check of its signature. A token that came any other way must never get here.
+// The token comes straight from the provider over TLS, which OpenID Connect Core 3.1.3.7 (6) accepts instead of
+// a signature check. A token that came any other way must never get here.
 func (p *oidcProvider) subject(token, issuer, nonce string) (string, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {

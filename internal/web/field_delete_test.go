@@ -9,8 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Every name and value here is made up.
-
 func newIssueIn(t *testing.T, s *sess, project string, fields map[string]any) int64 {
 	t.Helper()
 	body := map[string]any{"title": "Order the desks", "project": project}
@@ -61,7 +59,7 @@ func TestFieldDeleteForever(t *testing.T) {
 		refused(admin, "/api/v1/fields/"+key+"?forever=1", 404, "err.nf.field")
 	}
 
-	// what the window did not tell of is not deleted
+	// What the confirmation did not mention is not deleted.
 	refused(admin, "/api/v1/fields/cf_platform?forever=true", 400, "err.field.forever")
 	refused(admin, del+"&type=select", 400, "err.field.seen")
 	refused(admin, del+"&type=multiselect&issues=3", 409, "err.conflict.field_stale")
@@ -70,7 +68,7 @@ func TestFieldDeleteForever(t *testing.T) {
 		t.Error("a refused deletion touched the issue")
 	}
 
-	// the name and the key are said to be an archived field's
+	// The refusal says that the name or key belongs to an archived field.
 	for _, c := range []struct{ body, code string }{
 		{`{"name":"platform","type":"multiselect"}`, "err.conflict.field_name_archived"},
 		{`{"name":"Target","key":"cf_platform","type":"text"}`, "err.conflict.field_key_archived"},
@@ -84,7 +82,7 @@ func TestFieldDeleteForever(t *testing.T) {
 		}
 	}
 
-	// a failure in the last step removes nothing
+	// A failure in the last step removes nothing.
 	for _, q := range []string{
 		`CREATE FUNCTION refuse_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no'; END $$`,
 		`CREATE TRIGGER refuse_delete BEFORE DELETE ON fields FOR EACH ROW EXECUTE FUNCTION refuse_delete()`,
@@ -169,7 +167,7 @@ func TestFieldDeleteKeepsHistoryHidden(t *testing.T) {
 		t.Helper()
 		admin.want(t, "PATCH", path, map[string]any{"fields": values}, 200)
 	}
-	// two fields at once are one joined line
+	// Two fields changed at once make one joined line.
 	write(map[string]any{"cf_quayside": "hiddenword", "cf_harbour": "openword"})
 	write(map[string]any{"cf_jetty": "sharedword"})
 	write(map[string]any{"cf_quayside": "secondhidden"})
@@ -197,7 +195,7 @@ func TestFieldDeleteKeepsHistoryHidden(t *testing.T) {
 		}
 	}
 	secret := []string{"hiddenword", "secondhidden", "Quayside"}
-	// a joined line with a hidden field is hidden whole
+	// A joined line that holds a hidden field is hidden whole.
 	open := []string{"sharedword"}
 	check("before", open, secret)
 	for _, key := range []string{"cf_quayside", "cf_harbour", "cf_jetty"} {
@@ -205,7 +203,7 @@ func TestFieldDeleteKeepsHistoryHidden(t *testing.T) {
 		admin.want(t, "DELETE", "/api/v1/fields/"+key+"?forever=1", nil, 200)
 	}
 	check("deleted", open, secret)
-	// the administrator reads all of it still
+	// The administrator still reads all of it.
 	all := string(admin.want(t, "GET", "/api/v1/activity", nil, 200))
 	for _, word := range []string{"hiddenword", "openword", "sharedword", "secondhidden"} {
 		if !strings.Contains(all, word) {
@@ -213,12 +211,12 @@ func TestFieldDeleteKeepsHistoryHidden(t *testing.T) {
 		}
 	}
 
-	// new fields under the old keys: of all projects over the hidden one, of a hidden project over the seen one
+	// New fields under the old keys: a global one over the hidden field, a hidden project's over the visible one.
 	field("Quayside")
 	field("Jetty", "alpha")
 	check("keys taken again", open, []string{"hiddenword", "secondhidden"})
 
-	// a project made again with the key opens nothing
+	// A project recreated with the key opens nothing.
 	admin.want(t, "DELETE", "/api/v1/projects/alpha?delete_tasks=1", nil, 200)
 	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "alpha", "name": "Alpha"}, 201)
 	setRole(t, admin, "alpha", bobUser.ID, "developer")

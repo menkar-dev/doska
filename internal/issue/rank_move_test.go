@@ -92,7 +92,7 @@ func TestMoveInBacklog(t *testing.T) {
 		name          string
 		id, bef, aft  int64
 		key           string
-		rankBetweenOf [2]string // между какими ключами встал новый
+		rankBetweenOf [2]string // the keys the new one landed between
 	}{
 		{"перед соседом", 3, 2, 0, "", [2]string{"h", "i"}},
 		{"после соседа", 1, 0, 2, "", [2]string{"i", "j"}},

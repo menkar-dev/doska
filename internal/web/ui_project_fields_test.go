@@ -2,13 +2,8 @@
 
 package web
 
-// Every name and value here is made up.
-
 import (
-	"encoding/base64"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -100,51 +95,5 @@ func TestBrowserProjectFieldSettings(t *testing.T) {
 		u.waitToast("simple mode", true)
 		u.open("/settings/projects/demo")
 		u.wait("у простого проекта раздела нет", `!document.querySelector("#fields") && !document.querySelector('.ps-side a[href="#fields"]')`)
-	})
-}
-
-// TestBrowserProjectFieldShots — только с FIELD_SHOTS=каталог
-func TestBrowserProjectFieldShots(t *testing.T) {
-	dir := os.Getenv("FIELD_SHOTS")
-	if dir == "" {
-		t.Skip("FIELD_SHOTS не задан")
-	}
-	uiTest(t, func(u *U) {
-		u.screenWorld()
-		u.api("PUT", "/api/v1/field-config?project=demo&type=bug", map[string]any{"fields": []any{
-			map[string]any{"key": "cf_environment", "required": true}, map[string]any{"key": "assignee", "required": true},
-			map[string]any{"key": "value", "on_view": false, "on_create": false}}}, nil)
-		for _, v := range []struct {
-			name      string
-			w, h      int
-			dark      bool
-			issueType string
-		}{{"desktop", 1280, 900, false, ""}, {"phone", 390, 844, false, ""}, {"desktop-dark", 1280, 900, true, ""}, {"desktop-bug", 1280, 900, false, "bug"}} {
-			u.dark(v.dark)
-			u.viewport(v.w, v.h)
-			// another page first: a change of the hash alone loads nothing
-			u.open("/dashboard")
-			u.open("/settings/projects/demo#fields")
-			u.wait("таблица", `!!document.querySelector(".fs-table input:not(:disabled)")`)
-			if v.issueType != "" {
-				u.js(fmt.Sprintf(`const s = document.querySelector("[data-fs-type]"); s.value = %q; s.dispatchEvent(new Event("change", {bubbles: true}))`, v.issueType), nil)
-				u.wait("свои значения", `!document.querySelector("[data-fs-reset-all]").disabled`)
-			}
-			u.js(`document.querySelector("#fields").scrollIntoView()`, nil)
-			time.Sleep(300 * time.Millisecond)
-			var clip struct {
-				X, Y, Width, Height float64
-			}
-			u.js(`(() => { const r = document.querySelector("#fields").getBoundingClientRect(); return { x: 0, y: r.top + scrollY - 8, width: innerWidth, height: r.height + 16 } })()`, &clip)
-			var out struct {
-				Data string `json:"data"`
-			}
-			if err := u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png", "captureBeyondViewport": true,
-				"clip": map[string]any{"x": clip.X, "y": clip.Y, "width": clip.Width, "height": clip.Height, "scale": 1}}, &out); err != nil {
-				u.Fatalf("%v", err)
-			}
-			b, _ := base64.StdEncoding.DecodeString(out.Data)
-			os.WriteFile(filepath.Join(dir, "429-"+v.name+".png"), b, 0o644)
-		}
 	})
 }

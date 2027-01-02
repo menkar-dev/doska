@@ -30,10 +30,10 @@ func TestNotificationsOverRESTAndUI(t *testing.T) {
 	}
 	var ws struct{ Watchers []service.WatcherDTO }
 	json.Unmarshal(call(t, srv, "POST", fmt.Sprintf("/api/tasks/%d/watch", task.ID), map[string]any{"author": store.Owner(), "watch": true}, 200), &ws)
-	if len(ws.Watchers) != 2 || ws.Watchers[0].Who != store.Owner() || ws.Watchers[1].Who != "claude-a" { // создатель следит сам
+	if len(ws.Watchers) != 2 || ws.Watchers[0].Who != store.Owner() || ws.Watchers[1].Who != "claude-a" { // the creator watches by itself
 		t.Fatalf("наблюдатели: %+v", ws)
 	}
-	// one button watches and unwatches, the one in the header
+	// One header button both watches and unwatches.
 	if !strings.Contains(string(call(t, srv, "GET", fmt.Sprintf("/browse/%d", task.ID), nil, 200)), `data-on="0" aria-pressed="true"`) {
 		t.Fatal("кнопка «Не следить»")
 	}

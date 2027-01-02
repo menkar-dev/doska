@@ -20,21 +20,21 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Every window, menu and popup: what it is, where it opens and the steps that open it.
-// A step is a JS expression polled until true.
+// Every window, menu and popup: what it is, where it opens and the steps, each a JS expression polled
+// until true.
 type fitWin struct {
 	name, page, sel string
-	keep            bool   // closes clean, the next window needs no reload
+	keep            bool   // closes clean, so the next window needs no reload
 	when            string // JS: the window exists at this width
 	steps           []string
 }
 
 var fitDialogRe = regexp.MustCompile(`<dialog[^>]*?id="([^"]+)"`)
 
-// windows that scroll sideways on purpose
+// Windows that scroll sideways on purpose.
 const fitScrollers = `.perm-scroll, [data-tokens-list], code, pre, .cm-scroller, .lua, .roadmap, .board`
 
-// found and left open, each with its card
+// Found and left open, each with its card.
 var fitOpen = map[*regexp.Regexp]string{}
 
 func longName(n int) string {
@@ -122,7 +122,7 @@ func (u *U) fitShot(file, sel string) {
 	os.WriteFile(file, b, 0o644)
 }
 
-// a new <dialog> in a template or a script must join the table
+// A new <dialog> in a template or script must join the table.
 func fitListed(u *U, wins []fitWin) {
 	listed := map[string]bool{}
 	for _, w := range wins {
@@ -165,7 +165,7 @@ type fitWorld struct {
 	wf           int64
 }
 
-// users are managed from the UI session only
+// Users are managed from the UI session only.
 func (u *U) admin(method, path string, body any) {
 	b, _ := json.Marshal(body)
 	if got := u.send(method, path, string(b)); got[0] != '2' {
@@ -273,7 +273,7 @@ func TestBrowserWindowsFit(t *testing.T) {
 		perms := "/settings/permissions"
 		simp := "/?project=simp"
 
-		// a dialog opened by its button
+		// A dialog opened by its button.
 		by := func(id, page, button string, more ...string) fitWin {
 			open := fmt.Sprintf("__c(%s)", jsq(button))
 			if len(more) == 0 {

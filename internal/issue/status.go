@@ -14,7 +14,7 @@ type Status struct {
 	WaitsOwner, Queue           bool
 }
 
-// Реализацию можно кэшировать декоратором: кэш сбрасывается записью процесса.
+// A decorator may cache this; a workflow write resets the cache.
 type Statuses interface {
 	ByID(ctx context.Context, id int64) (s Status, found bool, err error)
 	ByKey(ctx context.Context, workflowID int64, key string) (s Status, found bool, err error)
@@ -24,7 +24,7 @@ type Statuses interface {
 	All(ctx context.Context) ([]Status, error)
 }
 
-// Ключ переводится в номер по процессу проекта задачи: чужого процесса у записи быть не может.
+// The key resolves by the workflow of the task's project, so a row never gets a foreign one.
 func StatusInProject(ctx context.Context, st Statuses, project, key string) (Status, error) {
 	all, err := st.OfProject(ctx, project)
 	if err != nil {

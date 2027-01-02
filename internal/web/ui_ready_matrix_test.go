@@ -86,7 +86,7 @@ func TestBrowserReadyMatrix(t *testing.T) {
 		u.click("#dlg-project button.primary")
 		u.wait("owner saved", fmt.Sprintf(`fetch("/api/v1/projects/gamma/access").then((r) => r.ok ? r.json() : {members: []}).then((d) => d.members.some((m) => m.subject === "%d" && m.role === "administrator"))`, vera.ID))
 
-		// the contributor's pages: own issue editable, another's not, watching offered
+		// The contributor's pages: own issue editable, another's not, watching offered.
 		as := func(name string) {
 			if err := u.p.call(u.ctx, "Network.clearBrowserCookies", nil, nil); err != nil {
 				u.Fatalf("cookies: %v", err)

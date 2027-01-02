@@ -62,7 +62,6 @@ func TestNewBoardBetweenModes(t *testing.T) {
 		return x.Status
 	}
 
-	// begun simple
 	o.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
 	if got := strings.Join(columnsOf(t, o, "fair"), ","); got != "to_do,in_progress,waiting_owner,done,cancelled" {
 		t.Fatalf("columns of a simple project: %s", got)
@@ -75,7 +74,6 @@ func TestNewBoardBetweenModes(t *testing.T) {
 		}
 	}
 
-	// begun full
 	o.want(t, "POST", "/api/v1/projects", map[string]any{"key": "shop"}, 201)
 	c, path := made(t, o, map[string]any{"project": "shop"})
 	for _, s := range []string{"in_progress", "review"} {

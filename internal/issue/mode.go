@@ -24,7 +24,7 @@ func normMode(v, def string) (string, error) {
 	return "", i18n.Invalid("err.project.mode", v)
 }
 
-// the catalog keys stay literals, for the guard tests
+// the catalogue keys stay literals for the guard tests
 func modeKey(mode string) i18n.K {
 	if mode == ModeSimple {
 		return i18n.Key("au.mode.simple")
@@ -36,9 +36,9 @@ type ModeInput struct {
 	Mode   string
 	DryRun bool
 	Author string
-	// refuse if any card would change its status
+	// refuse if any card would change status
 	NoMoves bool
-	// the caller is not a global administrator, so may not lift the transition rules of a workflow
+	// the caller is no global administrator, so may not lift transition rules
 	KeepRules bool
 }
 
@@ -48,9 +48,9 @@ type ModePlan struct {
 	Moved   int
 	Applied bool
 	Counts  ModeCounts
-	// only a global administrator may make this switch
+	// only a global administrator may switch
 	NeedsAdmin bool
-	// the checklist the switch turns on, "" — none
+	// the checklist the switch turns on, "" for none
 	Checklist string
 }
 
@@ -58,15 +58,15 @@ type modeSwitch struct {
 	state     ModeState
 	cur, next *workflow.Workflow
 	moves     []Move
-	// of them, those applied to a whole status at once
+	// those applied to a whole status at once
 	bulk   []Move
 	parked []ParkedCard
-	// statuses to add to the private columns before the cards move
+	// added to the private columns before the cards move
 	columns []workflow.WStatus
 }
 
-// Status keys are never changed. Cards in columns that the full workflow lacks go to the closest status
-// by category and are remembered, so that the way back returns those nobody has moved since.
+// Status keys never change. Cards in columns the full workflow lacks go to the closest status by category
+// and are remembered, so the way back returns those not moved since.
 func planMode(ctx context.Context, wf WorkflowRepo, tx ProjectRepo, key, mode string) (*modeSwitch, error) {
 	st, found, err := tx.ModeState(ctx, key)
 	if err != nil {
@@ -115,7 +115,7 @@ func planMode(ctx context.Context, wf WorkflowRepo, tx ProjectRepo, key, mode st
 		s.columns = simpleColumns(s.next.Statuses, s.cur.Statuses, counts, st.Private == 0)
 		s.next.Statuses = s.columns
 	}
-	// a shared key that is open on one side and closed on the other would reopen or finish the cards
+	// a shared key open on one side and closed on the other would reopen or finish the cards
 	byCategory := map[string]string{}
 	for _, c := range s.cur.Statuses {
 		if t := s.next.Status(c.Key); t != nil && workflow.IsClosed(t.Category) != workflow.IsClosed(c.Category) {
@@ -152,9 +152,8 @@ func addMove(moves []Move, m Move) []Move {
 	return append(moves, m)
 }
 
-// The columns of the simple mode for a project that works by full: the kept ones, or else a copy of
-// full's statuses; statuses that hold cards are added, and a shared key takes full's category unless
-// that would reopen or finish the column.
+// The kept columns, or a copy of full's statuses, plus the statuses that hold cards. A shared key takes
+// full's category unless that would reopen or finish the column.
 func simpleColumns(kept, full []workflow.WStatus, counts map[string]int, fresh bool) []workflow.WStatus {
 	out := slices.Clone(kept)
 	for _, f := range full {
@@ -175,7 +174,6 @@ func simpleColumns(kept, full []workflow.WStatus, counts map[string]int, fresh b
 	return out
 }
 
-// an empty private workflow filled with cols
 func newColumns(ctx context.Context, wf WorkflowTx, project string, cols []workflow.WStatus) (int64, error) {
 	id, err := wf.InsertPrivateWorkflow(ctx, project)
 	if err != nil {
@@ -184,7 +182,7 @@ func newColumns(ctx context.Context, wf WorkflowTx, project string, cols []workf
 	return id, wf.WriteStatuses(ctx, id, cols, nil)
 }
 
-// SetProjectMode switches a project between the simple and the full mode. Rights are the caller's.
+// The caller checks the rights.
 func SetProjectMode(ctx context.Context, r AdminRepo, key string, in ModeInput) (*ModePlan, error) {
 	mode, err := normMode(in.Mode, "")
 	if err != nil {
@@ -195,7 +193,7 @@ func SetProjectMode(ctx context.Context, r AdminRepo, key string, in ModeInput) 
 	}
 	author := AuthorOr(in.Author)
 	plan := &ModePlan{Mode: mode}
-	// a dry run writes nothing; the transaction only gives one consistent view
+	// a dry run writes nothing; the transaction only gives a consistent view
 	err = r.Write(ctx, func(atx AdminTx) error {
 		wf, tx := atx.WorkflowTx(), atx.ProjectTx()
 		s, err := planMode(ctx, wf, tx, key, mode)
@@ -212,7 +210,7 @@ func SetProjectMode(ctx context.Context, r AdminRepo, key string, in ModeInput) 
 			plan.Moves = s.moves
 			plan.Counts.Columns = len(s.next.Statuses)
 		}
-		// free columns, and back again, would walk around the rules of the full workflow
+		// free columns and back again would walk around the rules of the full workflow
 		plan.NeedsAdmin = mode == ModeSimple && s.next != nil && in.KeepRules && !s.cur.Free()
 		if mode == ModeSimple && s.next != nil {
 			if plan.Checklist, err = checklistToSwitchOn(ctx, tx, key); err != nil {
@@ -266,7 +264,7 @@ func applyMode(ctx context.Context, atx AdminTx, key, mode string, s *modeSwitch
 		}
 	} else {
 		full = 0
-		// cards leaving a column the full workflow lacks are remembered before they move
+		// cards that leave a column the full workflow lacks are remembered before they move
 		if err := tx.DropParked(ctx, key); err != nil {
 			return 0, err
 		}
@@ -311,8 +309,8 @@ func applyMode(ctx context.Context, atx AdminTx, key, mode string, s *modeSwitch
 	return moved, nil
 }
 
-// The card of a simple project has a checklist, so the "done" list is switched on for a project that
-// has no list on and no setting of its own, on or off. Returns the list to switch on, or "".
+// Cards of a simple project have a checklist, so "done" is turned on where no list is on and none
+// is set either way. Returns the list to turn on, or "".
 func checklistToSwitchOn(ctx context.Context, tx ProjectTx, key string) (string, error) {
 	views, err := tx.ChecklistViews(ctx, key)
 	if err != nil {

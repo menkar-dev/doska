@@ -18,7 +18,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// имена выдуманные
 type agentsEnv struct {
 	srv   *httptest.Server
 	st    *store.Store
@@ -238,7 +237,6 @@ func TestUnknownAndDisabledAuthorRefused(t *testing.T) {
 	}
 }
 
-// запись под истёкшим именем выдачу не оживляет
 func TestWriteDoesNotReviveExpiredLease(t *testing.T) {
 	e := newAgentsEnv(t)
 	e.agent(t, "bot-dev-1", "dev")

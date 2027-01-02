@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// screenshots go to GIT_SHOTS
+// Screenshots go to GIT_SHOTS.
 func TestBrowserGit(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
@@ -41,7 +41,7 @@ func TestBrowserGit(t *testing.T) {
 		}
 		u.viewport(1280, 800)
 
-		// an administrator of a project without repositories is offered to connect one
+		// An admin of a project without repositories is offered to connect one.
 		u.open("/browse/" + main.Key)
 		u.wait("connect", `document.querySelector(".yt-code .cd-empty a")?.getAttribute("href") === "/settings/projects/garden#git"`)
 
@@ -84,7 +84,7 @@ func TestBrowserGit(t *testing.T) {
 		u.open("/settings/projects/garden")
 		u.wait("two repositories", `document.querySelectorAll("#git [data-git-repo]").length === 2 && !!document.querySelector("#git [data-git-repo] .st-old")`)
 		if shots != "" {
-			// the new section alone, as in the mock-up
+			// The new section alone, as in the mock-up.
 			for _, lang := range []string{"ru", "en"} {
 				u.js(`document.cookie = "`+langCookie+`=`+lang+`; path=/"`, nil)
 				u.viewport(1280, 800)

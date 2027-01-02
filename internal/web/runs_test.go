@@ -202,7 +202,7 @@ func TestLaunchNeedsOwnerPassword(t *testing.T) {
 	}
 }
 
-// A board without the shared token is closed all the same, and its runners work.
+// A board without the shared token is still closed, and its runners work.
 func TestLaunchWithoutSharedToken(t *testing.T) {
 	e := newRunsEnv(t, 1)
 	h, err := NewHandler(e.st, service.New(e.st), Config{AllowedHosts: []string{"*"}})
@@ -527,7 +527,7 @@ func TestLostRun(t *testing.T) {
 	e.advance(31 * time.Second)
 
 	again := service.New(e.st)
-	// runs the sweeper until the run reaches want; how soon a tick comes depends on the load
+	// How soon a tick comes depends on load.
 	loopUntil := func(want string) {
 		t.Helper()
 		c, cancel := context.WithCancel(ctx)

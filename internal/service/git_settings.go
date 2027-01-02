@@ -12,13 +12,12 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// the server a request without one means
+// the server meant when a request names none
 const gitDefaultServer = "github"
 
-// a check of a token asks every repository; it must not outlast the request
+// A token check asks every repository and must not outlast the request.
 const gitCheckTime = 30 * time.Second
 
-// List is what an administrator of the project sees: its repositories and the state of the tokens.
 func (s *GitService) List(ctx context.Context, project string) (*GitSettingsDTO, error) {
 	if err := s.Require(ctx, project); err != nil {
 		return nil, err
@@ -38,7 +37,7 @@ func (s *GitService) List(ctx context.Context, project string) (*GitSettingsDTO,
 		token[v.ID] = v.Token != "none" && !v.Refused
 		out.Servers = append(out.Servers, *v)
 	}
-	// without a connector the list still shows what is connected
+	// Without a connector the list still shows what is connected.
 	for _, u := range units {
 		out.Repos = append(out.Repos, s.repoDTO(u, token[u.Server]))
 	}
@@ -106,7 +105,7 @@ func (s *GitService) repoDTO(u *issue.GitUnit, token bool) GitRepoDTO {
 	return d
 }
 
-// missingOf lists the permissions the reading found lacking, in the order of the server.
+// The order is the server's.
 func missingOf(about gitserver.About, units []*issue.GitUnit) []GitPermissionDTO {
 	var out []GitPermissionDTO
 	for _, p := range about.Permissions {
@@ -169,8 +168,7 @@ func (s *GitService) projectServer(ctx context.Context, g GitServer, project str
 	return v, nil
 }
 
-// Add gives the project a repository of a git server. @input is a path or a link; a token, when given, becomes the
-// common one, which only a global administrator may set.
+// input is a path or a link. A token becomes the common one, which only a global administrator may set.
 func (s *GitService) Add(ctx context.Context, project, server, input, token, author string) (int64, error) {
 	if err := s.Require(ctx, project); err != nil {
 		return 0, err
@@ -208,7 +206,7 @@ func (s *GitService) Add(ctx context.Context, project, server, input, token, aut
 	if use == nil {
 		return 0, i18n.Invalid("err.git.no_token", name)
 	}
-	// a name that does not answer is refused at once; anything else is for the reading to show
+	// A name that does not answer is refused at once; other failures show up in the reading.
 	access, checked := g.Check(ctx, use.clear, path)
 	if errors.Is(checked, gitserver.ErrNotFound) {
 		return 0, i18n.Invalid("err.git.not_found")
@@ -226,7 +224,6 @@ func (s *GitService) Add(ctx context.Context, project, server, input, token, aut
 	return id, nil
 }
 
-// ReadSuggested starts reading the repository the hook of a connection named.
 func (s *GitService) ReadSuggested(ctx context.Context, project string, repo int64, author string) error {
 	if err := s.Require(ctx, project); err != nil {
 		return err
@@ -238,7 +235,7 @@ func (s *GitService) ReadSuggested(ctx context.Context, project string, repo int
 	return nil
 }
 
-// CanManageTokens: a global administrator signed in personally. The shared token, open mode and agents may not.
+// Only a global administrator signed in personally; the shared token, open mode and agents may not.
 func CanManageTokens(ctx context.Context) bool {
 	p, a := issue.PrincipalOf(ctx), ActorOf(ctx)
 	return p != nil && p.Admin && (a.Via == ViaUI || a.Via == ViaREST) && issue.AgentSessionOf(ctx) == 0
@@ -255,7 +252,7 @@ func (s *GitService) adminServer(ctx context.Context, server string) (GitServer,
 	return g, nil
 }
 
-// SetToken stores the common token of a server; it is never given back.
+// A stored token is never given back.
 func (s *GitService) SetToken(ctx context.Context, server, token, author string) error {
 	g, err := s.adminServer(ctx, server)
 	if err != nil {
@@ -298,7 +295,6 @@ func (s *GitService) DropToken(ctx context.Context, server, author string) error
 	return issue.DropGitServerToken(ctx, s.units, server, author)
 }
 
-// CheckToken asks again what the common token may read.
 func (s *GitService) CheckToken(ctx context.Context, server string) error {
 	g, err := s.adminServer(ctx, server)
 	if err != nil {
@@ -333,7 +329,7 @@ func (s *GitService) CheckToken(ctx context.Context, server string) error {
 	return nil
 }
 
-// checkRepos notes what the token may read of every repository; it stops quietly when the server stops answering.
+// checkRepos stops quietly when the server stops answering.
 func (s *GitService) checkRepos(ctx context.Context, g GitServer, token string) error {
 	server := g.About().ID
 	projects, err := s.repo.GitRemoteProjects(ctx, server)
@@ -373,7 +369,6 @@ func (s *GitService) checkRepos(ctx context.Context, g GitServer, token string) 
 	return nil
 }
 
-// Servers is the workspace section: one token per server.
 func (s *GitService) Servers(ctx context.Context) ([]GitServerDTO, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err

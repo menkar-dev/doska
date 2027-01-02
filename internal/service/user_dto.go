@@ -2,7 +2,7 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// Секретов в DTO нет.
+// DTOs hold no secrets.
 
 type UserDTO struct {
 	ID          int64  `json:"id"`
@@ -25,7 +25,7 @@ func userDTO(u *issue.User) *UserDTO {
 		HasPassword: u.HasPassword, CreatedAt: u.CreatedAt, Lang: u.Lang}
 }
 
-// у агента логин служебный, вместо него — подпись
+// An agent's login is internal, its signature is shown instead.
 func (u *UserDTO) Login() string {
 	if u.Kind == KindAgent {
 		return u.Author
@@ -57,7 +57,7 @@ func memberDTOs(ms []*issue.Member) []*MemberDTO {
 	return out
 }
 
-// JSON-тегов нет: адаптер заполняет сам
+// No JSON tags: the adapter fills it.
 type UserInputDTO struct {
 	Username string
 	Name     string

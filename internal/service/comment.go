@@ -35,7 +35,7 @@ func (s *CommentService) Add(ctx context.Context, task int64, author, text strin
 	return entryDTO(c.Entry()), nil
 }
 
-// только свой
+// Only one's own comment.
 func (s *CommentService) Edit(ctx context.Context, id int64, author, text string, seen map[string]string) (*EntryDTO, error) {
 	ctx = issue.Guarded(ctx)
 	anyAuthor, err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id, author, false, s.acl.ViaUI(ctx))
@@ -49,7 +49,7 @@ func (s *CommentService) Edit(ctx context.Context, id int64, author, text string
 	return entryDTO(e), nil
 }
 
-// чужой удаляет только администратор в интерфейсе
+// Only an administrator in the UI deletes another's comment.
 func (s *CommentService) Delete(ctx context.Context, id int64, author string) error {
 	ctx = issue.Guarded(ctx)
 	anyAuthor, err := issue.CheckEntryWrite(ctx, s.repo, s.tasks, s.acl, id, author, true, s.acl.ViaUI(ctx))
@@ -59,7 +59,7 @@ func (s *CommentService) Delete(ctx context.Context, id int64, author string) er
 	return issue.DeleteComment(ctx, s.units, id, author, anyAuthor)
 }
 
-// только в интерфейсе и по праву administer
+// Needs the UI and the administer permission.
 func (s *CommentService) PurgeHistory(ctx context.Context, id int64) (int, error) {
 	if !s.acl.ViaUI(ctx) {
 		return 0, i18n.Forbidden("err.comment.erase_owner_only")
@@ -70,7 +70,7 @@ func (s *CommentService) PurgeHistory(ctx context.Context, id int64) (int, error
 	return issue.PurgeCommentHistory(ctx, s.units, id)
 }
 
-// запись невидимой задачи отвечает как несуществующая
+// An entry of an invisible issue answers like a missing one.
 func (s *CommentService) History(ctx context.Context, id int64) (*CommentHistoryDTO, error) {
 	e, revs, err := issue.CommentHistory(ctx, s.repo, s.tasks, s.acl, s.log, id)
 	if err != nil {
@@ -79,7 +79,7 @@ func (s *CommentService) History(ctx context.Context, id int64) (*CommentHistory
 	return &CommentHistoryDTO{Entry: entryDTO(e), Revisions: revisionDTOs(revs)}, nil
 }
 
-// свежее сверху
+// newest first
 func (s *CommentService) Activity(ctx context.Context, q ActivityQueryDTO) (*ActivityPageDTO, error) {
 	ctx, _, err := s.demo.general(ctx, q.Project)
 	if err != nil {

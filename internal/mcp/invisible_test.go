@@ -15,10 +15,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Невидимость чужого проекта в MCP под участником. Всё, что принадлежит проекту zqhid, помечено «zq»
-// (ключ ZQH-…, заголовки, метка, исполнитель, комментарии, вложение, версия). Участник infra не должен
-// увидеть ни одной метки, а каждый его ответ обязан совпасть с ответом в мире, где zqhid нет вовсе:
-// так ловятся и счётчики, и разница «нет такой задачи» / «задача есть, но чужая».
+// Everything of the project zqhid carries the mark "zq". A member of infra must see no mark, and every answer
+// must equal the one in a world without zqhid, which also catches counters and "missing" vs "foreign".
 const zqMark = "zq"
 
 type invTool func(name string, args map[string]any) (string, bool)
@@ -59,8 +57,7 @@ type invWorld struct {
 	admin, member invTool
 }
 
-// invSeed строит мир: проект infra (участник — редактор) и, при hidden, чужой zqhid, переплетённый
-// с infra всем, чем можно: общий спринт и исполнитель, связь, родитель, наблюдатель, ворклог.
+// Builds the project infra (the member edits it) and, when hidden, zqhid tied to infra in every way.
 func invSeed(t *testing.T, hidden bool) invWorld {
 	t.Helper()
 	st, err := store.OpenMem(t, 7*24*time.Hour)
@@ -92,10 +89,10 @@ func invSeed(t *testing.T, hidden bool) invWorld {
 		return r.Key
 	}
 	ok("create_project", map[string]any{"key": "infra"})
-	// aside не виден участнику в обоих мирах: иначе без zqhid он видел бы всё, и фильтр не включался бы вовсе
+	// aside is hidden from the member in both worlds, or without zqhid no filter would apply at all.
 	ok("create_project", map[string]any{"key": "aside"})
 	ok("create_sprint", map[string]any{"name": "Shared", "goal": "g"})
-	ok("create_label", map[string]any{"key": "elsewhere"}) // в обоих мирах; стоит только в чужом проекте
+	ok("create_label", map[string]any{"key": "elsewhere"}) // in both worlds; used in the foreign project only
 	ok("create_version", map[string]any{"project": "infra", "name": "v1"})
 	epic := key(ok("create_task", map[string]any{"project": "infra", "title": "infra epic", "type": "epic", "estimate": 5}))
 	a := key(ok("create_task", map[string]any{"project": "infra", "title": "infra a", "assignee": "bob", "tags": []string{"common"},
@@ -119,7 +116,7 @@ func invSeed(t *testing.T, hidden bool) invWorld {
 			"assignee": "bob", "tags": []string{"elsewhere", "common"}, "estimate": 13, "sprint": "Shared",
 			"fix_version": "zqver", "parent": hEpic, "due": "2027-01-01"}))
 		ok("create_task", map[string]any{"project": "zqhid", "title": "zq-ghost-own", "assignee": "zqghost", "estimate": 8})
-		// чужой ребёнок у видимого эпика и блокер видимой задачи
+		// a foreign child of a visible epic and a blocker of a visible issue
 		ok("create_task", map[string]any{"project": "zqhid", "title": "zq-child", "assignee": "bob", "estimate": 5, "parent": epic})
 		ok("update_task", map[string]any{"id": h, "status": "zqstate"})
 		ok("link_tasks", map[string]any{"from": b, "to": h, "type": "blocked_by"})
@@ -138,9 +135,8 @@ func invSeed(t *testing.T, hidden bool) invWorld {
 
 var invTimeRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}([T ][0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?`)
 
-// invNorm приводит ответ к виду, где различие миров — только содержательное: без времён (у задач
-// infra они сдвигаются, когда к ним цепляется чужое) и без порядка (сортировка по updated), а пустая
-// ссылка на скрытую задачу ({"hidden":true}) — по замыслу видна.
+// Drops times (infra issues shift when foreign ones attach) and order (sorted by updated).
+// An empty reference to a hidden issue ({"hidden":true}) is meant to show.
 func invNorm(s string) string {
 	var v any
 	if json.Unmarshal([]byte(s), &v) != nil {
@@ -190,15 +186,15 @@ func (b byKey) Len() int           { return len(b.v) }
 func (b byKey) Less(i, j int) bool { return b.k[i] < b.k[j] }
 func (b byKey) Swap(i, j int)      { b.v[i], b.v[j] = b.v[j], b.v[i]; b.k[i], b.k[j] = b.k[j], b.k[i] }
 
-// invCall — вызов участника: без ссылок на zqhid в аргументах ответ не должен нести метку.
+// a call of the member: without references to zqhid in the arguments the answer must carry no mark
 type invCall struct {
 	tool string
 	args map[string]any
-	// echo — в аргументах есть ссылка на чужое (ключ, имя): метку может вернуть эхо, проверяем только равенство миров
+	// the arguments refer to something foreign and may echo the mark: only the worlds are compared
 	echo bool
-	// design — различие миров задумано: проверяется только метка
+	// the worlds differ by design: only the mark is checked
 	design bool
-	// bait — администратор в этом ответе чужое видит: без этого проверка участника ничего бы не доказала
+	// an administrator sees the foreign data here, or the member check would prove nothing
 	bait bool
 }
 
@@ -219,7 +215,7 @@ func invCalls() []invCall {
 		c("list_tasks", m("assignee", "bob")),
 		c("list_tasks", m("tag", "common")),
 		c("list_tasks", m("sprint", "Shared")),
-		// по замыслу: видимая задача, заблокированная невидимой, заблокирована (связь — пустая ссылка hidden)
+		// by design a visible issue blocked by an invisible one is blocked (the link is an empty hidden reference)
 		{tool: "list_tasks", args: m("blocked", true), design: true},
 		c("list_tasks", m("backlog", true)),
 		c("list_tasks", m("parent", "INF-1")),
@@ -320,10 +316,10 @@ func invCalls() []invCall {
 		c("command_suggest", m("q", "version ")),
 		b("command_suggest", m("q", "parent ")),
 		c("command_suggest", m("q", "tag else")),
-		// запись с несуществующей меткой отказывает без изменений; отказ перечисляет метки
+		// a write with an unknown label is refused without changes; the refusal lists the labels
 		c("create_task", m("project", "infra", "title", "x", "tags", []string{"nope"}, "author", "dev")),
 	}
-	// перебор номеров: невидимое обязано отвечать так же, как несуществующее
+	// probing numbers: the invisible must answer like the missing
 	for i := 1; i <= 8; i++ {
 		out = append(out, c("get_task", m("id", i, "verbose", true)))
 	}
@@ -337,7 +333,7 @@ func invCalls() []invCall {
 	return out
 }
 
-// Инструменты только для чтения, которым проверка не нужна или не применима.
+// read tools that need no check or cannot have one
 var invSkip = map[string]string{
 	"get_audit": "только администратору",
 }
@@ -365,7 +361,7 @@ func TestMCPMemberSeesNothingOfForeignProject(t *testing.T) {
 			t.Errorf("%s %v: ответ зависит от чужого проекта:\nс ним:  %s\nбез него: %s", c.tool, c.args, invDiff(got), invDiff(want))
 		}
 	}
-	// новый инструмент чтения обязан попасть в таблицу
+	// a new read tool has to get into the table
 	for _, name := range invReadTools(t) {
 		if !covered[name] && invSkip[name] == "" {
 			t.Errorf("инструмент чтения %s не проверен на невидимость чужого проекта", name)
@@ -419,7 +415,7 @@ func invReadTools(t *testing.T) []string {
 
 var invIDRe = regexp.MustCompile(`"(id|rank|comment_id)":\s*("[^"]*"|\d+)`)
 
-// Метки общие, а чужой проект и чужой статус в фильтре для записи — несуществующие: ответы обоих миров равны.
+// Labels are shared, and a foreign project or status in a filter does not exist: both worlds answer alike.
 func TestMCPWriteDoesNotRevealForeign(t *testing.T) {
 	hid, clean := invSeed(t, true), invSeed(t, false)
 	type m = map[string]any

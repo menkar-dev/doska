@@ -1,4 +1,4 @@
-// Всё через POST /api/v1/sprints/{id}/plan (всё или ничего). Пока стоит input.pick, автообновление не идёт.
+// Everything goes through POST /api/v1/sprints/{id}/plan (all or nothing). No auto-refresh while input.pick is set.
 (function () {
   "use strict";
   const T = window.t, Tn = window.tn;
@@ -14,7 +14,7 @@
   const checked = () => [...main.querySelectorAll("input.pick:checked")];
   const rowOf = (id) => main.querySelector('li.sp-row[data-id="' + id + '"]');
 
-  // та же формула, что plan.go capScale
+  // same formula as capScale in plan.go
   function layout(add, n) {
     const box = main.querySelector("[data-cap-box]");
     if (!box) return;
@@ -65,7 +65,7 @@
     for (const b of bar.querySelectorAll("[data-side]")) b.hidden = b.dataset.side !== side;
     bar.querySelector("[data-plan-count]").textContent = T("js.app.selected", sel.length) + " · " + spOf(sel) + " SP";
     for (const r of main.querySelectorAll("li.sp-row")) r.classList.toggle("sel", !!boxOf(r) && boxOf(r).checked);
-    // точное число даёт пробный прогон
+    // the dry run gives the exact number
     clearTimeout(dryTimer);
     const ids = side === "backlog" ? sel.map((c) => Number(c.value)) : [];
     if (!ids.length) { dryToken++; layout(0, 0); return; }
@@ -79,7 +79,7 @@
       res = await TB.api("POST", "/api/v1/sprints/" + sprintID() + "/plan", { add: ids, dry_run: true, ack_warnings: true });
     } catch (e) {
       if (t !== dryToken) return;
-      // сервер отказал бы: причину показываем до щелчка
+      // the server would refuse: show the reason before the click
       const warn = main.querySelector("[data-cap-warn]");
       if (warn) { warn.hidden = false; warn.style.color = ""; warn.textContent = T("js.plan.cannot_add", failText(e)); }
       return;
@@ -112,12 +112,12 @@
       for (const x of all.slice(Math.min(a, b), Math.max(a, b) + 1)) x.checked = c.checked;
     }
     lastBox = c;
-    // добавить и вынуть одним действием нельзя
+    // adding and removing cannot be one action
     if (c.checked) for (const o of checked()) if (sideOf(o.closest("li")) !== sideOf(c.closest("li"))) o.checked = false;
     sync();
   });
 
-  // после перерисовки фокус возвращается на соседнюю
+  // after a redraw focus returns to the neighbour
   function neighbour(ids) {
     for (const id of ids) {
       const r = rowOf(id);
@@ -147,7 +147,7 @@
   }
   const addIDs = (ids, target) => perform(ids, String(target || sprintID()), "backlog");
   const removeIDs = (ids) => perform(ids, "from:" + sprintID(), "sprint");
-  // эпик в строке, отмеченный или взятый кнопкой, — это его задачи: так считает TBMove.move
+  // an epic ticked or taken by button stands for its issues, as TBMove.move counts
   const ticked = () => checked().map((c) => Number(c.value));
 
   main.addEventListener("click", (e) => {
@@ -173,7 +173,7 @@
     if (e.code === "Escape") { if (checked().length) clearSel(); return; }
     if (e.code === "KeyX" && cur && boxOf(cur) && !boxOf(cur).disabled) {
       e.preventDefault();
-      // click проходит тот же обработчик, что мышь (Shift — диапазон)
+      // click goes through the same handler as the mouse (Shift selects a range)
       boxOf(cur).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: e.shiftKey }));
       return;
     }

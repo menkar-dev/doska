@@ -7,7 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// met — включён и все обязательные отмечены (пустой список тоже), unmet — есть неотмеченный обязательный, IS EMPTY — выключен или пунктов нет.
+// met: on and all required items ticked, empty list too; unmet: a required one is not; IS EMPTY: off or no items.
 func jqlChecklist(field string) jqlFieldFn {
 	return func(ctx context.Context, c *jqlCompiler, name, op string, vals []jqlVal, pos int) (string, []any, error) {
 		if err := eqOnly(name, op, pos); err != nil {
@@ -46,7 +46,7 @@ func jqlChecklist(field string) jqlFieldFn {
 	}
 }
 
-// «В списке field задачи есть неотмеченный обязательный пункт» и «в списке есть пункты». field — ключ поля из fields, его можно вставлять в текст запроса.
+// Matches a list with an unticked required item. field is a key of fields, safe to put into SQL.
 func checklistPending(field string) string {
 	return `(jsonb_typeof(t.custom -> '` + field + `') = 'array' AND EXISTS (SELECT 1 FROM jsonb_array_elements(t.custom -> '` + field +
 		`') j WHERE (j ->> 'required') = 'true' AND COALESCE(j ->> 'done', 'false') <> 'true'))`

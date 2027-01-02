@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// refresh() подменяет main.innerHTML, а groups.js применяет свёртку один раз при загрузке. QA_SHOTS=каталог.
+// refresh() replaces main.innerHTML and groups.js applies collapsing once on load. QA_SHOTS=directory.
 func TestBrowserCollapsedGroupSurvivesRefresh(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
@@ -26,7 +26,7 @@ func TestBrowserCollapsedGroupSurvivesRefresh(t *testing.T) {
 		}
 		for _, c := range []struct{ name, path, group string }{
 			{"sprint", "/sprints?project=grp&group=epic", `section.grp[data-group="s` + fmt.Sprint(sp.ID) + `:e` + fmt.Sprint(e1.ID) + `"]`},
-			{"backlog", "/backlog?group=epic", `section.grp[data-group]`}, // дети в спринте: в бэклоге только эпики
+			{"backlog", "/backlog?group=epic", `section.grp[data-group]`}, // children are in the sprint, so the backlog has epics only
 		} {
 			u.open(c.path)
 			u.click(c.group + " .grp-toggle")

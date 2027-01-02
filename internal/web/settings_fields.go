@@ -23,7 +23,7 @@ type screenRowView struct {
 
 type projectFields struct {
 	Rows []screenRowView
-	Data string // the answer of the REST read, for the script to start from
+	Data string // the REST read answer the script starts from
 }
 
 func (a *app) projectFields(ctx context.Context, project string) (*projectFields, error) {
@@ -42,14 +42,14 @@ func (a *app) projectFields(ctx context.Context, project string) (*projectFields
 	return out, nil
 }
 
-// fieldNames is how many projects a row of the list of fields names.
+// how many projects a row of the field list names
 const fieldNames = 3
 
 type fieldLine struct {
 	service.FieldRowDTO
-	Names []string // of the first projects of a field that is not in all of them
+	Names []string // first projects of a field that is not in all of them
 	More  int
-	// for the window of the field: its projects, absent for all, and the issues holding a value by project
+	// for the field window: its projects (absent means all) and the issues with a value, by project
 	Data, Used string
 }
 

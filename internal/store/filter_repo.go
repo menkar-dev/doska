@@ -12,11 +12,11 @@ import (
 	"github.com/menkar-dev/doska/internal/sqlq"
 )
 
-// now нужно только для разбора JQL.
+// now is needed only to parse JQL.
 type filterRepo struct {
 	q   Querier
 	now func() time.Time
-	// Фильтр, запрос которого держится за невидимое, читающему не показывается; filterTx читает без отбора (имя уникально на всю доску, правка идёт по хранимому запросу).
+	// Hides a filter whose query relies on something the reader cannot see. filterTx reads all, as names are unique.
 	scoped bool
 }
 
@@ -52,7 +52,7 @@ func (r filterRepo) scanFilters(ctx context.Context, where string, args ...any) 
 	if err := rows.Err(); err != nil || !r.scoped || len(out) == 0 || issue.SeesAll(ctx) {
 		return out, err
 	}
-	rows.Close() // разбор запроса сам читает базу
+	rows.Close() // parsing a query reads the database itself
 	return r.narrow(ctx, out, func(*issue.SavedFilter) bool { return false })
 }
 
@@ -107,7 +107,7 @@ func hideStatuses(jql string, sight func(int64) (int64, bool)) string {
 	})
 }
 
-// Несуществующая версия или задача не отличается от скрытой; свободные значения (text, assignee) — только с явно названным видимым проектом.
+// A missing version or task looks like a hidden one. Free values need a visible project named explicitly.
 func (r filterRepo) showsForeign(ctx context.Context, facts JQLFacts) (bool, error) {
 	if facts.Free && !facts.NamesProject {
 		return false, nil
@@ -185,7 +185,7 @@ func (r filterTx) Visible() issue.FilterRepo {
 	return v
 }
 
-// Журнал читает администратор: ключи полные, кто бы ни писал.
+// The journal is read by an administrator, so keys are complete whoever writes.
 func (r filterTx) ShowJQL(ctx context.Context, jql string) string {
 	return r.filterRepo.ShowJQL(issue.WithPrincipal(issue.WithWriter(ctx, nil), nil), jql)
 }

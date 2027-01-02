@@ -7,7 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Права на задачу и администратора проверяет сервис до сценария.
+// The service checks the rights on the issue and the administrator before these run.
 
 type CommentAdded struct {
 	ID               int64
@@ -18,7 +18,7 @@ func (c *CommentAdded) Entry() *Entry {
 	return &Entry{ID: c.ID, Kind: "comment", Author: c.Author, Text: c.Text, At: c.At}
 }
 
-// del — удаление: администратору можно любое.
+// del: an administrator may delete any comment.
 func CommentRights(c *Entry, author string, anyAuthor, del bool) error {
 	if c.Kind != "comment" {
 		return i18n.Invalid("err.comment.is_event", c.ID)
@@ -71,7 +71,7 @@ func AddComment(ctx context.Context, u CommentUnits, task int64, author, text st
 	return out, nil
 }
 
-// seen — см. CheckSeen.
+// For seen, see CheckSeen.
 func EditComment(ctx context.Context, u CommentUnits, id int64, author, text string, seen map[string]string, anyAuthor bool) (*Entry, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -120,7 +120,7 @@ func EditComment(ctx context.Context, u CommentUnits, id int64, author, text str
 	return out, nil
 }
 
-// Уведомления удаляются тоже: их текст больше нечем показать.
+// Notifications go too, as they have no text left to show.
 func DeleteComment(ctx context.Context, u CommentUnits, id int64, author string, anyAuthor bool) error {
 	author = AuthorOr(author)
 	return u.Write(ctx, func(tx CommentUnit) error {

@@ -58,7 +58,7 @@ func TestMCPWriteShort(t *testing.T) {
 		t.Fatalf("create_task verbose: %v", cv)
 	}
 
-	// changed — в т.ч. следствие, ignored — без эффекта
+	// changed includes consequences; ignored had no effect.
 	u, txt, isErr := run("update_task", map[string]any{"author": a, "id": "INF-1", "assignee": "claude-dev", "priority": "P0", "comment": "беру"})
 	if isErr || u["key"] != "INF-1" {
 		t.Fatalf("update_task short: %s", txt)

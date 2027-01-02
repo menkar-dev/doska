@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// prepare fills the volumes compose.yaml shares between its services, under root: the two database passwords and the
-// backup scripts. A password given in the environment wins, else the one already there stays, else a random one is made.
+// prepare fills the volumes compose.yaml shares, as root: two database passwords and the backup scripts.
+// A password from the environment wins, then the existing one, else a random one.
 func prepare(root string, getenv func(string) string) error {
 	for _, p := range []struct{ dir, key string }{
 		{"secrets/owner", "POSTGRES_PASSWORD"},

@@ -13,8 +13,8 @@ import (
 
 type planWorld struct {
 	cur, next       *store.Sprint
-	todo, wip, done *service.TaskDTO // в Sprint 4
-	b1, b2, b3      *service.TaskDTO // в бэклоге: 3 SP, 5 SP, без оценки
+	todo, wip, done *service.TaskDTO // in Sprint 4
+	b1, b2, b3      *service.TaskDTO // in the backlog: 3 SP, 5 SP, no estimate
 	workflowID      int64
 }
 
@@ -87,6 +87,11 @@ func TestBrowserPlanRendersBothPanels(t *testing.T) {
 		if n := u.count(planRowSel); n != 1 {
 			u.Errorf("фильтр проекта: %d строк", n)
 		}
+		u.viewport(390, 900)
+		u.open("/sprints/plan")
+		if !u.jsBool(`(() => { const a = document.querySelector(".sp-panel[data-plan-side=backlog]").getBoundingClientRect(), b = document.querySelector(".sp-panel[data-plan-side=sprint]").getBoundingClientRect(); return b.top >= a.bottom - 1; })()`) {
+			u.Errorf("на телефоне панели должны идти одна под другой, бэклог первым")
+		}
 	})
 }
 
@@ -109,26 +114,6 @@ func TestBrowserPlanCapacityMarkers(t *testing.T) {
 		u.wait("экран", `!!document.querySelector(".cap-bar")`)
 		if u.count(".cap-bar b.lim") != 0 || u.count(".cap-bar b.vel") != 0 {
 			u.Errorf("без данных риски не рисуются: lim=%d vel=%d", u.count(".cap-bar b.lim"), u.count(".cap-bar b.vel"))
-		}
-	})
-}
-
-func TestBrowserPlanMobileNoHScroll(t *testing.T) {
-	uiTest(t, func(u *U) {
-		planSetup(u, true, 12)
-		u.login()
-		for _, w := range []int{390, 1440} {
-			u.viewport(w, 900)
-			u.open("/sprints/plan")
-			u.wait("экран", `!!document.querySelector("[data-plan]")`)
-			if over := u.jsInt(`document.documentElement.scrollWidth - innerWidth`); over > 0 {
-				u.Errorf("%d px: страница шире окна на %d", w, over)
-			}
-		}
-		u.viewport(390, 900)
-		u.open("/sprints/plan")
-		if !u.jsBool(`(() => { const a = document.querySelector(".sp-panel[data-plan-side=backlog]").getBoundingClientRect(), b = document.querySelector(".sp-panel[data-plan-side=sprint]").getBoundingClientRect(); return b.top >= a.bottom - 1; })()`) {
-			u.Errorf("на телефоне панели должны идти одна под другой, бэклог первым")
 		}
 	})
 }

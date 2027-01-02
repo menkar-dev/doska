@@ -6,7 +6,7 @@ import (
 )
 
 type ModeInputDTO struct {
-	Mode   string `json:"mode"` // simple | full
+	Mode   string `json:"mode"` // simple or full
 	DryRun bool   `json:"dry_run"`
 	Author string `json:"author"`
 	// set by MCP, not REST
@@ -65,7 +65,7 @@ type ColumnInputDTO struct {
 	Label *string `json:"label"`
 	// backlog, active (default), waiting, done, cancelled
 	Category string `json:"category"`
-	// 0 — first
+	// 0 means first
 	Position *int   `json:"position"`
 	Author   string `json:"author"`
 }

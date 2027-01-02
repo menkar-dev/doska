@@ -26,11 +26,11 @@ type Actor struct {
 	Principal   *Principal
 	OwnerBearer bool
 	Personal    bool
-	// the other names a session token holds; empty for a personal token
+	// Names are the other names a session token holds; empty for a personal token.
 	Names []string
 }
 
-// пустой author — имя токена, другой — отказ; без личного токена как есть
+// An empty author means the token's name and any other is refused; without a personal token it passes as is.
 func (a Actor) TokenAuthor(author string) (string, error) {
 	name, foreign := a.speaks(author)
 	if foreign {
@@ -39,7 +39,7 @@ func (a Actor) TokenAuthor(author string) (string, error) {
 	return name, nil
 }
 
-// Администратору чужое имя не отказ: его ленту выбирает принципал (issue.NotificationRepo.Addressee).
+// An administrator may name someone else: the principal picks that feed (issue.NotificationRepo.Addressee).
 func (a Actor) TokenReader(who string) (string, error) {
 	name, foreign := a.speaks(who)
 	if foreign && !(a.Principal != nil && a.Principal.Admin) {
@@ -48,7 +48,7 @@ func (a Actor) TokenReader(who string) (string, error) {
 	return name, nil
 }
 
-// foreign — названо другое имя
+// foreign: another name was given
 func (a Actor) speaks(name string) (who string, foreign bool) {
 	if !a.Personal {
 		return name, false
@@ -60,7 +60,7 @@ func (a Actor) speaks(name string) (who string, foreign bool) {
 	return a.Name, t != "" && t != a.Name
 }
 
-// у owner и без входа — подпись owner
+// Without a sign-in the owner signs as owner.
 func UISignature(p *Principal) string {
 	if p == nil || p.Owner {
 		return store.Owner()
@@ -71,7 +71,7 @@ func UISignature(p *Principal) string {
 type actorKey struct{}
 
 func WithActor(ctx context.Context, a Actor) context.Context {
-	// a person's own token may be in the hands of an agent, but over REST it signs as the person
+	// A personal token may be in an agent's hands, but over REST it signs as the person.
 	by := luaapi.ByAgent
 	if a.Via == ViaUI || a.Via == ViaREST && issue.PrincipalOf(ctx) != nil && issue.AgentSessionOf(ctx) == 0 {
 		by = luaapi.ByPerson
@@ -90,13 +90,14 @@ func (a Actor) CanAnyAuthor() bool { return a.Via == ViaUI && a.Admin }
 type AuthorVerdict int
 
 const (
-	AuthorOK    AuthorVerdict = iota
-	AuthorEmpty               // подписи нет, а канал её требует
-	AuthorOwner               // от имени owner пишет только интерфейс
+	AuthorOK AuthorVerdict = iota
+	AuthorEmpty
+	AuthorOwner
 	AuthorUser
 )
 
-// По токену нельзя писать от имени owner или пользователя, иначе журнал врал бы. isUser nil — не проверять: так зовёт MCP, имена отсекает транспорт по всему батчу. У REST пустая подпись и есть owner; у MCP автор обязателен и при OwnerBearer.
+// A token cannot write as owner or as a user, or the journal would lie. A nil isUser skips that check: MCP
+// does so, as the transport filters the whole batch. In REST an empty signature is the owner; MCP requires one.
 func CheckAuthor(a Actor, author string, isUser func(string) bool) AuthorVerdict {
 	t := strings.TrimSpace(author)
 	owner := issue.ReservedSignature(t)

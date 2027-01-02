@@ -9,10 +9,10 @@ import (
 	rt "github.com/arnodel/golua/runtime"
 )
 
-// MaxPrinted is how much of what one call prints is kept, in bytes.
+// in bytes, per call
 const MaxPrinted = 16 << 10
 
-// PrintCut stands where the rest of what was printed is left out.
+// marks where printed text is cut
 const PrintCut = "…"
 
 // Output is what a rule prints. It has a lock of its own: a call left behind may still print.
@@ -46,7 +46,7 @@ func (o *Output) add(s string) (more bool) {
 	return !o.full
 }
 
-// registerPrint gives print, which never fails; with a nil out it does nothing.
+// print never fails; with a nil out it does nothing
 func registerPrint(r *rt.Runtime, env *rt.Table, out *Output) *rt.GoFunction {
 	return r.SetEnvGoFunc(env, "print", func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		if out == nil {

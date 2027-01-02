@@ -15,7 +15,7 @@ const versionCols = `v.id, v.project, v.name, v.description, v.start_date, v.rel
 	(SELECT COALESCE(SUM(t.points), 0) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.fix_version = v.id AND st.category = 'done'),
 	(SELECT COUNT(*) FROM tasks t JOIN task_state st ON st.task_id = t.id WHERE t.fix_version = v.id AND st.category <> 'cancelled' AND t.points IS NULL)`
 
-// без даты — в конце
+// without a date last
 const (
 	versionsFrom    = `SELECT ` + versionCols + ` FROM versions v WHERE `
 	versionOrder    = ` ORDER BY v.release_date IS NULL, v.release_date, v.id`

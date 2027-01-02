@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// "To Do" is the key ready in one process and the key todo in another, where todo of the first is Backlog.
+// "To Do" is the key ready in one process and todo in another, where the first one's todo is Backlog.
 func TestStatusNameIsReadInItsOwnProcess(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

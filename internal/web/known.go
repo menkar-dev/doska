@@ -13,26 +13,26 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Метка знакомого браузера «k1.<номер>.<истекает>.<подпись>»: ставится после входа паролем, отдельная на логин.
-// Прав не даёт — только своё ведро попыток (checkLogin).
+// Known browser mark "k1.<id>.<expires>.<signature>", set after a password login, one per login name.
+// It grants no rights, only its own attempt bucket (checkLogin).
 const (
 	knownVersion = "k1"
 	knownTTL     = 90 * 24 * time.Hour
 )
 
-// Имя как у cookie входа (с __Host- там же), плюс свёртка логина.
+// Named like the login cookie (with __Host- too), plus a hash of the login name.
 func (c Config) knownCookieName(r *http.Request, login string) (string, bool) {
 	name, allowed := c.sessionCookieName(r)
 	h := sha256.Sum256([]byte(login))
 	return name + "_known_" + hex.EncodeToString(h[:8]), allowed
 }
 
-// В подпись входит логин: метка другого логина не подходит без обращения к базе.
+// The login is signed too, so another login's mark fails without a database lookup.
 func (c Config) signKnown(login, payload string) string {
 	return signSession(c.SessionKey, "known\n"+login+"\n"+payload)
 }
 
-// Номер действующей метки этого логина, "" — нет.
+// Id of this login's valid mark, "" for none.
 func (c Config) knownMark(r *http.Request, login string) string {
 	name, allowed := c.knownCookieName(r, login)
 	ck, err := r.Cookie(name)
@@ -59,7 +59,7 @@ func (c Config) knownMark(r *http.Request, login string) string {
 	return parts[1]
 }
 
-// Прежняя метка браузера заменяется новой. Сбой вход не отменяет.
+// Replaces the browser's former mark. A failure does not stop the login.
 func (c Config) setKnownMark(w http.ResponseWriter, r *http.Request, u *service.UserDTO, replaced string) {
 	name, allowed := c.knownCookieName(r, u.Username)
 	if !allowed {

@@ -16,12 +16,12 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// The hook's only address: it opens with a repository token and nothing else does.
+// The hook's only address, opened by a repository token and nothing else.
 const gitReportPath = apiV1 + "/git/report"
 
 const gitReportMax = 1 << 20
 
-// accepted reports per repository: a long queue or a big rebase goes through at once, a loop does not
+// Accepted reports per repository: a long queue or a big rebase passes at once, a loop does not.
 const (
 	gitBurst  = 300
 	gitRefill = 2 * time.Second
@@ -30,10 +30,10 @@ const (
 //go:embed gitscript/doska-git.sh
 var gitScript string
 
-// quoted into a shell script: nothing a shell could read as its own
+// Quoted into a shell script, so nothing a shell would interpret is allowed.
 var gitBaseRe = regexp.MustCompile(`^https?://[A-Za-z0-9._\-\[\]:]+(/[A-Za-z0-9._~\-]+)*$`)
 
-// PublicURL checks the address the hook script reports to; empty stays empty.
+// An empty address stays empty.
 func PublicURL(v string) (string, error) {
 	v = strings.TrimRight(strings.TrimSpace(v), "/")
 	if v == "" {
@@ -81,7 +81,6 @@ func (a *app) apiGitRepos(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// With "repo" a repository of a git server is added; without it a token for the hook script is made.
 func (a *app) apiGitConnect(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var in struct {
@@ -133,7 +132,7 @@ func (a *app) apiGitServers(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"items": v}, err)
 }
 
-// the token goes in and never comes back out
+// the token is write only
 func (a *app) apiGitTokenSave(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Token  string `json:"token"`
@@ -177,12 +176,11 @@ func (a *app) gitReportRoutes(c Config) *recMux {
 			}
 			writeErr(w, r, err)
 		}
-		// the token first: a stranger learns nothing past 401
+		// Authenticate first, so a stranger learns nothing past 401.
 		if err := a.svc.Git().Authenticate(r.Context(), token); err != nil {
 			fail(err)
 			return
 		}
-		// the public half of the token names the repository
 		if !pace.Acquire(token[:strings.LastIndexByte(token, '_')]) {
 			tooMany(w, r)
 			return
@@ -211,7 +209,7 @@ func (a *app) gitReportRoutes(c Config) *recMux {
 	return mux
 }
 
-// only the exact path: any other spelling falls through to requireAuth
+// Only the exact path, any other spelling falls through to requireAuth.
 func gitGate(mux http.Handler, next http.Handler) http.Handler {
 	inner := reqLang(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -223,8 +221,8 @@ func gitGate(mux http.Handler, next http.Handler) http.Handler {
 	})
 }
 
-// "doska-git 1", "name value" lines, an empty line, then commits "sha\x1fauthor\x1fdate\x1fmessage\x1e". Plain text, so
-// that a shell script writes it without quoting anything.
+// "doska-git 1", "name value" lines, an empty line, then commits "sha\x1fauthor\x1fdate\x1fmessage\x1e".
+// Plain text, so a shell script writes it without quoting.
 func parseGitReport(body string) (issue.GitReport, bool) {
 	var in issue.GitReport
 	head, commits, found := strings.Cut(body, "\n\n")

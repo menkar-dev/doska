@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// вне шкалы — пусто
+// empty outside the scale
 func PriorityName(lang string, p int) string {
 	if p < 0 || p > 3 {
 		return ""

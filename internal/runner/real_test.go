@@ -269,7 +269,7 @@ func TestRealBoardRevoked(t *testing.T) {
 
 const agentSecret = "shared-token-of-the-test"
 
-// what a session of Claude Code does with a config file of the bridge
+// what a Claude Code session does with a bridge config file
 func mcpFromFile(name, tool string, args map[string]any) (string, error) {
 	var f mcpFile
 	raw, err := os.ReadFile(name)
@@ -316,7 +316,7 @@ func TestRealBoardAgentsGoThroughTheBridge(t *testing.T) {
 	one, two := r.issue(), r.issue()
 	r.launch(one, "bot-dev-1")
 	r.launch(two, "bot-dev-2")
-	// both are at work at once, each waits for the file
+	// both run at once, each waits for the file
 	for _, key := range []string{"DEM-1", "DEM-2"} {
 		b.waitFile("board-" + key)
 	}

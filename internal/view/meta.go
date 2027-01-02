@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// общий для REST и MCP
+// shared by REST and MCP
 func Meta(ctx context.Context, s *store.Store, svc *service.Service, archived bool, lang string) (map[string]any, error) {
 	projects, err := svc.Projects().List(ctx, archived)
 	if err != nil {

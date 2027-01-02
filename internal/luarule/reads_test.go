@@ -28,7 +28,7 @@ end }`)}}, nil, testReadLimits)
 	if _, err := ask(testReadLimits, func(string, []any, time.Duration) (any, error) { return nil, lost }); err != error(lost) {
 		t.Errorf("lost: %v", err)
 	}
-	// the caller answers itself, so nothing reads after the call is over
+	// the caller answers itself, so nothing reads after the call ends
 	l := testReadLimits
 	l.Time = 20 * time.Millisecond
 	over := false

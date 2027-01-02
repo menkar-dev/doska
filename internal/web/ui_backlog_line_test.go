@@ -34,7 +34,7 @@ func TestBrowserBacklogOneLine(t *testing.T) {
 		if u.count(row+".prio") != 0 || u.count("li.row .prio.p0") != 1 {
 			u.Errorf("приоритет в строке только P0 и P1")
 		}
-		// the panel with filters and sums is one press away, a filter in the address opens it
+		// The panel with filters and sums is one press away, and a filter in the address opens it.
 		if !u.seen("#bl-filters select[name=priority]") {
 			u.Errorf("фильтр в адресе, а панель закрыта")
 		}
@@ -52,7 +52,7 @@ func TestBrowserBacklogOneLine(t *testing.T) {
 		if !u.seen("#bl-filters") {
 			u.Errorf("панель закрылась при обновлении")
 		}
-		// the sprint buttons come into sight with the focus of the row
+		// The sprint buttons appear with the focus of the row.
 		u.js(`document.querySelector(`+jsq(row+".title")+`).focus()`, nil)
 		u.wait("кнопки спринта", `getComputedStyle(document.querySelector(`+jsq(row+".sprint-pick")+`)).opacity === "1"`)
 

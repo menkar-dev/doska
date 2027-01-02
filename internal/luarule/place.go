@@ -5,8 +5,8 @@ import (
 	"github.com/arnodel/golua/token"
 )
 
-// Place finds the line of a word inside the table of a call: path is {"need", "tests"} for need = { tests = ... }. A word
-// that is not written there, as in a table built by a function, gives the line of the call.
+// path is {"need", "tests"} for need = { tests = ... }.
+// A word not written there, as in a table built by a function, gives the line of the call.
 func Place(f File, call int, path ...string) int {
 	var toks []*token.Token
 	for s := scanner.New(f.Name, f.Source); ; {

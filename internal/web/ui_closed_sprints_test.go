@@ -4,8 +4,6 @@ package web
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -86,14 +84,14 @@ func TestBrowserClosedSprints(t *testing.T) {
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.setValue(`select[name=project]`, "beta")
 		u.wait("проект", `document.querySelectorAll("li.srow").length === 1`)
-		// скриптовый браузер выбор мышью не запоминает
+		// A scripted browser does not remember a mouse choice.
 		u.open(fmt.Sprintf("/sprints/%d", sp.ID))
 		u.js(`document.querySelector(".hist-bar select[name=project]").focus()`, nil)
 		u.nav(func() { u.key("ArrowDown") })
 		u.wait("отбор с клавиатуры", `new URL(location.href).searchParams.get("project") !== null`)
 		u.nav(func() { u.js(`history.back()`, nil) })
 		u.wait("список без отбора", `document.querySelectorAll("li.srow").length === 4`)
-		time.Sleep(300 * time.Millisecond) // браузер возвращает значения полей после загрузки
+		time.Sleep(300 * time.Millisecond) // the browser restores field values after load
 		if v := u.jsStr(`document.querySelector(".hist-bar select[name=project]").value`); v != "" {
 			t.Errorf("после «Назад» в фильтре %q, а список без отбора", v)
 		}
@@ -117,57 +115,6 @@ func TestBrowserClosedSprints(t *testing.T) {
 			if !u.jsBool(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`) {
 				t.Errorf("%s: страница шире экрана: %d > %d", path, u.jsInt(`document.documentElement.scrollWidth`), u.jsInt(`window.innerWidth`))
 			}
-		}
-	})
-}
-
-// UI_SHOTS=каталог
-func TestBrowserClosedSprintsShots(t *testing.T) {
-	dir := os.Getenv("UI_SHOTS")
-	if dir == "" {
-		t.Skip("UI_SHOTS не задан")
-	}
-	os.MkdirAll(dir, 0o755)
-	uiTest(t, func(u *U) {
-		u.project("alpha", "Альфа")
-		u.project("beta", "Бета")
-		sp := u.sprint("alpha", "Спринт 1", map[string]any{"goal": "Выпустить поиск"})
-		var done []*service.TaskDTO
-		for i, tt := range []struct{ project, title, kind, who string }{
-			{"alpha", "Починить Кириллицу в поиске", "task", "claude-dev"}, {"alpha", "Падает экспорт отчёта", "bug", "claude-qa"},
-			{"beta", "Страница настроек проекта", "story", ""}, {"alpha", "Хвост спринта", "task", "claude-dev"}, {"alpha", "Тема оформления", "task", ""},
-		} {
-			tk := u.task(tt.project, tt.title, map[string]any{"sprint": "Спринт 1", "estimate": []int{1, 2, 3, 5, 8}[i], "type": tt.kind, "assignee": tt.who})
-			if i < 3 {
-				done = append(done, tk)
-			}
-		}
-		u.startSprint(sp.ID)
-		for _, tk := range done {
-			u.patch(tk.ID, map[string]any{"status": "done"})
-		}
-		u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", sp.ID), map[string]any{"move_to": "new"}, nil)
-		cont := sprintNames(u)["Спринт 1 (continued)"]
-		u.startSprint(cont.ID)
-		u.api("POST", fmt.Sprintf("/api/sprints/%d/complete", cont.ID), map[string]any{"move_to": "backlog"}, nil)
-		u.login()
-		u.js(`document.cookie = "tb_lang=ru; path=/"`, nil)
-		for _, mode := range []struct {
-			dark bool
-			w    int
-			name string
-		}{{false, 1200, "light"}, {true, 1200, "dark"}, {false, 390, "mobile"}, {true, 390, "mobile-dark"}} {
-			u.viewport(mode.w, 900)
-			u.dark(mode.dark)
-			u.open("/sprints?cq=%D0%BF%D0%BE%D0%B8%D1%81%D0%BA")
-			u.wait("список", `document.querySelector("details.closed-sprints[open] tr.hits") !== null`)
-			u.shot(filepath.Join(dir, "list-"+mode.name+".png"), mode.w)
-			u.open(fmt.Sprintf("/sprints/%d", sp.ID))
-			u.wait("страница", `document.querySelector("article.sprint.closed") !== null`)
-			u.shot(filepath.Join(dir, "sprint-"+mode.name+".png"), mode.w)
-			u.open(fmt.Sprintf("/sprints/%d?type=bug", sp.ID))
-			u.wait("отбор", `document.querySelector("[data-hist-shown]") !== null`)
-			u.shot(filepath.Join(dir, "sprint-filtered-"+mode.name+".png"), mode.w)
 		}
 	})
 }

@@ -19,8 +19,8 @@ import (
 	"time"
 )
 
-// The bridge is the MCP endpoint of the local agents. Each caller has its own local secret, and the bridge
-// swaps it for that caller's token of the board, which never leaves this program.
+// The bridge is the MCP endpoint of local agents. Each caller has a local secret that the bridge swaps for
+// its board token, which never leaves this program.
 
 const (
 	defaultBridgePort = 8797
@@ -30,7 +30,7 @@ const (
 	unknownFor        = 30 * time.Minute
 )
 
-// tokenFunc returns the board token of a caller; stale is one the board has just refused.
+// stale is a token the board has just refused
 type tokenFunc func(ctx context.Context, stale string) (string, error)
 
 type route struct {
@@ -73,7 +73,7 @@ func (x *bridge) url() string { return "http://" + x.hosts[0] + "/mcp" }
 
 func (x *bridge) close() { x.srv.Close() }
 
-// add lets the holder of secret in; the returned func shuts it out and aborts its calls.
+// The returned func removes the holder and aborts its calls.
 func (x *bridge) add(secret string, token tokenFunc) (remove func()) {
 	r := &route{token: token, unknown: map[[32]byte]time.Time{}}
 	r.ctx, r.cancel = context.WithCancel(context.Background())
@@ -105,8 +105,8 @@ func bearer(h string) string {
 }
 
 func (x *bridge) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	// A page of a browser can reach this port by a name it controls (DNS rebinding) or directly: it names
-	// another Host or sends its Origin. An MCP client does neither.
+	// A browser can reach this port directly or by DNS rebinding, and then sends another Host or its Origin.
+	// An MCP client does neither.
 	if !slices.ContainsFunc(x.hosts, func(h string) bool { return strings.EqualFold(h, req.Host) }) ||
 		len(req.Header.Values("Origin")) > 0 || len(req.Header.Values("Sec-Fetch-Site")) > 0 {
 		http.Error(w, "403: the bridge takes no requests of web pages", http.StatusForbidden)
@@ -184,7 +184,7 @@ func (r *route) remember(writes [][32]byte) {
 	}
 }
 
-// Headers of the caller the board gets; its Authorization is replaced, everything else stays here.
+// The only caller headers the board gets; Authorization is replaced.
 var forwarded = []string{"Accept", "Accept-Language", "Content-Type", "Last-Event-Id", "Mcp-Protocol-Version", "Mcp-Session-Id",
 	"User-Agent", "X-Doska-Tools"}
 
@@ -330,7 +330,7 @@ func (x *bridge) stream(w http.ResponseWriter, res *http.Response, r *route, cal
 	}
 }
 
-// What the bridge needs to know of a JSON-RPC body: whom to answer on a failure and which calls write.
+// whom to answer on a failure and which calls write
 type call struct {
 	batch  bool
 	asks   []asked
@@ -342,7 +342,7 @@ type asked struct {
 	tool bool
 }
 
-// readTool reports whether a tool of the board only reads; an unknown one counts as writing.
+// an unknown tool counts as writing
 func readTool(name string) bool {
 	for _, p := range []string{"get_", "list_", "search_"} {
 		if strings.HasPrefix(name, p) {
@@ -392,7 +392,6 @@ func readCall(method string, body []byte) call {
 	return c
 }
 
-// fail answers in the protocol, so the agent reads the reason instead of a broken connection.
 func (c call) fail(w http.ResponseWriter, text string) {
 	var out []any
 	for _, a := range c.asks {

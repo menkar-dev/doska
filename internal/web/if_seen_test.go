@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// при создании спринта сверять не с чем
+// A new sprint has nothing to compare with.
 func TestIfSeenConcurrentSaves(t *testing.T) {
 	srv := newTestServer(t)
 	var sp service.SprintDTO

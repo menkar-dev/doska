@@ -5,10 +5,8 @@ import (
 	"runtime/debug"
 )
 
-// scripts/publish.sh reads it; bump it to what scripts/version.sh prints before tagging
 const release = "0.12.0"
 
-// set by -ldflags -X in the image build
 var stamped string
 
 var Version = resolve(stamped, moduleVersion())
@@ -18,7 +16,6 @@ var (
 	pseudo = regexp.MustCompile(`^v(\d+\.\d+\.\d+)-(?:[0-9A-Za-z.]+\.)?\d{14}-([0-9a-f]{7})[0-9a-f]{5}(\+dirty)?$`)
 )
 
-// "(devel)" or empty without version control: a test binary, a build from a bare source tree
 func moduleVersion() string {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		return info.Main.Version
@@ -41,6 +38,6 @@ func resolve(stamp, module string) string {
 	if m := tagged.FindStringSubmatch(module); m != nil {
 		return m[1]
 	}
-	// built from sources without git: the release they came after, not the release itself
+	// built from sources without git, so later than the release itself
 	return release + "+source"
 }

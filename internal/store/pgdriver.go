@@ -1,6 +1,6 @@
 package store
 
-// Запросы пишутся с ?, timestamptz и date читаются строками, сеанс — в UTC.
+// Queries use ?, timestamptz and date are read as strings, the session is UTC.
 
 import (
 	"context"
@@ -16,10 +16,10 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
-// Нужен, где ? — оператор (jsonb ?, ?|, ?&): текст уходит как есть, параметры $1. Ставится первым; у фрагмента общего запроса маркера нет.
+// For queries where ? is an operator (jsonb ?, ?|, ?&): sent as is with $1. Must be the prefix of the query.
 const pgNative = "/*pg*/"
 
-// «??» — литеральный «?»; голый «?» получает номер на единицу больше наибольшего.
+// "??" is a literal "?"; a bare "?" gets the highest number so far plus one.
 func rebind(q string) string {
 	if strings.HasPrefix(strings.TrimLeft(q, " \t\r\n"), pgNative) || !strings.Contains(q, "?") {
 		return q
@@ -212,7 +212,7 @@ func (s *pgStmt) ExecContext(ctx context.Context, args []driver.NamedValue) (dri
 type pgRows struct {
 	driver.Rows
 	names func(int) string
-	kinds []byte // 't' — момент, 'd' — календарный день, 0 — как есть
+	kinds []byte // 't' instant, 'd' calendar day, 0 as is
 }
 
 func newPGRows(r driver.Rows) driver.Rows {
@@ -258,9 +258,9 @@ func (p *pgRows) Next(dest []driver.Value) error {
 func openPGDB(url string) (*sql.DB, error) {
 	cfg, err := pgx.ParseConfig(url)
 	if err != nil {
-		return nil, fmt.Errorf("DATABASE_URL cannot be parsed") // сама ошибка могла бы напечатать пароль
+		return nil, fmt.Errorf("DATABASE_URL cannot be parsed") // the error itself could print the password
 	}
-	// Даты и моменты без зоны в запросах не должны зависеть от пояса сервера.
+	// Dates and times without a zone must not depend on the server's time zone.
 	if cfg.RuntimeParams == nil {
 		cfg.RuntimeParams = map[string]string{}
 	}

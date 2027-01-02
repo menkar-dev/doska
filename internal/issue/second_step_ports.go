@@ -5,12 +5,11 @@ import (
 	"time"
 )
 
-// SecondStep is the authenticator of one person.
 type SecondStep struct {
 	UserID int64
 	// sealed
 	Secret string
-	// false: shown, but no code has confirmed it yet
+	// false: shown but not yet confirmed by a code
 	Enabled  bool
 	LastStep int64
 	// no six-digit code is taken before this moment
@@ -25,18 +24,18 @@ type SecondStepRepo interface {
 	AdminsNeedSecondStep(ctx context.Context) (bool, error)
 }
 
-// Every write reports whether it applied, so that two requests cannot both use one thing.
+// Every write reports whether it applied, so two requests cannot use one thing.
 type SecondStepTx interface {
 	SecondStepRepo
-	// reads and holds the row until the transaction ends, so that attempts on one account take turns
+	// locks the row until the transaction ends, so attempts on one account take turns
 	LockSecondStep(ctx context.Context, userID int64) (SecondStep, bool, error)
-	// one more wrong six-digit code; returns how many in a row
+	// returns how many wrong codes in a row
 	CountWrongCode(ctx context.Context, userID int64) (int, error)
 	PauseCodes(ctx context.Context, userID int64, until time.Time) error
 	ForgetWrongCodes(ctx context.Context, userID int64) error
 	// false: it is already on
 	PutPendingSecret(ctx context.Context, userID int64, sealed string) (bool, error)
-	// false: the pending secret is another one by now
+	// false: the pending secret has changed
 	EnableSecondStep(ctx context.Context, userID int64, sealed string, step int64) (bool, error)
 	// false: this step or a later one is used
 	UseStep(ctx context.Context, userID, step int64) (bool, error)

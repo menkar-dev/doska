@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// пусто — вариантов быть не должно
+// empty: there must be no suggestions
 var fixCases = []struct{ name, q, want string }{
 	{"поле", `statsu = done`, `status = done`},
 	{"поле с пробелами", `  priorty = P1`, `priority = P1`},

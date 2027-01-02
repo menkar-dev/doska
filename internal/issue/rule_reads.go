@@ -14,7 +14,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// RuleNeighbour is an issue a rule reads. Of a hidden one only Status.Category may be looked at.
+// Of a hidden issue only Status.Category may be looked at.
 type RuleNeighbour struct {
 	State  *State
 	Status *workflow.WStatus
@@ -23,30 +23,30 @@ type RuleNeighbour struct {
 	Hidden bool
 }
 
-// NeighbourReads is what a rule reads besides its issue, within the time that is left. It sees one project.
+// Reads of a rule besides its issue, within the time left. Only one project is visible.
 type NeighbourReads interface {
-	// RuleIssue is nil when the project has no such issue.
+	// nil when the project has no such issue.
 	RuleIssue(ctx context.Context, key, project string, left time.Duration) (*RuleNeighbour, error)
-	// RuleRelated takes the issue by its number, or by its key when task is 0.
+	// By number, or by key when task is 0.
 	RuleRelated(ctx context.Context, task int64, key, kind, project string, left time.Duration) ([]*RuleNeighbour, error)
-	// RuleSearch gives the first ones and how many there are.
+	// The first ones and the total count.
 	RuleSearch(ctx context.Context, jql string, values []string, project string, left time.Duration) ([]*RuleNeighbour, int, error)
 }
 
 var (
-	// ErrRuleTime: a read did not end in the time of the rule.
+	// A read did not end within the rule's time.
 	ErrRuleTime = errors.New("the read of a rule ran out of time")
-	// ErrRuleRead: the database refused it; the write goes on.
+	// The database refused the read; the write goes on.
 	ErrRuleRead = errors.New("the board could not read this")
 )
 
-// RuleLostError: after the read the write itself cannot go on.
+// After the read the write itself cannot go on.
 type RuleLostError struct{ Err error }
 
 func (e *RuleLostError) Error() string { return e.Err.Error() }
 func (e *RuleLostError) Unwrap() error { return e.Err }
 
-// Read answers a function of luaapi.Reads; total is only of a search.
+// total is set for a search only.
 func (e *RuleEvent) Read(name string, args []any, left time.Duration) (value any, total int, err error) {
 	board, project := e.tx.RuleBoard(), e.State.Project
 	first, _ := args[0].(string)
@@ -96,7 +96,7 @@ func validRelation(kind string) bool {
 	return false
 }
 
-// readError puts the errors of a query into the language of scripts.
+// Puts query errors into the terms of scripts.
 func readError(err error) error {
 	if errors.Is(err, i18n.ErrInvalid) || errors.Is(err, i18n.ErrNotFound) {
 		return errors.New(i18n.ErrText(i18n.LangEN, err))

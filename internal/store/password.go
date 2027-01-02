@@ -7,9 +7,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Репозитории пользователей хэш не читают и не считают.
-
-// Снижается только в тестах.
+// lowered in tests only
 var bcryptCost = 11
 
 func (s *Store) Hasher() issue.PasswordHasher { return bcryptHasher{} }
@@ -17,7 +15,7 @@ func (s *Store) Hasher() issue.PasswordHasher { return bcryptHasher{} }
 type bcryptHasher struct{}
 
 var (
-	// Выравнивает время ответа «нет такого пользователя» и «пароль не тот».
+	// Evens out the response time of "no such user" and "wrong password".
 	dummyOnce sync.Once
 	dummyHash []byte
 )

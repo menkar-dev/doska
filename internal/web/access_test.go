@@ -25,7 +25,7 @@ type accessWorld struct {
 	sprintID  int64
 }
 
-// A — editor DOSKA, B — viewer TRACKER
+// A is an editor of DOSKA, B a viewer of TRACKER.
 func accessSetup(t *testing.T) (*accessWorld, *store.Store) {
 	t.Helper()
 	srv, st := usersServer(t)
@@ -110,7 +110,7 @@ func TestVisibilityEverywhere(t *testing.T) {
 	if len(list.Tasks) != 1 || list.Tasks[0].ID != w.dID {
 		t.Fatalf("alice видит %+v", list.Tasks)
 	}
-	// пустая ссылка без номера и заголовка
+	// A link with no number and no title.
 	out := w.a.want(t, "GET", "/api/tasks/"+dKey, nil, 200)
 	if strings.Contains(string(out), "secret-t") {
 		t.Errorf("заголовок скрытой задачи в связях: %s", out)
@@ -334,7 +334,7 @@ func TestRedactLogFailsClosed(t *testing.T) {
 	}
 }
 
-// 500, а не 200 с неполным списком; оборванный клиентом запрос в журнал не идёт
+// A failed redaction is a 500, never a partial list; a request the client cancels is not logged.
 func TestRedactLogFailureIsAnError(t *testing.T) {
 	w, st := accessSetup(t)
 	bg := context.Background()
@@ -374,7 +374,7 @@ func TestRedactLogFailureIsAnError(t *testing.T) {
 	}
 }
 
-// неразобранная ссылка, а не сбой базы
+// A huge seq is an unparsed link, not a database failure.
 func TestRedactLogHugeSeq(t *testing.T) {
 	_, st := accessSetup(t)
 	alice, _ := st.UserByName(context.Background(), "alice")
@@ -408,7 +408,7 @@ func TestLogFailureSkipsCancelled(t *testing.T) {
 func TestReviewMisc(t *testing.T) {
 	w, _ := accessSetup(t)
 	tKey := fmt.Sprint(w.tID)
-	w.b.want(t, "POST", "/api/tasks/"+tKey+"/watch", map[string]any{}, 200) // a reader may watch
+	w.b.want(t, "POST", "/api/tasks/"+tKey+"/watch", map[string]any{}, 200)
 	if out := string(w.a.want(t, "GET", "/api/workflows", nil, 200)); strings.Contains(out, "tracker") {
 		t.Errorf("процессы называют скрытый проект: %s", out)
 	}
@@ -456,7 +456,7 @@ func TestRedactLogOldKeyOfHiddenPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// задача alice когда-то жила в скрытом проекте под ключом TRC-77
+	// Alice's task once lived in a hidden project under the key TRC-77.
 	if _, err := st.DB.Exec(`INSERT INTO task_keys (key, task_id) VALUES ('TRC-77', ?)`, id); err != nil {
 		t.Fatal(err)
 	}

@@ -12,8 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Every name and value here is made up.
-
 func defineField(t *testing.T, srv *httptest.Server, def map[string]any) string {
 	t.Helper()
 	var f struct {
@@ -167,12 +165,11 @@ func TestCustomFieldDefinitions(t *testing.T) {
 		t.Errorf("search does not find the text value: %s", find())
 	}
 
-	// renaming an option and the field leaves tasks as they were
 	admin.want(t, "PATCH", "/api/v1/fields/cf_env", map[string]any{"name": "Target", "options": []map[string]any{{"id": "prod", "name": "Production"}, {"id": "stage", "name": "Stage"}}}, 200)
 	if after := string(admin.want(t, "GET", path, nil, 200)); after != before {
 		t.Errorf("a rename touched the task:\n%s\n%s", before, after)
 	}
-	// an option in use cannot be dropped; an unused one can
+	// An option in use cannot be dropped.
 	if out := admin.want(t, "PATCH", "/api/v1/fields/cf_env", map[string]any{"options": []map[string]any{{"id": "stage", "name": "Stage"}}}, 400); !strings.Contains(string(out), "Production") {
 		t.Errorf("in use: %s", out)
 	}
@@ -182,7 +179,6 @@ func TestCustomFieldDefinitions(t *testing.T) {
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "U", "project": "alpha"}, 201), &other)
 	admin.want(t, "PATCH", "/api/v1/issues/"+store.Itoa(other.ID), map[string]any{"fields": map[string]any{"cf_env": "prod"}}, 400)
 
-	// archiving hides the field, the value stays
 	admin.want(t, "DELETE", "/api/v1/fields/cf_note", nil, 200)
 	if got := string(admin.want(t, "GET", path, nil, 200)); strings.Contains(got, `"cf_note"`) {
 		t.Errorf("archived field is shown: %s", got)
@@ -277,7 +273,6 @@ func TestCustomFieldWrites(t *testing.T) {
 		t.Errorf("checklist: %+v", b)
 	}
 
-	// bulk goes through the same validator, all or nothing
 	other := newTaskIn(t, srv, "beta")
 	ids := []int64{id, other}
 	call(t, srv, "POST", "/api/v1/issues/bulk", map[string]any{"ids": ids, "fields": map[string]any{"cf_env": "nope"}}, 400)
@@ -404,24 +399,24 @@ func TestCustomUserFieldTakesMembersOnly(t *testing.T) {
 		}
 		set("", 200)
 	}
-	// somebody of another project and nobody at all get one answer
+	// Somebody of another project and nobody at all get the same answer.
 	none := set("quux", 400)
 	for _, who := range []string{"zed", "Zed Moss"} {
 		if got := set(who, 400); got != strings.ReplaceAll(none, "quux", who) {
 			t.Errorf("%s: %s, for nobody %s", who, got, none)
 		}
 	}
-	// two of one name: no guess
+	// Two users of one name: no guess.
 	admin.want(t, "PATCH", "/api/v1/users/"+store.Itoa(pat.ID), map[string]any{"name": "Mia Fern"}, 200)
 	set("Mia Fern", 400)
-	// a person who left stays in the value, and is not taken anew
+	// A person who left stays in the value but is not taken anew.
 	set("pat", 200)
 	admin.want(t, "PATCH", "/api/v1/users/"+store.Itoa(pat.ID), map[string]any{"disabled": true}, 200)
 	set("pat", 200)
 	set("mia", 200)
 	set("pat", 400)
 
-	// a move takes along only a person the new project knows
+	// A move keeps only a person the new project knows.
 	if out := string(admin.want(t, "PATCH", c.path(), map[string]any{"project": "beta", "fields": map[string]any{"cf_buddy": "mia"}}, 400)); !strings.Contains(out, "cf_buddy") {
 		t.Errorf("a stranger on a move: %s", out)
 	}
@@ -458,7 +453,7 @@ func TestBulkReadsDefinitionsOnce(t *testing.T) {
 		admin.want(t, "POST", "/api/v1/issues/bulk", body, 200)
 		return done()
 	}
-	// the same edit of a system field is the measure: what custom ones add must not grow with the batch
+	// The same edit of a system field is the baseline: custom ones must not add cost with batch size.
 	few := bulk(5, map[string]any{"fields": map[string]any{"cf_note": "a", "cf_buddy": "mia"}}) - 2*bulk(5, map[string]any{"priority": "P1"})
 	many := bulk(30, map[string]any{"fields": map[string]any{"cf_note": "b", "cf_buddy": nil}})
 	two := bulk(30, map[string]any{"priority": "P3", "estimate": 3})
@@ -490,7 +485,7 @@ func TestListsCutLongValues(t *testing.T) {
 		if string(got.Fields["cf_note"]) != `"жжжжж"` || !got.Truncated {
 			t.Errorf("%s: %s, truncated %v", q, got.Fields["cf_note"], got.Truncated)
 		}
-		// half a date or a link is no value
+		// Half a date or a link is no value.
 		if string(got.Fields["cf_seen"]) != `"2026-02-28"` || string(got.Fields["cf_spec"]) != `"https://example.org/a"` {
 			t.Errorf("%s: %v", q, got.Fields)
 		}
@@ -555,6 +550,5 @@ func TestRulesSeeCustomValues(t *testing.T) {
 	create("Prod", 201)
 	id := e.card(t, "later")
 	e.move(t, id, "in_progress", false, 400)
-	// the value and the move in one request
 	e.owner.want(t, "PATCH", "/api/v1/issues/"+store.Itoa(id), map[string]any{"status": "in_progress", "fields": map[string]any{"cf_env": "prod"}}, 200)
 }

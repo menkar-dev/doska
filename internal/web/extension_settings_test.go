@@ -59,7 +59,7 @@ func TestExtensionSettings(t *testing.T) {
 	if got := e.move(t, id, "ready", false, 400); !strings.Contains(got, `al</b>/3/b`) {
 		t.Errorf("the rule saw %s", got)
 	}
-	// only what is sent changes, null goes back to the default
+	// Only what is sent changes; null restores the default.
 	set(true, map[string]any{"max": nil}, 200)
 	if got := e.move(t, id, "ready", false, 400); !strings.Contains(got, "/8/b") {
 		t.Errorf("after a reset: %s", got)
@@ -87,13 +87,13 @@ func TestExtensionSettings(t *testing.T) {
 		t.Errorf("%d lines of history, want 4", history)
 	}
 
-	// the shared token changes nothing; agents and members without the right are in TestExtensionVersionsAndRights
+	// Agents and members without the right are covered by TestExtensionVersionsAndRights.
 	body := map[string]any{"on": true, "settings": map[string]any{"who": "eve"}}
 	if code, got := asAgent(t, e.srv, "PUT", at, body); code != 403 {
 		t.Errorf("shared token: %d %s", code, got)
 	}
 
-	// without "on" the switch stays as it is
+	// Without "on" the switch stays.
 	e.owner.want(t, "PUT", at, map[string]any{"settings": map[string]any{"max": 4}}, 200)
 	if n := e.count(t, `SELECT COUNT(*) FROM extension_projects`); n != 1 {
 		t.Errorf("settings alone switched it off")
@@ -105,7 +105,7 @@ func TestExtensionSettings(t *testing.T) {
 	}
 	e.owner.want(t, "PUT", at, map[string]any{"on": true}, 200)
 
-	// a new version keeps what still fits and asks for what is new
+	// A new version keeps what still fits and asks for what is new.
 	newer := `[{"key":"who","title":"Who","type":"text"},{"key":"mode","title":"Mode","type":"choice","options":["x"],"default":"x"},
 		{"key":"extra","title":"Extra","type":"text","required":true}]`
 	for _, preview := range []bool{true, false} {
@@ -142,7 +142,6 @@ func TestExtensionSettings(t *testing.T) {
 	if got := e.move(t, id, "ready", false, 400); !strings.Contains(got, "/nil/x") || !strings.Contains(got, "al") {
 		t.Errorf("after the update: %s", got)
 	}
-	// and the former version finds its values again
 	var former int
 	store.Must(t, e.st.DB.QueryRow(`SELECT seq FROM extension_versions WHERE version = '1'`).Scan(&former))
 	e.owner.want(t, "PUT", "/api/v1/extensions/cap", map[string]any{"version": strconv.Itoa(former)}, 200)

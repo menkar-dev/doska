@@ -17,19 +17,19 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// groupValue is the group or lane an issue falls in; Kind "none" is the one without a value.
+// Kind "none" is the group without a value.
 type groupValue struct {
 	Kind  string
-	Key   string // of the folded state
+	Key   string // key of the folded state
 	Name  string
 	Color string
-	Of    string // the project of a release, when the issues are of several
+	Of    string // project of a release, set when the issues span several
 	Epic  *store.Task
-	pos   int    // the place among the field's own values
+	pos   int    // position among the field's own values
 	rank  string // of an epic
 }
 
-// before puts the group without a value last, then goes by place, rank, name and epic number.
+// The group without a value goes last, then by position, rank, name and epic number.
 func (x groupValue) before(y groupValue) bool {
 	none := func(v groupValue) int {
 		if v.Kind == "none" || v.Kind == "uncat" {
@@ -47,12 +47,11 @@ func (x groupValue) before(y groupValue) bool {
 
 var noValue = groupValue{Kind: "none", Key: "none"}
 
-// grouping is one way to group, the same for the lanes of the board and the groups of lists.
 type grouping struct {
 	Mode               string
-	Label              string // the name of an own field
-	LabelKey           string // the message with the name of a system one in the list of fields
-	Off                bool   // listed, but there is nothing to choose: one project is open
+	Label              string // name of an own field
+	LabelKey           string // message key of a system field's name
+	Off                bool   // listed but unusable, one project is open
 	noneList, noneLane string
 	listOnly           bool
 	read               func(*app, context.Context, []*store.Task) func(*store.Task) groupValue
@@ -70,7 +69,6 @@ var systemGroupings = groupings{
 	{Mode: "project", LabelKey: "f.project"},
 }
 
-// groupings are the system ones followed by the custom fields of type select and user that are not archived.
 func (a *app) groupings(ctx context.Context) groupings {
 	fields, err := a.svc.Fields().Registry(ctx, false)
 	if err != nil {
@@ -104,8 +102,8 @@ func (a *app) groupings(ctx context.Context) groupings {
 	return out
 }
 
-// offered drops the own fields that none of the chosen projects shows; with none chosen, all full projects count.
-// Grouping by project needs several of them: it is off with one chosen and absent with only one to see.
+// Drops own fields that no chosen project shows, no choice meaning all full projects.
+// Grouping by project needs several: off with one chosen, absent with only one visible.
 func (a *app) offered(ctx context.Context, gs groupings, visible []*service.ProjectDTO, chosen ...string) groupings {
 	var keys, full []string
 	for _, p := range visible {
@@ -147,17 +145,16 @@ func (a *app) offered(ctx context.Context, gs groupings, visible []*service.Proj
 	return slices.DeleteFunc(gs, func(g *grouping) bool { return g.Label != "" && !slices.Contains(shown, g.Mode) })
 }
 
-// Listed are the fields in the list of the switch: the system ones without a button, then the custom ones.
+// system fields without a button first, then custom ones
 func (gs groupings) Listed() groupings {
 	return slices.DeleteFunc(slices.Clone(gs), func(g *grouping) bool { return g.Label == "" && g.LabelKey == "" })
 }
 
-// Own are the custom fields the switch offers.
 func (gs groupings) Own() groupings {
 	return slices.DeleteFunc(slices.Clone(gs), func(g *grouping) bool { return g.Label == "" })
 }
 
-// get is nil for no grouping, and for a choice this screen cannot apply.
+// nil for no grouping or one this screen cannot apply
 func (gs groupings) get(mode string, lanes bool) *grouping {
 	for _, g := range gs {
 		if g.Mode == mode && g.read != nil && !g.Off && !(lanes && g.listOnly) {
@@ -174,7 +171,7 @@ func (g *grouping) mode() string {
 	return g.Mode
 }
 
-// The choice of this visit, else the one this browser made on the same screen.
+// This visit's choice, else the one this browser made on the same screen.
 func (gs groupings) choice(r *http.Request, screen string) *grouping {
 	v := r.URL.Query().Get("group")
 	if v == "" {
@@ -226,7 +223,7 @@ func byType(a *app, ctx context.Context, _ []*store.Task) func(*store.Task) grou
 	}
 }
 
-// Releases go by their date, those without one after them.
+// Releases go by date, undated ones after them.
 func byRelease(_ *app, _ context.Context, tasks []*store.Task) func(*store.Task) groupValue {
 	several := slices.ContainsFunc(tasks, func(t *store.Task) bool { return t.Project != tasks[0].Project })
 	return func(t *store.Task) groupValue {

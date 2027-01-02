@@ -24,7 +24,7 @@ func NewGitService(repo issue.GitReads, proj issue.ProjectReader, units issue.Ad
 
 func (s *Service) Git() *GitService { return s.git }
 
-// Require: only an administrator of the project manages its repositories; a hidden project reads as missing.
+// Only a project administrator manages its repositories; a hidden project reads as missing.
 func (s *GitService) Require(ctx context.Context, project string) error {
 	_, found, err := s.proj.ProjectState(ctx, project)
 	if err != nil {
@@ -36,7 +36,7 @@ func (s *GitService) Require(ctx context.Context, project string) error {
 	return s.acl.Writer(ctx).Require(issue.PermAdminister, project)
 }
 
-// Connect: the answer is the only place the token is ever seen.
+// This answer is the only place the token is ever shown.
 func (s *GitService) Connect(ctx context.Context, project, author string) (*GitTokenDTO, error) {
 	if err := s.Require(ctx, project); err != nil {
 		return nil, err
@@ -55,7 +55,7 @@ func (s *GitService) Remove(ctx context.Context, project string, id int64, autho
 	return issue.RemoveGitRepo(ctx, s.units, project, id, author)
 }
 
-// Report is called by the hook with its own token and no principal: the token is the whole right.
+// The hook sends its own token and no principal: the token is the whole right.
 func (s *GitService) Report(ctx context.Context, token string, in issue.GitReport) error {
 	r, err := issue.AuthenticateGit(ctx, s.repo, token)
 	if err != nil {
@@ -64,13 +64,12 @@ func (s *GitService) Report(ctx context.Context, token string, in issue.GitRepor
 	return issue.ApplyGitReport(ctx, s.units, r.ID, in)
 }
 
-// Authenticate tells a wrong token before the body is looked at.
+// Authenticate refuses a wrong token before the body is read.
 func (s *GitService) Authenticate(ctx context.Context, token string) error {
 	_, err := issue.AuthenticateGit(ctx, s.repo, token)
 	return err
 }
 
-// Connected: the project's issues have something to expect.
 func (s *GitService) Connected(ctx context.Context, project string) (bool, error) {
 	if project == "" || !s.acl.CanSee(ctx, project) {
 		return false, nil

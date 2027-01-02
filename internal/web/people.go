@@ -10,7 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// the parse-time stubs are replaced for every request
 func init() {
 	for k, v := range peopleFuncs(i18n.LangEN, nil) {
 		funcs[k] = v
@@ -25,7 +24,7 @@ func peopleFuncs(lang string, p service.People) template.FuncMap {
 			if p.Name(sig) == sig {
 				return ""
 			}
-			// the space is here: templates write <span{{whoAttr .}}>, which would otherwise make an element "spantitle"
+			// The space matters: templates write <span{{whoAttr .}}>, else the element becomes "spantitle".
 			return template.HTMLAttr(` title="` + template.HTMLEscapeString(p.Title(sig)) + `"`)
 		},
 		"isAgent":   p.IsAgent,
@@ -42,7 +41,7 @@ var assigneeEvent = sync.OnceValue(func() *regexp.Regexp {
 	return regexp.MustCompile(`^((?:` + strings.Join(labels, "|") + `): )(.+?) → (.+?)( \([^()]*\))?$`)
 })
 
-// the feed and the inbox carry events as text: only an assignee change is rewritten, and only whole signatures
+// Feed and inbox events are text, so only assignee changes and whole signatures are rewritten.
 func namedEvent(p service.People, text string) string {
 	m := assigneeEvent().FindStringSubmatch(text)
 	if m == nil {

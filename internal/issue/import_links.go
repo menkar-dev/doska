@@ -14,10 +14,10 @@ const (
 	linkDuplicates = "duplicates"
 )
 
-// прочие типы иначе становятся «relates to»
+// other unknown types become "relates to"
 const LinkSkip = "skip"
 
-// Враждебный файл не должен стоить квадрата.
+// A hostile file must not cost quadratic work.
 const linkWalkBudget = 2_000_000
 
 func LinkKind(typ string) string {
@@ -49,7 +49,7 @@ type ImportEdge struct {
 	Src, Dst ImportEnd
 }
 
-// Хотя бы один конец — создаваемая задача; связь с обеих сторон — одна.
+// At least one end is a created issue; a link given from both sides is one link.
 func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 	at := map[string]int{}
 	for i := range p.Issues {
@@ -151,7 +151,7 @@ func planLinks(p *ImportPlan, f ImportFacts, b *intake.Batch, spec ImportSpec) {
 		return
 	}
 
-	// Цикл может замкнуть только ребро внутри одной компоненты сильной связности.
+	// Only an edge inside one strongly connected component can close a cycle.
 	all := map[int64][]int64{}
 	adj := map[int64][]int64{}
 	for _, e := range f.Blocks {
@@ -200,7 +200,7 @@ func noteEarlier(p *ImportPlan, f ImportFacts) {
 	}
 }
 
-// Кончился бюджет — считается, что ведут.
+// A spent budget counts as leading there.
 func leads(adj map[int64][]int64, comp map[int64]int, from, to int64, budget *int) bool {
 	seen := map[int64]bool{from: true}
 	queue := []int64{from}
@@ -223,7 +223,7 @@ func leads(adj map[int64][]int64, comp map[int64]int, from, to int64, budget *in
 	return false
 }
 
-// Тарьян без рекурсии.
+// Tarjan without recursion.
 func components(adj map[int64][]int64, nodes []int64) map[int64]int {
 	index, low, comp := map[int64]int{}, map[int64]int{}, map[int64]int{}
 	on := map[int64]bool{}
@@ -276,7 +276,7 @@ func components(adj map[int64][]int64, nodes []int64) map[int64]int {
 			}
 		}
 	}
-	// Узел без рёбер наружу сам себе компонента.
+	// A node without outgoing edges is its own component.
 	for _, out := range adj {
 		for _, w := range out {
 			if comp[w] == 0 {

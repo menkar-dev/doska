@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Настройки доски для тестов хранилища: прод идёт через service.
-
 func (s *Store) CreateVersion(ctx context.Context, project string, in VersionInput) (*Version, error) {
 	id, err := issue.CreateVersion(ctx, s.AdminRepo(), project, in)
 	if err != nil {

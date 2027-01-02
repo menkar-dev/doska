@@ -13,30 +13,28 @@ type WorkflowReader interface {
 type WorkflowRepo interface {
 	WorkflowReader
 	WorkflowIDs(ctx context.Context) ([]int64, error)
-	// archived выбирает архивные проекты вместо живых.
+	// archived selects archived projects instead of live ones.
 	StatusCounts(ctx context.Context, wid int64, archived bool) (map[string]int, error)
 	ProjectStatusCounts(ctx context.Context, project string) (map[string]int, error)
 	WorkflowNameTaken(ctx context.Context, name string, except int64) (bool, error)
-	// Только из архивных проектов.
+	// From archived projects only.
 	ArchivedIn(ctx context.Context, wid int64, statuses []string) ([]Ref, error)
-	// projects in simple mode that go back to this workflow
 	RememberedBy(ctx context.Context, wid int64) ([]string, error)
-	// scope.Archived — из всех проектов, иначе только из живых.
+	// scope.Archived takes all projects, else live ones only.
 	MovableTasks(ctx context.Context, status string, scope MoveScope) ([]MovableTask, error)
 }
 
 type WorkflowTx interface {
 	WorkflowRepo
 	InsertWorkflow(ctx context.Context, name string) (int64, error)
-	// an empty workflow owned by the project, under a free name
 	InsertPrivateWorkflow(ctx context.Context, project string) (int64, error)
-	// the columns a new simple project starts with
 	SimpleTemplate(full *workflow.Workflow) []workflow.WStatus
-	// Удалённые статусы к этому моменту уже без карточек.
+	// Removed statuses hold no cards by now.
 	WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error
-	// За пределами порядка, чтобы карточки было куда перевезти.
+	// Placed past the order, so cards have somewhere to move.
 	UpsertStatuses(ctx context.Context, wid int64, ss []workflow.WStatus) error
-	// Карточки, журнал и фильтры держат номер. Переходы процесса снимает: они ссылаются на ключ, их перепишет WriteStatuses.
+	// Cards, log and filters keep the number. Drops the workflow's transitions, which refer to keys;
+	// WriteStatuses writes them again.
 	RenameStatuses(ctx context.Context, wid int64, ren []StatusRename) error
 	RenameWorkflow(ctx context.Context, id int64, name string) error
 	RemoveWorkflow(ctx context.Context, id int64) error

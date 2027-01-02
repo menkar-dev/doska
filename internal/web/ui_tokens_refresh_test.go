@@ -10,7 +10,7 @@ func TestBrowserTokensSurviveRefresh(t *testing.T) {
 		u.loginUser("mia", "mia-password-1")
 		u.open("/account")
 		u.wait("no tokens yet", `document.querySelector("[data-tokens-list]").textContent !== ""`)
-		// the answer to a token write is held until window.__release
+		// The answer to a token write is held until window.__release.
 		u.js(`(() => { const real = window.fetch; window.fetch = (url, o) => { const p = real(url, o);
 			if (!o || o.method === "GET" || !String(url).includes("/tokens")) return p;
 			return p.then((r) => new Promise((ok) => { window.__release = () => { window.__release = null; ok(r); }; })); }; })()`, nil)

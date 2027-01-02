@@ -23,9 +23,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// MCP для агентов: те же операции, что REST, поверх streamable HTTP на /mcp.
-// Сервер stateless и отвечает JSON, а не SSE: сессий нет, рестарт контейнера
-// не рвёт клиентов, а curl проверяет его без разбора потока.
+// MCP for agents: the operations of REST over streamable HTTP on /mcp. The server is stateless and answers
+// JSON rather than SSE, so a restart breaks no client and curl can check it.
 
 const mcpInstructionsTpl = `Doska — a shared task board for people and AI agents.
 Every project has its own workflow: a set of statuses and allowed transitions. Do not guess status keys — see get_workflow(project) or list_statuses; every status has a category ({categories}), and all board logic goes by it. A rejected transition lists where you can go.
@@ -54,7 +53,7 @@ type releaseAgentIn struct {
 	Name string `json:"name" jsonschema:"the name claim_agent gave you"`
 }
 
-// ownName — личный токен уже называет пишущего: брать и возвращать имя ему незачем.
+// A personal token already names the writer, so it does not take or release a name.
 func ownName(req *mcp.CallToolRequest) error {
 	// a launch token works under the agent of its run only
 	if req != nil && req.Extra != nil && req.Extra.Header.Get(LaunchHeader) != "" {
@@ -91,7 +90,6 @@ type listIn struct {
 	Fields          []string `json:"fields,omitempty" jsonschema:"return only these fields of each issue (the key is always there); an unknown name is rejected with the list of allowed ones"`
 }
 
-// getIn — get_task с проекцией и журналом по запросу.
 type getIn struct {
 	ID       any      `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
 	View     string   `json:"view,omitempty" jsonschema:"a ready-made read set by role: brief (lead: status, priority, SP, assignee, blockers, tags, last comment cut), dev (description, AC, blockers + last review and QA reports), review (description, AC + last dev report), qa (description, AC + last dev and review reports). Explicit fields/comments/max_text replace the view's own; an unknown view is rejected with the list"`
@@ -100,10 +98,6 @@ type getIn struct {
 	LogKinds []string `json:"log_kinds,omitempty" jsonschema:"which journal entries count for comments: comment (default), event, all"`
 	MaxText  int      `json:"max_text,omitempty" jsonschema:"cut description and comment texts to this many characters; a cut text is marked truncated=true. Omitted — texts are whole"`
 	Verbose  bool     `json:"verbose,omitempty" jsonschema:"the former full response: the whole journal and whole texts (explicit comments, max_text and fields still apply; view, if given, wins)"`
-}
-
-type idIn struct {
-	ID any `json:"id" jsonschema:"issue: number (12) or key (TSK-12)"`
 }
 
 type createIn struct {
@@ -428,8 +422,8 @@ func textResult(v any) (*mcp.CallToolResult, any, error) {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}, nil, nil
 }
 
-// needAuthor: по общему токену author обязателен (по личному его уже поставил signByToken) и не может быть owner; правило — service.CheckAuthor.
-// Отказ без класса и с тем же ключом, что у REST-защиты (web.ownerGuard): текст один на оба канала.
+// The shared token requires author (a personal one has it set by signByToken) and never owner.
+// The refusal has no class and the key of web.ownerGuard, so both channels say the same.
 func needAuthor(a string) error {
 	if service.CheckAuthor(service.Actor{Via: service.ViaMCP}, a, nil) != service.AuthorOK {
 		return i18n.NewMsg(nil, "err.auth.signed_as_user", nil)
@@ -437,7 +431,7 @@ func needAuthor(a string) error {
 	return nil
 }
 
-// needRef — обязательная ссылка на задачу: номер или ключ.
+// a required issue reference, by number or key
 func needRef(ctx context.Context, svc *service.Service, v any) (int64, error) {
 	return svc.RefRequired(ctx, v, func() error { return i18n.Invalid("err.mcp.need_issue") })
 }
@@ -453,15 +447,14 @@ func needPair(ctx context.Context, svc *service.Service, a, b any) (int64, int64
 
 var (
 	falseP = func() *bool { b := false; return &b }()
-	// readOnly — подсказка клиенту: инструмент ничего не меняет, его можно
-	// вызывать без подтверждения.
+	// tells the client the tool changes nothing and needs no confirmation
 	readOnly = &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: falseP}
 	closedW  = &mcp.ToolAnnotations{DestructiveHint: falseP, OpenWorldHint: falseP}
-	// destructiveW — удаление: спринт исчезает безвозвратно.
+	// a deletion: a sprint is gone for good
 	destructiveW = &mcp.ToolAnnotations{DestructiveHint: func() *bool { b := true; return &b }(), OpenWorldHint: falseP}
 )
 
-// compact — короткая форма задачи для списков, чтобы не забивать контекст агента описаниями.
+// a short issue for lists, so descriptions do not fill the agent's context
 type compact struct {
 	ID           int64    `json:"id"`
 	Key          string   `json:"key,omitempty"`
@@ -478,7 +471,7 @@ type compact struct {
 	Due          string   `json:"due,omitempty"`
 	Overdue      bool     `json:"overdue,omitempty"`
 	OpenBlockers []int64  `json:"open_blockers,omitempty"`
-	// BlockedByOpen — ключи открытых блокеров; признак «заблокирована» выводится из связей.
+	// keys of open blockers; "blocked" follows from the links
 	BlockedByOpen []string           `json:"blocked_by_open,omitempty"`
 	Parent        int64              `json:"parent,omitempty"`
 	Subtasks      *service.RollupDTO `json:"subtasks_summary,omitempty"`
@@ -494,7 +487,7 @@ func compactOfDTO(t *service.TaskDTO) compact {
 		t.Due, t.Overdue, t.OpenBlockers, t.BlockedByOpen, t.Parent, t.Subtasks, t.UpdatedAt, nil}
 }
 
-// withValues adds the custom values when the projection names "fields"; checklists stay with get_task.
+// Checklists stay with get_task.
 func withValues(out []compact, ts []*service.TaskDTO, fields []string) {
 	if !slices.Contains(strings.Split(strings.ReplaceAll(strings.Join(fields, ","), " ", ""), ","), "fields") {
 		return
@@ -528,7 +521,7 @@ func compactAll(ts []*store.Task) []compact {
 	return out
 }
 
-// recoverMCP — паника в обработчике MCP не должна ронять процесс: go-sdk её не перехватывает.
+// go-sdk does not recover a panic in a handler, and it must not bring the process down.
 func recoverMCP(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (res mcp.Result, err error) {
 		defer func() {
@@ -636,7 +629,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 			f.Limit = 100
 		}
 		limit := f.Limit
-		f.Limit++ // одна лишняя — узнать, что список обрезан
+		f.Limit++ // one extra shows that the list is cut
 		tasks, err := svc.Tasks().List(ctx, f)
 		if err != nil {
 			return nil, nil, err
@@ -722,7 +715,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		if in.Value != 0 {
 			n.Value = &in.Value
 		}
-		res, err := svc.Tasks().Create(ctx, n) // задача и её связи — одной транзакцией
+		res, err := svc.Tasks().Create(ctx, n) // the issue and its links in one transaction
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1242,7 +1235,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		if err != nil {
 			return nil, nil, err
 		}
-		// Ёмкость уже в sprint.capacity; velocity — среднее «сделано» трёх последних закрытых.
+		// Capacity is already in sprint.capacity; velocity is the mean of "done" over the last three closed sprints.
 		return textResult(map[string]any{"sprint": sp, "capacity": sp.Capacity, "velocity": vel.Average, "tasks": compactAll(tasks), "burndown": burn})
 	})
 
@@ -1335,7 +1328,7 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 		if err := needAuthor(in.Author); err != nil {
 			return nil, nil, err
 		}
-		// Удаляют только явно названный спринт: слова-ссылки (active/current/next) могут указать не туда.
+		// Only a sprint named explicitly is deleted: active, current or next may point elsewhere.
 		switch strings.ToLower(strings.TrimSpace(in.Sprint)) {
 		case "active", "current", "next":
 			return nil, nil, i18n.Invalid("err.mcp.delete_sprint", in.Sprint)
@@ -1700,16 +1693,14 @@ func newMCPServer(st *store.Store, svc *service.Service, instructions string) *m
 }
 
 func McpHandler(st *store.Store, svc *service.Service) http.Handler {
-	// The server is stateless and every request carries the URL and headers of the connection, so choosing
-	// by request keeps one set for the whole session.
+	// The server is stateless and each request carries the connection's URL and headers, so choosing by request
+	// keeps one set for the whole session.
 	servers := map[string]*mcp.Server{setAll: NewMCPServer(st, svc)}
 	for _, set := range roleSets {
 		servers[set] = newSetServer(st, svc, set)
 	}
-	// Защита SDK от DNS rebinding срабатывает, только когда соединение пришло
-	// на localhost, — за пробросом порта Docker оно приходит с моста, и защита
-	// молчит. Host проверяет hostGuard для всего сервиса, Origin —
-	// CrossOriginProtection, токен — requireAuth (main.go).
+	// The SDK's DNS rebinding guard is silent behind Docker port forwarding. hostGuard checks Host,
+	// CrossOriginProtection checks Origin and requireAuth the token.
 	return mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		set, err := requestedSet(r)
 		if err != nil {
@@ -1720,7 +1711,7 @@ func McpHandler(st *store.Store, svc *service.Service) http.Handler {
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true})
 }
 
-// The decoded input would hold numbers as float64; the values are taken from the raw arguments, digit for digit.
+// Decoded numbers would be float64, so values are taken from the raw arguments digit for digit.
 func rawFields(req *mcp.CallToolRequest) map[string]json.RawMessage {
 	var a struct {
 		Fields map[string]json.RawMessage `json:"fields"`

@@ -12,13 +12,13 @@ import (
 	"testing"
 )
 
-// их чтение обязано идти через условие видимости
+// reading these tables must go through the visibility condition
 var taskTables = regexp.MustCompile(`(?is)\b(FROM|JOIN)\s+(tasks|task_state|task_keys|task_tags|task_links|entries|entry_revisions|attachments|worklogs|notifications|watchers|versions|sprint_tasks|sprint_members|sprint_burndown|flow_daily)\b`)
 
-// из store/access.go
+// declared in store/access.go
 var visHelpers = set("VisSQL", "VisLit", "AndVis", "AndTaskVis", "visPart", "canSee", "CanSee", "CanSeeTask", "RedactLog", "TaskVisible", "newHiddenView", "scanSprints")
 
-// "пакет/файл:функция" -> почему это не утечка
+// "package/file:function" -> why it does not leak
 var unfiltered = reasons(map[string][]string{
 	"счётчик открытых задач агента: только администратору, для чистки справочника": {"store/agent_repo.go:agentRepo.Facts"},
 	"запуск агента: решение и ключ карточки для программы запуска и журнала, читающему не отдаётся": {
@@ -130,7 +130,6 @@ var unfiltered = reasons(map[string][]string{
 		"store/workflow_repo.go:movableQuery",
 		"store/worklog_repo.go:worklogTx.DeleteWorklog",
 	},
-	"проверка перед стартом: есть ли на доске хоть что-то": {"store/pgstore.go:HoldsBoard"},
 	"только администратору": {
 		"store/user_repo.go:userRepo.LastSeen",
 		"store/workflow_repo.go:workflowRepo.StatusCounts",
@@ -157,14 +156,10 @@ var unfiltered = reasons(map[string][]string{
 	"условие о видимой задаче внутри запроса List": {"jql/jql.go:jqlLabel", "jql/jql.go:jqlSprint", "jql/jql.go:jqlSprintCount"},
 })
 
-// читают всю доску по роли файла
+// they read the whole board because of what the file is for
 var unfilteredFiles = map[string]string{
-	"store/journal_status_ids.go":     "миграции",
-	"store/sprint_tails_migration.go": "миграции",
-	"store/directory_migration.go":    "миграции",
-	"store/assignee_migration.go":     "migration: the whole board is read",
-	"store/demo_repo.go":              "заливка и удаление демо-проекта по его же ключу, только администратор",
-	"store/task_tx.go":                "единица работы: правила и записи задачи, право на которую уже проверено",
+	"store/demo_repo.go": "заливка и удаление демо-проекта по его же ключу, только администратор",
+	"store/task_tx.go":   "единица работы: правила и записи задачи, право на которую уже проверено",
 }
 
 func reasons(byReason map[string][]string) map[string]string {

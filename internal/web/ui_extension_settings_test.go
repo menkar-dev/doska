@@ -13,7 +13,7 @@ func TestBrowserExtensionSettings(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("beta", "Бета")
 		u.login()
-		// installing is for a signed-in person, not for the harness's token
+		// Installing is for a signed-in person, not for the harness token.
 		u.open("/settings/workspace")
 		u.installAsPerson(settingsZip(t, "1", capSettings))
 

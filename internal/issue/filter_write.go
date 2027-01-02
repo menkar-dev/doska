@@ -9,7 +9,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Имена агентов под одним токеном не проверяются: защита от ошибки, не от умысла. Права сценарии не проверяют: anyAuthor приходит параметром.
+// Agent names under one token are not verified: this stops mistakes, not intent.
+// Rights are not checked here; anyAuthor comes as a parameter.
 
 func FilterSubject(id int64) string { return "filter:" + strconv.FormatInt(id, 10) }
 
@@ -27,7 +28,7 @@ func CheckFilterName(v string) (string, error) {
 	return v, nil
 }
 
-// typed — для журнала, stored — статусы номерами.
+// typed goes to the log, stored keeps statuses as numbers.
 func checkJQL(ctx context.Context, q FilterRepo, jql string) (typed, stored string, err error) {
 	typed = strings.TrimSpace(jql)
 	if typed == "" {
@@ -39,7 +40,7 @@ func checkJQL(ctx context.Context, q FilterRepo, jql string) (typed, stored stri
 	return typed, stored, nil
 }
 
-// Скрытый от пишущего отвечает как несуществующий.
+// A filter hidden from the writer answers like a missing one.
 func editedFilter(ctx context.Context, ft FilterTx, id int64) (*SavedFilter, error) {
 	ref := strconv.FormatInt(id, 10)
 	if _, err := LoadFilter(ctx, ft.Visible(), ref); err != nil {
@@ -48,7 +49,7 @@ func editedFilter(ctx context.Context, ft FilterTx, id int64) (*SavedFilter, err
 	return LoadFilter(ctx, ft, ref)
 }
 
-// У скрытого фильтра в отказе нет ни имени, ни номера, ни автора.
+// A refusal about a hidden filter names neither it nor its number or author.
 func nameTaken(ctx context.Context, ft FilterTx, taken *SavedFilter) error {
 	_, found, err := ft.Visible().FilterByName(ctx, taken.Name)
 	switch {

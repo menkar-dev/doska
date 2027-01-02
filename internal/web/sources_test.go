@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// охранные тесты читают код всех пакетов; без тестов и _kit.go
+// Guard tests read the code of all packages, without tests and _kit.go.
 func goSources() []string {
 	var out []string
 	for _, dir := range []string{".", "../store", "../workflow", "../i18n", "../jql", "../view", "../service", "../mcp", "../app", "../issue", "../intake", "../extension"} {
@@ -22,7 +22,7 @@ func goSources() []string {
 	return out
 }
 
-// «x.go» для web, «store/x.go» для остальных
+// "x.go" for web, "store/x.go" for the rest.
 func srcKey(p string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(p, "./"), "../")
 }

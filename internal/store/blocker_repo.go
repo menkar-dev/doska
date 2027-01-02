@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Чтения для записей журнала о блокерах: все — пачками, запроса на запись нет.
+// Reads in batches, never one query per entry.
 type blockerRepo struct{ q Querier }
 
 type storedEvent struct {
@@ -48,7 +48,6 @@ func (r blockerRepo) events(ctx context.Context, ids []int64) ([]storedEvent, er
 	return out, nil
 }
 
-// oldKeys — прежние ключи перенесённых задач.
 func (r blockerRepo) oldKeys(ctx context.Context, keys []string) (map[string]int64, error) {
 	out := map[string]int64{}
 	for part := range slices.Chunk(keys, batchRows) {
@@ -87,7 +86,7 @@ type visibleRefs struct {
 	byKey map[string]issue.BlockerName
 }
 
-// Только видимые читающему задачи из названных номером или нынешним ключом.
+// Only those visible to the reader.
 func (r blockerRepo) tasks(ctx context.Context, ids []int64, prefixes []string, seqs []int64) (visibleRefs, error) {
 	out := visibleRefs{map[int64]issue.BlockerName{}, map[string]issue.BlockerName{}}
 	scan := func(rows *sql.Rows) error {

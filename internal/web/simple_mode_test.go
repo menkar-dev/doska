@@ -52,7 +52,7 @@ const templateColumns = "todo,in_progress,waiting_owner,done,cancelled"
 
 func TestSimpleProjectStartsWithItsOwnColumns(t *testing.T) {
 	_, _, admin := simpleBoard(t)
-	// a shared workflow with the owner's name for it must not get in the way
+	// A shared workflow with the owner's name for it must not get in the way.
 	admin.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "Simple", "copy_from": 1}, 201)
 
 	mode, _ := projectMode(t, admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "plain"}, 201))
@@ -78,7 +78,7 @@ func TestSimpleProjectStartsWithItsOwnColumns(t *testing.T) {
 	admin.want(t, "DELETE", fmt.Sprintf("/api/v1/workflows/%d", wid), nil, 400)
 	admin.want(t, "PATCH", "/api/v1/projects/fair", map[string]any{"mode": "full"}, 400)
 
-	// free movement, and a card in any column
+	// Free movement, and a card in any column.
 	id, path := made(t, admin, map[string]any{"project": "fair"})
 	if s := issueStatus(t, admin, id); s != "todo" {
 		t.Fatalf("lands in %q", s)
@@ -127,7 +127,7 @@ func TestSimpleModeRights(t *testing.T) {
 			t.Errorf("project administrator %s %s: %d %s", c.method, c.path, code, out)
 		}
 	}
-	// its columns are not for outsiders to read either
+	// Outsiders cannot read its columns either.
 	for _, path := range []string{"/api/v1/statuses?limit=200", "/api/v1/meta"} {
 		admin.want(t, "POST", columns, map[string]any{"label": "Zqsecret " + fmt.Sprint(len(path))}, 201)
 		_, out := withToken(t, srv, outsider, "GET", path, nil)
@@ -135,7 +135,7 @@ func TestSimpleModeRights(t *testing.T) {
 			t.Errorf("%s shows the columns of a hidden project", path)
 		}
 	}
-	// nor once the project works by the full mode and the columns only wait
+	// Nor once the project is in full mode and the columns only wait.
 	admin.want(t, "PUT", "/api/v1/projects/fair/mode", map[string]any{"mode": "full"}, 200)
 	for _, path := range []string{"/api/v1/statuses?limit=200", "/api/v1/meta", "/api/v1/workflows?limit=200",
 		"/api/v1/jql/suggest?q=status+%3D+"} {
@@ -170,7 +170,7 @@ func TestSimpleColumnEditing(t *testing.T) {
 	}
 	admin.want(t, "DELETE", columns+"/todo", nil, 200)
 	admin.want(t, "DELETE", columns+"/waiting_owner", nil, 200)
-	// the last column that takes cards stays
+	// The last column that takes cards stays.
 	admin.want(t, "DELETE", columns+"/in_progress", nil, 400)
 	made(t, admin, map[string]any{"project": "fair"})
 	admin.want(t, "POST", "/api/v1/projects/infra/columns", map[string]any{"label": "x"}, 400)
@@ -201,7 +201,7 @@ func TestSwitchToSimpleAndBack(t *testing.T) {
 		t.Fatalf("columns %v, card %s", got, issueStatus(t, admin, waiting))
 	}
 
-	// the columns of the full mode already are as many as allowed
+	// The full mode columns already are the most allowed.
 	admin.want(t, "DELETE", "/api/v1/projects/shop/columns/review", nil, 200)
 	admin.want(t, "POST", "/api/v1/projects/shop/columns", map[string]any{"label": "Ask"}, 201)
 	admin.want(t, "PATCH", wpath, map[string]any{"status": "ask"}, 200)
@@ -270,7 +270,7 @@ func TestSimpleCardIsFoundInFullMode(t *testing.T) {
 func TestStrictWorkflowIsLeftOnlyByTheGlobalAdministrator(t *testing.T) {
 	srv, _, admin := simpleBoard(t)
 	lead, leadID := agentWithRole(t, srv, admin, "bot-lead", "developer")
-	// the standard workflow of the test board is freed of its transitions, so the strict one is made here
+	// The standard workflow of the test board has no transitions, so a strict one is made.
 	var ruled struct{ ID int64 }
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "Ruled", "statuses": []any{
 		map[string]any{"key": "todo", "label": "T", "category": "backlog"},
@@ -323,7 +323,6 @@ func TestProjectAdministratorStaysInOwnProject(t *testing.T) {
 	}
 }
 
-// A template project goes to full and back with exactly the columns it had.
 func TestSimpleRoundTripKeepsTheColumns(t *testing.T) {
 	_, _, admin := simpleBoard(t)
 	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
@@ -427,7 +426,7 @@ func TestMCPSetProjectMode(t *testing.T) {
 		return map[string]any{"author": "claude-a", "project": "fair", "mode": mode, "dry_run": dry}
 	}
 	m.ok("create_project", map[string]any{"author": "claude-a", "key": "fair", "mode": "simple"})
-	// no card has to move
+	// No card has to move.
 	m.ok("set_project_mode", args("full", false))
 	m.ok("set_project_mode", args("simple", false))
 	label := "Ask"

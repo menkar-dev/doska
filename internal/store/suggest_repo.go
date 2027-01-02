@@ -110,7 +110,7 @@ func (r suggestRepo) Statuses(ctx context.Context, projects []string) ([]issue.S
 		where = sqlq.Cat(sqlq.Const(` WHERE w.id IN (SELECT workflow_id FROM projects WHERE key IN (`), sqlq.In(lower),
 			sqlq.Const(`) OR prefix IN (`), sqlq.In(upper), sqlq.Const(`) OR ulower(name) IN (`), sqlq.In(lower), sqlq.Const(`))`))
 	}
-	// статусы процесса только чужих проектов выдали бы их
+	// statuses used by foreign projects only would reveal them
 	own := visPart(ctx, sqlq.Const(` OR w.project_key IN (SELECT key FROM projects WHERE `), sqlq.Const(`key`), sqlq.Const(`)`))
 	if vis := visPart(ctx, sqlq.Const(`(w.id IN (SELECT workflow_id FROM projects WHERE `), sqlq.Const(`key`),
 		sqlq.Cat(sqlq.Const(`)`), own,
@@ -173,7 +173,7 @@ func (r suggestRepo) Projects(ctx context.Context) ([]issue.SuggestProject, erro
 		}
 		out = append(out, p)
 	}
-	// Порядок текста в Postgres зависит от локали базы.
+	// Postgres orders text by the database locale.
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if a.Archived != b.Archived {

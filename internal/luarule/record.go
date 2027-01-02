@@ -8,7 +8,7 @@ import (
 	rt "github.com/arnodel/golua/runtime"
 )
 
-// Call is one call a test file made, its arguments as plain Go data.
+// arguments as plain Go data
 type Call struct {
 	Name string
 	Line int
@@ -17,10 +17,10 @@ type Call struct {
 
 const maxDepth = 16
 
-// Calls copied out are Go memory that the engine does not count.
+// The engine does not count Go memory of the copies.
 const (
 	MaxCalls  = 500
-	maxCopied = 1 << 20 // bytes of one file, a value of any kind counted as valueCost and its text
+	maxCopied = 1 << 20 // bytes per file; a value costs valueCost plus its text
 	valueCost = 32
 )
 
@@ -38,19 +38,19 @@ func (c *copier) pay(n int) error {
 	return nil
 }
 
-// Record runs a file in the same sandbox as a rule and notes its calls of the given functions.
+// Record runs a file in the sandbox of a rule and notes its calls of the named functions.
 func Record(f File, names []string, l Limits) (calls []Call, err error) {
 	r, env := newRuntime()
 	var fns []*rt.GoFunction
 	out := &copier{left: maxCopied}
-	var full error // stays: a script may catch the error and go on
+	var full error // kept, because a script may catch the error and go on
 	for _, name := range names {
 		fns = append(fns, r.SetEnvGoFunc(env, name, func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			if full != nil {
 				return nil, full
 			}
 			call := Call{Name: name}
-			// the outermost line of the file: through a helper of the test, the line that called the helper
+			// the outermost line of the file, which is the caller of a test helper
 			for from := c.Next(); from != nil; from = from.Parent() {
 				if d := from.DebugInfo(); d != nil && d.Source == f.Name && d.CurrentLine > 0 {
 					call.Line = int(d.CurrentLine)
@@ -92,7 +92,7 @@ func Record(f File, names []string, l Limits) (calls []Call, err error) {
 	return calls, err
 }
 
-// value copies a Lua value out. A table with the keys 1..n is a list, one with text keys a map.
+// A table with keys 1..n is a list, one with text keys a map.
 func (c *copier) value(v rt.Value, depth int) (any, error) {
 	if err := c.pay(valueCost); err != nil {
 		return nil, err

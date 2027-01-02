@@ -107,7 +107,7 @@ func (r projectRepo) UsedPrefixes(ctx context.Context, key string) (others, reti
 	if others, err = StringList(ctx, r.q, `SELECT prefix FROM projects WHERE prefix IS NOT NULL AND key <> ?`, key); err != nil {
 		return nil, nil, err
 	}
-	// Свой прежний префикс проект может вернуть: номера в проекте не переиспользуются, старый ключ найдёт ту же задачу.
+	// A project may take back its former prefix: numbers are not reused, so old keys still match.
 	retired, err = StringList(ctx, r.q, `SELECT pfx FROM (SELECT substr(k.key, 1, strpos(k.key, '-') - 1) AS pfx, t.project AS p
 			FROM task_keys k JOIN tasks t ON t.id = k.task_id) x
 		GROUP BY pfx HAVING pfx IS DISTINCT FROM (SELECT prefix FROM projects WHERE key = ?1)
@@ -221,7 +221,7 @@ func (r projectTx) RemoveFlowDaily(ctx context.Context, key string) error {
 	return err
 }
 
-// {"projects": {"<KEY>": {"show_backlog": false}}}; нет записи — панель включена, группы развёрнуты.
+// {"projects": {"<KEY>": {"show_backlog": false}}}; no entry means shown and expanded.
 
 const fieldBoardSettings = "ui_board"
 
@@ -252,7 +252,7 @@ func (r projectRepo) BoardRecs(ctx context.Context) (map[string]issue.BoardRec, 
 	return out, nil
 }
 
-// Новый проект с тем же ключом стартует с панелью.
+// A new project under the same key starts with the defaults.
 func (r projectTx) DropBoardSettings(ctx context.Context, project string) error {
 	var raw string
 	err := r.tx.QueryRowContext(ctx, `SELECT config FROM fields WHERE key = ?`, fieldBoardSettings).Scan(&raw)
@@ -411,7 +411,7 @@ func (r projectTx) PutChecklist(ctx context.Context, field, project string, c is
 	return f.save(ctx, r.tx)
 }
 
-// Новый проект с тем же ключом не должен унаследовать включённый список.
+// A new project under the same key must not inherit an enabled list.
 func (r projectTx) DropChecklistProject(ctx context.Context, project string) error {
 	fs, err := LoadChecklistFields(ctx, r.tx)
 	if err != nil {
@@ -443,7 +443,7 @@ func (r projectTx) NextSeq(ctx context.Context, project string) (*int64, error) 
 	return &n, nil
 }
 
-// Назад номер не двигается.
+// The number never goes back.
 func (r projectTx) SetNextNumber(ctx context.Context, project string, n int64) error {
 	_, err := r.tx.ExecContext(ctx, `UPDATE projects SET next_seq = ? WHERE key = ? AND next_seq < ?`, n, project, n)
 	return err
@@ -480,7 +480,7 @@ func (s *Store) newHiddenView(ctx context.Context) (*hiddenView, error) {
 	return h, rows.Err()
 }
 
-// Ошибка и для невидимого проекта.
+// Errors for an invisible project too.
 func ProjectKeyByRef(ctx context.Context, q Querier, ref string) (string, error) {
 	var key string
 	err := q.QueryRowContext(ctx, `SELECT key FROM projects WHERE key = ulower(?1) OR prefix = upper(?1) OR ulower(name) = ulower(?1)`, ref).Scan(&key)
@@ -490,10 +490,10 @@ func ProjectKeyByRef(ctx context.Context, q Querier, ref string) (string, error)
 	return key, err
 }
 
-// И по прежнему ключу видимой задачи.
+// Also by a former key of a visible issue.
 func (s *Store) PrefixKnown(ctx context.Context, prefix string) bool {
 	var n int
-	// #nosec G202 -- AndVis: ключи проектов проверенного вида
+	// #nosec G202 -- AndVis: project keys of a checked form
 	err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM projects WHERE prefix = ?`+AndVis(ctx, "key")+`) +
 		(SELECT COUNT(*) FROM task_keys k JOIN tasks t ON t.id = k.task_id WHERE k.key LIKE ?`+AndVis(ctx, "t.project")+`)`, prefix, prefix+"-%").Scan(&n)
 	return err == nil && n > 0

@@ -19,8 +19,8 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// тексты, коды и дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run TestUpdateCorpus.
+// Texts, codes and the table dump are compared byte for byte.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run TestUpdateCorpus.
 func TestUpdateCorpus(t *testing.T) {
 	st, err := store.OpenMem(t, 7*24*time.Hour)
 	if err != nil {
@@ -30,7 +30,7 @@ func TestUpdateCorpus(t *testing.T) {
 	st.Now = func() time.Time { return day }
 	ctx := context.Background()
 
-	// в тестовой базе Standard свободный, а переходы нужны
+	// Standard is free in the test database, and transitions are needed.
 	strict, err := st.CreateWorkflow(ctx, store.WorkflowInput{Name: "Strict", Author: "test",
 		Statuses: []workflow.WStatus{
 			{Key: "todo", Label: "Backlog", Color: "#868e96", Category: "backlog"},
@@ -47,7 +47,7 @@ func TestUpdateCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// на kan и fre проверяется переезд
+	// kan and fre check the move.
 	kanban, err := st.CreateWorkflow(ctx, store.WorkflowInput{Name: "Kanban", Author: "test",
 		Statuses: []workflow.WStatus{
 			{Key: "new", Label: "New", Color: "#868e96", Category: "backlog"},
@@ -96,7 +96,7 @@ func TestUpdateCorpus(t *testing.T) {
 		json.Unmarshal(call(t, srv, "POST", "/api/tasks", body, 201), &o)
 		return o.ID
 	}
-	// должна пройти, в эталон не пишется
+	// Has to pass and is not written to the golden file.
 	setup := func(id int64, body map[string]any) {
 		t.Helper()
 		body["author"] = "claude-dev"
@@ -231,7 +231,7 @@ func TestUpdateCorpus(t *testing.T) {
 	patch("sprint active now", s2, map[string]any{"sprint": "active"})
 	patch("sprint leave while in progress", s2, map[string]any{"status": "in_progress"})
 	patch("sprint in active sprint, leave hint", s2, map[string]any{"sprint": "backlog"})
-	setup(s2, map[string]any{"sprint": fmt.Sprint(plan.ID)}) // ушла через To Do — вернуть для следующих случаев
+	setup(s2, map[string]any{"sprint": fmt.Sprint(plan.ID)}) // left through To Do, so return it for the next cases
 	setup(s2, map[string]any{"status": "in_progress"})
 	patch("close and leave active sprint", s2, map[string]any{"status": "done", "sprint": "backlog"})
 	patch("cancel and leave active sprint", s2, map[string]any{"status": "cancelled", "sprint": "backlog"})
@@ -423,7 +423,7 @@ var reItemID = regexp.MustCompile(`"id":\s?"[0-9a-f]{8}"`)
 func stableItemIDs(s string) string {
 	seen := map[string]string{}
 	return reItemID.ReplaceAllStringFunc(s, func(m string) string {
-		id := m[strings.LastIndex(m, `"`)-8 : strings.LastIndex(m, `"`)] // pg печатает jsonb с пробелом после двоеточия
+		id := m[strings.LastIndex(m, `"`)-8 : strings.LastIndex(m, `"`)] // pg prints jsonb with a space after the colon
 		if _, ok := seen[id]; !ok {
 			seen[id] = fmt.Sprintf(`"id":"item%04d"`, len(seen)+1)
 		}

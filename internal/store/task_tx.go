@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Единственное место, где пишутся tasks, task_tags и task_keys, в том числе для других доменов.
+// The only place that writes tasks, task_tags and task_keys, for other domains too.
 type taskTx struct {
 	taskRepo
 	tx    *sql.Tx
@@ -283,7 +283,7 @@ func flagInt(b bool) int {
 	return 0
 }
 
-// Исполнители назначаются отдельно.
+// Assignees are set separately.
 func (t taskTx) InsertImported(ctx context.Context, author string, rows []issue.ImportRow) ([]int64, error) {
 	var by sql.NullInt64
 	if err := t.tx.QueryRowContext(ctx, accountSQL, author).Scan(&by); err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -315,7 +315,7 @@ func (t taskTx) InsertImported(ctx context.Context, author string, rows []issue.
 			args = append(args, r.Title, r.Description, sid, r.Project, r.Priority, due, r.Points, r.Rank,
 				searchText(r.Title, r.Description, "", r.Project), r.Created, r.Updated, doneAt, r.Type, r.Seq, version, by)
 		}
-		// Порядок RETURNING не обещан: номер задачи находится по seq.
+		// The order of RETURNING is not guaranteed, so numbers are matched by seq.
 		// #nosec G202 -- only placeholders, by the number of rows
 		res, err := t.tx.QueryContext(ctx, `INSERT INTO tasks
 			(title, description, status_id, project, priority, due, points, rank, search, created_at, updated_at, done_at, type, seq, fix_version, author_id)
@@ -342,7 +342,7 @@ func (t taskTx) InsertImported(ctx context.Context, author string, rows []issue.
 	return ids, nil
 }
 
-// updated_at не сдвигается: дата из источника сохраняется.
+// updated_at stays, to keep the source date.
 func (t taskTx) SetImportedAssignee(ctx context.Context, who string, ids []int64) error {
 	for part := range slices.Chunk(ids, batchRows) {
 		// #nosec G202 -- only placeholders, by the number of rows
@@ -414,13 +414,13 @@ func (t taskTx) Save(ctx context.Context, id int64, n issue.State) error {
 	return err
 }
 
-// Правка была, но полей не изменила.
+// An edit that changed no fields.
 func (t taskTx) Touch(ctx context.Context, id int64) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET updated_at = ? WHERE id = ?`, t.stamp(), id)
 	return err
 }
 
-// found == false — задачи нет.
+// found == false means no such issue.
 func (t taskTx) TouchAt(ctx context.Context, id int64, at string) (bool, error) {
 	res, err := t.tx.ExecContext(ctx, `UPDATE tasks SET updated_at = ? WHERE id = ?`, at, id)
 	if err != nil {
@@ -435,7 +435,7 @@ func (t taskTx) SetRank(ctx context.Context, id int64, rank string) error {
 	return err
 }
 
-// Сначала временные ключи заведомо выше настоящих, иначе UNIQUE(rank) споткнулся бы о ещё не переписанного соседа. updated_at не трогает.
+// Temporary keys above all real ones first, so UNIQUE(rank) never meets a neighbour. Keeps updated_at.
 func (t taskTx) Rebalance(ctx context.Context) error {
 	rows, err := t.tx.QueryContext(ctx, `SELECT id FROM tasks ORDER BY rank`)
 	if err != nil {
@@ -662,11 +662,6 @@ func (t taskTx) SetSprintStatus(ctx context.Context, task int64, status string) 
 
 func (t taskTx) DetachAll(ctx context.Context, sprint int64) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE tasks SET sprint = NULL WHERE sprint = ?`, sprint)
-	return err
-}
-
-func setSearch(ctx context.Context, tx *sql.Tx, id int64, text string) error {
-	_, err := tx.ExecContext(ctx, `UPDATE tasks SET search = ? WHERE id = ?`, text, id)
 	return err
 }
 

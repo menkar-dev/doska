@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Диалог создания по HTTP: автор — вошедший, статусы — только видимых проектов, наблюдателю кнопок нет.
+// The dialog takes the author from the login, lists statuses of visible projects only and gives a viewer no buttons.
 func TestCreateFormPerUser(t *testing.T) {
 	w, _ := accessSetup(t)
 	page := func(s *sess, path string) string {
@@ -41,7 +41,7 @@ func TestCreateFormPerUser(t *testing.T) {
 	}
 }
 
-// «Следующий» — первый запланированный мимо демо; без него пункт остаётся, но задача в спринт не встаёт.
+// "Next" is the first planned sprint, demo aside; without one the task joins no sprint.
 func TestCreateSprints(t *testing.T) {
 	got := createSprints([]*service.SprintDTO{
 		{ID: 1, Name: "Now", State: "active"}, {ID: 2, Name: "Demo", State: "planned", Demo: true},

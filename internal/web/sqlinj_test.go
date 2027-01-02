@@ -17,13 +17,13 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// и от участника одного проекта: VisSQL/VisLit работают только у не-админа
+// Also as a one-project member: VisSQL and VisLit apply only to non-admins.
 var sqlPayloads = []string{
 	`'`, `''`, `--`, `;`, `"`, `\`, `%`, `_`,
 	`" OR 1=1`, `' OR '1'='1`, `x') OR ('1'='1`, `'; DROP TABLE tasks; --`, `\' OR 1=1 --`, `a" OR "1"="1`,
 }
 
-// участнику infra чужая задача не видна ни в одном ответе
+// A member of infra sees the foreign task in no response.
 const ghostTitle = "ghost-hidden-task"
 
 type sqlEnv struct {
@@ -121,7 +121,7 @@ func wantOne(ok bool) int {
 	return 0
 }
 
-// member — ходить участником infra, не owner
+// member: act as a member of infra, not as owner.
 func sqlWorld(t *testing.T, member bool) sqlEnv {
 	t.Helper()
 	srv, st := usersServer(t, "infra", "hidden")
@@ -144,7 +144,7 @@ func sqlWorld(t *testing.T, member bool) sqlEnv {
 		if code == 201 {
 			e.tagOK[p] = true
 		} else {
-			// ключ проверку метки не прошёл — заводим без неё
+			// the key failed the label check, so create without it
 			lost = append(lost, p)
 			delete(body, "tags")
 			if code, b = post(body); code != 201 {
@@ -178,7 +178,7 @@ func sqlWorld(t *testing.T, member bool) sqlEnv {
 	return e
 }
 
-// при want=1 обязан быть 200: молчаливый отказ фильтра не должен сойти за «найдено»
+// With want=1 it must be 200, so a silent filter refusal does not pass for a find.
 func (e sqlEnv) exact(what, path string, want int, field, p string) {
 	e.t.Helper()
 	code, b := e.get(path)
@@ -281,7 +281,7 @@ func sqlRun(t *testing.T, e sqlEnv) {
 		})
 
 		if e.member {
-			continue // MCP ходит по токену owner
+			continue // MCP runs on the owner token
 		}
 		t.Run("mcp/"+p, func(t *testing.T) {
 			e.t = t
@@ -295,7 +295,7 @@ func sqlRun(t *testing.T, e sqlEnv) {
 					return
 				}
 				rs := rows(t, []byte(txt))
-				if len(rs) != want && !(want < 0 && len(rs) > 0) { // want<0 — «хотя бы одна»
+				if len(rs) != want && !(want < 0 && len(rs) > 0) { // want<0 means at least one
 					t.Fatalf("%s %v: строк %d, ждали %d: %s", name, args, len(rs), want, txt)
 				}
 				for _, r := range rs {
@@ -415,7 +415,7 @@ func TestSQLIdentifierWhitelists(t *testing.T) {
 	}
 }
 
-// ключ проекта вписывается в SQL литералом, поэтому не-слаг отбрасывается: виден меньше, а не больше
+// The project key goes into SQL as a literal, so a non-slug is dropped: less visible, never more.
 func TestVisLitDropsNonSlugKeys(t *testing.T) {
 	ctx := store.WithPrincipal(context.Background(), &store.Principal{Roles: map[string]string{"a'b": store.RoleEditor, "ok": store.RoleEditor, "x') OR ('1": store.RoleViewer}})
 	got := store.VisLit(ctx, "t.project")

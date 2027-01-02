@@ -38,9 +38,7 @@ var socialWrites = []struct {
 	{"entries", writeTable("entries"), map[string]bool{"entry_repo.go": true, "journal_status_ids.go": true}},
 }
 
-var kitSocialWrites = map[string]string{
-	"sprint_tails_kit.go": "фикстура базы до миграции хвостов закрытых спринтов",
-}
+var kitSocialWrites = map[string]string{}
 
 const socialSQLMsg = "вне репозитория"
 
@@ -116,7 +114,7 @@ func TestStoreHasNoSocialDecisions(t *testing.T) {
 	}
 }
 
-// Иначе сторож смотрел бы не на тот файл.
+// Otherwise the guard would watch the wrong file.
 func TestSocialRepositoriesWriteTheirTables(t *testing.T) {
 	fset := token.NewFileSet()
 	written := map[string]bool{}

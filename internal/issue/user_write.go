@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Права проверяет сервис до вызова.
+// The service checks rights before the call.
 
 func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserInput) (int64, error) {
 	name := NormUsername(in.Username)
@@ -48,7 +48,7 @@ func CreateUser(ctx context.Context, units UserUnits, h PasswordHasher, in UserI
 		if taken {
 			return i18n.Conflict("err.conflict.user_exists", name)
 		}
-		// Занятое имя заперлось бы для токена и отдало бы пользователю чужие записи.
+		// A taken name would be locked out of tokens and would hand the user another's entries.
 		if taken, err = users.AuthorTaken(ctx, name); err != nil {
 			return err
 		}
@@ -68,7 +68,7 @@ func byOwner(ctx context.Context) bool {
 	return p != nil && p.Owner
 }
 
-// SetLang is a person's own choice, so nothing is written to the journal of settings.
+// A person's own choice, so it is not journaled in the settings log.
 func SetLang(ctx context.Context, units UserUnits, userID int64, lang string) error {
 	if !i18n.ValidLang(lang) {
 		return i18n.Invalid("err.users.lang", strings.Join(i18n.Langs, ", "))
@@ -76,7 +76,8 @@ func SetLang(ctx context.Context, units UserUnits, userID int64, lang string) er
 	return units.Write(ctx, func(u UserUnit) error { return u.UserTx().SetUserLang(ctx, userID, lang) })
 }
 
-// Право администратора проверяет вызывающий: этим пользуются и свой пароль, и -set-password без принципала. Пароль owner меняется только из самой учётной записи, у агента пароля нет.
+// The caller checks the admin right, as own password and -set-password (no principal) share this.
+// The owner password changes only from its own account; an agent has none.
 func SetPassword(ctx context.Context, units UserUnits, h PasswordHasher, username, pw string, revokeTokens bool) error {
 	return setPassword(ctx, units, h, username, pw, revokeTokens, false)
 }
@@ -138,7 +139,7 @@ func setPassword(ctx context.Context, units UserUnits, h PasswordHasher, usernam
 	})
 }
 
-// Только если пароля ещё нет.
+// Only if there is no password yet.
 func SeedOwnerPassword(ctx context.Context, units UserUnits, r UserRepo, h PasswordHasher, pw string) (bool, error) {
 	o, err := LoadOwner(ctx, r)
 	if err != nil || o.HasPassword || pw == "" {
@@ -147,7 +148,7 @@ func SeedOwnerPassword(ctx context.Context, units UserUnits, r UserRepo, h Passw
 	return true, SetPasswordOnServer(ctx, units, h, o.Username, pw, true)
 }
 
-// Без пароля войти можно только токеном сервиса; DOSKA_ADMIN_PASSWORD задаёт его сразу.
+// Without a password only the service token gets in; DOSKA_ADMIN_PASSWORD sets one right away.
 func EnsureOwner(ctx context.Context, units UserUnits, r UserRepo) error {
 	err := units.Write(ctx, func(u UserUnit) error {
 		_, found, err := u.UserTx().OwnerRow(ctx)
@@ -182,11 +183,11 @@ func displayName(v string) (string, error) {
 	return v, nil
 }
 
-// как у прочих коротких полей
+// as for other short fields
 const maxAuthor = 200
 
-// В уже заведённых проектах роль выдают отдельно; в новых агент сразу Developer (CreateProject).
-// author is the signature; an empty display name shows it.
+// In existing projects the role is granted separately; in new ones an agent is a Developer (CreateProject).
+// author is the signature, which an empty display name shows.
 func CreateAgent(ctx context.Context, units UserUnits, author, display, role string) (int64, error) {
 	author, role = strings.TrimSpace(author), strings.ToLower(strings.TrimSpace(role))
 	if role != "" && !agentRoleRE.MatchString(role) {
@@ -230,7 +231,8 @@ func CreateAgent(ctx context.Context, units UserUnits, author, display, role str
 	return id, err
 }
 
-// Блокировка отзывает сессии; последнего администратора не отключить и не понизить. Роль и блокировка owner неизменны; агента администратором делает только owner.
+// Blocking revokes sessions; the last administrator cannot be disabled or demoted. The owner's role and
+// block are fixed, and only owner makes an agent an administrator.
 func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) error {
 	if p.Role != nil && *p.Role != RoleAdmin && *p.Role != RoleMember {
 		return i18n.Invalid("err.users.role")
@@ -303,7 +305,7 @@ func UpdateUser(ctx context.Context, units UserUnits, id int64, p UserPatch) err
 	})
 }
 
-// Пустая роль снимает доступ.
+// An empty role removes access.
 func SetMember(ctx context.Context, units UserUnits, r UserRepo, checkProject func(context.Context, string) error, project string, userID int64, role string) error {
 	if role != "" && role != RoleEditor && role != RoleViewer {
 		return i18n.Invalid("err.users.project_role")
@@ -368,7 +370,8 @@ func OpenSession(ctx context.Context, units UserUnits, userID int64, byToken boo
 	return id, err
 }
 
-// Метка знакомого браузера — строка sessions с id не из hex: прекращаются все входы — прекращается и она. Входом не служит.
+// A known-browser mark is a sessions row with a non-hex id, so ending all sign-ins ends it too.
+// It is no sign-in.
 const knownMarkPrefix = "k"
 
 func OpenKnownMark(ctx context.Context, units UserUnits, userID int64, replaced string, issued, expires time.Time) (string, error) {
@@ -392,7 +395,7 @@ func OpenKnownMark(ctx context.Context, units UserUnits, userID int64, replaced 
 	return id, err
 }
 
-// Унесённая cookie после этого мертва.
+// A stolen cookie is dead after this.
 func CloseSession(ctx context.Context, units UserUnits, id string) error {
 	return units.Write(ctx, func(u UserUnit) error { return u.SessionTx().DeleteSession(ctx, id) })
 }

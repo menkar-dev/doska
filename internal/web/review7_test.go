@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// освежает время файла: уборка считает срок от него
+// Refreshes the file time, which cleanup counts the age from.
 func TestRepublishTouchesExistingFile(t *testing.T) {
 	s, srv := filesStore(t, 1<<20)
 	id := store.Mk(t, s, "x")

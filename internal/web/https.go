@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// С HTTPSOnly вход по cookie только по https (Secure, __Host-, HSTS). Loopback-имя в Host остаётся как без настройки, чтобы не запереться на самой машине.
+// With HTTPSOnly the login cookie needs https (Secure, __Host-, HSTS). A loopback Host keeps plain http,
+// so the machine cannot lock itself out.
 
 const hostCookiePrefix = "__Host-"
 
@@ -17,7 +18,7 @@ func (c Config) secure(r *http.Request) bool {
 	if !(c.TrustForwardedProto || c.HTTPSOnly) || !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
 		return false
 	}
-	// названы доверенные прокси — заголовку верим только от них
+	// with trusted proxies the header counts only from them
 	if c.HTTPSOnly && len(c.TrustedProxies) > 0 {
 		peer, ok := parseHop(r.RemoteAddr)
 		return ok && c.trustedProxy(peer)
@@ -31,7 +32,7 @@ func loopbackName(host string) bool {
 	return h == "localhost" || (ip != nil && ip.IsLoopback())
 }
 
-// не только эту машину
+// more than this machine
 func ExternalHosts(allowed []string) bool {
 	for _, h := range allowed {
 		if !loopbackName(h) {
@@ -41,7 +42,7 @@ func ExternalHosts(allowed []string) bool {
 	return false
 }
 
-// false — cookie не выдаётся и не принимается
+// false: the cookie is neither issued nor accepted
 func (c Config) sessionCookieName(r *http.Request) (string, bool) {
 	switch {
 	case !c.HTTPSOnly:
@@ -52,7 +53,7 @@ func (c Config) sessionCookieName(r *http.Request) (string, bool) {
 	return authCookie, loopbackName(r.Host)
 }
 
-// что бы ни поставил обработчик
+// whatever the handler set
 type noStore struct{ http.ResponseWriter }
 
 func (w noStore) set() { w.Header().Set("Cache-Control", "no-store") }

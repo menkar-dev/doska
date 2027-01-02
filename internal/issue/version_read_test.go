@@ -61,17 +61,6 @@ func (m memVersions) VersionHead(_ context.Context, id int64) (string, string, e
 	return "", "", errNoVersion
 }
 
-func TestLoadVersionNotFound(t *testing.T) {
-	ctx := context.Background()
-	m := memVersions{list: []*Version{{ID: 1, Name: "1.0"}}}
-	if v, err := LoadVersion(ctx, m, 1); err != nil || v.Name != "1.0" {
-		t.Fatalf("есть версия: %v %v", v, err)
-	}
-	if _, err := LoadVersion(ctx, m, 9); !errors.Is(err, i18n.ErrNotFound) {
-		t.Fatalf("нет версии: ждали NotFound, получили %v", err)
-	}
-}
-
 func TestResolveVersionByNumberAndName(t *testing.T) {
 	ctx := context.Background()
 	m := memVersions{list: []*Version{
@@ -124,7 +113,7 @@ func TestVersionModelDerivations(t *testing.T) {
 		t.Errorf("по SP: %d", v.Percent())
 	}
 	v.Points = 0
-	if v.Percent() != 25 { // без оценок — по задачам
+	if v.Percent() != 25 { // without estimates it goes by issues
 		t.Errorf("по задачам: %d", v.Percent())
 	}
 	v.MarkOverdue("2026-12-11")

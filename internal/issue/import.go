@@ -15,7 +15,7 @@ import (
 	"github.com/menkar-dev/doska/internal/intake"
 )
 
-// Мимо правил создания: статус любой, переходы, WIP и DoR/DoD не применяются, уведомлений нет.
+// The rules of creation are skipped: any status, no transitions, WIP or DoR/DoD, no notifications.
 
 func PreviewImport(ctx context.Context, r ImportReads, b *intake.Batch, spec ImportSpec) (*ImportPlan, error) {
 	spec = selfPeople(ctx, spec)
@@ -26,7 +26,6 @@ func PreviewImport(ctx context.Context, r ImportReads, b *intake.Batch, spec Imp
 	return PlanImport(facts, b, spec)
 }
 
-// "me" in the people mapping is the one who imports.
 func selfPeople(ctx context.Context, spec ImportSpec) ImportSpec {
 	spec.People = maps.Clone(spec.People)
 	for name, who := range spec.People {
@@ -37,7 +36,7 @@ func selfPeople(ctx context.Context, spec ImportSpec) ImportSpec {
 	return spec
 }
 
-// Планирует вне блокировки записи, под ней только сверяет, что доска та же. Иной fingerprint — отказ.
+// Plans outside the write lock and only checks under it that the board is the same. Another fingerprint is refused.
 func RunImport(ctx context.Context, reads ImportReads, units AdminRepo, b *intake.Batch, spec ImportSpec, fingerprint, author string) (*ImportPlan, error) {
 	author = AuthorOr(author)
 	spec = selfPeople(ctx, spec)
@@ -71,7 +70,7 @@ func RunImport(ctx context.Context, reads ImportReads, units AdminRepo, b *intak
 	return plan, nil
 }
 
-// Предпросмотр прошёл, значит отказ правил — из-за изменения доски.
+// The preview passed, so a rule refuses now only because the board changed.
 func boardChanged(err error) error {
 	if errors.Is(err, i18n.ErrInvalid) || errors.Is(err, i18n.ErrConflict) || errors.Is(err, i18n.ErrNotFound) {
 		return i18n.Conflict("err.import.changed_why", i18n.Nested(err))
@@ -212,7 +211,7 @@ func writeImport(ctx context.Context, atx AdminTx, p *ImportPlan, author string)
 	if err := tx.AppendImportedComments(ctx, author, said); err != nil {
 		return err
 	}
-	// Первая запись делает автора наблюдателем, а исполнителя ещё нет — так никого не будят.
+	// The first write makes the author a watcher while there is no assignee yet, so nobody is woken.
 	if err := tx.RemoveImportWatchers(ctx, created); err != nil {
 		return err
 	}

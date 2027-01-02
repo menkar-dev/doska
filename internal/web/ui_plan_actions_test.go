@@ -13,7 +13,7 @@ func (u *U) planRow(taskID int64) string {
 	return `li.sp-row[data-id="` + id(taskID) + `"]`
 }
 
-// мышь в harness без модификаторов
+// The harness mouse has no modifiers.
 func (u *U) shiftClick(sel string) {
 	u.js(`document.querySelector(`+jsq(sel)+`).dispatchEvent(new MouseEvent("click", {bubbles: true, shiftKey: true}))`, nil)
 }
@@ -33,23 +33,10 @@ func TestBrowserPlanAddOneClick(t *testing.T) {
 	})
 }
 
-func TestBrowserPlanRemoveToBacklog(t *testing.T) {
-	uiTest(t, func(u *U) {
-		w := planSetup(u, false, 12)
-		u.login()
-		u.open("/sprints/plan")
-		u.click(u.planRow(w.todo.ID) + " button[data-plan-remove]")
-		u.waitToast("left Sprint 4 and is back in Backlog (To Do → Backlog)", false)
-		if got := u.get(w.todo.ID); got.SprintID != nil || got.Status != "backlog" {
-			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
-		}
-	})
-}
-
 func TestBrowserPlanRemoveStartedRefused(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := planSetup(u, false, 12)
-		u.patch(w.wip.ID, map[string]any{"status": "review"}) // отсюда в To Do не шагнуть
+		u.patch(w.wip.ID, map[string]any{"status": "review"}) // from here there is no step to To Do
 		u.login()
 		u.open("/sprints/plan")
 		btn := u.planRow(w.wip.ID) + " button[data-plan-remove]"
@@ -81,7 +68,7 @@ func TestBrowserPlanMultiselect(t *testing.T) {
 		u.click(box(w.b1.ID))
 		u.click(box(w.b2.ID))
 		u.wait("панель выбора", `!document.querySelector("[data-plan-bar]").hidden && document.querySelector("[data-plan-count]").textContent === "2 selected · 8 SP"`)
-		// ёмкость 12, velocity 5
+		// Capacity 12, velocity 5.
 		u.wait("штриховка и предупреждение", `!document.querySelector(".cap-bar i.add").hidden && document.querySelector("[data-cap-warn]").textContent.includes("With the 2 selected: 14 / 12 SP, 2 over capacity and 9 over velocity")`)
 		u.click(box(w.todo.ID))
 		u.wait("одна сторона", `document.querySelectorAll("input.pick:checked").length === 1 && document.querySelector("[data-cap-add]").parentElement.hidden`)
@@ -124,7 +111,7 @@ func TestBrowserPlanPicker(t *testing.T) {
 		if got := u.get(w.b1.ID); got.SprintID == nil || *got.SprintID != w.next.ID || got.Status != "ready" {
 			u.Errorf("в Sprint 5: %v %s", got.SprintID, got.Status)
 		}
-		u.js(`document.activeElement.blur()`, nil) // j из keys.js не срабатывает на кнопке
+		u.js(`document.activeElement.blur()`, nil) // j of keys.js does not work on a button
 		u.key("j")
 		u.key("Shift+A")
 		u.wait("выбор открыт", `!!document.activeElement.matches(".combo input[role=combobox]")`)
@@ -145,6 +132,10 @@ func TestBrowserPlanUndo(t *testing.T) {
 			u.Errorf("тост без role=status: %q", r)
 		}
 		u.click(u.planRow(w.todo.ID) + " button[data-plan-remove]")
+		u.waitToast("left Sprint 4 and is back in Backlog (To Do → Backlog)", false)
+		if got := u.get(w.todo.ID); got.SprintID != nil || got.Status != "backlog" {
+			u.Errorf("после снятия: %v %s", got.SprintID, got.Status)
+		}
 		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
 		u.click("#toast .toast-undo")
 		u.waitToast("Undone", false)
@@ -193,7 +184,7 @@ func TestBrowserPlanUndoGroupAtomicR5S7(t *testing.T) {
 		u.click(u.planRow(w.b2.ID) + " input.pick")
 		u.click("[data-plan-bulk-add]")
 		u.wait("Undo в тосте", `!!document.querySelector("#toast .toast-undo")`)
-		u.patch(w.b2.ID, map[string]any{"title": "Changed meanwhile"}) // вторую тронули
+		u.patch(w.b2.ID, map[string]any{"title": "Changed meanwhile"}) // the second one was changed
 		u.click("#toast .toast-undo")
 		u.wait("отказ 409 показан", `document.getElementById("toast").classList.contains("bad")`)
 		for _, tk := range []*service.TaskDTO{w.b1, w.b2} {

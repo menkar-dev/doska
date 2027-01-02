@@ -1,19 +1,19 @@
-// на сервер не уходят
+// saved searches do not go to the server
 (() => {
   "use strict";
   const TB = window.TB;
   const main = document.getElementById("main");
   if (!TB || !main.querySelector("[data-ss-side]")) return;
   const MAX = 5;
-  // ключ по пользователю: на общем браузере чужие запросы (и имена скрытых проектов) не показываем
+  // per user: a shared browser must not show others' queries and names of hidden projects
   const KEY = "tb.saved.recent." + (document.body.dataset.me || "");
-  // #main подменяется: ссылки на узлы не держим
+  // #main is replaced, so no node references are kept
   const side = () => main.querySelector("[data-ss-side]");
 
   const load = () => {
     try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x).slice(0, MAX) : []; } catch (_) { return []; }
   };
-  const store = (list) => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (_) { /* приватный режим */ } };
+  const store = (list) => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (_) { /* private mode */ } };
 
   const cur = side().dataset.ssJql;
   let recent = load();
@@ -59,6 +59,5 @@
     if (to) to.focus();
   });
 
-  // «Recent» рисуем заново
   TB.hooks.push({ save() { return null; }, restore() { render(); } });
 })();

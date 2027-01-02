@@ -90,7 +90,7 @@ func planOp(t *testing.T, st *store.Store) ruleOp {
 	}}
 }
 
-// bad — без отметок, good — с обязательным пунктом (необязательный не считается).
+// bad has no ticks, good has the required item ticked (the optional one does not count).
 func TestTransitionRulesMatrix(t *testing.T) {
 	cases := []struct {
 		field, label, from, to string
@@ -102,7 +102,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 		for _, mode := range []string{"none", "warn", "block"} {
 			ops := ruleOps(c.to)
 			if c.field == store.FieldDoR {
-				ops = append(ops, ruleOp{name: "plan"}) // спринт нужен свой
+				ops = append(ops, ruleOp{name: "plan"}) // needs a sprint of its own
 			}
 			for i := range ops {
 				op := ops[i]
@@ -119,7 +119,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 					dry := strings.HasSuffix(op.name, "dryrun")
 					target := c.to
 					if op.name == "plan" {
-						target = "ready" // вход в спринт переводит Backlog в To Do
+						target = "ready" // entering a sprint moves Backlog to To Do
 					}
 					unchanged := func() {
 						t.Helper()
@@ -157,7 +157,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 						unchanged()
 						return
 					}
-					// и у «чистой» задачи тоже
+					// the clean issue too
 					if !errors.Is(err, i18n.ErrConflict) || !strings.Contains(err.Error(), "Tests green") || !strings.Contains(err.Error(), "ack_warnings") {
 						t.Fatalf("warn без ack: %v", err)
 					}
@@ -166,7 +166,7 @@ func TestTransitionRulesMatrix(t *testing.T) {
 					if err != nil {
 						t.Fatalf("warn с ack: %v", err)
 					}
-					if op.name != "bulk" { // Bulk не отдаёт итог пакета
+					if op.name != "bulk" { // Bulk does not return the batch result
 						if len(warned) != 1 || warned[0] != bad.ID {
 							t.Fatalf("предупреждения: %v, ждали только #%d", warned, bad.ID)
 						}
@@ -188,80 +188,4 @@ func TestTransitionRulesMatrix(t *testing.T) {
 			}
 		}
 	}
-}
-
-// в infra DoD в режиме none, чтобы сидеть без проверок
-func seedChecklistJQL(t *testing.T, s *store.Store) map[string]int64 {
-	t.Helper()
-	ctx := context.Background()
-	if _, err := s.CreateProject(ctx, store.ProjectInput{Key: "web", Author: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.SetChecklists(ctx, "infra", map[string]store.ChecklistCfg{store.FieldDoD: {Enabled: true, Mode: "none"}}, "test"); err != nil {
-		t.Fatal(err)
-	}
-	ids := map[string]int64{}
-	for _, c := range []struct {
-		key, project string
-		tick         []string
-	}{{"x", "infra", []string{"tests"}}, {"y", "infra", nil}, {"z", "infra", []string{"docs"}}, {"w", "web", nil}, {"v", "infra", nil}} {
-		id := store.Mk(t, s, c.key, func(n *store.NewTask) { n.Project = c.project })
-		ids[c.key] = id
-		if c.key == "v" {
-			continue
-		}
-		var add []store.ChecklistNew
-		for _, it := range store.RuleItems {
-			add = append(add, store.ChecklistNew{Text: it.Text, Required: it.Required})
-		}
-		if c.project == "infra" {
-			got, err := s.Update(ctx, id, store.Patch{Fields: map[string]store.ChecklistOps{store.FieldDoD: {Add: add}}, Author: "test"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var check []string
-			for i, it := range got.Fields[store.FieldDoD].Items {
-				for _, x := range c.tick {
-					if store.RuleItems[i].ID == x {
-						check = append(check, it.ID)
-					}
-				}
-			}
-			if len(check) > 0 {
-				if _, err := s.Update(ctx, id, store.Patch{Fields: map[string]store.ChecklistOps{store.FieldDoD: {Check: check}}, Author: "test"}); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-	}
-	return ids
-}
-
-var checklistJQLCases = []struct{ jql, want string }{
-	{`dod = met`, "x v"},
-	{`dod = unmet`, "y z"},
-	{`dod != met`, "y z w"},
-	{`dod != unmet`, "x w v"},
-	{`dod IS EMPTY`, "w v"},
-	{`dod IS NOT EMPTY`, "x y z"},
-	{`dod IN (met, unmet)`, "x y z v"},
-	{`dor = met`, ""},
-	{`dor = unmet`, ""},
-	{`dor IS EMPTY`, "x y z w v"},
-	{`dor != met`, "x y z w v"},
-	{`dod = met AND project = infra`, "x v"},
-	{`NOT dod = met AND project = infra`, "y z"},
-}
-
-func titlesOf(t *testing.T, s *store.Store, jql string) string {
-	t.Helper()
-	res, err := s.Search(context.Background(), store.SearchInput{JQL: jql + " ORDER BY created"})
-	if err != nil {
-		t.Fatalf("%s: %v", jql, err)
-	}
-	var out []string
-	for _, x := range res.Tasks {
-		out = append(out, x.Title)
-	}
-	return strings.Join(out, " ")
 }

@@ -86,12 +86,12 @@ func TestGitReport(t *testing.T) {
 			t.Fatalf("token %q: %d", bad, code)
 		}
 	}
-	// the repository token opens nothing else
+	// The repository token opens nothing else.
 	if code, _ := withToken(t, e.srv, token, "GET", "/api/v1/issues", nil); code != 401 {
 		t.Fatalf("issues with a repository token: %d", code)
 	}
 
-	// the branch names one issue, a commit names it, another and a foreign one
+	// The branch names one issue, a commit names it, another one and a foreign one.
 	message := gitMsg("greenhouse-api", strings.ToLower(k1)+"-soil", true, nil,
 		[2]string{shaA, "Threshold <script>alert(1)</script>\n\nalso " + k2 + " and " + kz},
 		[2]string{shaB, "Valve"})
@@ -109,13 +109,13 @@ func TestGitReport(t *testing.T) {
 	if n := e.count(t, fmt.Sprintf(`SELECT COUNT(*) FROM git_branches WHERE task_id = %d`, alien)); n != 0 {
 		t.Fatal("a branch on the foreign issue")
 	}
-	// a foreign key answers like a missing one
+	// A foreign key answers like a missing one.
 	code, out := gitPost(t, e.srv.URL, token, gitMsg("greenhouse-api", kz+"-x", true, nil, [2]string{shaC, kz}))
 	code2, out2 := gitPost(t, e.srv.URL, token, gitMsg("greenhouse-api", "ZZ-999-x", true, nil, [2]string{shaC, "ZZ-999"}))
 	if code != code2 || out != out2 || links(alien) != 0 {
 		t.Fatalf("foreign %d %q, missing %d %q", code, out, code2, out2)
 	}
-	// the name is bound by the first report
+	// The first report binds the name.
 	gitPost(t, e.srv.URL, token, gitMsg("other-name", "main", true, nil))
 	if n := e.count(t, `SELECT COUNT(*) FROM git_repos WHERE name = 'greenhouse-api'`); n != 1 {
 		t.Fatal("the repository was renamed")
@@ -168,7 +168,6 @@ func TestGitReport(t *testing.T) {
 		}
 	}
 
-	// amend, a deleted branch with commits and one without
 	gitPost(t, e.srv.URL, token, gitMsg("greenhouse-api", strings.ToLower(k1)+"-soil", true, []string{"gone " + shaB}))
 	if links(one) != 1 {
 		t.Fatalf("after gone: %d", links(one))
@@ -181,7 +180,7 @@ func TestGitReport(t *testing.T) {
 		t.Fatalf("branches %d -> %d", before, branches())
 	}
 
-	// a second clone of the same repository reads as one
+	// A second clone of the same repository reads as one.
 	_, clone := gitConnect(t, e, "infra")
 	gitPost(t, e.srv.URL, clone, gitMsg("greenhouse-api", strings.ToLower(k1)+"-soil", true, nil, [2]string{shaA, "Threshold"}))
 	raw = e.admin.want(t, "GET", "/api/v1/issues/"+k1, nil, 200)
@@ -190,7 +189,7 @@ func TestGitReport(t *testing.T) {
 		t.Fatalf("clones: %s", raw)
 	}
 
-	// neither another project's administrator nor a removed repository
+	// Refused: another project's administrator and a removed repository.
 	if code, out := withToken(t, e.srv, e.actors[0].token, "GET", "/api/v1/projects/zebra/git/repos", nil); code != 404 {
 		t.Fatalf("foreign settings: %d %s", code, out)
 	}
@@ -223,7 +222,7 @@ func TestGitLimits(t *testing.T) {
 	}
 	repoID, token := gitConnect(t, e, "infra")
 
-	// the number counts the commits the answer leaves out
+	// The number counts the commits the answer leaves out.
 	var commits [][2]string
 	for i := range 25 {
 		commits = append(commits, [2]string{fmt.Sprintf("%040x", i+1), fmt.Sprintf("step %d", i)})
@@ -235,7 +234,7 @@ func TestGitLimits(t *testing.T) {
 		t.Fatal("not all commits are counted")
 	}
 
-	// an archived project: nothing is written, nothing is removed
+	// In an archived project nothing is written or removed.
 	state := func() string {
 		var last, committed string
 		store.Must(t, e.st.DB.QueryRow(`SELECT last_at, committed_at FROM git_repos WHERE last_at IS NOT NULL`).Scan(&last, &committed))
@@ -254,7 +253,7 @@ func TestGitLimits(t *testing.T) {
 		t.Fatalf("an archived project changed: %s -> %s", before, after)
 	}
 
-	// accepted reports run out too, for one repository only
+	// Accepted reports are limited too, per repository.
 	_, other := gitConnect(t, e, "zebra")
 	limited := false
 	for i := 0; i < gitBurst+200 && !limited; i++ {

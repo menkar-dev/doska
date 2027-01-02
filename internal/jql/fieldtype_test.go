@@ -2,7 +2,7 @@ package jql
 
 import "testing"
 
-// У полей без условия JQL класса нет — там проверяется только вид.
+// Fields without a JQL condition have no class, so only the kind is checked.
 func TestFieldTypeMatchesClass(t *testing.T) {
 	allowed := map[fieldClass][]FieldType{
 		fcEnum:        {FieldEnum, FieldUser, FieldKey},

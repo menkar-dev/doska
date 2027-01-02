@@ -5,7 +5,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// postponed: the sprint left for "next" answers under its own name.
+// The sprint left for "next" answers under its own name.
 func postponed(err error) error {
 	if re, ok := err.(*RuledError); ok && re.Rules[0] == RuleSprintLeave {
 		return ruled(RuleSprintPostpone, re.Err)
@@ -18,7 +18,7 @@ type Placed struct {
 	Handle                                     string
 }
 
-// Одно правило на все пути; вызывается, когда спринт сменился, а статус явно не задан. "" — статус не меняется.
+// One rule for all paths, used when the sprint changes without an explicit status. "" keeps the status.
 func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error) {
 	if workflow.IsClosed(t.Category) {
 		if t.SprintState == "active" {
@@ -26,7 +26,7 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 		}
 		return "", nil
 	}
-	// the sprint of a simple project goes on unseen: it never moves a card
+	// the sprint of a simple project never moves a card
 	if wf.Project != "" {
 		return "", nil
 	}
@@ -34,7 +34,7 @@ func SprintMoveStatus(wf *workflow.Workflow, t Placed, to *int64) (string, error
 		if t.Category != "backlog" {
 			return "", nil
 		}
-		// Только очередь: работу правило не начинает.
+		// Only to the queue: the rule does not start work.
 		return wf.SprintEnterStatus(t.Status), nil
 	}
 	if t.Category == "backlog" {

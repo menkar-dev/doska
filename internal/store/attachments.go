@@ -21,20 +21,17 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Файл пишется до записи в базу (tmp + rename): упавшая транзакция оставляет только сироту для gc,
-// строки без файла не бывает.
+// The file is written before the row, so a failed transaction leaves only an orphan for the GC.
 
 type Files struct {
 	Dir string
 	Max int64
-	// Total — предел на все вложения вместе (разные файлы), байт; 0 — без предела.
+	// Total limits the bytes of all distinct files, 0 for no limit.
 	Total int64
-	// Keep — сколько хранить файл, на который больше нет строк: не меньше
-	// срока резервных копий, иначе восстановленная база не нашла бы файлов.
+	// Keep is how long a file without rows stays. It must cover the age of database backups.
 	Keep time.Duration
-	// pub — публикация файла: от появления под именем содержимого до коммита строки. Откат и
-	// уборка ждут её, иначе удалили бы файл, на который ссылается параллельная загрузка.
-	// Порядок: pub, затем Store.mu.
+	// pub guards publishing a file up to the commit of its row, so that rollback and GC cannot delete it.
+	// Lock order: pub, then Store.mu.
 	pub sync.Mutex
 }
 
@@ -52,7 +49,7 @@ type staged struct {
 	head []byte
 }
 
-// Читает не больше Max+1 байт: годится ли размер, решает internal/issue.
+// reads at most Max+1 bytes, internal/issue judges the size
 func (f *Files) put(r io.Reader) (st *staged, err error) {
 	tmp, err := os.CreateTemp(f.Dir, ".upload-*")
 	if err != nil {
@@ -95,8 +92,8 @@ func (f *Files) put(r io.Reader) (st *staged, err error) {
 	return &staged{tmp: tmp.Name(), sum: hex.EncodeToString(h.Sum(nil)), size: size, head: head}, nil
 }
 
-// publish ставит содержимое под его имя (вызывать под pub). Файл уже есть — содержимое то же
-// (имя — хэш): только освежаем время, от него считается срок уборки.
+// publish moves the content under its hash name (call under pub). An existing file only gets a fresh mtime,
+// which the GC counts from.
 func (f *Files) publish(st *staged) (created bool, err error) {
 	final := filepath.Join(f.Dir, st.sum)
 	if _, err := os.Stat(final); err == nil {
@@ -122,8 +119,7 @@ func (f *Files) Open(a *issue.Attachment) (*os.File, error) {
 
 var ErrNoFiles = issue.ErrNoFiles
 
-// keptNote — сколько ещё лежит файлов без строк (их держат копии базы до
-// ротации): в квоту они не входят, но место на диске занимают.
+// files without rows are kept for the backups: outside the quota, but they take disk space
 func (f *Files) keptNote(ctx context.Context, q Querier) string {
 	var n int
 	var total int64
@@ -144,16 +140,15 @@ func (f *Files) keptNote(ctx context.Context, q Querier) string {
 
 const AttachPerTask = issue.AttachPerTask
 
-// contentName — имя файла содержимого: SHA-256 в hex. Уборка трогает только
-// такие файлы и свои недописанные .upload-*: чужое в каталоге не её дело.
+// The GC touches only these names (SHA-256 hex) and its own .upload-* files.
 var contentName = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// База, восстановленная из старой копии, не должна остаться без файлов моложе Keep.
+// A database restored from an old copy must not lose files younger than Keep.
 func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	if s.Files == nil {
 		return 0, nil
 	}
-	s.Files.pub.Lock() // не между появлением файла и строкой на него
+	s.Files.pub.Lock() // not between a file appearing and its row
 	defer s.Files.pub.Unlock()
 	sums, err := usedHashes(ctx, s.DB)
 	if err != nil {
@@ -172,10 +167,10 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 		return 0, err
 	}
 	keep := s.Files.Keep
-	// Пустая или чужая база не знает ни одного файла, кроме демо — судить, какие из них лишние, не по чему.
+	// An empty or foreign database knows no files but the demo's and cannot judge which are extra.
 	own := func(h string) bool { return !demo.Builtin(h) }
 	unknown := !slices.ContainsFunc(sums, own) && !slices.ContainsFunc(slices.Collect(maps.Keys(orphanSince)), own)
-	// После восстановления из старой копии файлы новее неё стали «ничьими»: держим их обычный срок.
+	// After a restore, newer files look ownerless and get the usual term.
 	at, err := runRepo{q: s.DB}.RestoredAt(ctx)
 	if err != nil {
 		return 0, err
@@ -204,7 +199,7 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 				continue
 			}
 			since, ok := orphanSince[name]
-			if !ok { // время файла не говорит, когда он стал ничьим: срок идёт с этой встречи
+			if !ok { // the term starts at this sighting, as the file time does not tell when it lost its owner
 				if err := noteOrphan(ctx, s.DB, name); err != nil {
 					return n, err
 				}
@@ -227,7 +222,7 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	switch {
 	case spared > 0 && unknown:
 		log.Printf("уборка вложений пропущена: в базе нет ни одного вложения (демо не в счёт), а файлов в каталоге %d — они не тронуты; "+
-			"проверьте DB_PATH/DATABASE_URL или восстановите базу из копии", spared)
+			"проверьте DATA_DIR/DATABASE_URL или восстановите базу из копии", spared)
 	case spared > 0:
 		log.Printf("уборка вложений отложена: база восстановлена из копии %s, файлов без записи %d держатся ещё %s",
 			at, spared, (keep - time.Since(restored)).Round(time.Hour))
@@ -235,8 +230,7 @@ func (s *Store) GCFiles(ctx context.Context, grace time.Duration) (int, error) {
 	return n, nil
 }
 
-// CheckAttachDir — каталог вложений не совпадает с каталогом данных и
-// не содержит его: уборка не должна видеть чужие файлы.
+// CheckAttachDir refuses a directory that overlaps the data ones: the GC must not see other files.
 func CheckAttachDir(attach string, others ...string) error {
 	a, err := filepath.Abs(attach)
 	if err != nil {
@@ -259,7 +253,7 @@ type attachFiles struct{ s *Store }
 
 var _ issue.AttachFiles = attachFiles{}
 
-// AttachFiles — каталог файлов содержимого; без каталога (Files == nil) вложения выключены.
+// AttachFiles is the content file store. Attachments are off when Files is nil.
 func (s *Store) AttachFiles() issue.AttachFiles { return attachFiles{s} }
 
 func (f attachFiles) Limits() (issue.AttachLimits, bool) {
@@ -289,7 +283,7 @@ func (f attachFiles) Publish(u *issue.Upload) (bool, func(), error) {
 	return created, f.s.Files.pub.Unlock, nil
 }
 
-// Уборка файлов идёт и после отмены запроса: клиент мог закрыть вкладку, а файл остался бы до суточной.
+// The client may have gone, and the file must not wait for the daily GC.
 func (f attachFiles) DropUnused(ctx context.Context, sum string) {
 	f.s.dropUnusedLocked(context.WithoutCancel(ctx), sum)
 }
@@ -307,7 +301,7 @@ func (f attachFiles) Open(a *issue.Attachment) (io.ReadCloser, error) {
 	return r, nil
 }
 
-// dropUnusedLocked — удалить файл, если на него нет строки (отказ после записи файла). Вызывать под Files.pub.
+// dropUnusedLocked deletes a file that no row refers to. Call under Files.pub.
 func (s *Store) dropUnusedLocked(ctx context.Context, sum string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

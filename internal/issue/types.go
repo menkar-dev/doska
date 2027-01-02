@@ -23,11 +23,11 @@ type TaskType struct {
 	Color   string   `json:"-"`
 	Icon    string   `json:"-"`
 	Aliases []string `json:"-"`
-	// an archived type stays on the issues that have it and is offered to no other
+	// an archived type stays on its issues and is offered to no other
 	Archived bool `json:"archived,omitempty"`
 }
 
-// Name is the label in the language: a type that still has its standard name is translated by the catalog.
+// A type with its standard name is translated by the catalogue.
 func (t TaskType) Name(lang string) string {
 	k := "type." + t.Key
 	if en := i18n.Tr(i18n.DefaultLng, k); en != k && en == t.Label {
@@ -36,13 +36,11 @@ func (t TaskType) Name(lang string) string {
 	return t.Label
 }
 
-// Text lets a type stand as an argument of a message.
 func (t TaskType) Text(lang string) string { return t.Name(lang) }
 
-// Types is the dictionary in its order.
 type Types []TaskType
 
-// Find gives a placeholder of the standard level for a key the dictionary does not have.
+// An unknown key gives a placeholder of the standard level.
 func (ts Types) Find(key string) (TaskType, bool) {
 	for _, t := range ts {
 		if t.Key == key {
@@ -70,7 +68,6 @@ func (ts Types) Keys() []string {
 	return out
 }
 
-// At are the types of the level.
 func (ts Types) At(level int) Types {
 	out := Types{}
 	for _, t := range ts {
@@ -104,20 +101,19 @@ func (ts typeNames) Text(lang string) string {
 	return strings.Join(out, ", ")
 }
 
-// lastStandard: no other type of the standard level is left to offer.
+// True when no other type of the standard level is on offer.
 func (ts Types) lastStandard(key string) bool {
 	return !slices.ContainsFunc(ts, func(t TaskType) bool { return t.Key != key && t.Level == LevelStandard && !t.Archived })
 }
 
-// StandardKey is the key when v is exactly one of a new board: a filter needs no dictionary for it, the key of a type
-// never changes.
+// Only exact keys of a new board: a filter needs no dictionary for them, as a type key never changes.
 func StandardKey(v string) (string, bool) {
 	v = strings.ToLower(strings.TrimSpace(v))
 	_, ok := StandardTypes.Find(v)
 	return v, ok
 }
 
-// Norm takes a key, an alias or a name. Empty stays empty: the caller decides.
+// Accepts a key, an alias or a name. Empty stays empty, the caller decides.
 func (ts Types) Norm(v string) (string, error) {
 	v = strings.ToLower(strings.TrimSpace(v))
 	if v == "" {
@@ -145,7 +141,7 @@ func (ts Types) choice() any {
 	return i18n.M{Key: i18n.Key("err.type.or").Key, Args: []any{strings.Join(keys[:len(keys)-1], ", "), keys[len(keys)-1]}}
 }
 
-// ProjectTypes is the set of a project; an empty one allows every type.
+// An empty set allows every type.
 type ProjectTypes struct {
 	Types   []string `json:"types"`
 	Default string   `json:"default,omitempty"`
@@ -155,7 +151,7 @@ func (p ProjectTypes) Allows(key string) bool {
 	return len(p.Types) == 0 || slices.Contains(p.Types, key)
 }
 
-// NewProjectTypes is what a project starts with: the built-in types still on offer, task by default.
+// The built-in types still on offer, task by default.
 func NewProjectTypes(ts Types) ProjectTypes {
 	offered := ProjectTypes{}.Filter(ts)
 	var out ProjectTypes
@@ -164,7 +160,7 @@ func NewProjectTypes(ts Types) ProjectTypes {
 			out.Types = append(out.Types, t.Key)
 		}
 	}
-	// task is gone or archived: the first standard type stands in
+	// task is gone or archived, so the first standard type stands in
 	for _, key := range append([]string{StandardTypes[0].Key}, offered.OfLevel(LevelStandard)...) {
 		if t, ok := offered.Find(key); ok {
 			if !slices.Contains(out.Types, t.Key) {
@@ -177,10 +173,8 @@ func NewProjectTypes(ts Types) ProjectTypes {
 	return out
 }
 
-// Offers is whether an issue of the project may take the type.
 func (p ProjectTypes) Offers(t TaskType) bool { return !t.Archived && p.Allows(t.Key) }
 
-// Filter keeps the types on offer.
 func (p ProjectTypes) Filter(ts Types) Types {
 	out := Types{}
 	for _, t := range ts {
@@ -191,13 +185,11 @@ func (p ProjectTypes) Filter(ts Types) Types {
 	return out
 }
 
-// TypeReads is what a decision about a type needs.
 type TypeReads interface {
 	Types(ctx context.Context) (Types, error)
 	ProjectTypes(ctx context.Context, project string) (ProjectTypes, error)
 }
 
-// CheckProjectType refuses a type outside the set of the project.
 func CheckProjectType(ts Types, set ProjectTypes, project, typ string) error {
 	t, _ := ts.Find(typ)
 	if t.Archived {
@@ -209,8 +201,8 @@ func CheckProjectType(ts Types, set ProjectTypes, project, typ string) error {
 	return i18n.Invalid("err.type.not_in_project", project, t, strings.Join(set.Filter(ts).Keys(), ", "))
 }
 
-// ChildType is the type of a new issue nobody named: under nothing and under the top level — the default of the
-// project or its first standard type, under anything else — a subtask. parentLevel is -1 without a parent.
+// The type of a new issue nobody named: at the top the project default or first standard type, else a
+// subtask. parentLevel is -1 without a parent.
 func ChildType(ts Types, set ProjectTypes, parentLevel int) string {
 	want := LevelStandard
 	if parentLevel >= 0 && parentLevel < LevelTop {
@@ -232,7 +224,7 @@ func ChildType(ts Types, set ProjectTypes, parentLevel int) string {
 	return ""
 }
 
-// StandardTypes is the dictionary as a new board has it, for code that works without a database.
+// For code that works without a database.
 var StandardTypes = func() Types {
 	std := func(key string, level int, color, icon string, aliases ...string) TaskType {
 		return TaskType{Key: key, Label: i18n.Tr(i18n.DefaultLng, "type."+key), Level: level, Color: color, Icon: icon, Aliases: aliases}

@@ -1,6 +1,6 @@
 package issue
 
-// Без JSON-тегов: форма наружу — service.VersionDTO.
+// No JSON tags: service.VersionDTO is the outward form.
 type Version struct {
 	ID          int64
 	Project     string
@@ -10,7 +10,7 @@ type Version struct {
 	ReleaseDate string
 	Status      string
 	ReleasedAt  string
-	// Отменённые не считаются ни в итог, ни в готовое.
+	// Cancelled ones count neither in total nor in done.
 	Tasks       int
 	Done        int
 	Open        int
@@ -20,7 +20,7 @@ type Version struct {
 	Overdue     bool
 }
 
-// Без оценок — по числу задач.
+// Without estimates it goes by the number of issues.
 func (v *Version) Percent() int {
 	if v.Points > 0 {
 		return v.DonePoints * 100 / v.Points

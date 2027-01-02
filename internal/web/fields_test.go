@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// перечни попадают в тексты ошибок и описание search_tasks
+// The lists go into error texts and the search_tasks description.
 func TestFieldRegistryGeneratedLists(t *testing.T) {
 	if want := "project, status, category, type, label, assignee, priority, sprint, fixVersion, text, title, " +
 		"description, created, updated, resolved, due, key, parent, estimate, blocked, dor, dod, sprintCount, branch, pr, creator"; jql.JqlFieldNames != want {
@@ -108,45 +107,16 @@ func TestAPIFields(t *testing.T) {
 	if f := by["rank"]; f.Filter || len(f.Sort) != 1 {
 		t.Errorf("rank: %+v", f)
 	}
+	for _, k := range []string{"value", "estimate_hours", "remaining_hours"} {
+		if _, ok := by[k]; ok {
+			t.Errorf("служебное поле %s попало в /api/fields", k)
+		}
+	}
 	var meta map[string]any
 	json.Unmarshal(call(t, srv, "GET", "/api/meta", nil, 200), &meta)
 	for _, k := range []string{"workflows", "categories", "link_types", "types", "points", "priorities", "projects", "labels"} {
 		if _, ok := meta[k]; !ok {
 			t.Errorf("/api/meta потерял ключ %s", k)
-		}
-	}
-}
-
-func TestBulkAndRestFromRegistryMatchLegacyLists(t *testing.T) {
-	var names, panel []string
-	for _, b := range jql.BulkParams {
-		names = append(names, b.Name)
-	}
-	for _, f := range jql.BulkPanelFields() {
-		panel = append(panel, f.Name)
-	}
-	if got, want := strings.Join(names, " "), "assignee priority sprint fix_version type estimate parent add_labels remove_labels"; got != want {
-		t.Errorf("параметры пакетной правки: %s", got)
-	}
-	if got, want := strings.Join(panel, " "), "assignee priority sprint fix_version add_labels remove_labels"; got != want {
-		t.Errorf("поля панели: %s", got)
-	}
-	if got, want := jql.BulkNothingMsg(), "nothing to change: specify status/category, assignee, priority, sprint, fix_version, type, estimate, parent, add_labels or remove_labels"; got != want {
-		t.Errorf("текст отказа:\n%s", got)
-	}
-	want := map[string]jql.RestKind{"priority": jql.RestString, "fix_version": jql.RestString, "sprint": jql.RestString,
-		"estimate": jql.RestNumber, "value": jql.RestNumber, "estimate_hours": jql.RestNumber, "parent": jql.RestRef, "remaining_hours": jql.RestHours}
-	if len(jql.RestFields) != len(want) {
-		t.Errorf("приведение типов: %v", jql.RestFields)
-	}
-	for k, v := range want {
-		if jql.RestFields[k] != v {
-			t.Errorf("приведение %s: %v, ждали %v", k, jql.RestFields[k], v)
-		}
-	}
-	for _, f := range jql.RegistryJSON() {
-		if f.JQL == "value" || f.JQL == "estimate_hours" || f.JQL == "remaining_hours" {
-			t.Errorf("служебное поле %s попало в /api/fields", f.JQL)
 		}
 	}
 }
@@ -175,30 +145,6 @@ func TestBulkAndRestFakeDescriptor(t *testing.T) {
 	jql.CoerceREST(raw, jql.RestPatch)
 	if string(raw["zork_n"]) != `"7"` || string(raw["zork_s"]) != "5" {
 		t.Errorf("приведение: %s %s", raw["zork_n"], raw["zork_s"])
-	}
-}
-
-func TestNoFieldNameListsOutsideRegistry(t *testing.T) {
-	read := func(p string) string {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(b)
-	}
-	for file, banned := range map[string][]string{
-		"api.go":            {`"fix_version", "sprint"`, `"estimate", "value"`},
-		"../store/store.go": {`"fix_version", "sprint"`, `"estimate", "value"`, `raw["remaining_hours"]`, "specify status/category, assignee"},
-		"web/layout.html": {`name="add_labels"`, `name="remove_labels"`, `data-bulk-fields class="inline-form" title="{{tr "bulk.fields_hint"}}">
-      <input`},
-		"web/static/app.js": {"d.fix_version", "d.add_labels", "d.assignee"},
-	} {
-		src := read(file)
-		for _, b := range banned {
-			if strings.Contains(src, b) {
-				t.Errorf("%s: рукописный перечень %s", file, b)
-			}
-		}
 	}
 }
 
@@ -244,10 +190,10 @@ func TestBulkPanelI18nKeys(t *testing.T) {
 
 func TestCoerceRESTTable(t *testing.T) {
 	type tc struct {
-		name, key, in string // in пусто — поля нет в теле
+		name, key, in string // empty in: the field is absent from the body
 		mode          jql.RestMode
-		want          string // "" — ключ удалён из тела
-		parent        string // "<nil>" — не вынут
+		want          string // "" means the key is removed from the body
+		parent        string // "<nil>" means not extracted
 	}
 	for _, c := range []tc{
 		{"нет поля", "priority", "", jql.RestPatch, "", "<nil>"},

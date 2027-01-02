@@ -8,7 +8,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Выбранный язык, иначе en; с токеном можно Accept-Language: у интерфейса браузер слал бы его сам и без куки давал русские тосты на английской странице.
+// The chosen language, else en. Accept-Language counts only with a token: a browser without the cookie would get
+// Russian toasts on an English page.
 func apiLang(r *http.Request) string {
 	if l := chosenLang(r); l != "" {
 		return l
@@ -25,7 +26,7 @@ func apiLang(r *http.Request) string {
 	return i18n.DefaultLng
 }
 
-// запрос, брошенный клиентом, — не сбой
+// a request dropped by the client is no failure
 func logFailure(r *http.Request, code int, err error) {
 	if code != http.StatusInternalServerError || i18n.Abandoned(r.Context(), err) {
 		return

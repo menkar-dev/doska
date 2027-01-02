@@ -185,7 +185,7 @@ func TestSessionIdleTimeout(t *testing.T) {
 	_, exp = sessionTimes(t, st)
 	near("обращение продлевает", exp, time.Now().Add(service.SessionIdle))
 
-	// вход без срока простоя живёт 30 дней: первое обращение ставит общий срок
+	// A login with no idle deadline lives 30 days; the first request sets the common deadline.
 	setSession(t, st, time.Now().Add(-time.Hour), time.Now().Add(service.SessionTTL-time.Hour))
 	owner.want(t, "GET", "/api/v1/ping", nil, 204)
 	_, exp = sessionTimes(t, st)

@@ -23,12 +23,12 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// what a test file may take to build its cases
+// limits of a test file building its cases
 var testLimits = luarule.Limits{Time: time.Second, Memory: 64 << 20}
 
 const maxBlockers = 1000 // each becomes a link of the made-up issue
 
-// Board is the made-up board of one test file.
+// one per test file
 type Board struct {
 	Project  string
 	Today    string
@@ -36,7 +36,7 @@ type Board struct {
 	issues   []*neighbour
 }
 
-// standard_workflow.json of the board; a test holds them together
+// standard_workflow.json of the board; a test keeps them equal
 var StandardStatuses = []workflow.WStatus{
 	{Key: "to_do", Label: "To Do", Category: "backlog"},
 	{Key: "in_progress", Label: "In Progress", Category: "active"},
@@ -55,7 +55,6 @@ func (b *Board) status(key string) *workflow.WStatus {
 	return &b.Statuses[i]
 }
 
-// Case is one change of status and what the rule is expected to say.
 type Case struct {
 	File string
 	Line int
@@ -75,13 +74,13 @@ type Case struct {
 	Text     string
 }
 
-// Answer of the rule to a case; Kind is "pass", "warn", "refuse" or "broken".
+// Kind is "pass", "warn", "refuse" or "broken".
 type Answer struct {
 	Kind, Text string
 	Printed    string
 }
 
-// Cases reads tests/*.lua of the folder, in the order of the files.
+// in the order of the files
 func Cases(dir string) ([]*Case, error) {
 	entries, err := os.ReadDir(filepath.Join(dir, testsDir))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -269,7 +268,7 @@ func (c *Case) values(settings []extension.Setting) (map[string]any, string, err
 	return values, missing, nil
 }
 
-// Run puts a case to the package the way a write of the board does: its event, its limits, its reading of the answer.
+// Run treats a case like a write of the board: its event, limits and reading of the answer.
 func Run(b *Built, c *Case) (Answer, error) {
 	a, broken, err := askRule(b, c)
 	if broken.Key != "" {
@@ -320,8 +319,8 @@ func askRule(b *Built, c *Case) (a Answer, broken i18n.M, err error) {
 	return a, broken, nil
 }
 
-// together is how the board puts the answers of several checks: a refusal goes before the warnings, which make one
-// question. A broken rule is what its author has to see first.
+// Combines answers as the board does: a refusal beats warnings, which make one question.
+// A broken rule wins, so its author sees it first.
 func together(got []issue.RuleAnswer) (out Answer, broken i18n.M) {
 	out.Kind = issue.RulePass
 	for _, a := range got {
@@ -337,7 +336,7 @@ func together(got []issue.RuleAnswer) (out Answer, broken i18n.M) {
 	return out, broken
 }
 
-// decode moves a value of a test into its Go form through JSON, over what is already there.
+// decodes through JSON over what is already there
 func decode(v, into any) error {
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -448,7 +447,6 @@ func (c *Case) facts() (*facts, issue.Change, error) {
 	return f, change, nil
 }
 
-// facts answers the board's questions about one made-up issue.
 type facts struct {
 	made     *Board
 	tags     []string

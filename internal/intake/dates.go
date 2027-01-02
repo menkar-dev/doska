@@ -8,7 +8,7 @@ import (
 
 type dateFormat struct {
 	name, layout string
-	// предлагается, только когда не подошёл ни один основной
+	// offered only when no primary format fits
 	fallback bool
 }
 
@@ -43,7 +43,7 @@ var reTime = regexp.MustCompile(`^(.*?)(?:[ T]+(\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?
 var ruMonths = strings.NewReplacer("янв", "Jan", "фев", "Feb", "мар", "Mar", "апр", "Apr", "мая", "May", "май", "May",
 	"июн", "Jun", "июл", "Jul", "авг", "Aug", "сен", "Sep", "окт", "Oct", "ноя", "Nov", "дек", "Dec")
 
-// без пояса действует loc
+// loc applies when the value has no zone
 func ParseDate(value, name string, loc *time.Location) (time.Time, bool) {
 	for _, f := range dateFormats {
 		if f.name == name {
@@ -88,13 +88,13 @@ func parseWith(value, layout string, loc *time.Location) (time.Time, bool) {
 }
 
 type DateGuess struct {
-	// пусто — выбрать должен человек (или дат нет)
+	// empty when a person has to choose, or there are no dates
 	Format     string
 	Candidates []string
 	Total      int
 }
 
-// если подходят и день-месяц, и месяц-день, выбора нет
+// no choice when both day-month and month-day fit
 func SuggestDates(values []string) DateGuess {
 	var g DateGuess
 	var seen []string

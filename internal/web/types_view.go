@@ -18,10 +18,9 @@ func init() {
 	maps.Copy(funcs, typeFuncs(i18n.DefaultLng, issue.StandardTypes))
 }
 
-// typeFuncs draw a type by its key with the dictionary of the page.
 func typeFuncs(lang string, types issue.Types) template.FuncMap {
 	label := func(key string) string { return types.Name(lang, key) }
-	// a key nobody has is drawn as a task
+	// an unknown key is drawn as a task
 	find := func(key string) issue.TaskType {
 		t, ok := types.Find(key)
 		if !ok {
@@ -35,11 +34,10 @@ func typeFuncs(lang string, types issue.Types) template.FuncMap {
 		"typeColor": func(key string) string { return store.TypeColor(find(key)) },
 		"isTop":     func(key string) bool { return types.Level(key) == issue.LevelTop },
 		"isSub":     func(key string) bool { return types.Level(key) == issue.LevelSub },
-		// whether the project has a type for subtasks
 		"hasSub": func(sets map[string]issue.ProjectTypes, project string) bool {
 			return len(sets[project].Filter(types).At(issue.LevelSub)) > 0
 		},
-		// the types of the project, every one without a project
+		// types of the project, all of them without a project
 		"typesOf": func(sets map[string]issue.ProjectTypes, project string) issue.Types {
 			return sets[project].Filter(types)
 		},
@@ -49,7 +47,7 @@ func typeFuncs(lang string, types issue.Types) template.FuncMap {
 			}
 			return ""
 		},
-		// the first top type the project has; empty when it has none
+		// empty when the project has no top type
 		"topType": func(sets map[string]issue.ProjectTypes, project string) string {
 			own := sets[project].Filter(types).OfLevel(issue.LevelTop)
 			if len(own) == 0 {
@@ -68,7 +66,7 @@ func setsJSON(sets map[string]issue.ProjectTypes) string {
 	return string(b)
 }
 
-// typesOfPage reads the dictionary once for a page, with the sets of the projects the page lists and of no others.
+// Read once per page, with sets for the listed projects only.
 func (a *app) typesOfPage(ctx context.Context, projects []*service.ProjectDTO) (issue.Types, map[string]issue.ProjectTypes) {
 	types, err := a.store.Types(ctx)
 	if err != nil {
@@ -96,14 +94,14 @@ func (a *app) typesOfPage(ctx context.Context, projects []*service.ProjectDTO) (
 	return types, out
 }
 
-// typeLine is a row of the list of types; IconKey is empty for an icon that is no ready pictogram.
+// IconKey is empty for an icon that is no ready pictogram.
 type typeLine struct {
 	service.IssueTypeDTO
 	IconKey string
-	Names   []string // of the first projects that have the type
+	Names   []string // first projects that have the type
 	More    int
 	All     bool
-	Data    string // the keys of the projects, for the window
+	Data    string // project keys, for the window
 }
 
 type pictogramView struct {
@@ -112,8 +110,7 @@ type pictogramView struct {
 }
 
 type typeSection struct {
-	Lines []typeLine
-	// the projects the window of a type chooses from
+	Lines      []typeLine
 	Projects   []*service.ProjectDTO
 	Pictograms []pictogramView
 }
@@ -124,7 +121,7 @@ func (a *app) typeSection(ctx context.Context, projects []*service.ProjectDTO) (
 		return nil, err
 	}
 	out := &typeSection{}
-	// a simple project shows nothing of types, an archived one takes no change
+	// a simple project shows no types, an archived one takes no change
 	for _, p := range projects {
 		if p.Mode != "simple" && !p.Archived {
 			out.Projects = append(out.Projects, p)
@@ -133,7 +130,7 @@ func (a *app) typeSection(ctx context.Context, projects []*service.ProjectDTO) (
 	for _, p := range issue.Pictograms {
 		out.Pictograms = append(out.Pictograms, pictogramView{p.Key, store.TypeIcon(issue.TaskType{Icon: p.Body})})
 	}
-	// the archived ones stay last: the arrows move a row among the others
+	// archived ones stay last, the arrows move a row among the others
 	slices.SortStableFunc(types, func(a, b service.IssueTypeDTO) int {
 		if a.Archived == b.Archived {
 			return 0
@@ -174,7 +171,7 @@ type projectTypeRow struct {
 	Default           bool
 }
 
-// projectTypeRows are the types on offer and the archived ones the project still names.
+// Types on offer plus archived ones the project still uses.
 func (a *app) projectTypeRows(ctx context.Context, project string) ([]projectTypeRow, error) {
 	set, err := a.svc.Types().Project(ctx, project)
 	if err != nil {

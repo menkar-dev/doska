@@ -63,7 +63,7 @@ func (s *LabelService) Update(ctx context.Context, key string, in LabelInputDTO)
 	return s.Get(ctx, key)
 }
 
-// число — задачи архивных проектов, которые слияние не тронуло
+// The count is the issues of archived projects that the merge left alone.
 func (s *LabelService) Merge(ctx context.Context, from, into, author string) (*LabelDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (s *LabelService) Merge(ctx context.Context, from, into, author string) (*L
 	return l, err
 }
 
-// confirm — число задач; skipped — задачи архивных проектов
+// confirm is the number of issues; skipped are those of archived projects.
 func (s *LabelService) Delete(ctx context.Context, key string, confirm int, author string) (skipped int, err error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return 0, err

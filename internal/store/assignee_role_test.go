@@ -10,13 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// An administrator's change that moves nobody's rights: the standard scheme step leaves such a scheme alone.
-func changeDefaultScheme(t *testing.T, db *sql.DB) {
-	t.Helper()
-	MustExec(t, db, `INSERT INTO roles(key, name) VALUES ('bystander', 'Bystander')`)
-	MustExec(t, db, `INSERT INTO scheme_grants(scheme_id, permission, role) SELECT id, 'browse', 'bystander' FROM permission_schemes WHERE is_default`)
-}
-
 // A member by name, one through a group and the grants they stand on.
 func seedRightsBefore(t *testing.T, db *sql.DB) []string {
 	t.Helper()
@@ -50,20 +43,4 @@ func effectiveRights(t *testing.T, db *sql.DB) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-func checkAssigneeRole(t *testing.T, s *Store, before []string) {
-	t.Helper()
-	if got := effectiveRights(t, s.DB); !slices.Equal(got, before) || len(got) == 0 {
-		t.Errorf("rights: %v, were %v", got, before)
-	}
-	if got := memberRefsStrings(t, s.DB, grantRows+` WHERE g.role = '@assignee' AND s.name <> 'Limited contributor'`); len(got) != 0 {
-		t.Errorf("@assignee grants after the upgrade: %v", got)
-	}
-	if got := memberRefsStrings(t, s.DB, `SELECT key FROM roles WHERE key = '@assignee'`); len(got) != 1 {
-		t.Errorf("the role row: %v", got)
-	}
-	if _, err := s.DB.Exec(`INSERT INTO project_role_members(project, user_id, role) VALUES ('alpha', 71, '@assignee')`); err == nil {
-		t.Error("a member of @assignee was stored")
-	}
 }

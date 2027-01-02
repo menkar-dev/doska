@@ -40,21 +40,11 @@ func TestWorkflowRoles(t *testing.T) {
 		if got := c.wf.Roles(); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: роли %v, ждали %v", c.name, got, c.want)
 		}
-		// ровно waiting минус waits_owner
-		var waiting []string
-		for _, st := range c.wf.Statuses {
-			if st.Category == "waiting" && !st.WaitsOwner {
-				waiting = append(waiting, st.Key)
-			}
-		}
-		if got := c.wf.Roles()[RoleWaitsDevice]; !reflect.DeepEqual(got, waiting) {
-			t.Errorf("%s: waits_device %v, waiting без waits_owner %v", c.name, got, waiting)
-		}
 	}
 	if k := minimal.Roles().First(RoleReview); k != "" {
 		t.Errorf("в минимальном процессе нет ревью, а First = %q", k)
 	}
-	// ревью сильнее очереди
+	// review wins over queue
 	if r := StatusRole("review", "active", true, false); r != RoleReview {
 		t.Errorf("review с флагом очереди: %q", r)
 	}

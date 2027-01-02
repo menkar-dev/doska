@@ -13,20 +13,20 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// ignored — переданные, но не изменившие задачу: перечитывать карточку не нужно.
+// ignored: passed but changed nothing, so there is no need to reread the card.
 
 type shortOut struct {
-	ID        *int64   `json:"id,omitempty"` // только create
+	ID        *int64   `json:"id,omitempty"` // create only
 	Key       string   `json:"key"`
 	Status    string   `json:"status,omitempty"`
 	UpdatedAt string   `json:"updated_at,omitempty"`
 	Changed   []string `json:"changed"`
 	Ignored   []string `json:"ignored"`
-	CommentID *int64   `json:"comment_id,omitempty"` // только add_comment
+	CommentID *int64   `json:"comment_id,omitempty"` // add_comment only
 	Warnings  []string `json:"warnings,omitempty"`
 }
 
-// не описывают правку задачи
+// do not describe a change of the issue
 var writeMeta = map[string]bool{
 	"id": true, "ids": true, "author": true, "verbose": true, "dry_run": true, "ack_warnings": true,
 	"create_labels": true, "if_updated_at": true, "reason": true,
@@ -50,7 +50,7 @@ func fieldsJSON(t *store.Task) string {
 	return string(b)
 }
 
-// Поля без сравнения (comment, blocked_by) считаются применёнными: иначе была бы ошибка.
+// Fields without a comparison (comment, blocked_by) count as applied, else it would be an error.
 var writeCmp = map[string]func(*store.Task) any{
 	"type": func(t *store.Task) any { return t.Type }, "title": func(t *store.Task) any { return t.Title },
 	"description": func(t *store.Task) any { return t.Description }, "status": func(t *store.Task) any { return t.Status },
@@ -74,10 +74,10 @@ func init() {
 	}
 }
 
-// меняются и как следствие другой правки (спринт двигает статус)
+// also change as a side effect (a sprint moves the status)
 var implicitKeys = []string{"status", "sprint", "project", "assignee", "parent", "estimate", "tags"}
 
-// без null и false; zeroAbsent — ещё без пустых строк, нулей и списков (формы без omitempty)
+// Drops null and false, with zeroAbsent also empty strings, zeros and lists (forms without omitempty).
 func RequestedKeys(v any, zeroAbsent bool) []string {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -150,7 +150,7 @@ func shortOf(before, after *store.Task, req []string) shortOut {
 	return o
 }
 
-// приоритет «до» -1, чтобы P0 считался заданным; after == nil — создана, но не перечиталась
+// The old priority is -1, so P0 counts as set. A nil after means created but not read back.
 func ShortNew(id int64, after *store.Task, req []string) shortOut {
 	if after == nil {
 		return shortOut{ID: &id, Key: "#" + strconv.FormatInt(id, 10), Changed: req, Ignored: []string{}}
@@ -160,7 +160,7 @@ func ShortNew(id int64, after *store.Task, req []string) shortOut {
 	return o
 }
 
-// after == nil — запись прошла, а перечитать не вышло
+// nil after: the write succeeded, the read back failed
 func ShortUpdate(before, after *store.Task, req []string) shortOut {
 	if after == nil {
 		return shortOut{Key: before.Handle(), Changed: req, Ignored: []string{}}
@@ -168,7 +168,7 @@ func ShortUpdate(before, after *store.Task, req []string) shortOut {
 	return shortOf(before, after, req)
 }
 
-// Parent разбирается отдельно (json:"-")
+// Parent is handled separately (json:"-")
 func PatchKeys(p service.TaskPatchDTO) []string {
 	keys := RequestedKeys(p, false)
 	if p.Parent != nil && !HasKey(keys, "parent") {
@@ -180,7 +180,7 @@ func PatchKeys(p service.TaskPatchDTO) []string {
 	return keys
 }
 
-// applied=false — ничего нового. Ошибка чтения не ошибка запроса: запись уже сделана.
+// applied=false means nothing new. A read error is ignored, the write is already done.
 func ShortTouch(ctx context.Context, s *store.Store, id int64, what string, applied bool) shortOut {
 	o := shortOut{Key: "#" + strconv.FormatInt(id, 10), Changed: []string{}, Ignored: []string{}}
 	if t, err := s.Get(ctx, id); err == nil {
@@ -208,7 +208,7 @@ func ShortBulk(ctx context.Context, s *store.Store, bi service.TaskBulkDTO, run 
 		return nil, err
 	}
 	req := RequestedKeys(bi, true)
-	if bi.Assignee != nil && !HasKey(req, "assignee") { // "" и 0 у указателей — осмысленные значения
+	if bi.Assignee != nil && !HasKey(req, "assignee") { // "" and 0 behind pointers are meaningful values
 		req = append(req, "assignee")
 	}
 	if bi.Estimate != nil && !HasKey(req, "estimate") {

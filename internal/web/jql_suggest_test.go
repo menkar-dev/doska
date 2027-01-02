@@ -22,7 +22,7 @@ func TestSuggestREST(t *testing.T) {
 	if r.Context != "value" || r.Prefix != "b" || find(&r, "bug") == nil || *find(&r, "bug").Count != 1 {
 		t.Errorf("REST: %s", body)
 	}
-	// без pos — конец; пустой q — поля
+	// No pos means the end; an empty q gives fields.
 	json.Unmarshal(call(t, srv, "GET", "/api/jql/suggest?q=status+%3D+", nil, 200), &r)
 	if r.Context != "value" || r.Pos != 9 {
 		t.Errorf("без pos: %+v", r)
@@ -31,7 +31,7 @@ func TestSuggestREST(t *testing.T) {
 	if r.Context != "field" || len(r.Items) == 0 {
 		t.Errorf("пустой q: %+v", r)
 	}
-	// всегда массив, не null
+	// Always an array, never null.
 	if b := call(t, srv, "GET", "/api/jql/suggest?q=title+~+", nil, 200); !strings.Contains(string(b), `"items": []`) && !strings.Contains(string(b), `"items":[]`) {
 		t.Errorf("items у пустой подсказки: %s", b)
 	}
@@ -40,7 +40,7 @@ func TestSuggestREST(t *testing.T) {
 	call(t, srv, "GET", "/api/jql/suggest?q="+strings.Repeat("a", jql.JqlMaxLen+1), nil, 400)
 }
 
-// «|» — курсор
+// "|" marks the cursor.
 func sg(t *testing.T, s *store.Store, q string) *jql.Suggestion {
 	t.Helper()
 	rs := []rune(q)

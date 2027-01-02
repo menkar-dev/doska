@@ -128,7 +128,7 @@ func (t attachmentTx) DeleteAttachment(ctx context.Context, id int64) error {
 	return err
 }
 
-// Их ещё держат копии базы; нечитаемая строка пропускается.
+// Backups of the database still hold them. An unreadable row is skipped.
 func orphanHashes(ctx context.Context, q Querier) []string {
 	rows, err := q.QueryContext(ctx, `SELECT sha256 FROM attachment_orphans`)
 	if err != nil {

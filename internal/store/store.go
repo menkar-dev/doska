@@ -24,7 +24,7 @@ const (
 	MaxText  = issue.MaxText
 )
 
-// Подставляет пакет jql (init): реестр полей живёт выше хранилища.
+// Set by package jql at init: the field registry lives above the store.
 var (
 	// CompileRuleJQL is for the query of a rule in one project.
 	CompileRuleJQL = func(context.Context, Querier, string, []string, time.Time) (*JQLQuery, error) {
@@ -36,7 +36,8 @@ var (
 	RewriteJQLStatuses = func(context.Context, Querier, string, time.Time, bool) (string, error) {
 		panic(hookUnset("RewriteJQLStatuses", "status_rewrite.go"))
 	}
-	// sight по номеру статуса даёт номер видимого статуса с тем же ключом (0 — нет) и существует ли сам номер. Ошибка — запрос держится за невидимое.
+	// sight maps a status number to the visible one of the same key (0 if none) and tells whether it exists.
+	// An error means the query relies on something invisible.
 	NarrowJQLStatuses = func(_ context.Context, _ Querier, _ string, _ time.Time, sight func(int64) (int64, bool)) (string, JQLFacts, error) {
 		panic(hookUnset("NarrowJQLStatuses", "status_rewrite.go"))
 	}
@@ -90,12 +91,12 @@ type StatusPoints = issue.StatusPoints
 
 type Store struct {
 	DB *sql.DB
-	// Проверка цикла и вставка связи должны видеть одно и то же состояние.
+	// The cycle check and the insert of a link must see the same state.
 	mu           sync.Mutex
 	Now          func() time.Time
 	archiveAfter time.Duration
 	Files        *Files
-	BoardURL     string // the public address, for the rules of extensions; "" when it is not set
+	BoardURL     string // public address for the rules of extensions, "" if not set
 	rules        issue.RuleSource
 	session      issue.RuleRun // of the write holding mu
 }
@@ -122,18 +123,18 @@ func authorOr(a string) string {
 	return issue.AuthorOr(a)
 }
 
-// Связь linkBlocks, чей блокер (src) ещё не в закрытой категории.
+// a blocks link whose blocker (src) is not in a closed category yet
 const (
 	linkBlocks          = "blocks"
 	closedCategoriesSQL = `'done', 'cancelled'`
-	// `status = blocked` в старых запросах и фильтрах читается как «есть открытые блокеры». Статус с таким ключом, заведённый на доске позже, имеет приоритет.
+	// Old queries read `status = blocked` as "has open blockers". A real status with that key takes precedence.
 	LegacyBlockedKey = "blocked"
 )
 
 const OpenBlockerSQL = `EXISTS (SELECT 1 FROM task_links l JOIN task_state bs ON bs.task_id = l.src
 	WHERE l.kind = '` + linkBlocks + `' AND l.dst = t.id AND bs.category NOT IN (` + closedCategoriesSQL + `))`
 
-// Обязан совпадать с scoreOrderSQL: правя формулу, правьте обе.
+// Must match scoreOrderSQL.
 func scoreOf(value, points int) float64 {
 	sc := float64(value) / float64(points)
 	return float64(int(sc*100+0.5)) / 100
@@ -141,7 +142,7 @@ func scoreOf(value, points int) float64 {
 
 const scoreOrderSQL = `(t.value IS NULL OR t.points IS NULL), CAST(t.value AS REAL) / t.points DESC`
 
-// col и v приходят в нижнем регистре. LIKE … ESCAPE — единственный оператор, который ходит в триграммный GIN Postgres (strpos индекс не использует).
+// col and v are lower case. LIKE ... ESCAPE is the only form that uses the trigram GIN index.
 func TextMatch(col, v string) (string, []any) {
 	return col + ` LIKE ? ESCAPE '\'`, []any{"%" + likeEscape(v) + "%"}
 }
@@ -153,13 +154,7 @@ func likeEscape(s string) string {
 
 type Patch = issue.Patch
 
-func optID(p *int64) string { return issue.OptID(p) }
-
 func OptStr(s string) string { return issue.OptStr(s) }
-
-func textChange(field Fld, old string, reason Paren) i18n.M {
-	return issue.TextChange(field, old, reason)
-}
 
 type (
 	BulkFailure  = issue.BulkFailure

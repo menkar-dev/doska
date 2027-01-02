@@ -31,5 +31,5 @@ func ForbiddenTaskPerm(perm string, id int64, project string) error {
 	return i18n.Forbidden("err.forbidden.task_perm", perm, id, project)
 }
 
-// nil-принципал (запрос без проверок) проходит.
+// A nil principal (an unchecked request) passes.
 func RequireWriterAdmin(ctx context.Context) error { return RequireAdmin(WriterOf(ctx).IsAdmin()) }

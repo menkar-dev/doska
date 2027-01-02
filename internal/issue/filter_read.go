@@ -31,7 +31,7 @@ func LoadFilter(ctx context.Context, r FilterRepo, ref string) (*SavedFilter, er
 	return f, nil
 }
 
-// Имя «12» — это имя, а не фильтр №12.
+// "12" is a name here, never filter number 12.
 func FilterNamed(ctx context.Context, r FilterRepo, name string) (*SavedFilter, bool, error) {
 	return r.FilterByName(ctx, strings.TrimSpace(name))
 }

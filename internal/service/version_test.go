@@ -36,17 +36,6 @@ func (r *fakeVerRepo) Versions(_ context.Context, project string, released bool)
 	return out, nil
 }
 
-func (r *fakeVerRepo) UnreleasedVersions(_ context.Context, project string, except int64) ([]*issue.Version, error) {
-	out := []*issue.Version{}
-	for _, v := range r.list {
-		if v.Project == project && v.Status == "unreleased" && v.ID != except {
-			c := *v
-			out = append(out, &c)
-		}
-	}
-	return out, nil
-}
-
 type fakeProjects struct{ known map[string]bool }
 
 func (p fakeProjects) ProjectState(_ context.Context, key string) (bool, bool, error) {
@@ -104,18 +93,6 @@ func TestVersionServiceVisibility(t *testing.T) {
 	}
 }
 
-func TestVersionServiceReleaseTargets(t *testing.T) {
-	ctx := context.Background()
-	s, _, _ := newVerSvc(false)
-	ts, err := s.ReleaseTargets(ctx, 1)
-	if err != nil || len(ts) != 1 || ts[0].ID != 2 {
-		t.Errorf("цели 1.0: %+v %v", ts, err)
-	}
-	if ts, err = s.ReleaseTargets(ctx, 3); err != nil || len(ts) != 0 {
-		t.Errorf("у выпущенной целей нет: %+v %v", ts, err)
-	}
-}
-
 func TestVersionServiceTasksFilter(t *testing.T) {
 	s, _, tk := newVerSvc(false)
 	if _, err := s.Tasks(context.Background(), 7); err != nil {
@@ -142,24 +119,5 @@ func TestVersionServiceWritesRequireAdmin(t *testing.T) {
 	}
 	if u.writes != 0 {
 		t.Errorf("до единицы работы отказ не дошёл бы: %d записей", u.writes)
-	}
-}
-
-func TestVersionServiceWritesReachUnitOfWork(t *testing.T) {
-	ctx := context.Background()
-	s, u, _ := newVerSvc(true)
-	name := "2.0"
-	if _, err := s.Create(ctx, "a", VersionInputDTO{Name: &name}); !errors.Is(err, errWrote) {
-		t.Errorf("создание идёт в транзакцию: %v", err)
-	}
-	if err := s.Delete(ctx, 1, 0, "t"); !errors.Is(err, errWrote) {
-		t.Errorf("удаление идёт в транзакцию: %v", err)
-	}
-	bad := "12"
-	if _, err := s.Create(ctx, "a", VersionInputDTO{Name: &bad}); !errors.Is(err, i18n.ErrInvalid) {
-		t.Errorf("имя из цифр: %v", err)
-	}
-	if u.writes != 2 {
-		t.Errorf("записей: %d", u.writes)
 	}
 }

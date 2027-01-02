@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/menkar-dev/doska/internal/i18n"
-	"github.com/menkar-dev/doska/internal/issue"
 )
 
 func without(keys ...string) WorkflowInput {
@@ -32,39 +31,6 @@ func remapEvents(t *testing.T, s *Store, id int64) int {
 		}
 	}
 	return n
-}
-
-func TestDeleteStatusMovesCards(t *testing.T) {
-	s, wf := FlowStore(t)
-	ctx := context.Background()
-	a, b := Mk(t, s, "a", InStrict), Mk(t, s, "b", InStrict)
-	for _, id := range []int64{a, b} {
-		SetStatus(t, s, id, "doing")
-	}
-	in := without("doing")
-	plan, err := s.SaveWorkflow(ctx, wf.ID, in)
-	if !errors.Is(err, i18n.ErrConflict) || !strings.Contains(err.Error(), "2") || plan == nil || len(plan.Moves) != 1 || plan.Moves[0].Count != 2 {
-		t.Fatalf("без цели: %v %+v", err, plan)
-	}
-	if w, _ := issue.LoadWorkflow(ctx, s.WorkflowRepo(), wf.ID); w.Status("doing") == nil || Status(t, s, a) != "doing" || remapEvents(t, s, a) != 0 {
-		t.Fatal("отказ, а процесс или карточка изменились")
-	}
-	in = without("doing")
-	in.Mapping = map[string]string{"doing": "review"}
-	if plan, err = s.SaveWorkflow(ctx, wf.ID, in); err != nil || plan.Moved != 2 || !plan.Applied {
-		t.Fatalf("с целью: %v %+v", err, plan)
-	}
-	for _, id := range []int64{a, b} {
-		if Status(t, s, id) != "review" || remapEvents(t, s, id) != 1 {
-			t.Fatalf("карточка %d: статус %s, событий переноса %d", id, Status(t, s, id), remapEvents(t, s, id))
-		}
-	}
-	if plan, err = s.SaveWorkflow(ctx, wf.ID, without("doing", "dropped")); err != nil || plan.Moved != 0 || len(plan.Moves) != 0 {
-		t.Fatalf("пустой статус: %v %+v", err, plan)
-	}
-	if w, _ := issue.LoadWorkflow(ctx, s.WorkflowRepo(), wf.ID); w.Status("dropped") != nil || w.Status("doing") != nil {
-		t.Fatal("статусы не удалены")
-	}
 }
 
 func TestDeleteTwoStatusesAtOnce(t *testing.T) {

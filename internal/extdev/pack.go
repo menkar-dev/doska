@@ -1,5 +1,5 @@
-// Package extdev is `doska ext`: an author makes, tests and packs an extension without a board. It reads and runs a
-// package with the board's own reader, engine and limits.
+// Package extdev is `doska ext`: an author makes, tests and packs an extension without a board,
+// with the board's own reader, engine and limits.
 package extdev
 
 import (
@@ -19,15 +19,14 @@ const (
 	typesDir = "types"
 )
 
-// Built is a folder that the board would install.
 type Built struct {
 	Zip     []byte
 	Package *extension.Package
 	Program *luarule.Program
 }
 
-// Build packs the folder and puts the result through everything the board does at installation, a version number taken
-// by other content aside. The same files give the same bytes.
+// Build packs the folder and runs every installation check except the taken version number.
+// The same files give the same bytes.
 func Build(dir string) (*Built, error) {
 	files, err := collect(dir)
 	if err != nil {
@@ -36,8 +35,7 @@ func Build(dir string) (*Built, error) {
 	return BuildFiles(files)
 }
 
-// BuildFiles is Build for files held in memory; tests among them are left out. types are the issue types of the board
-// a check may name besides the standard ones.
+// Tests are left out. types are the board's issue types a check may name besides the standard ones.
 func BuildFiles(files []extension.File, types ...string) (*Built, error) {
 	files = slices.DeleteFunc(slices.Clone(files), func(f extension.File) bool { return extension.IsTest(f.Name) })
 	data, err := extension.Zip(files)
@@ -56,7 +54,7 @@ func BuildFiles(files []extension.File, types ...string) (*Built, error) {
 	return &Built{data, p, prog}, nil
 }
 
-// collect takes every file but what is the author's own: hidden ones, tests/, types/ and packed zips.
+// leaves out hidden files, tests/, types/ and packed zips
 func collect(dir string) ([]extension.File, error) {
 	if st, err := os.Stat(dir); err != nil {
 		return nil, err
@@ -65,7 +63,7 @@ func collect(dir string) ([]extension.File, error) {
 	}
 	var out []extension.File
 	size := 0
-	// os.DirFS follows a link given as the folder itself, and gives names with forward slashes
+	// os.DirFS follows a folder that is itself a link, and gives names with forward slashes.
 	err := fs.WalkDir(os.DirFS(dir), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -85,7 +83,7 @@ func collect(dir string) ([]extension.File, error) {
 		if !d.Type().IsRegular() {
 			return i18n.Invalid("err.ext.file_name", name)
 		}
-		// so that a wrong folder is not read whole
+		// so a wrong folder is not read whole
 		if len(out) == extension.MaxFiles {
 			return i18n.Invalid("err.ext.files", extension.MaxFiles)
 		}

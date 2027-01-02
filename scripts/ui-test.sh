@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# go test -tags ui в headless Chrome; сервер и база свои, рабочий экземпляр не трогается.
-#   scripts/ui-test.sh -run Comment          # тесты по части имени
+# go test -tags ui in headless Chrome with its own server and database; the working instance is untouched.
+#   scripts/ui-test.sh -run Comment          # tests by part of a name
 #   scripts/ui-test.sh -run 'TestBrowserHotkeys$' -v
-# Нет браузера — провал, а не пропуск (UI_REQUIRE_CHROME=1). Окружение — в internal/web/ui_harness_test.go.
+# No browser fails rather than skips (UI_REQUIRE_CHROME=1). Environment: internal/web/ui_harness_test.go.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export UI_REQUIRE_CHROME="${UI_REQUIRE_CHROME:-1}"

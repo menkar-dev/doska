@@ -13,16 +13,16 @@ import (
 )
 
 type quickButton struct {
-	ID, Name, Desc, JQL string // JQL — как показывать (ключи статусов)
+	ID, Name, Desc, JQL string // JQL for display, with status keys
 	On                  bool
 
-	query string // как выполнять
+	query string // JQL that runs
 }
 
 type quickBar struct {
 	Items     []quickButton
 	On        int
-	Value     string // включённые, для адреса
+	Value     string // the enabled ones, for the address
 	Configure string
 	Broken    []string
 }
@@ -34,7 +34,7 @@ var builtinQuick = []struct{ id, name, desc, jql string }{
 	{"recent", "qf.recent", "qf.recent_desc", "updated >= -1d"},
 }
 
-// Неизвестный, удалённый или чужой номер в адресе просто не включается.
+// An unknown, deleted or foreign number in the address is not turned on.
 func (a *app) quickBar(r *http.Request, project string) quickBar {
 	bar := quickBar{}
 	lang := langOf(r)
@@ -63,7 +63,7 @@ func (a *app) quickBar(r *http.Request, project string) quickBar {
 		if !asked[b.ID] {
 			continue
 		}
-		// сломанный фильтр не должен ронять доску
+		// a broken filter must not break the board
 		if se, err := a.svc.Suggest().Explain(r.Context(), b.JQL); err != nil {
 			log.Printf("быстрый фильтр %s: %v", b.ID, err)
 		} else if se != nil {
@@ -78,7 +78,7 @@ func (a *app) quickBar(r *http.Request, project string) quickBar {
 	return bar
 }
 
-// The owner waits for the statuses flagged so, as on the dashboard; everybody else for their own issues in waiting.
+// The owner waits for the statuses flagged so, as on the dashboard, everyone else for own issues in waiting.
 func (a *app) waitingFilter(r *http.Request, project string) (jql, desc string) {
 	const own, ownDesc = "category = waiting AND assignee = currentUser()", "qf.waiting_own_desc"
 	if p := service.PrincipalOf(r.Context()); p != nil && !p.Owner {
@@ -132,7 +132,7 @@ func (b quickBar) queries() []string {
 	return out
 }
 
-// Что сохранит ★: запрос доски вместе с включёнными быстрыми фильтрами.
+// What the star saves: the board query with the enabled quick filters.
 func (b quickBar) SaveJQL(q url.Values) string {
 	parts := []string{}
 	if base := filterJQL(q); base != "" {

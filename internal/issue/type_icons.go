@@ -6,8 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Pictogram is a ready icon of a type: plain shapes in white on a 14×14 square. The body goes into the pages as markup,
-// so a type takes no other.
+// Plain white shapes on a 14x14 square. The body goes into pages as markup, so a type accepts no other.
 type Pictogram struct{ Key, Body string }
 
 const (
@@ -46,7 +45,7 @@ var Pictograms = func() []Pictogram {
 	}
 }()
 
-// iconOf takes the key of a ready pictogram, or the body a type already has or a pictogram draws; empty draws the initial.
+// A ready pictogram key, or a body a type already has or a pictogram draws; empty draws the initial.
 func iconOf(v, have string) (string, error) {
 	if v == "" || v == have {
 		return v, nil

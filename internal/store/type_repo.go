@@ -77,7 +77,7 @@ func (s *Store) ProjectTypeSets(ctx context.Context) (map[string]issue.ProjectTy
 	return out, rows.Err()
 }
 
-// Types reads the dictionary; the caller reads it once for a page or an operation.
+// Types reads the dictionary; read it once per page or operation.
 func (s *Store) Types(ctx context.Context) (issue.Types, error) { return ReadTypes(ctx, s.DB) }
 
 func (s *Store) ProjectTypes(ctx context.Context, project string) (issue.ProjectTypes, error) {

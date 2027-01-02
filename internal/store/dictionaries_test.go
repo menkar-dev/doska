@@ -66,7 +66,7 @@ func TestDictionariesHoldTheCodeValues(t *testing.T) {
 		labels[kind] = l
 	}
 	delete(labels, "parent")
-	// symmetric, acyclic, blocking, no_mutual: what AddLink does with the kind
+	// flags are symmetric, acyclic, blocking, no_mutual
 	flags := map[string]string{"blocks": "0110", "relates_to": "1000", "duplicates": "0001"}
 	var want []string
 	for _, kind := range slices.Sorted(maps.Keys(labels)) {

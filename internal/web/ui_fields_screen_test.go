@@ -2,25 +2,19 @@
 
 package web
 
-// Every name and value here is made up.
-
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/menkar-dev/doska/internal/store"
 )
 
 type screenWorld struct{ id int64 }
 
-// a project with one field of every type, all on both screens
+// One field of every type, all on both screens.
 func (u *U) screenWorld() screenWorld {
 	u.project("demo", "Demo shop")
 	mia, err := u.st.CreateUser(context.Background(), store.UserInput{Username: "mia", Name: "Mia Stone", Password: "mia-password-1"})
@@ -77,7 +71,7 @@ func TestBrowserCustomFieldsInline(t *testing.T) {
 		u.rowShows("cf_environment", "Production")
 
 		u.openRow("cf_areas")
-		// the highlight of the keys follows the mouse, and there is one
+		// One key highlight exists and follows the mouse.
 		var at []float64
 		u.js(`(() => { const r = document.querySelectorAll(".yt-pop .opt")[1].getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]; })()`, &at)
 		u.cdp("Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": at[0], "y": at[1]})
@@ -130,13 +124,13 @@ func TestBrowserCustomFieldsInline(t *testing.T) {
 			}
 		}
 
-		// clearing from the keyboard
+		// Clearing from the keyboard.
 		u.openRow("cf_build")
 		u.js(`document.querySelector(".yt-pop input").value = ""`, nil)
 		u.key("Enter")
 		u.rowShows("cf_build", "—")
 
-		// a choice is taken back with the first line of its list, which says so
+		// The first line of the list takes a choice back and says so.
 		for _, key := range []string{"cf_environment", "cf_tester"} {
 			u.openRow(key)
 			var says string
@@ -174,7 +168,7 @@ func TestBrowserCustomFieldsCreate(t *testing.T) {
 		u.js(`document.querySelector("#dlg-issue [data-cf=cf_environment] select").value = "staging"`, nil)
 		u.click("#dlg-issue button.primary")
 		u.wait("множественный выбор назван", `document.querySelector("#dlg-issue [data-dialog-err]").textContent.includes("Areas")`)
-		// the refusal has unfolded the rest
+		// The refusal has unfolded the rest.
 		u.wait("все поля по типам", `[...document.querySelectorAll("#dlg-issue [data-cf]")].filter((e) => e.offsetParent).length === 8`)
 		u.js(`const q = (s) => document.querySelector("#dlg-issue " + s);
 			q("[data-cf=cf_areas] input[value=delivery]").checked = true; q("[data-cf=cf_build] input").value = "2.5.0";
@@ -199,7 +193,7 @@ func TestBrowserCustomFieldsCreate(t *testing.T) {
 	})
 }
 
-// Hiding a system field for a type takes it off the page and the forms of that type only.
+// Hiding a system field for a type removes it from that type's page and forms only.
 func TestBrowserScreenHidesAndOrders(t *testing.T) {
 	uiTest(t, func(u *U) {
 		w := u.screenWorld()
@@ -226,56 +220,5 @@ func TestBrowserScreenHidesAndOrders(t *testing.T) {
 		u.wait("у задачи Value в форме", value+` !== "none"`)
 		u.js(`const f = document.querySelector("#dlg-issue form"); f.elements.type.value = "bug"; f.elements.type.dispatchEvent(new Event("change", {bubbles: true}))`, nil)
 		u.wait("у бага Value в форме нет", value+` === "none"`)
-	})
-}
-
-// TestBrowserFieldShots — только с FIELD_SHOTS=каталог
-func TestBrowserFieldShots(t *testing.T) {
-	dir := os.Getenv("FIELD_SHOTS")
-	if dir == "" {
-		t.Skip("FIELD_SHOTS не задан")
-	}
-	uiTest(t, func(u *U) {
-		w := u.screenWorld()
-		u.api("PUT", "/api/v1/field-config?project=demo&type=bug", map[string]any{"fields": []any{
-			map[string]any{"key": "cf_environment", "required": true}}}, nil)
-		u.patch(w.id, map[string]any{"fields": map[string]any{"cf_environment": "production", "cf_areas": []string{"checkout", "delivery"},
-			"cf_build": "2.4.1", "cf_customers_hit": 128, "cf_seen_on": "2026-03-04", "cf_tester": "mia",
-			"cf_report": "https://example.org/report/17", "cf_steps_to_reproduce": "Add a coupon\nPress Pay"}})
-		snap := func(name string) {
-			time.Sleep(200 * time.Millisecond)
-			var out struct {
-				Data string `json:"data"`
-			}
-			if err := u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png"}, &out); err != nil {
-				u.Fatalf("%v", err)
-			}
-			b, _ := base64.StdEncoding.DecodeString(out.Data)
-			os.WriteFile(filepath.Join(dir, name+".png"), b, 0o644)
-		}
-		for _, v := range []struct {
-			name string
-			w, h int
-			dark bool
-		}{{"desktop", 1280, 1100, false}, {"phone", 390, 844, false}, {"desktop-dark", 1280, 1100, true}, {"phone-dark", 390, 844, true}} {
-			u.dark(v.dark)
-			u.viewport(v.w, v.h)
-			u.openIssue(w.id)
-			snap("issue-" + v.name)
-			if v.w < 700 {
-				u.click(".yt-fields [data-more-fields]")
-				u.shot(filepath.Join(dir, "issue-all-"+v.name+".png"), v.w)
-				u.viewport(v.w, v.h)
-			}
-			u.open("/backlog?project=demo")
-			u.key("n")
-			u.wait("форма", `!!document.querySelector("#dlg-issue[open] form[data-screen]")`)
-			u.js(`const f = document.querySelector("#dlg-issue form"); f.elements.type.value = "bug"; f.elements.type.dispatchEvent(new Event("change", {bubbles: true})); f.elements.title.value = "Basket loses an item"`, nil)
-			u.wait("обязательное", `!!document.querySelector("#dlg-issue .f-req")`)
-			snap("create-" + v.name)
-			u.click("#dlg-issue [data-create-more]")
-			snap("create-all-" + v.name)
-			u.click("#dlg-issue [data-create-more]")
-		}
 	})
 }

@@ -103,7 +103,7 @@ func TestCommentServiceWithStore(t *testing.T) {
 		t.Errorf("повторное удаление: %v", err)
 	}
 
-	// мимо DTO не кодируется
+	// The model does not encode without its DTO.
 	if _, err := json.Marshal(issue.Entry{ID: 1}); err == nil {
 		t.Error("issue.Entry закодировалась мимо DTO")
 	}

@@ -2,7 +2,7 @@ package store
 
 import "strings"
 
-// batchRows — строк в одной многострочной вставке: 15 колонок укладываются в пределы параметров обеих баз.
+// batchRows per insert keeps 15 columns within the parameter limit.
 const batchRows = 500
 
 func valuesRows(rows, cols int) string {

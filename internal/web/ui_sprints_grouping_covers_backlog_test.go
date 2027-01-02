@@ -11,7 +11,7 @@ func TestBrowserSprintsGroupingCoversBacklog(t *testing.T) {
 	uiTest(t, func(u *U) {
 		e1, _, kids := u.epicFixture()
 		sp := u.sprint("grp", "Спринт", nil)
-		// остальные, включая «вне эпиков», остаются в бэклоге
+		// The others, "no epic" included, stay in the backlog.
 		u.patch(kids[0].ID, map[string]any{"sprint": sp.Name})
 		u.patch(kids[2].ID, map[string]any{"sprint": sp.Name})
 		u.login()

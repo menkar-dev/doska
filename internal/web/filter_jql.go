@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// чтобы «Save filter…» сохраняло то, что видит человек
+// So "Save filter…" saves what the person sees.
 func filterJQL(q url.Values) string {
 	var parts []string
 	quote := func(v string) string {
@@ -17,7 +17,7 @@ func filterJQL(q url.Values) string {
 			parts = append(parts, field+" = "+quote(v))
 		}
 	}
-	// спринт и релиз с доски приходят номером; число в кавычках JQL читает как имя
+	// The board passes sprint and release as a number, and JQL reads a quoted number as a name.
 	addRef := func(field, v string) {
 		v = strings.TrimSpace(v)
 		if _, err := strconv.Atoi(v); err == nil {

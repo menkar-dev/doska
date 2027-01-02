@@ -221,13 +221,13 @@ func TestSprintDetachedEvent(t *testing.T) {
 	}
 }
 
-// Решения идут по порту в памяти.
+// Decisions run on an in-memory port.
 
 type fakeSprintTx struct {
 	SprintTx
 	calls   []string
 	sprints map[int64]*Sprint
-	tasks   map[int64][]Ref // спринт → задачи
+	tasks   map[int64][]Ref // sprint to issues
 	planned *Sprint
 	wf      *workflow.Workflow
 	events  []*EntryAppended

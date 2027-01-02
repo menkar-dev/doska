@@ -33,7 +33,7 @@ func TestBrowserNewIssueShortForm(t *testing.T) {
 		u.wait("остальные поля", `document.querySelector("#dlg-issue select[name=sprint]").getClientRects().length > 0`)
 		u.key("Escape")
 
-		// what was open stays open for the next form, also after a reload
+		// What was open stays open for the next form, also after a reload.
 		open("/activity", "header.top [data-new=issue]")
 		if !u.seen("#dlg-issue select[name=estimate]") {
 			u.Errorf("форма забыла, что остальное открыто")
@@ -42,7 +42,7 @@ func TestBrowserNewIssueShortForm(t *testing.T) {
 		u.wait("свёрнуто", `!document.querySelector("#dlg-issue select[name=estimate]").getClientRects().length`)
 		u.key("Escape")
 
-		// what was typed stays in sight when the rest is folded; a half-typed date is shown, not a silent refusal
+		// Typed values stay in sight when the rest is folded; a half-typed date is shown, never refused silently.
 		open("/activity", "header.top [data-new=issue]")
 		u.click("#dlg-issue [data-create-more]")
 		u.setValue("#dlg-issue input[name=due]", "2030-01-05")
@@ -64,7 +64,7 @@ func TestBrowserNewIssueShortForm(t *testing.T) {
 		u.key("Escape")
 		u.js(`localStorage.setItem("tb.create.more", "0")`, nil)
 
-		// filled from the column: in sight
+		// Filled from the column, so in sight.
 		open("/?project=sf", `[data-new=issue][data-status=ready]`)
 		if got := u.jsStr(createSeen); got != "title,description,project,type,assignee,status,sprint,priority" {
 			u.Errorf("из колонки: %s", got)

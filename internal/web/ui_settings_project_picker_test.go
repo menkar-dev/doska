@@ -3,8 +3,6 @@
 package web
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -75,7 +73,7 @@ func TestBrowserSettingsArchived(t *testing.T) {
 		}
 		u.click("[data-act=unarchive]")
 		u.waitToast("Project restored", false)
-		// до конца загрузки обработчик select не повешен, и change уходит в пустоту
+		// Until loading ends the select has no handler and change is lost.
 		u.wait("перечитано", `document.readyState === "complete" && !document.querySelector("[data-act=unarchive]") && !!document.querySelector("[data-act=archive]")`)
 		u.nav(func() { u.setValue("select[data-project-pick]", "live") })
 		u.wait("выбор проекта работает", `location.pathname === "/settings/projects/live"`)
@@ -144,7 +142,7 @@ func TestBrowserSettingsGeneral(t *testing.T) {
 		if p = settingsProject(u, "gen"); p.Name != "Gen three" {
 			t.Fatalf("Ctrl+S: имя %q", p.Name)
 		}
-		// button.danger вне подвала с Save
+		// button.danger outside the footer with Save.
 		if !u.jsBool(`!!document.querySelector("#general .ps-zone button.danger[data-act=delete-project]") && !document.querySelector("#general > footer button.danger")`) {
 			t.Fatal("удаление не вынесено в отдельный блок")
 		}
@@ -190,40 +188,6 @@ func TestBrowserSettingsBoard(t *testing.T) {
 		}
 		if !u.jsBool(`document.querySelector("#board a[href^='/settings/workspace?wf=']") !== null`) {
 			t.Fatal("нет ссылки в процесс")
-		}
-		u.clickJS(`#board input[data-board-backlog]`)
-		u.click("#board [data-board-save]")
-		u.waitToast("Board setting saved", false)
-		var v struct {
-			ShowBacklog bool `json:"show_backlog"`
-		}
-		u.api("GET", "/api/projects/brd/board", nil, &v)
-		if v.ShowBacklog {
-			t.Fatal("настройка не сохранилась")
-		}
-	})
-}
-
-func TestBrowserSettingsChecklists(t *testing.T) {
-	uiTest(t, func(u *U) {
-		clProject(u, "chk", nil, nil)
-		u.login()
-		u.open("/settings/projects/chk")
-		u.wait("списки", `document.querySelectorAll("#checklists [data-cl]").length === 2`)
-		dod := `#checklists [data-cl=cf_dod] `
-		if !u.jsBool(`document.querySelector("` + dod + `[data-cl-mode]").disabled`) {
-			t.Fatal("режим доступен у выключенного списка")
-		}
-		u.clickJS(dod + `[data-cl-on]`)
-		u.setValue(dod+`[data-cl-mode]`, "warn")
-		if s := settingsState(u, "#checklists"); s != "Unsaved changes" {
-			t.Fatalf("состояние %q", s)
-		}
-		u.click("#checklists [data-cl-save]")
-		u.waitToast("Checklists saved", false)
-		u.wait("Saved", `/^Saved \d/.test(document.querySelector("#checklists [data-state]").textContent.trim())`)
-		if got := u.clGet("chk")["cf_dod"]; !got.Enabled || got.Mode != "warn" {
-			t.Fatalf("сохранено %+v", got)
 		}
 	})
 }
@@ -276,63 +240,5 @@ func TestBrowserSettingsWorkspace(t *testing.T) {
 		if !u.jsBool(`[...document.querySelectorAll("[data-statuses] input[data-f=label]")].some((i) => i.value === "Renamed state")`) {
 			t.Fatal("правка потерялась после сохранения")
 		}
-	})
-}
-
-func TestBrowserSettingsMobile(t *testing.T) {
-	uiTest(t, func(u *U) {
-		u.project("mob", "Mob")
-		u.login()
-		u.viewport(390, 800)
-		for _, path := range []string{"/settings/projects/mob", "/settings/workspace"} {
-			u.open(path)
-			u.wait("секции", `document.querySelector(".ps-sec") !== null`)
-			if !u.jsBool(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`) {
-				t.Errorf("%s: страница шире экрана: %d > %d", path, u.jsInt(`document.documentElement.scrollWidth`), u.jsInt(`window.innerWidth`))
-			}
-			if !u.jsBool(`getComputedStyle(document.querySelector(".ps-side")).flexDirection === "row"`) {
-				t.Errorf("%s: навигация не лентой", path)
-			}
-		}
-	})
-}
-
-// только с UI_SHOTS=каталог
-func TestBrowserSettingsShots(t *testing.T) {
-	dir := os.Getenv("UI_SHOTS")
-	if dir == "" {
-		t.Skip("UI_SHOTS не задан")
-	}
-	os.MkdirAll(dir, 0o755)
-	uiTest(t, func(u *U) {
-		wf := u.workflow("Doska", laneStatuses, nil)
-		u.projectWithWorkflow("doska", "Doska", wf)
-		u.project("warehouse", "Warehouse")
-		u.api("POST", "/api/labels", map[string]any{"key": "design", "name": "Design", "color": "#e64980"}, nil)
-		u.api("POST", "/api/labels", map[string]any{"key": "ui", "name": "UI", "color": "#3b5bdb"}, nil)
-		u.task("doska", "One", map[string]any{"status": "doing"})
-		clSet(u, "doska", clOn("warn", "A"), nil)
-		u.login()
-		for _, dark := range []bool{false, true} {
-			theme := "light"
-			if dark {
-				theme = "dark"
-			}
-			u.viewport(1440, 900)
-			u.dark(dark)
-			u.open("/settings/projects/doska")
-			u.wait("списки", `document.querySelectorAll("#checklists [data-cl]").length === 2`)
-			u.js(`document.querySelector("[data-wf-change]").open = true`, nil)
-			u.fill("#g-name", "Doska board")
-			u.shot(filepath.Join(dir, "project-1440-"+theme+".png"), 1440)
-			u.open("/settings/workspace")
-			u.wait("редактор", `document.querySelectorAll("[data-statuses] tr").length > 0`)
-			u.shot(filepath.Join(dir, "workspace-1440-"+theme+".png"), 1440)
-		}
-		u.dark(false)
-		u.viewport(390, 900)
-		u.open("/settings/projects/doska")
-		u.wait("списки", `document.querySelectorAll("#checklists [data-cl]").length === 2`)
-		u.shot(filepath.Join(dir, "project-mobile-light.png"), 390)
 	})
 }

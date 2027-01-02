@@ -74,7 +74,7 @@ func (r agentRepo) Pool(ctx context.Context, role string) ([]*issue.Agent, error
 		ORDER BY (p.leased_until IS NOT NULL), p.leased_until, u.author`, role))
 }
 
-// Facts — по всем агентам сразу: пять запросов при любом их числе.
+// Facts covers all agents with a fixed number of queries.
 func (r agentRepo) Facts(ctx context.Context, now string) (map[int64]issue.AgentFacts, error) {
 	out := map[int64]issue.AgentFacts{}
 	count := func(rows *sql.Rows, err error, set func(*issue.AgentFacts, int)) error {

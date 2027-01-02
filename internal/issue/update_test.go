@@ -12,14 +12,14 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Что не задано, падает на nil-интерфейсе.
+// What is not set panics on the nil interface.
 type updTx struct {
 	Tx
 	calls    []string
 	wfs      map[int64]*workflow.Workflow
-	projects map[string]*workflow.Workflow // нет в карте — «нет такого»
+	projects map[string]*workflow.Workflow // not in the map means not found
 	archived map[string]bool
-	sprints  map[string]int64 // закрытые — в closedSprints
+	sprints  map[string]int64 // closed ones are in closedSprints
 	closed   map[string]bool
 	lastBy   string
 	cfg      map[string]ChecklistCfg
@@ -185,7 +185,7 @@ func taskIn(status, category string) State {
 		Project: "infra", Priority: 2, WorkflowID: 1, UpdatedAt: "2026-11-01T00:00:00.000Z"}
 }
 
-// open → closed проходит и DoR, и DoD
+// open to closed passes both DoR and DoD
 func freTask(status, category string) State {
 	st := taskIn(status, category)
 	st.Project, st.WorkflowID, st.Key = "fre", 3, "FRE-5"
@@ -204,7 +204,7 @@ func str(s string) *string { return &s }
 func i64(n int64) *int64   { return &n }
 func i(n int) *int         { return &n }
 
-// ключ — код ответа
+// the key is the code of the answer
 func TestDecideRefusals(t *testing.T) {
 	inSprint := func(st State, state string) State {
 		st.SprintID, st.SprintName, st.SprintState = i64(10), "A", state
@@ -264,7 +264,7 @@ func TestDecideRefusals(t *testing.T) {
 		{"backlog inside a sprint", inSprint(taskIn("ready", "active"), "active"), Patch{Status: str("todo")}, "err.sprint.backlog_inside"},
 		{"backlog inside a planned sprint", inSprint(taskIn("ready", "active"), "planned"), Patch{Status: str("todo")}, "err.sprint.backlog_inside"},
 		{"archived project", archived, Patch{Title: str("новое")}, "err.task.archived_project"},
-		// Два отказа сразу.
+		// two refusals at once
 		{"title before transition", taskIn("todo", "backlog"), Patch{Title: str(""), Status: str("done")}, "err.task.empty_title"},
 		{"priority before transition", taskIn("todo", "backlog"), Patch{Priority: str("x"), Status: str("done")}, "err.task.priority"},
 		{"stale before title", taskIn("todo", "backlog"), Patch{IfUpdatedAt: "x", Title: str("")}, "err.conflict.stale"},
@@ -404,7 +404,7 @@ func TestUpdateStopsOnAccessDenied(t *testing.T) {
 	}
 }
 
-// Отказ раньше шага не оставляет лишних чтений.
+// A refusal before a step leaves no extra reads.
 func TestDecideReadsInOrder(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -491,7 +491,7 @@ func mustItems(t *testing.T, custom, field string) []ChecklistItemState {
 	return items
 }
 
-// Сторож смотрит на состав интерфейса, а не на вызовы.
+// The guard looks at the interface's methods, not at calls.
 func TestReadsHasNoWrites(t *testing.T) {
 	writes := []string{"Save", "Touch", "Insert", "Emit", "Replace", "Add", "Set", "Remove", "Delete", "Put", "Rebalance", "Savepoint"}
 	bad := func(typ reflect.Type) (out []string) {

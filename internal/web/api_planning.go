@@ -68,7 +68,7 @@ func (a *app) apiWorklogDelete(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	// по токену — только свои записи
+	// A token deletes only its own entries.
 	err = a.svc.Worklogs().Delete(r.Context(), id, r.URL.Query().Get("author"))
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
@@ -131,7 +131,7 @@ func (a *app) apiSprintUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, sp, err)
 }
 
-// только запланированный; задачи уходят в бэклог
+// Only a planned sprint, its issues go to the backlog.
 func (a *app) apiSprintDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.sprint"))
 	if err != nil {
@@ -159,7 +159,7 @@ func (a *app) apiSprintStart(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, sp, err)
 }
 
-// move_to: "next"|"new"|"backlog"|id|имя; незакрытые без него — 409 со списком tasks
+// move_to: "next"|"new"|"backlog"|id|name. With open issues and none of these it is 409 with the tasks.
 func (a *app) apiSprintComplete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.sprint"))
 	if err != nil {
@@ -251,7 +251,7 @@ func (a *app) apiVersionUpdate(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// с задачами только при confirm, равном их числу
+// With issues it needs confirm equal to their count.
 func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.version"))
 	if err != nil {
@@ -264,7 +264,7 @@ func (a *app) apiVersionDelete(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"deleted": id}, err)
 }
 
-// move_to: "next"|"none"|id|имя; незакрытые без него — 409
+// move_to: "next"|"none"|id|name. Open issues without it give 409.
 func (a *app) apiVersionRelease(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.version"))
 	if err != nil {
@@ -312,7 +312,7 @@ func (a *app) apiVersionUnrelease(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// всё или ничего; dry_run ничего не пишет
+// All or nothing, dry_run writes nothing.
 func (a *app) apiSprintPlan(w http.ResponseWriter, r *http.Request) {
 	id, err := numID(r, i18n.Key("err.w.sprint"))
 	if err != nil {

@@ -4,7 +4,7 @@ import (
 	"context"
 )
 
-// для вложенных событий без шаблона в каталоге
+// for nested events without a catalogue template
 var joinSeps = map[string]string{EvJoinKey: ", ", EvJoinSemi: "; "}
 
 const (

@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Псевдоним — лишнее имя после объединения: запись под ним подписывается основным агентом.
+// An alias is a name left over from a merge; what it writes is signed by the main agent.
 
 const (
 	DefaultLeaseMinutes = 60
@@ -24,7 +24,7 @@ var agentRoleRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 type Agent struct {
 	ID          int64
 	Name        string
-	Role        string // пусто — в пуле не участвует
+	Role        string // empty: not in the pool
 	Admin       bool
 	Disabled    bool
 	AliasOf     int64
@@ -44,7 +44,7 @@ type AgentFacts struct {
 	Projects  []string
 }
 
-// После объединения задачи остаются на псевдонимах.
+// After a merge the issues stay on the aliases.
 func OpenTasksOf(id int64, all []*Agent, facts map[int64]AgentFacts) int {
 	n := facts[id].OpenTasks
 	for _, x := range all {
@@ -59,7 +59,7 @@ type Lease struct {
 	Name, Role, Card, Until string
 }
 
-// Неизвестное имя и отключённый агент — отказ (строку никто не заводит).
+// An unknown or disabled agent is refused; no row is created for it.
 func SignerName(ctx context.Context, r AgentRepo, users UserRepo, name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || NormAssignee(name) == Owner() {
@@ -103,7 +103,7 @@ func runLease(ctx context.Context, rt RunRepo, a *Agent, card string) (*Lease, e
 	return &Lease{Name: a.Name, Role: a.Role, Card: i.Key, Until: r.Lease}, nil
 }
 
-// Запись условна (TakeLease), поэтому двое одно имя не получат.
+// The lease write is conditional (TakeLease), so two callers never get the same name.
 func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card, name string) (*Lease, error) {
 	role, name, card, err := claimArgs(role, card, name)
 	if err != nil {
@@ -119,7 +119,6 @@ func ClaimAgent(ctx context.Context, units UserUnits, now time.Time, role, card,
 		}
 		until := now.Add(time.Duration(minutes) * time.Minute).UTC().Format(TimeLayout)
 		if session != 0 {
-			// the name lives as long as the token
 			s, found, err := at.AgentSessionByID(ctx, session)
 			if err != nil {
 				return err
@@ -217,7 +216,7 @@ func claimName(ctx context.Context, u UserUnit, now time.Time, role, card, name,
 			return a, &Lease{Name: a.Name, Role: role, Card: card, Until: until}, nil, nil
 		}
 	}
-	// Имя могли занять после первого чтения.
+	// The name may have been taken since the first read.
 	if pool, err = at.Pool(ctx, role); err != nil {
 		return nil, nil, nil, err
 	}
@@ -235,7 +234,7 @@ func claimName(ctx context.Context, u UserUnit, now time.Time, role, card, name,
 	return nil, nil, busy, nil
 }
 
-// audit — освободил администратор: это настройка, а не работа агента.
+// audit: an administrator released it, which is a setting change and no work of the agent.
 func ReleaseAgent(ctx context.Context, units UserUnits, name string, audit bool) error {
 	name = strings.TrimSpace(name)
 	return units.Write(ctx, func(u UserUnit) error {
@@ -257,7 +256,7 @@ func ReleaseAgent(ctx context.Context, units UserUnits, name string, audit bool)
 	})
 }
 
-// Истёкшую не оживляет: имя уже вправе взять другой. Продлённую меньше минуты назад не переписывает.
+// An expired lease is not revived: someone else may take the name. One renewed under a minute ago is kept.
 func TouchLease(ctx context.Context, units UserUnits, r AgentRepo, now time.Time, name string) error {
 	a, found, err := r.AgentByName(ctx, strings.TrimSpace(name))
 	if err != nil || !found || !a.Busy(now) {
@@ -343,7 +342,7 @@ type CleanupPlan struct {
 	Items  []CleanupItem
 }
 
-// Все или ни одного; людей и owner не касается, историю не переписывает.
+// All or nothing. People and owner are not touched, history is not rewritten.
 func CleanupAgents(ctx context.Context, units UserUnits, now time.Time, in CleanupInput) (*CleanupPlan, error) {
 	if in.Action != CleanupMerge && in.Action != CleanupDelete {
 		return nil, i18n.Invalid("err.agents.action")
@@ -430,7 +429,7 @@ func CleanupAgents(ctx context.Context, units UserUnits, now time.Time, in Clean
 				}
 				continue
 			}
-			// Иначе имена псевдонимов снова стали бы самостоятельными агентами.
+			// Otherwise the names of the aliases would become separate agents again.
 			for _, x := range all {
 				if x.AliasOf == a.ID && !seen[x.ID] {
 					if err := at.DeleteAgent(ctx, x.ID); err != nil {

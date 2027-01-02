@@ -15,7 +15,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// A repository token "dsg_<prefix>_<secret>" can only report for the one repository it was issued to.
+// A token "dsg_<prefix>_<secret>" reports only for the repository it was issued to.
 const GitTokenScheme = "dsg_"
 
 const (
@@ -29,7 +29,7 @@ const (
 	gitMaxName     = 100
 	gitMaxTitle    = 200
 	gitMaxMessage  = 4000
-	// Older than this without a report, a repository is "silent".
+	// A repository without a report for longer than this is silent.
 	GitQuietAfter = 7 * 24 * time.Hour
 )
 
@@ -55,7 +55,7 @@ type GitCommit struct {
 type GitBranchRow struct {
 	Repo   int64
 	Branch string
-	Total  int // as the server counts, 0 when it has not said
+	Total  int // as the server counts, 0 if unknown
 }
 
 type GitCommitRow struct {
@@ -63,13 +63,13 @@ type GitCommitRow struct {
 	GitCommit
 }
 
-// GitWork is what one repository (the server's and all clones of it) did on an issue.
+// One repository with all its clones.
 type GitWork struct {
 	Repo     string
 	LastAt   string
 	Branches []*GitBranch
 	Pulls    []*GitPullRow
-	// Stale: the pull requests are older than they should be, read last at StaleAt ("" never).
+	// The pull requests are older than they should be; StaleAt is when last read, "" for never.
 	Stale   bool
 	StaleAt string
 }
@@ -80,11 +80,11 @@ type GitBranch struct {
 	Commits []GitCommit // newest first, without repeats between clones
 }
 
-// GitReport is one message of the hook script; everything in it is untrusted.
+// Everything in it is untrusted.
 type GitReport struct {
 	Repo, Host, Branch string
 	GitHub             string // "owner/name" when the remote is on GitHub
-	// Own: the commits were made on Branch, so the keys in its name apply to them too.
+	// The commits were made on Branch, so the keys in its name apply to them too.
 	Own     bool
 	Deleted []string
 	Gone    []string
@@ -153,7 +153,7 @@ func ConnectGitRepo(ctx context.Context, units AdminRepo, project, author string
 	return repo, token, err
 }
 
-// RemoveGitRepo removes a repository with every connection that stands for it.
+// Also removes every connection that stands for it.
 func RemoveGitRepo(ctx context.Context, units AdminRepo, project string, id int64, author string) error {
 	return units.Write(ctx, func(atx AdminTx) error {
 		if err := CheckProjectWritable(ctx, atx.ProjectTx(), project); err != nil {
@@ -183,7 +183,7 @@ func RemoveGitRepo(ctx context.Context, units AdminRepo, project string, id int6
 	})
 }
 
-// gitText keeps one line of printable text, no longer than max runes.
+// One line of printable text, at most max runes.
 func gitText(v string, max int) string {
 	v, _, _ = strings.Cut(strings.ToValidUTF8(v, ""), "\n")
 	v = strings.Map(func(r rune) rune {
@@ -240,8 +240,8 @@ func gitTime(v string, now time.Time) string {
 	return t.UTC().Format(TimeLayout)
 }
 
-// ApplyGitReport links the commits and the branch to issues of the repository's own project. A key of any other project
-// is skipped exactly like a key that does not exist, and the reporter is told neither. A repeated report changes nothing.
+// A key of another project is skipped like a missing one, and the reporter is told neither.
+// A repeated report changes nothing.
 func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport) error {
 	if len(in.Commits) > GitMaxCommits || len(in.Gone) > GitMaxCommits || len(in.Deleted) > gitMaxDeleted {
 		return i18n.Invalid("err.git.report")
@@ -352,8 +352,7 @@ func ApplyGitReport(ctx context.Context, units AdminRepo, id int64, in GitReport
 	})
 }
 
-// gitIssues resolves the keys of a text within one project. A key of any other project is skipped exactly like a key
-// that does not exist.
+// A key of another project is skipped like a missing one.
 func gitIssues(ctx context.Context, tx GitTx, project string) func(keys []string) ([]int64, error) {
 	known := map[string]int64{} // 0: nothing to link to
 	return func(keys []string) ([]int64, error) {
@@ -386,7 +385,7 @@ func gitIssues(ctx context.Context, tx GitTx, project string) func(keys []string
 	}
 }
 
-// LoadTaskGit groups by repository and branch: what the server and the hooks tell of one branch reads as one.
+// Grouped by repository and branch, so that the server and the hooks read as one.
 func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, now time.Time) ([]*GitWork, error) {
 	if project == "" {
 		return nil, nil
@@ -404,7 +403,7 @@ func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, no
 		return nil, err
 	}
 	units := map[int64]*GitUnit{}
-	// two folders without a server repository that carry one name are clones of one
+	// two folders with one name and no server repository are clones
 	names := map[string]int{}
 	folded := FoldGitRemotes(remotes)
 	read := map[string][]*GitUnit{} // by the name their hooks gave
@@ -507,7 +506,7 @@ func LoadTaskGit(ctx context.Context, r GitReads, task int64, project string, no
 	return out, nil
 }
 
-// GitQuietDays: whole days without a report, 0 while the repository is not silent.
+// Whole days without a report, 0 while not silent.
 func GitQuietDays(last string, now time.Time) int {
 	t, err := time.Parse(TimeLayout, last)
 	if err != nil || now.Sub(t) < GitQuietAfter {

@@ -276,7 +276,7 @@ func TestSubtaskRollupAndHierarchy(t *testing.T) {
 	if err := s.Link(ctx, a, "parent_of", epic, "test"); !errors.Is(err, i18n.ErrInvalid) {
 		t.Fatalf("цикл в иерархии: %v", err)
 	}
-	// У эпика без своей оценки — сумма подзадач.
+	// An epic without its own estimate sums its subtasks.
 	un := MustList(t, s, Filter{Unestimated: true})
 	for _, x := range un {
 		if x.ID == epic {

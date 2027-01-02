@@ -24,7 +24,7 @@ func HumanSize(n int64) string {
 	return fmt.Sprintf("%d B", n)
 }
 
-// Имя идёт и в Content-Disposition.
+// The name also goes into Content-Disposition.
 func CheckFileName(v string) (string, error) {
 	v = strings.TrimSpace(filepath.Base(strings.ReplaceAll(v, `\`, "/")))
 	if v == "" || v == "." || v == "/" {
@@ -41,7 +41,7 @@ func CheckFileName(v string) (string, error) {
 	return v, nil
 }
 
-// charset остаётся только у text/*.
+// Only text/* keeps the charset.
 func DetectMime(head []byte) string {
 	mime := http.DetectContentType(head)
 	if i := strings.IndexByte(mime, ';'); i > 0 && !strings.HasPrefix(mime, "text/") {
@@ -50,10 +50,10 @@ func DetectMime(head []byte) string {
 	return mime
 }
 
-// 0 — без предела.
+// 0 means no limit.
 type AttachLimits struct{ Max, Total int64 }
 
-// Права записи в задачу проверяет вызывающий.
+// The caller checks the right to write to the issue.
 func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name, author string, body io.Reader) (int64, error) {
 	lim, ok := f.Limits()
 	if !ok {
@@ -97,7 +97,7 @@ func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name,
 		if err := tx.ProjectWritable(ctx, project); err != nil {
 			return err
 		}
-		// Новизна — по строкам, а не по файлу на диске: файл без строк (его держат копии базы) квоту не обходит.
+		// A file is new if no row has it, so one kept on disk only for database copies cannot dodge the quota.
 		if lim.Total > 0 {
 			known, err := tx.HasContent(ctx, up.Sum)
 			if err != nil {
@@ -130,14 +130,14 @@ func Attach(ctx context.Context, u AttachUnits, f AttachFiles, task int64, name,
 	})
 	if err != nil {
 		if created {
-			f.DropUnused(ctx, up.Sum) // наш новый файл без строки — не ждать уборки
+			f.DropUnused(ctx, up.Sum) // our new file got no row, so do not wait for the cleanup
 		}
 		return 0, err
 	}
 	return id, nil
 }
 
-// По токену только своё и никогда не чужое от owner.
+// A token deletes only its own files, and never one from owner.
 func CanDeleteAttachment(a *Attachment, author string, anyAuthor bool) error {
 	if anyAuthor {
 		return nil
@@ -151,7 +151,7 @@ func CanDeleteAttachment(a *Attachment, author string, anyAuthor bool) error {
 	return nil
 }
 
-// Права записи в задачу проверяет вызывающий.
+// The caller checks the right to write to the issue.
 func DeleteAttachment(ctx context.Context, u AttachUnits, f AttachFiles, id int64, author string, anyAuthor bool) error {
 	author = AuthorOr(author)
 	err := u.Write(ctx, func(tx AttachScope) error {
@@ -206,7 +206,7 @@ func CheckAttachmentDelete(ctx context.Context, r AttachRepo, tasks TaskProjects
 	return checkItem(ctx, tasks, rights, a.Task, id, a.Author, author, true, ui)
 }
 
-// Вложение невидимой задачи отвечает как несуществующее.
+// An attachment of a hidden issue answers like a missing one.
 func LoadAttachment(ctx context.Context, r AttachRepo, tasks TaskProjects, rights ProjectRights, id int64) (*Attachment, error) {
 	a, found, err := r.Attachment(ctx, id)
 	if err != nil {
@@ -226,7 +226,7 @@ func LoadAttachment(ctx context.Context, r AttachRepo, tasks TaskProjects, right
 	return a, nil
 }
 
-// Невидимая и несуществующая задача отвечают одинаково.
+// A hidden issue and a missing one answer alike.
 func TaskAttachmentList(ctx context.Context, r AttachRepo, tasks TaskRepo, rights ProjectRights, task int64) ([]*Attachment, error) {
 	if rights.Scoped(ctx) {
 		if _, err := seeTask(ctx, tasks, rights, task); err != nil {

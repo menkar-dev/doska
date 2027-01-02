@@ -64,7 +64,7 @@ func (r workflowRepo) statuses(ctx context.Context, w *workflow.Workflow) error 
 	return nil
 }
 
-// Порядок статусов даёт слой статусов.
+// The order of statuses comes from the status layer.
 func (r workflowRepo) transitions(ctx context.Context, w *workflow.Workflow) error {
 	rows, err := r.q.QueryContext(ctx, `SELECT from_key, to_key FROM workflow_transitions WHERE workflow_id = ?`, w.ID)
 	if err != nil {
@@ -214,7 +214,7 @@ func (r workflowTx) InsertPrivateWorkflow(ctx context.Context, project string) (
 		name, r.stamp(), r.stamp(), project)
 }
 
-// Удалённые статусы к этому моменту уже без карточек.
+// Removed statuses have no cards by now.
 func (r workflowTx) WriteStatuses(ctx context.Context, wid int64, ss []workflow.WStatus, tr []workflow.Transition) error {
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
 		return err
@@ -244,7 +244,7 @@ func (r workflowTx) WriteStatuses(ctx context.Context, wid int64, ss []workflow.
 }
 
 func (r workflowTx) UpsertStatuses(ctx context.Context, wid int64, ss []workflow.WStatus) error {
-	// pos временно уводится за пределы, чтобы новые статусы не конфликтовали со старыми.
+	// pos moves out of range for a while so new statuses do not collide with old ones.
 	for i, st := range ss {
 		if _, err := r.tx.ExecContext(ctx, `INSERT INTO workflow_statuses(workflow_id, key, label, color, category, wip, waits_owner, queue, pos) VALUES (?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(workflow_id, key) DO UPDATE SET label = excluded.label, color = excluded.color,
@@ -289,7 +289,7 @@ func deleteStatusesQuery(wid int64, keys []string) sqlq.Frag {
 		sqlq.Const(` AND key NOT IN (`), sqlq.In(keys), sqlq.Const(`)`))
 }
 
-// Ошибка чтения даёт пустой или неполный список.
+// A read error gives an empty or partial list.
 func workflowIDs(ctx context.Context, q Querier) []int64 {
 	var ids []int64
 	if rows, err := q.QueryContext(ctx, `SELECT id FROM workflows`); err == nil {
@@ -358,7 +358,7 @@ func StatusKeysHint(ctx context.Context, q Querier) string {
 	return OptStr(strings.Join(vs, ", "))
 }
 
-// Два шага через временные ключи: перестановка не упирается в уникальность.
+// Two steps through temporary keys, so a permutation does not hit the unique index.
 func (r workflowTx) RenameStatuses(ctx context.Context, wid int64, ren []issue.StatusRename) error {
 	if _, err := r.tx.ExecContext(ctx, `DELETE FROM workflow_transitions WHERE workflow_id = ?`, wid); err != nil {
 		return err

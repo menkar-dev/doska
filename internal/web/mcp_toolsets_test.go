@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// A tool set is a filter for context: the admin set gives an ordinary agent nothing it does not have without it.
+// A tool set only filters context: the admin set gives an agent nothing it lacks without it.
 func TestMCPToolSetDoesNotWidenRights(t *testing.T) {
 	srv, _ := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

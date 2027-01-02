@@ -41,7 +41,7 @@ func TestSimpleColumnCardsKeepTheOrderMadeByHand(t *testing.T) {
 	move := func(id int64, body map[string]any, code int) []byte {
 		return admin.want(t, "POST", fmt.Sprintf("/api/v1/issues/%d/move", id), body, code)
 	}
-	// every column, not only the backlog one, and the priority does not reorder
+	// Every column, not only the backlog one, and priority does not reorder.
 	for _, status := range []string{"todo", "in_progress", "done", "cancelled"} {
 		a, _ := made(t, admin, map[string]any{"project": "fair", "status": status})
 		b, _ := made(t, admin, map[string]any{"project": "fair", "status": status, "priority": "P0"})
@@ -59,7 +59,7 @@ func TestSimpleColumnCardsKeepTheOrderMadeByHand(t *testing.T) {
 	doing, _ := made(t, admin, map[string]any{"project": "fair", "status": "in_progress"})
 	move(doing, map[string]any{"before": todo}, 400)
 
-	// a full project orders its backlog only
+	// A full project orders only its backlog.
 	a, _ := made(t, admin, map[string]any{"project": "infra"})
 	b, _ := made(t, admin, map[string]any{"project": "infra"})
 	admin.want(t, "PATCH", fmt.Sprintf("/api/v1/issues/%d", a), map[string]any{"status": "ready"}, 200)
@@ -114,7 +114,7 @@ func TestSimpleBoardControlsFollowTheRights(t *testing.T) {
 	}
 }
 
-// the full board's filter form sends its fields along with the chosen project
+// The full board's filter form sends its fields along with the chosen project.
 func TestSimpleBoardIgnoresTheFiltersOfTheFullBoard(t *testing.T) {
 	_, _, admin := simpleBoard(t)
 	admin.want(t, "POST", "/api/v1/projects", map[string]any{"key": "fair", "mode": "simple"}, 201)
@@ -184,7 +184,7 @@ func TestSimpleBoardCardFace(t *testing.T) {
 			t.Errorf("%s on a card without any", what)
 		}
 	}
-	// an agent's card says it is being worked on only while a run is on
+	// An agent's card says it is worked on only while a run is on.
 	if strings.Contains(card(id), `class="work"`) {
 		t.Error("working without a run")
 	}

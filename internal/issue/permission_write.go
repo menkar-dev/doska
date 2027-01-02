@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Права вызывающего проверяет сервис.
+// The service checks the caller's rights.
 
 const maxPermName = 64
 
@@ -119,10 +119,10 @@ func RenameRole(ctx context.Context, units PermissionUnits, key, name string) (*
 	return out, err
 }
 
-// Не удаляются (переименовать можно): на них стоят перенос прежних участников и схема по умолчанию.
+// Can be renamed but not deleted: the migration of members and the default scheme rely on them.
 var BuiltinRoles = []string{RoleKeyAdministrator, RoleKeyDeveloper, RoleKeyReporter, RoleKeyViewer}
 
-// Роль, выданная в схеме или участнику, тоже не удаляется.
+// A role granted in a scheme or to a member cannot be deleted either.
 func DeleteRole(ctx context.Context, units PermissionUnits, key string) error {
 	if specialRole(key) {
 		return specialRefused(i18n.Conflict, key)
@@ -191,7 +191,7 @@ func CreateGroup(ctx context.Context, units PermissionUnits, key, name string, m
 	})
 }
 
-// nil — поле не меняется; Members — новый состав целиком.
+// nil leaves a field unchanged; Members is the whole new list.
 type GroupPatch struct {
 	Name    *string
 	Members *[]int64
@@ -264,7 +264,7 @@ func DeleteGroup(ctx context.Context, units PermissionUnits, key string) error {
 	})
 }
 
-// «право -> отсортированные роли» без пустых
+// Maps each permission to its sorted roles, without empty ones.
 func normGrants(ctx context.Context, r PermissionRepo, in map[string][]string) (map[string][]string, error) {
 	out := map[string][]string{}
 	for perm, roles := range in {
@@ -344,7 +344,7 @@ func schemeNameFree(ctx context.Context, r PermissionRepo, id int64, name string
 
 func schemeSubject(id int64) string { return fmt.Sprintf("scheme:%d", id) }
 
-// Default снять нельзя, только назначить другую.
+// Default cannot be unset, only moved to another scheme.
 type SchemePatch struct {
 	Name    *string
 	Default *bool
@@ -469,7 +469,7 @@ func schemeLabel(ctx context.Context, r PermissionRepo, id int64) (string, error
 	return s.Name, nil
 }
 
-// preview is the stamp of PreviewProjectScheme the person confirmed; empty — no check.
+// preview is the stamp of PreviewProjectScheme that the person confirmed; empty skips the check.
 func SetProjectScheme(ctx context.Context, units PermissionUnits, project string, id int64, seen *ProjectSchemeSeen, preview string) error {
 	if err := seenPair(seen != nil, seen != nil && seen.Scheme != nil, "scheme"); err != nil {
 		return err
@@ -501,7 +501,7 @@ func SetProjectScheme(ctx context.Context, units PermissionUnits, project string
 	})
 }
 
-// Нормализует Subject и отвергает неизвестных участника и роль.
+// Normalises Subject and refuses an unknown member or role.
 func normMember(ctx context.Context, r PermissionRepo, m *ProjectMember) error {
 	switch m.SubjectKind {
 	case SubjectUser:
@@ -541,7 +541,7 @@ func memberRole(ctx context.Context, r PermissionRepo, m ProjectMember) (string,
 	return "", err
 }
 
-// Пустая роль снимает участие; seen nil — без сверки.
+// An empty role removes the membership; nil seen skips the comparison.
 func SetProjectMember(ctx context.Context, units PermissionUnits, m ProjectMember, seen *MemberSeen, preview string) error {
 	if err := seenPair(seen != nil, seen != nil && seen.Role != nil, "role"); err != nil {
 		return err

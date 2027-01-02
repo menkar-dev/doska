@@ -22,7 +22,7 @@ const (
 	stepVersion = "p1"
 )
 
-// what a session that still has to turn the second step on may ask for, compared literally
+// what a session that still owes the second step may ask for, compared literally
 var enrollRoutes = map[string]bool{
 	"GET " + secondPath: true, "POST " + secondPath + "/start": true, "POST " + secondPath + "/confirm": true,
 	"POST /logout": true, "POST /lang": true, "GET /login": true,
@@ -35,7 +35,7 @@ func mayWhileEnrolling(r *http.Request) bool {
 	return r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/static/") && !strings.Contains(r.URL.Path, "..")
 }
 
-// The cookie of a right password that still waits for its code. It is not a session and is never read as one.
+// The cookie of a right password that awaits its code. It is not a session and is never read as one.
 func (c Config) stepCookieName(r *http.Request) (string, bool) {
 	name, allowed := c.sessionCookieName(r)
 	return name + "_step", allowed
@@ -133,7 +133,7 @@ func (c Config) routesCode(mux Mux) {
 		case failed != nil && msg == nil:
 			uiErr(w, r, failed)
 		case failed != nil:
-			// whoever has only the password learns nothing about the server
+			// the password alone must reveal nothing about the server
 			if msg.Key != "err.second.code" {
 				log.Printf("second step: the code of %s was not checked: %v", u.Username, failed)
 			}
@@ -158,7 +158,7 @@ type secondData struct {
 	QR     template.HTML
 	Codes  []string
 	Bad    string
-	// a code of the setup did not fit; the secret is not shown a second time
+	// a setup code did not fit, the secret is not shown again
 	Retry bool
 	// the person can open nothing else yet
 	Forced bool
@@ -191,7 +191,7 @@ func (a *app) routesSecondStep(mux Mux, c Config) {
 		}
 		renderSecond(w, code, secondPage, d)
 	}
-	// a wrong password or code is shown on the page; anything else is an error page
+	// a wrong password or code shows on the page, the rest is an error page
 	refused := func(w http.ResponseWriter, r *http.Request, err error, d secondData) {
 		var msg *i18n.MsgError
 		if !errors.As(err, &msg) {
@@ -201,7 +201,7 @@ func (a *app) routesSecondStep(mux Mux, c Config) {
 		d.Bad = i18n.Tr(langOf(r), msg.Key, msg.Args...)
 		render(w, r, i18n.ErrCode(err), d)
 	}
-	// the same buckets as sign-in, kept per account
+	// the sign-in buckets, kept per account
 	limited := func(w http.ResponseWriter, r *http.Request, try func() error) (error, bool) {
 		p := service.PrincipalOf(r.Context())
 		if p == nil {
@@ -307,7 +307,7 @@ func (a *app) routesSecondStep(mux Mux, c Config) {
 	})
 }
 
-// dark modules on white in any theme, with the quiet zone the standard asks for
+// dark on white in any theme, with the standard's quiet zone
 func qrSVG(text string) (template.HTML, error) {
 	code, err := qr.Encode(text)
 	if err != nil {

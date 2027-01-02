@@ -311,7 +311,7 @@ func TestPgJQLCustomFieldNames(t *testing.T) {
 	if got := searchIDs(t, s, `cf_cost = 7 and Where = Zeta and Phase = "Mid one" and cf_ship_on is empty and key = `+strconv.FormatInt(id, 10)); len(got) != 1 {
 		t.Errorf("after the command: %v", got)
 	}
-	// an option is kept like a status: by id, shown by its name of today
+	// an option is kept like a status: by id, shown by its current name
 	chosen, err := s.FilterRepo().StoreJQL(ctx, `Phase = "Mid one" or Where in (Alpha, "Mid one")`)
 	store.Must(t, err)
 	if strings.Contains(chosen, "Mid") || strings.Contains(chosen, "Alpha") {
@@ -344,7 +344,7 @@ func TestPgJQLCustomFieldNames(t *testing.T) {
 	if _, err := s.Search(ctx, store.SearchInput{JQL: `Note = a`}); err == nil || !strings.Contains(err.Error(), "archived") {
 		t.Errorf("an archived field: %v", err)
 	}
-	// a field named as a system word of commands is offered by its key
+	// a field named like a system word of commands is offered by its key
 	_, err = issue.CreateField(ctx, s.AdminRepo(), issue.FieldInput{Type: "text", Name: store.Ptr("State"), Author: "test"}, Reserved)
 	store.Must(t, err)
 	res, err := g.CommandSuggest(ctx, "", -1)

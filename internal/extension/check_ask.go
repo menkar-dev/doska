@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// text puts in what a value refers to; "" when the setting has no value.
+// "" when the setting has no value.
 func text(v string, e *issue.RuleEvent, settings map[string]any) string {
 	if v == luaapi.RefWho {
 		return e.Who
@@ -23,7 +23,7 @@ func text(v string, e *issue.RuleEvent, settings map[string]any) string {
 	return v
 }
 
-// anyOf: an empty list asks for nothing. A reference to a setting without a value fits nothing.
+// An empty list asks nothing; a reference to a setting without a value matches nothing.
 func anyOf(list []string, has string, e *issue.RuleEvent, settings map[string]any) bool {
 	return len(list) == 0 || has != "" && slices.ContainsFunc(list, func(v string) bool { return strings.EqualFold(text(v, e, settings), has) })
 }
@@ -65,7 +65,7 @@ func sameValue(a, b any) bool {
 	return a == b
 }
 
-// matches: the check is about this change. What has to be read goes last.
+// What has to be read is checked last.
 func (c *Check) matches(e *issue.RuleEvent, settings map[string]any) (bool, error) {
 	if !slices.Contains(c.Event, e.Name) || !anyStatus(c.From, e.From, e, settings) || !anyStatus(c.To, e.To, e, settings) ||
 		len(c.Why) > 0 && !slices.Contains(c.Why, e.Why) ||
@@ -85,7 +85,7 @@ func (c *Check) matches(e *issue.RuleEvent, settings map[string]any) (bool, erro
 	return err == nil && anyLabel(c.Label, tags, e, settings), err
 }
 
-// answer of a table: "" when all that is needed is there, issue.RuleBroken with the reason when it cannot tell.
+// "" when everything needed is there; issue.RuleBroken with the reason when it cannot tell.
 func (c *Check) answer(e *issue.RuleEvent, settings map[string]any) (kind, say string, reason i18n.M, err error) {
 	places := map[string]string{}
 	if c.Need != nil {
@@ -118,7 +118,7 @@ func (c *Check) answer(e *issue.RuleEvent, settings map[string]any) (kind, say s
 	return kind, c.fill(e, settings, places), reason, nil
 }
 
-// met asks for everything, so that the text can name all that is missing. missing is a setting without a value.
+// Every need is checked so the text names all that is missing; missing is a setting without a value.
 func (n *Need) met(e *issue.RuleEvent, settings map[string]any, places map[string]string) (ok bool, missing string, err error) {
 	for _, list := range [][]string{n.Assignee, n.Label} {
 		for _, v := range list {

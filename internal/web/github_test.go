@@ -27,7 +27,6 @@ const (
 	hubRepo  = "lydia/greenhouse-api"
 )
 
-// gitHubBoard is a board with a stub GitHub: the project infra with one issue, a global administrator signed in.
 type gitHubBoard struct {
 	*oneProject
 	world *gitservertest.World
@@ -35,7 +34,7 @@ type gitHubBoard struct {
 	svc   *service.Service
 	srv   *httptest.Server
 	admin *sess
-	key   string // the handle of the issue
+	key   string
 }
 
 func newGitHubBoard(t *testing.T) *gitHubBoard {
@@ -128,7 +127,7 @@ func TestGitServerRepository(t *testing.T) {
 	}
 	r.Tests[head] = gitserver.Passed
 
-	// a classic token may write to repositories
+	// A classic token may write to repositories.
 	b.add(t, hubRepo, "ghp_abcdefghijklmnopqrstuvwxyz0123456789", 400)
 	if code, _ := b.oneProject.admin.do(t, "POST", gitRepos, map[string]any{"repo": hubRepo, "token": hubToken}); code != 400 {
 		t.Fatalf("added on a board without a key: %d", code)
@@ -167,7 +166,7 @@ func TestGitServerRepository(t *testing.T) {
 	if len(v.Repos) != 1 || v.Repos[0].State != "ok" || v.Repos[0].Path != hubRepo || v.Repos[0].ReadAt == "" || v.Servers[0].Token != "common" {
 		t.Fatalf("list: %+v", v)
 	}
-	// the token is stored sealed and never given back
+	// The token is stored sealed and never given back.
 	var sealed string
 	store.Must(t, b.st.DB.QueryRow(`SELECT token FROM git_server_tokens`).Scan(&sealed))
 	if strings.Contains(sealed, hubToken[11:]) || b.count(t, `SELECT COUNT(*) FROM audit WHERE text LIKE '%github_pat%'`) != 0 {
@@ -183,20 +182,20 @@ func TestGitServerRepository(t *testing.T) {
 		}
 	}
 
-	// an unchanged repository costs nothing against the limit
+	// An unchanged repository costs nothing against the limit.
 	b.stub.Take()
 	b.poll()
 	if calls, unchanged, asked := b.stub.Take(); calls == 0 || calls != unchanged {
 		t.Errorf("%d requests, %d unchanged: %v", calls, unchanged, asked)
 	}
 
-	// rewritten history: the commits follow the server
+	// On rewritten history the commits follow the server.
 	b.set(func() { r.Branch(named, 1100, "rewritten") })
 	b.poll()
 	if br := branchOf(b.card(t), named); br == nil || br.Total != 1 || br.Commits[0].Title != "rewritten" {
 		t.Fatalf("after a force push: %+v", br)
 	}
-	// merged and deleted: the history stays on the issue
+	// After merge and deletion the history stays on the issue.
 	b.set(func() { r.Branches = r.Branches[:0] })
 	b.poll()
 	if br := branchOf(b.card(t), named); br == nil || br.Total != 1 {
@@ -209,7 +208,7 @@ func TestGitServerRepository(t *testing.T) {
 	}
 }
 
-// A branch told by the hook and by the server is one, and the counts are the server's for a long one.
+// A branch told by the hook and the server is one, and the server's counts win for a long one.
 func TestGitHookAndServer(t *testing.T) {
 	b := newGitHubBoard(t)
 	r := b.world.Repo(hubRepo, 150)
@@ -230,7 +229,7 @@ func TestGitHookAndServer(t *testing.T) {
 		}
 	}
 	report()
-	// the hook only names the repository: nothing is asked until an administrator says so
+	// The hook only names the repository: nothing is asked until an administrator says so.
 	b.admin.want(t, "PUT", "/api/v1/git/servers/github/token", map[string]any{"token": hubToken}, 200)
 	b.stub.Take()
 	b.poll()
@@ -260,7 +259,7 @@ func TestGitHookAndServer(t *testing.T) {
 		t.Fatalf("one row: %+v", list.Repos)
 	}
 
-	// added by path first, the hook named it later: still one row and one branch
+	// Added by path first and named by the hook later, it is still one row and one branch.
 	b2 := newGitHubBoard(t)
 	r2 := b2.world.Repo(hubRepo, 3)
 	r2.Branch(b2.key+"-x", 1000, "pushed")
@@ -285,7 +284,7 @@ func TestGitHookAndServer(t *testing.T) {
 
 const gitShownInTest = 20
 
-// The former token of a project works until the common one reads all its repositories, then goes.
+// A project token works until the common one reads all its repositories, then it is dropped.
 func TestGitProjectTokenRetires(t *testing.T) {
 	b := newGitHubBoard(t)
 	old := hubToken
@@ -302,7 +301,7 @@ func TestGitProjectTokenRetires(t *testing.T) {
 		t.Fatalf("read with the project token: %+v", c)
 	}
 
-	// a common token that cannot read all of them: the old one stays and reads
+	// While the common token cannot read all of them, the old one stays and reads.
 	const common = "github_pat_common00000000000000000000"
 	b.set(func() { b.world.Tokens[common] = []string{"lydia/greenhouse-app"} })
 	b.admin.want(t, "PUT", "/api/v1/git/servers/github/token", map[string]any{"token": common}, 200)
@@ -361,7 +360,7 @@ func TestGitPermissionsAndFailures(t *testing.T) {
 	}
 	b.set(func() { delete(b.world.Denied, gitserver.PermBranches) })
 
-	// a refused token: the data stays, with its time, and is not offered again at once
+	// After a token is refused the data stays, with its time, and it is not offered again at once.
 	b.set(func() { b.world.Mode = "token" })
 	b.poll()
 	v = b.list(t)
@@ -377,7 +376,7 @@ func TestGitPermissionsAndFailures(t *testing.T) {
 		t.Fatalf("asked with a refused token: %v", asked)
 	}
 
-	// a spent limit is waited out
+	// A spent limit is waited out.
 	b.set(func() { b.world.Mode = "" })
 	b.admin.want(t, "PUT", "/api/v1/git/servers/github/token", map[string]any{"token": hubToken}, 200)
 	b.set(func() { b.world.Mode = "limit" })
@@ -388,7 +387,7 @@ func TestGitPermissionsAndFailures(t *testing.T) {
 		t.Fatalf("asked during the limit: %v", asked)
 	}
 
-	// the token deleted: nothing more is read, what was read stays
+	// With the token deleted nothing more is read and what was read stays.
 	b.set(func() { b.world.Mode = "" })
 	b.admin.want(t, "DELETE", "/api/v1/git/servers/github/token", nil, 200)
 	b.poll()
@@ -400,7 +399,7 @@ func TestGitPermissionsAndFailures(t *testing.T) {
 	}
 }
 
-// Only a global administrator sets the token; a project administrator adds repositories to his project alone.
+// Only a global administrator sets the token; a project administrator adds repositories to his own project.
 func TestGitServerAccess(t *testing.T) {
 	b := newGitHubBoard(t)
 	b.world.Repo(hubRepo, 3)
@@ -423,7 +422,6 @@ func TestGitServerAccess(t *testing.T) {
 	}
 }
 
-// A token of the board is set, deleted and checked by a person only.
 func TestGitTokenNeedsAPerson(t *testing.T) {
 	routes := [][2]string{{"PUT", "/api/v1/git/servers/github/token"}, {"DELETE", "/api/v1/git/servers/github/token"},
 		{"POST", "/api/v1/git/servers/github/check"}}
@@ -467,7 +465,6 @@ func TestGitTokenNeedsAPerson(t *testing.T) {
 	})
 }
 
-// A renamed branch is shown under its new name only; one the hook alone reported stays.
 func TestGitRenamedBranch(t *testing.T) {
 	b := newGitHubBoard(t)
 	r := b.world.Repo(hubRepo, 3)
@@ -501,7 +498,7 @@ func TestGitRenamedBranch(t *testing.T) {
 	}
 }
 
-// The requests for 20 repositories with 10 branches each: with 5 open pull requests (the card's case) and with 100.
+// Requests for 20 repositories of 10 branches each, with 5 open pull requests and with 100.
 func TestGitRequestBudget(t *testing.T) {
 	for _, c := range []struct {
 		pulls, first, idle, active int
@@ -512,7 +509,7 @@ func TestGitRequestBudget(t *testing.T) {
 
 func gitBudget(t *testing.T, pulls, firstMax, idleMax, activeMax int) {
 	b := newGitHubBoard(t)
-	// an issue keeps 20 pull requests of a repository: enough issues that each pull request is kept
+	// An issue keeps 20 pull requests of a repository, so use enough issues to keep them all.
 	keys := []string{b.key}
 	for i := 1; i < 5; i++ {
 		keys = append(keys, b.handle(t, b.oneProject.card(t, "infra", fmt.Sprintf("issue %d", i))))
@@ -579,7 +576,7 @@ func TestGitHubOpenPullLeavesTheList(t *testing.T) {
 	r.Pulls = []gitservertest.Pull{pull, two}
 	b.add(t, hubRepo, hubToken, 201)
 	b.poll()
-	// 1 is closed and no longer in the list; 2 is gone
+	// 1 is closed and no longer listed; 2 is gone.
 	pull.State, pull.Unlisted = gitserver.Closed, true
 	b.set(func() { r.Pulls = []gitservertest.Pull{pull} })
 	b.poll()

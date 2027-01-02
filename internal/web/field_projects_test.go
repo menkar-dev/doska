@@ -10,8 +10,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Every name and value here is made up.
-
 func fieldProjects(t *testing.T, s *sess, key string) (found bool, projects []string) {
 	t.Helper()
 	var list struct {
@@ -63,7 +61,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 	if out := string(admin.want(t, "PATCH", pb, set, 400)); !strings.Contains(out, "not a field of the project beta") {
 		t.Errorf("refusal: %s", out)
 	}
-	// for bob the field answers as one that does not exist
+	// For bob the field answers like one that does not exist.
 	hidden := string(bob.want(t, "PATCH", pb, set, 400))
 	absent := string(bob.want(t, "PATCH", pb, map[string]any{"fields": map[string]any{"cf_nothing": "prod"}}, 400))
 	if strings.ReplaceAll(hidden, "cf_stand", "cf_nothing") != absent {
@@ -86,7 +84,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 		t.Errorf("bob's filters: %v", got)
 	}
 
-	// a required field is required only where the field is
+	// A required field is required only where the field applies.
 	admin.want(t, "PUT", "/api/v1/field-config", map[string]any{"fields": []any{map[string]any{"key": "cf_stand", "required": true}}}, 200)
 	admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "C", "project": "beta"}, 201)
 	admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "D", "project": "alpha"}, 400)
@@ -104,7 +102,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 		return out
 	}
 
-	// taken away, the value stays in the database and comes back with the project
+	// Taken away from a project, the value stays in the database and comes back with it.
 	patch := func(projects []string, seen any) {
 		t.Helper()
 		body := map[string]any{"projects": projects}
@@ -127,7 +125,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 	if got := held(); got["cf_stand"] != `"prod"` {
 		t.Errorf("back: %v", got)
 	}
-	// a moved issue keeps it too
+	// A moved issue keeps it too.
 	patch([]string{"alpha"}, nil)
 	admin.want(t, "PATCH", pa, map[string]any{"project": "beta"}, 200)
 	if got := held(); got["cf_stand"] != "" {
@@ -138,7 +136,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 		t.Errorf("after the move back: %v", got)
 	}
 
-	// the last project deleted does not make it a field of all
+	// Deleting its last project does not make it a field of all.
 	admin.want(t, "DELETE", "/api/v1/projects/alpha?delete_tasks=1", nil, 200)
 	if ok, p := fieldProjects(t, admin, "cf_stand"); !ok || p == nil || len(p) != 0 {
 		t.Errorf("after the delete: %v %#v", ok, p)
@@ -150,7 +148,7 @@ func TestFieldOfChosenProjectsOverREST(t *testing.T) {
 	admin.want(t, "PATCH", pb, set, 400)
 }
 
-// A moved issue keeps its history; who may not learn of the field reads none of it.
+// A moved issue keeps its history, but who may not learn of the field reads none of it.
 func TestFieldHistoryOfAHiddenField(t *testing.T) {
 	srv, _ := usersServer(t, "alpha", "beta")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
@@ -165,7 +163,7 @@ func TestFieldHistoryOfAHiddenField(t *testing.T) {
 		admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_quayside": v}}, 200)
 	}
 	admin.want(t, "PATCH", path, map[string]any{"project": "beta"}, 200)
-	// bob watches the issue, so whatever is written to it next reaches his notifications
+	// bob watches the issue, so later writes reach his notifications.
 	bob.want(t, "POST", path+"/watch", map[string]any{}, 200)
 	admin.want(t, "PATCH", path, map[string]any{"project": "alpha"}, 200)
 	admin.want(t, "PATCH", path, map[string]any{"fields": map[string]any{"cf_quayside": "thirdsecret"}}, 200)
@@ -193,12 +191,12 @@ func TestFieldHistoryOfAHiddenField(t *testing.T) {
 			leaks("diff", out)
 		}
 	}
-	// the only project of the field deleted, bob sees every project there is and still not the field
+	// With its only project deleted the field stays hidden from bob, who sees every project left.
 	admin.want(t, "DELETE", "/api/v1/projects/alpha", nil, 200)
 	for _, q := range []string{path, "/api/v1/activity", "/api/v1/notifications", "/browse/" + page.Key} {
 		leaks("without alpha "+q, bob.want(t, "GET", q, nil, 200))
 	}
-	// the administrator still reads it, so the check above is about rights
+	// The administrator still reads it, so the check above is about rights.
 	if out := string(admin.want(t, "GET", "/api/v1/activity", nil, 200)); !strings.Contains(out, "secondsecret") {
 		t.Errorf("activity of the administrator: %s", out)
 	}

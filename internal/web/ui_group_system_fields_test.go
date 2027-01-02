@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// Every name here is made up.
 func TestBrowserGroupingBySystemFields(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.project("shop", "Shop")
@@ -54,7 +53,7 @@ func TestBrowserGroupingBySystemFields(t *testing.T) {
 			u.wait("the window starts with the "+mode, `document.getElementById("dlg-issue").open && document.querySelector("#dlg-issue select[name=`+mode+`]").value === "`+want+`"`)
 		}
 
-		// the last card of a lane finished while it is open: the lane stays
+		// The last card of a lane finished while it is open keeps the lane.
 		mine := u.task("shop", "Alone", map[string]any{"sprint": sp.ID, "status": "in_progress", "priority": "P3"})
 		u.open("/?project=shop&sprint=&lanes=priority")
 		u.refreshMark()

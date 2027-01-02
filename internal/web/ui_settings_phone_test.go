@@ -4,7 +4,6 @@ package web
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -17,8 +16,7 @@ func TestBrowserSettingsPhone(t *testing.T) {
 		u.send("POST", "/api/v1/users", `{"kind":"agent","name":"bot-documentation"}`)
 		u.send("POST", "/api/v1/groups", fmt.Sprintf(`{"key":"quality","name":"Quality","members":[%d]}`, lena.ID))
 		u.role("alpha", lena.ID, "administrator")
-		dir := shotDir()
-		// пусто — всё помещается
+		// empty means everything fits
 		wide := `(() => {
 			const w = window.innerWidth, out = [];
 			if (document.documentElement.scrollWidth > screen.width || w > screen.width) out.push("страница " + document.documentElement.scrollWidth);
@@ -40,17 +38,13 @@ func TestBrowserSettingsPhone(t *testing.T) {
 				{"permissions", "/settings/permissions", "role group scheme"},
 			} {
 				u.open(p.path)
-				for _, w := range []int{320, 360, 375, 768} {
+				for _, w := range []int{320, 768} {
 					u.viewport(w, 800)
 					if got := u.jsStr(wide); got != "" {
 						t.Errorf("%s %s %d: %s", lang, p.name, w, got)
 					}
-					if dir != "" && (w == 375 || w == 320) {
-						for _, dark := range []bool{false, true} {
-							u.dark(dark)
-							u.shot(filepath.Join(dir, fmt.Sprintf("265-%s-%s-%d-%s.png", p.name, lang, w, map[bool]string{false: "light", true: "dark"}[dark])), w)
-						}
-						u.dark(false)
+					if w == 320 && strings.HasPrefix(p.name, "pro") && !u.jsBool(`getComputedStyle(document.querySelector(".ps-side")).flexDirection === "row"`) {
+						t.Errorf("%s %s: навигация не лентой", lang, p.name)
 					}
 				}
 				for _, kind := range strings.Fields(p.dialogs) {
@@ -58,13 +52,10 @@ func TestBrowserSettingsPhone(t *testing.T) {
 					open := `!!document.querySelector("dialog[open]")`
 					u.js(`document.querySelector("[data-new=`+kind+`]").click()`, nil)
 					u.wait("диалог "+kind, open)
-					for _, w := range []int{768, 375, 360, 320} {
+					for _, w := range []int{768, 320} {
 						u.viewport(w, 800)
 						if got := u.jsStr(wide); got != "" {
 							t.Errorf("%s диалог %s %d: %s", lang, kind, w, got)
-						}
-						if dir != "" && kind == "agent" && w != 768 {
-							u.shot(filepath.Join(dir, fmt.Sprintf("265-agent-%s-%d.png", lang, w)), w)
 						}
 					}
 					u.key("Escape")

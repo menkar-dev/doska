@@ -118,11 +118,11 @@ func TestBrowserGitServers(t *testing.T) {
 		const page = "/settings/projects/garden"
 		u.viewport(1280, 800)
 
-		// the first visit of a global administrator: the token and the repository in one form
+		// A global administrator's first visit: token and repository in one form.
 		shoot("empty", "/settings/projects/meteo", none)
 		u.open("/settings/projects/meteo")
 		u.wait("the first form", `!!document.querySelector("[data-git-add] [name=token]") && !!document.querySelector("[data-git-add] [name=repo]")`)
-		// a project with repositories of the hook asks for the token alone
+		// A project with hook repositories asks for the token alone.
 		shoot("token-alone", page, none)
 		u.open(page)
 		u.wait("the token alone", `!!document.querySelector("#git [data-git-save] input") && !document.querySelector("#git [name=repo]")`)

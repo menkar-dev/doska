@@ -18,12 +18,12 @@ type Fix struct {
 
 const (
 	fixMax      = 3
-	fixTries    = 24 // на один ошибочный запрос
+	fixTries    = 24 // per failing query
 	fixTextMax  = 60
 	fixTextSide = 24
 )
 
-// nil — запрос разбирается
+// nil means the query parses
 func (g *Suggester) Explain(ctx context.Context, q string) (*SuggestError, error) {
 	if strings.TrimSpace(q) == "" {
 		return nil, nil
@@ -75,7 +75,7 @@ func (f *fixer) remove(from, to int) {
 	f.try(head + tail)
 }
 
-// длинный — кусок вокруг первого отличия
+// a long one is cut around the first difference
 func fixText(q, fixed string) string {
 	a, b := []rune(strings.TrimSpace(q)), []rune(fixed)
 	if len(b) <= fixTextMax {
@@ -100,7 +100,7 @@ var fixOperators = []struct{ bad, good string }{
 	{"==", "="}, {"&&", "AND"}, {"||", "OR"}, {"=>", ">="}, {"=<", "<="}, {"<>", "!="}, {"=!", "!="}, {"=~", "~"},
 }
 
-// чужие операторы вне кавычек
+// foreign operators outside quotes
 func normalizeOperators(q string) string {
 	rs := []rune(q)
 	var b []rune
@@ -149,7 +149,7 @@ func isKeyword(t sTok, kws ...string) bool {
 func (g *Suggester) fixes(ctx context.Context, q string, se *SuggestError) []Fix {
 	f := &fixer{g: g, ctx: ctx, q: q, rs: []rune(q), tried: map[string]bool{}}
 	toks := scanSuggest(f.rs)
-	at := -1 // len(toks) — конец запроса
+	at := -1 // len(toks) means the end of the query
 	if se.Pos > 0 {
 		at = len(toks)
 		for i, t := range toks {
@@ -183,7 +183,7 @@ func (f *fixer) quotes(toks []sTok) {
 	open := toks[n-1].start
 	quote := string(f.rs[open])
 	f.try(f.q + quote)
-	// Кавычку забыли в середине: закрыть перед союзом или скобкой.
+	// A quote forgotten in the middle is closed before a conjunction or a bracket.
 	rest := strings.ToLower(string(f.rs[open+1:]))
 	for _, mark := range []string{" and ", " or ", " order ", ")", ","} {
 		if i := strings.Index(rest, mark); i >= 0 {
@@ -296,7 +296,7 @@ func (f *fixer) structure(toks []sTok, at int, key string) {
 			f.replace(toks[i].start, toks[i].end, w)
 		}
 	}
-	// «status = In Progress» — значение из нескольких слов без кавычек
+	// "status = In Progress": a multi-word value without quotes
 	if key == "err.jql.unexpected" && word(at) {
 		plain := func(i int) bool { return word(i) && !isKeyword(toks[i], "and", "or", "order") }
 		from, to := at, at
@@ -320,7 +320,7 @@ func (f *fixer) structure(toks []sTok, at int, key string) {
 			f.replace(toks[at].start, toks[at].start, "AND ")
 		}
 	}
-	// NOT и строки не выкидываем — это меняет смысл.
+	// NOT and strings are never dropped: that would change the meaning.
 	for _, i := range []int{at, at - 1} {
 		if i < 0 || i >= len(toks) || toks[i].kind == jStr || toks[i].is("not") {
 			continue

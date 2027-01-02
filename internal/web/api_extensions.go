@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// room for a 1 MB package in base64
 const extensionBodyMax = 2 << 20
 
 func (a *app) routesExtensions(mux *router) {
@@ -53,7 +52,6 @@ func (a *app) apiExtensionInstall(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, v, err)
 }
 
-// enabled turns it on or off everywhere, version goes to an installed one
 func (a *app) apiExtensionChange(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Enabled *bool  `json:"enabled"`
@@ -85,7 +83,6 @@ func (a *app) apiExtensionChange(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) apiProjectExtension(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		// only what changes; in settings null goes back to the default
 		On       *bool          `json:"on"`
 		Strict   *bool          `json:"strict"`
 		Settings map[string]any `json:"settings"`
@@ -116,7 +113,7 @@ func (a *app) apiExtensionSource(w http.ResponseWriter, r *http.Request) {
 
 type extensionFiles struct {
 	Files []service.ExtensionFileDTO `json:"files"`
-	New   bool                       `json:"new"` // the first version of a new extension
+	New   bool                       `json:"new"`
 }
 
 func (a *app) apiExtensionSave(w http.ResponseWriter, r *http.Request) {
@@ -129,7 +126,7 @@ func (a *app) apiExtensionSave(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusCreated, v, err)
 }
 
-// onBench reads the files and holds a person to a pace; false: the answer is written.
+// Reads the files and holds a person to a pace. On false the answer is already written.
 func (a *app) onBench(w http.ResponseWriter, r *http.Request, in any) bool {
 	if p := issue.PrincipalOf(r.Context()); p != nil && !a.bench.Acquire(strconv.FormatInt(p.UserID, 10)) {
 		w.Header().Set("Retry-After", "1")

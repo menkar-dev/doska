@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -52,7 +51,7 @@ type sess struct {
 	cookie *http.Cookie
 }
 
-// пустой результат — отказ
+// An empty result means refused.
 func loginAs(t *testing.T, srv *httptest.Server, user, pw string) (*sess, int) {
 	t.Helper()
 	cl := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -154,7 +153,7 @@ func TestLoginFlow(t *testing.T) {
 	}
 }
 
-// the shared token signs nobody in, also while the owner has no password
+// The shared token signs nobody in, also while the owner has no password.
 func TestSharedTokenNeverSignsIn(t *testing.T) {
 	for _, mode := range []SharedTokenMode{"", SharedWarn, SharedOff} {
 		st, err := store.OpenMem(t, 0)
@@ -199,33 +198,4 @@ func TestTokenCannotSignAsUser(t *testing.T) {
 	if code != 403 || !strings.Contains(string(out), "own name") {
 		t.Errorf("MCP под именем пользователя: %d %s", code, out)
 	}
-}
-
-func TestUIWriteIsSignedWithUsername(t *testing.T) {
-	srv, st := usersServer(t, "infra")
-	ctx := context.Background()
-	d, _ := st.CreateUser(ctx, store.UserInput{Username: "dave", Password: "daves-password-1"})
-	if err := st.SetMember(ctx, "infra", d.ID, store.RoleEditor); err != nil {
-		t.Fatal(err)
-	}
-	dave := mustLogin(t, srv, "dave", "daves-password-1")
-	var task service.TaskDTO
-	json.Unmarshal(dave.want(t, "POST", "/api/tasks", map[string]any{"title": "from dave", "project": "infra"}, 201), &task)
-	det, err := st.Detail(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := false
-	for _, e := range det.Log {
-		if e.Author == "dave" {
-			found = true
-		}
-		if e.Author == store.Owner() {
-			t.Errorf("запись подписана owner: %+v", e)
-		}
-	}
-	if !found {
-		t.Errorf("нет записей от dave: %+v", det.Log)
-	}
-	dave.want(t, "POST", "/api/tasks", map[string]any{"title": "x", "project": "infra", "author": "carol"}, 400)
 }

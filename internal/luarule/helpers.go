@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
-// MaxDays is how far the functions of dates go.
 const MaxDays = 3660
 
 func registerHelpers(r *rt.Runtime, doska *rt.Table) []*rt.GoFunction {
@@ -169,8 +168,8 @@ func dateAdd(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.StringValue(d.Format(time.DateOnly))), nil
 }
 
-// dateDiff with working days counts those after the first date up to the second, that one too, so that date_add(a, date_diff(a, b)) is b for a
-// working b.
+// With working days dateDiff counts the days after the first date through the second,
+// so date_add(a, date_diff(a, b)) is b for a working day b.
 func dateDiff(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	const name = "date_diff"
 	if err := c.CheckNArgs(2); err != nil {

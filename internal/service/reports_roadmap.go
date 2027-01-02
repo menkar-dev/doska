@@ -9,11 +9,12 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Начало: start_date → самое раннее начало подзадач → дата создания; конец: срок → самый поздний срок подзадач → выпуск версии.
+// Start: start_date, else the earliest start of subtasks, else creation.
+// End: due date, else the latest due date of subtasks, else the version release.
 
 const roadmapRow = 34
 
-// по умолчанию только открытые и закрытые за 30 дней
+// by default only open ones and those closed within 30 days
 func (s *ReportService) Roadmap(ctx context.Context, project string, closed bool) (*RoadmapDTO, error) {
 	if _, err := s.projects.Get(ctx, project); err != nil {
 		return nil, err
@@ -81,7 +82,7 @@ func (s *ReportService) Roadmap(ctx context.Context, project string, closed bool
 		default:
 			it.EndFrom = "none"
 		}
-		if it.End != "" && it.End < it.Start { // выведенные даты могут разойтись
+		if it.End != "" && it.End < it.Start { // derived dates may contradict each other
 			it.Start = it.End
 		}
 		it.Overdue = it.End != "" && it.End < today && !workflow.IsClosed(e.Category)
@@ -106,7 +107,7 @@ func localDate(stamp string) string {
 	return t.In(time.Local).Format(store.DateLayout)
 }
 
-// от самого раннего начала до самого позднего конца (и сегодня), поля по неделе
+// from the earliest start to the latest end (and today), with a week of margin
 func layoutRoadmap(rm *RoadmapDTO) {
 	day := func(s string) time.Time { t, _ := time.Parse(store.DateLayout, s); return t }
 	today := day(rm.Today)
@@ -142,7 +143,7 @@ func layoutRoadmap(rm *RoadmapDTO) {
 			end = st.AddDate(0, 0, 14)
 		}
 		it.X = pos(st)
-		it.W = pos(end.AddDate(0, 0, 1)) - it.X // срок — включительно
+		it.W = pos(end.AddDate(0, 0, 1)) - it.X // the due date is included
 		if it.W < 0.6 {
 			it.W = 0.6
 		}
@@ -155,7 +156,7 @@ func layoutRoadmap(rm *RoadmapDTO) {
 	if m.Before(from) {
 		m = m.AddDate(0, 1, 0)
 	}
-	if span <= 70 { // короткая шкала — деления по понедельникам
+	if span <= 70 { // a short scale is marked on Mondays
 		w := from.AddDate(0, 0, (8-int(from.Weekday()))%7)
 		for ; w.Before(to); w = w.AddDate(0, 0, 7) {
 			rm.Ticks = append(rm.Ticks, RoadmapTickDTO{X: pos(w), Label: w.Format("02.01"), Week: true, At: w})

@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// A board where "crew" may hold exactly the rights a case names, on infra and docs.
+// "crew" holds exactly the rights a case names, on infra and docs.
 func rightsBoard(t *testing.T) (*httptest.Server, *store.Store, *sess, func(perms ...string)) {
 	t.Helper()
 	srv, st := usersServer(t, "infra", "docs")
@@ -92,7 +92,7 @@ func TestEachFieldAsksForItsRight(t *testing.T) {
 			t.Errorf("%v with %s: %d %s", c.body, c.right, code, out)
 		}
 	}
-	// several fields need every right
+	// Several fields need every right.
 	json.Unmarshal(admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": "a", "project": "infra"}, 201), &made)
 	grant("edit")
 	code, out := withToken(t, srv, tok, "PATCH", fmt.Sprintf("/api/v1/issues/%d", made.ID), map[string]any{"title": "b", "priority": "P0"})
@@ -149,7 +149,7 @@ func TestTakeWithoutAssign(t *testing.T) {
 	free, _ := mk("")
 	do(tok, free, "bot-two", 403)
 	do(tok, free, "me", 200)
-	do(tok, free, "bot-one", 200) // unchanged
+	do(tok, free, "bot-one", 200)
 	do(tok2, free, "bot-two", 403)
 	do(tok2, free, "", 403)
 	do(tok, free, "bot-two", 403)
@@ -158,7 +158,7 @@ func TestTakeWithoutAssign(t *testing.T) {
 	do(tok, busy, "bot-one", 403)
 	do(tok, busy, "", 403)
 
-	// a later user with the textual name cannot release what was never linked
+	// A later user with that textual name cannot release what was never linked.
 	stale, _ := mk("zoe")
 	zoe, zoeSess := newUser(t, admin, "zoe")
 	setRole(t, admin, "infra", zoe.ID, "crew")
@@ -166,7 +166,7 @@ func TestTakeWithoutAssign(t *testing.T) {
 		t.Errorf("release of an unlinked name: %d", code)
 	}
 
-	// bulk is all or nothing and names the issue
+	// Bulk is all or nothing and names the issue.
 	_, a := mk("")
 	_, b := mk("somebody")
 	code, out := withToken(t, srv, tok, "POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{a, b}, "assignee": "me"})
@@ -177,7 +177,6 @@ func TestTakeWithoutAssign(t *testing.T) {
 		t.Errorf("bulk left a partial write: %q", got)
 	}
 
-	// two takes at once
 	for range 5 {
 		path, id2 := mk("")
 		codes := make([]int, 2)

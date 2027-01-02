@@ -9,7 +9,7 @@ import (
 
 type category struct{ Key, Label, Color string }
 
-// Порядок — порядок колонок общей доски. Подписи — только из каталога (cat.<ключ>).
+// Order is the column order of the shared board. Labels come from the catalogue only (cat.<key>).
 var Categories = func() []category {
 	rows := [][2]string{
 		{"backlog", "#868e96"}, {"active", "#3b5bdb"}, {"waiting", "#b54708"},
@@ -31,7 +31,7 @@ func CategoryColor(c string) string {
 	return ""
 }
 
-// в порядке колонок доски
+// in board column order
 func CategoryViews(lang string) []map[string]string {
 	out := make([]map[string]string, len(Categories))
 	for i, c := range Categories {
@@ -58,20 +58,20 @@ func ValidCategory(c string) bool {
 	return false
 }
 
-// done_at проставлен, блокером не считается, через ARCHIVE_DAYS уходит в архив
+// Closed issues get done_at, block nothing and are archived after ARCHIVE_DAYS.
 func IsClosed(cat string) bool { return cat == "done" || cat == "cancelled" }
 
 type WStatus struct {
-	// по нему смена ключа отличается от «удалить и добавить»
+	// tells a renamed key from delete and add
 	ID       int64  `json:"-"`
 	Key      string `json:"key"`
 	Label    string `json:"label"`
 	Color    string `json:"color"`
 	Category string `json:"category"`
 	WIP      *int   `json:"wip,omitempty"`
-	// только у категории waiting
+	// waiting category only
 	WaitsOwner bool `json:"waits_owner,omitempty"`
-	// Взята в спринт, но не начата; только у категории active.
+	// Taken into a sprint but not started, active category only.
 	Queue bool `json:"queue,omitempty"`
 }
 
@@ -80,7 +80,7 @@ type Transition struct {
 	To   string `json:"to"`
 }
 
-// Transitions пуст — переходы свободны.
+// Empty Transitions means any move is allowed.
 type Workflow struct {
 	ID          int64        `json:"id"`
 	Name        string       `json:"name"`
@@ -116,7 +116,7 @@ func (w *Workflow) CanMove(from, to string) bool {
 	return false
 }
 
-// без самого from
+// without from itself
 func (w *Workflow) AllowedFrom(from string) []WStatus {
 	var out []WStatus
 	for _, s := range w.Statuses {
@@ -127,7 +127,7 @@ func (w *Workflow) AllowedFrom(from string) []WStatus {
 	return out
 }
 
-// один разрешённый шаг из from в статус категории cat
+// one allowed step from from into a status of category cat
 func (w *Workflow) ReachesCategory(from, cat string) bool {
 	for _, st := range w.AllowedFrom(from) {
 		if st.Category == cat {
@@ -146,7 +146,7 @@ func (w *Workflow) FirstOf(cat string) *WStatus {
 	return nil
 }
 
-// первый статус категории backlog; у своих колонок проекта — первая незакрытая колонка
+// The first backlog status. For a project's own columns, the first column that is not closed.
 func (w *Workflow) InitialStatus() *WStatus {
 	if w.Project != "" {
 		for i := range w.Statuses {
@@ -158,7 +158,7 @@ func (w *Workflow) InitialStatus() *WStatus {
 	return w.FirstOf("backlog")
 }
 
-// для текста отказа
+// for the refusal text
 func (w *Workflow) InitialStatuses() []WStatus {
 	var out []WStatus
 	for _, x := range w.Statuses {
@@ -169,7 +169,7 @@ func (w *Workflow) InitialStatuses() []WStatus {
 	return out
 }
 
-// первый active с Queue, куда пускает процесс; "" — статус не меняется
+// The first active queue status the workflow allows, "" keeps the status.
 func (w *Workflow) SprintEnterStatus(from string) string {
 	for _, st := range w.Statuses {
 		if st.Category == "active" && st.Queue && w.CanMove(from, st.Key) {
@@ -179,18 +179,17 @@ func (w *Workflow) SprintEnterStatus(from string) string {
 	return ""
 }
 
-// OutOfSprint: no issue of a sprint may stand in this status, as entering a sprint moves it on. Not so in a simple project.
+// No sprint issue may stand here, entering a sprint moves it on. Never so in a simple project.
 func (w *Workflow) OutOfSprint(st *WStatus) bool {
 	return w.Project == "" && st.Category == "backlog" && w.SprintEnterStatus(st.Key) != ""
 }
 
-// SprintQueue: the process has no queue to move an issue to from this backlog status, so the status is the queue itself:
-// an issue stands in it inside a sprint and outside one. Not so in a simple project, whose sprints go on unseen.
+// A backlog status with no queue to move to is itself the queue, inside a sprint and outside.
+// Never so in a simple project, whose sprints go on unseen.
 func (w *Workflow) SprintQueue(st *WStatus) bool {
 	return w.Project == "" && st.Category == "backlog" && w.SprintEnterStatus(st.Key) == ""
 }
 
-// NoQueue: a sprint takes a new issue of the process as it is, in the status it was created in.
 func (w *Workflow) NoQueue() bool {
 	st := w.InitialStatus()
 	return st != nil && w.SprintQueue(st)
@@ -220,7 +219,7 @@ func (w *Workflow) EntryStatuses(inSprint bool) []WStatus {
 	return out
 }
 
-// первый backlog, куда пускает процесс
+// the first backlog status the workflow allows
 func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {
 	for _, st := range w.Statuses {
 		if st.Category == "backlog" && w.CanMove(from, st.Key) {
@@ -242,7 +241,7 @@ func (w *Workflow) SprintLeaveStatus(from string) (key string, hint *WStatus) {
 	return "", nil
 }
 
-// Очередь, через которую начатая уходит в бэклог, когда прямого пути нет; "" — такой нет.
+// The queue a started issue passes to the backlog when there is no direct way, "" if none.
 func (w *Workflow) SprintLeaveVia(from string) (via, to string) {
 	for _, st := range w.Statuses {
 		if st.Category == "active" && st.Queue && st.Key != from && w.CanMove(from, st.Key) {
@@ -254,7 +253,7 @@ func (w *Workflow) SprintLeaveVia(from string) (via, to string) {
 	return "", ""
 }
 
-// тот же ключ, иначе первый статус той же категории, иначе первый бэклог
+// the same key, else the first of the category, else the first backlog
 func (w *Workflow) MapTo(from WStatus) string {
 	if s := w.Status(from.Key); s != nil {
 		return s.Key
@@ -267,7 +266,7 @@ func (w *Workflow) MapByCategory(from WStatus) string {
 	if s := w.FirstOf(from.Category); s != nil {
 		return s.Key
 	}
-	// ожидание ↔ работа, готово ↔ отменено, иначе бэклог
+	// waiting and active, done and cancelled swap, else backlog
 	for _, c := range categoryFallback[from.Category] {
 		if s := w.FirstOf(c); s != nil {
 			return s.Key
@@ -306,7 +305,6 @@ func StatusNames(ss []WStatus) string {
 	return strings.Join(parts, ", ")
 }
 
-// отказ перечисляет разрешённое
 func (w *Workflow) TransitionErr(from, to string) error {
 	fl, tl := from, to
 	if s := w.Status(from); s != nil {
@@ -324,17 +322,17 @@ func (w *Workflow) UnknownStatusErr(key string) error {
 }
 
 const (
-	RoleProgress    = "progress"     // active, не очередь, не ревью
-	roleQueue       = "queue"        // active с флагом очереди
-	RoleReview      = "review"       // active с ключом ревью
-	RoleWaitsOwner  = "waits_owner"  // waiting с флагом «ждёт решения»
-	RoleWaitsDevice = "waits_device" // waiting без этого флага
+	RoleProgress    = "progress"     // active, neither queue nor review
+	roleQueue       = "queue"        // active with the queue flag
+	RoleReview      = "review"       // active with the review key
+	RoleWaitsOwner  = "waits_owner"  // waiting for a decision
+	RoleWaitsDevice = "waits_device" // waiting without that flag
 )
 
-// Подпись («Ревью», «CR») ничего не решает; единственное место, где движок знает этот ключ.
+// Labels ("Review", "CR") decide nothing. This is the only place the engine knows the key.
 const reviewStatusKey = "review"
 
-// "" — нет роли (backlog, done, cancelled). Ревью сильнее очереди.
+// "" means no role (backlog, done, cancelled). Review wins over queue.
 func StatusRole(key, category string, queue, waitsOwner bool) string {
 	switch category {
 	case "active":
@@ -366,7 +364,7 @@ func (w *Workflow) Roles() StatusRoles {
 	return r
 }
 
-// у роли «ревью» без статусов остаётся ключ движка
+// the review role keeps the engine key when no status has it
 func (r StatusRoles) Keys(role string) []string {
 	if ks := r[role]; len(ks) > 0 || role != RoleReview {
 		return ks

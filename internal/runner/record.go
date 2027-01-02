@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	phaseClaiming = "claiming" // ключ придуман, ответа доски ещё нет
+	phaseClaiming = "claiming" // the key is made up and the board has not answered yet
 	phaseHeld     = "held"
 	phaseEnded    = "ended"
 )

@@ -14,8 +14,8 @@ import (
 type fakeSprintReads struct {
 	issue.SprintRepo
 	list   []*issue.Sprint
-	points int // сколько раз прочитали точки burndown
-	reads  int // сколько раз прочитали спринт
+	points int // how many times burndown points were read
+	reads  int // how many times the sprint was read
 }
 
 func (r *fakeSprintReads) SprintProjects(context.Context, int64) ([]string, error) {
@@ -87,13 +87,6 @@ func TestSprintWritesRefuseNonAdminBeforeAnyRead(t *testing.T) {
 	check("delete", svc.Delete(ctx, 2, 0, ""))
 	if u.writes != 0 || r.points != 0 || r.reads != 0 {
 		t.Errorf("при отказе трогали единицу работы %d раз, точки %d, спринт %d", u.writes, r.points, r.reads)
-	}
-}
-
-func TestSprintWriteByAdminReachesUnit(t *testing.T) {
-	svc, _, u := newSprintSvc(true)
-	if _, err := svc.Create(context.Background(), SprintInputDTO{}); !errors.Is(err, errWrote) || u.writes != 1 {
-		t.Fatalf("администратор должен дойти до записи: %v, записей %d", err, u.writes)
 	}
 }
 

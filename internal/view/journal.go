@@ -6,19 +6,19 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// один путь для REST comments/events и MCP get_task
+// one path for REST comments/events and MCP get_task
 
-// порядок — хронологический, как в Log
+// chronological, as in Log
 type EntryFilter struct {
-	Kinds       map[string]bool // пусто — любые
-	Author      string          // без учёта регистра
-	Role        string          // AuthorHasRole; пусто — любой
+	Kinds       map[string]bool // empty means any
+	Author      string          // case is ignored
+	Role        string          // AuthorHasRole, empty means any
 	RoleOf      map[string]string
 	SkipDeleted bool
-	Limit       int // <0 — без предела; иначе последние Limit
+	Limit       int // <0 is no limit, else the last Limit
 }
 
-// по возрастанию
+// ascending
 func SelectEntries(log []service.EntryDTO, f EntryFilter) []int {
 	var idx []int
 	for i, e := range log {
@@ -42,7 +42,7 @@ func SelectEntries(log []service.EntryDTO, f EntryFilter) []int {
 	return idx
 }
 
-// max 0 — не режется
+// max 0 does not cut
 func EntryMap(e service.EntryDTO, max int) (map[string]any, error) {
 	em, err := ToMap(e)
 	if err != nil {
@@ -59,11 +59,10 @@ func EntryMap(e service.EntryDTO, max int) (map[string]any, error) {
 type JournalPage struct {
 	Items   []map[string]any
 	HasMore bool
-	Total   int   // подходящих фильтру
-	LastID  int64 // основа курсора
+	Total   int   // matching the filter
+	LastID  int64 // base of the cursor
 }
 
-// HasAfter — продолжать после After
 type JournalReq struct {
 	Desc     bool
 	After    int64
@@ -72,7 +71,7 @@ type JournalReq struct {
 	MaxText  int
 }
 
-// Продолжение по id последней записи: дописанное между страницами не даёт ни пропусков, ни дублей.
+// Continues from the last entry id, so entries added between pages cause no gaps or duplicates.
 func ReadJournal(log []service.EntryDTO, kind string, f EntryFilter, r JournalReq) (*JournalPage, error) {
 	f.Kinds, f.Limit = map[string]bool{kind: true}, -1
 	all := SelectEntries(log, f)

@@ -10,16 +10,16 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Columns of a simple project. Rights are the caller's.
+// The caller checks the rights.
 
-// DefaultMaxColumns is the five starting columns and three more.
+// The five starting columns and three more.
 const DefaultMaxColumns = 8
 
 type ColumnInput struct {
 	Label *string
-	// empty — active
+	// empty means active
 	Category string
-	// 0 — first; nil — keep (a new column goes before the closed ones)
+	// 0 is first; nil keeps the place (a new column goes before the closed ones)
 	Position *int
 	Author   string
 }
@@ -67,7 +67,6 @@ func columnLabel(w *workflow.Workflow, v, except string) (string, error) {
 	return v, nil
 }
 
-// the workflow the project returns to from the simple mode
 func fullWorkflow(ctx context.Context, atx AdminTx, project string) (*workflow.Workflow, error) {
 	wf := atx.WorkflowTx()
 	st, _, err := atx.ProjectTx().ModeState(ctx, project)
@@ -82,8 +81,7 @@ func fullWorkflow(ctx context.Context, atx AdminTx, project string) (*workflow.W
 	return LoadWorkflow(ctx, wf, st.Full)
 }
 
-// A key with a different category in the workflow the project may return to would turn the card
-// into something else there, so it is not taken.
+// A key with another category in the full workflow is not taken: back there the card would change meaning.
 func columnKey(label, category string, w, full *workflow.Workflow) string {
 	var b strings.Builder
 	for _, c := range strings.ToLower(label) {
@@ -152,7 +150,7 @@ func AddColumn(ctx context.Context, r AdminRepo, project string, in ColumnInput,
 	})
 }
 
-// UpdateColumn renames, moves a column or changes its category; its key stays.
+// The key of the column stays.
 func UpdateColumn(ctx context.Context, r AdminRepo, project, key string, in ColumnInput) (*workflow.Workflow, error) {
 	author := AuthorOr(in.Author)
 	return columnEdit(ctx, r, project, func(atx AdminTx, w *workflow.Workflow) error {
@@ -203,7 +201,7 @@ func UpdateColumn(ctx context.Context, r AdminRepo, project, key string, in Colu
 			col.Category = cat
 			col.WaitsOwner = col.WaitsOwner && cat == "waiting"
 			col.Queue = col.Queue && cat == "active"
-			// a column that gets back the category the full workflow has for it gets its flags back too
+			// a column back in its category of the full workflow gets the flags back
 			full, err := fullWorkflow(ctx, atx, project)
 			if err != nil {
 				return err
@@ -231,7 +229,7 @@ func UpdateColumn(ctx context.Context, r AdminRepo, project, key string, in Colu
 	})
 }
 
-// RemoveColumn deletes a column; its cards go to the column to, which is required if it has any.
+// The cards move to column to, which is required when there are any.
 func RemoveColumn(ctx context.Context, r AdminRepo, project, key, to, author string) (*workflow.Workflow, error) {
 	author = AuthorOr(author)
 	return columnEdit(ctx, r, project, func(atx AdminTx, w *workflow.Workflow) error {

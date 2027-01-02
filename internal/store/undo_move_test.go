@@ -117,7 +117,7 @@ func TestUndoMoveOnStandard(t *testing.T) {
 
 	move("", "a", all...)
 	left := state(all...)
-	// одна изменена после переноса, другая чужая, третья старая — не едет никто
+	// one was edited after the move, one is foreign, one is old: none of them moves
 	now = now.Add(time.Second)
 	title := "y"
 	seen := get(qa).UpdatedAt
@@ -146,7 +146,7 @@ func TestUndoMoveOnStandard(t *testing.T) {
 	}
 	refused(undo("a", rev), "not this move", rev)
 
-	// из бэклога в спринт и обратно
+	// from the backlog into a sprint and back
 	id := Mk(t, s, "b", func(n *NewTask) { n.Project = "infra" })
 	move(Itoa(sp.ID), "a", id)
 	Must(t, undo("a", id))
@@ -154,7 +154,7 @@ func TestUndoMoveOnStandard(t *testing.T) {
 		t.Errorf("в бэклог: %s", got)
 	}
 
-	// из «следующего спринта»: запланированного нет, задача только помечена
+	// from the "next sprint": nothing is planned, the issue is only marked
 	Must(t, ErrOnly(s.StartSprint(ctx, sp.ID, SprintInput{Author: "a"})))
 	move("next", "a", id)
 	marked := state(id)[0]

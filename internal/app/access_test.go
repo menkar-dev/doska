@@ -5,7 +5,6 @@ package app
 import (
 	"bytes"
 	"context"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -61,7 +60,7 @@ func TestSharedModeByDatabase(t *testing.T) {
 			t.Errorf("new board, %q: %q %v", v, got, err)
 		}
 	}
-	// what the migration leaves in a board that existed before
+	// what the migration leaves in an existing board
 	if _, err := st.DB.Exec(`UPDATE fields SET config = '"warn"' WHERE key = 'shared_default'`); err != nil {
 		t.Fatal(err)
 	}
@@ -76,12 +75,12 @@ func TestSharedModeByDatabase(t *testing.T) {
 }
 
 func TestSessionKeyIsKept(t *testing.T) {
-	db := filepath.Join(t.TempDir(), "board.db")
-	key, created, err := sessionKey(db)
+	dir := t.TempDir()
+	key, created, err := sessionKey(dir)
 	if err != nil || !created || len(key) < 32 {
 		t.Fatalf("first start: %d %v %v", len(key), created, err)
 	}
-	again, created, err := sessionKey(db)
+	again, created, err := sessionKey(dir)
 	if err != nil || created || !bytes.Equal(key, again) {
 		t.Fatalf("second start: %v %v", created, err)
 	}

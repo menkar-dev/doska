@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	if len(h.Done) != 3 || HasID(h.Done, w.A) == nil || HasID(h.Done, w.B) == nil || HasID(h.Done, w.X) == nil {
 		t.Fatalf("сделано: %v", rowIDs(h.Done))
 	}
-	// отменённая — в «не сделано», но не в счёте
+	// A cancelled issue is listed as not done but not counted.
 	c := HasID(h.Undone, w.C)
 	if c == nil || !c.Open || c.Task.SprintName != "Спринт 1 (continued)" {
 		t.Fatalf("хвост: %+v", c)
@@ -63,7 +64,10 @@ func TestSprintHistoryFrozenComposition(t *testing.T) {
 	if b == nil || b.Points == nil || *b.Points != 3 || b.Task.Category == "done" {
 		t.Fatalf("переоткрытая b: %+v", b)
 	}
-	if h.Sprint.DonePoints != 9 || h.Sprint.Done != 3 {
+	if c := HasID(h.Undone, w.C); c == nil || c.Points == nil || *c.Points != 8 {
+		t.Fatalf("SP хвоста поплыли: %+v", c)
+	}
+	if h.Sprint.DonePoints != 9 || h.Sprint.Done != 3 || h.Sprint.Points != 17 {
 		t.Fatalf("сводка поплыла: %+v", h.Sprint)
 	}
 	if a := HasID(h.Done, w.A); a == nil || a.Points == nil || *a.Points != 5 || a.Task.Title != "Новое название" {
@@ -88,7 +92,7 @@ func TestSprintHistoryDeletedTask(t *testing.T) {
 	if h.Sprint.DonePoints != 9 {
 		t.Fatalf("SP удалённой не потерялись: %+v", h.Sprint)
 	}
-	// строки без задачи под отбором нет
+	// A row without an issue does not pass a filter.
 	h, err = New(w.S).Sprints().History(ctx, w.Sp.ID, HistFilter{Project: "infra"})
 	if err != nil || HasID(h.Done, w.A) != nil {
 		t.Fatalf("отбор оставил удалённую: %v %v", err, rowIDs(h.Done))
@@ -105,7 +109,7 @@ func TestSprintHistoryVisibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []int64{w.X, w.B} { // чужой проект и удалённая (проект неизвестен)
+	for _, id := range []int64{w.X, w.B} { // another project, and a deleted issue (project unknown)
 		if HasID(h.Done, id) != nil || HasID(h.Undone, id) != nil {
 			t.Fatalf("задача #%d видна без доступа", id)
 		}
@@ -116,7 +120,7 @@ func TestSprintHistoryVisibility(t *testing.T) {
 	if HasID(h.Undone, w.C) == nil {
 		t.Fatalf("хвост проекта с доступом пропал: %v", rowIDs(h.Undone))
 	}
-	// по чужому названию не находится и спринт
+	// A foreign name does not find the sprint either.
 	cs, err := New(w.S).Sprints().ClosedList(viewer, "Чужой проект")
 	if err != nil || len(cs) != 0 {
 		t.Fatalf("поиск нашёл скрытое: %v %d", err, len(cs))
@@ -137,7 +141,7 @@ func TestSprintHistoryFilters(t *testing.T) {
 		t.Helper()
 		ok := len(got) == len(want)
 		for _, id := range want {
-			ok = ok && hasInt(got, id)
+			ok = ok && slices.Contains(got, id)
 		}
 		if !ok {
 			t.Fatalf("получили %v, ждали %v", got, want)
@@ -147,7 +151,7 @@ func TestSprintHistoryFilters(t *testing.T) {
 	same(ids(HistFilter{Assignee: "alice"}), w.A)
 	same(ids(HistFilter{Type: "bug"}), w.B)
 	same(ids(HistFilter{Assignee: "none"}), w.B, w.C, w.D, w.X)
-	same(ids(HistFilter{Q: "КИРИЛЛИЦУ"}), w.A) // без учёта регистра, по кириллице
+	same(ids(HistFilter{Q: "КИРИЛЛИЦУ"}), w.A) // case-insensitive, for Cyrillic too
 	same(ids(HistFilter{Q: "хвост"}), w.C)
 	same(ids(HistFilter{Q: "#" + store.Itoa(w.B)}), w.B)
 	same(ids(HistFilter{Q: "нет такой"}))
@@ -155,15 +159,6 @@ func TestSprintHistoryFilters(t *testing.T) {
 	if h.Shown != 1 || h.Total != 4 || h.DoneN != 1 || h.DoneSP != 3 || h.UndoneN != 0 {
 		t.Fatalf("счётчики отобранного: shown %d total %d done %d/%d", h.Shown, h.Total, h.DoneN, h.DoneSP)
 	}
-}
-
-func hasInt(a []int64, v int64) bool {
-	for _, x := range a {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 func TestSprintHistoryNavigation(t *testing.T) {
@@ -226,7 +221,7 @@ func TestClosedSprintsSearch(t *testing.T) {
 			t.Errorf("запрос %q: %v", q, got)
 		}
 	}
-	// переоткрытая всё равно находит свой спринт
+	// A reopened issue still finds its sprint.
 	store.SetStatus(t, w.S, w.B, "todo")
 	if got := names("вторая сделанная"); len(got) != 1 {
 		t.Errorf("переоткрытая: %v", got)

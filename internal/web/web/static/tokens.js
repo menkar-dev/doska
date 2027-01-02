@@ -1,4 +1,4 @@
-// Токен целиком есть только в ответе на выдачу и живёт в диалоге, пока тот открыт.
+// The whole token is only in the issuing response and lives in the dialog while it is open.
 (function () {
   "use strict";
   const T = window.t;
@@ -7,7 +7,7 @@
   if (!once) return;
   const out = once.querySelector("[data-token-once]");
   const wipe = () => { out.textContent = ""; };
-  once.addEventListener("submit", wipe); // close приходит позже самого закрытия
+  once.addEventListener("submit", wipe); // close fires later than the closing itself
   once.addEventListener("close", wipe);
   window.addEventListener("pagehide", wipe);
 
@@ -87,7 +87,7 @@
     }
   });
 
-  // без https буфера обмена нет: копируем выделением
+  // no clipboard without https: copy through a selection
   once.querySelector("[data-token-copy]").addEventListener("click", async () => {
     let ok = false;
     try { await navigator.clipboard.writeText(out.textContent); ok = true; } catch (e) {
@@ -102,7 +102,7 @@
     box.querySelector("[data-tokens-list]").textContent = "";
     return load(box).catch(fail);
   };
-  // полученный список переезжает в новую страницу
+  // the list moves into the new page
   const inPage = () => document.querySelector("#main [data-tokens-list]");
   window.TB.hooks.push({ save: inPage, restore(old) { const now = inPage(); if (old && now) now.replaceWith(old); } });
   document.querySelectorAll("[data-tokens][data-user]").forEach((box) => load(box).catch(fail));

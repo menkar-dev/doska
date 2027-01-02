@@ -13,7 +13,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The tools whose "fields" argument takes values of custom fields.
 var customValueTools = map[string]bool{"create_task": true, "update_task": true, "bulk_update": true}
 
 const (
@@ -23,7 +22,7 @@ const (
 	maxFieldList = 600
 )
 
-// describeFields names the custom fields in the listed schemas. It is read per listing, so a new field needs no restart.
+// Names the custom fields in the listed schemas, read per listing, so a new field needs no restart.
 func describeFields(svc *service.Service) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {

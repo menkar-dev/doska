@@ -7,11 +7,11 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Репозитории хэш только хранят.
+// Repositories only store the hash.
 type PasswordHasher interface {
 	Hash(pw string) (string, error)
 	Verify(hash, pw string) bool
-	// «Нет такого» и «пароль не тот» неотличимы по времени ответа.
+	// "No such user" and "wrong password" take the same time.
 	Burn(pw string)
 }
 
@@ -24,23 +24,23 @@ type UserRepo interface {
 	CredentialsOf(ctx context.Context, username string) (c Credentials, found bool, err error)
 	Memberships(ctx context.Context, userID int64) (map[string]string, error)
 	Members(ctx context.Context, project string) ([]*Member, error)
-	// Кроме except.
+	// Other than except.
 	OtherAdmins(ctx context.Context, except int64) (int, error)
-	// Пишет агент или уже есть в справочнике.
+	// An agent writes under it, or it is already in the directory.
 	AuthorTaken(ctx context.Context, name string) (bool, error)
-	// found == false — привязки нет.
+	// found is false if there is no binding.
 	UserByIdentity(ctx context.Context, provider, subject string) (u *User, found bool, err error)
 	IdentitiesOf(ctx context.Context, userID int64) ([]Identity, error)
-	// Вход, запрос по личному токену или запись в задаче.
+	// A sign-in, a request with a personal token or an entry in an issue.
 	LastSeen(ctx context.Context) (map[int64]string, error)
 }
 
 type UserTx interface {
 	UserRepo
-	// подпись в данных — его логин
+	// the signature in the data is the login
 	InsertUser(ctx context.Context, username, name, hash, role string) (int64, error)
 	InsertOwnerRow(ctx context.Context, username, author, name string) (int64, error)
-	// created == false — такое имя уже есть.
+	// created is false if the name exists.
 	InsertAgent(ctx context.Context, author string) (id int64, created bool, err error)
 	SetUserName(ctx context.Context, id int64, name string) error
 	SetUserLang(ctx context.Context, id int64, lang string) error
@@ -49,14 +49,14 @@ type UserTx interface {
 	SetPasswordHash(ctx context.Context, id int64, hash string) error
 	InsertIdentity(ctx context.Context, userID int64, provider, subject string) error
 	DeleteIdentity(ctx context.Context, userID int64, provider, subject string) (removed bool, err error)
-	// Пустая роль снимает доступ.
+	// An empty role removes access.
 	ReplaceMember(ctx context.Context, project string, user int64, role string) error
-	// DirectMember is the role the user holds in person and how the legacy editor/viewer list names it; empty — none.
+	// The role held in person and its name in the legacy editor/viewer list; empty if none.
 	DirectMember(ctx context.Context, project string, user int64) (role, legacy string, err error)
 }
 
 type SessionRepo interface {
-	// found == false — нет такого или истёк.
+	// found is false if there is none or it expired.
 	LiveSession(ctx context.Context, id string, now time.Time) (s Session, found bool, err error)
 }
 
@@ -67,11 +67,10 @@ type SessionTx interface {
 	DeleteSession(ctx context.Context, id string) error
 	SetSessionExpiry(ctx context.Context, id string, expires time.Time) error
 	DeleteUserSessions(ctx context.Context, userID int64) error
-	// keep empty: all of them
+	// empty keep deletes all
 	DeleteOtherUserSessions(ctx context.Context, userID int64, keep string) error
-	// one more wrong code for a pending sign-in; returns how many it had
+	// returns how many wrong codes the pending sign-in has had
 	CountWrongOnPending(ctx context.Context, id string) (int, error)
-	// false: there was no such row
 	TakeSession(ctx context.Context, id string) (bool, error)
 }
 

@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// «//» внутри кавычек — не комментарий
+// "//" inside quotes is not a comment.
 func stripJSComments(src string) string {
 	var b strings.Builder
 	rs := []rune(src)
@@ -111,7 +111,7 @@ func TestI18nScriptKeysExistAndShip(t *testing.T) {
 	}
 }
 
-// без форм вышло бы «1 issues» и «1 задач»
+// Without plural forms it would read "1 issues" and "1 задач".
 var (
 	jsCountNoun = regexp.MustCompile(`(?i)%[sd] (issues?|tasks?|items?|cards?|entries|files?|задач|карточ|пункт|запис|файл)`)
 	pluralKey   = regexp.MustCompile(`\.(one|few|many|other)$`)

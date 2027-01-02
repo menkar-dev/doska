@@ -19,7 +19,7 @@ import (
 	"github.com/menkar-dev/doska/internal/view"
 )
 
-// Старые /api/... — алиасы, см. routes.go.
+// The old /api/... paths are aliases, see routes.go.
 
 func (a *app) routesAPI(mux *router) {
 	mux.api("GET /issues", a.apiList)
@@ -126,7 +126,7 @@ func isJSON(r *http.Request) bool {
 	return err == nil && mt == "application/json"
 }
 
-// даже если обработчик тела не читает
+// even if the handler never reads the body
 func requireJSON(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -140,7 +140,7 @@ func requireJSON(next http.Handler) http.Handler {
 	})
 }
 
-// От подделки с чужого сайта защищают X-Filename (нестандартный заголовок требует preflight) и Origin для cookie.
+// Cross-site forgery is stopped by X-Filename (needs a preflight) and by Origin for cookies.
 func isUpload(r *http.Request) bool {
 	if r.Method != http.MethodPost {
 		return false
@@ -155,7 +155,7 @@ const maxJSONBody = 1 << 20
 
 func readJSON(r *http.Request, v any) error { return readJSONMax(r, v, maxJSONBody) }
 
-// отказ, а не обрезанный JSON
+// An oversized body is refused rather than truncated.
 func readJSONMax(r *http.Request, v any, max int64) error {
 	if !isJSON(r) {
 		return i18n.ErrUnsupportedMedia
@@ -170,7 +170,7 @@ func readJSONMax(r *http.Request, v any, max int64) error {
 	return decodeBody(body, v, r.URL.Query().Get("author"))
 }
 
-// неизвестное поле — отказ; author из тела ставится в поле Author
+// Unknown fields are refused, the author of the body goes to Author.
 func decodeBody(body []byte, v any, author string) error {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(body, &obj) == nil && obj != nil {
@@ -190,12 +190,12 @@ func decodeBody(body []byte, v any, author string) error {
 	return nil
 }
 
-// pathID — задача из пути: номер (12, #12) или ключ (TSK-12, в том числе прежний).
+// The path holds a number (12, #12) or a key, former keys included.
 func (a *app) pathID(r *http.Request) (int64, error) {
 	return a.svc.Resolve(r.Context(), r.PathValue("id"))
 }
 
-// wantShort — ?short=1: короткий ответ на запись вместо полной карточки (по умолчанию ответ прежний).
+// ?short=1 asks for a short reply to a write instead of the full card.
 func wantShort(r *http.Request) bool { return truthy(r.URL.Query().Get("short")) }
 
 func truthy(v string) bool {
@@ -266,7 +266,7 @@ var (
 	taskCategories = []string{"backlog", "active", "waiting", "done", "cancelled"}
 )
 
-// без явного sort с JQL — порядок самого запроса; вне постраничности sort и limit хранилищу не передаются
+// With JQL and no sort the query orders itself. Unpaged, sort and limit do not reach the store.
 func (a *app) taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJQL bool, load func() ([]*store.Task, error), wrap func(pageOf, []*store.Task) any) {
 	var types issue.Types
 	if q.Get("type") != "" {
@@ -286,7 +286,7 @@ func (a *app) taskPage(w http.ResponseWriter, r *http.Request, q url.Values, byJ
 		case byJQL:
 			ss.names = append([]string{"jql"}, ss.names...)
 		case truthy(q.Get("backlog")):
-			ss.names = append([]string{"rank"}, ss.names...) // бэклог — в порядке ранга
+			ss.names = append([]string{"rank"}, ss.names...)
 		}
 	}
 	pr, err := parsePage(q, ss.spec(), queryKey(r))
@@ -344,7 +344,7 @@ type createRequest struct {
 	parentKey string
 }
 
-// priority числом и estimate/value строкой из форм
+// Forms send priority as a number and estimate and value as strings.
 func (c *createRequest) UnmarshalJSON(b []byte) error {
 	type plain createRequest
 	var raw map[string]json.RawMessage
@@ -478,7 +478,7 @@ func (a *app) apiComment(w http.ResponseWriter, r *http.Request) {
 
 type linkRequest struct {
 	Type   string `json:"type"`
-	To     any    `json:"to"` // номер или ключ
+	To     any    `json:"to"` // number or key
 	Author string `json:"author"`
 }
 
@@ -563,7 +563,7 @@ func (a *app) apiMove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, service.NewTaskDTO(t))
 }
 
-// всё или ничего: ответ (400) перечисляет failures
+// All or nothing: the 400 reply lists the failures.
 func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		service.TaskBulkDTO
@@ -573,7 +573,7 @@ func (a *app) apiBulk(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	// до разбора ключей: 10 000 ключей не должны стоить 10 000 запросов
+	// Checked before keys are resolved: 10,000 keys must not cost 10,000 queries.
 	if len(req.IDs) > store.BulkMax {
 		writeErr(w, r, i18n.Invalid("err.bulk.too_many", len(req.IDs), store.BulkMax))
 		return

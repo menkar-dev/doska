@@ -37,7 +37,7 @@ func TestStartDateRules(t *testing.T) {
 	if up.Start != "" {
 		t.Fatal("начало не снялось")
 	}
-	// триггер страхует путь мимо кода
+	// A trigger covers writes that bypass the code.
 	if _, err := s.DB.Exec(`UPDATE tasks SET start_date = '2026-06-01' WHERE id = ?`, task.ID); err == nil {
 		t.Fatal("начало позже срока мимо кода")
 	}
@@ -63,7 +63,7 @@ func TestRoadmapOverHTTPAndMCP(t *testing.T) {
 	if !strings.Contains(page, `<rect class="bar`) || strings.Contains(page, "<script>x") || !strings.Contains(page, "/static/keys.js") {
 		t.Fatal("страница роадмапа: полоса, экранирование или клавиши")
 	}
-	call(t, srv, "GET", "/roadmap", nil, 200) // проект по умолчанию — первый
+	call(t, srv, "GET", "/roadmap", nil, 200) // the default project is the first
 	txt, isErr := toolText(t, mcpCall(t, srv, "tools/call", map[string]any{"name": "get_roadmap", "arguments": map[string]any{"project": "infra"}}))
 	if isErr || !strings.Contains(txt, `"end_from": "due"`) {
 		t.Fatalf("get_roadmap: %s", txt)

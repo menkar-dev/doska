@@ -25,9 +25,9 @@ const (
 var Relations = []string{RelSubtasks, RelBlocks, RelBlockedBy, RelRelatesTo, RelDuplicates, RelDuplicatedBy}
 
 const (
-	// MaxReads of one call of a check.
+	// per call of a check
 	MaxReads = 10
-	// MaxFound issues in one answer.
+	// issues in one answer
 	MaxFound = 50
 )
 
@@ -36,7 +36,7 @@ const (
 	classFoundList = "doska.FoundList"
 )
 
-// Reads are under doska and work inside a rule only, not while its file loads.
+// work only inside a rule, not while its file loads
 var Reads = []Function{
 	{Name: ReadIssue, Returns: classFound + "|nil",
 		Doc:    "An issue of the same project; nil when there is none.",
@@ -53,7 +53,6 @@ var Reads = []Function{
 var notFound = map[string]bool{"description": true, "fields": true, "checklists": true, "blockers_open": true,
 	"branches": true, "pulls": true, "subtasks_open": true}
 
-// ReadClasses are what the reads give.
 func ReadClasses() []Class {
 	issue := classOf("doska.Issue")
 	found := Class{Name: classFound, Doc: "An issue the board found. One of another project has only hidden and closed.",
@@ -86,7 +85,7 @@ func classOf(name string) Class {
 
 const ClassBoardIssue = "doska.BoardIssue"
 
-// BoardIssueClass is an issue of a made-up board: what a read gives of it, its status by key, and its links.
+// what a read gives of an issue on a made-up board
 func BoardIssueClass() Class {
 	out := Class{Name: ClassBoardIssue, Doc: "An issue of the made-up board, for the reads of a rule."}
 	for _, f := range ReadClasses()[0].Fields {

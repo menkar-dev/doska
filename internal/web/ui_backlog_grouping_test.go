@@ -64,16 +64,12 @@ func TestBrowserBacklogGrouping(t *testing.T) {
 		}
 		u.click(`button[data-group-fold]`)
 		u.wait("«Collapse all»", `document.querySelectorAll('section.grp.collapsed').length === 3`)
-		u.click(`button[data-group-fold]`)
-		u.wait("«Expand all»", `document.querySelectorAll('section.grp.collapsed').length === 0`)
-		u.click(`button[data-group-fold]`)
-		u.wait("«Collapse all» снова", `document.querySelectorAll('section.grp.collapsed').length === 3`)
 		u.open("/backlog?group=epic")
 		u.wait("все свёрнуты и после перезагрузки", `document.querySelectorAll('section.grp.collapsed').length === 3`)
 		u.js(`document.querySelector('`+first+` .grp-toggle').focus()`, nil)
 		u.key("Enter")
 		u.wait("Enter разворачивает", `!document.querySelector('`+first+`').classList.contains("collapsed")`)
-		// свёртка исполнителей не стирает свёрнутые эпики
+		// Collapsing assignees does not forget the collapsed epics.
 		epicOff := u.count("section.grp.collapsed")
 		u.open("/backlog?group=assignee")
 		if n := u.count("section.grp.collapsed"); n != 0 {

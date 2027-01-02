@@ -2,7 +2,7 @@
 
 package web
 
-// Ждём состояния DOM, а не время: sleep только в опросе условий.
+// Wait for DOM state, not time: sleep only while polling a condition.
 
 import (
 	"bytes"
@@ -69,10 +69,10 @@ func envInt(key string, def int) int {
 	return def
 }
 
-// 0 — настоящий
+// the real one
 func refreshMS() int { return envInt("UI_REFRESH_MS", 1000) }
 
-// два тика и запас
+// Two ticks and a margin.
 func refreshWait() time.Duration {
 	tick := refreshMS()
 	if tick == 0 {
@@ -83,7 +83,8 @@ func refreshWait() time.Duration {
 
 func waitTimeout() time.Duration { return time.Duration(envInt("UI_TIMEOUT", 10)) * time.Second }
 
-// Отвечает на диалоги data-ask: подтверждает, prompt берёт u.answerDialogs. Журнал в sessionStorage переживает навигацию. __dlgManual=1 — не отвечать.
+// Answers data-ask dialogs: confirms, and takes prompt text from u.answerDialogs. The log lives in
+// sessionStorage to survive navigation. __dlgManual=1 means do not answer.
 const dialogScript = `(() => {
   const S = sessionStorage;
   const answer = (d) => {
@@ -102,7 +103,7 @@ const dialogScript = `(() => {
   });
 })();`
 
-// say() гасит тост через 2,5 с, и опрос его не застаёт: пишем каждый показ
+// say() removes a toast after 2.5 s, which polling misses, so every show is recorded.
 const toastScript = `(() => {
   window.__toasts = []; window.__toastDoc = Math.random().toString(36).slice(2);
   document.addEventListener("DOMContentLoaded", () => {
@@ -128,7 +129,7 @@ func (u *U) toastLog() (string, []toastRec, error) {
 	return r.Doc, r.Recs, err
 }
 
-// app.js тикает раз в 15 с; всё от 10 с в тесте тикает быстрее
+// app.js ticks every 15 s; in tests everything from 10 s up ticks faster.
 func refreshScript() string {
 	ms := refreshMS()
 	if ms == 0 {
@@ -143,13 +144,13 @@ func (u *U) refreshEvery(ms int) {
 	u.js(fmt.Sprintf(`sessionStorage.setItem("__qaRefresh", "%d")`, ms), nil)
 }
 
-// реальные 15 с: гонку тика с сохранениями проверяет TestBrowserEditTaskAllFieldsFastRefresh
+// The real 15 s: TestBrowserEditTaskAllFieldsFastRefresh covers the race of a tick with saves.
 func (u *U) slowRefresh() { u.refreshEvery(15000) }
 
-// провал — пропуск с ключом карточки, прохождение — провал с просьбой убрать строку
+// A failing test is skipped with its card key; a passing one fails and asks to remove the line.
 var knownBugs = map[string]string{}
 
-// Fatalf/Errorf копят сообщения: uiTest решает, провал это или ожидаемый отказ
+// Fatalf and Errorf collect messages, and uiTest decides whether it is a failure or an expected one.
 type U struct {
 	t     *testing.T
 	ctx   context.Context
@@ -159,9 +160,9 @@ type U struct {
 	st    *store.Store
 	p     *page
 
-	toastDoc string // документ, на котором toastIdx действителен
-	toastIdx int    // записи до этого номера «съедены» ожиданиями
-	actAt    int64  // мс Unix последнего щелчка: never ищет тосты не раньше
+	toastDoc string // the document toastIdx is valid for
+	toastIdx int    // entries below this index are used up by waits
+	actAt    int64  // Unix ms of the last click: never looks for no earlier toasts
 
 	mu     sync.Mutex
 	failed bool
@@ -323,7 +324,7 @@ func (u *U) artifacts() {
 	u.mu.Unlock()
 }
 
-// автор по умолчанию qa-bot
+// The default author is qa-bot.
 func (u *U) apiStatus(method, path string, body any) (int, []byte) {
 	var rd io.Reader
 	if m, ok := body.(map[string]any); ok && method != http.MethodGet {
@@ -384,7 +385,7 @@ func (u *U) projectWithWorkflow(key, name string, wf int64) {
 	u.api("POST", "/api/projects", map[string]any{"key": key, "name": name, "workflow_id": wf}, nil)
 }
 
-// в бэклог, как UI; status в extra — следом PATCH
+// Goes to the backlog like the UI; a status in extra follows as a PATCH.
 func (u *U) task(project, title string, extra map[string]any) *service.TaskDTO {
 	body := map[string]any{"title": title, "project": project}
 	status := ""
@@ -520,7 +521,7 @@ func (u *U) toast() string {
 	return s
 }
 
-// bad — красный; каждая запись засчитывается одному ожиданию
+// bad means red; each record counts for one wait.
 func (u *U) waitToast(sub string, bad bool) {
 	deadline := time.Now().Add(waitTimeout())
 	var recs []toastRec
@@ -593,7 +594,7 @@ func (u *U) open(path string) {
 	u.waitNav(tok)
 }
 
-// и на about:blank, где своего окна ещё нет
+// Also on about:blank, which has no window of its own yet.
 func (u *U) markNavSafe() string {
 	tok := strconv.FormatInt(time.Now().UnixNano(), 36)
 	u.evalErr("window.__qaDoc = "+jsq(tok), nil)
@@ -611,7 +612,7 @@ func (u *U) viewport(w, h int) {
 	}
 }
 
-// ошибка, если нет, невидим или перекрыт
+// An error if missing, invisible or covered.
 const pointJS = `((sel) => {
   const el = document.querySelector(sel);
   if (!el) return {err: "нет элемента " + sel};
@@ -645,12 +646,12 @@ func (u *U) point(sel string) (float64, float64) {
 }
 
 func (u *U) click(sel string) {
-	// on a phone most fields of the issue are folded: one more press, which ui_issue_fold_test.go is about
+	// On a phone most issue fields are folded, so one more press (see ui_issue_fold_test.go).
 	if strings.Contains(sel, "[data-field=") || strings.Contains(sel, "[data-sprint-past") {
 		u.js(`(() => { const r = document.querySelector(`+jsq(sel)+`), b = document.querySelector("[data-more-fields]");
   if (r && b && !r.getClientRects().length && b.getAttribute("aria-expanded") !== "true") b.click(); })()`, nil)
 	}
-	// the actions of a backlog row are there under the pointer, and on a phone behind its "…"
+	// Backlog row actions appear under the pointer, on a phone behind "…".
 	var over []float64
 	u.js(`(() => { const el = document.querySelector(`+jsq(sel)+`), row = el && el.closest("li.row");
   if (!row || el === row || getComputedStyle(el).pointerEvents !== "none" && el.getClientRects().length) return null;
@@ -676,7 +677,8 @@ func (u *U) click(sel string) {
 	}
 }
 
-// Под нагрузкой щелчок изредка пропадает, через lostClickGrace повторяется. Только для открытий в самом обработчике: открытие после запроса (nextSprintName, пикеры) дало бы второй обработчик и дубль — там click+wait.
+// Under load a click is sometimes lost and repeats after lostClickGrace. Only for opens done in the handler
+// itself: an open after a request (nextSprintName, pickers) would run twice, so use click and wait there.
 func (u *U) clickUntil(sel, desc, expr string) {
 	for i := 0; i < 3; i++ {
 		u.click(sel)
@@ -743,7 +745,7 @@ var keyDefs = map[string]struct {
 	"Ctrl+Space":     {" ", "Space", "", 32, 2},
 }
 
-// с физическим кодом (e.code)
+// With the physical code (e.code).
 func (u *U) key(name string) {
 	d, ok := keyDefs[name]
 	if !ok {
@@ -767,7 +769,7 @@ func (u *U) key(name string) {
 	}
 }
 
-// настоящие касания: Input.synthesizeScrollGesture с touch в headless не прокручивает
+// Real touches: Input.synthesizeScrollGesture with touch does not scroll in headless.
 func (u *U) swipe(x, y, dx float64) {
 	touch := func(typ string, pts []map[string]any) {
 		if err := u.p.call(u.ctx, "Input.dispatchTouchEvent", map[string]any{"type": typ, "touchPoints": pts}, nil); err != nil {
@@ -782,7 +784,7 @@ func (u *U) swipe(x, y, dx float64) {
 	touch("touchEnd", []map[string]any{})
 }
 
-// confirm принимается всегда
+// confirm is always accepted.
 func (u *U) answerDialogs(promptText string) {
 	u.js(`sessionStorage.setItem("__dlgText", `+jsq(promptText)+`)`, nil)
 }
@@ -815,7 +817,7 @@ func (u *U) count(sel string) int {
 	return u.jsInt(fmt.Sprintf("document.querySelectorAll(%s).length", jsq(sel)))
 }
 
-// "" — нет элемента
+// "" means no element
 func (u *U) text(sel string) string {
 	return u.jsStr(fmt.Sprintf(`(() => { const el = document.querySelector(%s); return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; })()`, jsq(sel)))
 }
@@ -826,13 +828,7 @@ func (u *U) inCol(taskID int64, status string) string {
 	return fmt.Sprintf(`!!document.querySelector('.board .col[data-drop-status="%s"] article.card[data-id="%d"]')`, status, taskID)
 }
 
-// data-drop-status или data-drop-cat
-func (u *U) colOf(id int64) string {
-	return u.jsStr(fmt.Sprintf(`(() => { const c = document.querySelector(%s); const col = c && c.closest(".col");
-  return col ? (col.dataset.dropStatus || col.dataset.dropCat) : ""; })()`, jsq(cardSel(id))))
-}
-
-// refresh подменяет innerHTML: метки не будет, документ тот же
+// refresh replaces innerHTML, so the mark is gone while the document stays.
 func (u *U) refreshMark() {
 	u.js(`document.getElementById("main").firstElementChild.dataset.qaStale = "1"; window.__qaSame = 1`, nil)
 }

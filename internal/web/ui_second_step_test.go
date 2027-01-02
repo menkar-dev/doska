@@ -17,7 +17,7 @@ func TestBrowserSecondStep(t *testing.T) {
 		u.project("alpha", "Alpha")
 		u.person("anna")
 		dir := shotDir()
-		// both widths and themes; the page must fit a phone
+		// Both widths and themes; the page must fit a phone.
 		look := func(name, lang string) {
 			u.viewport(390, 844)
 			if u.jsInt(`document.documentElement.scrollWidth`) > 390 {
@@ -72,7 +72,7 @@ func TestBrowserSecondStep(t *testing.T) {
 			u.open("/account")
 			u.logout()
 
-			// the owner resets it from the list of people
+			// The owner resets it from the list of people.
 			u.login()
 			u.lang(lang)
 			u.open("/settings/users")
@@ -81,7 +81,7 @@ func TestBrowserSecondStep(t *testing.T) {
 			u.wait("the button is gone", `!document.querySelector('button[data-act="reset-second"]')`)
 			u.logout()
 		}
-		// required of administrators: the page stands alone
+		// Required of administrators: the page stands alone.
 		u.login()
 		u.open("/settings/users")
 		u.nav(func() { u.click(`#second-step form button`) })

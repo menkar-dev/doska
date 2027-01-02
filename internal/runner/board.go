@@ -33,7 +33,7 @@ type board struct {
 	silence time.Duration
 	// the token of the agents, for the ordinary sessions behind the bridge
 	agent string
-	// MCP answers may take long, but not for ever
+	// MCP answers may take long, but not forever.
 	bridge *http.Client
 }
 

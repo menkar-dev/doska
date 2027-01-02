@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Подключает Claude Code к доске: MCP-сервер и скилл doska (уровень пользователя). Повторный запуск безопасен. Токен — DOSKA_TOKEN, без него TASKBOARD_TOKEN из .env рядом с compose.yaml; на экран не выводится. Адрес — TASKBOARD_URL (по умолчанию http://127.0.0.1:8095).
+# Connects Claude Code to the board: the MCP server and the doska skill (user level). Safe to re-run. The token is
+# DOSKA_TOKEN, else TASKBOARD_TOKEN of .env next to compose.yaml, not printed. TASKBOARD_URL is the address
+# (default http://127.0.0.1:8095).
 # With DOSKA_ISSUE_SECRET_FILE (and no DOSKA_TOKEN) Claude Code gets a short-lived token at every connection, the same one
-# while it lives (scripts/agent-token.sh), role DOSKA_ROLE (dev). DOSKA_TOOLS — набор инструментов (dev, review, qa, analyst, designer, lead, admin); без неё — все (docs/setup.ru.md).
+# while it lives (scripts/agent-token.sh), role DOSKA_ROLE (dev). DOSKA_TOOLS is the tool set (dev, review, qa,
+# analyst, designer, lead, admin); unset means all (docs/setup.md).
 set -euo pipefail
 case "${DOSKA_TOOLS:-all}" in
   dev|review|qa|analyst|designer|lead|admin|all) ;;
@@ -33,7 +36,7 @@ if [ -z "$tok" ] && [ -n "${DOSKA_ISSUE_SECRET_FILE:-}" ]; then
 fi
 [ -n "$tok" ] || tok="$(grep -E '^TASKBOARD_TOKEN=' .env 2>/dev/null | head -1 | cut -d= -f2- || true)"
 [ -n "$tok" ] || { echo "no token: set DOSKA_ISSUE_SECRET_FILE, DOSKA_TOKEN (a personal token) or TASKBOARD_TOKEN in .env (cp .env.example .env)" >&2; exit 1; }
-# Отказ доски по токену — до правки настроек Claude. Не запущена — не помеха.
+# A token the board refuses stops this before Claude settings change. A board that is not running is fine.
 code="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -s -o /dev/null -w '%{http_code}' --max-time 10 -K - "$url/api/v1/projects?limit=1" || true)"
 if [ "$code" = 401 ]; then
 	echo "доска не приняла токен (401). Нужен личный токен агента: «Настройки» → «Пользователи» → «Агенты» → «Токены»; затем DOSKA_TOKEN=<токен> $0" >&2
@@ -41,7 +44,7 @@ if [ "$code" = 401 ]; then
 fi
 command -v claude >/dev/null || { echo "claude не найден в PATH" >&2; exit 1; }
 claude mcp remove doska --scope user >/dev/null 2>&1 || true
-claude mcp remove taskboard --scope user >/dev/null 2>&1 || true  # прежнее имя сервера
+claude mcp remove taskboard --scope user >/dev/null 2>&1 || true  # the old server name
 claude mcp add --transport http --scope user doska "$url/mcp${DOSKA_TOOLS:+?tools=$DOSKA_TOOLS}" --header "Authorization: Bearer $tok" >/dev/null
 install_skill
 echo "MCP doska -> $url/mcp${DOSKA_TOOLS:+?tools=$DOSKA_TOOLS}; скилл doska -> ~/.claude/skills/doska. Проверка: claude mcp list"

@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// чужой адрес картинкой не становится
+// A foreign address does not become an image.
 func TestMarkdownAttachmentImage(t *testing.T) {
 	out := string(renderMarkdown(`см. ![shot.png](/api/attachments/12/raw) и дальше`))
 	want := `<a href="/api/attachments/12/raw" target="_blank" rel="noopener"><img src="/api/attachments/12/raw" alt="shot.png" loading="lazy"></a>`
@@ -116,7 +116,7 @@ func TestIssuePageFieldsPanel(t *testing.T) {
 	store.Must(t, store.ErrOnly(s.CompleteSprint(ctx, active.ID, store.CompleteInput{MoveTo: "backlog", Author: "test"})))
 	store.Must(t, store.ErrOnly(s.ArchiveProject(ctx, "strict", true, "test")))
 	page = string(call(t, srv, "GET", "/browse/"+store.Itoa(id), nil, 200))
-	page, _, _ = strings.Cut(page, "</main>") // ниже — общий диалог новой задачи
+	page, _, _ = strings.Cut(page, "</main>") // below is the shared new issue dialog
 	if strings.Contains(page, "data-inline=") || strings.Contains(page, `aria-haspopup`) || strings.Contains(page, "<template data-raw") ||
 		!strings.Contains(page, "data-readonly") || !strings.Contains(page, `data-field="status"`) {
 		t.Fatal("архивная задача: правка на месте не должна предлагаться")
@@ -150,7 +150,7 @@ func TestIssueParentCandidates(t *testing.T) {
 	}
 }
 
-// «Списано» — во вкладке Time, а не в истории
+// Logged work is on the Time tab, not in history.
 func TestIssueActivity(t *testing.T) {
 	got := store.ParseEvent("Спринт: — → Sprint 4, Статус: Backlog → To Do")
 	if len(got) != 2 || got[0].Field != "Sprint" || got[0].From != "—" || got[0].To != "Sprint 4" ||

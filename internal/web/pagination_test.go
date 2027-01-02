@@ -198,7 +198,7 @@ func TestCollectionsPaginate(t *testing.T) {
 			adm.want(t, "GET", join(c.path, "limit=2&cursor=!!!"), nil, 400)
 			adm.want(t, "GET", join(c.path, "limit=2&cursor="+url.QueryEscape(base64.RawURLEncoding.EncodeToString([]byte(`{"k":[],"id":"1"}`)))), nil, 400)
 			adm.want(t, "GET", join(c.path, "limit=2&cursor="+url.QueryEscape(base64.RawURLEncoding.EncodeToString([]byte(`{"k":["z"],"id":"1","s":"x","f":"y"}`)))), nil, 400)
-			if c.name != "comments" && c.name != "events" { // у журнала фильтры — только author и role
+			if c.name != "comments" && c.name != "events" { // the journal filters only by author and role
 				adm.want(t, "GET", join(c.path, "limit=2&extra_filter=1&cursor="+cur), nil, 400)
 			}
 			if len(c.sorts) > 2 {
@@ -287,7 +287,7 @@ func TestBacklogDefaultsToRankOrder(t *testing.T) {
 	}
 }
 
-// опора по id, а при её пропаже — пустая последняя страница, не ошибка
+// The cursor rests on an id; if it is gone the last page is empty, with no error.
 func TestPositionalCursorSurvivesDeletes(t *testing.T) {
 	adm, _ := paginationFixture(t)
 	var p pageResp

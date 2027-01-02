@@ -25,8 +25,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Перечисления в описаниях MCP живут в одном месте — в списках кода и каталоге i18n; в
-// описаниях стоят заготовки {types}, {categories}, …, подставляет их этот хелпер.
+// Descriptions hold placeholders such as {types} and {categories}, filled from the lists in code and i18n.
 
 // standardTypes is what the texts are registered with; describeTypes brings them up to the dictionary.
 var standardTypes = strings.Join(issue.StandardTypes.Keys(), ", ")
@@ -57,7 +56,7 @@ func mcpEnums() *strings.Replacer {
 	)
 }
 
-// orList — «P0, P1, P2 or P3».
+// "P0, P1, P2 or P3"
 func orList(xs []string) string {
 	if len(xs) < 2 {
 		return strings.Join(xs, "")
@@ -65,7 +64,7 @@ func orList(xs []string) string {
 	return strings.Join(xs[:len(xs)-1], ", ") + " or " + xs[len(xs)-1]
 }
 
-// expandSchema подставляет заготовки в описания свойств схемы (рекурсивно).
+// fills the placeholders in the schema's property descriptions, recursively
 func expandSchema(s *jsonschema.Schema, r *strings.Replacer) {
 	if s == nil {
 		return
@@ -85,8 +84,7 @@ func expandSchema(s *jsonschema.Schema, r *strings.Replacer) {
 	}
 }
 
-// addTool — mcp.AddTool с подстановкой перечислений: схему входа строит так же, как
-// SDK (по тегам структуры), и раскрывает заготовки в её описаниях и в описании инструмента.
+// Like mcp.AddTool, with placeholders filled; the input schema comes from struct tags as in the SDK.
 func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) {
 	r := mcpEnums()
 	t.Description = r.Replace(t.Description)
@@ -122,11 +120,11 @@ func addTool[In, Out any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, O
 		var res *mcp.CallToolResult
 		var out Out
 		var err error
-		// В схеме author необязателен, поэтому запись без подписи отбивается здесь, до инструмента.
+		// author is optional in the schema, so an unsigned write is rejected here.
 		if signed {
 			err = needAuthor(reflect.ValueOf(in).FieldByIndex(f.Index).String())
 		}
-		// Подпись по общему токену: неизвестное имя отсекается до инструмента, псевдоним заменяется основным.
+		// Under the shared token an unknown name is rejected before the tool, and an alias becomes the main name.
 		var written, signer string
 		if err == nil && signed {
 			written = strings.TrimSpace(reflect.ValueOf(in).FieldByIndex(f.Index).String())
@@ -175,15 +173,14 @@ func ruledResult(lang string, err, shown error) *mcp.CallToolResult {
 	return res
 }
 
-// logInternal пишет в журнал то, что агенту не показывают (i18n.Internal).
+// logs what the agent is not shown (i18n.Internal)
 func logInternal(ctx context.Context, tool string, err error) {
 	if i18n.Internal(err) && !i18n.Abandoned(ctx, err) {
 		log.Printf("ошибка: MCP %s: %v", tool, err)
 	}
 }
 
-// optionalAuthor — author у подписываемых инструментов необязателен и помечен устаревшим: имя берётся из личного
-// токена, передавать его нужно только с общим.
+// author is optional and deprecated: the personal token gives the name, and only the shared one needs it.
 func optionalAuthor(sch *jsonschema.Schema) {
 	p := sch.Properties["author"]
 	if p == nil {
@@ -194,7 +191,7 @@ func optionalAuthor(sch *jsonschema.Schema) {
 	sch.Required = slices.DeleteFunc(sch.Required, func(k string) bool { return k == "author" })
 }
 
-// mcpLang — язык ответа агенту: аргумент lang вызова, иначе английский.
+// the lang argument of the call, English otherwise
 func mcpLang(req *mcp.CallToolRequest) string {
 	if req == nil || req.Params == nil {
 		return i18n.DefaultLng
@@ -208,8 +205,7 @@ func mcpLang(req *mcp.CallToolRequest) string {
 	return i18n.DefaultLng
 }
 
-// DefaultRoles — роли статусов процесса по умолчанию; нет процесса или базы — пусто,
-// и оговорки со статусами в инструкции просто опускаются.
+// Empty without a workflow or database; the instructions then drop the notes about statuses.
 func DefaultRoles(svc *service.Service) (string, workflow.StatusRoles) {
 	ctx := context.Background()
 	name, roles, err := svc.Workflows().DefaultRoles(ctx)
@@ -220,8 +216,6 @@ func DefaultRoles(svc *service.Service) (string, workflow.StatusRoles) {
 	return name, roles
 }
 
-// McpInstructions — инструкция сервера: перечисления из mcpEnums и ключи статусов
-// из ролей процесса по умолчанию.
 func McpInstructions(wfName string, roles workflow.StatusRoles) string {
 	return fillInstructions(mcpInstructionsTpl, wfName, roles)
 }
@@ -248,33 +242,31 @@ func fillInstructions(tpl, wfName string, roles workflow.StatusRoles) string {
 		Replace(mcpEnums().Replace(tpl))
 }
 
-// authorFilters — инструменты, у которых author не подпись, а фильтр чтения: личный токен его не трогает.
+// in these tools author filters what is read, and a personal token leaves it alone
 var authorFilters = map[string]bool{"project_activity": true}
 
-// signedTools — инструменты с подписью author, writeTools — из них пишущие (заполняет addTool).
+// filled by addTool; writeTools are the signed tools that write
 var signedTools, writeTools sync.Map
 
-// SignedTool — у инструмента author — подпись (а не фильтр).
 func SignedTool(name string) bool {
 	_, ok := signedTools.Load(name)
 	return ok
 }
 
-// WriteTool — инструмент пишет и подписывается author.
 func WriteTool(name string) bool {
 	_, ok := writeTools.Load(name)
 	return ok
 }
 
-// SignedAsHeader — имя подписи личного токена: ставит web.mcpGuard после проверки токена (присланный клиентом
-// заголовок он стирает). Контекст HTTP-запроса до инструментов SDK не доходит, заголовки — доходят.
+// Set by web.mcpGuard after it checks the token, which also strips the client's header. The HTTP request
+// context does not reach SDK tools, headers do.
 const SignedAsHeader = "X-Doska-Signed-As"
 
-// SharedHeader — признак общего токена, ставит mcpGuard (присланный клиентом стирает).
+// marks the shared token; set by mcpGuard, which strips the client's header
 const SharedHeader = "X-Doska-Shared"
 
-// services — сервис доски каждого MCP-сервера: обёртке инструмента он нужен для справочника и учёта.
-var services sync.Map // *mcp.Server -> *service.Service
+// the board service of each MCP server, for the tool wrapper
+var services sync.Map
 
 func serviceOf(s *mcp.Server) (*service.Service, bool) {
 	v, ok := services.Load(s)
@@ -288,13 +280,12 @@ func shared(req *mcp.CallToolRequest) bool {
 	return req != nil && req.Extra != nil && req.Extra.Header.Get(SharedHeader) != ""
 }
 
-// unnamed — вызов по HTTP, где пишущий не назван токеном: общий токен или без токена. Вызов не по HTTP (тесты
-// пакета) подписи не проверяет.
+// A call over HTTP whose writer no token names. Calls from package tests are not checked.
 func unnamed(req *mcp.CallToolRequest) bool {
 	return req != nil && req.Extra != nil && req.Extra.Header != nil && req.Extra.Header.Get(SignedAsHeader) == ""
 }
 
-// signerOf — под каким именем выполнить вызов: проверяются пишущие без личного токена.
+// Only writers without a personal token are checked.
 func signerOf(ctx context.Context, s *mcp.Server, tool string, req *mcp.CallToolRequest, author string) (string, error) {
 	svc, ok := serviceOf(s)
 	if !ok || !WriteTool(tool) || !unnamed(req) {
@@ -303,7 +294,7 @@ func signerOf(ctx context.Context, s *mcp.Server, tool string, req *mcp.CallTool
 	return svc.Agents().Signer(ctx, author)
 }
 
-// afterWrite — удавшаяся запись: по общему токену — в учёт, выдача имени продлевается.
+// A successful write under the shared token is counted and extends the name lease.
 func afterWrite(ctx context.Context, s *mcp.Server, tool string, req *mcp.CallToolRequest, written, signer string) {
 	svc, ok := serviceOf(s)
 	if !ok || !WriteTool(tool) || req == nil || req.Extra == nil {
@@ -315,11 +306,10 @@ func afterWrite(ctx context.Context, s *mcp.Server, tool string, req *mcp.CallTo
 	svc.Agents().Touch(ctx, signer)
 }
 
-// WriterHeader — номер пользователя личного токена, ставит mcpGuard (присланный клиентом стирает): по нему
-// записи инструментов проверяются правами этого пользователя (writeScope).
+// User id of a personal token, set by mcpGuard, which strips the client's header. writeScope checks its rights.
 const WriterHeader = "X-Doska-Writer"
 
-// writeScope кладёт в контекст вызова пишущего по WriterHeader; не собрать его — отказ, а не запись без проверок.
+// A writer that cannot be built is refused, never written unchecked.
 func writeScope(svc *service.Service) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
@@ -328,7 +318,7 @@ func writeScope(svc *service.Service) mcp.Middleware {
 				return next(ctx, method, req)
 			}
 			if call.Extra.Header.Get(WriterHeader) == "" {
-				// Личный токен без пишущего — вызов без проверок прав: отказ, а не запись.
+				// A personal token without a writer would skip the right checks, so it is refused.
 				if call.Extra.Header.Get(PersonalHeader) != "" {
 					return nil, errors.New("personal token without a user")
 				}
@@ -360,12 +350,10 @@ func writeScope(svc *service.Service) mcp.Middleware {
 	}
 }
 
-// PersonalHeader — признак личного токена, ставит mcpGuard вместе с SignedAsHeader: при нём вызов без имени
-// подписи отказывается, а не уходит неподписанным.
+// Set by mcpGuard with SignedAsHeader: such a call without a signing name is refused, never sent unsigned.
 const PersonalHeader = "X-Doska-Personal"
 
-// SessionHeader and NamesHeader — a session token: its number and the names it holds (name=user id,
-// url-encoded), set by mcpGuard next to the personal ones.
+// A session token's number and the names it holds (name=user id, url-encoded), set by mcpGuard.
 const (
 	SessionHeader = "X-Doska-Session"
 	NamesHeader   = "X-Doska-Session-Names"
@@ -376,7 +364,7 @@ const (
 // the user id of the name a call of a session token signs with
 type sessionWriterKey struct{}
 
-// sessionNames — the names of the token; a header that does not parse gives none.
+// A header that does not parse gives no names.
 func sessionNames(ctx context.Context, h http.Header) (context.Context, url.Values) {
 	id, err := strconv.ParseInt(h.Get(SessionHeader), 10, 64)
 	if err != nil {
@@ -389,8 +377,7 @@ func sessionNames(ctx context.Context, h http.Header) (context.Context, url.Valu
 	return service.WithAgentSession(ctx, id), names
 }
 
-// signByToken — вызов по личному токену подписан именем токена: пустой author заполняется им, тот же остаётся,
-// чужой — отказ инструмента (service.Actor.TokenAuthor).
+// An empty author is filled with the token's name; another name is refused (service.Actor.TokenAuthor).
 func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		call, ok := req.(*mcp.CallToolRequest)
@@ -408,14 +395,14 @@ func signByToken(next mcp.MethodHandler) mcp.MethodHandler {
 			actor.Names = append(actor.Names, n)
 		}
 		if personal {
-			ctx = service.WithActor(ctx, actor) // актёр HTTP-запроса до инструментов SDK не доходит
+			ctx = service.WithActor(ctx, actor) // the actor of the HTTP request does not reach SDK tools
 		}
 		if _, signed := signedTools.Load(call.Params.Name); !personal || !signed {
 			return next(ctx, method, req)
 		}
 		args := map[string]json.RawMessage{}
 		if len(call.Params.Arguments) > 0 && json.Unmarshal(call.Params.Arguments, &args) != nil {
-			return next(ctx, method, req) // разбор аргументов и отказ — у SDK
+			return next(ctx, method, req) // the SDK parses the arguments and refuses
 		}
 		var cur string
 		if raw, ok := args["author"]; ok && json.Unmarshal(raw, &cur) != nil {

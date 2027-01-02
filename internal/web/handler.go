@@ -21,16 +21,16 @@ type app struct {
 	svc     *service.Service
 	pages   map[string]func() *pages
 	limiter *Limiter
-	bench   *Limiter // checks and tests of the editor of extensions
-	// пусто — токена у сервиса нет
+	bench   *Limiter // paces checks and tests of the extension editor
+	// empty: the service has no token
 	sharedMode SharedTokenMode
-	// внешнее имя без HTTPS_ONLY
+	// an external host name without HTTPS_ONLY
 	plainExternal bool
 	pingEvery     time.Duration
-	// empty — no launch tokens: the board has no issuing secret
+	// empty means no launch tokens, there is no issuing secret
 	issueGen string
 	backup   *backupWatch // nil: not checked
-	second   *backupWatch // the second place of the copies; nil: there is none
+	second   *backupWatch // the second place of copies, nil if none
 }
 
 func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler, error) {
@@ -85,14 +85,14 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 	cfg.routesCode(mux)
 	a.routesSecondStep(mux, cfg)
 	cfg.routesLang(mux)
-	// attach_file несёт файл в base64 (×4/3) плюс конверт
+	// attach_file sends the file in base64 (×4/3) plus the envelope.
 	mcpMax := int64(10<<20)*4/3 + 1<<20
 	if max, ok := svc.Attachments().Limits(); ok {
 		mcpMax = max*4/3 + 1<<20
 	}
 	mcpH := http.MaxBytesHandler(cfg.mcpGuard(mcp.McpHandler(st, svc)), mcpMax)
 	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
-		// общие 30 с сервера рассчитаны на JSON
+		// the server's 30 s is meant for JSON
 		if r.Method == http.MethodPost {
 			rc := http.NewResponseController(w)
 			rc.SetReadDeadline(time.Now().Add(uploadTimeout))
@@ -104,7 +104,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNoContent)
 	})
-	// только «ok»; подробности — в логе
+	// Replies only "ok", details go to the log.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		if err := st.Ping(r.Context()); err != nil {
@@ -113,7 +113,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 			return
 		}
 		w.Write([]byte("ok\n"))
-		// the status stays 200: a late copy is no reason to restart the board
+		// Status stays 200: a late copy is no reason to restart the board.
 		if _, late := a.backup.state(); late {
 			w.Write([]byte("backup: late\n"))
 		}
@@ -129,7 +129,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 	h = cfg.sessionName(h)
 	h = reqLang(h)
 	h = requireJSON(h)
-	// раньше разбора тела: без входа ответ одинаков для любого адреса
+	// Before the body is parsed: without login every address answers the same.
 	h = cfg.requireAuth(h)
 	runners := a.runnerRoutes()
 	h = a.runnerGate(cfg, runners, h)
@@ -144,7 +144,7 @@ func NewHandler(st *store.Store, svc *service.Service, cfg Config) (http.Handler
 	return routed{h, rt.table, slices.Concat(mux.patterns, runners.patterns, issuing.patterns, reports.patterns)}, nil
 }
 
-// LISTEN_ADDR без хоста, 0.0.0.0 или :: слушает и loopback; с конкретным хостом — только его
+// An empty host, 0.0.0.0 or :: in LISTEN_ADDR covers loopback, a specific host only itself.
 func HealthURL(listen string) (string, error) {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
@@ -156,7 +156,7 @@ func HealthURL(listen string) (string, error) {
 	return "http://" + net.JoinHostPort(host, port) + "/healthz", nil
 }
 
-// с секретом и с Host из ALLOWED_HOSTS
+// with the secret and a Host from ALLOWED_HOSTS
 func HealthRequest(listen string, hosts []string, secret string) (*http.Request, error) {
 	u, err := HealthURL(listen)
 	if err != nil {

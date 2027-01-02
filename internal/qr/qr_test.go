@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The examples of ISO/IEC 18004 (01234567, 1-M) and of the thonky.com tutorial (HELLO WORLD, 1-M).
+// Examples of ISO/IEC 18004 (01234567, 1-M) and the thonky.com tutorial (HELLO WORLD, 1-M).
 func TestErrorCorrectionVectors(t *testing.T) {
 	for _, v := range []struct{ data, ec []byte }{
 		{[]byte{0x10, 0x20, 0x0C, 0x56, 0x61, 0x80, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11},
@@ -52,7 +52,7 @@ func picture(c *Code) string {
 	return b.String()
 }
 
-// The whole pictures, pinned after a third-party decoder (OpenCV) read them back.
+// Whole pictures, pinned after a third-party decoder (OpenCV) read them.
 func TestPictures(t *testing.T) {
 	for _, v := range []struct {
 		text string

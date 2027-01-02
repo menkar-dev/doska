@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Иначе прежний ключ находил бы чужую задачу.
+// Otherwise a former key would find a foreign issue.
 func TestPrefixHistoryNotReused(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
@@ -37,7 +37,7 @@ func TestPrefixHistoryNotReused(t *testing.T) {
 	if id, err := s.Resolve(ctx, "ALP-1"); err != nil || id != old {
 		t.Fatalf("прежний ключ ALP-1 → #%d (%v), ждали #%d", id, err, old)
 	}
-	// Ведущие нули: TSK-012 — это TSK-12, и по истории тоже.
+	// Leading zeros: TSK-012 is TSK-12, in history too.
 	if id, err := s.Resolve(ctx, "alp-001"); err != nil || id != old {
 		t.Fatalf("ALP-001 → #%d (%v)", id, err)
 	}
@@ -133,8 +133,7 @@ func TestParallelCreatesGetDistinctKeys(t *testing.T) {
 	}
 }
 
-// Переоткрытая задача выходит из закрытого спринта и снова планируется;
-// отчёт закрытого спринта читает замороженный состав и не меняется.
+// A reopened issue leaves the closed sprint, whose report reads the frozen members and stays.
 func TestReopenedTaskLeavesClosedSprint(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

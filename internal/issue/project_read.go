@@ -27,7 +27,7 @@ func VisibleProjects(ps []*Project, canSee func(key string) bool) []*Project {
 	return out
 }
 
-// Скрытый отвечает как отсутствующий.
+// A hidden project answers like a missing one.
 func LoadVisibleProject(ctx context.Context, r ProjectRepo, key string, canSee func(string) bool) (*Project, error) {
 	if !canSee(key) {
 		return nil, i18n.NotFound("err.nf.project", key)
@@ -49,7 +49,7 @@ func RequireProject(ctx context.Context, r ProjectRepo, key string, canSee func(
 	return nil
 }
 
-// По умолчанию панель Backlog включена, группы развёрнуты.
+// By default the Backlog panel is on and groups are expanded.
 func (r BoardRec) CfgOf() BoardCfg {
 	return BoardCfg{ShowBacklog: r.ShowBacklog == nil || *r.ShowBacklog, CollapseGroups: r.CollapseGroups != nil && *r.CollapseGroups}
 }
@@ -74,7 +74,7 @@ func ChecklistsOf(ctx context.Context, r ProjectRepo, project string, canSee fun
 	return r.ChecklistViews(ctx, project)
 }
 
-// Несколько проектов — если включена хотя бы у одного видимого.
+// For several projects: on if any visible one has it on.
 func BacklogShown(recs map[string]BoardRec, project string, visible []string) bool {
 	on := func(key string) bool { return recs[key].CfgOf().ShowBacklog }
 	if project != "" {
@@ -88,7 +88,7 @@ func BacklogShown(recs map[string]BoardRec, project string, visible []string) bo
 	return len(visible) == 0
 }
 
-// Несколько проектов — только если свёрнуты у всех видимых.
+// For several projects: collapsed only if all visible ones are.
 func GroupsCollapsed(recs map[string]BoardRec, project string, visible []string) bool {
 	on := func(key string) bool { return recs[key].CfgOf().CollapseGroups }
 	if project != "" {

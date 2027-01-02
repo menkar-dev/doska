@@ -1,9 +1,8 @@
-// перечитывается только эта секция: в остальных может быть несохранённое
+// only this section is re-read, the others may hold unsaved input
 (function () {
   "use strict";
   const T = window.t;
   const { api, say, formDialog } = window.TB;
-  // слушатели — на main
   const section = () => document.querySelector("[data-people]");
   if (!section()) return;
   const main = document.getElementById("main");
@@ -11,12 +10,12 @@
 
   async function reload() {
     const r = await TBErr.fetch(location.pathname, { cache: "no-store" });
-    if (r.status === 403 || r.status === 404) { location.href = "/"; return; } // снял права с себя
+    if (r.status === 403 || r.status === 404) { location.href = "/"; return; } // removed own rights
     if (!r.ok) throw new Error(TBErr.text(r));
     const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-people]");
     if (fresh && section()) section().innerHTML = fresh.innerHTML;
   }
-  // строго по очереди: следующая сверяется с тем, что поставила предыдущая
+  // strictly in turn: each one checks against what the previous one set
   let last = Promise.resolve();
   // Nothing is saved until the effect is shown; the server refuses with 409 if it has changed by then.
   async function apply(path, body, always) {
@@ -27,7 +26,7 @@
   }
   const save = (path, body, always) => last = last.then(() => apply(path, body, always))
     .catch((e) => say(e.message, true)).then(reload).catch((e) => say(e.message, true));
-  // seen — роль на странице; снятие идёт без неё: лишнего доступа не даёт
+  // seen is the role on the page; removal goes without it, since it grants nothing
   const setRole = (kind, subject, role, seen, always) => save("members", Object.assign({ subject_kind: kind, subject, role }, seen === undefined ? {} : { if_seen: { role: seen } }), always);
 
   const el = (tag, cls, text) => {
@@ -52,7 +51,7 @@
     if (!changes.length) list.append(el("p", "muted", T("js.people.rights_none")));
     return await formDialog(d, { focus: "[data-dialog-close]", submit: async () => true }) === true;
   }
-  // выбранное становится прежним сразу: стрелками роль меняют быстрее, чем приходит ответ
+  // the choice is the previous one at once: arrows change the role faster than answers come
   function was(sel) {
     const old = [...sel.options].find((o) => o.defaultSelected), now = sel.selectedOptions[0];
     old.defaultSelected = false;

@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// issues of the board's own selection that stand in hidden columns; onBoard are those a column shows all the same
+// onBoard are the issues a column shows even when hidden.
 func hiddenOnBoard(tasks []*store.Task, layout []service.ColumnSlot, backlog, cancelled, panel bool, onBoard map[int64]bool) []*store.Task {
 	slots := map[string]service.ColumnSlot{}
 	for _, s := range layout {
@@ -20,7 +20,7 @@ func hiddenOnBoard(tasks []*store.Task, layout []service.ColumnSlot, backlog, ca
 	var away []*store.Task
 	for _, t := range tasks {
 		s, known := slots[t.Status]
-		// the panel does not hold an issue of an open sprint
+		// the panel holds no issue of an open sprint
 		inPanel := panel && (t.SprintID == nil || t.SprintState == "closed")
 		if known && !onBoard[t.ID] && s.Hidden(backlog, cancelled, inPanel) {
 			away = append(away, t)
@@ -29,9 +29,8 @@ func hiddenOnBoard(tasks []*store.Task, layout []service.ColumnSlot, backlog, ca
 	return away
 }
 
-// The link names exactly the hidden issues of the board, or there is none. A list of keys does that whatever
-// narrowed the board. When it is too long for a query, project, statuses and sprint say the same only on a
-// board with no other filter and, for done and cancelled, with the old ones on it: the search shows those too.
+// The link names exactly the hidden issues or there is none. A list of keys does that under any filter. When too
+// long, project, statuses and sprint match only on an unfiltered board, with old done and cancelled shown.
 func hiddenSearchURL(f store.Filter, away []*store.Task) string {
 	keys := make([]string, len(away))
 	var statuses []string

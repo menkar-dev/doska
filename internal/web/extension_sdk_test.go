@@ -12,7 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// boardAnswer makes the issue of a test case on the board and moves it, and reads what the rule said.
 func (e *extEnv) boardAnswer(t *testing.T, ext string, c *extdev.Case) extdev.Answer {
 	t.Helper()
 	fact := c.Issue
@@ -28,7 +27,7 @@ func (e *extEnv) boardAnswer(t *testing.T, ext string, c *extdev.Case) extdev.An
 	}
 	var created struct{ ID int64 }
 	if c.From == "" {
-		// the board asks about a new issue that goes straight into a sprint; the request carries its facts
+		// The board asks about an issue created straight into a sprint, and the request carries its facts.
 		sprint, _ := fact["sprint"].(string)
 		e.owner.want(t, "POST", "/api/v1/sprints", map[string]any{"name": sprint}, 201)
 		body["sprint"] = sprint
@@ -108,7 +107,7 @@ func (e *extEnv) useWith(t *testing.T, ext string, settings map[string]any) {
 	e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/"+ext, map[string]any{"on": true, "settings": settings}, 200)
 }
 
-// stop also puts the settings of a case back to their defaults.
+// stop also resets the settings of the case to defaults.
 func (e *extEnv) stop(t *testing.T, ext string, settings map[string]any) {
 	t.Helper()
 	reset := map[string]any{}
@@ -137,12 +136,12 @@ func answerOf(t *testing.T, body []byte, kind string) extdev.Answer {
 	return a
 }
 
-// The same cases get the same answers from `doska ext test` and from the board, the package being what `ext pack` makes.
+// `doska ext test` and the board answer the same cases alike, on the package `ext pack` makes.
 func TestExtensionRunnerAnswersAsTheBoard(t *testing.T) {
 	probe := filepath.Join(t.TempDir(), "probe")
 	for name, text := range map[string]string{
 		"manifest.json": `{"id":"probe","name":"Probe","version":"1","api":1}`,
-		// everything but the key, which a board numbers by itself
+		// Everything but the key, which a board numbers itself.
 		"main.lua": `local function s(v)
   if type(v) ~= "table" then return tostring(v) end
   local names, out = {}, {}
@@ -177,7 +176,7 @@ test("a new issue", { from = "", to = "ready", who = "owner", want = "refuse",
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			e := newExtEnv(t)
 			if dir != probe {
-				// the examples are written for the process of a new board
+				// The examples are written for the process of a new board.
 				st := store.OpenNewBoard(t)
 				store.FreeStandardWorkflow(t, st)
 				srv := usersServerOn(t, st, "infra")

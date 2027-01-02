@@ -37,7 +37,7 @@ func WithPrincipal(ctx context.Context, p *Principal) context.Context {
 
 func PrincipalOf(ctx context.Context) *Principal { return issue.PrincipalOf(ctx) }
 
-// чтения и записи по его правам
+// reads and writes under their rights
 func WithWriter(ctx context.Context, p *Principal) context.Context { return issue.WithWriter(ctx, p) }
 
 func NormUsername(v string) string { return issue.NormUsername(v) }
@@ -64,7 +64,7 @@ func (s *UserService) requireAdmin(ctx context.Context) error {
 	return issue.RequireAdmin(s.acl.IsAdmin(ctx))
 }
 
-// иначе NotFound
+// otherwise NotFound
 func (s *UserService) checkProject(ctx context.Context, key string) error {
 	return issue.RequireProject(ctx, s.projects, key, func(k string) bool { return s.acl.CanSee(ctx, k) })
 }
@@ -102,7 +102,7 @@ func (s *UserService) Exists(ctx context.Context, name string) bool {
 	return err == nil
 }
 
-// в браузер его пускает токен сервиса
+// the service token lets them into the browser
 func (s *UserService) OwnerWithoutPassword(ctx context.Context) bool {
 	o, err := issue.LoadOwner(ctx, s.repo)
 	return err == nil && !o.HasPassword
@@ -119,7 +119,7 @@ func (s *UserService) Create(ctx context.Context, in UserInputDTO) (*UserDTO, er
 	return s.ByID(ctx, id)
 }
 
-// без пароля, глобальной роли и проектов; role — роль в пуле или пусто
+// no password, global role or projects; role is a pool role or empty
 func (s *UserService) CreateAgent(ctx context.Context, name, display, role string) (*UserDTO, error) {
 	if err := s.requireAdmin(ctx); err != nil {
 		return nil, err
@@ -162,7 +162,7 @@ func (s *UserService) Identities(ctx context.Context, id int64) ([]IdentityDTO, 
 	return out, nil
 }
 
-// внешнего провайдера
+// of an external provider
 func (s *UserService) BindIdentity(ctx context.Context, id int64, provider, subject string) error {
 	if err := s.requireAdmin(ctx); err != nil {
 		return err
@@ -177,7 +177,7 @@ func (s *UserService) UnbindIdentity(ctx context.Context, id int64, provider, su
 	return issue.UnbindIdentity(ctx, s.units, id, provider, subject)
 }
 
-// права проверяет вход адаптера (см. issue.SetPassword)
+// The entry adapter checks the rights (see issue.SetPassword).
 func (s *UserService) SetPassword(ctx context.Context, username, pw string, revokeTokens bool) error {
 	return issue.SetPassword(ctx, s.units, s.hasher, username, pw, revokeTokens)
 }
@@ -186,7 +186,7 @@ func (s *UserService) SetPasswordOnServer(ctx context.Context, username, pw stri
 	return issue.SetPasswordOnServer(ctx, s.units, s.hasher, username, pw, revokeTokens)
 }
 
-// только если пароля ещё нет
+// only while there is no password yet
 func (s *UserService) SeedOwnerPassword(ctx context.Context, pw string) (bool, error) {
 	return issue.SeedOwnerPassword(ctx, s.units, s.repo, s.hasher, pw)
 }
@@ -212,7 +212,7 @@ func NewAuthService(users issue.UserRepo, sessions issue.SessionRepo, units issu
 
 func (s *Service) Auth() *AuthService { return s.auth }
 
-// отключённый, несуществующий, пустой хэш и неверный пароль неотличимы, в том числе по времени ответа
+// A disabled or unknown user, an empty hash and a wrong password cannot be told apart, timing included.
 func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*UserDTO, error) {
 	u, err := issue.Authenticate(ctx, s.users, s.hasher, username, pw)
 	return userDTO(u), err
@@ -220,13 +220,13 @@ func (s *AuthService) Authenticate(ctx context.Context, username, pw string) (*U
 
 var ErrBadLogin = issue.ErrBadLogin
 
-// только они вправе назвать owner
+// only these may name the owner
 const (
 	ProviderBuiltin = issue.ProviderBuiltin
 	ProviderLegacy  = issue.ProviderLegacy
 )
 
-// см. issue.LoginUser
+// see issue.LoginUser
 func (s *AuthService) UserForIdentity(ctx context.Context, provider, subject string) (*UserDTO, bool) {
 	u, found, err := issue.LoginUser(ctx, s.users, provider, subject)
 	if err != nil || !found {
@@ -239,7 +239,7 @@ func (s *AuthService) PrincipalFor(ctx context.Context, u *UserDTO) (*Principal,
 	return issue.PrincipalFor(ctx, s.perms, &issue.User{ID: u.ID, Username: u.Username, Author: u.Author, Kind: u.Kind, Role: u.Role, Disabled: u.Disabled})
 }
 
-// MCP: личность доходит до инструментов заголовком
+// MCP passes the identity to the tools in a header.
 func (s *AuthService) WriterByID(ctx context.Context, id int64) (*Principal, error) {
 	u, found, err := s.users.UserByID(ctx, id)
 	if err != nil {
@@ -255,13 +255,12 @@ func (s *AuthService) OpenSession(ctx context.Context, userID int64, byToken boo
 	return issue.OpenSession(ctx, s.units, userID, byToken, issued, expires)
 }
 
-// вход отключённого мёртв
+// A disabled user's session is dead.
 func (s *AuthService) SessionUser(ctx context.Context, id string, now time.Time) (*UserDTO, bool) {
 	u, ok := issue.SessionUser(ctx, s.sessions, s.users, s.units, id, now)
 	return userDTO(u), ok
 }
 
-// SetLang keeps the language the signed-in person chose.
 func (s *AuthService) SetLang(ctx context.Context, lang string) error {
 	p := PrincipalOf(ctx)
 	if p == nil {
@@ -280,12 +279,12 @@ func (s *AuthService) KnownMarkUser(ctx context.Context, id string, now time.Tim
 	return userDTO(u), ok
 }
 
-// унесённая cookie после этого мертва
+// a stolen cookie is dead after this
 func (s *AuthService) CloseSession(ctx context.Context, id string) error {
 	return issue.CloseSession(ctx, s.units, id)
 }
 
-// marks a request made with a session token, so that claiming a name binds it to the token
+// Marks a request made with a session token, so claiming a name binds it to the token.
 func WithAgentSession(ctx context.Context, id int64) context.Context {
 	return issue.WithAgentSession(ctx, id)
 }

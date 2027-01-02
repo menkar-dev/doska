@@ -117,7 +117,6 @@ func TestCompletingASprintLeavesArchivedProjects(t *testing.T) {
 	if n := e.count(t, `SELECT COUNT(*) FROM audit WHERE text LIKE '%archived projects stayed%'`); n != 1 {
 		t.Errorf("audit lines: %d", n)
 	}
-	// restored, it goes on as any other
 	e.owner.want(t, "POST", "/api/v1/projects/other/unarchive", map[string]any{}, 200)
 	e.patch(t, far.ID, map[string]any{"sprint": ""}, 200)
 	if now := e.get(t, far.ID); now.SprintID != nil {

@@ -15,7 +15,6 @@ import (
 
 func demoBoard(t *testing.T) (*store.Store, *Service) {
 	t.Helper()
-	// такой выходит новая доска
 	s := store.OpenNewBoard(t)
 	files, err := store.NewFiles(t.TempDir(), 1<<20, time.Hour)
 	store.Must(t, err)
@@ -25,7 +24,7 @@ func demoBoard(t *testing.T) (*store.Store, *Service) {
 
 func pending(t *testing.T, s *store.Store) {
 	t.Helper()
-	// helper мог уже что-то положить в базу, поэтому пометка ставится явно
+	// A helper may have written to the database already, so the mark is set by hand.
 	_, err := s.DB.Exec(`INSERT INTO demo_state(id, state, at) VALUES (1, 'pending', '2026-01-01') ON CONFLICT DO NOTHING`)
 	store.Must(t, err)
 }
@@ -36,7 +35,7 @@ func count(t *testing.T, s *store.Store, query string) (n int) {
 	return n
 }
 
-// после удаления строк столько же, сколько было
+// After removal the row counts are what they were.
 var demoTables = []string{"tasks", "task_tags", "task_links", "task_keys", "entries", "entry_revisions", "watchers",
 	"notifications", "worklogs", "attachments", "projects", "project_members", "project_role_members", "workflows",
 	"workflow_statuses", "workflow_transitions", "labels", "versions", "sprints", "sprint_burndown", "sprint_tasks",
@@ -80,7 +79,7 @@ func TestDemoFreshBoard(t *testing.T) {
 		store.Must(t, svc.Demo().Remove(ctx, 0))
 		store.Must(t, svc.Demo().AutoInstall(ctx, true))
 		for tb, n := range rows(t, s) {
-			// были и до демо
+			// existed before the demo too
 			switch tb {
 			case "workflows", "workflow_statuses", "workflow_transitions", "users":
 				continue

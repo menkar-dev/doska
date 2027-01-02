@@ -11,7 +11,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// fieldRow is one row of the issue side panel; Custom is nil for a system one.
 type fieldRow struct {
 	Key    string
 	Custom *customRow
@@ -19,11 +18,11 @@ type fieldRow struct {
 
 type customRow struct {
 	Key, Name, Type string
-	Kind, Input     string // of issue.js
-	Current         string // what the input opens with
+	Kind, Input     string // kind of issue.js
+	Current         string
 	Text            string
 	Empty           bool
-	Options         []customOption // of the lists
+	Options         []customOption
 	Chosen          []customOption
 }
 
@@ -40,7 +39,7 @@ func (a *app) customDefs(ctx context.Context) []jql.ApiField {
 	return slices.DeleteFunc(all, func(f jql.ApiField) bool { return f.Key == "" })
 }
 
-// issueFields are the rows of the page in the order of the screen, and which of the body sections are on it.
+// Rows in screen order, and which body sections are on the screen.
 func (a *app) issueFields(ctx context.Context, d *store.TaskDetail) (rows []fieldRow, desc, refs bool) {
 	screen := d.Resolved
 	if screen == nil {
@@ -134,14 +133,14 @@ func customValue(def jql.ApiField, raw json.RawMessage, people []string) *custom
 	return c
 }
 
-// createField is a custom field of the create form; app.js shows those the chosen screen asks for.
+// app.js shows those the chosen screen asks for.
 type createField struct {
 	Key, Name, Type string
 	Multiline       bool
 	Options         []customOption
 }
 
-// screens reports whether the create form has anything to change by project and type.
+// screens tells whether project and type change anything in the form.
 func (a *app) createFields(ctx context.Context) (out []createField, screens bool) {
 	for _, d := range a.customDefs(ctx) {
 		c := createField{Key: d.Key, Name: d.Name, Type: d.FieldType, Multiline: d.Multiline}

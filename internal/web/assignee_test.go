@@ -137,7 +137,7 @@ func TestCurrentUserIsTheViewer(t *testing.T) {
 	mk := func(title, who string) {
 		admin.want(t, "POST", "/api/v1/issues", map[string]any{"title": title, "project": "infra", "assignee": who}, 201)
 	}
-	mk("stale", "zoe") // no such user yet
+	mk("stale", "zoe")
 	mia, miaSess := newUser(t, admin, "mia")
 	leo, leoSess := newUser(t, admin, "leo")
 	zoe, zoeSess := newUser(t, admin, "zoe")

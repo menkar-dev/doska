@@ -31,7 +31,7 @@ func usageRows(t *testing.T, st *store.Store) map[string]int {
 	return out
 }
 
-// Nothing but a day, a name from the closed list, the audience and a number may be kept.
+// Only a day, a name from the closed list, the audience and a number may be kept.
 func TestUsageTableHasOnlyCounters(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	if err != nil {
@@ -121,7 +121,7 @@ func TestUsageService(t *testing.T) {
 		t.Fatalf("rows: %v", got)
 	}
 
-	// a write that fails keeps the numbers, under the day they were counted
+	// a failed write keeps the numbers under the day they were counted
 	s.Count("api.read", issue.UsageAgents, 4)
 	dead, cancel := context.WithCancel(ctx)
 	cancel()
@@ -136,7 +136,6 @@ func TestUsageService(t *testing.T) {
 		t.Fatalf("after a failure: %v", got)
 	}
 
-	// 7 and 30 days
 	now = now.AddDate(0, 0, 10)
 	s.Count("use.fold_all", issue.UsagePeople, 1)
 	rep, err := s.Report(ctx)
@@ -148,7 +147,7 @@ func TestUsageService(t *testing.T) {
 		t.Fatalf("report: %+v", first)
 	}
 
-	// old days go
+	// old days are removed
 	now = time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC).AddDate(0, 0, issue.UsageRetentionDays+1)
 	s.Tick(ctx)
 	got := usageRows(t, st)
@@ -164,7 +163,7 @@ func TestUsageService(t *testing.T) {
 		t.Fatalf("after delete: %v %v", usageRows(t, st), err)
 	}
 
-	// each turn of the switch and the deletion are in the settings log
+	// every turn of the switch and every deletion is in the settings log
 	log, err := New(st).Audit().Recent(ctx, 10)
 	if err != nil {
 		t.Fatal(err)

@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// имена выдуманные
+// the names are made up
 
 type fakeTokens struct {
 	rows    map[int64]*APIToken
@@ -160,7 +160,7 @@ func TestOwnerSeedAndAgentLogin(t *testing.T) {
 	}
 	_, err = CreateAgent(ctx, f, "", "", "")
 	wantErr(t, err, i18n.ErrInvalid, "пустое имя")
-	// даже если хэш ему кто-то задал
+	// even if someone set a hash for it
 	f.rows[id].hash = "h:fake-pass-1234"
 	if _, err := Authenticate(ctx, f, f, "~bot-delta", "fake-pass-1234"); err == nil {
 		t.Fatal("агент вошёл паролем")

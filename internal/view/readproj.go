@@ -14,22 +14,22 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Общие для MCP и REST; умолчания у них разные (lean).
+// Shared by MCP and REST, which differ in defaults (lean).
 
 type ReadOpts struct {
 	View     string
 	Fields   []string
-	Comments *int // nil — не задано
+	Comments *int // nil is not set
 	LogKinds []string
 	MaxText  int
-	// имя вне пула судится по виду claude-<роль>
+	// a name outside the pool is judged by the claude-<role> pattern
 	RoleOf map[string]string
 
-	reports    []string // роли, чей последний комментарий добавить к журналу
-	commentMax int      // когда max_text не задан
+	reports    []string // roles whose last comment is added to the log
+	commentMax int      // used when max_text is not set
 }
 
-// без явного comments
+// without an explicit comments
 const defaultLogTail = 5
 
 var (
@@ -37,7 +37,7 @@ var (
 	fieldCacheMu sync.Mutex
 )
 
-// встроенные структуры раскрыты; по алфавиту
+// embedded structs are expanded, sorted by name
 func jsonFields(t reflect.Type) []string {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -113,7 +113,7 @@ func (o ReadOpts) validate() error {
 
 func ReadOptsFromQuery(q url.Values) (ReadOpts, error) {
 	var o ReadOpts
-	if q.Get("view") != "" { // наборы по ролям — только MCP
+	if q.Get("view") != "" { // role views are MCP only
 		return o, i18n.Invalid("err.read.view_mcp_only", q.Get("view"))
 	}
 	for _, f := range q["fields"] {
@@ -162,7 +162,7 @@ func (o ReadOpts) viewSpec() (*readView, error) {
 	return &v, nil
 }
 
-// явные fields/comments/max_text их заменяют
+// explicit fields, comments and max_text override them
 func (o ReadOpts) withView() (ReadOpts, error) {
 	v, err := o.viewSpec()
 	if err != nil || v == nil {
@@ -194,7 +194,7 @@ func ToMap(v any) (map[string]any, error) {
 	return m, dec.Decode(&m)
 }
 
-// по символам
+// counts characters
 func cutText(s string, max int) (string, bool) {
 	if max <= 0 || len(s) <= max {
 		return s, false
@@ -206,7 +206,6 @@ func cutText(s string, max int) (string, bool) {
 	return string(r[:max]), true
 }
 
-// cutValues cuts the custom text values the way the description is cut.
 func cutValues(t any, m map[string]any, max int) bool {
 	x, ok := t.(interface{ TextFields() []string })
 	values, has := m["fields"].(map[string]any)
@@ -224,7 +223,7 @@ func cutValues(t any, m map[string]any, max int) bool {
 	return shortened
 }
 
-// ключ и пометки обрезки остаются всегда
+// the key and truncation marks always stay
 func keepFields(m map[string]any, fields []string) {
 	keep := map[string]bool{"key": true, "truncated": true, "log_total": true}
 	if _, ok := m["key"]; !ok {
@@ -240,7 +239,7 @@ func keepFields(m map[string]any, fields []string) {
 	}
 }
 
-// lean — без журнала; без lean и параметров ответ прежний байт-в-байт.
+// lean has no log. Without lean and parameters the reply stays byte for byte as it was.
 func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
@@ -260,7 +259,7 @@ func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 	for _, f := range fields {
 		wantLog = wantLog || f == "log"
 	}
-	n := -1 // все записи
+	n := -1 // all entries
 	switch {
 	case o.Comments != nil:
 		n, wantLog = *o.Comments, true
@@ -271,7 +270,7 @@ func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 	case lean:
 		n = 0
 	}
-	kinds := map[string]bool{} // пусто — любые
+	kinds := map[string]bool{} // empty means any
 	if o.Comments != nil || len(o.LogKinds) > 0 || (lean && n != 0) {
 		if len(o.LogKinds) == 0 {
 			kinds["comment"] = true
@@ -334,7 +333,7 @@ func ReadDetail(d *service.TaskDetailDTO, o ReadOpts, lean bool) (any, error) {
 	}
 	if len(fields) > 0 {
 		if o.Comments != nil {
-			fields = append(fields, "log") // журнал просили явно
+			fields = append(fields, "log") // the log was asked for explicitly
 		}
 		keepFields(m, fields)
 	}
@@ -350,7 +349,7 @@ func ReadTasks[T any](ts []T, o ReadOpts) (any, error) {
 	if err := o.validate(); err != nil {
 		return nil, err
 	}
-	if o.View != "" { // только у карточки
+	if o.View != "" { // only for a single card
 		return nil, i18n.Invalid("err.read.bad_param", "view", o.View)
 	}
 	fields, err := checkFields(o.Fields, reflect.TypeOf((*T)(nil)).Elem())

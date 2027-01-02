@@ -119,8 +119,8 @@ func TestCheckBoardColumns(t *testing.T) {
 	}
 }
 
-// Without a queue the backlog status is where a sprint starts: it is on the board by default, the list the settings
-// send keeps it, and unchecked it is counted, but for what the panel holds.
+// Without a queue the backlog status starts a sprint: on the board by default, kept by the sent list,
+// and counted when unchecked, except what the panel holds.
 func TestBoardLayoutQueueOfSprints(t *testing.T) {
 	flat := colStatuses("todo:backlog", "wip:active", "done:done")
 	l := BoardLayout(flat, nil)

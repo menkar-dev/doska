@@ -32,12 +32,12 @@ func TestExtensionReportDoesNotUndoAnAdministrator(t *testing.T) {
 	}
 	first := add("1.0.0")
 	second := add("1.1.0")
-	report(first) // the write that ran the former code ends after the update
+	report(first)
 	if d, n := state(); d != "" || n != 0 {
 		t.Errorf("an old version counted against the new one: %q %d", d, n)
 	}
 	store.Must(t, s.units.Write(ctx, func(tx issue.ExtensionTx) error { return tx.SetExtensionState(ctx, "gate", issue.ExtOff, 0) }))
-	report(second) // and one that ends after an administrator has turned it off
+	report(second)
 	if d, _ := state(); d != issue.ExtOff {
 		t.Errorf("turned off by an administrator, now %q", d)
 	}

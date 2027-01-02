@@ -40,7 +40,7 @@ func TestBrowserBoardDensityCollapse(t *testing.T) {
 		u.open("/?project=den&sprint=")
 		u.wait("размер L после перезагрузки", `document.querySelector(".board").classList.contains("l")`)
 
-		// от случайного клика по названию не сворачивается
+		// A stray click on the title does not collapse it.
 		u.clickJS(`.colh[data-col="review"] .colh-t`)
 		var title bool
 		u.js(`document.querySelector('.colh[data-col="review"]').classList.contains("collapsed")`, &title)

@@ -38,9 +38,9 @@ type IssueTypeDTO struct {
 	Aliases []string `json:"aliases"`
 	// an archived type is offered to no issue
 	Archived bool `json:"archived"`
-	// the projects that have the type in their set, of those the reader sees
+	// those the reader sees that have the type in their set
 	Projects []string `json:"projects"`
-	// how many issues have the type; for an administrator
+	// number of issues, for an administrator
 	Issues *int `json:"issues,omitempty"`
 }
 
@@ -62,7 +62,7 @@ func typeDTO(ctx context.Context, t issue.TaskType) IssueTypeDTO {
 		Archived: t.Archived, Projects: []string{}}
 }
 
-// List is the dictionary: it says nothing about projects, so everybody reads it.
+// Everybody reads the list: it says nothing about projects.
 func (s *TypeService) List(ctx context.Context) ([]IssueTypeDTO, error) {
 	all, err := s.reads.Types(ctx)
 	if err != nil {
@@ -86,7 +86,7 @@ func (s *TypeService) List(ctx context.Context) ([]IssueTypeDTO, error) {
 			}
 		}
 	}
-	// the numbers count issues a reader may not see
+	// The counts include issues a reader may not see.
 	if !s.acl.IsAdmin(ctx) {
 		return out, nil
 	}
@@ -101,7 +101,6 @@ func (s *TypeService) List(ctx context.Context) ([]IssueTypeDTO, error) {
 	return out, nil
 }
 
-// get answers a write with the row as the list gives it.
 func (s *TypeService) get(ctx context.Context, key string) (*IssueTypeDTO, error) {
 	all, err := s.List(ctx)
 	if err != nil {
@@ -154,7 +153,7 @@ func (s *TypeService) Order(ctx context.Context, in TypeOrderDTO) error {
 	return issue.OrderTypes(ctx, s.units, in.Keys, in.Author)
 }
 
-// Project is the set of a project, empty while it has every type.
+// The set is empty while the project has every type.
 func (s *TypeService) Project(ctx context.Context, project string) (*ProjectTypesDTO, error) {
 	p, err := s.projects.Get(ctx, project)
 	if err != nil {

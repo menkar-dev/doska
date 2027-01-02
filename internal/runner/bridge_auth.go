@@ -21,7 +21,7 @@ func (h Home) launchConfig(id int64) string {
 	return filepath.ToSlash(filepath.Join(h.path("launch"), strconv.FormatInt(id, 10)+".json"))
 }
 
-// The secret of the ordinary sessions on this computer; it stays between restarts of the program.
+// The secret of ordinary sessions on this computer; it survives restarts.
 func (h Home) bridgeKey() (string, error) {
 	b, err := sys.ReadPrivate(h.bridgeKeyFile())
 	if err == nil {
@@ -78,7 +78,7 @@ func (e *engine) sessionToken(context.Context, string) (string, error) {
 	return "", errors.New("the program has no token of the agents: run doska-runner login")
 }
 
-// The token of one launch: asked from the board when needed and again if the board stops taking it.
+// asked from the board when needed, and again if the board stops taking it
 type launchToken struct {
 	e     *engine
 	id    int64
@@ -108,8 +108,8 @@ func usesBoard(h Home, argv []string) bool {
 	})
 }
 
-// connect gives a launch its own way through the bridge: a token of the board held here, and a local secret
-// in a file the command is pointed at. undo shuts that way.
+// connect gives a launch its own way through the bridge: a board token held here and a local secret in a file
+// the command is pointed at. undo closes it.
 func (e *engine) connect(ctx context.Context, rec *record) (path string, undo func(), err error) {
 	if e.bridge == nil {
 		return "", nil, &say{"the local port of the bridge is taken on the computer: set another bridge_port in the settings of doska-runner and restart it", errors.New("no bridge")}

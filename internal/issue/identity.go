@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пользователь находится только по паре (provider, subject): по логину не сопоставляют и учётку не заводят.
+// A user is found by (provider, subject) only: no matching by login and no account is created.
 
 const (
 	ProviderBuiltin = "builtin"
@@ -27,7 +27,7 @@ var providerRE = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 const maxSubject = 255
 
-// found == false и для отключённого, агента и owner, названного внешним провайдером.
+// found is also false for a disabled user, an agent, and owner named by an external provider.
 func LoginUser(ctx context.Context, users UserRepo, provider, subject string) (*User, bool, error) {
 	key := provider
 	if key == ProviderLegacy {
@@ -55,7 +55,7 @@ func identityUser(ctx context.Context, users UserRepo, id int64) (*User, error) 
 	return u, err
 }
 
-// Иначе паролем одного логина входили бы в чужую учётку.
+// Otherwise the password of one login would open another account.
 func checkExternal(provider, subject string) (string, error) {
 	if !providerRE.MatchString(provider) || provider == ProviderBuiltin || provider == ProviderLegacy {
 		return "", i18n.Invalid("err.identity.provider", provider)
@@ -101,7 +101,7 @@ func BindIdentity(ctx context.Context, units UserUnits, userID int64, provider, 
 	})
 }
 
-// Вошедших этим провайдером гасит.
+// Also ends the sessions opened through that provider.
 func UnbindIdentity(ctx context.Context, units UserUnits, userID int64, provider, subject string) error {
 	subject, err := checkExternal(provider, subject)
 	if err != nil {

@@ -6,7 +6,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// GitRepoDTO is a repository of a project: what a server is read for, what a hook reports, or both.
+// A server is read for the repository, a hook reports it, or both.
 type GitRepoDTO struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
@@ -22,11 +22,10 @@ type GitRepoDTO struct {
 	LastAt    string   `json:"last_at,omitempty"`
 	Committed bool     `json:"has_commits"`
 	QuietDays int      `json:"quiet_days,omitempty"`
-	// Suggested is the path the hook saw; reading it takes an administrator.
+	// The path the hook saw; reading it takes an administrator.
 	Suggested string `json:"suggested,omitempty"`
 }
 
-// GitSettingsDTO is the list of a project with what is known of its git servers.
 type GitSettingsDTO struct {
 	Repos   []GitRepoDTO          `json:"items"`
 	Servers []GitProjectServerDTO `json:"servers"`
@@ -37,12 +36,12 @@ type GitProjectServerDTO struct {
 	Name string `json:"name"`
 	// common, own (the former token of the project) or none
 	Token string `json:"token"`
-	// the server does not accept the token; AsOf is when something was read last
+	// The server rejects the token; AsOf is when something was last read.
 	Refused bool   `json:"token_refused,omitempty"`
 	AsOf    string `json:"as_of,omitempty"`
 	// permissions the token lacks, as far as the reading told
 	Missing []GitPermissionDTO `json:"missing,omitempty"`
-	// Available: the board has a key to keep tokens with; KeyError: the stored one does not open with it
+	// Available: the board has a key for tokens. KeyError: the stored token does not open with it.
 	Available   bool     `json:"available"`
 	KeyError    bool     `json:"key_error,omitempty"`
 	NewTokenURL string   `json:"new_token_url,omitempty"`
@@ -56,7 +55,6 @@ type GitPermissionDTO struct {
 	Allowed string `json:"allowed,omitempty"`
 }
 
-// GitServerDTO is what a global administrator sees of a server.
 type GitServerDTO struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -70,7 +68,7 @@ type GitServerDTO struct {
 	KeyError    bool     `json:"key_error,omitempty"`
 	NewTokenURL string   `json:"new_token_url,omitempty"`
 	TokensURL   string   `json:"tokens_url,omitempty"`
-	// Manage: the caller may set and delete the token
+	// the caller may set and delete the token
 	Manage bool `json:"manage"`
 }
 
@@ -84,7 +82,7 @@ type TaskGitDTO struct {
 	LastAt   string         `json:"last_at,omitempty"`
 	Branches []GitBranchDTO `json:"branches"`
 	Pulls    []GitPullDTO   `json:"pull_requests,omitempty"`
-	// the pull requests are older than they should be; read whole last at, when ever
+	// The pull requests are out of date; PullsAt is the last full read.
 	Stale   bool   `json:"pull_requests_stale,omitempty"`
 	StaleAt string `json:"pull_requests_as_of,omitempty"`
 }
@@ -112,7 +110,7 @@ type GitCommitDTO struct {
 	At     string `json:"at"`
 }
 
-// the card and the answer to an agent carry the last ones only
+// the card and the answer to an agent carry only the last ones
 const gitShownCommits = 20
 
 func TaskGitDTOs(ws []*issue.GitWork) []TaskGitDTO {
@@ -136,7 +134,7 @@ func TaskGitDTOs(ws []*issue.GitWork) []TaskGitDTO {
 	return out
 }
 
-// PullsOf lists the pull requests of a branch, "" those whose branch is not among the listed ones.
+// "" lists the pull requests whose branch is not among the listed ones.
 func (d TaskGitDTO) PullsOf(branch string) []GitPullDTO {
 	var out []GitPullDTO
 	for _, p := range d.Pulls {

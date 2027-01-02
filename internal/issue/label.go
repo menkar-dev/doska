@@ -6,9 +6,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Ключ метки не меняется.
+// The key of a label never changes.
 
-// Usage заполняют только чтения Labels и Label.
+// Only Labels and Label fill Usage.
 type Label struct {
 	Key, Name, Color, Description string
 	Usage                         int

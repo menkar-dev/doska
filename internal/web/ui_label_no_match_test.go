@@ -10,16 +10,15 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// действует со следующего открытия
+// Takes effect from the next page open.
 func (u *U) lang(l string) { u.js(`document.cookie = "tb_lang=`+l+`; path=/"`, nil) }
 
-// pickLang chooses the language in the header.
 func (u *U) pickLang(l string) {
 	u.click("header.top .hlang summary")
 	u.nav(func() { u.click(`header.top .hlang button[value="` + l + `"]`) })
 }
 
-// UI_SHOTS; пусто — снимки не нужны
+// empty means no screenshots
 func shotDir() string {
 	dir := os.Getenv("UI_SHOTS")
 	if dir != "" {

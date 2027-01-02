@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Ворота (predeploy.sh), сборка, копия базы, миграции, подъём через compose, ожидание doska -health. До
-# копии базы рабочий экземпляр не трогается. Обойти ворота флагом нельзя намеренно.
-# Проект и файл compose — COMPOSE_PROJECT_NAME / COMPOSE_FILE.
+# Gate (predeploy.sh), build, database copy, migrations, compose up, then wait for doska -health. The running
+# instance is untouched until the copy is taken. There is deliberately no flag that skips the gate.
+# Project and compose file: COMPOSE_PROJECT_NAME / COMPOSE_FILE.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Без source: файл — не shell, в значениях бывают $ и пробелы.
+# No source: .env is not a shell script, values may hold $ and spaces.
 envval() {
 	[ -f .env ] || return 0
 	{ grep -E "^$1=" .env || true; } | tail -n 1 | cut -d= -f2- | sed -e 's/\r$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
 }
 
-# Ключи из оболочки перебивают .env у compose: молча выкатить не то нельзя. До ворот, чтобы отказ не ждал тестов.
+# Shell variables override .env in compose, so refuse before the gate rather than deploy something else.
 for k in DATABASE_URL POSTGRES_PASSWORD TASKBOARD_APP_PASSWORD MIGRATE_DATABASE_URL TASKBOARD_SHARED_TOKEN_MODE; do
 	if [ -n "${!k:-}" ]; then
 		echo "$k задан в окружении оболочки — он перебьёт .env у compose; снимите (unset $k)" >&2
@@ -25,7 +25,8 @@ esac
 scripts/predeploy.sh
 
 echo "== сборка образа"
-# Образ, на котором контейнер работает СЕЙЧАС, а не тег local: после неудачного выката local уже новый. Нет контейнера — previous не трогаем.
+# The image the container runs NOW, not the local tag, which a failed deploy has already replaced.
+# With no container, previous is left alone.
 live=$(docker compose ps -q doska 2>/dev/null | head -n 1 || true)
 if [ -n "$live" ]; then
 	docker tag "$(docker inspect -f '{{.Image}}' "$live")" doska:previous
@@ -36,13 +37,13 @@ DOSKA_REVISION=$(git rev-parse HEAD 2>/dev/null || true)
 export DOSKA_VERSION DOSKA_REVISION
 docker compose build -q
 
-# После миграции doska:previous на новой схеме не стартует (ErrNewerSchema): откат — это копия + прежний образ.
+# After the migration doska:previous refuses the new schema (ErrNewerSchema): roll back with the copy and the image.
 PREDEPLOY_DUMP=""
 MIGRATING=""
 STOPPED=""
 hint() {
 	local rc=$?
-	# до миграций прежний контейнер годен как есть
+	# before the migrations the old container is fine as it is
 	if [ "$rc" -ne 0 ] && [ -z "$MIGRATING" ] && [ -n "$STOPPED" ]; then
 		docker start "$STOPPED" >/dev/null && echo "прежняя доска снова запущена" >&2
 	fi
@@ -64,10 +65,10 @@ echo "== Postgres: сервис и копия перед миграцией"
 docker compose up -d --wait postgres
 # the dump and the migrations need the current owner password to work
 docker compose run --rm --no-deps pgowner
-# initdb действует только на пустом томе: предупреждение, не отказ.
+# initdb applies to an empty volume only: a warning, not a refusal.
 [ "$(docker compose exec -T postgres sh -c 'psql -X -qtA -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select datlocprovider = '"'"'i'"'"' and pg_encoding_to_char(encoding) = '"'"'UTF8'"'"' from pg_database where datname = current_database()"')" = t ] ||
 	echo "ПРЕДУПРЕЖДЕНИЕ: база создана не с UTF-8 + ICU — lower()/ILIKE по кириллице могут не работать (docs/setup.ru.md)" >&2
-# всё записанное после дампа пропало бы при откате на него
+# anything written after the dump would be lost on a rollback to it
 if [ -n "$live" ]; then
 	STOPPED=$live
 	docker stop "$live" >/dev/null
@@ -78,10 +79,11 @@ echo "== Postgres: миграции под владельцем схемы"
 MIGRATING=1
 docker compose run --rm --no-deps migrate
 scripts/pg-app-role.sh
-# без ключа DATABASE_URL доска берёт пароль из того же тома, что и approle, расходиться нечему
+# without DATABASE_URL the board reads the password from the volume approle reads, so they cannot differ
 if [ -n "$(envval DATABASE_URL)" ]; then
 	echo "== Postgres: вход по DATABASE_URL"
-	# До замены контейнера: расхождение URL и пароля роли иначе роняет доску после неё. Значение идёт через окружение и не печатается.
+	# Before replacing the container: a URL that disagrees with the role password would take the board down.
+	# The value goes through the environment and is not printed.
 	DATABASE_URL=$(envval DATABASE_URL) \
 		docker compose run --rm --no-deps -e DATABASE_URL --entrypoint sh pgbackup \
 		-c 'test "$(psql -X -qtA "$DATABASE_URL" -c "select current_user")" = taskboard_app' ||
@@ -90,7 +92,7 @@ fi
 
 echo "== подъём"
 docker compose up -d
-# внутри контейнера: секрет /healthz наружу не выходит
+# inside the container: the /healthz secret stays there
 h=""
 err=$(mktemp)
 for _ in $(seq 1 30); do

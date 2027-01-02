@@ -17,7 +17,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Демо пишется мимо правил: история задним числом, а сценарии пишут только «сейчас». Всё созданное — в demo_state.manifest, чтобы удаление забрало ровно это.
+// The demo bypasses the rules to backdate history. demo_state.manifest lists all it made, for removal.
 
 type demoRepo struct{ s *Store }
 
@@ -60,7 +60,7 @@ func otherProjects(ctx context.Context, q Querier, except string) (bool, error) 
 	return n > 0, err
 }
 
-// nil — отделять нечего.
+// nil means there is nothing to keep apart.
 func demoApart(ctx context.Context, q Querier) (map[int64]bool, error) {
 	state, m, err := demoRead(ctx, q)
 	if err != nil || state != issue.DemoInstalled {
@@ -97,14 +97,14 @@ type demoInsert struct {
 	wid     int64
 	ids     map[string]int64
 	version map[string]int64
-	sprints []int64 // номер спринта − 1 → id
+	sprints []int64 // sprint number - 1 -> id
 	names   []string
 	status  map[string]demo.Status
 }
 
 func (r demoRepo) InstallDemo(ctx context.Context, set *demo.Set, author string, auto bool) (issue.DemoState, error) {
 	var out issue.DemoState
-	// Файл вложения ставится под тем же замком, что и загрузки: уборка не должна счесть его осиротевшим.
+	// the same lock as uploads, so the GC does not take the file for an orphan
 	if r.s.Files != nil {
 		r.s.Files.pub.Lock()
 		defer r.s.Files.pub.Unlock()
@@ -204,7 +204,7 @@ func (d *demoInsert) workflow(ctx context.Context) error {
 	return nil
 }
 
-// users заводит выдуманных людей и агентов без паролей и токенов; имя уже занято — чужая учётка не трогается.
+// users adds invented accounts without passwords or tokens. A taken name is left alone.
 func (d *demoInsert) users(ctx context.Context) error {
 	for _, u := range d.set.Users {
 		have, err := d.exists(ctx, `SELECT COUNT(*) FROM users WHERE username = ? OR author = ?`, u.Name, u.Name)
@@ -251,7 +251,7 @@ func (d *demoInsert) project(ctx context.Context) error {
 	if err := newProjectTypes(ctx, d.tx, key); err != nil {
 		return err
 	}
-	// Настоящие агенты в участники не добавляются: демо-задачи не должны выглядеть для них работой.
+	// Real agents are not made members: demo issues must not look like work for them.
 	if err := addKindMembers(ctx, d.tx, key, issue.KindOwner, issue.RoleKeyAdministrator); err != nil {
 		return err
 	}
@@ -302,7 +302,7 @@ func (d *demoInsert) versions(ctx context.Context) error {
 }
 
 func (d *demoInsert) sprintRows(ctx context.Context) error {
-	// Рядом с настоящими проектами или своим идущим спринтом демо не занимает единственный активный: ждёт запланированным.
+	// Next to real projects or a running sprint the demo sprint stays planned.
 	busy, err := d.exists(ctx, `SELECT COUNT(*) FROM sprints WHERE state = 'active'`)
 	if err != nil {
 		return err
@@ -459,7 +459,7 @@ func (d *demoInsert) sprintName(n int) string {
 	return d.names[n-1]
 }
 
-// history пишет журнал всех задач в порядке времени: номера записей растут вместе с ним.
+// history writes in time order, so that entry ids grow with time.
 func (d *demoInsert) history(ctx context.Context) error {
 	type rec struct {
 		task *demo.Task
@@ -576,7 +576,7 @@ func demoChecklist(ctx context.Context, tx *sql.Tx, project string, cfg issue.Ch
 	return f.save(ctx, tx)
 }
 
-// Записи задним числом не должны будить никого.
+// Backdated entries must not notify anybody.
 func (d *demoInsert) notifications(ctx context.Context, fresh bool) error {
 	if _, err := d.tx.ExecContext(ctx, `DELETE FROM notifications WHERE task_id IN (SELECT id FROM tasks WHERE project = ?)`, d.m.Project); err != nil {
 		return err
@@ -622,7 +622,7 @@ func (t demoTx) RemoveDemoRest(ctx context.Context) error {
 			return err
 		}
 	}
-	// Процесс, ставший общим по умолчанию или взятый другим проектом, остаётся.
+	// A workflow made the default or taken by another project stays.
 	if err := exec(`DELETE FROM workflows WHERE id = ? AND NOT COALESCE(is_default, FALSE)
 		AND NOT EXISTS (SELECT 1 FROM projects WHERE workflow_id = ? OR full_workflow_id = ?)`, m.Workflow, m.Workflow, m.Workflow); err != nil {
 		return err

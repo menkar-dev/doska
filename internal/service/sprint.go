@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// пока домен задач не перенесён
+// until the issue domain moves out of the store
 type SprintTasks interface {
 	TaskLister
 	Batched(ctx context.Context, ids []int64, dry bool, out *issue.BatchOut) (*store.BulkResult, error)
@@ -29,7 +29,7 @@ func NewSprintService(repo issue.SprintRepo, units issue.SprintUnits, plans issu
 
 func (s *Service) Sprints() *SprintService { return s.sprints }
 
-// репозиторий дней до конца не знает
+// The repository does not know the days left.
 func (s *SprintService) mark(ss ...*issue.Sprint) {
 	today := s.today()
 	for _, sp := range ss {
@@ -80,7 +80,7 @@ func (s *SprintService) Active(ctx context.Context) (*SprintDTO, error) {
 	return sprintDTO(sp), nil
 }
 
-// идущий, а без него ближайший запланированный; без открытых — nil
+// the active sprint, else the nearest planned one; nil without open ones
 func (s *SprintService) Quick(ctx context.Context) (*SprintDTO, error) {
 	open, err := s.repo.Sprints(ctx, false)
 	if err != nil {
@@ -109,12 +109,12 @@ func (s *SprintService) Burndown(ctx context.Context, id int64) ([]BurnDayDTO, e
 	return burnDayDTOs(days), nil
 }
 
-// 0 — вправе ли завести новый
+// id 0 asks about creating a new one
 func (s *SprintService) CanManage(ctx context.Context, id int64) bool {
 	return s.requireManage(ctx, id) == nil
 }
 
-// Спринт общий: manage_sprints нужно в каждом проекте его задач, а у пустого (и нового) — хотя бы в одном.
+// A sprint is shared: manage_sprints is needed in every project of its issues, in one for an empty or new one.
 func (s *SprintService) requireManage(ctx context.Context, id int64) error {
 	if w := s.acl.Writer(ctx); w == nil || w.Admin {
 		return nil
@@ -164,7 +164,7 @@ func (s *SprintService) Start(ctx context.Context, id int64, in SprintInputDTO) 
 	return s.Get(ctx, id)
 }
 
-// спринт в ответе перечитан: числа зависят от принципала
+// read again because the numbers depend on the principal
 func (s *SprintService) Complete(ctx context.Context, id int64, in CompleteInputDTO) (*CompleteResultDTO, error) {
 	if err := s.requireManage(ctx, id); err != nil {
 		return nil, err
@@ -181,7 +181,7 @@ func (s *SprintService) Complete(ctx context.Context, id int64, in CompleteInput
 		AdoptedInto: res.Adopted.Into, Adopted: res.Adopted.Tasks, Skipped: res.Adopted.Skipped}, nil
 }
 
-// с подтверждением числа задач
+// confirm is the number of issues
 func (s *SprintService) Delete(ctx context.Context, id int64, confirm int, author string) error {
 	if err := s.requireManage(ctx, id); err != nil {
 		return err
@@ -189,7 +189,7 @@ func (s *SprintService) Delete(ctx context.Context, id int64, confirm int, autho
 	return issue.DeleteSprint(ctx, s.units, id, confirm, author)
 }
 
-// права на каждую задачу проверяет сам пакет
+// The package checks the rights per issue itself.
 func (s *SprintService) Plan(ctx context.Context, id int64, in PlanInputDTO) (*PlanResultDTO, error) {
 	run, err := issue.Plan(ctx, s.plans, s.repo, id, in.model())
 	if err != nil {

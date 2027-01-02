@@ -23,7 +23,7 @@ func (s *Store) canWriteTask(ctx context.Context, id int64) error {
 	return issue.CheckTask(ctx, s.taskRepo(), taskRights{}, id, issue.PermEdit)
 }
 
-// table — только литералы из этого файла.
+// table must be a literal from this file.
 func (s *Store) taskVia(ctx context.Context, table string, id int64) (int64, error) {
 	var tid int64
 	if err := s.DB.QueryRowContext(ctx, `SELECT task_id FROM `+table+` WHERE id = ?`, id).Scan(&tid); err != nil {
@@ -43,7 +43,7 @@ func (s *Store) seeVia(ctx context.Context, table string, id int64) error {
 	if err != nil {
 		return err
 	}
-	// запись невидимой задачи — как несуществующая запись, без номера задачи
+	// an entry of an invisible task answers as a missing entry, without the task number
 	if err := s.CanSeeTask(ctx, tid); errors.Is(err, i18n.ErrNotFound) {
 		return i18n.NotFound("err.nf.ref", id)
 	} else if err != nil {

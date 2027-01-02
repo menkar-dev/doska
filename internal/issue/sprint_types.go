@@ -24,9 +24,9 @@ type Sprint struct {
 	DonePoints  int
 	Unestimated int
 	DaysLeft    *int
-	// Часть состава скрыта: числа — только по видимому.
+	// Some issues are hidden, so the numbers cover visible ones only.
 	Partial bool
-	// Спринт демо на доске с настоящими проектами: в выборки по всей доске не входит.
+	// The demo sprint on a board with real projects is left out of board-wide selections.
 	Demo bool
 }
 
@@ -39,7 +39,7 @@ func (sp *Sprint) Percent() int {
 	return sp.DonePoints * 100 / sp.Points
 }
 
-// Репозиторий «сегодня» не знает.
+// The repository does not know "today".
 func (sp *Sprint) MarkDaysLeft(today string) {
 	if sp.State != "active" || sp.EndDate == "" {
 		return
@@ -61,30 +61,30 @@ type SprintInput struct {
 	EndDate   *string
 	Capacity  *int
 	Author    string
-	IfSeen    map[string]string // см. CheckSeen
+	IfSeen    map[string]string // see CheckSeen
 }
 
-// "next" | "new" | "backlog" | номер или имя запланированного
+// "next", "new", "backlog", or the number or name of a planned sprint
 type CompleteInput struct {
 	MoveTo string
 	Author string
-	// при move_to=new, вместо «<имя> (continued)»
+	// for move_to=new, instead of "<name> (continued)"
 	NewSprint *SprintInput
 }
 
-// Skipped — кого не пустили правила или права создающего, отметка цела. Только видимые читающему.
+// Skipped: held back by rules or the creator's rights, mark intact. Visible to the reader only.
 type Adopted struct {
 	Into           string
 	Tasks, Skipped []Ref
 }
 
-// Sprint перечитывает вызывающий: числа зависят от принципала.
+// The caller reads Sprint again, as its numbers depend on the principal.
 type CompleteResult struct {
 	Moved   []Ref
 	MovedTo string
-	// запланированного нет: хвост помечен отметкой
+	// no planned sprint: the rest is marked
 	NextSprint bool
-	// Unfinished issues of archived projects: read-only, so they stay in the closed sprint.
+	// Unfinished issues of archived projects are read-only, so they stay in the closed sprint.
 	Archived []Ref
 	Adopted  Adopted
 }
@@ -94,7 +94,7 @@ type PlanInput struct {
 	Remove      []int64
 	DryRun      bool
 	Author      string
-	IfUpdatedAt map[string]string // updated_at, которые видел клиент, по номеру задачи
+	IfUpdatedAt map[string]string // updated_at values the client saw, by issue number
 	Undo        bool              // refused: see UndoMove
 	AckWarnings bool
 }
@@ -108,11 +108,10 @@ type Ref struct {
 	StatusLabel string `json:"status_label"`
 	Category    string `json:"category"`
 	StatusColor string `json:"status_color,omitempty"`
-	// why it was not taken into a sprint
-	Reason   string `json:"reason,omitempty"`
-	Priority int    `json:"priority"`
-	Points   *int   `json:"estimate,omitempty"`
-	// ни номера, ни заголовка
+	Reason      string `json:"reason,omitempty"`
+	Priority    int    `json:"priority"`
+	Points      *int   `json:"estimate,omitempty"`
+	// no number and no title
 	Hidden bool `json:"hidden,omitempty"`
 }
 
@@ -125,7 +124,7 @@ func TaskHref(id int64, key string) string {
 
 func (r Ref) URL() string { return TaskHref(r.ID, r.Key) }
 
-// без проекта — #номер
+// without a project it is #number
 func (r Ref) Handle() string {
 	if r.Key != "" {
 		return r.Key
@@ -133,9 +132,9 @@ func (r Ref) Handle() string {
 	return "#" + strconv.FormatInt(r.ID, 10)
 }
 
-// что будет затронуто
+// what will be affected
 type ConfirmError struct {
-	Msg   string // по-английски: для логов и тестов
+	Msg   string // in English, for logs and tests
 	Key   string
 	Args  []any
 	Tasks []Ref

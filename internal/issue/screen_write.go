@@ -7,9 +7,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Rights and whether the project exists are checked by the service.
+// The service checks rights and that the project exists.
 
-// nil flag — as it is without the configuration of this scope; Pos 0 — the default place.
+// A nil flag keeps the value without this scope's configuration; Pos 0 is the default place.
 type ScreenInputField struct {
 	Key      string `json:"key"`
 	OnCreate *bool  `json:"on_create"`
@@ -18,7 +18,7 @@ type ScreenInputField struct {
 	Pos      int    `json:"pos"`
 }
 
-// Fields is everything configured for the scope: an empty list removes the configuration.
+// Everything configured for the scope; an empty list removes the configuration.
 type ScreenInput struct {
 	Project, Type string
 	Fields        []ScreenInputField
@@ -36,7 +36,7 @@ func screenRows(rows []ScreenRow, custom []FieldDef, in ScreenInput, visible fun
 	for _, x := range in.Fields {
 		f, ok := base[x.Key]
 		if !ok {
-			// a field nobody may see in the project answers as no field
+			// a field nobody may see in the project answers like a missing one
 			if slices.ContainsFunc(custom, func(d FieldDef) bool { return d.Key == x.Key && !d.Archived && !d.In(in.Project) && visible(d) }) {
 				return nil, i18n.Invalid("err.field.not_in_project", x.Key, in.Project)
 			}
@@ -72,7 +72,7 @@ func screenRows(rows []ScreenRow, custom []FieldDef, in ScreenInput, visible fun
 			if x.Required != nil && *x.Required && !f.Requirable {
 				return nil, i18n.Invalid("err.screen.not_requirable", x.Key)
 			}
-			// what is asked for has to be on the form
+			// what is required has to be on the form
 			if row.Required && x.OnCreate == nil {
 				row.OnCreate = true
 			}

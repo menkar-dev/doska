@@ -5,8 +5,7 @@ import (
 	"strings"
 )
 
-// Self is whom "me", "mine" and currentUser() mean. UserID 0 is the owner account (also the shared token and no login),
-// whose issues are found by name; anyone else's only by the link.
+// UserID 0 is owner (also the shared token and no login), whose issues are found by name; others' by link only.
 type Self struct {
 	Author string
 	UserID int64
@@ -20,7 +19,7 @@ func Me(ctx context.Context) Self {
 	return Self{Author: p.Author, UserID: p.UserID}
 }
 
-// AssigneeValue is NormAssignee for a value written by the caller: "me" is the caller.
+// NormAssignee for a value written by the caller: "me" is the caller.
 func AssigneeValue(ctx context.Context, a string) string {
 	if strings.EqualFold(strings.TrimSpace(a), "me") {
 		return Me(ctx).Author

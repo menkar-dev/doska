@@ -10,7 +10,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// Тесты пакета не могут импортировать service: он зависит от store. Права проверяет сервис, поэтому обёртки зовут RequireAdmin сами.
+// Tests here cannot import service, so the wrappers call RequireAdmin themselves.
 
 const (
 	roleAdmin  = issue.RoleAdmin
@@ -39,7 +39,7 @@ func NormUsername(v string) string { return issue.NormUsername(v) }
 
 func RequireAdmin(ctx context.Context) error { return issue.RequireAdmin(IsAdmin(ctx)) }
 
-// Для тестов других пакетов.
+// for tests of other packages
 func FastPasswords() (restore func()) {
 	old := bcryptCost
 	bcryptCost = bcrypt.MinCost
@@ -120,7 +120,7 @@ func (s *Store) RevokeSession(ctx context.Context, id string) error {
 	return issue.CloseSession(ctx, s.UserUnits(), id)
 }
 
-// Без записи в журнал настроек.
+// Writes nothing to the settings journal.
 func (s *Store) EnsureAgent(ctx context.Context, author string) (*User, error) {
 	if u, found, err := s.UserRepo().UserByAuthor(ctx, author); err != nil || found {
 		return u, err

@@ -1,4 +1,4 @@
-// Doska — доска задач для людей и агентов.
+// Doska is a task board for people and agents.
 package app
 
 import (
@@ -26,7 +26,7 @@ import (
 
 	_ "time/tzdata"
 
-	"github.com/menkar-dev/doska/internal/store" // в distroless нет зон, а TZ должен работать
+	"github.com/menkar-dev/doska/internal/store" // distroless has no zones and TZ must work
 )
 
 const defaultHosts = "127.0.0.1:8095,localhost:8095"
@@ -120,11 +120,10 @@ func Main() {
 		if err := store.MigratePG(context.Background(), url); err != nil {
 			log.Fatalf("миграция: %v", err)
 		}
-		log.Printf("схема Postgres на версии %d", len(store.PgMigrations))
+		log.Printf("схема Postgres на версии %d", store.SchemaVersion())
 		return
 	}
-	// its folder holds the attachments and session.key; the file itself is what a SQLite board left
-	dbPath := env("DB_PATH", "/data/taskboard.db")
+	dir := dataDir()
 	days, err := strconv.Atoi(env("ARCHIVE_DAYS", "7"))
 	if err != nil || days < 0 {
 		log.Fatalf("ARCHIVE_DAYS=%q: ожидается число дней", os.Getenv("ARCHIVE_DAYS"))
@@ -137,8 +136,8 @@ func Main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := checkBoard(context.Background(), dbURL, dbPath); err != nil {
-		log.Fatal(err)
+	if dbURL == "" {
+		log.Fatal("DATABASE_URL is not set (docs/setup.md)")
 	}
 	st, err := store.OpenPG(dbURL, time.Duration(days)*24*time.Hour)
 	if err != nil {
@@ -185,7 +184,7 @@ func Main() {
 		if err != nil {
 			log.Fatalf("-token-for: %v", err)
 		}
-		// только в stdout и один раз: в лог не пишется
+		// printed to stdout once, never logged
 		fmt.Println(t.Token)
 		log.Printf("выдан токен %s… пользователю %s", t.Prefix, *tokenFor)
 		if t.NewAgent {
@@ -204,7 +203,7 @@ func Main() {
 	if svc.Projects().MaxColumns, err = maxColumns(os.Getenv(maxColumnsEnv)); err != nil {
 		log.Fatal(err)
 	}
-	attachDir := env("ATTACH_DIR", filepath.Join(filepath.Dir(dbPath), "attachments"))
+	attachDir := env("ATTACH_DIR", filepath.Join(dir, "attachments"))
 	attachMB, err := strconv.Atoi(env("ATTACH_MAX_MB", "10"))
 	if err != nil || attachMB < 1 || attachMB > 1024 {
 		log.Fatalf("ATTACH_MAX_MB=%q: ожидается число мегабайт, 1–1024", os.Getenv("ATTACH_MAX_MB"))
@@ -213,7 +212,7 @@ func Main() {
 	if err != nil || totalMB < 0 {
 		log.Fatalf("ATTACH_TOTAL_MB=%q: ожидается число мегабайт (0 — без предела)", os.Getenv("ATTACH_TOTAL_MB"))
 	}
-	if err := store.CheckAttachDir(attachDir, filepath.Dir(dbPath)); err != nil {
+	if err := store.CheckAttachDir(attachDir, dir); err != nil {
 		log.Fatal(err)
 	}
 	if st.Files, err = store.NewFiles(attachDir, int64(attachMB)<<20, time.Duration(keep+1)*24*time.Hour); err != nil {
@@ -222,7 +221,7 @@ func Main() {
 	st.Files.Total = int64(totalMB) << 20
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	// после CLI-команд, когда вложения уже настроены
+	// after the CLI commands, once attachments are set up
 	if err := svc.Demo().AutoInstall(ctx, env("DOSKA_DEMO", "on") != "off"); err != nil {
 		log.Printf("демо-проект не создан: %v", err)
 	}
@@ -242,11 +241,11 @@ func Main() {
 		log.Fatal(err)
 	}
 	var newKey bool
-	if cfg.SessionKey, newKey, err = sessionKey(dbPath); err != nil {
+	if cfg.SessionKey, newKey, err = sessionKey(dir); err != nil {
 		log.Fatalf("ключ подписи входа: %v", err)
 	}
 	if newKey {
-		log.Print("создан новый ключ подписи входа (session.key рядом с базой): прежние входы в браузере недействительны, войдите заново")
+		log.Print("создан новый ключ подписи входа (session.key в DATA_DIR): прежние входы в браузере недействительны, войдите заново")
 	}
 	if n, err := st.GCFiles(ctx, time.Hour); err != nil {
 		log.Printf("уборка вложений: %v", err)
@@ -261,7 +260,7 @@ func Main() {
 	}
 	healthFile := ""
 	if cfg.HealthSecret = os.Getenv(healthSecretEnv); cfg.HealthSecret == "" {
-		cfg.HealthSecret, healthFile = newHealthSecret(), healthSecretPath(dbPath)
+		cfg.HealthSecret, healthFile = newHealthSecret(), healthSecretPath(dir)
 	}
 	secretKey := os.Getenv("TASKBOARD_SECRET_KEY")
 	if secretKey != "" && len(secretKey) < 32 {
@@ -313,7 +312,7 @@ func Main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// после занятого порта: неудачный второй запуск не затрёт секрет работающего
+	// after the port is taken, so a failed second start does not overwrite the running one's secret
 	if healthFile != "" {
 		if err := writeSecret(healthFile, cfg.HealthSecret); err != nil {
 			log.Printf("ПРЕДУПРЕЖДЕНИЕ: секрет проверки состояния не записан, doska -health не пройдёт: %v", err)
@@ -337,7 +336,7 @@ func Main() {
 	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	srv.Shutdown(sctx)
-	<-legacyDone // до закрытия базы
+	<-legacyDone // before the database closes
 	<-runsDone
 	<-extensionsDone
 	<-gitDone
@@ -358,33 +357,10 @@ func readPassword(in io.Reader) (string, error) {
 	return strings.TrimRight(string(b), "\r\n"), nil
 }
 
-// checkBoard refuses to start where it would silently open an empty board next to a SQLite one. It writes nothing.
-func checkBoard(ctx context.Context, dbURL, dbPath string) error {
-	_, statErr := os.Stat(dbPath)
-	if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
-		return statErr
+// dataDir holds the attachments, session.key and health.secret. DB_PATH is the former setting: a file in that folder.
+func dataDir() string {
+	if p := os.Getenv("DB_PATH"); p != "" {
+		return env("DATA_DIR", filepath.Dir(p))
 	}
-	lite := statErr == nil
-	const howTo = `move the board with the last version that has the transfer (git tag sqlite-last, docs/setup.md, "Coming from SQLite"), then start this version again`
-	if dbURL == "" {
-		msg := "DATABASE_URL is not set: doska runs on Postgres only (docs/setup.md)"
-		if lite {
-			msg += fmt.Sprintf("; %s holds a SQLite board: %s; the file is left as it is", dbPath, howTo)
-		}
-		return errors.New(msg)
-	}
-	if !lite {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	held, err := store.HoldsBoard(ctx, dbURL)
-	if err != nil {
-		return fmt.Errorf("the database does not respond: %w", err)
-	}
-	if !held {
-		return fmt.Errorf("%s holds a SQLite board and the Postgres database is empty: %s. "+
-			"To start an empty board instead, move that file out of the data folder yourself", dbPath, howTo)
-	}
-	return nil
+	return env("DATA_DIR", "/data")
 }

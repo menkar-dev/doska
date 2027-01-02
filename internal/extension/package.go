@@ -21,18 +21,17 @@ import (
 )
 
 const (
-	// MaxPackage bounds both the zip and what it unpacks to.
+	// bounds the zip and what it unpacks to
 	MaxPackage = 1 << 20
 	MaxSource  = 64 << 10
 	MaxFiles   = 32
-	// API is the version of the script interface this board speaks.
+	// version of the script interface this board speaks
 	API = luaapi.Version
 
 	manifestFile = "manifest.json"
 	mainFile     = "main.lua"
 )
 
-// Manifest is manifest.json.
 type Manifest struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -65,7 +64,7 @@ var (
 	nameRe = regexp.MustCompile(`^([A-Za-z0-9_-]+/)?[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$`)
 )
 
-// IsTest: the file is kept with the package for its author, and is no part of the rule.
+// A test is kept with the package for its author and is not part of the rule.
 func IsTest(name string) bool {
 	dir, _, ok := strings.Cut(name, "/")
 	return ok && strings.EqualFold(dir, "tests")
@@ -75,7 +74,7 @@ func allowedFile(name string) bool {
 	return name == manifestFile || name == "README.md" || name == "LICENSE" || path.Ext(name) == ".lua"
 }
 
-// Read checks a zip and everything in it. Sizes in the zip's own headers are not believed.
+// Sizes in the zip headers are not trusted.
 func Read(data []byte) (*Package, error) {
 	if len(data) > MaxPackage {
 		return nil, i18n.Invalid("err.ext.too_big", MaxPackage>>20)
@@ -122,7 +121,7 @@ func Read(data []byte) (*Package, error) {
 	return p, p.manifest()
 }
 
-// Zip packs the files, the same ones into the same bytes. What it makes is still to be read by Read.
+// The same files give the same bytes. The result still has to pass Read.
 func Zip(files []File) ([]byte, error) {
 	files = slices.SortedFunc(slices.Values(files), func(a, b File) int { return strings.Compare(a.Name, b.Name) })
 	var buf bytes.Buffer
@@ -190,7 +189,7 @@ func (p *Package) manifest() error {
 
 var manifestKeys = []string{"id", "name", "version", "author", "description", "api", "points", "settings"}
 
-// decode refuses what this version of the API does not know. The version goes first: a newer one may have new keys.
+// The version is checked first, since a newer one may have new keys.
 func (p *Package) decode(text []byte) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(text, &raw); err != nil {
@@ -234,8 +233,8 @@ func (p *Package) decode(text []byte) error {
 	return nil
 }
 
-// Verify is what a package owes before it is installed or saved: a name of the API that is not there would come out only
-// when the rule gets to it. An installed package is only compiled, so that an update of the board does not break it.
+// Installing or saving checks that every API name exists. An installed package is only compiled,
+// so a board update does not break it.
 func (p *Package) Verify() (*luarule.Program, error) {
 	if err := luarule.CheckNames(p.sources()); err != nil {
 		var name *luarule.NameError
@@ -249,8 +248,7 @@ func (p *Package) Verify() (*luarule.Program, error) {
 	return p.compile(true)
 }
 
-// Compile runs the code once to see that it registers a rule, for live use: calls of the editor left behind do not
-// stand in its way.
+// For live use: editor calls left behind do not block it.
 func (p *Package) Compile() (*luarule.Program, error) { return p.compile(false) }
 
 func (p *Package) compile(trial bool) (*luarule.Program, error) {
@@ -265,7 +263,7 @@ func (p *Package) compile(trial bool) (*luarule.Program, error) {
 	return prog, nil
 }
 
-// sources go in the order of their names, main.lua last.
+// sorted by name, main.lua last
 func (p *Package) sources() []luarule.File {
 	var files []luarule.File
 	var main []luarule.File

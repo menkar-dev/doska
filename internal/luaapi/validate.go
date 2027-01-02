@@ -1,6 +1,6 @@
 package luaapi
 
-// Validate is the function doska.validate and the point of a manifest that goes with it.
+// also the point of a manifest that goes with it
 const Validate = "validate"
 
 // events a check may name
@@ -28,7 +28,7 @@ const (
 const (
 	AnswerWarn   = "warn"
 	AnswerRefuse = "refuse"
-	// AnswerPass is only for a setting that an answer refers to.
+	// AnswerPass exists only for a setting that an answer refers to.
 	AnswerPass = "pass"
 )
 
@@ -68,11 +68,9 @@ func init() {
 	ValueSets[ValuesAnswer] = []string{AnswerRefuse, AnswerWarn}
 }
 
-// ClassCheck is the class of the table of doska.validate.
 const ClassCheck = "doska.Validate"
 
-// TableClasses are the words of the tables. A list means any of its values, and a text "@settings.key" is the value of
-// that setting in the project.
+// A list means any of its values; "@settings.key" is the value of that setting in the project.
 var TableClasses = []Class{
 	{Name: ClassCheck, Doc: "One check: first when it is asked, then what it asks for. It changes nothing.", Fields: []Field{
 		{Name: "event", Type: "string|string[]", Doc: "create, status, sprint.enter or sprint.leave.", Values: ValuesEvent},
@@ -105,7 +103,7 @@ var TableClasses = []Class{
 	}},
 }
 
-// Places are what a text of a check may have in braces, {settings.key} aside.
+// what a check's text may hold in braces, besides {settings.key}
 var Places = []string{"issue", "title", "from", "to", "who", "assignee", "sprint", "items", "pull", "subtasks"}
 
 // PlaceSetting is before the key of a setting in braces.

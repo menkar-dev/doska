@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// Stub is doska.lua: the interface for the Lua language server. It is never loaded by the board.
+// Stub is doska.lua for the Lua language server; the board never loads it.
 func Stub() string {
 	var b strings.Builder
 	line := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }

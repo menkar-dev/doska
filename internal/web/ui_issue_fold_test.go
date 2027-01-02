@@ -4,7 +4,7 @@ package web
 
 import "testing"
 
-// what is in sight: an element that is not laid out has no offsetParent
+// An element that is not laid out has no offsetParent.
 func (u *U) seen(sel string) bool {
 	return u.jsBool(`[...document.querySelectorAll(` + jsq(sel) + `)].some((e) => e.getClientRects().length > 0)`)
 }
@@ -103,7 +103,7 @@ func TestBrowserIssueSprintKeys(t *testing.T) {
 			u.Errorf("спринт не тот: %v", got.SprintID)
 		}
 
-		// out of the sprint through the field: named, and undone from the toast
+		// Out of the sprint through the field: named, and undone from the toast.
 		u.click(".fr[data-field=sprint]")
 		u.click(`.fr[data-field=sprint] .yt-pop .opt[data-value=""]`)
 		u.waitToast("left Sprint 1", false)
@@ -124,7 +124,7 @@ func TestBrowserIssueUnmetRequiredNeverFolded(t *testing.T) {
 		u.login()
 		u.viewport(1440, 900)
 		u.open("/t/" + id(tk.ID))
-		// in the backlog DoD is collapsed by the stage, unless something required is unmet
+		// In the backlog DoD is collapsed by the stage unless a required item is unmet.
 		if !u.seen(".yt-cl[data-checklist=cf_dod] .cl-item") {
 			u.Errorf("невыполненный обязательный пункт свёрнут")
 		}

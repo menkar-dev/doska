@@ -1,4 +1,4 @@
-// Файл держит страница и шлёт на каждый запрос: сервер не хранит. Из файла выводим только через textContent.
+// The page holds the file and sends it with every request; the server keeps nothing. File text is shown by textContent.
 (function () {
   "use strict";
   const T = window.t, Tn = window.tn;
@@ -10,7 +10,7 @@
   const errBox = $("[data-error]"), state = $("[data-state]");
 
   let step = 1, file = null, info = null, preview = null, result = null, busy = false, seq = 0;
-  // ключ — значение файла
+  // the key is a value of the file
   let chosen = { statuses: {}, types: {}, priorities: {}, estimates: {}, people: {}, link_types: {} };
   let columns = null, dateFormat = "", createLabels = true, textFormat = "", sprintLabel = false;
   const MANY = ["labels", "parent", "comment", "link", "version", "sprint", "attachment"];
@@ -66,7 +66,7 @@
     return data;
   }
 
-  // ответ на устаревший запрос отбрасывается
+  // the answer to an outdated request is dropped
   async function analyze() {
     if (!file) return;
     const mine = ++seq;
@@ -91,20 +91,20 @@
     footer();
   }
 
-  // ключ только латиницей: без неё вводит человек
+  // the key is Latin only: without it the person types one
   function keyHint() {
     const why = $("[data-key-why]");
     why.textContent = isNew() && field("name").value.trim() && !field("key").value.trim() ? T("js.import.need_key") : "";
   }
 
-  // иначе фокус упал бы в начало страницы
+  // or the focus would fall to the top of the page
   function focusStep() {
     steps[step - 1].focus();
   }
 
   const targetReady = () => (isNew() ? field("key").value.trim() !== "" : field("project").value !== "");
 
-  // пустая строка — ничего
+  // an empty string means nothing
   function unresolved() {
     if (!info) return "-";
     if (!info.columns.some((c) => c.field === "title")) return T("js.import.need_title");
@@ -343,7 +343,7 @@
   ["dragleave", "drop"].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
   drop.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
 
-  // другой разделитель или кодировка — другие колонки, другой проект — другие статусы и номера
+  // another separator or encoding changes the columns, another project changes the statuses and numbers
   ["delimiter", "encoding"].forEach((n) => field(n).addEventListener("change", () => { columns = null; dateFormat = ""; preview = null; analyze(); }));
   root.querySelectorAll('[name="target"]').forEach((r) => r.addEventListener("change", () => {
     $("[data-new-fields]").hidden = !isNew();
@@ -403,7 +403,7 @@
     } catch (e) {
       setBusy("");
       showError(e.message);
-      // прежний предпросмотр не годится
+      // the previous preview does not fit
       if (running && e.status === 409) {
         preview = null;
         step = 2;

@@ -20,15 +20,15 @@ import (
 
 const manifestFile = "manifest.json"
 
-// Problem is why files are not a package, or a test file does not load, and where; Line 0 when the place is not known.
+// Line is 0 when the place is not known.
 type Problem struct {
 	File         string
 	Line, Column int // from 1; the column counts bytes
 	Err          error
 }
 
-// Check says what `doska ext pack` says about the files, then looks at the test files the way `doska ext test` reads them.
-// The error is that of ctx: what is found by then comes with it.
+// Check reports what `doska ext pack` would and reads the test files as `doska ext test` does.
+// The error is that of ctx and comes with what was found by then.
 func Check(ctx context.Context, files []extension.File, types ...string) ([]Problem, error) {
 	var out []Problem
 	if _, err := BuildFiles(files, types...); err != nil {
@@ -61,7 +61,7 @@ func testFiles(files []extension.File) []luarule.File {
 	return out
 }
 
-// Outcome of one case; Broken is why the rule gave no answer.
+// Broken is why the rule gave no answer.
 type Outcome struct {
 	Case   *Case
 	Got    Answer
@@ -69,14 +69,13 @@ type Outcome struct {
 	Passed bool
 }
 
-// maxPrinted of all the cases of a run together, in bytes.
+// in bytes, for all cases of a run together
 const maxPrinted = 256 << 10
 
-// ErrNoTests: there is nothing to run.
 var ErrNoTests = errors.New("no tests")
 
-// RunAll runs every case. It stops at the end of ctx, and after a case that ran out of time: the next ones would too.
-// all is how many cases there are.
+// RunAll stops at the end of ctx and after a case that ran out of time, since the next ones would too.
+// all is the number of cases.
 func RunAll(ctx context.Context, files []extension.File, types ...string) (done []Outcome, all int, err error) {
 	b, err := BuildFiles(files, types...)
 	if err != nil {
@@ -122,7 +121,6 @@ func (c *Case) passed(got Answer) bool {
 	return got.Kind == c.Want && got.Kind != issue.RuleBroken && strings.Contains(got.Text, c.Text)
 }
 
-// Locate finds the place an error of RunAll names.
 func Locate(files []extension.File, err error) Problem { return locate(files, err) }
 
 var placeRe = regexp.MustCompile(`^([A-Za-z0-9_./-]+\.lua):(\d+)(?::(\d+))?: `)
@@ -173,7 +171,7 @@ func scriptText(args []any) string {
 	return ""
 }
 
-// manifestPath is the key a refusal of the manifest is about: "version", "settings", or a field of one setting.
+// "version", "settings" or a field of one setting
 func manifestPath(e *i18n.MsgError) (manifestKey, bool) {
 	arg := func(i int) string {
 		s, _ := manifestArg(e, i)
@@ -206,7 +204,7 @@ func manifestArg(e *i18n.MsgError, i int) (string, bool) {
 
 type manifestKey struct{ setting, key string }
 
-// manifestPlace finds the line and column of a key; of the setting when the key is not there; 1:1 when nothing is.
+// manifestPlace falls back to the setting when the key is absent, and to 1:1 when nothing is found.
 func manifestPlace(text []byte, want manifestKey) (line, column int) {
 	at := 0
 	var v any
@@ -228,7 +226,7 @@ func keyOffset(text []byte, want manifestKey) int {
 		key           string
 	}
 	var in []level
-	found, setting := 0, 0 // setting: where the wanted one is named
+	found, setting := 0, 0 // where the wanted setting is named
 	inSetting := false
 	fields := map[string]int{} // of the setting being read
 	for {

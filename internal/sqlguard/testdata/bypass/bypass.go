@@ -1,4 +1,4 @@
-// Фикстура сторожа: строки с "want" обязаны давать находку, остальные — нет.
+// Fixture of the guard: the lines marked "want" must be reported, the others must not.
 package bypass
 
 import (

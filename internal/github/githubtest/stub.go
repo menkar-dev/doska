@@ -1,4 +1,4 @@
-// Package githubtest is a stand-in for api.github.com showing a gitservertest.World. Only tests use it.
+// Package githubtest is a stand-in for api.github.com that serves a gitservertest.World, for tests.
 package githubtest
 
 import (
@@ -24,12 +24,12 @@ type Stub struct {
 	w   *gitservertest.World
 
 	mu sync.Mutex
-	// requests answered, and of them those that cost nothing (304)
+	// requests answered, and those among them that cost nothing (304)
 	calls, unchanged int
 	asked            []string
 }
 
-// Token has the shape the connector takes.
+// has the shape the connector accepts
 const Token = "github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyz0123456789"
 
 func Start(t *testing.T, w *gitservertest.World) *Stub {
@@ -40,7 +40,7 @@ func Start(t *testing.T, w *gitservertest.World) *Stub {
 	return s
 }
 
-// Take returns the counts since the last time.
+// counts since the previous call
 func (s *Stub) Take() (calls, unchanged int, asked []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -124,7 +124,7 @@ func commit(c gitservertest.Commit) obj {
 	return obj{"sha": c.SHA, "commit": obj{"message": c.Message, "author": who, "committer": who}, "parents": parents}
 }
 
-// history is what a list of commits from @sha shows: the branch's own, then the main branch from where it left.
+// what a commit list from sha shows: the branch's own, then the main branch from where it left
 func history(repo *gitservertest.Repo, sha string) []gitservertest.Commit {
 	if sha == "" {
 		return repo.Main
@@ -157,7 +157,6 @@ func pull(path string, p gitservertest.Pull) obj {
 	return out
 }
 
-// answer returns the body and the permission the request needs.
 func (s *Stub) answer(r *http.Request) (body any, perm string, ok bool) {
 	q := r.URL.Query()
 	if r.URL.Path == "/user" {

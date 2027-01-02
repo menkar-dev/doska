@@ -16,8 +16,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Имена и пароли выдуманные.
-
 func withToken(t *testing.T, srv *httptest.Server, token, method, path string, body any) (int, []byte) {
 	t.Helper()
 	var rd io.Reader
@@ -128,7 +126,7 @@ func TestPersonalTokenSignsWrites(t *testing.T) {
 		t.Fatalf("комментарий MCP: %+v", last)
 	}
 
-	// общий токен им не подпишется чужим именем
+	// The shared token cannot sign as another name with it.
 	b, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 		"params": map[string]any{"name": "add_comment", "arguments": map[string]any{"id": task.ID, "text": "подлог"}}})
 	req, _ := http.NewRequest("POST", srv.URL+"/mcp", bytes.NewReader(b))
@@ -233,7 +231,7 @@ func TestHumanTokenForHimself(t *testing.T) {
 	if a := taskAuthors(t, st, task.ID); !a["erin"] {
 		t.Fatalf("подпись: %v", a)
 	}
-	// принципал человека до инструментов не доходит
+	// A human principal does not reach the tools.
 	if code, _ := withToken(t, srv, it.Token, "POST", "/mcp", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}); code != 403 {
 		t.Fatalf("человек на /mcp: %d", code)
 	}
@@ -269,7 +267,7 @@ func comment(id int64, author string) map[string]any {
 	return map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "add_comment", "arguments": args}}
 }
 
-// справочник и учёт — только после удавшейся записи
+// The directory and the accounting follow only a successful write.
 func TestMCPSharedAccountingAndHeaders(t *testing.T) {
 	srv, st := usersServer(t, "infra")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

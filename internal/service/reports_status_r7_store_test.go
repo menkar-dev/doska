@@ -18,7 +18,7 @@ func statusWF(t *testing.T, s *store.Store, project string) {
 		{Key: "todo", Label: "Backlog", Category: "backlog"},
 		{Key: "ready", Label: "Ready", Category: "active", Queue: true},
 		{Key: "in_progress", Label: "In Progress", Category: "active"},
-		{Key: "testing", Label: "Verification", Category: "active"}, // не «Testing»: совпадение подписей с qa — баг
+		{Key: "testing", Label: "Verification", Category: "active"}, // not "Testing": the label would match qa
 		{Key: "review", Label: "Review", Category: "active"},
 		{Key: "waiting_owner", Label: "Wait owner", Category: "waiting", WaitsOwner: true},
 		{Key: "waiting_device", Label: "Wait device", Category: "waiting"},
@@ -77,7 +77,7 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	if l.Rows[1].Since != moved.Format(store.TimeLayout) {
 		t.Errorf("Since %q, ждали момент перевода %q", l.Rows[1].Since, moved.Format(store.TimeLayout))
 	}
-	// берёт время последней смены, а не первой
+	// takes the time of the last change, not the first
 	clock = clock.Add(24 * time.Hour)
 	back := "testing"
 	if _, err := s.Update(ctx, older, store.Patch{Status: &back, Author: "test"}); err != nil {
@@ -91,7 +91,7 @@ func TestStatusSinceUsesStatusEvents(t *testing.T) {
 	}
 }
 
-// эпики по номеру
+// epics by number
 func TestStatusLabelKeepsEpics(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -231,7 +231,7 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 				t.Errorf("строка %s: %d != %d", r.Name, n, r.Total)
 			}
 		}
-		// активные не-очередь не-ревью
+		// active, neither queue nor review
 		for _, l := range rep.Lists {
 			if l.Key == "progress" && !strings.Contains(l.Href, "testing") {
 				t.Errorf("ссылка «In progress» без Testing: %s", l.Href)
@@ -240,7 +240,7 @@ func TestStatusNumbersMatchTheirSearch(t *testing.T) {
 	}
 }
 
-// «ждёт owner» — у статуса стандартного процесса, а не другого с тем же ключом
+// "Waits for the owner" belongs to the status of the standard process, not another with the same key.
 func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
@@ -259,7 +259,7 @@ func TestStatusLooseTaskKeepsWaitsOwner(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// стандартный и pc в выборку не попадают
+	// the standard one and pc are not selected
 	for _, p := range []string{"pc", "tracker", "warehouse", "taskboard", "infra"} {
 		_, _ = s.ArchiveProject(ctx, p, true, "test")
 	}

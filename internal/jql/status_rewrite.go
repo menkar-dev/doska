@@ -13,14 +13,15 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Статус в сохранённом фильтре лежит номером (#12, #12/15 — один ключ в нескольких процессах), ввод и показ — ключами: переименование ключа фильтр не ломает.
+// A saved filter keeps a status by number (#12, #12/15 for one key in several processes) and shows keys,
+// so renaming a key does not break it.
 
 func init() {
 	store.RewriteJQLStatuses = RewriteStatuses
 	store.NarrowJQLStatuses = NarrowStatuses
 }
 
-// #3/11 — these statuses and all others of their keys; #3/11:name — only those with the same key and label
+// #3/11 means these statuses and all others of their keys; #3/11:name only those with the same key and label.
 var statusIDLit = regexp.MustCompile(`^#[0-9]+(/[0-9]+)*(:name)?$`)
 
 const exactSuffix = ":name"
@@ -54,14 +55,14 @@ type edit struct {
 }
 
 type statusRewrite struct {
-	toID  bool // true — ключи в номера (сохранение), false — обратно (показ)
+	toID  bool // true turns keys into numbers (saving), false the reverse (display)
 	edits []edit
-	// задан только в NarrowStatuses
+	// set only in NarrowStatuses
 	sight func(id int64) (int64, bool)
 	facts store.JQLFacts
 }
 
-// Не разбирающийся запрос — ошибка.
+// A query that does not parse is an error.
 func RewriteStatuses(ctx context.Context, q store.Querier, src string, now time.Time, toID bool) (string, error) {
 	trimmed := strings.TrimSpace(src)
 	if !toID && !strings.Contains(trimmed, "#") {
@@ -74,7 +75,7 @@ func RewriteStatuses(ctx context.Context, q store.Querier, src string, now time.
 	return rw.apply(trimmed), nil
 }
 
-// Чужой номер уходит или заменяется видимым статусом того же ключа. Условие без видимых статусов — ошибка.
+// A foreign number is dropped or replaced by a visible status of its key; none left in a condition is an error.
 func NarrowStatuses(ctx context.Context, q store.Querier, src string, now time.Time, sight func(int64) (int64, bool)) (string, store.JQLFacts, error) {
 	rw := &statusRewrite{sight: sight}
 	trimmed := strings.TrimSpace(src)
@@ -86,7 +87,7 @@ func NarrowStatuses(ctx context.Context, q store.Querier, src string, now time.T
 	return rw.apply(trimmed), rw.facts, nil
 }
 
-// Номер удалённого статуса остаётся.
+// The number of a deleted status stays.
 func (c *jqlCompiler) narrowStatuses(ctx context.Context, vals []jqlVal) error {
 	if c.rw == nil || c.rw.sight == nil {
 		return nil
@@ -114,10 +115,10 @@ func (c *jqlCompiler) narrowStatuses(ctx context.Context, vals []jqlVal) error {
 		case len(ids) > 0:
 			c.rw.edits = append(c.rw.edits, edit{v.pos - 1, v.end, statusLit(ids, exact)})
 		case !foreign:
-		case kept: // вместе с запятой перед ним
+		case kept: // with the comma before it
 			c.rw.edits = append(c.rw.edits, edit{vals[i-1].end, v.end, ""})
 			continue
-		case i+1 < len(vals): // вместе с запятой после него
+		case i+1 < len(vals): // with the comma after it
 			c.rw.edits = append(c.rw.edits, edit{v.pos - 1, vals[i+1].pos - 1, ""})
 			continue
 		default:
@@ -169,7 +170,7 @@ func statusNames(found []issue.Status, wide bool) []string {
 	return labels
 }
 
-// при показе нескольких имён = и != становятся in / not in
+// several names on display turn = and != into in and not in
 func (c *jqlCompiler) noteStatusNames(op string, v jqlVal, keys []string) {
 	rw := c.rw
 	if v.fn || len(keys) == 0 {

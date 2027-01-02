@@ -13,9 +13,9 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Ожидание выводится из схемы посева: право есть — проходит, роли в проекте нет — 404, права нет — 403. Имена и пароли выдуманные.
+// The expected code follows from the seed: the right passes, no role in the project is 404, no right is 403.
 
-// "" — не участник
+// "" is not a member.
 func agentWithRole(t *testing.T, srv *httptest.Server, admin *sess, name, role string) (token string, id int64) {
 	t.Helper()
 	if code, out := asAgent(t, srv, "POST", "/api/tasks", map[string]any{"title": "seed " + name, "project": "infra", "author": name}); code != 201 {
@@ -173,7 +173,7 @@ func TestWriteMatrixByRole(t *testing.T) {
 	}
 }
 
-// любая удавшаяся запись его меняет
+// Any successful write changes it.
 func boardState(t *testing.T, st *store.Store) string {
 	t.Helper()
 	var out []string
@@ -223,7 +223,7 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 		}
 	}
 	store.Must(t, json.Unmarshal(out, &list))
-	// чужие или пустые аргументы отсеялись бы проверкой схемы, а не правами
+	// Foreign or empty arguments would fail the schema check before the rights check.
 	common := map[string]any{"id": a.ID, "issue": a.ID, "task": a.ID, "from": a.ID, "to": b.ID, "before": b.ID, "blocked_by": []int64{b.ID},
 		"project": "infra", "key": "infra", "title": "x", "text": "x", "name": "x", "status": "in_progress",
 		"type": "blocked_by", "hours": 1, "version": "1.0", "sprint": "S1", "ids": []int64{a.ID, b.ID},
@@ -263,7 +263,7 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 	if code, out := asAgent(t, srv, "POST", fmt.Sprintf("/api/v1/issues/%d/worklog", a.ID), map[string]any{"hours": 1, "author": "lead"}); code != 201 {
 		t.Fatalf("списание: %d %s", code, out)
 	}
-	// своё, а не данные проектов
+	// Personal data, not project data.
 	personal := map[string]bool{"save_filter": true, "delete_filter": true, "mark_notifications_read": true, "my_notifications": true, "watch_task": true}
 	before := boardState(t, st)
 	writes := 0
@@ -273,7 +273,7 @@ func TestViewerCannotWriteThroughAnyTool(t *testing.T) {
 		}
 		writes++
 		ok, text := mcpTool(t, srv, tok, tool.Name, argsFor(tool.InputSchema.Properties, tool.InputSchema.Required))
-		// отказ должен быть по правам, а не по разбору аргументов; вложений в тестовом сервере нет
+		// The refusal has to come from rights, not argument parsing; the test server has no attachments.
 		refused := strings.HasPrefix(text, "forbidden") || tool.Name == "delete_attachment" && strings.HasPrefix(text, "not found")
 		if ok || !refused {
 			t.Errorf("%s: ждали отказ по правам: ok=%v %s", tool.Name, ok, text)
@@ -372,7 +372,7 @@ func TestCrossProjectWrites(t *testing.T) {
 		store.Must(t, err)
 		return tk.ID
 	}
-	// lead — Administrator в infra, Developer в docs, в hidden не участник; dev — Developer везде, кроме hidden.
+	// lead: Administrator in infra, Developer in docs, not in hidden. dev: Developer everywhere but hidden.
 	lead, leadID := agentWithRole(t, srv, admin, "bot-lead", "administrator")
 	dev, devID := agentWithRole(t, srv, admin, "bot-dev", "developer")
 	setRole(t, admin, "hidden", leadID, "")
@@ -385,7 +385,7 @@ func TestCrossProjectWrites(t *testing.T) {
 			t.Errorf("%s: %d, ждали %d: %s", what, code, want, out)
 		}
 	}
-	// новый — manage_sprints хоть где-то; с задачами — во всех их проектах
+	// Creating needs manage_sprints anywhere; with issues, in all of their projects.
 	c, out := withToken(t, srv, dev, "POST", "/api/sprints", map[string]any{"name": "S-dev"})
 	expect("спринт без manage_sprints", c, 403, out)
 	c, out = withToken(t, srv, lead, "POST", "/api/sprints", map[string]any{"name": "S1"})
@@ -402,7 +402,7 @@ func TestCrossProjectWrites(t *testing.T) {
 		t.Errorf("отказ не называет проекты: %s", out)
 	}
 
-	// всё или ничего: невидимая — 404, видимая без права — 403
+	// All or nothing: an invisible issue is 404, a visible one without the right 403.
 	before := boardState(t, st)
 	c, out = withToken(t, srv, dev, "POST", "/api/tasks/bulk", map[string]any{"ids": []int64{doc, hid}, "priority": "P1"})
 	expect("пакет с невидимой", c, 404, out)
@@ -416,7 +416,7 @@ func TestCrossProjectWrites(t *testing.T) {
 		t.Errorf("пакет записал часть: %s → %s", before, after)
 	}
 
-	// связь — правка на обоих концах; перенос — create в проекте назначения
+	// A link needs edit on both ends, a move needs create in the target project.
 	c, out = withToken(t, srv, dev, "POST", fmt.Sprintf("/api/tasks/%d/links", in), map[string]any{"type": "blocked_by", "to": doc})
 	expect("связь с задачей читателя", c, 403, out)
 	c, out = withToken(t, srv, dev, "POST", fmt.Sprintf("/api/tasks/%d/links", in), map[string]any{"type": "blocked_by", "to": hid})

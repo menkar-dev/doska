@@ -48,7 +48,7 @@ func TestOnlyBrowserLaunchesAgents(t *testing.T) {
 		for name := range launchPlaces(t, rel, mustRead(t, p)) {
 			seen[name+" "+rel] = true
 			if !slices.Contains(launchCalls[name], rel) {
-				t.Errorf("%s упоминает %s: запускать агента может только человек из браузера (docs/agent-launch.ru.md)", rel, name)
+				t.Errorf("%s упоминает %s: запускать агента может только человек из браузера (docs/runner.ru.md)", rel, name)
 			}
 		}
 		return nil

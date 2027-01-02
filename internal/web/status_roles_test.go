@@ -27,7 +27,7 @@ func TestReviewKeyOnlyInRoleHelper(t *testing.T) {
 			t.Fatal(err)
 		}
 		src := strings.ReplaceAll(string(b), "\r\n", "\n")
-		if f == "../workflow/workflow.go" { // исключено только тело statusRole
+		if f == "../workflow/workflow.go" { // only the body of statusRole is excluded
 			i := strings.Index(src, "func StatusRole(")
 			j := strings.Index(src[i:], "\n}\n")
 			if i < 0 || j < 0 {

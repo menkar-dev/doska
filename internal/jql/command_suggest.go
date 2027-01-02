@@ -10,9 +10,9 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Новую метку предлагает только явным пунктом «+ create label»: слово молча в метку не превращается.
+// A new label is offered only as an explicit "+ create label": a word never becomes a label silently.
 
-// pos в символах; <0 — в конце.
+// pos is in characters, below 0 means the end.
 // projects are those of the issues the command is for, when the caller knows them.
 func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int, projects ...string) (*Suggestion, error) {
 	if len(q) > CmdMax {
@@ -47,7 +47,7 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int, proje
 	}
 
 	toks := scanCommand(rs)
-	// пока курсор в нём или сразу за ним
+	// while the cursor is inside it or right after it
 	var cur *cmdTok
 	for i := range toks {
 		t := toks[i]
@@ -95,7 +95,7 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int, proje
 			word = nil
 			continue
 		}
-		break // значение набрано не до конца
+		break // the value is not typed in full
 	}
 
 	var items []SuggestItem
@@ -114,7 +114,7 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int, proje
 	} else {
 		res.Context = "value"
 		res.Field = word.Name
-		if i < len(before) { // начало значения из нескольких слов — часть префикса
+		if i < len(before) { // the start of a multi-word value is part of the prefix
 			parts := make([]string, 0, len(before)-i+1)
 			for _, t := range before[i:] {
 				parts = append(parts, t.s)
@@ -137,7 +137,7 @@ func (g *Suggester) CommandSuggest(ctx context.Context, q string, pos int, proje
 	res.Prefix = prefix
 	res.Items = finishSuggest(items, prefix, rs, from, to, sPos{})
 
-	// место ему оставлено
+	// one place is reserved for it
 	if word != nil && word.custom == nil && word.Name == "tag" {
 		if tags := issue.NormTags([]string{strings.TrimSpace(prefix)}); len(tags) == 1 && !strings.ContainsFunc(prefix, unicode.IsSpace) {
 			exists := false

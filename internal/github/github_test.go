@@ -34,7 +34,7 @@ func TestLinks(t *testing.T) {
 	}
 }
 
-// The cache forgets the oldest answers of the repository that asks, not everything.
+// The cache drops the oldest answers of the asking repository only.
 func TestCacheEvictsTheOldest(t *testing.T) {
 	var conditional bool
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

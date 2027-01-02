@@ -14,29 +14,29 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Позиции — в рунах, с нуля; исключение — error.pos, он с единицы, как у компилятора. Незакрытая кавычка при наборе — обычное дело.
+// Positions are in runes from 0, except error.pos, which starts at 1 like in the compiler.
 
 const SuggestMax = 20
 
 type SuggestItem struct {
 	Text     string `json:"text"`
-	Insert   string `json:"insert"` // с кавычками и пробелами, на место [from, to)
+	Insert   string `json:"insert"` // with quotes and spaces, replaces [from, to)
 	Kind     string `json:"kind"`
-	Category string `json:"category,omitempty"` // у статуса — категория процесса, у прочих — что это
-	Count    *int   `json:"count,omitempty"`    // сколько задач с этим значением
+	Category string `json:"category,omitempty"` // the process category for a status, otherwise what the item is
+	Count    *int   `json:"count,omitempty"`    // number of issues with this value
 	Hint     string `json:"hint,omitempty"`
 	Color    string `json:"color,omitempty"`
 	From     int    `json:"from"`
 	To       int    `json:"to"`
 
-	Named bool   `json:"-"` // имя из данных: не переводится
+	Named bool   `json:"-"` // a name from data, not translated
 	alt   string // display name: matched like Text, never shown or inserted
 }
 
 type SuggestError struct {
 	Pos     int    `json:"pos"`
 	Message string `json:"message"`
-	Fixes   []Fix  `json:"fixes,omitempty"` // нет уверенного варианта — поля нет
+	Fixes   []Fix  `json:"fixes,omitempty"` // absent when there is no confident fix
 	Key     string `json:"-"`
 	Args    []any  `json:"-"`
 	err     i18n.Localized
@@ -67,7 +67,7 @@ func (s *Suggestion) Localize(lang string) {
 		it := &s.Items[i]
 		switch {
 		case it.Category == "issue" || it.Hint == "":
-			// заголовок задачи и пустая подсказка не переводятся
+			// issue titles and the empty hint are not translated
 		case it.Named:
 			if base, ok := strings.CutSuffix(it.Hint, " (archived)"); ok {
 				it.Hint = base + " (" + i18n.Tr(lang, "hint.archived") + ")"
@@ -119,7 +119,7 @@ type sTok struct {
 	s     string
 	start int
 	end   int
-	open  bool // строка без закрывающей кавычки
+	open  bool // string without a closing quote
 }
 
 func (t sTok) is(kw string) bool { return t.kind == jWord && strings.EqualFold(t.s, kw) }
@@ -184,8 +184,8 @@ const (
 	sIsNot
 	sIsFlag
 	sIn
-	sFnOpen  // имя функции, ждём «(»
-	sFnClose // «(» функции, ждём «)»
+	sFnOpen  // function name, "(" expected
+	sFnClose // "(" of a function, ")" expected
 	sValue
 	sList
 	sListAfter
@@ -198,9 +198,9 @@ const (
 type sPos struct {
 	state      sState
 	field      string
-	fieldStart int // с какого символа начинается условие
+	fieldStart int // character where the condition starts
 	op         string
-	depth      int // открытых скобок
+	depth      int // open brackets
 	afterFn    sState
 }
 
@@ -374,7 +374,7 @@ func opsFor(c fieldClass) []opDef {
 	return nil
 }
 
-// слово как есть, остальное в двойных кавычках
+// a plain word as is, anything else in double quotes
 func QuoteJQL(s string) string {
 	plain := s != "" && !strings.ContainsAny(s, "()=!~<>,\"' \t\r\n\\")
 	if plain {
@@ -407,7 +407,7 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 	}
 
 	toks := scanSuggest(rs)
-	// слово — пока курсор в нём или сразу за ним; строка — между кавычками
+	// A word counts while the cursor is in it or right after it, a string between its quotes.
 	var cur *sTok
 	for i := range toks {
 		t := toks[i]
@@ -422,7 +422,7 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 			}
 		}
 	}
-	// всё, что закончилось раньше токена под курсором
+	// everything that ended before the token under the cursor
 	limit := pos
 	from, to, prefix := pos, pos, ""
 	quoted := false
@@ -430,7 +430,7 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 		limit, from, to = cur.start, cur.start, cur.end
 		quoted = cur.kind == jStr
 		if quoted {
-			prefix = string(rs[cur.start+1 : pos]) // без открывающей кавычки
+			prefix = string(rs[cur.start+1 : pos]) // without the opening quote
 		} else {
 			prefix = string(rs[cur.start:pos])
 		}
@@ -541,7 +541,7 @@ func (g *Suggester) JQLSuggest(ctx context.Context, q string, pos int) (*Suggest
 	return res, nil
 }
 
-// дальше «,» или «)» — пробел не нужен
+// no space is needed before "," or ")"
 func sepFor(s sState) string {
 	if s == sList {
 		return ""
@@ -549,7 +549,7 @@ func sepFor(s sState) string {
 	return " "
 }
 
-// Сначала начало слова, потом вхождение; «shortcut» остаётся последним, место ему оставлено.
+// Word starts come before substrings; "shortcut" stays last, its place is reserved.
 func finishSuggest(items []SuggestItem, prefix string, rs []rune, from, to int, st sPos) []SuggestItem {
 	lp := strings.ToLower(prefix)
 	var head, tail, shortcut []SuggestItem
@@ -576,7 +576,7 @@ func finishSuggest(items []SuggestItem, prefix string, rs []rune, from, to int, 
 	for i := range all {
 		it := &all[i]
 		switch {
-		case it.To == -1: // «category = active»: от начала условия до конца токена под курсором
+		case it.To == -1: // "category = active": from the start of the condition to the end of the token under the cursor
 			it.To = to
 		case it.From == 0 && it.To == 0:
 			it.From, it.To = from, to
@@ -609,7 +609,7 @@ func assigneeHint(a issue.SuggestAssignee) string {
 	return "agent"
 }
 
-// не даёт вставке прилипнуть к слову и не удваивает пробел
+// keeps the insert from sticking to a word without doubling spaces
 func spaceItem(it *SuggestItem, rs []rune) {
 	punct := it.Insert == "(" || strings.HasPrefix(it.Insert, ",") || strings.HasPrefix(it.Insert, ")")
 	if it.From > 0 && !punct {
@@ -622,7 +622,7 @@ func spaceItem(it *SuggestItem, rs []rune) {
 	}
 }
 
-// shift — сколько пробелов компилятор отрезал спереди
+// shift is the number of leading spaces the compiler cut off
 func splitJQLError(err error, shift int) *SuggestError {
 	var me *i18n.MsgError
 	if errors.As(err, &me) && me.Key == "err.jql.pos" && len(me.Args) == 2 {
@@ -833,7 +833,8 @@ func queryProjects(toks []sTok) []string {
 	return out
 }
 
-// Без project общий ключ в двух процессах показал бы подпись первого по id. fallback — проект в запросе не найден.
+// Without project, a key shared by two processes would show the label of the first by id.
+// fallback: the project of the query is not found.
 func (g *Suggester) suggestStatuses(ctx context.Context, st sPos, sep string, projects []string, fallback bool) ([]SuggestItem, error) {
 	counts, err := g.repo.TaskCounts(ctx, issue.CountByStatusID)
 	if err != nil {
@@ -861,7 +862,7 @@ func (g *Suggester) suggestStatuses(ctx context.Context, st sPos, sep string, pr
 		seen[id] = len(out)
 		out = append(out, SuggestItem{Text: r.Label, Insert: QuoteJQL(r.Label) + sep, Kind: "value", Category: r.Category, Count: PtrCount(n), Color: r.Color, Hint: r.Workflow, Named: true})
 	}
-	if len(out) == 0 && len(projects) > 0 { // проекта нет или он недописан
+	if len(out) == 0 && len(projects) > 0 { // the project is missing or not typed in full
 		return g.suggestStatuses(ctx, st, sep, nil, true)
 	}
 	op := "="

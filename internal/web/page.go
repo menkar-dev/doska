@@ -14,9 +14,9 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Keyset-курсор (ключ сортировки и id) непрозрачный и привязан к sort и хэшу фильтров: с другими — 400.
+// The keyset cursor (sort key and id) is opaque and bound to sort and filter hash, with others it is 400.
 
-// Sorts[0] — по умолчанию, "-x" — по убыванию
+// Sorts[0] is the default, "-x" means descending.
 type pageSpec struct {
 	DefaultLimit, MaxLimit int
 	Sorts                  []string
@@ -26,7 +26,6 @@ func stdPaging(sorts ...string) pageSpec {
 	return pageSpec{DefaultLimit: 50, MaxLimit: 500, Sorts: sorts}
 }
 
-// HasAfter — в запросе был курсор
 type pageReq struct {
 	Limit    int
 	Sort     string
@@ -43,7 +42,7 @@ func (p pageReq) After() int64 {
 	return n
 }
 
-// Total nil (null) — посчитать дорого или нельзя
+// Total is nil (null) when counting is too costly or impossible.
 type pageOf struct {
 	Items      any     `json:"items"`
 	NextCursor *string `json:"next_cursor"`
@@ -53,7 +52,7 @@ type pageOf struct {
 
 func intp(n int) *int { return &n }
 
-// параметры прежних схем: молча игнорировать нельзя, клиент решил бы, что листает
+// Parameters of other paging schemes are refused, else the client would think it pages.
 var foreignParams = []string{"before", "after", "offset", "page", "next_before"}
 
 func nonNegParam(q url.Values, name string, def int) (int, error) {
@@ -68,7 +67,7 @@ func nonNegParam(q url.Values, name string, def int) (int, error) {
 	return n, nil
 }
 
-// пустое — не задан; без учёта регистра
+// empty means not set, case is ignored
 func enumParam(q url.Values, name string, allowed ...string) error {
 	for _, raw := range q[name] {
 		for _, v := range strings.Split(raw, ",") {
@@ -88,7 +87,7 @@ func enumParam(q url.Values, name string, allowed ...string) error {
 	return nil
 }
 
-// filterKey — всё, что меняет выборку и должно совпасть с курсором
+// filterKey holds all that changes the selection and must match the cursor.
 func parsePage(q url.Values, spec pageSpec, filterKey string) (pageReq, error) {
 	p := pageReq{Sort: spec.Sorts[0], filter: filterHash(filterKey)}
 	for _, name := range foreignParams {
@@ -135,7 +134,7 @@ func (p pageReq) cursor(k []string, id string) *string {
 	return &c
 }
 
-// коллекции по одному id (SQL-keyset)
+// for collections paged by a single id (SQL keyset)
 func (p pageReq) Envelope(items any, hasMore bool, total int, lastID int64) pageOf {
 	return p.EnvelopeTotal(items, hasMore, intp(total), lastID)
 }
@@ -163,7 +162,7 @@ func decodeCursor(c string, p *pageReq) error {
 	return nil
 }
 
-// порядок кортежа строк совпадает с порядком записей: «после курсора» — обычное сравнение строк
+// The tuple order of the keys is the record order, so "after the cursor" is a plain string comparison.
 
 func kn(n int64) string { return fmt.Sprintf("%020d", uint64(n)^(1<<63)) }
 
@@ -171,7 +170,7 @@ func knd(n int64) string { return fmt.Sprintf("%020d", ^(uint64(n) ^ (1 << 63)))
 
 func ks(s string) string { return strings.ToLower(s) }
 
-// байты инвертируются, терминатор 0xFF ставит короткую строку после длинной
+// bytes are inverted and the 0xFF terminator puts a short string after a long one
 func ksd(s string) string {
 	b := []byte(s)
 	out := make([]byte, 0, len(b)+1)
@@ -181,7 +180,7 @@ func ksd(s string) string {
 	return hex.EncodeToString(append(out, 255))
 }
 
-// пустое — после любого
+// empty sorts after anything
 func kz(v string) string {
 	if v == "" {
 		return "z"
@@ -189,7 +188,7 @@ func kz(v string) string {
 	return "a" + v
 }
 
-// числа — как числа, остальное — как строки
+// numbers compare as numbers, the rest as strings
 func cmpID(a, b string) int {
 	x, e1 := strconv.ParseInt(a, 10, 64)
 	y, e2 := strconv.ParseInt(b, 10, 64)
@@ -214,7 +213,7 @@ func cmpKeys(a, b []string, ida, idb string) int {
 	return cmpID(ida, idb)
 }
 
-// nil — порядок источника. Коллекция целиком в памяти; растущие по id (активность, уведомления, аудит) листаются в SQL.
+// Nil keeps the source order. The collection is in memory, id-growing ones are paged in SQL.
 func paginate[T any](p pageReq, items []T, id func(T) string, keys func(T) []string) ([]T, pageOf, error) {
 	type rec struct {
 		it T
@@ -244,7 +243,7 @@ func paginate[T any](p pageReq, items []T, id func(T) string, keys func(T) []str
 		start = -1
 		if off > 0 && off <= len(rs) && rs[off-1].id == p.AfterID {
 			start = off
-		} else { // состав сдвинулся: нет опорной записи — остаёмся на смещении
+		} else { // the list changed and the anchor is gone, stay at the offset
 			for i := range rs {
 				if rs[i].id == p.AfterID {
 					start = i + 1
@@ -279,7 +278,7 @@ func paginate[T any](p pageReq, items []T, id func(T) string, keys func(T) []str
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
-// нечисловой — подмена курсора
+// non-numeric means a forged cursor
 func (p pageReq) numAfter() (int64, error) {
 	if !p.HasAfter {
 		return 0, nil

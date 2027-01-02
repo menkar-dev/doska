@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# pg_dump -Fc и счётчики строк из того же снимка. Работает в контейнере pgbackup; соединение — из PG*.
-#   pg-backup.sh loop            # раз в сутки (и при старте, если копия старше суток)
-#   pg-backup.sh once [префикс]  # по умолчанию taskboard, deploy.sh берёт predeploy
-# Хранится BACKUP_KEEP (14) копий каждого префикса. Файл появляется под своим именем только целым.
-# BACKUP_STATE_FILE (если задан) — время последней суточной копии в секундах Unix: больше доска о копиях не знает.
-# Вложения: <дамп>.files — их список из того же снимка, сами файлы — в общем каталоге attachments/.
+# pg_dump -Fc and row counts from one snapshot. Runs in the pgbackup container; the connection comes from PG*.
+#   pg-backup.sh loop            # daily (and at start if the copy is older than a day)
+#   pg-backup.sh once [prefix]   # default taskboard, deploy.sh uses predeploy
+# BACKUP_KEEP (14) copies of each prefix are kept. A file gets its name only when it is whole.
+# BACKUP_STATE_FILE (if set) gets the Unix time of the last daily copy, all the board learns about copies.
+# Attachments: <dump>.files lists them from the same snapshot, the files are in the shared attachments/.
 set -euo pipefail
 
 DIR=${BACKUP_DIR:-/backups}
 KEEP=${BACKUP_KEEP:-14}
 ATTACH=${ATTACH_DIR:-/data/attachments}
 POOL=$DIR/attachments
-# 0 удалил бы только что снятый дамп
+# 0 would delete the dump just taken
 [[ $KEEP =~ ^0*[1-9][0-9]*$ ]] || { echo "pg-backup: BACKUP_KEEP=$KEEP, нужно число не меньше 1" >&2; exit 2; }
 mkdir -p "$DIR"
 
 log() { echo "$(date '+%F %T') pg-backup: $*"; }
 
-# без перечисления таблиц руками
+# tables are not listed by hand
 COUNTS_SQL="SELECT tablename, (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', schemaname, tablename), false, true, '')))[1]::text FROM pg_tables WHERE schemaname = 'public' ORDER BY 1"
 
-# Файлы названы по содержимому и не меняются: копируется только то, чего в общем каталоге нет.
+# Files are named by content and never change, so only what the shared directory lacks is copied.
 copy_attachments() {
 	local need have h missing=0
 	mkdir -p "$POOL" && rm -f "$POOL"/*.part || return 1
 	need=$(while read -r h; do [ -f "$POOL/$h" ] || echo "$h"; done <"$1") || return 1
 	[ -n "$need" ] || return 0
-	# отдельно от проверки файлов: нет прав или нет каталога — это не «файлов нет»
+	# apart from the file check: no rights or no directory is not "no files"
 	have=$(ls -1 "$ATTACH") || return 1
 	for h in $need; do
 		if grep -qxF "$h" <<<"$have"; then
@@ -38,11 +38,11 @@ copy_attachments() {
 	[ "$missing" = 0 ] || log "ПРЕДУПРЕЖДЕНИЕ: в $ATTACH нет файлов вложений, на которые ссылается база: $missing"
 }
 
-# Не по факту прогона, а по файлам: после обновления или восстановления копия уже есть, а состояния нет.
+# Judged by the files, not by the run: after an update or a restore the copy exists but the state does not.
 note_state() {
 	local t
 	[ -n "${BACKUP_STATE_FILE:-}" ] || return 0
-	# время из будущего не берём: оно заслонило бы настоящие копии
+	# a time in the future is ignored: it would hide real copies
 	t=$(find "$DIR" -maxdepth 1 -name 'taskboard-*.dump' -printf '%T@\n' |
 		awk -v now="$(date +%s)" '$1 <= now + 300 && $1 > max { max = $1 } END { if (max) printf "%.0f", int(max) }') || return 1
 	[ -n "$t" ] || return 0
@@ -50,17 +50,18 @@ note_state() {
 }
 note() { note_state || log "ПРЕДУПРЕЖДЕНИЕ: время копии не записано в $BACKUP_STATE_FILE"; }
 
-# loop и разовая копия deploy.sh не должны чистить каталог друг у друга
+# loop and a single deploy.sh copy must not clean the directory under each other
 backup() { (flock 9 && locked_backup "$1") 9>"$DIR/.lock"; }
 
 locked_backup() {
 	local prefix=$1 ts out
 	ts=$(date +%Y%m%d-%H%M%S)
 	out="$DIR/$prefix-$ts.dump"
-	# .part от убитых прогонов иначе не убрал бы никто
+	# nothing else removes the .part of killed runs
 	rm -f "$DIR/$prefix"-*.part "$DIR/$prefix"-*.part.ok
 	export PGB_OUT="$out.part"
-	# \! не отдаёт статус, поэтому успех pg_dump записывается маркером .ok. Одного pg_restore -l мало: оглавление -Fc в начале файла, и оборванный дамп проверку проходит.
+	# \! returns no status, so a .ok marker records pg_dump success. pg_restore -l alone passes a truncated dump,
+	# since the -Fc table of contents is at the start of the file.
 	psql -X -q -v ON_ERROR_STOP=1 -tA -F "$(printf '\t')" <<SQL
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SELECT pg_export_snapshot() \gset snap_
@@ -86,7 +87,7 @@ SQL
 		log "копия $prefix не получилась: не скопированы вложения из $ATTACH"
 		return 1
 	fi
-	# дамп последним: без списка его файлы никто не бережёт
+	# the dump goes last: nothing protects its files without the list
 	mv "$out.files.part" "$out.files" && mv "$out.counts.part" "$out.counts" && rm -f "$out.part.ok" &&
 		mv "$out.part" "$out" || return 1
 	note
@@ -96,13 +97,13 @@ SQL
 
 rotate() {
 	local prefix=$1 just=$2 f refs
-	# имена с меткой времени сортируются как по времени
+	# timestamped names sort by time
 	ls -1 "$DIR"/"$prefix"-[0-9]*-[0-9]*.dump 2>/dev/null | sort -r | tail -n +"$((10#$KEEP + 1))" | while read -r f; do
-		[ "$f" != "$just" ] || continue # часы перевели назад
+		[ "$f" != "$just" ] || continue # the clock was set back
 		rm -f "$f" "$f.counts" "$f.files"
 		log "удалена по ротации: $(basename "$f")"
 	done
-	# из общего каталога уходит только то, чего нет ни в одном списке оставшихся копий
+	# only files that no remaining copy lists are removed from the shared directory
 	[ -d "$POOL" ] || return 0
 	refs=$(cat "$DIR"/*.dump.files) || { log "уборка вложений пропущена: списки копий не читаются"; return 0; }
 	[ -n "$refs" ] || return 0

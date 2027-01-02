@@ -28,7 +28,7 @@ type secondEnv struct {
 	srv *httptest.Server
 	st  *store.Store
 	svc *service.Service
-	// how far the board's clock runs ahead, so that a next code can be had without waiting
+	// How far the board's clock runs ahead, to get a next code without waiting.
 	ahead atomic.Int64
 }
 
@@ -78,7 +78,7 @@ func (p answer) cookie(name string) *http.Cookie {
 	return nil
 }
 
-// a browser's request without following redirects; form nil is a GET
+// A browser request without following redirects; a nil form is a GET.
 func (e *secondEnv) browse(t *testing.T, path string, form url.Values, cookies ...*http.Cookie) answer {
 	t.Helper()
 	method, body := "GET", io.Reader(nil)
@@ -111,7 +111,6 @@ func (e *secondEnv) password(t *testing.T, user, pw string) answer {
 
 const stepCookie = authCookie + "_step"
 
-// the password step of an account that has the second one
 func (e *secondEnv) pending(t *testing.T, user, pw string) *http.Cookie {
 	t.Helper()
 	p := e.password(t, user, pw)
@@ -136,7 +135,7 @@ type device struct {
 	secret []byte
 }
 
-// a code no step has used yet: the clock moves one step on first
+// next moves the clock one step first, so the code is unused.
 func (d *device) next() string {
 	d.e.ahead.Add(int64(30 * time.Second))
 	return d.now()
@@ -178,7 +177,7 @@ func (e *secondEnv) start(t *testing.T, c *http.Cookie, pw string) *device {
 	return &device{e, secret}
 }
 
-// turns the second step on for a signed-in browser and returns the recovery codes
+// Returns the recovery codes.
 func (e *secondEnv) enroll(t *testing.T, c *http.Cookie, pw string) (*device, []string) {
 	t.Helper()
 	d := e.start(t, c, pw)
@@ -248,7 +247,7 @@ func TestSecondStepTurnsOnOnlyByARightCode(t *testing.T) {
 			t.Fatalf("page after the password only: %d", got.code)
 		}
 	}
-	// the pending row read as a session is none
+	// The pending row is not a session.
 	id := strings.Split(step.Value, ".")[1]
 	now := time.Now()
 	forged := &http.Cookie{Name: authCookie, Value: sessionCookie([]byte(testSecretKey), id, now, now.Add(time.Hour))}
@@ -279,7 +278,7 @@ func TestCodeWorksOnce(t *testing.T) {
 		t.Fatalf("a used code and a wrong one answer alike: %d %d", used.code, wrong.code)
 	}
 
-	// one code from several browsers at once opens one session
+	// One code from several browsers at once opens one session.
 	steps := make([]*http.Cookie, 6)
 	for i := range steps {
 		steps[i] = e.pending(t, "anna", "anna-password-1")
@@ -375,10 +374,10 @@ func TestSecretIsSealedWithTheServerKey(t *testing.T) {
 	if strings.Contains(stored, text) || strings.Contains(stored, string(d.secret)) {
 		t.Fatal("the secret is stored in the clear")
 	}
-	// the same database under another key: the app's codes cannot be checked, recovery codes still work
+	// Same database, another key: app codes cannot be checked, recovery codes still work.
 	e.svc.SecondStep().UseSecretKey("another-server-key-0123456789abcdef")
 	owner := e.signIn(t, store.OwnerUser, "owner-password-1")
-	// whoever has only the password is told nothing of the server; an administrator is told in the settings
+	// Password alone tells nothing about the server; an administrator sees it in the settings.
 	for key, told := range map[string]string{"another-server-key-0123456789abcdef": "not the one the second step was set up with",
 		"": "the server has no TASKBOARD_SECRET_KEY"} {
 		e.svc.SecondStep().UseSecretKey(key)
@@ -429,7 +428,7 @@ func TestTurningOffAndNewCodesAskPasswordAndCode(t *testing.T) {
 				t.Fatalf("%s %v: %d", path, form, p.code)
 			}
 		}
-		e.pending(t, "anna", "anna-password-1") // still on
+		e.pending(t, "anna", "anna-password-1")
 		if !e.opens(t, keep) {
 			t.Fatal("a refusal ended sessions")
 		}
@@ -472,7 +471,7 @@ func TestSecondStepReset(t *testing.T) {
 	if p := e.browse(t, "/settings/users", nil, b); !strings.Contains(p.body, `data-act="reset-second"`) {
 		t.Fatal("no reset button")
 	}
-	// not by a token, an administrator's own included
+	// Not by a token, even an administrator's own.
 	var mine struct{ Token string }
 	jsonInto(t, admin.want(t, "POST", fmt.Sprintf("/api/v1/users/%d/tokens", boris), map[string]any{"name": "ci"}, 201), &mine)
 	if code, out := withToken(t, e.srv, mine.Token, "DELETE", path(anna), nil); code != 403 {
@@ -554,7 +553,7 @@ func TestRequiredForAdministrators(t *testing.T) {
 	}
 }
 
-// Two processes on one database: the other one learns of the requirement without a restart.
+// The second process learns of the requirement without a restart.
 func TestRequirementReachesAnotherProcess(t *testing.T) {
 	e := newSecondEnv(t, testSecretKey)
 	boris := &service.UserDTO{ID: e.account(t, "boris", "admin"), Kind: "human", Role: "admin", HasPassword: true}
@@ -596,7 +595,7 @@ func TestTokensPassTheSecondStep(t *testing.T) {
 	boris := mustLogin(t, e.srv, "boris", "boris-password-1")
 	mine, agents := issueToken(t, boris, u.ID), issueToken(t, e.admin, bot)
 
-	// the second step on for one administrator, required and missing for the other
+	// The second step is on for one administrator, required and missing for the other.
 	err := e.st.UserUnits().Write(context.Background(), func(w issue.UserUnit) error {
 		tx := w.SecondStepTx()
 		if _, err := tx.PutPendingSecret(context.Background(), owner, "sealed"); err != nil {
@@ -660,13 +659,13 @@ func TestSecondStepPagesInRussianAndTheGuideForALostPhone(t *testing.T) {
 	}
 }
 
-// gives a wrong code to a fresh pending sign-in
+// miss gives a wrong code to a fresh pending sign-in.
 func (e *secondEnv) miss(t *testing.T, d *device) answer {
 	t.Helper()
 	return e.code(t, e.pending(t, "anna", "anna-password-1"), d.wrong())
 }
 
-// what a right code gets now: a session, or the pause it has to wait out
+// try returns a session or the pause to wait out.
 func (e *secondEnv) try(t *testing.T, d *device) (answer, bool) {
 	t.Helper()
 	p := e.code(t, e.pending(t, "anna", "anna-password-1"), d.now())
@@ -681,7 +680,7 @@ func TestWrongCodesArePausedPerAccount(t *testing.T) {
 	paused := func(p answer, minutes int) bool {
 		return p.code == 429 && p.cookie(authCookie) == nil && strings.Contains(p.body, fmt.Sprintf("Try again in %d min", minutes))
 	}
-	// past the pause, and on to a code not used yet
+	// Past the pause and on to an unused code.
 	wait := func(d0 time.Duration) { e.ahead.Add(int64(d0 + 30*time.Second)) }
 
 	step := e.pending(t, "anna", "anna-password-1")
@@ -709,14 +708,14 @@ func TestWrongCodesArePausedPerAccount(t *testing.T) {
 		t.Fatal("the code is in the audit")
 	}
 
-	// a right code is not looked at during the pause, and asking does not end the sign-in or lengthen the pause
+	// During the pause a right code is ignored, and asking neither ends the sign-in nor extends the pause.
 	step = e.pending(t, "anna", "anna-password-1")
 	for range 7 {
 		if p := e.code(t, step, d.now()); !paused(p, 1) {
 			t.Fatalf("during the pause: %d %s", p.code, p.body)
 		}
 	}
-	// kept in the database, so a restart does not end it
+	// Kept in the database, so a restart does not end it.
 	restarted := service.New(e.st)
 	restarted.SecondStep().UseSecretKey(testSecretKey)
 	restarted.SecondStep().Allow(true)
@@ -730,7 +729,7 @@ func TestWrongCodesArePausedPerAccount(t *testing.T) {
 	if p := other.code(t, step, d.now()); !paused(p, 1) {
 		t.Fatalf("after a restart: %d", p.code)
 	}
-	// nor do the forms of a signed-in person get around it
+	// Forms of a signed-in person do not get around it either.
 	got := e.browse(t, "/account/second-step/off", url.Values{"password": {"anna-password-1"}, "code": {d.now()}}, mine)
 	if got.code == 303 || !strings.Contains(got.body, "Try again in") {
 		t.Fatalf("turning off during the pause: %d", got.code)
@@ -749,7 +748,7 @@ func TestWrongCodesArePausedPerAccount(t *testing.T) {
 		}
 	}
 
-	// a right code ends the count
+	// A right code ends the count.
 	wait(time.Hour)
 	if p, in := e.try(t, d); !in {
 		t.Fatalf("after the pause: %d %s", p.code, p.body)
@@ -762,7 +761,7 @@ func TestWrongCodesArePausedPerAccount(t *testing.T) {
 		t.Fatalf("four in a row pause nothing: %d %s", p.code, p.body)
 	}
 
-	// recovery codes are not paused, and one of them ends the pause too
+	// Recovery codes are not paused, and using one ends the pause.
 	for range 5 {
 		e.miss(t, d)
 	}

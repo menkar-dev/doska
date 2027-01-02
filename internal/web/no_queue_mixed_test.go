@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// A workflow with a queue. Its queue has the key the backlog status of noQueueFlow has.
+// A workflow with a queue whose key is that of the backlog status of noQueueFlow.
 func sharedKeyFlow(name string) map[string]any {
 	return map[string]any{"name": name, "author": "claude-test", "statuses": []map[string]any{
 		{"key": "later", "label": "Later", "category": "backlog"},
@@ -32,7 +32,6 @@ func (e *nqEnv) workflow(body map[string]any, projects ...string) {
 
 var hiddenLinkRe = regexp.MustCompile(`data-hidden-issues><a href="([^"]+)">`)
 
-// the keys of the issues the board counts as hidden
 func hiddenOnPage(t *testing.T, page string) []string {
 	t.Helper()
 	m := hiddenLinkRe.FindStringSubmatch(page)
@@ -55,8 +54,8 @@ func hiddenOnPage(t *testing.T, page string) []string {
 	return keys
 }
 
-// Two workflows share the key to_do: it is the backlog status of the one that comes first on the board of everybody
-// and the queue of the other. With no sprint chosen the column is the queue's all the same.
+// Two workflows share to_do: the backlog status of the first on the board of everybody, the queue of the other.
+// With no sprint chosen the column is still the queue's.
 func TestBoardOfEverybodyKeepsAQueueOfTheSameKey(t *testing.T) {
 	e := newNoQueueEnv(t)
 	e.workflow(sharedKeyFlow("Zeta"), "zeta")
@@ -89,7 +88,7 @@ type settingsColumn struct {
 
 var settingsColRe = regexp.MustCompile(`<li data-col-status="([^"]+)" data-pos="\d+" data-default="(true|false)"[^>]*>\s*<label class="sw"><input type="checkbox" data-track data-col-shown (checked)?`)
 
-// the board columns of the project settings: what the screen sends once one of them is touched
+// The board columns as the settings screen sends them once one is touched.
 func settingsColumns(page string) (out []settingsColumn) {
 	for _, m := range settingsColRe.FindAllStringSubmatch(page, -1) {
 		out = append(out, settingsColumn{Status: m[1], Shown: m[3] != "", byDef: m[2] == "true"})
@@ -97,8 +96,8 @@ func settingsColumns(page string) (out []settingsColumn) {
 	return out
 }
 
-// The settings show the queue of sprints checked, and the list they send keeps it on the board. Unchecked, its issues
-// are counted as hidden, but for those the panel holds.
+// The settings show the sprint queue checked, and the list they send keeps it on the board. Unchecked, its
+// issues count as hidden unless the panel holds them.
 func TestNoQueueColumnsAsTheSettingsSendThem(t *testing.T) {
 	e := newNoQueueEnv(t)
 	running, planned, outside := e.issue("flat", "S1", false), e.issue("flat", "S2", false), e.issue("flat", "", false)
@@ -123,7 +122,7 @@ func TestNoQueueColumnsAsTheSettingsSendThem(t *testing.T) {
 			t.Fatalf("saved: %+v", saved.Columns)
 		}
 	}
-	// the list as it is: a column was only moved
+	// Saved as is: a column was only moved.
 	save()
 	page := e.page("/?project=flat", "")
 	if cards, _ := boardCards(page, "to_do"); !slices.Equal(cards, []string{running.Key}) || strings.Contains(page, "data-hidden-issues") {
@@ -132,7 +131,6 @@ func TestNoQueueColumnsAsTheSettingsSendThem(t *testing.T) {
 	if c := columnOf(boardColumns(page), "to_do"); c == nil || !c.add || c.in != fmt.Sprint(e.s1) {
 		t.Errorf("the column of the sprint with the columns saved: %+v", c)
 	}
-	// unchecked
 	cols[at].Shown = false
 	save()
 	for path, want := range map[string][]string{
@@ -148,14 +146,14 @@ func TestNoQueueColumnsAsTheSettingsSendThem(t *testing.T) {
 	}
 }
 
-// Every open issue a board is of is in a column, in the backlog panel or counted as hidden. Workflows with and without
-// a queue, one key of two kinds, with the columns saved and not.
+// Every open issue of a board is in a column, the backlog panel or the hidden count, across workflows with
+// and without a queue, one key of two kinds, columns saved or not.
 func TestNoIssueIsMissingFromTheBoard(t *testing.T) {
 	e := newNoQueueEnv(t)
 	e.workflow(sharedKeyFlow("Zeta"), "zeta")
 	type placed struct {
 		key, project string
-		backlog      bool  // its status is of the category backlog
+		backlog      bool  // the status category is backlog
 		sprint       int64 // 0: in none
 	}
 	var all []placed
@@ -181,7 +179,7 @@ func TestNoIssueIsMissingFromTheBoard(t *testing.T) {
 	const noSprint, outside = 0, -1
 	type board struct {
 		project string // "": of everybody
-		sprint  int64  // or noSprint, outside
+		sprint  int64  // noSprint means outside
 		panel   bool   // the backlog panel is on
 	}
 	check := func(what string, b board) {
@@ -205,7 +203,7 @@ func TestNoIssueIsMissingFromTheBoard(t *testing.T) {
 			seen = append(seen, m[1])
 		}
 		for _, p := range all {
-			// a board of a sprint is of its issues and, in the panel, of the backlog outside the open sprints
+			// A sprint board covers its issues and, in the panel, the backlog outside open sprints.
 			inPanel := b.panel && p.backlog && p.sprint == 0
 			switch {
 			case b.project != "" && p.project != b.project:
@@ -225,7 +223,7 @@ func TestNoIssueIsMissingFromTheBoard(t *testing.T) {
 	for _, project := range []string{"", "flat", "zeta", "infra"} {
 		boards("no columns saved", project, true)
 	}
-	// the panel is turned off only where the columns are saved: without them a board does not count what it hides
+	// The panel is off only with saved columns: without them the board counts nothing it hides.
 	for _, project := range []string{"flat", "zeta"} {
 		cols := settingsColumns(e.page("/settings/projects/"+project, ""))
 		set := func(body map[string]any) {

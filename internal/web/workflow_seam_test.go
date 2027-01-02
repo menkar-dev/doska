@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// перебор статусов ради входа в спринт и начального статуса живёт только в workflow.go
+// Only workflow.go loops over statuses for the sprint entry and initial status.
 func TestNoSprintStatusLoopsOutsideWorkflow(t *testing.T) {
 	files := goSources()
 	if len(files) == 0 {

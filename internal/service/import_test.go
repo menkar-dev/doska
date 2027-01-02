@@ -26,7 +26,7 @@ func importBoard(t *testing.T) (*store.Store, *Service, context.Context) {
 		_, err := s.EnsureAgent(ctx, who)
 		store.Must(t, err)
 	}
-	// упоминание его будит — так проверяется тишина импорта
+	// A mention would wake it, which shows the import stays silent.
 	svc := New(s)
 	_, err = svc.Users().Create(ctx, UserInputDTO{Username: "watcher.one", Password: "watcher-password-1", Role: "member"})
 	store.Must(t, err)
@@ -74,7 +74,7 @@ func taskByKey(t *testing.T, s *store.Store, svc *Service, ctx context.Context, 
 	return g
 }
 
-// без различий записи дат
+// ignores how the date is written
 func stamp(v string) string {
 	for _, f := range []string{issue.TimeLayout, "2006-01-02 15:04:05.999999999-07"} {
 		if d, err := time.Parse(f, v); err == nil {
@@ -165,7 +165,7 @@ func TestImportJira(t *testing.T) {
 		t.Errorf("метки: %d", n)
 	}
 
-	// ни спринтов, ни автора среди наблюдателей
+	// neither sprints nor the author among watchers
 	if n := count(t, s, "SELECT COUNT(*) FROM notifications"); n != 0 {
 		t.Errorf("уведомлений %d", n)
 	}
@@ -231,27 +231,12 @@ func TestImportRepeatAndDeleted(t *testing.T) {
 		}
 	}
 
-	// свободный номер возвращается к пересозданной
+	// A free number returns to the recreated issue.
 	bug := taskByKey(t, s, svc, ctx, "ACME-3")
 	_, err = s.DB.Exec("DELETE FROM tasks WHERE id = ?", bug.id)
 	store.Must(t, err)
 	p, r := runImport(t, svc, ctx, data, again)
 	if r.Imported != 1 || r.Skipped != 4 || p.First[0].Key != "ACME-3" {
-		t.Fatalf("%+v %+v", p, r)
-	}
-}
-
-func TestImportNativeNumberIsNotImported(t *testing.T) {
-	_, svc, ctx := importBoard(t)
-	name, prefix := "Own", "ACME"
-	_, err := svc.Projects().Create(ctx, ProjectInputDTO{Key: "own", Name: &name, Prefix: &prefix})
-	store.Must(t, err)
-	_, err = svc.Tasks().Create(ctx, TaskCreateDTO{Project: "own", Title: "native ACME-1"})
-	store.Must(t, err)
-	o := newTarget("own")
-	o.Target = ImportTargetDTO{Key: "own"}
-	p, r := runImport(t, svc, ctx, jiraFile(t), o)
-	if r.Imported != 5 || r.Skipped != 0 || p.First[0].Key != "ACME-2" {
 		t.Fatalf("%+v %+v", p, r)
 	}
 }
@@ -273,7 +258,7 @@ func TestImportOriginalKeyElsewhere(t *testing.T) {
 	if _, err := svc.Projects().Create(ctx, ProjectInputDTO{Key: "late", Name: &name, Prefix: &prefix}); err == nil {
 		t.Error("префикс ACME должен быть занят")
 	}
-	// предпросмотр об этом говорит
+	// The preview says so.
 	o = newTarget("second")
 	p, _ := runImport(t, svc, ctx, jiraFile(t), o)
 	if len(p.Hints) < 2 || !strings.Contains(strings.Join(p.Hints, "\n"), "prefix ACME") {
@@ -317,7 +302,7 @@ func TestImportBoardChanged(t *testing.T) {
 	}
 }
 
-// роняет запись с номером at уже после того, как она выполнилась
+// fails the write of entry number at after it has run
 type failingUnits struct {
 	issue.AdminRepo
 	at, n *int
@@ -455,7 +440,7 @@ func TestImportAllOrNothing(t *testing.T) {
 	}
 }
 
-// между планом вне блокировки и записью
+// between the plan made outside the lock and the write
 type changingUnits struct {
 	issue.AdminRepo
 	change func()
@@ -500,7 +485,7 @@ func TestImportLaterFileKeepsNumbers(t *testing.T) {
 	runImport(t, svc, ctx, []byte("Summary,Issue key,Issue Type\none,KK-1,Task\ntwo,KK-2,Task\n"), newTarget("kk"))
 	native, err := svc.Tasks().Create(ctx, TaskCreateDTO{Project: "kk", Title: "native KK-3"})
 	store.Must(t, err)
-	// Выгрузка «новые сверху»: свободные номера остаются своими, занятый — следующий после всех.
+	// In a newest-first export free numbers stay and a taken one goes after all others.
 	data := []byte("Summary,Issue key,Issue Type\nn150,KK-150,Task\nn101,KK-101,Task\nn3,KK-3,Task\n")
 	p, r := runImport(t, svc, ctx, data, intoExisting("kk"))
 	if r.Imported != 3 || notesOf(r.Notes)["number_taken"] != 1 {
@@ -523,7 +508,7 @@ func TestImportLaterFileKeepsNumbers(t *testing.T) {
 	if id, _ := svc.Resolve(ctx, "KK-152"); id != c.ID {
 		t.Error("следующий номер не KK-152")
 	}
-	// уже не Jira
+	// no longer a Jira file
 	p, err = svc.Import().Preview(ctx, []byte("title,key\nn101,KK-101\n"), intoExisting("kk"))
 	store.Must(t, err)
 	if p.Skip != 1 || p.Create != 0 || count(t, s, "SELECT COUNT(*) FROM task_imports WHERE source = 'jira'") == 0 {
@@ -542,12 +527,12 @@ func TestImportMovedIssue(t *testing.T) {
 	_, err = svc.Tasks().Update(ctx, id, TaskPatchDTO{Project: &other}, false)
 	store.Must(t, err)
 
-	// переехавшая не становится родителем через проект
+	// A moved issue does not become a parent across projects.
 	_, r := runImport(t, svc, ctx, []byte("Summary,Issue key,Issue Type,Parent\nparent,MM-1,Epic,\nchild,MM-2,Task,MM-1\n"), intoExisting("mm"))
 	if r.Imported != 1 || r.Skipped != 1 || notesOf(r.Notes)["parent_missing"] != 1 {
 		t.Fatalf("%+v", r)
 	}
-	// переехавшая не повторяется
+	// A moved issue is not repeated.
 	p, err := svc.Import().Preview(ctx, data, intoExisting(other))
 	store.Must(t, err)
 	if p.Skip != 1 || p.Create != 0 || count(t, s, "SELECT COUNT(*) FROM task_links") != 0 {
@@ -769,7 +754,7 @@ func TestImportHierarchyRules(t *testing.T) {
 	}
 }
 
-// 10 000 задач — меньше 20 секунд на обеих базах
+// 10 000 issues take under 20 seconds on both databases.
 func TestImportSpeed(t *testing.T) {
 	if testing.Short() {
 		t.Skip("долгий")

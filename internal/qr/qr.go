@@ -155,7 +155,7 @@ func errorCorrection(data []byte, n int) []byte {
 type grid struct {
 	size  int
 	dark  []bool
-	fixed []bool // function patterns: no data and no mask there
+	fixed []bool // function patterns take no data and no mask
 }
 
 func (g *grid) set(x, y int, dark bool) {
@@ -262,7 +262,7 @@ func (g *grid) format(mask int) {
 	g.set(8, n-8, true)
 }
 
-// two columns at a time from the right, up and down in turn; the vertical timing column is skipped
+// Two columns at a time from the right, alternating up and down, skipping the vertical timing column.
 func (g *grid) place(data []byte) {
 	i := 0
 	for right := g.size - 1; right >= 1; right -= 2 {
@@ -315,7 +315,6 @@ func (g *grid) mask(m int) {
 	}
 }
 
-// the four rules of the standard
 func (g *grid) penalty() int {
 	n, score, total := g.size, 0, 0
 	at := func(x, y int, turned bool) bool {

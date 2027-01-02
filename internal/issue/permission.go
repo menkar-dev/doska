@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// Словарь прав фиксирован (код проверяет их по имени), а что может роль — строки scheme_grants.
+// The set of permissions is fixed, since code checks them by name; what a role may do is in scheme_grants.
 
 const (
 	PermBrowse        = "browse"
@@ -39,18 +39,18 @@ const (
 	RoleKeyReporter      = "reporter"
 )
 
-// Not roles anyone holds: their grants act for the assignee or the author of an issue, on that issue only.
+// Nobody holds these roles: their grants apply to the assignee or author of an issue, on that issue only.
 const (
 	RoleKeyAssignee = "@assignee"
 	RoleKeyAuthor   = "@author"
 )
 
-// OwnPermissions are the rights that concern one issue; @assignee and @author get no other.
+// The permissions about one issue; @assignee and @author get no others.
 var OwnPermissions = []string{PermEdit, PermTake, PermPlan, PermTransition, PermComment}
 
 func specialRole(k string) bool { return k == RoleKeyAssignee || k == RoleKeyAuthor }
 
-// Задачи без проекта видит каждый действующий пользователь.
+// Every active user sees issues without a project.
 const NoProject = ""
 
 var keyRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,31}$`)
@@ -83,7 +83,7 @@ type ProjectMember struct {
 }
 
 type RightsFacts struct {
-	Admin         bool // глобальный admin или owner
+	Admin         bool // global admin or owner
 	Disabled      bool
 	Members       []ProjectMember
 	Projects      map[string]int64
@@ -95,8 +95,8 @@ type Rights struct {
 	admin    bool
 	disabled bool
 	perms    map[string]map[string]bool
-	own      map[string]map[string]bool // what @assignee adds on an issue assigned to one
-	authored map[string]map[string]bool // what @author adds on an issue one created
+	own      map[string]map[string]bool // what @assignee adds on an issue assigned to the user
+	authored map[string]map[string]bool // what @author adds on an issue the user created
 	projects []string
 }
 
@@ -129,7 +129,7 @@ func ComputeRights(f RightsFacts) *Rights {
 				r.perms[m.Project] = map[string]bool{}
 			}
 			r.perms[m.Project][p] = true
-			// whoever may assign anyone may take and drop too
+			// whoever may assign anyone may also take and drop
 			if p == PermAssign {
 				r.perms[m.Project][PermTake] = true
 			}
@@ -150,7 +150,7 @@ func addOwn(to map[string]map[string]bool, project string, grants []string) {
 	}
 }
 
-// Без browse остальные права в проекте не действуют.
+// Without browse no other permission works in the project.
 func (r *Rights) Can(perm, project string) bool {
 	switch {
 	case r == nil || r.disabled || !ValidPermission(perm):
@@ -163,24 +163,24 @@ func (r *Rights) Can(perm, project string) bool {
 	return r.perms[project][PermBrowse] && r.perms[project][perm]
 }
 
-// Own is what @assignee gives on an issue of project; Can stays the answer for any issue of it.
+// What @assignee adds in the project; Can stays the answer for any issue.
 func (r *Rights) Own(perm, project string) bool {
 	return r != nil && !r.disabled && r.perms[project][PermBrowse] && r.own[project][perm]
 }
 
-// Authored is what @author gives on an issue of project: only to those who may create issues there.
+// What @author adds in the project, only for those who may create issues there.
 func (r *Rights) Authored(perm, project string) bool {
 	return r != nil && r.Can(PermCreate, project) && r.authored[project][perm]
 }
 
-// OwnAnywhere asks about @assignee only: whoever @author serves may create, so is never read-only.
+// @assignee only: anyone @author serves may create, so is never read-only.
 func (r *Rights) OwnAnywhere() bool {
 	return r != nil && slices.ContainsFunc(r.projects, func(p string) bool {
 		return slices.ContainsFunc(OwnPermissions, func(perm string) bool { return r.Own(perm, p) })
 	})
 }
 
-// Отключённому — пусто.
+// Empty for a disabled user.
 func (r *Rights) VisibleProjects() map[string]bool {
 	out := map[string]bool{}
 	if r == nil || r.disabled {
@@ -227,7 +227,7 @@ type ProjectViewer struct {
 	Roles []string
 }
 
-// Учитывает и роли групп.
+// Counts group roles too.
 func ProjectViewers(users []*User, members []*ProjectMember, groups []*Group, grants map[string][]string) []ProjectViewer {
 	byUser := map[int64][]string{}
 	add := func(id int64, role string) {

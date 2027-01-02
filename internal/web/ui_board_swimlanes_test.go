@@ -75,7 +75,7 @@ func TestBrowserBoardSwimlanesEpic(t *testing.T) {
 			u.Errorf("«Card from the lane» не стала дочерней эпика")
 		}
 
-		// выбор помнится кукой, её читает сервер
+		// The choice is kept in a cookie that the server reads.
 		u.nav(func() { u.click(`a[data-group-mode="assignee"]`) })
 		if !strings.Contains(u.text(".yt-lane"), "claude") || !strings.Contains(u.text(`.yt-lane[data-lane="uncat"]`), "Unassigned") {
 			u.Errorf("дорожки исполнителей: %q … %q", u.text(".yt-lane"), u.text(`.yt-lane[data-lane="uncat"]`))

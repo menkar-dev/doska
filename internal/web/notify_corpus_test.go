@@ -10,8 +10,8 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// дамп таблиц байт в байт.
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestNotifyCorpus|TestNotifyRightsCorpus'.
+// The table dump is compared byte for byte.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestNotifyCorpus|TestNotifyRightsCorpus'.
 
 var notifyTables = []struct{ name, order string }{
 	{"tasks", "id"},
@@ -124,7 +124,7 @@ func TestNotifyRightsCorpus(t *testing.T) {
 	alice := mustLogin(t, srv, "alice", corpusPasswords[0])
 	bob := mustLogin(t, srv, "bob", corpusPasswords[1])
 	owner := mustLogin(t, srv, "owner", "owner-password-1")
-	// упоминание будит только тех, кто уже был на доске
+	// A mention notifies only those already on the board.
 	for _, who := range []string{"alice", "bob"} {
 		if _, err := st.Comment(ctx, d1, who, "привет"); err != nil {
 			t.Fatal(err)

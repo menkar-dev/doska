@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-// Токен {sn:роль} раскрывается до аргументов и экранирования, пользовательский текст через раскрытие не проходит. Роль без статуса — запасная подпись cat.*/role.*.
+// {sn:role} is expanded before arguments and escaping, so user text never passes through. A role without a
+// status takes the cat.*/role.* label. {place:name[:form]} names a place: keys place.name[.form], then mid.
 
 var snRoles = []struct{ Role, Fallback string }{
 	{"backlog", "cat.backlog"},
@@ -21,12 +22,11 @@ var snRoles = []struct{ Role, Fallback string }{
 
 var snToken = regexp.MustCompile(`\{(sn|place):([a-z]+(?::[a-z]+)?)\}`)
 
-// {place:имя[:форма]} — название места, а не статуса: ключи place.имя[.форма]; нет формы — mid, затем основное имя.
 func hasNameToken(s string) bool {
 	return strings.Contains(s, "{sn:") || strings.Contains(s, "{place:")
 }
 
-// с откатом на английский
+// falls back to English
 func placeNames(lang string, into Names) {
 	for _, l := range []string{DefaultLng, lang} {
 		for k, v := range Catalogs[l] {
@@ -80,12 +80,12 @@ func (n Names) sub(s string, f func(string) string) string {
 
 func (n Names) Expand(s string) string { return n.sub(s, func(v string) string { return v }) }
 
-// «%» в имени удваивается: строку дальше разберёт Sprintf или i18n.js
+// "%" in a name is doubled: Sprintf or i18n.js parses the string next
 func (n Names) ExpandFmt(s string) string {
 	return n.sub(s, func(v string) string { return strings.ReplaceAll(v, "%", "%%") })
 }
 
-// имя экранируется
+// the name is escaped
 func (n Names) ExpandHTML(s string) string { return n.sub(s, template.HTMLEscapeString) }
 
 func FallbackNames(lang string) Names { return NamesFromRoles(lang, nil) }

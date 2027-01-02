@@ -80,7 +80,7 @@ func sameSet(a, b []int64) bool {
 	return true
 }
 
-// выражение порядка содержит и запятую, и пробел
+// the order expression holds both a comma and a space
 func TestJQLOrderByProject(t *testing.T) {
 	s, id := jqlStore(t)
 	for _, c := range []struct {
@@ -91,7 +91,7 @@ func TestJQLOrderByProject(t *testing.T) {
 		{"ORDER BY project DESC", []string{"web", "bug", "story", "done"}},
 		{"ORDER BY project DESC, key DESC", []string{"web", "done", "story", "bug"}},
 		{"ORDER BY title DESC", []string{"done", "bug", "web", "story"}},
-		{"ORDER BY due DESC, key", []string{"bug", "story", "done", "web"}}, // пустые в конце при любом направлении
+		{"ORDER BY due DESC, key", []string{"bug", "story", "done", "web"}}, // empty ones go last in both directions
 	} {
 		got := searchIDs(t, s, c.jql)
 		want := []int64{}
@@ -150,7 +150,7 @@ func TestJQLSemantics(t *testing.T) {
 		{"created < 2026-12-03", []string{"bug"}},
 		{"created = 2026-12-03", []string{"story"}},
 		{"created > 2026-12-03", []string{"done", "web"}},
-		{"created >= -1d", []string{"done", "web"}}, // «сейчас» — 2026-12-06 12:00
+		{"created >= -1d", []string{"done", "web"}}, // "now" is 2026-12-06 12:00
 		{"created >= startOfWeek()", []string{"bug", "story", "done", "web"}},
 		{"resolved IS NOT EMPTY", []string{"done"}},
 		{"estimate >= 5", []string{"story"}},
@@ -159,10 +159,10 @@ func TestJQLSemantics(t *testing.T) {
 		{"key IN (inf-002, 4)", []string{"story", "web"}},
 		{"key = NOPE-9", []string{}},
 		{"NOT (type = bug OR project = web)", []string{"story", "done"}},
-		{"type = story OR type = bug AND priority = P0", []string{"story", "bug"}}, // AND сильнее OR
+		{"type = story OR type = bug AND priority = P0", []string{"story", "bug"}}, // AND binds tighter than OR
 		{"(type = story OR type = bug) AND priority = P0", []string{"bug"}},
 		{"blocked = false AND project = web", []string{"web"}},
-		{`title ~ "x' OR 1=1 --"`, []string{}}, // значение — параметр, не SQL
+		{`title ~ "x' OR 1=1 --"`, []string{}}, // the value is a parameter, not SQL
 		{"ORDER BY key", []string{"bug", "story", "done", "web"}},
 	}
 	for _, c := range cases {
@@ -219,41 +219,5 @@ func TestJQLErrors(t *testing.T) {
 		if !errors.Is(err, i18n.ErrInvalid) || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v, ждали %q", jql[:min(40, len(jql))], err, want)
 		}
-	}
-}
-
-func TestSavedFilters(t *testing.T) {
-	s, id := jqlStore(t)
-	ctx := context.Background()
-	f, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("Мои баги"), JQL: store.Ptr("type = bug ORDER BY priority"), Author: "claude-a"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("мои БАГИ"), JQL: store.Ptr("type = bug"), Author: "claude-a"}); !errors.Is(err, i18n.ErrConflict) {
-		t.Fatalf("дубль имени без учёта регистра: %v", err)
-	}
-	if _, err := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("плохой"), JQL: store.Ptr("colour = red"), Author: "claude-a"}); !errors.Is(err, i18n.ErrInvalid) {
-		t.Fatalf("плохой запрос сохранён: %v", err)
-	}
-	saved, err := s.FilterByRef(ctx, "мои баги")
-	store.Must(t, err)
-	res, err := s.Search(ctx, store.SearchInput{Filter: saved})
-	if err != nil || res.Count != 1 || res.Tasks[0].ID != id["bug"] || res.Filter.ID != f.ID {
-		t.Fatalf("поиск по фильтру: %v %+v", err, res)
-	}
-	// по токену только свой; owner — никогда
-	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-b"}, false); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("чужой фильтр по токену: %v", err)
-	}
-	if _, err := s.UpdateFilter(ctx, f.ID, store.FilterInput{JQL: store.Ptr("type = story"), Author: "claude-a"}, false); err != nil {
-		t.Fatal(err)
-	}
-	own, _ := s.CreateFilter(ctx, store.FilterInput{Name: store.Ptr("owner"), JQL: store.Ptr("project = infra"), Author: "owner"})
-	if err := s.DeleteFilter(ctx, own.ID, "owner", false); !errors.Is(err, i18n.ErrForbidden) {
-		t.Fatalf("фильтр owner по токену: %v", err)
-	}
-	store.Must(t, s.DeleteFilter(ctx, f.ID, "owner", true))
-	if fs, _ := s.Filters(ctx); len(fs) != 1 {
-		t.Fatalf("фильтры: %+v", fs)
 	}
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Видимость не дороже чтения без фильтра на 20 % (скрытый проект пуст, строки те же). Замер шумит: только с DOSKA_PERF=1.
+// Visibility costs at most 20 % over an unfiltered read (the hidden project is empty). Noisy, needs DOSKA_PERF=1.
 func TestVisibilityFilterCost(t *testing.T) {
 	if os.Getenv("DOSKA_PERF") == "" {
 		t.Skip("замер по требованию: DOSKA_PERF=1")
@@ -26,7 +26,7 @@ func TestVisibilityFilterCost(t *testing.T) {
 		p := fmt.Sprintf("p%d", i)
 		store.Must(t, store.ErrOnly(s.CreateProject(ctx, store.ProjectInput{Key: p, Author: "test"})))
 		if i == 8 {
-			break // последний пуст и скрыт
+			break // the last one is empty and hidden
 		}
 		roles[p] = store.RoleEditor
 		store.Mk(t, s, "word", func(n *store.NewTask) { n.Project = p })
@@ -54,11 +54,11 @@ func TestVisibilityFilterCost(t *testing.T) {
 	for name, run := range map[string]func(context.Context) int{
 		"доска": read(store.Filter{Limit: 500, Sort: "rank"}),
 		"поиск": read(store.Filter{Limit: 50, JQL: "text ~ word AND priority = P2 ORDER BY created DESC"}),
-		// совпадение одно — просматриваются все задачи
+		// a single match, so every issue is scanned
 		"поиск редкого": read(store.Filter{Limit: 50, JQL: "text ~ rarity"}),
 		"проект":        read(store.Filter{Limit: 500, JQL: "project = p1"}),
 	} {
-		run(ctx) // прогрев
+		run(ctx) // warm-up
 		const batch = 10
 		var all, vis []time.Duration
 		for range 15 {

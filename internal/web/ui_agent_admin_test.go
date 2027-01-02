@@ -31,7 +31,7 @@ func TestBrowserAgentAdmin(t *testing.T) {
 		u.manualDialogs()
 		pick("admin")
 		u.wait("подтверждение", ask)
-		time.Sleep(refreshWait()) // строка успевает обновиться под открытым диалогом
+		time.Sleep(refreshWait()) // The row has time to refresh under the open dialog.
 		txt := u.text("[data-ask-text]")
 		for _, want := range []string{"bot-docs", "every project", "settings", "Users, roles and tokens stay out"} {
 			if !strings.Contains(txt, want) {

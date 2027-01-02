@@ -75,12 +75,12 @@ func TestRewriteKeys(t *testing.T) {
 	}
 }
 
-// враждебный текст не должен стоить квадрата
+// hostile text must not cost quadratic time
 func TestMarkupLinear(t *testing.T) {
 	for _, s := range []string{"[", "]", "[[a|", "{{", "{code", "{code}", "{quote}", "{noformat:", "*", "_a", "*a ", "`", "#1 ", "\\", "|", "||a", "{color:", "h", "http://", "|x|\n", "# ", "> ", "[ABC-1](", "AB-1 ", "ABCDEFGH", "[a](http://x "} {
 		text := strings.Repeat(s, MaxCell/len(s))
 		if s == "{{" {
-			// далёкий «}}»: каждое «{{» не должно искать его заново
+			// a distant "}}" must not be searched for again by every "{{"
 			sub := text + "`}}"
 			start := time.Now()
 			FromJira(sub)

@@ -103,7 +103,6 @@ func (a *app) runnerStream(w http.ResponseWriter, r *http.Request) {
 	s := a.svc.Runs().Subscribe(runnerOf(r))
 	defer s.Close()
 	rc := http.NewResponseController(w)
-	// The server read timeout would cancel the request context and cut the stream.
 	rc.SetReadDeadline(time.Time{})
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")

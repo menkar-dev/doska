@@ -11,11 +11,11 @@ type EntryRepo interface {
 	RevisionCount(ctx context.Context, id int64) (int, error)
 	Revisions(ctx context.Context, id int64) ([]Revision, error)
 	TaskEntries(ctx context.Context, task int64) ([]Entry, error)
-	// total -1, если q.Total не просили.
+	// total is -1 unless q.Total is set.
 	Feed(ctx context.Context, q FeedQuery) (items []*Activity, total int, err error)
 }
 
-// Пишет только журнал и ревизии.
+// Writes only the log and the revisions.
 type EntryTx interface {
 	EntryRepo
 	AppendEvent(ctx context.Context, task int64, author string, e i18n.M) (int64, error)
@@ -23,7 +23,7 @@ type EntryTx interface {
 	AddRevision(ctx context.Context, entry int64, text, author, at, action string) error
 	SetText(ctx context.Context, entry int64, text, at string) error
 	MarkDeleted(ctx context.Context, entry int64, by, at string) error
-	// Только ещё не стёртые.
+	// Only those not purged yet.
 	PurgeRevisions(ctx context.Context, entry int64, at string) (int64, error)
 }
 
@@ -44,7 +44,7 @@ type CommentUnits interface {
 }
 
 type LogRedactor interface {
-	// При ошибке записей нет вовсе.
+	// On error no entry is returned.
 	RedactLog(ctx context.Context, entries []Entry) ([]Entry, error)
 }
 

@@ -14,16 +14,16 @@ import (
 
 type listGroup struct {
 	groupValue
-	NoValue string // the message of the group without a value
+	NoValue string
 	Tasks   []*store.Task
-	More    []*store.Task // те же под тем же фильтром, но за обрезом страницы
+	More    []*store.Task // the same under the same filter but beyond the page
 	Points  int
-	// все подзадачи, а не только попавшие в список
+	// all subtasks, listed or not
 	EpicDone, EpicTotal int
 	epicDoneN, epicN    int
 }
 
-// по очкам, а без оценок — по числу задач
+// By points, without estimates by issue count.
 func (g *listGroup) Pct() int {
 	if g.EpicTotal > 0 {
 		return g.EpicDone * 100 / g.EpicTotal
@@ -34,7 +34,7 @@ func (g *listGroup) Pct() int {
 	return 0
 }
 
-// остальные параметры сохраняются
+// keeps the other parameters
 func groupURL(path string, q url.Values, mode string) string {
 	n := url.Values{}
 	for k, v := range q {
@@ -56,7 +56,7 @@ func groupSummary(gs []*listGroup) (tasks, points int) {
 	return
 }
 
-// none отдаёт nil; порядок внутри группы — как в списке
+// Nil for none. Order within a group is the list's.
 func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, by *grouping) []*listGroup {
 	if by == nil || len(tasks) == 0 {
 		return nil
@@ -86,7 +86,7 @@ func (a *app) groupTasks(ctx context.Context, tasks []*store.Task, by *grouping)
 	return order
 }
 
-// родитель не эпик группу не заводит
+// a parent that is not an epic makes no group
 func (a *app) epicsOf(ctx context.Context, tasks []*store.Task) map[int64]*store.Task {
 	seen := map[int64]bool{}
 	var ids []int64
@@ -122,7 +122,7 @@ func (a *app) epicsOf(ctx context.Context, tasks []*store.Task) map[int64]*store
 	return out
 }
 
-// MoreJSON — то, что move.js берёт из строки, для задач без строки.
+// MoreJSON is what move.js reads from a row, for the issues without one.
 func (g *listGroup) MoreJSON() string {
 	out := make([]map[string]any, len(g.More))
 	for i, t := range g.More {

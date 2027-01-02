@@ -8,7 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Признак личного токена без имени подписи — отказ, а не неподписанный вызов.
+// A personal token mark without a signing name is refused.
 func TestSignByTokenFailsClosed(t *testing.T) {
 	reached := false
 	next := func(context.Context, string, mcp.Request) (mcp.Result, error) { reached = true; return nil, nil }

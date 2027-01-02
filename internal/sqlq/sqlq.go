@@ -1,29 +1,26 @@
-// Пакет sqlq собирает динамический SQL так, что текст запроса состоит только из констант кода,
-// а значения клиента попадают в него одними плейсхолдерами `?` с аргументами.
+// Package sqlq builds dynamic SQL from constants of the code; values come in only as `?` with arguments.
 package sqlq
 
 import "strings"
 
-// lit — тип параметра Const и Join: строка времени выполнения напрямую не подставляется.
-// Дженерик и reflect это обходят — их ловит sqlguard (TestFragCannotBeForged).
+// lit keeps runtime strings out of Const and Join. Generics and reflect get around it; sqlguard catches those.
 type lit string
 
-// Frag — кусок SQL: текст из констант и аргументы его плейсхолдеров по порядку.
+// Frag is a piece of SQL with the arguments of its placeholders in order.
 type Frag struct {
 	sql  string
 	args []any
 }
 
-// Const — фрагмент из константы. Строка времени выполнения напрямую не компилируется:
+// Const does not compile with a runtime string:
 //
 //	var s string
 //	sqlq.Const(s) // cannot use s (variable of type string) as sqlq.lit value
 func Const(s lit) Frag { return Frag{sql: string(s)} }
 
-// Arg — один плейсхолдер `?` со значением.
 func Arg(v any) Frag { return Frag{sql: "?", args: []any{v}} }
 
-// In — список `?,?,…` по числу значений; пустой список даёт пустой текст (`IN ()`): проверяйте длину до вызова.
+// In is `?,?,…` for the values. Check the length first: no values give `IN ()`.
 func In[T any](vals []T) Frag {
 	f := Frag{args: make([]any, len(vals))}
 	for i, v := range vals {
@@ -33,10 +30,8 @@ func In[T any](vals []T) Frag {
 	return f
 }
 
-// Cat склеивает фрагменты встык.
 func Cat(parts ...Frag) Frag { return Join("", parts...) }
 
-// Join склеивает фрагменты через разделитель-константу.
 func Join(sep lit, parts ...Frag) Frag {
 	var b strings.Builder
 	var args []any
@@ -50,8 +45,6 @@ func Join(sep lit, parts ...Frag) Frag {
 	return Frag{sql: b.String(), args: args}
 }
 
-// SQL — текст запроса.
 func (f Frag) SQL() string { return f.sql }
 
-// Args — аргументы плейсхолдеров по порядку.
 func (f Frag) Args() []any { return append([]any(nil), f.args...) }

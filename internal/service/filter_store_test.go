@@ -71,7 +71,7 @@ func TestFilterServiceLifecycle(t *testing.T) {
 	}
 }
 
-// статус хранится номером, а наружу отдаётся текущий ключ
+// A status is stored by number and shown by its current key.
 func TestFilterServiceShowsStatusKeys(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)

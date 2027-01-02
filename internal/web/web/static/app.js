@@ -1,7 +1,7 @@
-// Своего состояния у страницы нет: всё меняется через REST /api, после чего #main перечитывается с сервера.
+// The page keeps no state of its own: every change goes through REST /api, then #main is re-read from the server.
 (function () {
   "use strict";
-  const T = window.t, Tn = window.tn; // имя t в замыканиях занято задачей
+  const T = window.t, Tn = window.tn; // t is taken by the issue in closures
   const ME = document.body.dataset.me || "";
   const main = document.getElementById("main");
   const toast = document.getElementById("toast");
@@ -22,7 +22,7 @@
     const f = dlg.querySelector(focusSel || "[autofocus], input:not([type=hidden]):not([disabled]), textarea, select");
     if (f) { f.focus(); if (f.select && f.tagName !== "SELECT") f.select(); }
   }
-  // null при отмене, иначе строка (o.field) или true
+  // null on cancel, otherwise the string (o.field) or true
   function ask(text, o) {
     o = o || {};
     const d = askDlg, field = d.querySelector("[data-ask-field]"), inp = field.querySelector("input");
@@ -46,10 +46,10 @@
     const n = e.target.closest("[data-new]");
     if (n && creators[n.dataset.new]) { e.preventDefault(); creators[n.dataset.new](n); }
   });
-  // data-new="вид" открывает диалог этого вида
+  // data-new="kind" opens the dialog of that kind
   const creators = {};
 
-  // ошибка остаётся внутри: тост под модальным слоем не виден. null — закрыли.
+  // The error stays inside: a toast would hide under the modal layer. null means closed.
   function formDialog(dlg, o) {
     return new Promise((resolve) => {
       const f = dlg.querySelector("form"), err = dlg.querySelector("[data-dialog-err]");
@@ -58,7 +58,7 @@
         e.preventDefault();
         const btn = f.querySelector("button.primary");
         err.hidden = true;
-        for (const el of f.elements) { // браузер пустое из пробелов пропускает
+        for (const el of f.elements) { // the browser lets a value of spaces pass
           if (el.required && /^(text|search)$|^textarea$/.test(el.type) && !el.value.trim()) {
             err.textContent = T("js.app.required");
             err.hidden = false;
@@ -71,7 +71,7 @@
         btn.disabled = false;
       };
       f.addEventListener("submit", onSubmit);
-      const onCancel = (e) => { if (f.querySelector("button.primary").disabled) e.preventDefault(); }; // запрос идёт — Esc не закрывает
+      const onCancel = (e) => { if (f.querySelector("button.primary").disabled) e.preventDefault(); }; // no Esc while the request is on its way
       dlg.addEventListener("cancel", onCancel);
       dlg.addEventListener("close", () => { f.removeEventListener("submit", onSubmit); dlg.removeEventListener("cancel", onCancel); resolve(result); }, { once: true });
       f.reset();
@@ -110,7 +110,7 @@
       },
     }).then((r) => (r && !o.collect ? adoptedNote(r).then(() => r) : r));
   }
-  // окном, а не тостом: ключи надо успеть прочесть
+  // a window rather than a toast: the keys need time to be read
   async function adoptedNote(r) {
     const keys = (l) => l.map((x) => x.key || "#" + x.id).join(", ");
     const lines = [["adopted", "js.app.next_adopted"], ["adopted_skipped", "js.app.next_skipped"], ["archived_kept", "js.app.archived_kept"]]
@@ -329,7 +329,7 @@
     return t;
   }
 
-  // Six fields in sight, the rest by one press; what came filled is in sight. Whether the rest was open is the person's choice.
+  // Six fields show and one press shows the rest; filled ones always show. Whether the rest stays open is remembered.
   const MORE = "tb.create.more", LAST_PROJECT = "tb.create.project";
   const REST = ["sprint", "estimate", "tags", "status", "parent", "value", "due"];
   const storage = (key, value) => {
@@ -367,7 +367,7 @@
     storage(MORE, open ? "1" : "0");
     foldIssue(issueForm(), open); // what is typed by now stays in sight
   });
-  // a half-typed date in a folded field: the browser cannot point at what is not shown
+  // the browser cannot point at a half-typed date in a folded field
   issueDlg.addEventListener("invalid", (e) => { if (e.target.closest(".f-more")) foldIssue(issueForm(), true); }, true);
 
   async function newIssue(btn, from) {
@@ -536,7 +536,7 @@
     }
     const r = await TBErr.fetch(url, opt);
     if (method !== "GET") writes++;
-    if (r.status === 401) throw TBErr.signedOut(); // cookie истекла или токен сменили: страница остаётся
+    if (r.status === 401) throw TBErr.signedOut(); // the cookie expired or the token changed: the page stays
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const err = new Error(TBErr.text(r, data));
@@ -558,7 +558,7 @@
     }
   }
 
-  // страницы со своим состоянием поверх серверной разметки (issue.js): refresh зовёт их вокруг подмены #main
+  // pages with their own state over the server markup (issue.js): refresh calls them around the #main swap
   const hooks = [];
   // the filters and the grouping of a list, and the actions of a row on a phone: one press, kept across refreshes
   const panel = (id, open) => {
@@ -603,17 +603,17 @@
     if (det) { e.preventDefault(); closeSprintEdit(det); }
   });
 
-  // Снимок страницы, за время загрузки которого прошла запись, мог быть отрисован до неё и вернул бы прежний updated_at (ложный 409): перечитываем заново.
+  // A page loaded while a write passed may carry the old updated_at (a false 409), so it is read again.
   let writes = 0;
 
-  // Ждёт, пока человек занят, но не вечно: через IDLE_MS обновляется вокруг открытого. owed — отложенное.
+  // Waits while the person is busy; after IDLE_MS refreshes around what is open. owed marks what was put off.
   const IDLE_MS = 5 * 60 * 1000;
   let owed = false, lastInput = Date.now();
   for (const ev of ["pointerdown", "keydown", "input", "wheel"]) document.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
   const quiet = (ms) => Date.now() - lastInput >= ms;
   const inDrag = () => dragging || main.querySelector(".dragging");
-  const selectOpen = () => { try { return !!main.querySelector("select:open"); } catch (_) { return false; } }; // :open знают не все браузеры
-  // подмена стёрла бы отмеченные строки и редактор процесса
+  const selectOpen = () => { try { return !!main.querySelector("select:open"); } catch (_) { return false; } }; // not every browser knows :open
+  // a swap would wipe the ticked rows and the workflow editor
   const pinnedErr = () => [...main.querySelectorAll(".jql-err.pinned:not([hidden])")].some((e) => !e.closest("details:not([open])"));
   const pinned = () => main.querySelector("[data-settings], input.pick:checked") || pinnedErr();
   const held = () => inDrag() || (typing() && (pinned() || !quiet(IDLE_MS)));
@@ -624,7 +624,7 @@
     const at = main.querySelector(".cl-edit-in:focus"), li = at && at.closest("li[data-cl-id]");
     return li ? [li, 'li[data-cl-id="' + CSS.escape(li.dataset.clId) + '"]'] : null;
   }
-  // Открытое место и предки остаются теми же узлами: выбор не закрывается и не теряет фокус. data-updated на предке прежний, чужую правку этого поля выбор не затрёт молча.
+  // The open control and its ancestors are kept, with their old data-updated, so a choice cannot overwrite silently.
   function swapMain(fresh) {
     const place = openPlace();
     const pairs = [];
@@ -637,10 +637,10 @@
       while (next.previousSibling) cur.parentNode.insertBefore(next.parentNode.firstChild, cur);
       while (next.nextSibling) cur.parentNode.append(next.nextSibling);
     }
-    owed = true; // само открытое место осталось прежним
+    owed = true; // the open place itself is still old
   }
 
-  // auto — не по действию человека: открыл что-то за время запроса — ответ выбрасываем и перечитаем после
+  // auto: not asked for by the person. If they open something during the request, drop the answer and re-read later
   async function refresh(auto) {
     if (selfKept()) return;
     let r, html;
@@ -648,7 +648,7 @@
       const seen = writes;
       try { r = await TBErr.fetch(location.href, { cache: "no-store" }); } catch (e) { return; }
       if (r.redirected && new URL(r.url).pathname === "/login") { TBErr.signedOut(); return; }
-      // 400 — страница с неразобранным запросом; остальные отказы страницу не подменяют
+      // 400 is a page with a query it could not parse; other refusals do not replace the page
       if (!r.ok && r.status !== 400) { TBErr.banner("stale", T("js.app.err_stale") + " " + TBErr.text(r)); return; }
       TBErr.hide("stale");
       html = await r.text();
@@ -668,13 +668,12 @@
     const sets = seenSets();
     const board = main.querySelector(".board");
     const left = board ? board.scrollLeft : 0, top = board ? board.scrollTop : 0;
-    // снять до подмены, вернуть после
     const kept = hooks.map((h) => h.save());
     const focus = document.activeElement, at = focusedField(focus);
     swapMain(fresh);
     snapshot(main);
     hooks.forEach((h, i) => h.restore(kept[i]));
-    // доска — свой контейнер прокрутки: без этого обновление возвращало её к началу
+    // the board scrolls on its own: without this a refresh jumps back to its start
     const nb = (left || top) && main.querySelector(".board");
     if (nb) { nb.scrollLeft = left; nb.scrollTop = top; }
     for (const d of main.querySelectorAll("details")) if (open.includes(detailsKey(d))) d.open = true;
@@ -696,7 +695,7 @@
     }
   }
 
-  // одинаковых «Изменить» на странице много
+  // a page has many "Edit" with the same class
   function detailsKey(d) {
     const diff = d.closest("[data-diff]");
     if (diff) return d.className + "|" + diff.dataset.diff;
@@ -710,20 +709,20 @@
     if (el.tagName === "SELECT" && el.multiple) return [...el.options].filter((o) => o.selected).map((o) => o.value).join(",");
     return el.value;
   }
-  // «изменено» — только отличие от этого снимка, иначе пустые поля и JQL с запросом держали бы автообновление
+  // A field is changed only if it differs from this snapshot; empty fields and a JQL query would stall the refresh.
   const fieldSel = "input, textarea, select";
   function snapshot(root) {
     for (const el of root.querySelectorAll(fieldSel)) el.dataset.init = fieldValue(el);
   }
   snapshot(main);
-  // они не бывают «изменены»
+  // these never count as changed
   const saveOnChange = "select[data-status-of], select[data-priority-of], select[data-sprint-of], select[data-filter-pick]";
   function isDirty(el) {
     if (el.matches(saveOnChange) || el.type === "hidden" || el.matches("input.pick") || (el.form && el.form.matches("form[data-autosubmit]") && !el.matches("[data-jql-suggest]"))) return false;
     return el.dataset.init !== undefined && fieldValue(el) !== el.dataset.init;
   }
 
-  // открытая правка комментария — та же форма, что скрытая
+  // an open comment editor is the same form as the hidden one
   function formKey(form) {
     const c = form.cloneNode(false);
     c.hidden = false;
@@ -735,9 +734,9 @@
     form.closest("li.entry").querySelector(".entry-text").hidden = on;
   }
 
-  // перечитывание его не меняет
+  // a re-read does not change it
   const seenValue = (el) => (el.dataset.seen !== undefined ? el.dataset.seen : el.defaultValue);
-  // только изменённые поля и if_seen: чужая правка другого поля не задета, этого — 409
+  // changed fields plus if_seen: another field edited elsewhere stays, the same one answers 409
   function editedForm(form) {
     const d = {}, seen = {};
     for (const el of form.elements) {
@@ -748,7 +747,7 @@
     if (Object.keys(d).length) d.if_seen = seen;
     return d;
   }
-  // перечитывание меняет чужой набор под своим набранным — пишем, что именно. note.seen — набор до первой подмены.
+  // A re-read changes the others' set under the typed one, so say what changed. note.seen is the set before the swap.
   const setBox = "input[data-member], input[data-grant]";
   function boxStates(form) {
     const label = (c) => c.getAttribute("aria-label") || c.closest("label").textContent.replace(/\s+/g, " ").trim();
@@ -782,7 +781,6 @@
     return p;
   }
 
-  // значения с сервера
   function resetEdit(form) {
     form.reset();
     for (const el of form.elements) delete el.dataset.seen;
@@ -793,7 +791,7 @@
     form.append(p);
     if (form.dataset.form === "comment-edit") form.closest("li.entry").querySelector(".entry-text").hidden = false;
   }
-  // пусто — своё совпало с чужим
+  // empty when ours matches theirs
   function conflictText(form) {
     const out = [];
     for (const el of form.elements) {
@@ -806,7 +804,7 @@
     const cancel = form.querySelector("[data-sprint-edit-cancel], [data-version-edit-cancel], [data-comment-cancel]");
     return out.join(" ") + " " + T(cancel ? "js.app.conflict_cancel" : "js.app.conflict_again");
   }
-  // повторное сохранение осознанно перезапишет
+  // saving again overwrites knowingly
   async function keepTyped(send, form) {
     const key = formKey(form);
     for (let again = false; ; again = true) {
@@ -819,7 +817,7 @@
         if (!e.data || e.data.code !== "err.conflict.seen") throw e;
         await refresh().catch(() => {});
         const now = formBy(key);
-        // своё легло поверх чужого — повторная запись чужого не отменит
+        // ours went over theirs, so saving again undoes nothing of theirs
         const text = now && (e.data.changes
           ? (now !== f && [...now.elements].some(isDirty) ? T("js.app.conflict_changes", e.data.changes.join("; ")) : "")
           : conflictText(now));
@@ -833,7 +831,7 @@
     }
   }
 
-  // перечитывание их не трогает: иначе набранное имя нового спринта молча пропадало
+  // a re-read leaves them alone, or a typed name of a new sprint would vanish
   function dirtyFields() {
     const out = [];
     for (const el of main.querySelectorAll(fieldSel)) {
@@ -842,13 +840,13 @@
     }
     return out;
   }
-  // Без атрибута selected браузер выбирает первый пункт, а defaultSelected у него false: сравнивать по пунктам нельзя.
+  // Without a selected attribute the browser picks the first option, whose defaultSelected is false.
   function selectChanged(el) {
     if (el.multiple) return [...el.options].some((o) => o.selected !== o.defaultSelected);
     const def = [...el.options].findIndex((o) => o.defaultSelected);
     return el.selectedIndex !== (def < 0 ? 0 : def);
   }
-  // подмена заменила поле новым узлом
+  // the swap replaced the field with a new node
   function focusedField(el) {
     if (!main.contains(el) || !el.name || !el.form || !el.matches("textarea, input[type=text], input:not([type])")) return null;
     return { form: formKey(el.form), name: el.name, sel: [el.selectionStart, el.selectionEnd] };
@@ -874,7 +872,7 @@
     }
   }
 
-  // незаведённые метки — 400 unknown_labels: спрашиваем и повторяем с create_labels
+  // unknown labels answer 400 unknown_labels: ask, then repeat with create_labels
   function withLabels(send, body) {
     return send(body).catch(async (e) => {
       const miss = e.data && e.data.unknown_labels;
@@ -884,13 +882,13 @@
     });
   }
 
-  // без ключа в разметке — «#номер»
+  // "#number" when the markup has no key
   function handleOf(id) {
     const n = document.querySelector('[data-id="' + id + '"][data-handle]');
     return n ? n.dataset.handle : "#" + id;
   }
 
-  // предупреждения режима warn из 409 (unmet, у пакета failures[].unmet); конфликт версий и жёсткий отказ — null
+  // warn-mode warnings of a 409 (unmet, failures[].unmet in a batch); null for a version conflict or a hard refusal
   function unmetOf(e) {
     const d = e.status === 409 && e.data;
     if (!d) return null;
@@ -938,18 +936,18 @@
       };
       const onKey = (e) => {
         if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
-        else if (e.key === "Tab") { // фокус остаётся в диалоге
+        else if (e.key === "Tab") { // focus stays in the dialog
           e.preventDefault();
           (document.activeElement === no ? yes : no).focus();
         }
-        else if (e.key !== "Enter" && e.key !== " ") e.stopPropagation(); // клавиши страницы под диалогом молчат
+        else if (e.key !== "Enter" && e.key !== " ") e.stopPropagation(); // page keys are off under the dialog
       };
       document.addEventListener("keydown", onKey, true);
       no.addEventListener("click", () => close(false));
       yes.addEventListener("click", () => close(true));
       wrap.addEventListener("mousedown", (e) => { if (e.target === wrap) close(false); });
       document.body.append(wrap);
-      wrap.showModal(); // в top layer: поверх открытого модального диалога
+      wrap.showModal(); // the top layer puts it above an open modal dialog
       no.focus();
     });
   }
@@ -1024,7 +1022,7 @@
     return c;
   }
 
-  // отказ человека — ошибка с cancelled: run её не показывает
+  // a refusal by the person is an error with cancelled, which run does not show
   async function ack(send) {
     let extra = {};
     for (;;) {
@@ -1044,7 +1042,7 @@
     }
   }
 
-  // пока запрос идёт, недоступны; запоминается на время события, run забирает синхронно
+  // Disabled while the request runs; remembered for the length of the event, run takes it synchronously.
   let trigger = null;
   function remember(el) { trigger = el; setTimeout(() => { if (trigger === el) trigger = null; }); }
   document.addEventListener("submit", (e) => {
@@ -1052,12 +1050,12 @@
   }, true);
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button");
-    if (b && !(b.type === "submit" && b.form)) remember(b); // кнопку формы запомнит submit
+    if (b && !(b.type === "submit" && b.form)) remember(b); // the submit listener remembers a form's button
   }, true);
   document.addEventListener("change", (e) => {
     if (e.target.matches && e.target.matches("select[data-status-of], select[data-sprint-of], select[data-priority-of]")) remember(e.target);
   }, true);
-  // прежний узел уже не в документе: по всем data-атрибутам и name, затем по первому (второй у переключателей — состояние)
+  // the old node is gone: match by all data attributes and name, then by the first (toggles keep state in the second)
   function selectorsOf(el) {
     const tag = el.tagName.toLowerCase();
     const attrs = [...el.attributes].filter((a) => a.name.startsWith("data-") || a.name === "name")
@@ -1066,18 +1064,18 @@
     if (el.form) return selectorsOf(el.form).map((f) => f + " " + tag + ":not([type=button])");
     return [];
   }
-  // возвращает функцию, которая включает обратно и возвращает фокус
+  // returns a function that enables it again and restores the focus
   function busy(el) {
     if (!el || el.disabled) return () => {};
     const focused = document.activeElement === el;
     const sels = focused ? selectorsOf(el) : [];
-    el.disabled = true; // disabled снимает фокус — вернём в конце
+    el.disabled = true; // disabled drops the focus, restored at the end
     el.setAttribute("aria-busy", "true");
     return () => {
       el.disabled = false;
       el.removeAttribute("aria-busy");
       if (!focused) return;
-      // ушёл в другое поле — фокус не отнимаем
+      // the person moved to another field
       const now = document.activeElement;
       if (now && now !== document.body && now !== el && now.isConnected) return;
       let t = el.isConnected ? el : null;
@@ -1122,7 +1120,7 @@
     });
   }
 
-  // шапка на средней ширине переносит меню на второй ряд: высоту меряем
+  // at medium width the header wraps its menu to a second row
   const head = document.querySelector("header.top");
   if (head && window.ResizeObserver) {
     new ResizeObserver(() => {
@@ -1131,7 +1129,7 @@
     }).observe(head);
   }
 
-  // на 409 не перечитываем: пропал бы набранный текст. Форму после успеха сбрасываем, иначе refresh() счёл бы отправленный текст несохранённым.
+  // No re-read on 409, the typed text would be lost. The form is reset after success, or refresh() would see it unsaved.
   function run(p, ok) {
     const from = trigger;
     const done = busy(trigger);
@@ -1142,12 +1140,12 @@
       if (ok) say(ok);
       if (form && form.isConnected) {
         form.reset();
-        if (form.contains(document.activeElement)) document.activeElement.blur(); // курсор обновление не держит
+        if (form.contains(document.activeElement)) document.activeElement.blur(); // a focused field holds back the refresh
         if (form.closest(".yt-pop") && window.TBIssue) TBIssue.closePop(false);
       }
       return refresh().then(() => res);
     }).catch((e) => {
-      // селект иначе показывал бы выбранное, а не серверное
+      // the select would show the choice instead of the server's value
       // after a refusal the page may show a move that did not happen
       if (e.cancelled) return e.refused || (from && from.matches && from.matches("select")) ? refresh() : undefined;
       say(e.message, true);
@@ -1155,7 +1153,7 @@
     }).finally(done);
   }
 
-  // run() забирает синхронно; слушатель раньше всех обработчиков отправки
+  // run() takes it synchronously, so this listener must run before every submit handler
   let submitted = null;
   main.addEventListener("submit", (e) => {
     const f = e.target;
@@ -1163,9 +1161,9 @@
     setTimeout(() => { if (submitted === f) submitted = null; }, 0);
   }, true);
 
-  // без пометки доска молча застывала
+  // without a mark the board would freeze silently
   let skipped = 0;
-  // подмена стёрла бы файл и выбор
+  // a swap would lose the file and the selection
   const selfKept = () => !!main.querySelector("[data-import], [data-code]");
   function stale(on) {
     let b = document.getElementById("stale");
@@ -1188,21 +1186,21 @@
     b.hidden = false;
   }
 
-  // пропуск из-за ввода два тика подряд (30 с) — пометка «не обновляется»
+  // two ticks in a row (30 s) skipped for input mark the page as not refreshing
   function typing() {
     if (selectOpen()) return true;
     if (pinnedErr()) return true;
-    if (document.querySelector(".combo, .yt-cmd")) return true; // открыт выбор спринта или окно команды
-    if (main.querySelector("[data-settings]")) return true; // редактор процесса живёт в странице, не на сервере
+    if (document.querySelector(".combo, .yt-cmd")) return true; // a sprint picker or the command window is open
+    if (main.querySelector("[data-settings]")) return true; // the workflow editor lives in the page only
     if (main.querySelector("details.rel-edit[open]")) return true;
-    // список в фокусе — не ввод (после смены статуса фокус возвращается на него)
+    // a focused list is not input (focus returns to it after a status change)
     const a = document.activeElement;
     if (a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|hidden)$/.test(a.type)))) return true;
     if (a && a.tagName === "SELECT" && isDirty(a)) return true;
     if (main.querySelector(".yt-pop, [data-editing], .cl-edit-in[data-conflict]")) return true;
     if (main.querySelector("details.edit[open], details.menu[open]")) return true;
     if (main.querySelector("input.pick:checked")) return true;
-    return dirtyFields().length > 0; // набрано и не сохранено
+    return dirtyFields().length > 0; // typed and not saved
   }
   setInterval(() => {
     if (document.hidden || inDrag() || selfKept()) return;
@@ -1213,7 +1211,7 @@
     }
     refresh(true);
   }, 15000);
-  // секунда тишины, чтобы не подменить страницу посреди щелчка
+  // a second of quiet, so a page is not swapped in the middle of a click
   setInterval(() => {
     if (!owed || document.hidden || !quiet(1000) || inDrag() || typing()) return;
     owed = false;
@@ -1337,11 +1335,11 @@
         method: "POST", keepalive: true, credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: [Number(go.dataset.notif)] }),
-      }).catch(() => {}); // переход важнее отметки: уведомление останется непрочитанным
+      }).catch(() => {}); // following the link matters more: the notification just stays unread
     }
   }, true);
 
-  // нестандартный X-Filename: чужой сайт такой запрос не пошлёт
+  // a non-standard X-Filename header: another site cannot send such a request
   main.addEventListener("change", async (e) => {
     const inp = e.target.closest("input[data-attach]");
     if (!inp || !inp.files.length) return;
@@ -1384,7 +1382,7 @@
     else input.removeAttribute("list");
   });
 
-  // всё или ничего
+  // all or nothing
   main.addEventListener("submit", async (e) => {
     const f = e.target.closest("form[data-bulk-fields]");
     if (!f) return;
@@ -1395,7 +1393,7 @@
     const d = plainForm(f);
     const body = { ids };
     const what = [];
-    // поля из реестра (fields.go): подпись и вид в data-атрибутах
+    // fields from the registry (fields.go): caption and kind are in data attributes
     for (const el of f.elements) {
       const v = el.name && el.name !== "cf" && el.name !== "cf_value" && d[el.name];
       if (!v) continue;
@@ -1482,7 +1480,7 @@
       } else if (!await yes(T("js.app.sprint_complete") + what)) return;
       run(api("POST", "/api/v1/sprints/" + f.dataset.sprintComplete + "/complete", d), T("js.app.sprint_completed")).then(adoptedNote);
     } else if (f.dataset.sprintEdit) {
-      // закрыть до перерисовки, иначе refresh откроет форму обратно
+      // close before the redraw, or refresh opens the form again
       run(keepTyped((x) => api("PATCH", "/api/v1/sprints/" + x.dataset.sprintEdit, edited(x)).then((r) => { closeSprintEdit(x.closest("details.rel-edit"), true); return r; }), f), T("js.app.sprint_saved"));
     }
   }, true);
@@ -1491,7 +1489,7 @@
     if (wl) {
       e.preventDefault();
       if (!await yes(T("js.app.wl_confirm"))) return;
-      if (wl.isConnected && window.TBIssue) TBIssue.closePop(false); // иначе обновление сбережёт выбор со старым списком
+      if (wl.isConnected && window.TBIssue) TBIssue.closePop(false); // otherwise the refresh keeps a picker with the old list
       run(api("DELETE", "/api/v1/worklog/" + wl.dataset.worklogDelete), T("js.app.wl_deleted"));
       return;
     }
@@ -1509,7 +1507,7 @@
     const q = new URLSearchParams({ confirm: n });
     run(api("DELETE", "/api/v1/sprints/" + b.dataset.sprintDelete + "?" + q), T("js.app.sprint_deleted"));
   }, true);
-  // правило «спринт ⇔ статус» на сервере
+  // the server applies the sprint and status rule
   let undoKey = null;
   function sayUndo(msg, undo) {
     say(msg);
@@ -1538,13 +1536,13 @@
     const msg = t.next_sprint ? T("js.app.joined_sprint", d.pickHandle, T("js.app.next_sprint")) + st
       : sprint === "" ? (d.pickSprint === "next" ? T("js.app.unmarked", d.pickHandle) : T("js.app.left_sprint", d.pickHandle, d.pickSprintName)) + st
       : T("js.app.joined_sprint", d.pickHandle, t.sprint) + st;
-    // уже была там — отменять нечего, а Undo взял бы прошлый перенос
+    // it was there already: Undo would revert an earlier move
     const now = t.next_sprint ? "next" : String(t.sprint_id || "");
     if (now === (d.pickSprint || "")) say(msg);
     else sayUndo(msg, () => undoMove([t]));
   }
 
-  // откуда и в каком статусе — сервер берёт из истории; либо все, либо ни одной
+  // the server takes the previous place and status from history, for all or none
   function undoMove(tasks) {
     const known = {};
     for (const t of tasks) known[t.id] = t.updated_at;
@@ -1591,7 +1589,7 @@
       }
       const body = { ids, sprint };
       let acked = {};
-      // пробный прогон тоже проверяет DoR: подтверждение берём здесь и переносим на настоящий
+      // the dry run checks DoR too: confirm here and carry it to the real run
       const dry = await ack((x) => { acked = x; return api("POST", "/api/v1/issues/bulk", { ...body, ...x, dry_run: true }); }).catch(bulkFail);
       const lines = (dry.sprints || []).map((s) => T("js.app.dry_line", s.name, s.points_before, s.points_after) +
         (s.capacity != null ? T("js.app.dry_capacity", s.capacity) : "") + (s.velocity ? T("js.app.dry_velocity", s.velocity) : "") +
@@ -1632,7 +1630,8 @@
   }
   const ymd = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) : "";
   const NEW_SPRINT = "__new";
-  // spec: listLabel, placeholder, inputLabel; load(q) -> { groups: [{ title, items: [{ value, name, info }] }], empty } (можно промисом; delay, мс); extra — { value, label, quiet }, пункт «+ New…»; choose(o, typed) получает <li> (o.dataset.value).
+  // spec: listLabel, placeholder, inputLabel, delay (ms), load(q) -> {groups: [{title, items: [{value, name, info}]}], empty},
+  // extra {value, label, quiet} (the "+ New…" item), choose(o, typed) where o is the <li> with dataset.value. load may be async.
   function openPicker(btn, spec) {
     closeCombo(false);
     const box = document.createElement("div");
@@ -1737,7 +1736,7 @@
       else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeCombo(true); }
       else if (e.key === "Tab") closeCombo(false);
     });
-    list.addEventListener("mousedown", (e) => e.preventDefault()); // фокус остаётся в поле
+    list.addEventListener("mousedown", (e) => e.preventDefault()); // focus stays in the field
     list.addEventListener("click", (e) => choose(e.target.closest("[role=option]")));
     const outside = (e) => { if (!box.contains(e.target) && e.target !== btn) closeCombo(false); };
     document.addEventListener("mousedown", outside, true);
@@ -1756,7 +1755,7 @@
     closeCombo(false);
     const mode = btn.dataset.sprintPick;
     const bulk = mode === "bulk";
-    // значение — номер спринта, выбор отдаётся plan.js
+    // the value is a sprint number, plan.js takes the choice
     const plan = mode === "plan" || mode === "plan-bulk";
     const pick = bulk || plan ? null : btn.closest("[data-pick-of]");
     let list0;
@@ -1784,7 +1783,7 @@
             return { value: bulk ? s.name : String(s.id), name: s.name, info: dates + s.points + (s.capacity != null ? " / " + s.capacity : "") + " SP" };
           }),
         }));
-        // «Следующий» всегда последний: Enter берёт идущий
+        // "Next" stays last, so Enter takes the active sprint
         const label = T("js.app.next_sprint"), planned = all.find((s) => s.state === "planned" && !s.demo);
         if ((bulk || plan || pick.dataset.pickSprint !== "next") && label.toLowerCase().includes(q)) {
           groups.push({ title: "", items: [{ value: "next", name: label, info: planned ? planned.name : T("js.app.next_wait") }] });
@@ -1798,7 +1797,7 @@
           if (!sp) return;
           v = bulk ? sp.name : String(sp.id);
         }
-        // на планировании «следующий» разрешает сервер пакетной правкой, а не номером
+        // on planning the server resolves "next" in the batch edit
         if (plan && v === "next") markNext(btn.dataset.planOf ? [Number(btn.dataset.planOf)] : pickedIDs());
         else if (plan) { if (window.TB.onPlanPick) window.TB.onPlanPick(btn, v); }
         else if (bulk) bulkSprint(v, btn);
@@ -1885,7 +1884,7 @@
     else say(e.detail.choose ? T("js.app.no_sprint_choose") : T("js.app.no_sprint_quick"), true);
   });
 
-  // новая задача не должна «пропадать» из списка, в который смотрел пользователь
+  // a new issue must not seem to vanish from the list in view
   function announceCreated(t) {
     const title = t.title.length > 60 ? t.title.slice(0, 59) + "…" : t.title;
     toast.textContent = T("js.app.created");
@@ -1915,7 +1914,7 @@
     const id = taskID();
     switch (form.dataset.form) {
       case "edit": {
-        // updated_at формы: то, что агент записал, пока она открыта, не затрётся
+        // the form's updated_at keeps what an agent wrote meanwhile
         const changed = changedFields(form);
         if (!Object.keys(changed).length) { say(T("js.app.nothing_to_save")); break; }
         changed.if_updated_at = form.dataset.updated;
@@ -1963,7 +1962,7 @@
     else { body.textContent = ""; TBErr.banner("stale", TBErr.text(r)); }
   }, true);
 
-  // bfcache возвращает последний выбор в фильтрах, а список — по адресу
+  // bfcache restores the last choice in the filters while the list follows the address
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) document.querySelectorAll("form[data-autosubmit][autocomplete=off]").forEach((f) => f.reset());
   });
@@ -2086,14 +2085,14 @@
     main.querySelectorAll(".drop-col, .can-drop").forEach((x) => x.classList.remove("drop-col", "can-drop"));
   });
 
-  // из разных дорожек в чужую не переносят; одна карточка живёт по прежнему правилу
+  // a card from several lanes does not move to another lane; a single card keeps its usual rule
   function takes(col) {
     if (group.length < 2) return !!dropTarget(dragging, col);
     const lanes = new Set(group.map((c) => (c.closest(".col[data-lane]") || { dataset: {} }).dataset.lane));
     if (col.closest("[data-lanes=assignee]") && lanes.size > 1 && [...lanes].some((l) => l !== col.dataset.lane)) return false;
     return group.some((c) => dropTarget(c, col));
   }
-  // сервер всё равно проверит
+  // the server checks it anyway
   function dropTarget(card, col) {
     if (foreignLane(card, col)) return null;
     const allowed = (card.dataset.allowed || "").split(" ").filter(Boolean);

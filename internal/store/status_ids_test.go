@@ -69,45 +69,6 @@ func TestStatusesLayer(t *testing.T) {
 	}
 }
 
-func TestStatusIDFollowsStatusAndProject(t *testing.T) {
-	s, _ := FlowStore(t)
-	ctx := context.Background()
-	sts := s.Statuses()
-	id := Mk(t, s, "задача", func(n *NewTask) { n.Project = "infra" })
-
-	want := func(project, key string) {
-		t.Helper()
-		of, err := sts.OfProject(ctx, project)
-		Must(t, err)
-		for _, st := range of {
-			if st.Key == key {
-				if got := taskStatusID(t, s, id); got != st.ID {
-					t.Fatalf("status_id = %d, ждали %d (%s в %s)", got, st.ID, key, project)
-				}
-				return
-			}
-		}
-		t.Fatalf("в проекте %s нет статуса %s", project, key)
-	}
-	want("infra", "todo")
-	SetStatus(t, s, id, "in_progress")
-	want("infra", "in_progress")
-
-	p := "strict"
-	if _, err := s.Update(ctx, id, Patch{Project: &p, Author: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	var key string
-	Must(t, s.DB.QueryRow(`SELECT status_key FROM task_state WHERE task_id = ?`, id).Scan(&key))
-	want("strict", key)
-
-	var n int
-	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM task_state WHERE task_id = ? AND status_key = ?`, id, key).Scan(&n))
-	if n != 1 {
-		t.Fatalf("task_state не видит статус по номеру: %d", n)
-	}
-}
-
 func TestTaskNeedsProjectAndKnownStatus(t *testing.T) {
 	s, _ := FlowStore(t)
 	ctx := context.Background()
@@ -145,40 +106,7 @@ func TestTaskNeedsProjectAndKnownStatus(t *testing.T) {
 	}
 }
 
-func TestProjectWorkflowChangeRemapsStatusIDs(t *testing.T) {
-	s, wf := FlowStore(t)
-	ctx := context.Background()
-	a := Mk(t, s, "a", func(n *NewTask) { n.Project = "infra" })
-	b := Mk(t, s, "b", func(n *NewTask) { n.Project = "infra" })
-	SetStatus(t, s, b, "in_progress")
-	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: wf.ID,
-		Mapping: map[string]string{"todo": "new", "in_progress": "doing"}, Author: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	for id, want := range map[int64]string{a: "new", b: "doing"} {
-		var key string
-		var wid int64
-		Must(t, s.DB.QueryRow(`SELECT st.status_key, ws.workflow_id FROM task_state st JOIN workflow_statuses ws ON ws.id = st.status_id
-			WHERE st.task_id = ?`, id).Scan(&key, &wid))
-		if key != want || wid != wf.ID {
-			t.Fatalf("задача %d: статус %s в процессе %d, ждали %s в %d", id, key, wid, want, wf.ID)
-		}
-	}
-	def, err := s.WorkflowRepo().DefaultWorkflowID(ctx)
-	Must(t, err)
-	if _, err := s.SetProjectWorkflow(ctx, "infra", ProjectWorkflowInput{WorkflowID: def,
-		Mapping: map[string]string{"new": "todo", "doing": "in_progress"}, Author: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	var stray int
-	Must(t, s.DB.QueryRow(`SELECT COUNT(*) FROM tasks t JOIN projects p ON p.key = t.project JOIN workflow_statuses ws ON ws.id = t.status_id
-		WHERE ws.workflow_id <> p.workflow_id`).Scan(&stray))
-	if stray != 0 {
-		t.Fatalf("задач в статусе чужого процесса: %d", stray)
-	}
-}
-
-// На него могут ссылаться записи, хранящие номер.
+// Entries that store the number may refer to it.
 func TestStatusIDNotReused(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

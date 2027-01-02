@@ -11,7 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Rights are not checked here: the service requires an administrator.
+// The service requires an administrator; rights are not checked here.
 
 type FieldOptionInput struct {
 	ID       string `json:"id"`
@@ -20,7 +20,7 @@ type FieldOptionInput struct {
 	Archived bool   `json:"archived"`
 }
 
-// nil — keep; an empty min or max removes the bound. Options is the whole list.
+// nil keeps the value; an empty min or max removes the bound. Options is the whole list.
 type FieldInput struct {
 	Key       string
 	Type      string
@@ -30,14 +30,14 @@ type FieldInput struct {
 	Multiline *bool
 	Pos       *int
 	Archived  *bool
-	// nil — keep; a nil list is all projects
+	// nil keeps; a nil list means all projects
 	Projects *[]string
 	Author   string
-	// what the editor was opened with, keys as FieldSeen gives them; empty — no check
+	// what the editor was opened with, keyed as FieldSeen; empty skips the check
 	Seen map[string]string
 }
 
-// FieldSeen is a definition in the form two states of it are compared in.
+// The form in which two states of a definition are compared.
 func FieldSeen(name string, c FieldConfig) map[string]string {
 	options, _ := json.Marshal(append([]FieldOption{}, c.Options...))
 	projects := "*"
@@ -49,19 +49,19 @@ func FieldSeen(name string, c FieldConfig) map[string]string {
 
 type FieldTx interface {
 	ValueReads
-	// with the checklist fields, to keep keys and names unique
+	// includes the checklist fields, to keep keys and names unique
 	FieldNames(ctx context.Context) (map[string]string, error)
 	InsertField(ctx context.Context, d FieldDef) error
 	SaveField(ctx context.Context, d FieldDef) error
-	// takes the field, its values and its lines of the screens; history lines stay, as hidden as they were.
+	// Deletes the field, its values and screen lines; history stays, as hidden as before.
 	// Returns the number of issues that lost a value.
 	DeleteField(ctx context.Context, d FieldDef) (int, error)
-	// the stored values of the key, one per task that has it
+	// one per task that has it
 	FieldValues(ctx context.Context, key string) ([]json.RawMessage, error)
-	// rebuilds the search text of the tasks that hold the key
+	// Rebuilds the search text of the tasks that hold the key.
 	ReindexField(ctx context.Context, key string) error
 	ReplaceScreen(ctx context.Context, project, typ string, rows []ScreenRow) error
-	// the project goes from the screens and from the fields that name it
+	// Removes the project from the screens and from the fields that name it.
 	DropScreenProject(ctx context.Context, project string) error
 	ProjectKeys(ctx context.Context) ([]string, error)
 }
@@ -142,7 +142,7 @@ func checkOptions(d FieldDef, in []FieldOptionInput) ([]FieldOption, error) {
 	return out, nil
 }
 
-// apply lays the input over the definition and checks what does not need the database.
+// Checks only what needs no database.
 func (in FieldInput) apply(d *FieldDef) error {
 	if in.Name != nil {
 		name, err := CheckName(i18n.Key("err.w.field_name"), *in.Name, maxFieldName)
@@ -207,7 +207,7 @@ func setProjects(ctx context.Context, ft FieldTx, d *FieldDef, in *[]string) err
 	if in == nil {
 		return nil
 	}
-	// an answer says [] of a field of no project: sent back it must not give the field to all
+	// A field of no project reads back as [], which must not give it to all projects.
 	if *in != nil && len(*in) == 0 && d.Config.Limited {
 		return i18n.Invalid("err.field.projects_empty", d.Key)
 	}
@@ -231,7 +231,7 @@ func setProjects(ctx context.Context, ft FieldTx, d *FieldDef, in *[]string) err
 	return nil
 }
 
-// fieldNameTaken is the key of the other field that has the name, "" if none.
+// The key of the other field with that name, "" if none.
 func fieldNameTaken(names map[string]string, key, name string) string {
 	for k, n := range names {
 		if k != key && (strings.EqualFold(n, name) || strings.EqualFold(k, name)) {
@@ -241,7 +241,6 @@ func fieldNameTaken(names map[string]string, key, name string) string {
 	return ""
 }
 
-// takenBy says why a new field cannot have the key or the name of the field there is.
 func takenBy(ctx context.Context, ft FieldTx, there, key, name string) error {
 	defs, err := ft.CustomFields(ctx)
 	if err != nil {
@@ -270,7 +269,7 @@ func countActive(defs []FieldDef) int {
 	return n
 }
 
-// reserved tells the words a custom field may not be named after.
+// reserved reports the words a custom field may not be named after.
 func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(string) bool) (string, error) {
 	if !slices.Contains(FieldTypes, in.Type) {
 		return "", i18n.Invalid("err.field.type", in.Type, strings.Join(FieldTypes, ", "))
@@ -287,7 +286,7 @@ func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(
 			d.Key = "cf_" + newItemID()
 		}
 	}
-	// "__" is kept for counters derived from a value
+	// "__" is reserved for counters derived from a value
 	if !fieldKeyRe.MatchString(d.Key) || strings.Contains(d.Key, "__") {
 		return "", i18n.Invalid("err.field.key", d.Key)
 	}
@@ -312,7 +311,7 @@ func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(
 		if k := fieldNameTaken(names, d.Key, d.Name); k != "" {
 			return takenBy(ctx, ft, k, d.Key, d.Name)
 		}
-		// values left in issues under a key nobody defines would come up as values of the new type
+		// values left under an undefined key would come back as values of the new type
 		left, err := ft.FieldValues(ctx, d.Key)
 		if err != nil {
 			return err
@@ -354,7 +353,7 @@ func customField(ctx context.Context, ft FieldTx, key string) (FieldDef, error) 
 	return FieldDef{}, i18n.NotFound("err.nf.field", key)
 }
 
-// An option that tasks hold cannot be dropped from the list, only archived.
+// An option that tasks hold can be archived but not dropped.
 func optionsInUse(ctx context.Context, ft FieldTx, old, next FieldDef) error {
 	kept := map[string]bool{}
 	for _, o := range next.Config.Options {
@@ -462,7 +461,6 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 			if err := tx.Audit(ctx, in.Author, FieldSubject(key), moved); err != nil {
 				return err
 			}
-			// nothing else to tell of
 			same := old
 			same.Config.Limited, same.Config.Projects = d.Config.Limited, d.Config.Projects
 			if b, _ := json.Marshal(same); string(b) == string(after) {
@@ -485,15 +483,14 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 	})
 }
 
-// FieldTold is what the window of the deletion told about the field.
+// What the deletion window told about the field.
 type FieldTold struct {
 	Type   string
 	Issues int
 }
 
-// DeleteField removes an archived field for good and returns how many issues lost a value. The issues are not
-// marked as changed: nobody was shown the value of an archived field.
-// With seen, a field that is not the one its author was asked about stays.
+// Removes an archived field for good and returns how many issues lost a value. The issues are not marked
+// changed. With seen, a field that differs from what its author was asked about stays.
 func DeleteField(ctx context.Context, r AdminRepo, key, author string, seen *FieldTold) (int, error) {
 	n := 0
 	err := r.Write(ctx, func(tx AdminTx) error {
@@ -516,7 +513,7 @@ func DeleteField(ctx context.Context, r AdminRepo, key, author string, seen *Fie
 	return n, err
 }
 
-// OrderFields puts the named active fields first, in that order; the others keep theirs after them.
+// Named active fields go first in that order, the others follow.
 func OrderFields(ctx context.Context, r AdminRepo, keys []string, author string) error {
 	return r.Write(ctx, func(tx AdminTx) error {
 		ft := tx.FieldTx()

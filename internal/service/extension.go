@@ -26,7 +26,6 @@ type compiledRule struct {
 
 type projectExtension struct{ id, project string }
 
-// ExtensionService installs extensions and keeps the registry of their rules as the database says.
 type ExtensionService struct {
 	repo     issue.ExtensionReads
 	units    issue.ExtensionUnits
@@ -38,12 +37,12 @@ type ExtensionService struct {
 	registry *extension.Registry
 	answers  answerLog
 	trials   issue.ExtensionTrials
-	resolve  func(ctx context.Context, ref string) (int64, error) // of what the caller sees
+	resolve  func(ctx context.Context, ref string) (int64, error) // reads only what the caller sees
 
 	installing sync.Mutex // the check for a taken version and its write go together
 
 	mu       sync.Mutex
-	disabled bool // by the start flag
+	disabled bool // set by the start flag
 	rev      int64
 	compiled map[int64]compiledRule // by version
 }
@@ -56,7 +55,6 @@ func NewExtensionService(repo issue.ExtensionReads, units issue.ExtensionUnits, 
 	return s
 }
 
-// Rules is what the writes of the board ask.
 func (s *ExtensionService) Rules() issue.RuleSource { return s.registry }
 
 func (s *ExtensionService) AllOff() bool {
@@ -97,7 +95,7 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 				return err
 			}
 			if c, err = compilePackage(v); err != nil {
-				// not cached: tried again after the next change of the packages
+				// Not cached, so it is tried again after the next change of the packages.
 				log.Printf("extension %s: %v", e.ID, err)
 				c.program = extension.Broken(err)
 				if c.rules, ok = extension.ReadStored(v.Checks); !ok {
@@ -122,7 +120,7 @@ func (s *ExtensionService) Load(ctx context.Context) error {
 	return nil
 }
 
-// typeKeys are the issue types a check of a new package may name; none on a failure, the standard ones still hold.
+// On a failure typeKeys returns none and the check of a package still allows the standard types.
 func (s *ExtensionService) typeKeys(ctx context.Context) []string {
 	types, err := s.types(ctx)
 	if err != nil {
@@ -131,7 +129,7 @@ func (s *ExtensionService) typeKeys(ctx context.Context) []string {
 	return types.Keys()
 }
 
-// compilePackage does not run the code of a package that has only tables.
+// A package that has only tables is not run.
 func compilePackage(v *issue.ExtensionVersion) (c compiledRule, err error) {
 	p, err := extension.Read(v.Package)
 	if err != nil {
@@ -151,7 +149,7 @@ func compilePackage(v *issue.ExtensionVersion) (c compiledRule, err error) {
 	return c, nil
 }
 
-// stored are the values filled in, decoded.
+// stored returns the filled-in values, decoded.
 func (s *ExtensionService) stored(ctx context.Context) (map[projectExtension]map[string]any, error) {
 	rows, err := s.repo.ExtensionSettings(ctx)
 	if err != nil {
@@ -172,7 +170,7 @@ func (s *ExtensionService) stored(ctx context.Context) (map[projectExtension]map
 	return out, nil
 }
 
-// settingsOf the version in use; none when its package cannot be read.
+// Returns none when the package of the version cannot be read.
 func (s *ExtensionService) settingsOf(ctx context.Context, e *issue.ExtensionRow) ([]extension.Setting, error) {
 	settings, _, err := s.inUse(ctx, e)
 	return settings, err
@@ -187,7 +185,7 @@ func (s *ExtensionService) inUse(ctx context.Context, e *issue.ExtensionRow) ([]
 	if err != nil {
 		return nil, extension.Rules{}, nil
 	}
-	// a version installed before the tables were kept has the one rule there was
+	// A version installed before the tables were stored has the one rule of that time.
 	rules, ok := extension.ReadStored(v.Checks)
 	if !ok {
 		rules.Status = true
@@ -195,7 +193,7 @@ func (s *ExtensionService) inUse(ctx context.Context, e *issue.ExtensionRow) ([]
 	return p.Settings, rules, nil
 }
 
-// Watch reads the packages again when another process of the board has changed them.
+// Watch reloads the packages when another process of the board has changed them.
 func (s *ExtensionService) Watch(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -226,13 +224,12 @@ func (s *ExtensionService) reload(ctx context.Context) {
 	}
 }
 
-// persist stores what a write met, in a write of its own.
 func (s *ExtensionService) persist(ctx context.Context, r issue.RuleReport) {
 	author := ""
 	if p := issue.WriterOf(ctx); p != nil {
 		author = p.Name
 	}
-	// not the request's context: its guards belong to the change that is over
+	// The request's context guards a change that is already over.
 	ctx = context.Background()
 	rows, err := s.repo.Extensions(ctx)
 	if err != nil {
@@ -256,13 +253,13 @@ func (s *ExtensionService) persist(ctx context.Context, r issue.RuleReport) {
 
 func extensionSubject(id string) string { return "extension:" + id }
 
-// isPerson: a signed-in human, not an agent by its own token or session, nor the shared token.
+// isPerson is false for an agent, by its own token or a session, and for the shared token.
 func isPerson(ctx context.Context) bool {
 	a := ActorOf(ctx)
 	return issue.PrincipalOf(ctx) != nil && (a.Via == ViaUI || a.Via == ViaREST) && issue.AgentSessionOf(ctx) == 0
 }
 
-// Code on the server is changed by a person who administers the board, not by an agent or a shared token.
+// Code on the server is changed by a board administrator in person, never by an agent or a shared token.
 func requireInstaller(ctx context.Context) error {
 	if !CanManageTokens(ctx) {
 		return i18n.Forbidden("err.ext.person")
@@ -281,7 +278,7 @@ func (s *ExtensionService) find(ctx context.Context, id string) (*issue.Extensio
 	return nil, i18n.NotFound("err.ext.not_found", id)
 }
 
-// findAny also knows what was saved and never installed.
+// findAny also finds what was saved and never installed.
 func (s *ExtensionService) findAny(ctx context.Context, id string) (*issue.ExtensionRow, error) {
 	e, err := s.find(ctx, id)
 	if err == nil || !errors.Is(err, i18n.ErrNotFound) {
@@ -339,7 +336,7 @@ func (s *ExtensionService) failures(ctx context.Context, id string, limit int) (
 	return out, nil
 }
 
-// needs are the projects where these settings leave a required one empty.
+// needs lists the projects where these settings leave a required one empty.
 func (s *ExtensionService) needs(ctx context.Context, e *issue.ExtensionRow, settings []extension.Setting) (NeedsSettingsDTO, error) {
 	var out NeedsSettingsDTO
 	stored, err := s.stored(ctx)
@@ -359,7 +356,7 @@ func (s *ExtensionService) needs(ctx context.Context, e *issue.ExtensionRow, set
 	return out, nil
 }
 
-// List is the page of the board's administrator.
+// List is for the board administrator.
 func (s *ExtensionService) List(ctx context.Context) ([]ExtensionDTO, error) {
 	if err := RequireAdmin(ctx); err != nil {
 		return nil, err
@@ -402,8 +399,7 @@ func (s *ExtensionService) List(ctx context.Context) ([]ExtensionDTO, error) {
 	return out, nil
 }
 
-// Get gives who does not install the version in use only, and who does not administer the board nothing of where it is
-// on and what failed there.
+// Non-installers get only the version in use; non-administrators of the board get no projects or failures.
 func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetailDTO, error) {
 	e, err := s.readable(ctx, id)
 	if err != nil {
@@ -431,7 +427,6 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 		if d.Errors, err = s.failures(ctx, id, extensionErrorsShown); err != nil {
 			return nil, err
 		}
-		// a list for reading only: the page has the buttons to turn the rule off
 		if d.Answers, err = s.latest(ctx, id); err != nil {
 			log.Printf("answers of extension %s: %v", id, err)
 		}
@@ -440,7 +435,7 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 	if err != nil {
 		return nil, err
 	}
-	// the page has the only buttons to turn it off, go back and remove, so it opens in any case
+	// The page has the only controls to turn it off, go back and remove, so it opens for a broken package too.
 	p, err := extension.Read(cur.Package)
 	if err != nil {
 		d.Unreadable = i18n.ErrText(i18n.LangOfCtx(ctx), err)
@@ -457,12 +452,11 @@ func (s *ExtensionService) Get(ctx context.Context, id string) (*ExtensionDetail
 	return d, nil
 }
 
-// Install checks a package and, unless preview, makes it the version in use.
 func (s *ExtensionService) Install(ctx context.Context, data []byte, preview bool) (*ExtensionPreviewDTO, error) {
 	if err := requireInstaller(ctx); err != nil {
 		return nil, err
 	}
-	// compiling runs the code, and the start flag says no code runs
+	// Compiling runs the code, and the start flag forbids running any.
 	if s.AllOff() {
 		return nil, i18n.Invalid("err.ext.all_off")
 	}
@@ -481,7 +475,7 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	if err != nil {
 		return nil, err
 	}
-	var same int64 // the very same package, installed before
+	var same int64 // an identical package installed before
 	current := int64(0)
 	if e, err := s.find(ctx, p.ID); err == nil {
 		out.Installed, current = e.Version, e.Current
@@ -532,8 +526,7 @@ func (s *ExtensionService) Install(ctx context.Context, data []byte, preview boo
 	return out, nil
 }
 
-// sameFiles compares the code, not the archive: the same files packed again are the same package, with its tests or
-// without them.
+// sameFiles compares the code: the same files packed again are the same package, with or without tests.
 func sameFiles(a, b []extension.File) bool {
 	code := func(f []extension.File) []extension.File {
 		return slices.DeleteFunc(slices.Clone(f), func(f extension.File) bool { return extension.IsTest(f.Name) })
@@ -548,7 +541,6 @@ func sameAll(a, b []extension.File) bool {
 	return slices.Equal(sorted(a), sorted(b))
 }
 
-// change runs one board-level change of an installed extension with its audit line.
 func (s *ExtensionService) change(ctx context.Context, id string, fn func(issue.ExtensionTx, *issue.ExtensionRow) (i18n.M, error)) error {
 	if err := requireInstaller(ctx); err != nil {
 		return err
@@ -572,7 +564,6 @@ func (s *ExtensionService) change(ctx context.Context, id string, fn func(issue.
 	return nil
 }
 
-// Use goes back, or forward, to an installed version.
 func (s *ExtensionService) Use(ctx context.Context, id string, seq int64) (NeedsSettingsDTO, error) {
 	var none NeedsSettingsDTO
 	versions, err := s.repo.ExtensionVersions(ctx, id)
@@ -600,7 +591,7 @@ func (s *ExtensionService) Use(ctx context.Context, id string, seq int64) (Needs
 	return s.needs(ctx, e, settings)
 }
 
-// Switch turns an extension off or on for the whole board; turning it on forgets the errors.
+// Turning an extension on forgets its errors.
 func (s *ExtensionService) Switch(ctx context.Context, id string, on bool) error {
 	return s.change(ctx, id, func(tx issue.ExtensionTx, e *issue.ExtensionRow) (i18n.M, error) {
 		if e.Current == 0 {
@@ -619,7 +610,6 @@ func (s *ExtensionService) Remove(ctx context.Context, id string) error {
 	})
 }
 
-// ForProject lists the switches of one project, with the settings of each.
 func (s *ExtensionService) ForProject(ctx context.Context, project string) ([]ProjectExtensionDTO, error) {
 	if err := issue.WriterOf(ctx).Require(PermAdminister, project); err != nil {
 		return nil, err
@@ -681,11 +671,10 @@ func projectRules(id string, rules extension.Rules, say extension.Speaker, store
 }
 
 type settingChange struct {
-	key, json, shown string // json "" goes back to the default
+	key, json, shown string // "" goes back to the default
 }
 
-// settingChanges checks what was sent against the manifest and returns what differs from the stored values, which it
-// updates to what they will be.
+// settingChanges returns what differs from the stored values and updates them to what they will be.
 func settingChanges(settings []extension.Setting, stored, given map[string]any) ([]settingChange, error) {
 	var out []settingChange
 	for _, k := range slices.Sorted(maps.Keys(given)) {
@@ -726,13 +715,12 @@ func shortText(s string, max int) string {
 	return s
 }
 
-// SetForProject is all a project administrator decides: on or off, whether a broken rule refuses, and the settings.
-// What is nil or left out of given stays; nil or "" in given goes back to the default.
+// In given, a missing setting stays and nil or "" goes back to the default; a nil argument stays too.
 func (s *ExtensionService) SetForProject(ctx context.Context, project, id string, newOn, newStrict *bool, given map[string]any) error {
 	if err := issue.WriterOf(ctx).Require(PermAdminister, project); err != nil {
 		return err
 	}
-	// a rule is not switched off by whom it restrains
+	// Whoever a rule restrains cannot switch it off.
 	if !isPerson(ctx) {
 		return i18n.Forbidden("err.ext.project_person")
 	}
@@ -766,7 +754,7 @@ func (s *ExtensionService) SetForProject(ctx context.Context, project, id string
 	if err != nil {
 		return err
 	}
-	// an extension that is on already stays switchable when a new version asks for more
+	// An extension that is already on stays switchable when a new version asks for more.
 	if on && (!was || len(changes) > 0) {
 		if _, missing := extension.Effective(settings, values); missing != "" {
 			i := slices.IndexFunc(settings, func(x extension.Setting) bool { return x.Key == missing })

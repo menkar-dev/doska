@@ -36,7 +36,7 @@ func (p fakeTaskProjects) ProjectOf(_ context.Context, id int64) (string, bool, 
 	return v, ok, nil
 }
 
-// scoped == false — принципала нет.
+// scoped == false: there is no principal.
 type fakeRights struct {
 	scoped     bool
 	see, write map[string]bool

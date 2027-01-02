@@ -19,7 +19,7 @@ const (
 	importCellView = 100
 )
 
-// Файл не хранится: каждый вызов получает его заново.
+// The file is not stored: every call receives it again.
 type ImportService struct {
 	reads issue.ImportReads
 	units issue.AdminRepo
@@ -31,14 +31,14 @@ func NewImportService(reads issue.ImportReads, units issue.AdminRepo) *ImportSer
 
 func (s *Service) Import() *ImportService { return s.imports }
 
-// Только глобальный администратор-человек; общий токен, токены агентов и MCP — отказ.
+// Only a global administrator in person; the shared token, agent tokens and MCP are refused.
 func (s *ImportService) Allowed(ctx context.Context) error {
 	w, a := issue.WriterOf(ctx), ActorOf(ctx)
 	ok := a.Via == ViaUI || a.Via == ViaREST
 	if w == nil {
 		ok = a.Via == ViaUI
 	} else {
-		// агенту по личному токену кладётся только пишущий, не принципал
+		// An agent on a personal token is set as writer only, never as principal.
 		ok = ok && w.Admin && issue.PrincipalOf(ctx) != nil
 	}
 	if !ok {
@@ -127,7 +127,7 @@ func importSpec(o ImportOptionsDTO) issue.ImportSpec {
 	}
 }
 
-// Проект назначения может быть ещё не заполнен.
+// The target project may still be empty.
 func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOptionsDTO) (*ImportAnalysisDTO, error) {
 	if err := s.Allowed(ctx); err != nil {
 		return nil, err
@@ -162,7 +162,7 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 		if d, ok := intake.ParseDate(v, p.format, time.UTC); ok {
 			out.Dates.ExampleAs = d.Format("2006-01-02")
 		}
-		// показательнее пример, где сначала день больше 12
+		// A sample with a day above 12 shows the order best.
 		if d, ok := intake.ParseDate(v, p.format, time.UTC); ok && d.Day() > 12 {
 			break
 		}
@@ -229,7 +229,6 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 	if err != nil {
 		return nil, err
 	}
-	// the project the import creates will get the set of a new one
 	if target.New {
 		set = issue.NewProjectTypes(types)
 	}
@@ -317,7 +316,7 @@ func (s *ImportService) Analyze(ctx context.Context, data []byte, o ImportOption
 	return out, nil
 }
 
-// ничего не записывает
+// Preview writes nothing.
 func (s *ImportService) Preview(ctx context.Context, data []byte, o ImportOptionsDTO) (*ImportPreviewDTO, error) {
 	if err := s.Allowed(ctx); err != nil {
 		return nil, err
@@ -370,7 +369,7 @@ func (s *ImportService) Preview(ctx context.Context, data []byte, o ImportOption
 	return out, nil
 }
 
-// то, что показал предпросмотр с отпечатком o.Fingerprint
+// Imports what the preview with o.Fingerprint showed.
 func (s *ImportService) Run(ctx context.Context, data []byte, o ImportOptionsDTO) (*ImportResultDTO, error) {
 	if err := s.Allowed(ctx); err != nil {
 		return nil, err
@@ -402,7 +401,7 @@ func importCounts(p *issue.ImportPlan) ImportCountsDTO {
 	return ImportCountsDTO{s.Comments, s.Links, s.Versions, len(p.NewVersions), s.Attachments}
 }
 
-// второе значение — общее число
+// The second result is the total number.
 func importNotes(lang string, p *issue.ImportPlan) ([]ImportNoteDTO, int) {
 	at := map[string]int{}
 	out := []ImportNoteDTO{}
@@ -423,7 +422,7 @@ func importNotes(lang string, p *issue.ImportPlan) ([]ImportNoteDTO, int) {
 	return out, warnings
 }
 
-// чтобы табличный редактор не исполнил как формулу
+// keeps a spreadsheet from running the cell as a formula
 func sheetCell(v string) string {
 	if v != "" && strings.ContainsRune("=+-@\t\r\n＝＋－＠", []rune(v)[0]) {
 		return "'" + v

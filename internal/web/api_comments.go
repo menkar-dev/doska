@@ -47,7 +47,7 @@ func (a *app) apiCommentEdit(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Author string            `json:"author"`
 		Text   string            `json:"text"`
-		IfSeen map[string]string `json:"if_seen"` // {"text": …} — текст, который видел клиент
+		IfSeen map[string]string `json:"if_seen"` // {"text": …}, the text the client saw
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeErr(w, r, err)
@@ -77,7 +77,7 @@ func (a *app) apiCommentHistory(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, h, err)
 }
 
-// стирает прежние тексты навсегда; по токену — никогда, даже с TASKBOARD_OWNER_BEARER
+// Erases former texts for good. Never by token, even with TASKBOARD_OWNER_BEARER.
 func (a *app) apiCommentPurge(w http.ResponseWriter, r *http.Request) {
 	id, err := entryID(r)
 	if err != nil {
@@ -119,7 +119,7 @@ var idPaging = stdPaging("-created", "created")
 
 var journalPaging = pageSpec{DefaultLimit: 50, MaxLimit: 500, Sorts: []string{"-created", "created"}}
 
-// next_cursor отдаётся обратно с теми же sort и фильтрами
+// next_cursor goes back with the same sort and filters.
 func (a *app) apiJournal(kind string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()

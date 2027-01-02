@@ -10,12 +10,12 @@ import (
 	"testing"
 )
 
-// снимки — с QF_SHOTS
+// Screenshots with QF_SHOTS.
 func TestBrowserQuickFilters(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
 		u.project("shop", "Online shop")
-		// со спринтом шапка в две строки, как у рабочей доски
+		// With a sprint the header takes two lines, as on a working board.
 		sp := u.sprint("shop", "Sprint 12", map[string]any{"start_date": "2026-12-21", "end_date": "2027-01-04", "author": "seed"})
 		for _, x := range []struct{ title, typ, prio, status string }{
 			{"Checkout button does nothing", "bug", "P0", "in_progress"},
@@ -50,7 +50,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		item := func(name string) string {
 			return `[...document.querySelectorAll("[data-qf-id]")].find((b) => b.textContent.trim() === ` + jsq(name) + `)`
 		}
-		// the buttons that are not pinned live in the "Filters" popup
+		// Unpinned buttons live in the "Filters" popup.
 		press := func(name string) {
 			u.js(`(() => { const b = `+item(name)+`; const d = b.closest("details"); if (d) d.open = true; b.focus(); b.click(); })()`, nil)
 		}
@@ -66,7 +66,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 			t.Error("1280x720: the query does not stand between the sprint and the grouping in one line")
 		}
 		shot("board-1280", 1280, 720)
-		// русские подписи длиннее
+		// Russian labels are longer.
 		u.js(`document.cookie = "`+langCookie+`=ru; path=/"`, nil)
 		u.open(board)
 		if with, without, side := top(); with-without > 4 || side > 0 {
@@ -84,7 +84,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.wait("объявлено", `[...document.querySelectorAll('.vh[role="status"]')].some((e) => e.textContent === "2 cards")`)
 		u.Logf("ряд: %s", u.jsStr(`[...document.querySelectorAll(".yt-bhead > *, .yt-bform > *")].map((e) => e.className + " " + Math.round(e.getBoundingClientRect().width) + "@" + Math.round(e.getBoundingClientRect().top)).join("; ")`))
 		u.task("shop", "Fresh card from another tab", map[string]any{"type": "bug", "status": "ready", "sprint": "Sprint 12"})
-		// an open popup holds the refresh back; once closed the board is redrawn and the focus stays
+		// An open popup holds back the refresh; after closing the board is redrawn and focus stays.
 		u.key("Escape")
 		u.wait("фокус переживает обновление доски", cards("3")+` && document.activeElement === document.querySelector(".yt-filters > summary")`)
 		press("P0-P1")
@@ -102,7 +102,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.clickJS(".qf-empty button[data-qf-reset]")
 		u.wait("сброшено", cards("5")+` && !location.search.includes("qf=")`)
 
-		// a filter from the popup is named beside the sprint and counted on "Filters"
+		// A filter from the popup is named beside the sprint and counted on "Filters".
 		press("Bugs")
 		u.wait("баги", cards("3"))
 		chips := `[...document.querySelectorAll(".f-chip")].map((e) => e.textContent.trim()).join(",")`
@@ -113,14 +113,14 @@ func TestBrowserQuickFilters(t *testing.T) {
 		u.nav(func() { u.click(".f-chip") })
 		u.wait("cleared", cards("5")+` && !location.search.includes("qf=") && !document.querySelector(".f-chip")`)
 
-		// the ready-made ones are in the popup like the rest, and named beside it while on
+		// Ready-made filters are in the popup too, and named beside it while on.
 		press("Only my issues")
 		u.wait("mine is on", cards("0")+` && (`+chips+`) === "Only my issues"`)
 		press("Only my issues")
 		u.wait("mine is off", cards("5")+` && !document.querySelector(".f-chip")`)
 		u.key("Escape")
 
-		// every other way of narrowing is named too, and each can be removed
+		// Every other way of narrowing is named too, and each can be removed.
 		u.open(board + "&type=bug&blocked=1&jql=" + url.QueryEscape("priority = P0"))
 		u.wait("all named", `(`+chips+`) === "Bug,Blocked" && document.querySelector("[data-qf-toggle] .vh").textContent.startsWith("2")`)
 		u.wait("the query is in its field, in sight", `(() => { const i = document.querySelector("input[name=jql]"); return i.value === "priority = P0" && i.checkVisibility() && !i.closest("details"); })()`)
@@ -154,7 +154,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 		shot("open-390", 390, 844)
 		u.js(`document.cookie = "`+langCookie+`=en; path=/"`, nil)
 
-		// настройки: ошибка у поля, добавить, порядок, удалить
+		// Settings: field error, add, order, delete.
 		u.viewport(1280, 720)
 		u.open("/settings/projects/shop#quick")
 		names := `[...document.querySelectorAll("[data-quick-id]")].map((r) => r.dataset.name).join(",")`
@@ -175,7 +175,7 @@ func TestBrowserQuickFilters(t *testing.T) {
 	})
 }
 
-// с русскими примерами ряд умещается в строку с «Дорожками», выключенный и включённый
+// With Russian examples the row fits on the line with swimlanes, on and off.
 func TestBrowserQuickFiltersRussian(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
@@ -213,7 +213,7 @@ func TestBrowserQuickFiltersRussian(t *testing.T) {
 	})
 }
 
-// щелчок по разметке прошлого обновления не теряет уже выбранное
+// A click on markup of the previous refresh keeps what was already chosen.
 func TestBrowserQuickFiltersFastClicks(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.login()
@@ -228,7 +228,7 @@ func TestBrowserQuickFiltersFastClicks(t *testing.T) {
 		}
 		u.js(item("Bugs")+`.click()`, nil)
 		u.js(item("P0-P1")+`.click()`, nil)
-		// применилось первое обновление: на разметке нажат один «Bugs», в адресе два
+		// The first refresh has applied: the markup shows one "Bugs" pressed, the address two.
 		u.wait("разметка отстала", `document.querySelectorAll(".board .card").length === 1 && `+item("P0-P1")+`.getAttribute("aria-pressed") === "false"`)
 		u.js(item("Blocked")+`.click()`, nil)
 		u.wait("все три в адресе", `new URLSearchParams(location.search).get("qf").split(",").length === 3`)

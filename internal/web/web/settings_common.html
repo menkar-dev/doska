@@ -1,6 +1,6 @@
 {{define "set-tabs"}}<div class="ps-seg" role="group" aria-label="{{tr "set.tabs"}}"><a href="/settings" {{if eq . "project"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_project"}}</a>{{if isGlobalAdmin}}<a href="/settings/workspace" {{if eq . "workspace"}}class="on" aria-current="page"{{end}}>{{tr "set.tab_workspace"}}</a><a href="/settings/users" {{if eq . "users"}}class="on" aria-current="page"{{end}}>{{tr "users.title"}}</a><a href="/settings/permissions" {{if eq . "permissions"}}class="on" aria-current="page"{{end}}>{{tr "prm.title"}}</a>{{end}}</div>{{end}}
 
-{{/* токен виден один раз, в dlg-token-once */}}
+{{/* a token is shown once, in dlg-token-once */}}
 {{define "owner-pw"}}<div class="ps-opt ps-block" id="owner-password">
   <b>{{tr "users.first_pw"}}</b>
   <p>{{tr "users.first_pw.why"}}</p>
@@ -137,7 +137,7 @@
 </dialog>
 {{end}}
 
-{{/* список перерисовывает settings.js, вырезая его из свежей страницы */}}
+{{/* settings.js redraws the list by cutting it out of a freshly loaded page */}}
 {{define "quick-filters"}}<section class="ps-sec" id="quick" data-sec="quick" data-quick="{{.Project}}" aria-labelledby="h-quick">
   <header><h2 id="h-quick">{{tr "set.quick_title"}}</h2><p>{{if .Project}}{{tr "set.quick_sub"}}{{else}}{{tr "set.quick_sub_ws"}}{{end}}</p></header>
   <div class="body" data-quick-list>

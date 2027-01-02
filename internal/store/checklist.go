@@ -1,6 +1,6 @@
 package store
 
-// Пункты своих списков — в каждой задаче: tasks.custom[поле]; проект только включает список и задаёт режим.
+// Items of custom lists live in tasks.custom[field]; a project only turns a list on and sets its mode.
 
 import (
 	"context"
@@ -49,7 +49,7 @@ func checklistViews(fs map[string]*checklistField, project string) map[string]Ch
 	return out
 }
 
-// Проект с обоими выключенными списками JSON не меняет.
+// A project with both lists off leaves the JSON unchanged.
 func decorateChecklists(ctx context.Context, q Querier, tasks []*Task) error {
 	fs, values, err := loadFields(ctx, q)
 	if err != nil {
@@ -104,7 +104,7 @@ func checklistBlock(items []ChecklistItemState) *ChecklistBlock {
 	return b
 }
 
-// Шаблоны пунктов прежней модели лежали в настройках проектов.
+// Item templates of the former model were kept in the project settings.
 func (s *Store) DropChecklistTemplates(ctx context.Context) error {
 	return s.Write(ctx, func(tx *sql.Tx) error {
 		fs, err := LoadChecklistFields(ctx, tx)

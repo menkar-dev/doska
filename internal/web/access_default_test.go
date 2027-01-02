@@ -13,7 +13,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// расширение списка — осознанная правка этого теста
+// Adding a route to the open list means editing this test on purpose.
 func TestOpenRoutesList(t *testing.T) {
 	want := []string{"GET /login", "POST /login", "GET /login/code", "POST /login/code", "GET /static/style.css"}
 	if !slices.Equal(openRoutes, want) {
@@ -156,7 +156,7 @@ func TestStaticAndPingWithSession(t *testing.T) {
 	}
 }
 
-// стучится на loopback, а называется именем из ALLOWED_HOSTS
+// The check dials loopback but sends a name from ALLOWED_HOSTS.
 func TestHealthRequest(t *testing.T) {
 	req, err := HealthRequest(":8080", []string{"*", "board.example"}, "s")
 	if err != nil {

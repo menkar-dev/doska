@@ -1,4 +1,4 @@
-// Разметка сервера — источник правды: выбор клиента лежит в localStorage и накладывается после каждой подмены #main.
+// The server markup is the truth: the choice kept in localStorage is applied over it after every swap of #main.
 (function () {
   "use strict";
   const T = window.t;
@@ -7,14 +7,14 @@
   if (!TB || !main.querySelector("[data-board]")) return;
   const LS = {
     get(k, d) { try { const v = localStorage.getItem("tb.board." + k); return v === null ? d : v; } catch (_) { return d; } },
-    set(k, v) { try { localStorage.setItem("tb.board." + k, v); } catch (_) { /* приватный режим */ } },
+    set(k, v) { try { localStorage.setItem("tb.board." + k, v); } catch (_) { /* private mode */ } },
   };
   const list = (k) => { try { const v = JSON.parse(LS.get(k, "[]")); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
   const wrap = () => main.querySelector("[data-board]");
   const board = () => main.querySelector(".board");
   const params = () => new URLSearchParams(location.search);
 
-  // выбор из localStorage старой версии один раз переезжает в куку
+  // a choice an older version kept in localStorage moves to a cookie once
   const setCookie = (name, v) => { document.cookie = "tb_" + name + "=" + encodeURIComponent(v) + "; path=/; max-age=31536000; SameSite=Lax"; };
   const hasCookie = (name) => document.cookie.split("; ").some((c) => c.startsWith("tb_" + name + "="));
   for (const k of ["lanes", "size"]) if (!hasCookie(k)) { const v = LS.get(k, ""); if (v) setCookie(k, v); }
@@ -22,7 +22,7 @@
   function setSize(size, remember) {
     const b = board();
     if (!b) return;
-    if (!/^[sml]$/.test(size)) size = "m"; // из адреса или localStorage — непроверенное
+    if (!/^[sml]$/.test(size)) size = "m"; // from the address or localStorage, so unchecked
     b.classList.remove("s", "m", "l");
     b.classList.add(size);
     b.dataset.size = size;
@@ -135,7 +135,7 @@
     const col = e.target.closest("button[data-collapse]");
     if (col) {
       toggleCol(col);
-      // кнопка скрылась — фокус на парную, иначе упадёт на body
+      // the button got hidden: focus its pair, or it falls to body
       const h = col.closest(".colh");
       const next = h && h.querySelector(col.classList.contains("cc") ? ".vt" : ".cc");
       if (next) next.focus();
@@ -191,7 +191,7 @@
     }
   });
 
-  // Backlog → To Do одним шагом (правило сервера), в другую колонку — дальше обычным переходом
+  // Backlog to To Do is one step (a server rule), further columns take the usual transition
   let drag = null;
   const sprintID = () => (wrap() || {}).dataset ? wrap().dataset.sprintId : "";
   main.addEventListener("dragstart", (e) => {
@@ -253,7 +253,7 @@
     TB.say(T("js.board.added", handle, name));
   }
 
-  // Быстрые фильтры: включённые — в адресе.
+  // Quick filters: the ones turned on are in the address.
   const qfBox = () => main.querySelector("[data-qf]");
   const qfOn = () => [...main.querySelectorAll("[data-qf-id][aria-pressed=true]")].map((b) => b.dataset.qfId);
   function qfURL(ids) {
@@ -262,7 +262,7 @@
     const s = p.toString();
     return location.pathname + (s ? "?" + s : "");
   }
-  // подмена разметки роняет фокус с кнопки ряда
+  // replacing the markup drops focus from a button of the row
   function qfFocused() {
     const a = document.activeElement;
     if (!a || !a.closest("[data-qf]")) return "";
@@ -273,7 +273,7 @@
     const box = qfBox();
     if (!box) return;
     const b = box.querySelector(sel);
-    // hidden in the closed popup — the focus goes to "Filters"
+    // hidden in the closed popup, so the focus goes to "Filters"
     (b && b.checkVisibility() ? b : box.querySelector("[data-qf-toggle]")).focus({ preventScroll: true });
   }
   const live = document.createElement("div");
@@ -302,7 +302,7 @@
     const item = e.target.closest("[data-qf-id]");
     if (item) {
       const id = item.dataset.qfId;
-      // разметка может отставать от щелчков: набор — из адреса
+      // the markup may lag behind the clicks, so the set comes from the address
       const cur = (params().get("qf") || "").split(",").filter(Boolean);
       qfGo(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id], id);
       return;
@@ -311,6 +311,6 @@
   });
 
   apply();
-  // номера, которых доска не приняла, из адреса уходят; только при загрузке — позднее адрес новее разметки
+  // numbers the board refused leave the address, on load only: later the address is newer than the markup
   if (qfBox() && (params().get("qf") || "") !== qfOn().join(",")) history.replaceState(null, "", qfURL(qfOn()));
 })();

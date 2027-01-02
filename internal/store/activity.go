@@ -11,8 +11,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// actGroupWindow — события одного автора ближе этого — одна правка: PATCH
-// пишет их одной транзакцией, но метки времени могут разойтись на миллисекунды.
+// Events of one author this close are one edit: a PATCH writes them at slightly different times.
 const actGroupWindow = 2 * time.Second
 
 var actFieldNames = map[string]string{
@@ -36,8 +35,7 @@ var actFieldNames = map[string]string{
 	"Ссылки":      "References",
 }
 
-// reActField — начало «Поле: » известного поля; по нему же режется
-// составное событие «Спринт: — → Sprint 4, Статус: Backlog → To Do».
+// reActField matches "Field: " of a known field and also splits a joined event.
 var reActField = func() *regexp.Regexp {
 	var names []string
 	for k := range actFieldNames {
@@ -99,8 +97,7 @@ func BuildActivity(log []Entry, work []*Worklog) ActivityView {
 		a.Items = append(a.Items, ActItem{Kind: "time", Author: w.Author, At: w.CreatedAt, Work: w})
 		a.Times++
 	}
-	// Метки времени одного формата — строки сравниваются как время; журнал
-	// работ вплетается по времени записи, порядок журнала внутри сохраняется.
+	// Timestamps share one format, so strings sort as time. The stable sort keeps the journal order.
 	sort.SliceStable(a.Items, func(i, j int) bool { return a.Items[i].At < a.Items[j].At })
 	return a
 }
@@ -133,7 +130,7 @@ func evChanges(lang string, m i18n.M) []actChange {
 		}
 		return fmt.Sprint(a)
 	}
-	at := func(i int) any { // аргументы из базы: длина не гарантирована
+	at := func(i int) any { // arguments come from the database, their number is not guaranteed
 		if i < len(m.Args) {
 			return m.Args[i]
 		}
@@ -205,7 +202,7 @@ func fieldRef(key string) string {
 }
 
 func ParseEvent(text string) []actChange {
-	// Описание и ссылки: «Описание — изменено. Прежний текст:\n…» / «— добавлено».
+	// Description and links: "Описание — изменено. Прежний текст:\n…" or "— добавлено".
 	for ru, en := range map[string]string{"Описание": "Description", "Ссылки": "References"} {
 		if !strings.HasPrefix(text, ru+" — ") {
 			continue
@@ -224,8 +221,7 @@ func ParseEvent(text string) []actChange {
 	if len(locs) == 0 || locs[0][0] != 0 {
 		return []actChange{{Text: text}}
 	}
-	// Составное событие пишет только перенос в спринт («Спринт: …, Статус: …»);
-	// в остальных «, Поле: » — часть значения (заголовок, метки).
+	// Only a move to a sprint writes a joined event; elsewhere ", Field: " is part of the value.
 	if text[locs[0][2]:locs[0][3]] != "Спринт" {
 		locs = locs[:1]
 	}
@@ -241,7 +237,7 @@ func ParseEvent(text string) []actChange {
 			return []actChange{{Text: text}}
 		}
 		c := actChange{Field: actFieldNames[field], From: from, To: to}
-		// «(причина)» в конце — пояснение к правке, не часть значения.
+		// a trailing "(reason)" explains the edit and is not part of the value
 		if j := strings.LastIndex(to, " ("); j > 0 && strings.HasSuffix(to, ")") && field != "Заголовок" {
 			c.To, c.Note = to[:j], to[j+2:len(to)-1]
 		}

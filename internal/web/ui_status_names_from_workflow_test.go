@@ -29,7 +29,7 @@ var (
 	dorDod         = regexp.MustCompile(`Definition of (Done|Ready)`)
 )
 
-// подсказка значка статуса (.pill) называет категорию — словарь движка
+// A status pill tooltip names the category from the engine's dictionary.
 func (u *U) visibleText(root string) string {
 	return u.jsStr(`(() => { const r = document.querySelector(` + jsq(root) + `), p = [r.innerText];
   r.querySelectorAll("[title],[aria-label],[placeholder]").forEach(e => p.push(e.classList.contains("pill") ? "" : e.title, e.getAttribute("aria-label"), e.getAttribute("placeholder")));
@@ -38,7 +38,7 @@ func (u *U) visibleText(root string) string {
 }
 
 func TestBrowserStatusNamesFromWorkflow(t *testing.T) {
-	// любое «Backlog»/«Бэклог» на странице — зашитое
+	// Any "Backlog" or "Бэклог" on the page is hardcoded.
 	renamePlace(t, map[string]string{"": "Stockpile", "mid": "Stockpile", "gen": "Stockpile", "acc": "Stockpile", "prep": "Stockpile"}, map[string]string{"": "Резерв", "mid": "резерв", "gen": "резерва", "acc": "резерв", "prep": "резерве"})
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Renamed", renamedStatuses, nil)
@@ -130,7 +130,7 @@ func TestBrowserStatusNamesFromWorkflow(t *testing.T) {
 			u.key("Escape")
 		}
 
-		u.pickLang("en") // обратно на en
+		u.pickLang("en") // back to en
 		u.open("/sprints/plan?project=ren")
 		u.click(u.planRow(inSprint.ID) + " button[data-plan-remove]")
 		u.waitToast("is back in Stockpile", false)

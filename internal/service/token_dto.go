@@ -2,7 +2,7 @@ package service
 
 import "github.com/menkar-dev/doska/internal/issue"
 
-// без секрета и хэша, только префикс
+// no secret and no hash, only the prefix
 type TokenDTO struct {
 	ID         int64  `json:"id"`
 	UserID     int64  `json:"user_id"`
@@ -14,11 +14,11 @@ type TokenDTO struct {
 	RevokedAt  string `json:"revoked_at,omitempty"`
 }
 
-// токен целиком, один раз
+// the whole token, once
 type IssuedTokenDTO struct {
 	TokenDTO
 	Token string `json:"token"`
-	// ролей у него ещё нет
+	// it has no roles yet
 	NewAgent bool `json:"-"`
 }
 

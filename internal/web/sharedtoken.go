@@ -8,16 +8,16 @@ import (
 	"strings"
 )
 
-// without TASKBOARD_TOKEN there is no shared token in any mode
+// Without TASKBOARD_TOKEN there is no shared token in any mode.
 type SharedTokenMode string
 
 const (
-	SharedOn   SharedTokenMode = "on"   // записи считаются по author
-	SharedWarn SharedTokenMode = "warn" // каждый запрос — в лог и в учёт
-	SharedOff  SharedTokenMode = "off"  // 401 с подсказкой про личный токен
+	SharedOn   SharedTokenMode = "on"   // writes are counted by author
+	SharedWarn SharedTokenMode = "warn" // each request goes to the log and the usage count
+	SharedOff  SharedTokenMode = "off"  // 401 with a hint about personal tokens
 )
 
-// пусто — on
+// empty means on
 func ParseSharedTokenMode(v string) (SharedTokenMode, error) {
 	switch m := SharedTokenMode(strings.ToLower(strings.TrimSpace(v))); m {
 	case "":
@@ -43,7 +43,7 @@ func (c Config) sharedRefused(r *http.Request) bool {
 	return ok && equalSecret(strings.TrimSpace(v), c.Token)
 }
 
-// заполняют guard'ы, разобравшие тело; пишет в лог requireAuth
+// filled by the guards that parse the body, logged by requireAuth
 type sharedUse struct{ authors, tools []string }
 
 type sharedUseKey struct{}
@@ -61,7 +61,7 @@ func noteShared(ctx context.Context, author, tool string) {
 	}
 }
 
-// %q — чтобы присланное не подделало соседнюю строку
+// %q keeps client input from forging a neighboring line
 func (c Config) logShared(accepted bool, r *http.Request, u *sharedUse) {
 	log.Printf("общий токен (принят: %t): %s %q, author %q, инструменты %q, клиент %q, %s",
 		accepted, r.Method, cut(r.URL.Path, 200), cut(strings.Join(u.authors, ","), 200), cut(strings.Join(u.tools, ","), 200),

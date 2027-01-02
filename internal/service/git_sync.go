@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	// per repository and round: branches read, test results, and open pull requests that left the latest list
+	// per repository and round: branches, test results, and open pull requests that left the latest list
 	gitBranchesMax = 10
 	gitTestsMax    = 20
 	gitAskMax      = 10
-	// a refused token is not offered again every round
+	// a refused token is not tried again every round
 	gitTokenRetry = time.Hour
 )
 
@@ -28,14 +28,14 @@ type gitHub struct {
 
 	mu        sync.Mutex
 	notBefore map[string]time.Time // by token
-	asked     map[int64]int        // the last number asked for, by connection
+	asked     map[int64]int        // the last pull request asked for, by connection
 }
 
 func newGitHub(key string, servers ...GitServer) *gitHub {
 	return &gitHub{key: key, servers: servers, kick: make(chan string, 64), notBefore: map[string]time.Time{}, asked: map[int64]int{}}
 }
 
-// UseServers gives the service its way out; without a key no token is stored and nothing is read.
+// Without a key no token is stored and nothing is read.
 func (s *GitService) UseServers(key string, servers ...GitServer) { s.hub = newGitHub(key, servers...) }
 
 func (s *GitService) server(id string) GitServer {
@@ -54,9 +54,9 @@ func (s *GitService) pullURL(server, path string, number int) (string, string) {
 	return "", ""
 }
 
-// gitToken is an opened token and what a reading with it must still find stored.
+// An opened token and what must still be stored for a reading with it.
 type gitToken struct {
-	id     string // for the waiting
+	id     string // for those waiting
 	clear  string
 	sealed string
 	common bool
@@ -87,7 +87,7 @@ func (s *GitService) kickRead(project string) {
 	}
 }
 
-// commonToken: nil without one; bad says that the stored one does not open.
+// Returns nil without a token; bad says the stored one does not open.
 func (s *GitService) commonToken(ctx context.Context, server string) (t *gitToken, stored *issue.GitServerToken, bad bool, err error) {
 	stored, found, err := s.repo.GitServerToken(ctx, server)
 	if err != nil || !found {
@@ -112,7 +112,7 @@ func (s *GitService) ownToken(ctx context.Context, project, server string) (t *g
 	return &gitToken{id: "project:" + project + ":" + server, clear: clear, sealed: sealed}, true, false, nil
 }
 
-// Start polls until the context ends; the channel closes once nothing of it touches the database.
+// The channel closes once nothing of the poller touches the database.
 func (s *GitService) Start(ctx context.Context) <-chan struct{} {
 	done := make(chan struct{})
 	if s.hub.key == "" {
@@ -138,7 +138,6 @@ func (s *GitService) Start(ctx context.Context) <-chan struct{} {
 	return done
 }
 
-// Poll reads every repository of every project.
 func (s *GitService) Poll(ctx context.Context) {
 	if s.hub.key != "" {
 		s.poll(ctx, "")
@@ -153,7 +152,7 @@ func (s *GitService) poll(ctx context.Context, only string) {
 	}
 }
 
-// pollServer returns only the board's own failures; the server's are stored for the settings.
+// Returns only the board's own failures; the server's are stored for the settings.
 func (s *GitService) pollServer(ctx context.Context, g GitServer, only string) error {
 	id := g.About().ID
 	projects, err := s.repo.GitRemoteProjects(ctx, id)
@@ -190,7 +189,7 @@ func (s *GitService) pollProject(ctx context.Context, g GitServer, project strin
 	}
 	var units []*issue.GitUnit
 	for _, u := range issue.FoldGitRemotes(rows) {
-		// the path goes into addresses: what does not pass the connector is not asked
+		// The path goes into addresses, so one the connector rejects is not asked.
 		if _, ok := g.ParseRepo(u.Path); ok && u.Server == server {
 			units = append(units, u)
 		}
@@ -265,7 +264,7 @@ func (s *GitService) pollProject(ctx context.Context, g GitServer, project strin
 	return nil
 }
 
-// retireOwnToken removes the former token once the common one may read all that the repositories of the project hold.
+// The former token goes once the common one may read everything the project's repositories hold.
 func (s *GitService) retireOwnToken(ctx context.Context, g GitServer, project string, common *gitToken, units []*issue.GitUnit) error {
 	for _, u := range units {
 		access, err := g.Check(ctx, common.clear, u.Path)
@@ -289,7 +288,7 @@ type gitResult struct {
 
 func (r *gitResult) clean() bool { return r.code == "" && len(r.missing) == 0 }
 
-// fail notes an error of the server and says whether to go on with this repository.
+// fail records a server error and says whether to go on with this repository.
 func (r *gitResult) fail(err error) bool {
 	var missing gitserver.MissingError
 	var limit gitserver.LimitError
@@ -318,13 +317,13 @@ func gitErrorCode(err error) string {
 	return gitserver.ErrNetwork.Error()
 }
 
-// readRepo returns an error only for the board's own failures.
+// Returns an error only for the board's own failures.
 func (s *GitService) readRepo(ctx context.Context, g GitServer, token string, at issue.GitReading, m issue.GitRemoteRow) (*gitResult, error) {
 	out := &gitResult{}
 	pulls, failed := g.Pulls(ctx, token, at.Path)
 	var kept []issue.GitPull
 	goOn := out.fail(failed)
-	// a list that came is applied even when the limit is nearly spent
+	// A list that arrived is applied even when the rate limit is nearly spent.
 	if pulls != nil {
 		out.read = true
 		if goOn {
@@ -364,7 +363,7 @@ func (s *GitService) readRepo(ctx context.Context, g GitServer, token string, at
 }
 
 func (s *GitService) readTests(ctx context.Context, g GitServer, token string, at issue.GitReading, m issue.GitRemoteRow, kept []issue.GitPull, out *gitResult) error {
-	// open ones first: their results still change
+	// Open ones come first, their results still change.
 	slices.SortStableFunc(kept, func(a, b issue.GitPull) int {
 		open := func(p issue.GitPull) int {
 			if p.State == gitserver.Open {
@@ -394,7 +393,7 @@ func (s *GitService) readTests(ctx context.Context, g GitServer, token string, a
 			}
 		}
 	}
-	// no result was asked for: a permission noted as lacking is asked about again, so that a repaired token shows
+	// A permission noted as missing is asked again even with no results due, so a repaired token shows.
 	if asked == 0 && slices.ContainsFunc(m.Missing, testPermission) {
 		access, failed := g.Check(ctx, token, at.Path)
 		if out.fail(failed) {
@@ -410,7 +409,7 @@ func (s *GitService) readTests(ctx context.Context, g GitServer, token string, a
 
 func testPermission(p string) bool { return p == gitserver.PermRuns || p == gitserver.PermStatuses }
 
-// openBeyond asks by number for the pull requests kept as open that left the latest list, a few a round in turn.
+// openBeyond asks by number for open pull requests that left the latest list, a few per round in turn.
 func (s *GitService) openBeyond(ctx context.Context, g GitServer, token string, at issue.GitReading, read []gitserver.Pull, result *gitResult) (out []gitserver.Pull, err error) {
 	open, err := s.repo.GitOpenPulls(ctx, at.Repo)
 	if err != nil {

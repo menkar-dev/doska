@@ -16,7 +16,7 @@ import (
 
 const BulkMax = 500
 
-// Перечень параметров живёт в jql: хук ставит store.
+// store sets this hook; jql owns the list of parameters.
 var BulkNothing = func() error {
 	panic("issue.BulkNothing не задан: его ставит store.init (текст — из реестра полей jql)")
 }
@@ -28,15 +28,14 @@ type BulkFailure struct {
 	// Standard rules that refused or warned, by name.
 	Rules []string `json:"rules,omitempty"`
 	Err   error    `json:"-"`
-	// Ответ — 409, а не 400: клиент перечитывает и повторяет.
+	// The answer is 409 rather than 400: the client reads again and retries.
 	Conflict bool `json:"conflict,omitempty"`
-	// Ответ — 409.
-	Warnings []string    `json:"warnings,omitempty"`
-	Unmet    []UnmetList `json:"unmet,omitempty"`
-	// Extensions that refused this issue, and the status it was refused.
-	Refused []RefusedItem `json:"refused,omitempty"`
-	To      string        `json:"to,omitempty"`
-	Event   string        `json:"event,omitempty"` // what was refused: create, status, sprint.enter, sprint.leave
+	// The answer is 409.
+	Warnings []string      `json:"warnings,omitempty"`
+	Unmet    []UnmetList   `json:"unmet,omitempty"`
+	Refused  []RefusedItem `json:"refused,omitempty"`
+	To       string        `json:"to,omitempty"`
+	Event    string        `json:"event,omitempty"` // create, status, sprint.enter or sprint.leave
 }
 
 func FailureOf(id int64, err error) BulkFailure {
@@ -75,7 +74,8 @@ func (e *BulkError) LocalFailures(lang string) []BulkFailure {
 
 func (e *BulkError) Unwrap() error { return i18n.ErrInvalid }
 
-// errCode проверяет ErrConflict раньше ErrInvalid; warn даёт 409, только когда жёстких отказов нет, иначе повтор с ack_warnings ответил бы 400.
+// errCode checks ErrConflict before ErrInvalid. A warning gives 409 only without a hard refusal,
+// or the retry with ack_warnings would answer 400.
 func (e *BulkError) Is(target error) bool {
 	if target != i18n.ErrConflict {
 		return false
@@ -94,30 +94,28 @@ func (e *BulkError) Is(target error) bool {
 	return soft && !hard
 }
 
-// sprint и fix_version "" — «не менять»; снять: "backlog" / "none".
+// "" keeps sprint and fix_version; "backlog" and "none" clear them.
 type BulkInput struct {
 	IDs          []int64  `json:"-"`
 	Status       string   `json:"status"`
 	Category     string   `json:"category"`
 	Assignee     *string  `json:"assignee"`
 	Priority     string   `json:"priority"`
-	Sprint       string   `json:"sprint"`      // номер, имя, active; backlog — убрать из спринта
-	FixVersion   string   `json:"fix_version"` // номер, имя; none — снять
+	Sprint       string   `json:"sprint"`      // number, name or active; backlog removes from the sprint
+	FixVersion   string   `json:"fix_version"` // number or name; none clears it
 	AddLabels    []string `json:"add_labels"`
 	RemoveLabels []string `json:"remove_labels"`
 	CreateLabels bool     `json:"create_labels"`
-	Type         string   `json:"type"`     // task, bug, story, epic, subtask — правила смены типа те же, что у PATCH
-	Estimate     *int     `json:"estimate"` // SP из шкалы; 0 — снять оценку
-	Parent       FlexRef  `json:"parent"`   // номер или ключ родителя; none, 0 или "-" — снять
+	Type         string   `json:"type"`     // task, bug, story, epic or subtask; the rules of PATCH apply
+	Estimate     *int     `json:"estimate"` // SP from the scale; 0 clears it
+	Parent       FlexRef  `json:"parent"`   // number or key; none, 0 or "-" clears it
 	Comment      string   `json:"comment"`
 	Author       string   `json:"author"`
-	// Те же проверки в откатываемой транзакции: без записи, истории и уведомлений.
-	DryRun      bool `json:"dry_run"`
-	AckWarnings bool `json:"ack_warnings"`
-	// by issue id; an issue changed since then refuses the batch
-	IfUpdatedAt map[string]string `json:"if_updated_at"`
-	// custom field values set on every issue
-	Fields map[string]json.RawMessage `json:"fields"`
+	// The same checks in a rolled-back transaction: nothing is written or notified.
+	DryRun      bool                       `json:"dry_run"`
+	AckWarnings bool                       `json:"ack_warnings"`
+	IfUpdatedAt map[string]string          `json:"if_updated_at"`
+	Fields      map[string]json.RawMessage `json:"fields"`
 }
 
 type FlexRef string
@@ -156,7 +154,7 @@ type SprintDelta struct {
 	TasksBefore int     `json:"tasks_before"`
 	TasksAfter  int     `json:"tasks_after"`
 	Capacity    *int    `json:"capacity,omitempty"`
-	Velocity    float64 `json:"velocity,omitempty"` // по трём последним закрытым спринтам
+	Velocity    float64 `json:"velocity,omitempty"` // over the last three closed sprints
 }
 
 type Load struct{ Points, Tasks int }
@@ -169,18 +167,17 @@ type SprintHead struct {
 
 type Batch struct {
 	IDs      []int64
-	Category string // вместо статуса
+	Category string // instead of a status
 	Ack, Dry bool
-	// Отказы идут списком в пакет.
+	// Its failures are listed with those of the batch.
 	Before func(Tx) ([]BulkFailure, error)
 	Patch  func(cur *State) Patch
-	// пусто — edit
-	Perms []string
-	// The assignee the batch sets, for the rights it brings.
+	// empty means edit
+	Perms    []string
 	Assignee *string
-	// Moves: the patches change a status, so the rules will want the git facts.
+	// Set when a patch changes a status, so the rules will need the git facts.
 	Moves bool
-	// Do takes the place of Patch where the change is not an edit.
+	// Do replaces Patch where the change is not an edit.
 	Do func(context.Context, Tx, *State) error
 }
 
@@ -192,7 +189,7 @@ type BatchOut struct {
 
 var errDryRun = errors.New("dry run")
 
-// Порядок отказов: взаимоисключение, метки, права на цели, пустая правка, затем проверки списка.
+// Refusals come in this order: exclusive options, labels, rights on targets, empty edit, then the list.
 func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	ctx = Guarded(ctx)
 	if in.Status != "" && in.Category != "" {
@@ -233,7 +230,7 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	}
 	if in.Estimate != nil {
 		n := *in.Estimate
-		p.Points = &n // 0 — снять; шкалу проверяет правка
+		p.Points = &n // 0 clears it; the edit checks the scale
 	}
 	if v := strings.TrimSpace(string(in.Parent)); v != "" {
 		v = strings.TrimSpace(strings.TrimPrefix(v, "#"))
@@ -259,11 +256,11 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	}
 	asked := p
 	if in.Category != "" {
-		asked.Status = &in.Category // категория — та же смена статуса, сам статус у каждой задачи свой
+		asked.Status = &in.Category // a category is a status change, each issue gets its own status
 	}
 	b := Batch{IDs: in.IDs, Category: in.Category, Ack: in.AckWarnings, Dry: in.DryRun, Perms: PatchPerms(asked), Assignee: in.Assignee,
 		Moves: p.Status != nil || in.Category != "" || p.Sprint != nil}
-	// Метки ложатся в правку каждой задачи отдельно (b.Patch), в p их нет.
+	// Labels go into the patch of each issue (b.Patch), not into p.
 	if (len(add) > 0 || len(remove) > 0) && !slices.Contains(b.Perms, PermEdit) {
 		b.Perms = append(b.Perms, PermEdit)
 	}
@@ -293,7 +290,8 @@ func Bulk(ctx context.Context, r Repo, in BulkInput) (*BatchOut, error) {
 	return RunBatch(ctx, r, b)
 }
 
-// Отказ одной задачи откатывает только её точку сохранения, проверка остальных продолжается; есть отказы — откат всего пакета.
+// A refusal rolls back only the savepoint of that issue and the others are still checked.
+// Any refusal rolls back the whole batch.
 func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 	if len(b.IDs) == 0 {
 		return nil, i18n.Invalid("err.bulk.empty_list")
@@ -354,7 +352,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 			if err != nil {
 				return err
 			}
-			// Current отдаёт задачу без меток.
+			// Current returns the issue without labels.
 			if cur.Tags, err = tx.Tags(ctx, id); err != nil {
 				return err
 			}
@@ -371,7 +369,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 			}
 			var warned []string
 			one.AckWarnings = one.AckWarnings || b.Ack
-			// the labels are read already: the rules need not read them again
+			// spares the rules a second read of the labels
 			known := context.WithValue(ctx, knownTagsKey{}, append([]string{}, cur.Tags...))
 			apply := func() error { return Apply(known, tx, id, one, &warned) }
 			if b.Do != nil {
@@ -410,7 +408,7 @@ func RunBatch(ctx context.Context, r Repo, b Batch) (*BatchOut, error) {
 					uniq = append(uniq, id)
 				}
 			}
-			// Читать здесь: транзакция откатится.
+			// Read here, because the transaction is rolled back.
 			if out.Preview, err = tx.Preview(ctx, uniq); err != nil {
 				return err
 			}
@@ -456,7 +454,7 @@ func sprintDeltas(ctx context.Context, tx Tx, before map[int64]Load) ([]SprintDe
 	return out, nil
 }
 
-// Если из текущего не дойти — первый статус категории: правка откажет с перечнем разрешённого.
+// If the category cannot be reached, its first status is returned and the edit refuses with the allowed list.
 func statusForCategory(ctx context.Context, tx Tx, cur *State, cat string) (string, error) {
 	if cur.Category == cat {
 		return cur.Status, nil

@@ -51,11 +51,10 @@ func TestSavedVersionWaitsToBeInstalled(t *testing.T) {
 	e := newExtEnv(t)
 	id := e.card(t, "x")
 	e.save(t, edFiles("1.0.0", edRefuse, edCase), true, 201)
-	e.save(t, edFiles("1.0.0", edRefuse, edCase), true, 409) // the id is taken
+	e.save(t, edFiles("1.0.0", edRefuse, edCase), true, 409)
 	if page := string(e.owner.want(t, "GET", "/settings/workspace", nil, 200)); !strings.Contains(page, "Not installed") || !strings.Contains(page, "/settings/extensions/note") {
 		t.Error("a saved rule is not in the list")
 	}
-	// it is nowhere a project could turn it on
 	e.owner.want(t, "PUT", "/api/v1/projects/infra/extensions/note", map[string]any{"on": true}, 404)
 	if got := string(e.owner.want(t, "GET", "/api/v1/projects/infra/extensions", nil, 200)); strings.Contains(got, "note") {
 		t.Errorf("a project is offered what is not installed: %s", got)
@@ -67,7 +66,6 @@ func TestSavedVersionWaitsToBeInstalled(t *testing.T) {
 		t.Errorf("installed: %s", got)
 	}
 
-	// the next one changes nothing until it is installed
 	e.save(t, edFiles("1.0.0", `return`, edCase), false, 409)
 	e.save(t, edFiles("1.1.0", `return`, edCase), false, 201)
 	e.save(t, edFiles("1.1.0", `return`, edCase), false, 201)
@@ -91,7 +89,7 @@ func TestSavedVersionWaitsToBeInstalled(t *testing.T) {
 	e.owner.want(t, "PUT", "/api/v1/extensions/note", map[string]any{"version": e.seq(t, "1.0.0")}, 200)
 	e.move(t, id, "review", false, 400)
 
-	// the tests are kept with the code, and the package without them is the same package
+	// Tests are kept with the code, and the package without them is the same package.
 	if got := string(e.owner.want(t, "GET", "/api/v1/extensions/note/versions/"+e.seq(t, "1.0.0"), nil, 200)); !strings.Contains(got, "tests/rule.lua") {
 		t.Errorf("the source: %s", got)
 	}
@@ -137,8 +135,8 @@ func TestEditorChecksAndRunsTests(t *testing.T) {
 	}
 }
 
-// Code that does not end is cut by the limit. The board goes on writing meanwhile, a second run of the same person is
-// refused.
+// The limit cuts code that never ends. The board keeps writing meanwhile, and a second run by the same
+// person is refused.
 func TestHangingTestsDoNotHoldTheBoard(t *testing.T) {
 	e := newExtEnv(t)
 	id := e.card(t, "x")
@@ -162,7 +160,7 @@ func TestHangingTestsDoNotHoldTheBoard(t *testing.T) {
 			t.Errorf("a write waited %v", d)
 		}
 	}
-	// a test file has a second: the two runs of a pair meet
+	// A test file gets a second, so the two runs of a pair overlap.
 	hanging := edFiles("1", "return", `while true do end`)
 	first, second := run(hanging), run(hanging)
 	var got []answer
@@ -182,7 +180,7 @@ func TestHangingTestsDoNotHoldTheBoard(t *testing.T) {
 			t.Errorf("%d writes in the time of the run", writes)
 		}
 	}
-	// the refused one is back first
+	// The refused one returns first.
 	if got[0].code != http.StatusConflict || got[1].code != 200 || !strings.Contains(got[1].out, `"problem":{`) {
 		t.Errorf("two runs at once: %+v", got)
 	}
@@ -223,7 +221,7 @@ func TestOnlyAPersonWhoAdministersTheBoardEdits(t *testing.T) {
 	}
 	lead.want(t, "GET", "/settings/new-rule", nil, 403)
 
-	// a project administrator reads what is installed, and only the code of it
+	// A project administrator reads only the code of what is installed.
 	e.save(t, edFiles("1.0.0", edRefuse, edCase), true, 201)
 	lead.want(t, "GET", "/settings/extensions/note", nil, 404)
 	seq := e.seq(t, "1.0.0")
@@ -242,7 +240,7 @@ func TestOnlyAPersonWhoAdministersTheBoardEdits(t *testing.T) {
 		mem.want(t, "GET", at, nil, 403)
 	}
 
-	// what is saved and not installed is for who installs: neither a project administrator nor the shared token reads it
+	// Saved, uninstalled code is for installers: neither a project administrator nor the shared token reads it.
 	e.save(t, edFiles("1.1.0", "return", edCase), false, 201)
 	draft := edFiles("0.1.0", "return", edCase)
 	draft[0].Text = strings.Replace(draft[0].Text, `"note"`, `"draft"`, 1)
@@ -270,7 +268,7 @@ func TestOnlyAPersonWhoAdministersTheBoardEdits(t *testing.T) {
 	}
 	e.owner.want(t, "PUT", "/api/v1/extensions/draft", map[string]any{"enabled": false}, 404)
 
-	// a process of a project out of sight is not offered either
+	// A process of a hidden project is not offered.
 	var wf struct{ ID int64 }
 	store.Must(t, json.Unmarshal(e.owner.want(t, "POST", "/api/v1/workflows", map[string]any{"name": "Hidden", "statuses": []map[string]any{
 		{"key": "todo", "label": "To do", "category": "backlog"}, {"key": "secretly", "label": "Secretly", "category": "active"},
@@ -303,7 +301,7 @@ func TestEditorDataIsTheDescriptionAndTheBoard(t *testing.T) {
 	}
 }
 
-// The built file is the one that editor/build.sh recorded, from the sources that lie next to it.
+// The built script is the one editor/build.sh recorded, from the sources next to it.
 func TestEditorScriptIsAsBuilt(t *testing.T) {
 	f, err := os.Open("editor/SHA256SUMS")
 	store.Must(t, err)

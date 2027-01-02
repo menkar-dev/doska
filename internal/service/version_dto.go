@@ -11,7 +11,7 @@ type VersionDTO struct {
 	ReleaseDate string `json:"release_date,omitempty"`
 	Status      string `json:"status"`
 	ReleasedAt  string `json:"released_at,omitempty"`
-	// отменённые не считаются ни в итог, ни в готовое
+	// cancelled ones count neither in the total nor in done
 	Tasks       int  `json:"tasks"`
 	Done        int  `json:"done"`
 	Open        int  `json:"open"`
@@ -19,8 +19,7 @@ type VersionDTO struct {
 	DonePoints  int  `json:"done_points"`
 	Unestimated int  `json:"unestimated"`
 	Overdue     bool `json:"overdue,omitempty"`
-	// для шаблонов; в JSON его не было
-	Percent int `json:"-"`
+	Percent     int  `json:"-"`
 }
 
 type VersionInputDTO struct {
@@ -29,20 +28,20 @@ type VersionInputDTO struct {
 	StartDate   *string `json:"start_date"`
 	ReleaseDate *string `json:"release_date"`
 	Author      string  `json:"author"`
-	// изменённое с тех пор — 409; пусто — без проверки
+	// 409 when it changed since then; empty skips the check
 	IfSeen map[string]string `json:"if_seen,omitempty"`
 }
 
 type ReleaseInputDTO struct {
 	MoveTo      string `json:"move_to"`
-	ReleaseDate string `json:"release_date"` // пусто — сегодня (если дата не стояла)
+	ReleaseDate string `json:"release_date"` // empty: today, unless a date is set
 	Author      string `json:"author"`
 }
 
 type ReleaseResultDTO struct {
 	Version *VersionDTO `json:"version"`
 	Moved   []issue.Ref `json:"moved"`
-	MovedTo string      `json:"moved_to,omitempty"` // пусто — версия снята
+	MovedTo string      `json:"moved_to,omitempty"` // empty: the version is removed
 }
 
 func versionDTO(v *issue.Version) *VersionDTO {

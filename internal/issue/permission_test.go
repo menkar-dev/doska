@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Имена выдуманные.
+// The names are made up.
 
 func rightsFacts(members ...ProjectMember) RightsFacts {
 	return RightsFacts{

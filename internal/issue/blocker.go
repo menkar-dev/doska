@@ -7,8 +7,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Записи о блокерах называют задачи ссылками (ключ или #номер) в начале каждой подписи:
-// в аргументах события, а у записей без ключа каталога — в самом тексте.
+// A blocker entry names the issues by handle (key or #number) at the start of each label. The labels are in
+// the event arguments, or in the text itself for entries that have no catalogue key.
 
 const refToken = `(?:[A-Za-z][A-Za-z0-9]*-\d+|#\d+)`
 
@@ -30,11 +30,10 @@ const (
 
 type BlockerNote struct {
 	Kind string
-	Head string   // пусто — не разобрали: считается невидимой
-	Open []string // только у «блокер закрыт»
+	Head string   // empty: not parsed, treated as invisible
+	Open []string // set for "blocker closed" only
 }
 
-// BlockerName — задача ссылки, которую читающий видит.
 type BlockerName struct {
 	ID    int64
 	Label string
@@ -44,7 +43,7 @@ func IsBlockerEvent(key string) bool {
 	return key == evUnblocked || key == evBlockerClosed || key == evBlockerReopened
 }
 
-// key — из IsBlockerEvent; args, не разобранные в подписи, дают запись без ссылок.
+// key comes from IsBlockerEvent. Args that do not parse give a note without handles.
 func BlockerNoteArgs(key string, args []any) BlockerNote {
 	n := BlockerNote{Kind: key}
 	if len(args) == 0 {
@@ -61,7 +60,7 @@ func BlockerNoteArgs(key string, args []any) BlockerNote {
 	return n
 }
 
-// Запись без ключа каталога: узнаётся по тексту, каким её тогда писали.
+// Reads an entry without a catalogue key by its text.
 func BlockerNoteText(text string) (BlockerNote, bool) {
 	if m := textClosedRe.FindStringSubmatch(text); m != nil {
 		return BlockerNote{Kind: evBlockerClosed, Head: m[1], Open: refItems(m[2])}, true
@@ -92,7 +91,7 @@ func (n BlockerNote) Refs() []string {
 	return append([]string{n.Head}, n.Open...)
 }
 
-// Redacted — чем заменить запись читающему, видящему только seen; false — все названные задачи ему видны.
+// Redacted is what to show a reader who sees only seen; false: every named issue is visible to them.
 func (n BlockerNote) Redacted(lang string, seen map[string]BlockerName) (i18n.M, bool) {
 	head, headSeen := seen[n.Head]
 	var open []string

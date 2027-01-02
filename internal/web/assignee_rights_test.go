@@ -91,9 +91,9 @@ func TestAssigneeRightsOnOwnIssueOnly(t *testing.T) {
 		rest(c.method, ownPath+c.sub, c.body, c.ok, "")
 		rest(c.method, otherPath+c.sub, c.body, 403, c.perm)
 	}
-	// watching needs no more than seeing the issue
+	// Watching needs only the right to see the issue.
 	rest("POST", otherPath+"/watch", map[string]any{"watch": true}, 200, "")
-	// plan is nobody's here
+	// Nobody here has plan.
 	rest("PATCH", ownPath, map[string]any{"priority": "P0"}, 403, "plan")
 
 	for id, want := range map[int64]bool{own: true, other: false} {
@@ -115,7 +115,7 @@ func TestAssigneeRightsOnOwnIssueOnly(t *testing.T) {
 		}
 	}
 
-	// bulk is all or nothing, and the dry run says the same
+	// Bulk is all or nothing, and the dry run agrees.
 	before := boardState(t, st)
 	for _, dry := range []bool{false, true} {
 		out := rest("POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{own, other}, "status": "in_progress", "dry_run": dry}, 403, "transition")
@@ -128,11 +128,10 @@ func TestAssigneeRightsOnOwnIssueOnly(t *testing.T) {
 		t.Error("a refused batch wrote")
 	}
 
-	// take and start at once; giving away and editing at once, then nothing
 	rest("PATCH", fmt.Sprintf("/api/v1/issues/%d", free), map[string]any{"assignee": "me", "status": "in_progress"}, 200, "")
 	rest("PATCH", ownPath, map[string]any{"assignee": "", "title": "bye"}, 200, "")
 	rest("PATCH", ownPath, map[string]any{"title": "again"}, 403, "edit")
-	// taking does not bring the right to take somebody else's
+	// take does not allow taking somebody else's issue.
 	rest("PATCH", otherPath, map[string]any{"assignee": "me", "status": "todo"}, 403, "")
 	bulkFree, _ := made(t, admin, map[string]any{})
 	rest("POST", "/api/v1/issues/bulk", map[string]any{"ids": []int64{bulkFree}, "assignee": "me", "status": "todo"}, 200, "")
@@ -147,7 +146,6 @@ func TestAssigneeRightsNeedTakeFromTheRole(t *testing.T) {
 	if code != 403 {
 		t.Errorf("@assignee take or edit taken by naming oneself: %d %s", code, out)
 	}
-	// its own issue may be dropped with it
 	_, mine := made(t, admin, map[string]any{"assignee": "bot-own"})
 	if code, out := withToken(t, srv, tok, "PATCH", mine, map[string]any{"assignee": ""}); code != 200 {
 		t.Errorf("drop: %d %s", code, out)
@@ -183,7 +181,6 @@ func TestAssigneeRightsForLinks(t *testing.T) {
 			t.Errorf("link %s %v: %d %s", c.path, c.body, code, out)
 		}
 	}
-	// the other issue would become the dependent one
 	for _, c := range []struct {
 		path string
 		body map[string]any

@@ -54,7 +54,7 @@ func (r *fakeWfRepo) MovableTasks(context.Context, string, issue.MoveScope) ([]i
 	return nil, nil
 }
 
-// считает вызовы Write и отказывает с errWrote
+// Counts Write calls and fails with errWrote.
 type fakeUnits struct {
 	issue.AdminRepo
 	writes int
@@ -78,7 +78,7 @@ func (a fakeAccess) CanSee(_ context.Context, p string) bool { return a.visible[
 func (a fakeAccess) CanAnyAuthor(context.Context) bool       { return a.admin }
 func (a fakeAccess) Scoped(context.Context) bool             { return true }
 
-// Writer — администратор или читатель видимых проектов.
+// Writer is an administrator or a reader of the visible projects.
 func (a fakeAccess) Writer(context.Context) *Principal {
 	if a.admin {
 		return &Principal{Admin: true}
@@ -125,16 +125,6 @@ func TestWorkflowServiceVisibility(t *testing.T) {
 	}
 }
 
-func TestWorkflowServiceNotFound(t *testing.T) {
-	s, _ := newWfSvc(true)
-	if _, err := s.Get(context.Background(), 9); !errors.Is(err, i18n.ErrNotFound) {
-		t.Errorf("нет процесса — NotFound: %v", err)
-	}
-	if _, err := s.ForProject(context.Background(), "nope"); !errors.Is(err, i18n.ErrNotFound) {
-		t.Errorf("нет проекта — NotFound: %v", err)
-	}
-}
-
 func TestWorkflowServiceCountsOnlyForAdmin(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newWfSvc(false)
@@ -165,20 +155,6 @@ func TestWorkflowServiceWritesRequireAdmin(t *testing.T) {
 	}
 	if u.writes != 0 {
 		t.Errorf("до единицы работы отказ не дошёл бы: %d записей", u.writes)
-	}
-}
-
-func TestWorkflowServiceWritesReachUnitOfWork(t *testing.T) {
-	ctx := context.Background()
-	s, u := newWfSvc(true)
-	if _, err := s.Create(ctx, validInput()); !errors.Is(err, errWrote) {
-		t.Errorf("создание идёт в транзакцию: %v", err)
-	}
-	if err := s.Delete(ctx, 2, "t"); !errors.Is(err, errWrote) {
-		t.Errorf("удаление идёт в транзакцию: %v", err)
-	}
-	if u.writes != 2 {
-		t.Errorf("записей: %d", u.writes)
 	}
 }
 

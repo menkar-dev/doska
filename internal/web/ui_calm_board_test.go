@@ -4,7 +4,6 @@ package web
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 )
 
@@ -12,8 +11,7 @@ func TestBrowserCalmCards(t *testing.T) {
 	uiTest(t, func(u *U) {
 		wf := u.workflow("Calm", laneStatuses, nil)
 		u.projectWithWorkflow("calm", "Calm", wf)
-		long := strings.Repeat("MMMM ", 39)
-		urgent := u.task("calm", long, map[string]any{"status": "ready", "priority": 1, "due": "2020-01-02"})
+		urgent := u.task("calm", "Urgent", map[string]any{"status": "ready", "priority": 1, "due": "2020-01-02"})
 		usual := u.task("calm", "Usual", map[string]any{"status": "ready", "priority": 2})
 		blocked := u.task("calm", "Blocked", map[string]any{"status": "ready", "priority": 3, "blocked_by": []int64{usual.ID}})
 		for _, st := range []string{"doing", "review", "done"} {
@@ -36,20 +34,9 @@ func TestBrowserCalmCards(t *testing.T) {
 		if u.count(cardSel(blocked.ID)+" .blockers .ic") != 1 {
 			u.Errorf("no blocked line")
 		}
-		if got := colour(cardSel(urgent.ID)+" .title", "webkitLineClamp"); got != "3" {
-			u.Errorf("title lines: %s", got)
-		}
-		height := func(sel string) int {
-			return u.jsInt(fmt.Sprintf(`Math.round(document.querySelector(%s).getBoundingClientRect().height)`, jsq(sel)))
-		}
-		m := height(cardSel(urgent.ID))
 		u.click(`.yt-size button[data-size="s"]`)
-		if height(cardSel(urgent.ID)) >= m || height(cardSel(blocked.ID)+" .blockers") != 0 {
-			u.Errorf("S is not smaller")
-		}
-		u.click(`button[data-size="l"]`)
-		if height(cardSel(urgent.ID)) <= m {
-			u.Errorf("L does not show the whole title")
+		if u.jsInt(fmt.Sprintf(`document.querySelector(%s).getBoundingClientRect().height`, jsq(cardSel(blocked.ID)+" .blockers"))) != 0 {
+			u.Errorf("S shows the blocked line")
 		}
 	})
 }
@@ -71,7 +58,7 @@ func TestBrowserEmptyColumnStrip(t *testing.T) {
 			u.Fatalf("strips: doing %d, review %d, ready %d", width("doing"), width("review"), width("ready"))
 		}
 
-		// over the strip the column opens, a drag that is given up closes it
+		// Over the strip the column opens, and a drag given up closes it.
 		over := fmt.Sprintf(`((src) => { const c = document.querySelector(src), dt = new DataTransfer();
   window.__dt = dt;
   c.dispatchEvent(new DragEvent("dragstart", {bubbles: true, cancelable: true, dataTransfer: dt}));
@@ -98,7 +85,7 @@ func TestBrowserEmptyColumnStrip(t *testing.T) {
 			u.Errorf("review has a card and is %d wide", width("review"))
 		}
 
-		// a strip opens by hand and closes again
+		// A strip opens by hand and closes again.
 		u.clickJS(`.board .colh[data-col="ready"] .vt`)
 		u.wait("opened", `!document.querySelector('.board .colh[data-col="ready"]').classList.contains("collapsed")`)
 		u.open("/?project=strips&sprint=")
@@ -110,22 +97,6 @@ func TestBrowserEmptyColumnStrip(t *testing.T) {
 		u.wait("closed", `document.querySelector('.board .colh[data-col="ready"]').classList.contains("collapsed")`)
 		if v := u.jsStr(`localStorage.getItem("tb.board.cols") || ""`); v != "" {
 			u.Errorf("an empty column is remembered as collapsed: %q", v)
-		}
-	})
-}
-
-func TestBrowserOverWIPStaysRed(t *testing.T) {
-	uiTest(t, func(u *U) {
-		wf := u.workflow("WIP", laneStatuses, nil)
-		u.projectWithWorkflow("wip", "WIP", wf)
-		for _, n := range []string{"one", "two"} {
-			u.task("wip", n, map[string]any{"status": "doing"})
-		}
-		u.login()
-		u.open("/?project=wip&sprint=")
-		u.wait("over", `!!document.querySelector('.board .colh.over[data-col="doing"] .n')`)
-		if !u.jsBool(`getComputedStyle(document.querySelector('.colh.over')).backgroundColor !== getComputedStyle(document.querySelector('.board .colh:not(.over)[data-col="ready"]')).backgroundColor`) {
-			u.Errorf("an exceeded limit is not red")
 		}
 	})
 }

@@ -12,8 +12,6 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Every name and value here is made up.
-
 var fieldGroupRe = regexp.MustCompile(`data-group="(?:s\d+:|s:|b:)?([^"]+)"`)
 
 func groupKeysOf(page []byte) []string {
@@ -46,7 +44,7 @@ func TestGroupingByOwnFields(t *testing.T) {
 		}
 		admin.want(t, "POST", "/api/v1/issues", body, 201)
 	}
-	// stage comes first by number and name, prod first by the order of the options
+	// stage orders by number then name, prod by the order of the options.
 	for _, sp := range []int64{0, sprint.ID} {
 		issue("alpha", sp, 3, map[string]any{"cf_env": "stage", "cf_buddy": "mia"})
 		issue("alpha", sp, 2, map[string]any{})
@@ -68,7 +66,7 @@ func TestGroupingByOwnFields(t *testing.T) {
 				t.Errorf("%s%s: the switch offers select and user fields only", p, field)
 			}
 		}
-		// the hidden project gives neither its values nor its people
+		// The hidden project gives neither its values nor its people.
 		theirs := admin.want(t, "GET", p+"cf_buddy", nil, 200)
 		mine := miaSess.want(t, "GET", p+"cf_buddy", nil, 200)
 		if !strings.Contains(string(theirs), `data-group="u:sam"`) && !strings.Contains(string(theirs), `:u:sam"`) {
@@ -101,7 +99,7 @@ func TestGroupingByOwnFields(t *testing.T) {
 		t.Errorf("queries: %d with one group more, %d before", many, few)
 	}
 
-	// a field switched off in the only chosen project is not offered there
+	// A field switched off in the only chosen project is not offered there.
 	admin.want(t, "PUT", "/api/v1/field-config?project=alpha", map[string]any{"fields": []any{
 		map[string]any{"key": "cf_env", "on_view": false, "on_create": false}}}, 200)
 	in := func(projects string) string { return "/search?jql=" + url.QueryEscape("project "+projects) + "&group=" }
@@ -174,7 +172,7 @@ func TestGroupingBySystemFields(t *testing.T) {
 			}
 		}
 	}
-	// one project chosen: nothing to choose by, and a remembered choice groups by nothing
+	// With one project chosen a remembered project grouping groups by nothing.
 	page := string(admin.want(t, "GET", "/backlog?project=alpha&group=project", nil, 200))
 	if !strings.Contains(page, `class="o off"`) || strings.Contains(page, `data-group-mode="project"`) || !strings.Contains(page, `data-group-current="none"`) {
 		t.Error("Project is not off with one project chosen")

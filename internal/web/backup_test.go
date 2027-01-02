@@ -167,7 +167,7 @@ func TestBackupBannerAndHealth(t *testing.T) {
 	if strings.Contains(page(owner, "/", "en"), banner2) {
 		t.Fatal("a banner for a fresh second place")
 	}
-	// never sent: the sender writes 0
+	// The sender writes 0 for a backup it never sent.
 	writeBackupTime(t, second, "0\n")
 	writeBackupTime(t, path, unixLine(time.Now()))
 	now = now.Add(2 * time.Hour)

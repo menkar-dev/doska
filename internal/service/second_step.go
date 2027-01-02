@@ -19,7 +19,7 @@ var (
 
 const PendingTTL = issue.PendingTTL
 
-// TOTPCode is here for the adapters' tests.
+// for the adapters' tests
 func TOTPCode(secret []byte, t time.Time) string { return issue.TOTPCode(secret, t) }
 
 // another process on the same database may change the requirement
@@ -30,7 +30,7 @@ type requiredFlag struct {
 	at time.Time
 }
 
-// SecondStepService is the second step at sign-in. Its own methods act for the signed-in person.
+// Its own methods act for the signed-in person.
 type SecondStepService struct {
 	repo     issue.SecondStepRepo
 	users    issue.UserRepo
@@ -41,7 +41,7 @@ type SecondStepService struct {
 	now      func() time.Time
 	key      string
 	allowed  bool
-	// whether administrators must have it, kept for requiredTTL
+	// whether administrators must have it, cached for requiredTTL
 	required atomic.Pointer[requiredFlag]
 	writing  sync.Mutex
 }
@@ -53,11 +53,10 @@ func NewSecondStepService(repo issue.SecondStepRepo, users issue.UserRepo, sessi
 
 func (s *Service) SecondStep() *SecondStepService { return s.second }
 
-// UseSecretKey: without a key the second step cannot be turned on.
+// Without a key the second step cannot be turned on.
 func (s *SecondStepService) UseSecretKey(key string) { s.key = key }
 
-// Allow offers the second step on this board. Without it nobody can turn it on or be required to, but whoever has it
-// is still asked for a code.
+// Without Allow nobody can turn it on or be required to, but whoever has it is still asked for a code.
 func (s *SecondStepService) Allow(on bool) { s.allowed = on }
 
 func (s *SecondStepService) Allowed() bool { return s.allowed }
@@ -77,7 +76,7 @@ func (s *SecondStepService) me(ctx context.Context) (*issue.User, error) {
 	return issue.LoadUser(ctx, s.users, p.UserID)
 }
 
-// the password, so that an unattended browser cannot change how its owner signs in
+// asks for the password, so an unattended browser cannot change how its owner signs in
 func (s *SecondStepService) checkPassword(ctx context.Context, password string) (*issue.User, error) {
 	u, err := s.me(ctx)
 	if err != nil {
@@ -149,7 +148,7 @@ func (s *SecondStepService) RenewCodes(ctx context.Context, keepSession, passwor
 	return issue.RenewRecoveryCodes(ctx, s.units, s.key, u, keepSession, code, s.now())
 }
 
-// Reset is for another person's lost phone.
+// for another person's lost phone
 func (s *SecondStepService) Reset(ctx context.Context, userID int64) error {
 	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
 		return err
@@ -165,7 +164,6 @@ func (s *SecondStepService) ResetOnServer(ctx context.Context, username string) 
 	return issue.ResetSecondStep(ctx, s.units, username, true)
 }
 
-// Overview is what the list of users shows.
 func (s *SecondStepService) Overview(ctx context.Context) (*SecondStepsDTO, error) {
 	if err := issue.RequireAdmin(s.acl.IsAdmin(ctx)); err != nil {
 		return nil, err
@@ -202,7 +200,7 @@ func (s *SecondStepService) Require(ctx context.Context, on bool) error {
 	return nil
 }
 
-// MustEnroll: this browser session may open nothing but the page where the second step is turned on.
+// Such a browser session may open only the page that turns the second step on.
 func (s *SecondStepService) MustEnroll(ctx context.Context, u *UserDTO) (bool, error) {
 	if !s.allowed {
 		return false, nil
@@ -213,7 +211,7 @@ func (s *SecondStepService) MustEnroll(ctx context.Context, u *UserDTO) (bool, e
 		if err != nil {
 			return false, err
 		}
-		// not over what Require has stored meanwhile
+		// does not overwrite what Require has stored meanwhile
 		s.required.CompareAndSwap(required, &requiredFlag{on, s.now()})
 		required = s.required.Load()
 	}
@@ -233,7 +231,6 @@ func (s *SecondStepService) PendingUser(ctx context.Context, pending string) (*U
 	return userDTO(u), ok
 }
 
-// Pass takes the code of a pending sign-in and opens the session.
 func (s *SecondStepService) Pass(ctx context.Context, pending, code string, expires time.Time) (string, error) {
 	return issue.PassSecondStep(ctx, s.units, s.key, pending, code, s.now(), expires)
 }

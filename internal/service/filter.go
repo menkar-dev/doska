@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Запуск JQL по задачам остаётся в хранилище до переноса домена задач.
+// JQL over issues still runs in the store.
 type FilterCounter interface {
 	FilterCounts(ctx context.Context, fs []*issue.SavedFilter, archivedProjects bool) map[int64]int
 }
@@ -46,7 +46,7 @@ func (s *FilterService) Get(ctx context.Context, ref string) (*FilterDTO, error)
 	return s.dto(ctx, f), nil
 }
 
-// статусы в запросе названы текущими ключами
+// Statuses in the query are shown by their current keys.
 func (s *FilterService) dto(ctx context.Context, f *issue.SavedFilter) *FilterDTO {
 	shown := *f
 	shown.JQL = s.repo.ShowJQL(ctx, f.JQL)
@@ -55,7 +55,7 @@ func (s *FilterService) dto(ctx context.Context, f *issue.SavedFilter) *FilterDT
 	return out
 }
 
-// пустая ссылка — nil
+// An empty reference gives nil.
 func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFilter, error) {
 	if strings.TrimSpace(ref) == "" {
 		return nil, nil
@@ -63,7 +63,7 @@ func (s *FilterService) Resolve(ctx context.Context, ref string) (*issue.SavedFi
 	return issue.LoadFilter(ctx, s.repo, ref)
 }
 
-// не выполнившийся в карту не попадает
+// A filter that fails to run is left out of the map.
 func (s *FilterService) Counts(ctx context.Context, fs []FilterDTO, archivedProjects bool) map[int64]int {
 	ms := make([]*issue.SavedFilter, len(fs))
 	for i, f := range fs {
@@ -80,7 +80,7 @@ func (s *FilterService) Create(ctx context.Context, in FilterInputDTO) (*FilterD
 	return s.Get(ctx, strconv.FormatInt(id, 10))
 }
 
-// чужой правит только администратор в интерфейсе
+// Only an administrator in the UI edits another's filter.
 func (s *FilterService) Update(ctx context.Context, id int64, in FilterInputDTO) (*FilterDTO, error) {
 	if err := issue.UpdateFilter(ctx, s.units, id, in.model(), s.acl.CanAnyAuthor(ctx)); err != nil {
 		return nil, err
@@ -88,7 +88,7 @@ func (s *FilterService) Update(ctx context.Context, id int64, in FilterInputDTO)
 	return s.Get(ctx, strconv.FormatInt(id, 10))
 }
 
-// есть такой по имени — запрос заменяется
+// A filter of the same name gets its query replaced.
 func (s *FilterService) Save(ctx context.Context, name, jql, author string) (*FilterDTO, error) {
 	cur, found, err := issue.FilterNamed(ctx, s.repo, name)
 	if err != nil {
@@ -100,7 +100,7 @@ func (s *FilterService) Save(ctx context.Context, name, jql, author string) (*Fi
 	return s.Create(ctx, FilterInputDTO{Name: &name, JQL: &jql, Author: author})
 }
 
-// чужой удаляет только администратор в интерфейсе
+// Only an administrator in the UI deletes another's filter.
 func (s *FilterService) Delete(ctx context.Context, id int64, author string) error {
 	return issue.DeleteFilter(ctx, s.units, id, author, s.acl.CanAnyAuthor(ctx))
 }

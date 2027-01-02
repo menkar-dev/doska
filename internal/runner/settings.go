@@ -23,7 +23,7 @@ const anyRole = "*"
 type Settings struct {
 	MaxAgents int `json:"max_agents"`
 	Timeout   int `json:"timeout_minutes"`
-	// the port of the MCP bridge on 127.0.0.1; 0 — the usual one. Read at start
+	// MCP bridge port on 127.0.0.1, 0 for the usual one; read at start
 	BridgePort int                `json:"bridge_port,omitempty"`
 	Worktrees  string             `json:"worktrees,omitempty"`
 	Check      []string           `json:"check,omitempty"`

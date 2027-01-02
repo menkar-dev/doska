@@ -50,7 +50,7 @@ func TestCommentsOverHTTP(t *testing.T) {
 	if strings.Contains(page, "<script>alert") || strings.Contains(page, `data-comment-edit="`+fmt.Sprint(agent.ID)) {
 		t.Fatal("страница задачи: скрипт или кнопка правки чужого")
 	}
-	// удалённый текст не показывается, архивные проекты — только явно
+	// Deleted text is not shown; archived projects appear only on request.
 	_, out = do(t, "GET", srv.URL+"/api/activity?kind=comment", "", tok)
 	if strings.Contains(out, "исправлено") || !strings.Contains(out, "deleted_at") {
 		t.Fatalf("лента: %s", out)

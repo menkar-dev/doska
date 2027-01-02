@@ -6,7 +6,7 @@
   if (!TB || !main.querySelector(".search-page")) return;
   const LS = {
     get(k, d) { try { const v = localStorage.getItem("tb.list." + k); return v === null ? d : v; } catch (_) { return d; } },
-    set(k, v) { try { localStorage.setItem("tb.list." + k, v); } catch (_) { /* приватный режим */ } },
+    set(k, v) { try { localStorage.setItem("tb.list." + k, v); } catch (_) { /* private mode */ } },
   };
   // columns of custom fields are off until chosen
   const extraCols = () => { try { const v = JSON.parse(LS.get("cols", "[]")); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
@@ -41,7 +41,7 @@
     all.checked = total > 0 && n === total;
     all.indeterminate = n > 0 && n < total;
   }
-  // app.js пересчитывает панель
+  // app.js recounts the panel
   function changed() {
     const any = main.querySelector(".yt-tbl input.pick");
     if (any) any.dispatchEvent(new Event("change", { bubbles: true }));

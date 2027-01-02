@@ -81,7 +81,7 @@ if [ -z "$token" ]; then
 fi
 printf '%s\n' "$token" | grep -Eq '^dsg_[0-9a-f]{12}_[0-9a-f]{64}$' || die 'this is not a repository token'
 
-# the last part of the remote address only: the rest may carry credentials
+# only the last part of the remote address: the rest may carry credentials
 name=$(git config --get remote.origin.url | sed -e 's#.*@##' -e 's#[/\\]*$##' -e 's#\.git$##' -e 's#.*[/\\:]##')
 [ -n "$name" ] || { name=$(basename "$common"); [ "$name" != .git ] || name=$(basename "$(dirname "$common")"); name=${name%.git}; }
 
@@ -103,7 +103,7 @@ mode=${1:-}
 [ -f "$d/token" ] || exit 0
 
 post() {
-	# printf is built into the shell: the token never becomes an argument of a process
+	# printf is a shell builtin, so the token never becomes an argument of a process
 	IFS= read -r token <token
 	IFS= read -r url <url
 	printf 'header = "Authorization: Bearer %s"\n' "$token" |
@@ -172,7 +172,7 @@ post-checkout)
 	;;
 post-merge)
 	branch=$(current) || exit 0
-	# what a merge brings in was not made on this branch: only the messages speak for it
+	# the merged commits were made elsewhere, so only their messages count
 	with_commits "$branch" 0 "$(git rev-list -n 100 ORIG_HEAD..HEAD 2>/dev/null)" | queue
 	;;
 post-rewrite)
@@ -255,8 +255,8 @@ EOF
 	echo "$end"
 }
 
-# a hook of somebody else stays as it was: a shell one gets our block after its first line, any other is moved aside under
-# its own name and run by ours
+# somebody else's hook keeps working: a shell one gets our block after its first line, any other is moved
+# aside under its own name and run by ours
 is_used() {
 	case " $hooks_used " in *" $1 "*) ;; *) return 1 ;; esac
 }

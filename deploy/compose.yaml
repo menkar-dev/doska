@@ -5,8 +5,8 @@
 # Settings are optional, in .env next to it (docs/setup.md).
 # It answers on 127.0.0.1:8096. It takes the place of a board from the sources (8095) on the same computer: project,
 # container and database volume have the same names. Never start both.
-# Обновление: docker compose pull && docker compose up -d (миграции накатывает сервис migrate).
-# Данные — в томах doska-data (вложения) и doska_pgdata (база), копии — в doska_pgbackups.
+# Update: docker compose pull && docker compose up -d (the migrate service applies the migrations).
+# Data is in the volumes doska-data (attachments) and doska_pgdata (database), copies in doska_pgbackups.
 name: doska
 services:
   doska:
@@ -16,7 +16,7 @@ services:
     depends_on:
       approle:
         condition: service_completed_successfully
-    # Режим warn пишет строку на каждый запрос общим токеном.
+    # warn writes a log line for every request with the shared token.
     logging:
       options: { max-size: 10m, max-file: "3" }
     ports:
@@ -38,16 +38,16 @@ services:
       # Lets agents get short-lived tokens; empty: off (docs/setup.md, "Agent tokens").
       TASKBOARD_ISSUE_SECRET: ${TASKBOARD_ISSUE_SECRET:-}
       TASKBOARD_AGENT_TOKEN_MINUTES: ${TASKBOARD_AGENT_TOKEN_MINUTES:-}
-      # Нужен только внешнему мониторингу /healthz; проверке самого контейнера — нет.
+      # Only external monitoring of /healthz needs it; the container's own check does not.
       TASKBOARD_HEALTH_SECRET: ${TASKBOARD_HEALTH_SECRET:-}
-      # Адреса прокси перед доской: от них берётся адрес клиента из X-Forwarded-For.
+      # Proxies in front of the board: the client address is taken from their X-Forwarded-For.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-      # true — снаружи доска только по https: cookie Secure, HSTS.
+      # true: the board is https only from outside (Secure cookies, HSTS).
       TASKBOARD_SECRET_KEY: ${TASKBOARD_SECRET_KEY:-}
       SECOND_STEP: ${SECOND_STEP:-false}
       DOSKA_EXTENSIONS: ${DOSKA_EXTENSIONS:-on}
       PUBLIC_URL: ${PUBLIC_URL:-}
-      # Вход через внешнего провайдера, OpenID Connect; пустой OIDC_ISSUER — его нет.
+      # Sign-in through an external OpenID Connect provider; an empty OIDC_ISSUER turns it off.
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
@@ -126,7 +126,7 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Миграции накатывает владелец схемы, один раз на каждый `up`; доска под ним не работает.
+  # The schema owner applies migrations once per `up`; the board never runs as it.
   migrate:
     image: grinevr/doska:${DOSKA_TAG:-latest}
     restart: "no"
@@ -147,7 +147,7 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Вход и пароль роли taskboard_app, под которой работает доска (то же, что scripts/pg-app-role.sh).
+  # Login and password of the role taskboard_app, which the board runs as (same as scripts/pg-app-role.sh).
   approle:
     image: postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
     restart: "no"
@@ -169,7 +169,7 @@ services:
         export PGPASSWORD TASKBOARD_APP_PASSWORD="$$(cat /secrets/app/password)"
         psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
         \getenv pw TASKBOARD_APP_PASSWORD
-        -- упавший ALTER ROLE не должен попасть в журнал сервера вместе с паролем
+        -- keep a failed ALTER ROLE, which has the password, out of the server log
         SET log_min_error_statement = panic;
         SET log_statement = none;
         SELECT format($$f$$ALTER ROLE taskboard_app LOGIN PASSWORD %L$$f$$, :'pw') \gexec
@@ -187,14 +187,14 @@ services:
   postgres:
     image: postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
     restart: unless-stopped
-    # Порт не публикуется: база видна только по сети compose.
+    # Not published: the database is reachable only on the compose network.
     expose:
       - "5432"
     environment:
       POSTGRES_USER: taskboard_owner
       POSTGRES_DB: taskboard
       POSTGRES_PASSWORD_FILE: /secrets/owner/password
-      # UTF-8 и ICU: lower()/ILIKE работают с кириллицей. Действует только на пустом томе.
+      # UTF-8 and ICU make lower() and ILIKE work for Cyrillic. Applies to an empty volume only.
       POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=und
       TZ: ${TZ:-UTC}
     volumes:
@@ -203,7 +203,7 @@ services:
     depends_on:
       secrets:
         condition: service_completed_successfully
-    # 127.0.0.1 — чтобы готовность не засчитывалась на временном сервере initdb.
+    # 127.0.0.1, so that the temporary initdb server does not count as ready.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U taskboard_owner -d taskboard"]
       interval: 5s
@@ -213,7 +213,7 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # pg_dump -Fc раз в сутки в том pgbackups вместе с файлами вложений.
+  # pg_dump -Fc daily into the pgbackups volume, together with the attachment files.
   pgbackup:
     image: postgres:17.6@sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929
     restart: unless-stopped

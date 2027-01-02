@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// отказ, а не разыменование nil
+// Must refuse, not dereference nil.
 func TestReleaseMoveToZero(t *testing.T) {
 	srv := newTestServer(t)
 	var v store.Version
@@ -36,7 +36,7 @@ func TestReleaseMoveToZero(t *testing.T) {
 	}
 }
 
-// бесконечность ломала бы JSON
+// Infinity would break the JSON.
 func TestHoursCapped(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()

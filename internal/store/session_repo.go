@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// Выход удаляет строку sessions, поэтому украденная cookie после выхода не работает.
+// Logout deletes the sessions row, so a stolen cookie stops working.
 
 type sessionRepo struct{ q Querier }
 

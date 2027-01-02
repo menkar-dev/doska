@@ -50,7 +50,7 @@ func TestHistoryDiff(t *testing.T) {
 		}
 	}
 	got := found()
-	// description twice; the field: long to long, long to short, short to long, long to nothing
+	// Description twice; the field: long to long, long to short, short to long, long to empty.
 	if len(got) != 6 {
 		t.Fatalf("diffs on the page: %v", got)
 	}

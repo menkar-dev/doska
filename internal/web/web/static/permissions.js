@@ -17,7 +17,7 @@
     return api("POST", url("permission-schemes"), { name: d.name, grants: from ? from.grants : {} });
   });
 
-  // изменённые название и набор целиком, с тем, какими их видел человек (if_seen)
+  // the changed name and set are sent whole, with what the person saw (if_seen)
   function edited(f, field, sel, collect) {
     const d = {}, seen = {}, name = f.elements.name, boxes = [...f.querySelectorAll(sel)];
     if (name.value !== name.defaultValue) { d.name = name.value.trim(); seen.name = seenValue(name); }
@@ -73,7 +73,7 @@
       case "group-delete": if (await sure()) run(api("DELETE", url("groups", group.dataset.groupKey))); break;
       case "scheme-delete": if (await sure()) run(api("DELETE", url("permission-schemes", scheme.dataset.schemeId))); break;
       case "scheme-default": {
-        // до вопроса: пока он открыт, страница может перечитаться
+        // before the question: the page may be re-read while it is open
         const seen = { default_scheme: Number(main.querySelector("[data-scheme-id][data-default]").dataset.schemeId) };
         if (await yes(T("js.permissions.confirm_default", name))) run(api("PATCH", url("permission-schemes", scheme.dataset.schemeId), { is_default: true, if_seen: seen }));
         break;

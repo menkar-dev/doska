@@ -12,7 +12,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Пустой seen — без проверки.
+// An empty seen skips the check.
 func CheckSeen(seen, now map[string]string) error {
 	norm := func(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n")) }
 	for _, k := range slices.Sorted(maps.Keys(seen)) {
@@ -30,7 +30,7 @@ func CheckSeen(seen, now map[string]string) error {
 type SeenError struct {
 	*i18n.MsgError
 	Changes []i18n.M
-	Now     *workflow.Workflow // редактор повторяет правку относительно него
+	Now     *workflow.Workflow // the editor replays its change onto it
 }
 
 func (e *SeenError) Code() string { return "err.conflict.seen" }
@@ -42,7 +42,7 @@ func seenErr(changes []i18n.M, now *workflow.Workflow) error {
 	return &SeenError{MsgError: i18n.NewMsg(i18n.ErrConflict, "err.conflict.seen_changes", []any{joinWith("; ", changes...)}), Changes: changes, Now: now}
 }
 
-// Сверять не с чем — ошибка клиента.
+// Nothing to compare with is a client error.
 func seenPair(edited, seen bool, field string) error {
 	if edited && !seen {
 		return i18n.Invalid("err.body.seen_missing", "if_seen."+field)
@@ -56,7 +56,7 @@ func (p permTitle) Text(lang string) string { return i18n.Tr(lang, "perm."+strin
 
 const seenMost = 10
 
-// Длинный обрывается числом остальных.
+// A long list is cut off with the number of the rest.
 type seenList []string
 
 func (l seenList) Text(lang string) string {
@@ -88,7 +88,7 @@ func names[T comparable](xs []T, name func(T) string) seenList {
 	return out
 }
 
-// nil — поле не сверяется
+// nil skips the field
 type GroupSeen struct {
 	Name    *string
 	Members *[]int64
@@ -108,7 +108,7 @@ func checkGroupSeen(ctx context.Context, r PermissionRepo, p GroupPatch, now *Gr
 	}
 	if seen.Members != nil {
 		gone, added := setDiff(*seen.Members, now.Members)
-		// Номера приходят из тела запроса, их может быть сколько угодно.
+		// The numbers come from the request body, so there can be any number of them.
 		authors, err := r.UserAuthors(ctx, slices.Concat(gone[:min(len(gone), seenMost)], added[:min(len(added), seenMost)]))
 		if err != nil {
 			return err
@@ -129,7 +129,7 @@ func checkGroupSeen(ctx context.Context, r PermissionRepo, p GroupPatch, now *Gr
 	return seenErr(ch, nil)
 }
 
-// Default — номер схемы, бывшей по умолчанию; nil — не сверяется.
+// Default is the number of the scheme that was the default; nil skips it.
 type SchemeSeen struct {
 	Name    *string
 	Default *int64
@@ -202,7 +202,7 @@ type byDefault string
 
 func (s byDefault) Text(lang string) string { return i18n.Tr(lang, "ppl.scheme_default", string(s)) }
 
-// 0 — схема по умолчанию; удалённая называется номером.
+// 0 is the default scheme; a deleted one is named by number.
 func schemeTitle(all []*PermissionScheme, id int64) any {
 	find := func(id int64) string {
 		for _, s := range all {
@@ -231,10 +231,10 @@ func checkProjectSchemeSeen(ctx context.Context, r PermissionRepo, seen *Project
 	return seenErr([]i18n.M{Ev("ev.seen_project_scheme", schemeTitle(all, *seen.Scheme), schemeTitle(all, now))}, nil)
 }
 
-// пустая — в проекте его не было
+// empty: was not in the project
 type MemberSeen struct{ Role *string }
 
-// Участника убрали, пока у клиента он ещё в списке: смена роли не должна стать добавлением.
+// A member removed while still listed on the client: a role change must not turn into an addition.
 func checkMemberSeen(ctx context.Context, r PermissionRepo, seen *MemberSeen, m ProjectMember, now string) error {
 	if seen == nil || *seen.Role == now {
 		return nil
@@ -275,7 +275,7 @@ func checkMemberSeen(ctx context.Context, r PermissionRepo, seen *MemberSeen, m 
 	return seenErr([]i18n.M{ch}, nil)
 }
 
-// Процесс пишется целиком, поэтому нужны все три поля.
+// The workflow is written whole, so all three fields are needed.
 type WorkflowSeen struct {
 	Name        *string
 	Statuses    *[]workflow.WStatus
@@ -303,9 +303,9 @@ func checkWorkflowSeen(seen *WorkflowSeen, now *workflow.Workflow) error {
 	return seenErr(workflowChanges(withRenames(&was, ren), now, ren), now)
 }
 
-// Ключи статусов в was уже нынешние.
+// The status keys in was are already current.
 func workflowChanges(was, now *workflow.Workflow, ren []StatusRename) []i18n.M {
-	// Журнал пишет переходы списками «было → стало».
+	// The log writes transitions as "was, now" lists.
 	ch := append(renameEvents(now.ID, ren), diffWorkflow(was, &WorkflowInput{Name: now.Name, Statuses: now.Statuses, Transitions: was.Transitions})...)
 	for _, st := range now.Statuses {
 		old := was.Status(st.Key)

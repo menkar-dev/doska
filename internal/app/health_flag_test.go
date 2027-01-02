@@ -4,11 +4,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
-// заданный в окружении секрет — в первую очередь
+// a secret set in the environment comes first
 func TestHealthSecretSources(t *testing.T) {
 	var got string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -17,7 +16,7 @@ func TestHealthSecretSources(t *testing.T) {
 	}))
 	defer srv.Close()
 	dir := t.TempDir()
-	path := healthSecretPath(filepath.Join(dir, "board.db"))
+	path := healthSecretPath(dir)
 	if err := os.WriteFile(path, []byte("stale"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +28,7 @@ func TestHealthSecretSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("LISTEN_ADDR", srv.Listener.Addr().String())
-	t.Setenv("DB_PATH", filepath.Join(dir, "board.db"))
+	t.Setenv("DATA_DIR", dir)
 	t.Setenv(healthSecretEnv, "")
 	if code := runHealth(); code != 0 || got != secret {
 		t.Fatalf("из файла: код %d, секрет совпал: %v", code, got == secret)

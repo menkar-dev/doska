@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// Состав замораживается при завершении целиком (sprint_tasks, включая уехавший хвост), поэтому читать надо только его.
+// The composition is frozen at completion (sprint_tasks, the moved tail included), so read only that.
 
 const histHitsMax = 5
 
@@ -22,16 +22,16 @@ type ClosedHit struct {
 type ClosedSprintDTO struct {
 	*SprintDTO
 	Hits []ClosedHit
-	More int // сверх histHitsMax
+	More int // hits beyond histHitsMax
 	Hit  bool
 }
 
 type HistRow struct {
 	ID     int64
-	Task   *store.Task // nil — задача удалена
-	Points *int        // на момент закрытия
+	Task   *store.Task // nil: the issue is deleted
+	Points *int        // as of the closing
 	Done   bool
-	Open   bool // не закончена при закрытии и ушла дальше
+	Open   bool // not done at the closing and moved on
 	Cancel bool
 }
 
@@ -45,13 +45,13 @@ func (f HistFilter) any() bool {
 
 type SprintHistoryDTO struct {
 	Sprint                           *SprintDTO
-	Prev, Next                       *SprintDTO // Prev — закрытый раньше
+	Prev, Next                       *SprintDTO // Prev is the one closed earlier.
 	Closed                           []*SprintDTO
 	Done, Undone                     []*HistRow
-	Total                            int // без отбора и без отменённых
+	Total                            int // without the filter and without cancelled ones
 	Shown                            int
-	DoneN, DoneSP, UndoneN, UndoneSP int // по строкам после отбора
-	UndoneCancelled                  int // в счёт не входят
+	DoneN, DoneSP, UndoneN, UndoneSP int // by the rows left after the filter
+	UndoneCancelled                  int // not counted
 }
 
 func (s *SprintService) ClosedList(ctx context.Context, q string) ([]*ClosedSprintDTO, error) {
@@ -112,7 +112,7 @@ func (s *SprintService) ClosedList(ctx context.Context, q string) ([]*ClosedSpri
 	return kept, nil
 }
 
-// не закрытый — «не найден»
+// A sprint that is not closed reads as not found.
 func (s *SprintService) History(ctx context.Context, id int64, f HistFilter) (*SprintHistoryDTO, error) {
 	closed, err := s.repo.ClosedSprints(ctx)
 	if err != nil {
@@ -194,7 +194,7 @@ func (s *SprintService) History(ctx context.Context, id int64, f HistFilter) (*S
 	return h, nil
 }
 
-// удалённые в конце
+// deleted ones go last
 func taskRank(t *store.Task) string {
 	if t == nil {
 		return "\xff"
@@ -202,7 +202,7 @@ func taskRank(t *store.Task) string {
 	return t.Rank
 }
 
-// Удалённая задача (nil) не отвечает ни на какой отбор.
+// A deleted issue (nil) matches no filter.
 func (f HistFilter) admits(t *store.Task, match map[int64]bool) bool {
 	if t == nil {
 		return false
@@ -235,7 +235,7 @@ func histCounts(rows []*HistRow) (n, pts int) {
 	return
 }
 
-// тот же состав, что у CarriedOver
+// the same composition as CarriedOver
 func (s *SprintService) carriedTotals(ctx context.Context) (map[int64]CarriedOverDTO, error) {
 	by, err := s.repo.ClosedMembers(ctx, 0)
 	if err != nil {
@@ -261,7 +261,7 @@ func (c *CarriedOverDTO) add(m issue.HistMember) {
 	}
 }
 
-// у незакрытого — nil
+// nil for a sprint that is not closed
 func (s *SprintService) CarriedOver(ctx context.Context, sp *SprintDTO) (*CarriedOverDTO, error) {
 	if sp.State != "closed" {
 		return nil, nil

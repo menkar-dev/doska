@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// адреса и сети (CIDR) через запятую
+// comma separated addresses and CIDR networks
 func ParseProxies(v string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
 	for _, s := range strings.Split(v, ",") {
@@ -48,7 +48,7 @@ func (c Config) trustedProxy(a netip.Addr) bool {
 	return false
 }
 
-// IPv6 — вся сеть /64 (один узел владеет ею целиком); IPv4, записанный как IPv6, — сам адрес
+// IPv6 limits the whole /64, which one host owns. IPv4 mapped into IPv6 is the address itself.
 func limitKey(ip string) string {
 	a, err := netip.ParseAddr(ip)
 	if err != nil {
@@ -63,7 +63,7 @@ func limitKey(ip string) string {
 
 const untrustedForwardedEvery = time.Hour
 
-// иначе все клиенты молча делят один адрес
+// otherwise all clients silently share one address
 func (c Config) noteForwarded(r *http.Request) {
 	if c.forwardedNoted == nil || r.Header.Get("X-Forwarded-For") == "" {
 		return
@@ -80,7 +80,8 @@ func (c Config) noteForwarded(r *http.Request) {
 	log.Printf("X-Forwarded-For от %s не читается: адреса нет в TRUSTED_PROXIES (docs/setup.ru.md, «За TLS-прокси»)", peer)
 }
 
-// X-Forwarded-For читается только от доверенного прокси: самый правый недоверенный адрес — всё левее мог написать клиент.
+// X-Forwarded-For counts only from a trusted proxy. Take the rightmost untrusted address, the client can
+// write everything left of it.
 func (c Config) clientIP(r *http.Request) string {
 	peer, ok := parseHop(r.RemoteAddr)
 	if !ok {

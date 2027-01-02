@@ -43,7 +43,7 @@ func TestBoardColumnsSetting(t *testing.T) {
 	if v := string(call(t, srv, "GET", url, nil, 200)); !strings.Contains(v, want) {
 		t.Fatalf("after PUT: %s", v)
 	}
-	// another setting leaves the columns alone
+	// Another setting leaves the columns alone.
 	call(t, srv, "PUT", url, map[string]any{"collapse_groups": true, "author": "t"}, 200)
 	if v := string(call(t, srv, "GET", url, nil, 200)); !strings.Contains(v, want) {
 		t.Fatalf("columns lost: %s", v)
@@ -58,7 +58,7 @@ func TestBoardColumnsSetting(t *testing.T) {
 	if d, a := strings.Index(page, `data-col="`+done+`"`), strings.Index(page, `data-backlog-panel`); d < 0 || a < 0 {
 		t.Fatal("done column and the panel")
 	}
-	// several projects at once keep the default
+	// Several projects at once keep the default.
 	if all := get("/?sprint="); !strings.Contains(all, `data-col="`+active+`"`) || strings.Contains(all, "Hidden: ") {
 		t.Fatal("all projects")
 	}
@@ -71,14 +71,14 @@ func TestBoardColumnsSetting(t *testing.T) {
 		t.Fatal("after reset")
 	}
 
-	// backlog as a column replaces the side panel
+	// A backlog column replaces the side panel.
 	back := byCat["backlog"]
 	put([]any{col(back, true)}, 200)
 	if page := get("/?project=alpha&sprint="); !strings.Contains(page, `data-col="`+back+`"`) || strings.Contains(page, `data-backlog-panel`) {
 		t.Fatal("backlog column")
 	}
 
-	// a chosen column stays on the sprint board even when empty; the panel stays there too
+	// A chosen column stays on the sprint board even when empty, and so does the panel.
 	var sprint service.SprintDTO
 	if err := json.Unmarshal(call(t, srv, "POST", "/api/sprints", map[string]any{"name": "Sprint S", "author": "t"}, 201), &sprint); err != nil {
 		t.Fatal(err)
@@ -263,7 +263,7 @@ func TestBoardColumnsNeedAdministrator(t *testing.T) {
 	admin.want(t, "PUT", "/api/v1/projects/infra/board", body, 200)
 }
 
-// A full board takes new cards where work waits, though the workflow would let them further.
+// A full board takes new cards only where work waits, even if the workflow allows more.
 func TestFullBoardAddsOnlyToWaitingWork(t *testing.T) {
 	_, srv := checklistBoard(t)
 	var sprint service.SprintDTO

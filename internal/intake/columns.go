@@ -2,7 +2,7 @@ package intake
 
 import "strings"
 
-// пустое — колонка не переносится
+// empty: the column is not imported
 const (
 	FKey      = "key"
 	FID       = "id"
@@ -30,7 +30,7 @@ const (
 var Fields = []string{FTitle, FDesc, FType, FStatus, FPriority, FEstimate, FAssignee, FReporter, FLabels, FDue,
 	FCreated, FUpdated, FResolved, FParent, FComment, FLink, FVersion, FSprint, FAttach, FKey, FID}
 
-// в него идут несколько колонок сразу
+// several columns may go into it
 func manyColumns(f string) bool {
 	switch f {
 	case FLabels, FParent, FComment, FLink, FVersion, FSprint, FAttach:
@@ -39,7 +39,7 @@ func manyColumns(f string) bool {
 	return false
 }
 
-// «Inward issue link (Blocks)»; иной заголовок — тип из него, наружу
+// "Inward issue link (Blocks)"; the type comes from the header, outward says the direction
 func linkHeader(h string) (typ string, outward, ok bool) {
 	low := strings.ToLower(h)
 	for _, p := range []string{"inward issue link (", "outward issue link ("} {
@@ -50,7 +50,7 @@ func linkHeader(h string) (typ string, outward, ok bool) {
 	return h, true, false
 }
 
-// в нижнем регистре, в порядке предпочтения
+// lower case, in order of preference
 var names = []struct {
 	field string
 	heads []string
@@ -77,7 +77,7 @@ var names = []struct {
 	{FAttach, []string{"attachment", "attachments", "вложение"}},
 }
 
-// по своим колонкам Jira
+// by columns only Jira has
 func Recognise(header []string) string {
 	have := map[string]bool{}
 	for _, h := range header {
@@ -89,7 +89,7 @@ func Recognise(header []string) string {
 	return SourceCSV
 }
 
-// повторяющиеся колонки (Labels) получают поле все
+// repeated columns (Labels) all get the field
 func Guess(header []string) []string {
 	out := make([]string, len(header))
 	for _, n := range names {
@@ -111,7 +111,7 @@ func Guess(header []string) []string {
 	return out
 }
 
-// неизвестное поле и повтор одиночного — «не переносить»
+// an unknown field or a repeated single one is not imported
 func NormMapping(header, mapping []string) []string {
 	out := make([]string, len(header))
 	seen := map[string]bool{}

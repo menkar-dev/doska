@@ -19,7 +19,7 @@ func groupKeys(page string) []string {
 	return out
 }
 
-// прогресс по всем задачам эпика, а не по видимым
+// Progress counts all issues of the epic, not only the visible ones.
 func TestListGroupsEpicOrderAndProgress(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()

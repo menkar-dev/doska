@@ -7,7 +7,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// BoardColumn is one saved choice. A status without one follows the default rule of its category.
+// A status without a saved choice follows the default of its category.
 type BoardColumn struct {
 	Status string
 	Shown  bool
@@ -21,14 +21,14 @@ type ColumnSlot struct {
 	Queue  bool // workflow.SprintQueue: the issues of a sprint wait in this backlog status
 }
 
-// Done, waiting and active columns are on the board unless something says otherwise; backlog and cancelled are not.
-// A queue of sprints is: it is where the sprint starts.
+// By default done, waiting and active columns are shown, backlog and cancelled are not.
+// A sprint queue is shown, since the sprint starts there.
 func (s ColumnSlot) ByDefault() bool {
 	return s.Queue || s.Status.Category != "backlog" && s.Status.Category != "cancelled"
 }
 
-// BoardLayout puts the statuses of a workflow in board order: the saved ones as saved, each other one after
-// its predecessor in the workflow. Saved statuses the workflow no longer has are dropped.
+// Saved columns keep their order, each other status follows its predecessor in the workflow.
+// Saved statuses that the workflow lacks are dropped.
 func BoardLayout(w *workflow.Workflow, saved []BoardColumn) []ColumnSlot {
 	statuses := w.Statuses
 	at := map[string]int{}
@@ -57,8 +57,7 @@ func BoardLayout(w *workflow.Workflow, saved []BoardColumn) []ColumnSlot {
 	return out
 }
 
-// Drawn says whether the board has the column. backlog and cancelled are what the board would show of those
-// categories without a setting; the archived filter brings back a hidden cancelled column.
+// backlog and cancelled apply to columns without a saved choice; the archived filter shows a hidden cancelled one.
 func (s ColumnSlot) Drawn(backlog, cancelled bool) bool {
 	switch {
 	case s.Listed:
@@ -71,10 +70,8 @@ func (s ColumnSlot) Drawn(backlog, cancelled bool) bool {
 	return true
 }
 
-// Hidden says whether the issues of the status are to be counted on a board that has a column setting. A backlog
-// status is counted even without a choice of its own: with the side panel gone it would be nowhere. With the
-// panel on a board without a sprint the backlog is in sight there. The panel holds only what stands in no open
-// sprint: for an issue of one, panel is false.
+// Hidden issues are counted. Backlog is counted even without a saved choice, as no side panel may show it.
+// The panel holds only what is in no open sprint, so panel is false for an issue of one.
 func (s ColumnSlot) Hidden(backlog, cancelled, panel bool) bool {
 	if s.Drawn(backlog, cancelled) {
 		return false
@@ -85,15 +82,15 @@ func (s ColumnSlot) Hidden(backlog, cancelled, panel bool) bool {
 	return s.Listed
 }
 
-// A chosen backlog column replaces the side panel, except on a sprint board: there the column holds the
-// sprint and the panel what is left outside it.
+// A chosen backlog column replaces the side panel, except on a sprint board: there the column holds the sprint
+// and the panel the rest.
 func BacklogInColumns(layout []ColumnSlot, sprint bool) bool {
 	return !sprint && slices.ContainsFunc(layout, func(s ColumnSlot) bool {
 		return s.Listed && s.Shown && s.Status.Category == "backlog"
 	})
 }
 
-// CheckBoardColumns refuses what the board cannot show. An empty list removes the setting.
+// An empty list removes the setting.
 func CheckBoardColumns(cols []BoardColumn, statuses []workflow.WStatus) error {
 	seen := map[string]bool{}
 	shown := 0

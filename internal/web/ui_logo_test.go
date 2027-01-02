@@ -24,7 +24,7 @@ func TestBrowserLogoHover(t *testing.T) {
 		const rest, moved = "14px 9.5px 5.5px", "5.5px 9.5px 14px"
 		is := func(want string) string { return bars + ` === "` + want + `"` }
 		const width = `document.querySelector(".brand").getBoundingClientRect().width.toFixed(2)`
-		// a container has no mouse: first it plays a touch screen, then the condition is lifted
+		// A container has no mouse: first a touch screen is played, then the condition is lifted.
 		withMouse := func() {
 			if u.jsBool(`matchMedia("(hover: hover)").matches`) {
 				return

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// fetch с cache: "no-store"; гонка без пауз по времени
+// fetch with cache "no-store" is held, so the race needs no time pauses.
 const holdRefresh = `(() => { const f = window.fetch.bind(window); window.__held = []; window.__hold = false; window.__swaps = 0;
   window.__release = () => { window.__hold = false; window.__held.splice(0).forEach((ok) => ok()); };
   window.fetch = async (url, o) => { const r = await f(url, o);
@@ -62,7 +62,7 @@ func TestBrowserRefreshKeepsOpenPicker(t *testing.T) {
 			u.waitToast("Estimation: ", false)
 		})
 	})
-	// typing() проверен только до запроса
+	// typing() is checked only before the request.
 	t.Run("тик автообновления", func(t *testing.T) {
 		uiTest(t, func(u *U) {
 			open(u)

@@ -29,7 +29,7 @@ func TestBrowserBoardPrefsAndFocusR6(t *testing.T) {
 			u.Errorf("страница перезагрузила себя с lanes в адресе: %s", u.url())
 		}
 
-		// «Uncategorized» эпик-режима не трогает «Unassigned» режима исполнителей
+		// "Uncategorized" of the epic mode does not touch "Unassigned" of the assignee mode.
 		u.clickJS(`[data-group="uncat"] [data-group-toggle]`)
 		u.wait("свёрнута", `document.querySelector('.yt-lane[data-lane="uncat"]').classList.contains("collapsed")`)
 		u.nav(func() { u.click(`a[data-group-mode="assignee"]`) })

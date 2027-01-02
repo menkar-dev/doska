@@ -165,7 +165,7 @@ func TestAttachmentAuthorRulesAndGC(t *testing.T) {
 	if n, _ := s.GCFiles(context.Background(), 0); n != 1 || filesIn(t, s.Files.Dir) != 1 {
 		t.Fatalf("после срока: убрано %d, осталось %d", n, filesIn(t, s.Files.Dir))
 	}
-	// сирота упавшей загрузки — после grace
+	// The orphan of a failed upload goes after the grace period.
 	os.WriteFile(filepath.Join(s.Files.Dir, strings.Repeat("ab", 32)), []byte("z"), 0o600)
 	if n, _ := s.GCFiles(context.Background(), time.Hour); n != 0 {
 		t.Fatal("свежая сирота убрана")

@@ -57,7 +57,7 @@ func TestBrowserOpenEditNeverOverwrites(t *testing.T) {
 		}
 		return js + ")((document.querySelector(" + jsq(form+" > .conflict") + ") || {}).textContent)"
 	}
-	// запись уже на сервере, страница о ней не знает
+	// The server has the write and the page does not know it.
 	slowPatch := func(u *U) {
 		u.js(`(() => { const f = window.fetch.bind(window); let go; const gate = new Promise((ok) => { go = ok; }); window.__sent = 0;
   window.__go = () => { window.fetch = f; go(); };
@@ -81,7 +81,7 @@ func TestBrowserOpenEditNeverOverwrites(t *testing.T) {
 				if got := u.get(tk).Title; got != "Чужой заголовок" {
 					u.Fatalf("чужой заголовок затёрт: %q", got)
 				}
-				own.do(u) // своя запись и после отказа не делает перезапись молчаливой
+				own.do(u) // An own write, even after a refusal, does not make overwriting silent.
 				u.patch(tk, other(map[string]any{"title": "Ещё один чужой"}))
 				enter(u, title)
 				u.waitToast("Not saved", true)
@@ -170,7 +170,7 @@ func TestBrowserOpenEditNeverOverwrites(t *testing.T) {
 			if got := item(u, tk); got != "Чужой пункт" {
 				u.Fatalf("чужой пункт затёрт: %q", got)
 			}
-			// уход из поля — не согласие перезаписать
+			// Leaving the field is not consent to overwrite.
 			comment(u)
 			u.wait("набранное пережило перечитывание", value(in, "Мой пункт"))
 			if got := item(u, tk); got != "Чужой пункт" {
@@ -195,7 +195,7 @@ func TestBrowserOpenEditNeverOverwrites(t *testing.T) {
 			enter(u, in)
 			u.waitToast("Not saved", true)
 			u.wait("сказано, что пункт удалён", note("li[data-cl-id=i1]", "removed", "new item"))
-			comment(u) // пункта на сервере нет, набранное остаётся
+			comment(u) // the server lacks the item, so the typed text stays
 			u.wait("набранное на месте", value(in, "Мой пункт")+" && "+note("li[data-cl-id=i1]", "removed"))
 			enter(u, in)
 			u.wait("добавлен новым пунктом", `!document.querySelector(".cl-edit-in") && document.querySelector(".cl-text")?.textContent === "Мой пункт"`)

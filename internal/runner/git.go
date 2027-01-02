@@ -30,7 +30,7 @@ type worktree struct {
 	DotGit string `json:"dot_git,omitempty"`
 }
 
-// A hooks path that cannot exist (inside our own binary); it must be absolute, git resolves relative ones in the worktree.
+// A hooks path that cannot exist (inside our binary). Absolute, as git resolves relative ones in the worktree.
 var noHooks, noHooksErr = func() (string, error) {
 	exe, err := os.Executable()
 	if err == nil && !filepath.IsAbs(exe) {

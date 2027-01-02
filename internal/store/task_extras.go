@@ -8,7 +8,7 @@ type TaskExtras struct {
 	Watchers    []Watcher
 }
 
-// Журнал без записей чужих проектов.
+// The journal leaves out entries of foreign projects.
 func (s *Store) Extras(ctx context.Context, id int64) (*TaskExtras, error) {
 	d := &TaskExtras{}
 	var err error

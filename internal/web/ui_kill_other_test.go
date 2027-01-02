@@ -7,5 +7,5 @@ import (
 	"os/exec"
 )
 
-// На Linux — SIGKILL по pdeathsig (ui_kill_linux_test.go); на macOS — только close().
+// Linux uses SIGKILL by pdeathsig (ui_kill_linux_test.go); macOS has only close().
 func guardProcess(cmd *exec.Cmd) io.Closer { return nil }

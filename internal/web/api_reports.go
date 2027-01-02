@@ -16,13 +16,13 @@ func (a *app) routesReports(mux *router) {
 	mux.api("GET /status", a.apiStatus)
 }
 
-// без assignee — owner
+// without assignee it is owner
 func (a *app) apiDashboard(w http.ResponseWriter, r *http.Request) {
 	d, err := a.svc.Reports().Dashboard(r.Context(), r.URL.Query().Get("assignee"))
 	reply(w, r, http.StatusOK, d, err)
 }
 
-// мусор — отказ, а не тихий ноль
+// Garbage is refused rather than read as zero.
 func intParam(v, name string) (int, error) {
 	if v == "" {
 		return 0, nil

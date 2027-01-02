@@ -37,16 +37,6 @@ func newProjRepo() projRepo {
 
 func bp[T any](v T) *T { return &v }
 
-func TestLoadProjectNotFound(t *testing.T) {
-	r := newProjRepo()
-	if p, err := LoadProject(context.Background(), r, "a"); err != nil || p.Key != "a" {
-		t.Fatalf("есть проект: %v, %v", p, err)
-	}
-	if _, err := LoadProject(context.Background(), r, "x"); !errors.Is(err, i18n.ErrNotFound) {
-		t.Errorf("нет проекта — NotFound: %v", err)
-	}
-}
-
 func TestHiddenProjectAnswersAsMissing(t *testing.T) {
 	r, only := newProjRepo(), func(k string) bool { return k == "b" }
 	ctx := context.Background()

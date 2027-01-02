@@ -1,10 +1,11 @@
 (() => {
-  // ключи js.go.*, js.help.*
+  // keys js.go.*, js.help.*
   const GO = {
     d: "/dashboard", b: "/", l: "/backlog", s: "/sprints", r: "/releases", f: "/search", o: "/reports",
     m: "/roadmap", a: "/activity", t: "/status", n: "/sprints/plan", i: "/inbox", p: "/settings",
   };
-  // Справка повторяет обработчики: планирование `g n`, a/Shift+A только там, Shift+x в списках и планировании. " / " — равноправные клавиши, " | " — «или».
+  // The help mirrors the handlers: g n on planning, a and Shift+A only there, Shift+x in lists and planning.
+  // " / " separates equal keys, " | " means "or".
   const HELP = [
     ["general", [
       ["?", "help"], ["/", "search"], ["Esc", "close"],
@@ -25,7 +26,7 @@
       ["Enter", "jql_enter"], ["Esc", "jql_esc"],
     ]],
   ];
-  // без права писать клавиши правки и их справка скрыты
+  // without the right to write, edit keys and their help are hidden
   const RO = document.body.classList.contains("ro");
   const WRITES = new Set(["cmd_open", "cmd_last", "undo", "new", "edit", "comment", "watch", "sprint", "sprint_pick",
     "select", "select_range", "plan_add", "plan_remove", "assign_me"]);
@@ -33,7 +34,7 @@
   let pendingG = 0;
   let cur = -1;
 
-  // по e.code: на русской раскладке «о» — та же клавиша, что «j»
+  // by e.code: on a Russian layout the same key gives another letter
   function keyOf(e) {
     const m = /^Key([A-Z])$/.exec(e.code || "");
     if (m) return m[1].toLowerCase();
@@ -48,7 +49,7 @@
   };
 
   function items() {
-    // не по ключам панели бэклога и дорожек
+    // not by the panel keys of the backlog and the lanes
     const sel = document.querySelector("#main [data-simple]") ? "#main .scard .stitle" : document.querySelector("#main .board") ? "#main .board .card a.tid" : "#main a.tid";
     return [...document.querySelectorAll(sel)].filter((a) => a.offsetParent !== null);
   }
@@ -117,7 +118,7 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-    // AltGr бывает без ctrlKey/altKey, только AltGraph
+    // AltGr may come without ctrlKey and altKey, only as AltGraph
     if (e.getModifierState && e.getModifierState("AltGraph")) return;
     if (e.key === "Escape") {
       help(false);
@@ -129,7 +130,7 @@
     if (typing(e.target)) return;
     // the card window covers the board: its keys are not for what is underneath
     if (document.querySelector("#main [data-cardwin]") && keyOf(e) !== "?") return;
-    // на ссылке, кнопке и раскрывашке Enter и пробел — их собственные
+    // Enter and space are their own on a link, button or disclosure
     if (e.target.closest && e.target.closest("a, button, summary")) return;
     const key = keyOf(e);
     if (pendingG && Date.now() - pendingG < 1500) {
@@ -172,7 +173,7 @@
           if (open) open.focus(); else here.click();
           return;
         }
-        // у подзадачи — ещё одна в том же родителе
+        // a subtask gets another one under the same parent
         const a = document.querySelector("#main article.yt-issue");
         const add = a && a.querySelector(".yt-add-btn[data-new=issue]"), top = document.querySelector("header.top [data-new=issue]");
         if (add) { e.preventDefault(); add.click(); }
@@ -203,7 +204,7 @@
         return;
       }
       case "x": {
-        // на доске и в планировании у x свои обработчики
+        // the board and planning have their own x handlers
         const box = cur >= 0 ? document.querySelector("#main .yt-tbl tr.kb-cur input.pick:not(:disabled)") : null;
         if (box) { e.preventDefault(); box.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: e.shiftKey })); }
         return;

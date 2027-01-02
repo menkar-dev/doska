@@ -3,15 +3,11 @@
 package web
 
 import (
-	"context"
-	"encoding/base64"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/menkar-dev/doska/internal/store"
 )
 
 func (u *U) openCard(id int64) {
@@ -19,7 +15,7 @@ func (u *U) openCard(id int64) {
 	u.wait("the card window", `!!document.querySelector("[data-cardwin]")`)
 }
 
-// opens the popover and picks the item
+// Opens the popover and picks the item.
 func (u *U) pick(name, item string) {
 	u.clickUntil(`[data-pop="`+name+`"]`, "popover "+name, `!document.querySelector('[data-cpop="`+name+`"]').hidden`)
 	u.click(`[data-cpop="` + name + `"] ` + item)
@@ -47,7 +43,7 @@ func TestBrowserSimpleCard(t *testing.T) {
 
 		u.click(`[data-open-edit="description"]`)
 		u.fill(`[data-editor]`, "Three tents")
-		// a refresh of the board keeps the open field, its text and the caret
+		// A board refresh keeps the open field, its text and the caret.
 		u.js(`document.querySelector("[data-editor]").setSelectionRange(3, 3)`, nil)
 		u.js(`window.TB.refresh()`, nil)
 		u.wait("the field is still open", `document.activeElement.dataset.f === "editor" && document.activeElement.value === "Three tents" && document.activeElement.selectionStart === 3`)
@@ -85,7 +81,7 @@ func TestBrowserSimpleCard(t *testing.T) {
 		u.wait("the label", `document.querySelector("[data-labels]").textContent.includes("money")`)
 		u.key("Escape")
 
-		// typed text survives a refresh of the board
+		// Typed text survives a board refresh.
 		u.fill(`[data-form="card-comment"] textarea`, "Four shops answered.")
 		u.refreshEvery(200)
 		u.wait("kept", `document.querySelector('[data-form="card-comment"] textarea').value === "Four shops answered."`)
@@ -152,7 +148,7 @@ func TestBrowserSimpleColumnFinished(t *testing.T) {
 			u.clickUntil(col+` [data-col-menu]`, "menu", `!document.querySelector("[data-col-pop]").hidden`)
 			u.click(`[data-col-pop] [data-act="finished"]`)
 		}
-		// unmarked, the column is what it was
+		// Unmarked, the column is what it was.
 		for _, want := range []string{"done", "waiting"} {
 			press()
 			u.wait(want, `document.querySelector('`+col+`').dataset.cat === "`+want+`"`)
@@ -164,121 +160,6 @@ func TestBrowserSimpleColumnFinished(t *testing.T) {
 		u.clickUntil(col+` [data-col-menu]`, "menu", `!document.querySelector("[data-col-pop]").hidden`)
 		u.wait("unchecked", `document.querySelector('[data-act="finished"]').getAttribute("aria-checked") === "false"`)
 	})
-}
-
-// screenshots next to the mock-ups go to CARD_SHOTS
-func TestBrowserSimpleCardShots(t *testing.T) {
-	dir := os.Getenv("CARD_SHOTS")
-	if dir == "" {
-		t.Skip("CARD_SHOTS is not set")
-	}
-	os.MkdirAll(dir, 0o755)
-	uiTest(t, func(u *U) {
-		ctx := context.Background()
-		if err := u.st.SetPassword(ctx, store.OwnerUser, "owner-password-1"); err != nil {
-			u.Fatalf("password: %v", err)
-		}
-		u.simpleProject("fair", "Winter fair")
-		for _, n := range []string{"mia", "tom", "ana"} {
-			u.person(n)
-		}
-		u.loginUser("owner", "owner-password-1")
-		u.send("POST", "/api/v1/users", `{"kind":"agent","name":"scout","agent_role":"dev"}`)
-		u.api("POST", "/api/v1/labels", map[string]any{"key": "money", "name": "Money", "color": "#b54708"}, nil)
-		// people become known by their cards
-		for _, n := range []string{"mia", "tom", "ana"} {
-			u.task("fair", "Borrow two long tables", map[string]any{"assignee": n})
-		}
-		items := func(names ...string) map[string]any {
-			var add []any
-			for _, n := range names {
-				add = append(add, map[string]any{"text": n})
-			}
-			return map[string]any{"cf_dod": map[string]any{"add": add}}
-		}
-		mk := func(status string) int64 {
-			task := u.task("fair", "Compare prices for the tents", map[string]any{"status": status, "tags": []string{"money"}, "due": "2031-01-12",
-				"description": "We need three tents, 3 × 3 m, for one day. Delivery on Friday evening is a plus."})
-			u.patch(task.ID, map[string]any{"fields": items("Find five rental shops", "Write down the prices", "Ask about delivery", "Suggest the best one")})
-			return task.ID
-		}
-		busy, free := mk("in_progress"), mk("todo")
-		var ids []string
-		for _, it := range u.get(busy).Fields["cf_dod"].Items[:2] {
-			ids = append(ids, it.ID)
-		}
-		u.patch(busy, map[string]any{"fields": map[string]any{"cf_dod": map[string]any{"check": ids}}})
-		upload := func(id int64, name, mime, js string) {
-			u.jsStr(fmt.Sprintf(`(async () => { const body = await (%s); const r = await fetch("/api/v1/issues/%d/attachments", {method: "POST", body, headers: {"X-Filename": %s, "Content-Type": %s}}); return String(r.status); })()`,
-				js, id, jsq(name), jsq(mime)))
-		}
-		png := `new Promise((ok) => { const c = document.createElement("canvas"); c.width = 44; c.height = 32; const g = c.getContext("2d");
-  g.fillStyle = "#9db4f5"; g.fillRect(0, 0, 44, 32); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(6, 26); g.lineTo(22, 9); g.lineTo(38, 26); g.fill();
-  g.fillStyle = "#3b5bdb"; g.beginPath(); g.moveTo(22, 9); g.lineTo(27, 26); g.lineTo(17, 26); g.fill(); g.fillStyle = "#2b8a3e"; g.fillRect(0, 26, 44, 6); c.toBlob(ok); })`
-		upload(busy, "yard-plan.png", "image/png", png)
-		upload(free, "yard-plan.png", "image/png", png)
-		upload(busy, "prices.csv", "text/csv", `new Blob(["a;1"])`)
-		if _, err := u.st.Comment(ctx, busy, "scout", "Four shops answered. The cheapest is 60 a day, without delivery."); err != nil {
-			u.Fatalf("comment: %v", err)
-		}
-		if _, err := u.st.Comment(ctx, busy, "tom", "I can pick them up in my van."); err != nil {
-			u.Fatalf("comment: %v", err)
-		}
-
-		u.send("PUT", "/api/v1/projects/fair/launch", `{"enabled":true,"limit":2}`)
-		var runner struct{ Token string }
-		u.js(`fetch("/api/v1/projects/fair/runners", {method: "POST", headers: {"Content-Type": "application/json"}, body: '{"name":"laptop"}'}).then((r) => r.json())`, &runner)
-		u.send("POST", fmt.Sprintf("/api/v1/issues/%d/launch", busy), `{"agent":"scout"}`)
-		stream := openStream(t, u.base, runner.Token)
-		stream.want(t, "hello", "wake")
-		run := u.runnerRun(runner.Token)
-		u.runnerCall(runner.Token, "claim", run, `{"claim":"claim-of-browser-test"}`)
-		u.runnerCall(runner.Token, "heartbeat", run, `{"claim":"claim-of-browser-test","running":true}`)
-
-		scheme := func(id int64, suffix string, open string) {
-			for _, dark := range []bool{false, true} {
-				theme := "light"
-				if dark {
-					theme = "dark"
-				}
-				u.dark(dark)
-				for _, size := range []struct {
-					name string
-					w, h int
-				}{{"desktop", 1440, 900}, {"phone", 390, 0}} {
-					u.viewport(size.w, max(size.h, 844))
-					u.open(fmt.Sprintf("/browse/%d", id))
-					u.wait("window", `!!document.querySelector("[data-cardwin]")`)
-					h := size.h
-					if h == 0 {
-						h = max(844, u.jsInt(`document.querySelector(".cwin").scrollHeight`))
-					}
-					u.viewport(size.w, h)
-					if open != "" {
-						u.clickUntil(open, "popover", `[...document.querySelectorAll("[data-cpop]")].some((p) => !p.hidden)`)
-					}
-					u.snap(filepath.Join(dir, fmt.Sprintf("%s-%s-%s.png", suffix, size.name, theme)))
-				}
-			}
-		}
-		scheme(busy, "5-card", "")
-		scheme(free, "5b-card-give", `[data-pop="who"]`)
-	})
-}
-
-// the viewport as it is, unlike shot
-func (u *U) snap(file string) {
-	var out struct {
-		Data string `json:"data"`
-	}
-	u.wait("images", `[...document.images].every((i) => i.complete)`)
-	if err := u.p.call(u.ctx, "Page.captureScreenshot", map[string]any{"format": "png"}, &out); err != nil {
-		u.Fatalf("screenshot: %v", err)
-	}
-	b, _ := base64.StdEncoding.DecodeString(out.Data)
-	if err := os.WriteFile(file, b, 0o644); err != nil {
-		u.Fatalf("screenshot: %v", err)
-	}
 }
 
 func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
@@ -300,7 +181,7 @@ func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
 		u.click(`[data-edit-save]`)
 		u.waitField("the second save replaces", `.cdesc .md`, "Three tents")
 
-		// a title in conflict is not sent by the question about closing
+		// The close question does not send a conflicting title.
 		u.click(`[data-open-edit="title"]`)
 		u.fill(`[data-editor]`, "Mine")
 		u.send("PATCH", issue, `{"title":"Theirs"}`)
@@ -316,7 +197,7 @@ func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
 		u.js(`document.querySelector("[data-editor]").focus()`, nil)
 		u.key("Escape")
 
-		// a label another person added is not wiped by one added here
+		// A label added by another person is not wiped by one added here.
 		u.send("PATCH", issue, `{"tags":["food"],"create_labels":true}`)
 		u.clickUntil(`[data-pop="labels"]`, "labels", `!document.querySelector('[data-cpop="labels"]').hidden`)
 		u.fill(`[data-form="card-label"] input`, "money")
@@ -324,7 +205,7 @@ func TestBrowserSimpleCardConflictAndClose(t *testing.T) {
 		u.wait("both labels", `["food", "money"].every((x) => document.querySelector("[data-labels]").textContent.includes(x))`)
 		u.key("Escape")
 
-		// unsaved text is asked about
+		// Unsaved text is asked about.
 		u.fill(`[data-form="card-comment"] textarea`, "Not sent yet")
 		u.dismissNextDialog()
 		u.click(`[data-close]`)

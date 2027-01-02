@@ -16,15 +16,14 @@ type PermissionRepo interface {
 	Schemes(ctx context.Context) ([]*PermissionScheme, error)
 	Scheme(ctx context.Context, id int64) (s *PermissionScheme, found bool, err error)
 	SchemeInUse(ctx context.Context, id int64) (bool, error)
-	// 0 — схема по умолчанию; found == false — проекта нет.
+	// id 0 is the default scheme; found is false if there is no project.
 	ProjectScheme(ctx context.Context, project string) (id int64, found bool, err error)
 	ProjectSchemes(ctx context.Context) (map[string]int64, error)
 	ProjectMembers(ctx context.Context, project string) ([]*ProjectMember, error)
 	Accounts(ctx context.Context) ([]*User, error)
 	MissingUsers(ctx context.Context, ids []int64) ([]int64, error)
-	// Неизвестных номеров в ответе нет.
+	// Unknown numbers are left out.
 	UserAuthors(ctx context.Context, ids []int64) (map[int64]string, error)
-	// found == false — такого нет.
 	RightsFacts(ctx context.Context, userID int64) (f RightsFacts, found bool, err error)
 }
 
@@ -42,9 +41,9 @@ type PermissionTx interface {
 	MakeDefaultScheme(ctx context.Context, id int64) error
 	SetSchemeGrants(ctx context.Context, id int64, grants map[string][]string) error
 	DeleteScheme(ctx context.Context, id int64) error
-	// 0 возвращает к схеме по умолчанию.
+	// 0 goes back to the default scheme.
 	SetProjectScheme(ctx context.Context, project string, id int64) error
-	// Пустая роль снимает участие.
+	// An empty role removes the membership.
 	SetProjectMember(ctx context.Context, m ProjectMember) error
 }
 

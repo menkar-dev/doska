@@ -37,7 +37,6 @@ func TestMarkdownTable_linksAndCRLF(t *testing.T) {
 	}
 }
 
-// a rendered link inside another address must not open up within its href
 func TestMarkdownNestedLinkStaysOutOfHref(t *testing.T) {
 	for _, in := range []string{
 		"[a](https://x.test/[b](https://y.test/z))",

@@ -1,6 +1,6 @@
 package web
 
-// Файл читается в память и нигде не сохраняется.
+// The file is read into memory and never stored.
 
 import (
 	"encoding/json"
@@ -16,7 +16,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// нестандартный заголовок требует preflight: запрос с чужого сайта не подделать
+// A custom header needs a preflight, so another site cannot forge the request.
 const importHeader = "X-Doska-Import"
 
 const (
@@ -37,7 +37,7 @@ func isImport(r *http.Request) bool {
 		(path == "/api/imports" || strings.HasPrefix(path, "/api/imports/"))
 }
 
-// право проверяется раньше, чем читается тело
+// The permission is checked before the body is read.
 func (a *app) readImport(w http.ResponseWriter, r *http.Request) (data []byte, o service.ImportOptionsDTO, err error) {
 	if err = a.svc.Import().Allowed(r.Context()); err != nil {
 		return
@@ -46,7 +46,7 @@ func (a *app) readImport(w http.ResponseWriter, r *http.Request) (data []byte, o
 		err = i18n.ErrUnsupportedMedia
 		return
 	}
-	// общий ReadTimeout сервера рассчитан на JSON
+	// The server ReadTimeout is meant for JSON.
 	rc := http.NewResponseController(w)
 	rc.SetReadDeadline(time.Now().Add(importTimeout))
 	rc.SetWriteDeadline(time.Now().Add(importTimeout))

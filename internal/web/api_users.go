@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// общий токен агентов им не пользуется: иначе сбросил бы пароль человека и вошёл им
+// The shared agent token is refused here: it could reset a person's password and log in as them.
 func cookieAdmin(r *http.Request) error {
 	if authOf(r) == viaBearer {
 		return i18n.Forbidden("err.users.admin_only_ui")
@@ -88,7 +88,7 @@ func (a *app) apiIdentities(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, out, err)
 }
 
-// первая привязка внешнего входа
+// first binding of an external login
 func (a *app) apiIdentityBind(w http.ResponseWriter, r *http.Request) {
 	id, err := identityTarget(r)
 	if err != nil {
@@ -208,7 +208,7 @@ func (a *app) apiMembers(w http.ResponseWriter, r *http.Request) {
 		func() ([]*service.MemberDTO, error) { return a.svc.Users().Members(r.Context(), r.PathValue("key")) }, nil)
 }
 
-// пустая роль снимает доступ
+// an empty role removes access
 func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 	if err := cookieAdmin(r); err != nil {
 		writeErr(w, r, err)
@@ -226,10 +226,10 @@ func (a *app) apiMemberSet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
-// смена пароля отзывает личные токены, пока клиент не отказался явно
+// A password change revokes personal tokens unless the client says no.
 func revokeByDefault(v *bool) bool { return v == nil || *v }
 
-// входы пользователя отзываются
+// revokes the user's logins
 func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	p := service.PrincipalOf(r.Context())
 	if p == nil {
@@ -261,7 +261,7 @@ func (a *app) apiOwnPassword(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]bool{"ok": true}, err)
 }
 
-// только из интерфейса: утёкший токен не продлил бы себя
+// Interface only, so a leaked token cannot renew itself.
 func tokenOwner(r *http.Request) (int64, error) {
 	if authOf(r) == viaBearer {
 		return 0, i18n.Forbidden("err.tokens.ui_only")
@@ -283,7 +283,7 @@ func (a *app) apiTokens(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, map[string]any{"items": ts}, err)
 }
 
-// ответ несёт токен целиком, один раз
+// The full token is in this reply only.
 func (a *app) apiTokenIssue(w http.ResponseWriter, r *http.Request) {
 	id, err := tokenOwner(r)
 	if err != nil {

@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// Связь хранится один раз в каноническом виде; у relates_to src < dst.
+// A link is stored once in canonical form; for relates_to src < dst.
 
 const LinkBlocks = "blocks"
 
@@ -47,7 +47,7 @@ func CanonLink(from int64, typ string, to int64) (kind string, src, dst int64, e
 	return "", 0, 0, i18n.Invalid("err.link.type", typ)
 }
 
-// LinkDependent: whose issue the link changes; mutual for a link that changes both alike. An unknown type: from.
+// dependent is the issue the link changes; mutual if it changes both alike. An unknown type gives from.
 func LinkDependent(from int64, typ string, to int64) (dependent, other int64, mutual bool) {
 	kind, src, dst, err := CanonLink(from, typ, to)
 	switch {
@@ -80,7 +80,7 @@ func linkPhrases(ctx context.Context, tx interface {
 
 var hiddenLabel = i18n.Key("err.link.hidden_issue")
 
-// Сосед может быть из невидимого проекта.
+// The neighbour may be in a hidden project.
 func seenLabel(ctx context.Context, tx LinkScope, id int64) any {
 	if t, err := tx.LinkTarget(ctx, id); err != nil || !CanSee(ctx, t.Project) {
 		return hiddenLabel
@@ -88,7 +88,7 @@ func seenLabel(ctx context.Context, tx LinkScope, id int64) any {
 	return tx.TaskLabel(ctx, id)
 }
 
-// Связь пишет события на обе стороны, а задачи архивного проекта только для чтения.
+// A link writes events on both sides, and issues of an archived project are read-only.
 func linkable(ctx context.Context, tx LinkScope, id int64) error {
 	t, err := tx.LinkTarget(ctx, id)
 	if err != nil {
@@ -103,7 +103,7 @@ func linkable(ctx context.Context, tx LinkScope, id int64) error {
 	return nil
 }
 
-// По направлению src→dst.
+// Follows src to dst.
 func reaches(ctx context.Context, tx LinkScope, kind string, start, goal int64) (bool, error) {
 	seen := map[int64]bool{start: true}
 	queue := []int64{start}
@@ -127,7 +127,7 @@ func reaches(ctx context.Context, tx LinkScope, kind string, start, goal int64) 
 	return false, nil
 }
 
-// Вызывается после записи в той же единице работы: отказ откатывает всё.
+// Runs after the write in the same unit of work, so a refusal rolls everything back.
 func CheckTypes(ctx context.Context, tx LinkScope, id int64) error {
 	f, err := tx.TypeFacts(ctx, id)
 	if err != nil {
@@ -145,7 +145,7 @@ func CheckTypes(ctx context.Context, tx LinkScope, id int64) error {
 		if f.Kids > 0 {
 			return i18n.Invalid("err.type.subtask_children", tx.TaskLabel(ctx, id), f.Type, f.Kids)
 		}
-		// a parent of the subtask level is refused by its own check, as it has no children
+		// a subtask parent is refused by its own check, as it has no children
 		if f.Parent != 0 && f.ParentType.Level == LevelTop {
 			return i18n.Invalid("err.type.subtask_epic_parent", tx.TaskLabel(ctx, id), f.Type, seenLabel(ctx, tx, f.Parent), f.ParentType, f.Standard.either())
 		}
@@ -153,7 +153,7 @@ func CheckTypes(ctx context.Context, tx LinkScope, id int64) error {
 	return nil
 }
 
-// Скрытые — одной общей подписью.
+// Hidden ones share one label.
 func labelList(ctx context.Context, tx LinkScope, ids []int64) any {
 	var parts []string
 	for _, id := range ids {
@@ -167,7 +167,7 @@ func labelList(ctx context.Context, tx LinkScope, ids []int64) any {
 	return strings.Join(parts, ", ")
 }
 
-// added == false — такая уже стояла.
+// added is false if the link was there already.
 func AddLink(ctx context.Context, tx LinkScope, from int64, typ string, to int64, author string) (added bool, err error) {
 	kind, src, dst, err := CanonLink(from, typ, to)
 	if err != nil {
@@ -198,7 +198,7 @@ func AddLink(ctx context.Context, tx LinkScope, from int64, typ string, to int64
 			return false, i18n.Invalid("err.link.cycle_hierarchy", tx.TaskLabel(ctx, dst), tx.TaskLabel(ctx, src))
 		}
 	case "duplicates":
-		// Взаимное дублирование не говорит, какая из двух остаётся.
+		// Duplicating each other would not say which one stays.
 		back, err := tx.LinkExists(ctx, "duplicates", dst, src)
 		if err != nil {
 			return false, err
@@ -236,7 +236,7 @@ func AddLink(ctx context.Context, tx LinkScope, from int64, typ string, to int64
 	return true, nil
 }
 
-// Событие пишется и родителю; его проект в архиве — отказ.
+// The parent gets an event too, so an archived parent project is refused.
 func RemoveParent(ctx context.Context, tx LinkScope, parent, id int64, author string) error {
 	if err := linkable(ctx, tx, parent); err != nil {
 		return err
@@ -261,7 +261,7 @@ func Link(ctx context.Context, u LinkUnits, from int64, typ string, to int64, au
 	return added && err == nil, err
 }
 
-// parentRequired refuses to take from the child a parent its screen asks for.
+// Refuses to remove a parent that the child's screen requires.
 func parentRequired(ctx context.Context, tx LinkScope, parent, child int64) error {
 	rows, err := tx.ScreenRows(ctx)
 	if err != nil || !slices.ContainsFunc(rows, func(r ScreenRow) bool { return r.Required && r.Field == "parent" }) {
@@ -286,7 +286,7 @@ func parentRequired(ctx context.Context, tx LinkScope, parent, child int64) erro
 	return nil
 }
 
-// Снят последний открытый блокер открытой задачи — ей пишется то же, что при закрытии блокера.
+// Removing the last open blocker of an open issue writes what closing the blocker would.
 func Unlink(ctx context.Context, u LinkUnits, from int64, typ string, to int64, author string) error {
 	kind, src, dst, err := CanonLink(from, typ, to)
 	if err != nil {

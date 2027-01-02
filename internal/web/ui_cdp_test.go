@@ -2,7 +2,7 @@
 
 package web
 
-// Внешних модулей нет намеренно: go.mod общий с образом.
+// No external modules on purpose: go.mod is shared with the image.
 
 import (
 	"bufio"
@@ -134,13 +134,13 @@ func (w *wsConn) readMessage() ([]byte, error) {
 			}
 		}
 		switch op {
-		case 0x8: // close
+		case 0x8:
 			w.writeFrame(0x8, nil)
 			return nil, io.EOF
-		case 0x9: // ping
+		case 0x9:
 			w.writeFrame(0xA, payload)
 			continue
-		case 0xA: // pong
+		case 0xA:
 			continue
 		}
 		msg = append(msg, payload...)
@@ -168,7 +168,7 @@ type cdpConn struct {
 	mu       sync.Mutex
 	seq      int64
 	pending  map[int64]chan cdpMsg
-	handlers map[string]func(cdpMsg) // по sessionId
+	handlers map[string]func(cdpMsg) // by sessionId
 	closed   chan struct{}
 }
 
@@ -214,7 +214,8 @@ func (c *cdpConn) loop() {
 	}
 }
 
-// session "" — сам браузер. Обработчики событий зовутся из читающей горутины: call из них — взаимная блокировка, только из отдельной.
+// session "" is the browser. Event handlers run on the reading goroutine: call from them deadlocks, so use
+// another goroutine.
 func (c *cdpConn) call(ctx context.Context, session, method string, params, out any) error {
 	c.mu.Lock()
 	if c.pending == nil {
@@ -298,7 +299,7 @@ type browser struct {
 	cmd    *exec.Cmd
 	dir    string
 	cdp    *cdpConn
-	guard  io.Closer // убивает Chrome вместе с тестом, даже упавшим (job object / pdeathsig)
+	guard  io.Closer // kills Chrome with the test, even a failed one (job object, pdeathsig)
 	stderr *bytes.Buffer
 	exited chan struct{}
 }
@@ -322,7 +323,7 @@ func launchBrowser() (*browser, error) {
 	}
 	if runtime.GOOS == "linux" {
 		args = append(args, "--disable-dev-shm-usage")
-		if os.Geteuid() == 0 { // в CI под root песочница Chrome не стартует
+		if os.Geteuid() == 0 { // the Chrome sandbox does not start under root in CI
 			args = append(args, "--no-sandbox")
 		}
 	}
@@ -339,7 +340,7 @@ func launchBrowser() (*browser, error) {
 	b.exited = make(chan struct{})
 	go func() { cmd.Wait(); close(b.exited) }()
 
-	// порт Chrome пишет в DevToolsActivePort (0 — выбирает сам)
+	// Chrome writes its port to DevToolsActivePort (0 lets it choose).
 	var wsURL string
 	deadline := time.Now().Add(30 * time.Second)
 	for wsURL == "" {
@@ -390,9 +391,9 @@ func (b *browser) close() {
 
 func (b *browser) cleanup() {
 	if b.guard != nil {
-		b.guard.Close() // job object добивает дочерние процессы Chrome
+		b.guard.Close() // the job object kills the Chrome child processes
 	}
-	for i := 0; i < 20; i++ { // Windows держит файлы профиля, пока не умрут дочерние процессы
+	for i := 0; i < 20; i++ { // Windows holds the profile files until the children die
 		if os.RemoveAll(b.dir) == nil {
 			return
 		}
@@ -419,7 +420,7 @@ func (w *limitedWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// своя вкладка в своём контексте: тесты не делят вход и хранилище
+// Its own tab in its own context, so tests share no login or storage.
 type page struct {
 	b     *browser
 	ctxID string
@@ -430,7 +431,7 @@ type page struct {
 	console    []string
 	dialogs    []string
 	promptText string
-	dismiss    bool // следующий confirm/prompt — «Отмена»
+	dismiss    bool // the next confirm or prompt is cancelled
 }
 
 func (b *browser) newPage(ctx context.Context, initScript string) (*page, error) {
@@ -469,7 +470,7 @@ func (b *browser) newPage(ctx context.Context, initScript string) (*page, error)
 		{"DOM.enable", nil},
 		{"Log.enable", nil},
 		{"Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true}},
-		// у системы и CI своя тема, а цвета сверяются точно
+		// The system and CI have their own theme, and colors are compared exactly.
 		{"Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{{"name": "prefers-color-scheme", "value": "light"}}}},
 		{"Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{{"name": "prefers-color-scheme", "value": "light"}}}},
 	} {
@@ -537,7 +538,7 @@ func (p *page) event(m cdpMsg) {
 		p.console = append(p.console, e.Type+": "+strings.Join(parts, " "))
 		p.mu.Unlock()
 	case "Log.entryAdded":
-		// заблокированный CSP скрипт или стиль молча ломает интерфейс
+		// A script or style blocked by CSP breaks the UI silently.
 		var e struct {
 			Entry struct {
 				Source string `json:"source"`
@@ -562,7 +563,7 @@ func (p *page) event(m cdpMsg) {
 		accept, text := !p.dismiss, p.promptText
 		p.dismiss = false
 		p.mu.Unlock()
-		// из отдельной горутины: здесь читающая горутина CDP
+		// On its own goroutine: this one is the CDP reader.
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()

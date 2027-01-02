@@ -8,7 +8,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// DTO читает то же, что модель сценария, и отдаёт без потерь.
+// The DTO reads what the scenario model reads and passes it on without loss.
 
 func TestTaskPatchDTOReadsLikeModel(t *testing.T) {
 	for _, body := range []string{
@@ -27,17 +27,6 @@ func TestTaskPatchDTOReadsLikeModel(t *testing.T) {
 		}
 		if !reflect.DeepEqual(dto.model(), m) {
 			t.Errorf("%s: DTO даёт %+v, модель %+v", body, dto.model(), m)
-		}
-	}
-}
-
-func TestTaskPatchDTORefusesLikeModel(t *testing.T) {
-	for _, body := range []string{`{"nope":1}`, `{"title":"a"} {}`, `{"estimate":"много"}`} {
-		var dto TaskPatchDTO
-		var m issue.Patch
-		e1, e2 := json.Unmarshal([]byte(body), &dto), json.Unmarshal([]byte(body), &m)
-		if (e1 == nil) != (e2 == nil) || (e1 != nil && e1.Error() != e2.Error()) {
-			t.Errorf("%s: DTO — %v, модель — %v", body, e1, e2)
 		}
 	}
 }

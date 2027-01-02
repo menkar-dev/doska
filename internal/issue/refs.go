@@ -31,7 +31,7 @@ func NormKeyRef(ref string) string {
 	return strings.ToUpper(ref)
 }
 
-// В том числе по прежнему ключу.
+// An old key works too.
 func ResolveRef(ctx context.Context, q RefReads, ref string) (int64, error) {
 	ref = TrimRef(ref)
 	if ref == "" {
@@ -47,7 +47,7 @@ func ResolveRef(ctx context.Context, q RefReads, ref string) (int64, error) {
 	if m == nil {
 		return 0, i18n.Invalid("err.ref.bad", ref)
 	}
-	// TSK-012 — это TSK-12.
+	// TSK-012 is TSK-12.
 	seq, perr := strconv.ParseInt(m[2], 10, 64)
 	if perr != nil || seq <= 0 {
 		return 0, i18n.Invalid("err.ref.key_number", ref)
@@ -67,7 +67,7 @@ func ResolveRef(ctx context.Context, q RefReads, ref string) (int64, error) {
 	return id, nil
 }
 
-// nil и пустая строка — 0 (не задано).
+// nil and "" give 0 (unset).
 func ResolveAny(v any, resolve func(ref string) (int64, error)) (int64, error) {
 	switch x := v.(type) {
 	case nil:
@@ -94,14 +94,14 @@ func ResolveAny(v any, resolve func(ref string) (int64, error)) (int64, error) {
 
 type SprintRefReads interface {
 	ActiveSprint(ctx context.Context) (id int64, state string, found bool, err error)
-	// Без даты начала — в конце, затем по номеру.
+	// Without a start date last, then by number.
 	NextSprint(ctx context.Context) (id int64, state string, found bool, err error)
 	SprintByID(ctx context.Context, id int64) (state string, found bool, err error)
 	SprintByName(ctx context.Context, name string) (id int64, state string, found bool, err error)
 	OpenSprintNames(ctx context.Context) []string
 }
 
-// "", "0", "none", "-", "backlog" — вне спринта (nil). marked — "next", а запланированного нет.
+// "", "0", "none", "-" and "backlog" mean no sprint (nil). marked: "next" with no planned sprint.
 func ResolveSprint(ctx context.Context, q SprintRefReads, ref string) (to *int64, marked bool, err error) {
 	ref = strings.TrimSpace(ref)
 	switch strings.ToLower(ref) {

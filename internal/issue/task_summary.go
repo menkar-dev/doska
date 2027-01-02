@@ -12,7 +12,7 @@ type Summary struct {
 	Remaining       int
 	Unestimated     int
 	Open            int
-	// В порядке категорий.
+	// In category order.
 	ByStatus         []StatusPoints
 	ArchivedProjects bool
 }
@@ -25,7 +25,7 @@ type StatusPoints struct {
 	Points   int
 }
 
-// Так шапка бэклога считает ровно то, что показывает список.
+// So the backlog header counts exactly what the list shows.
 func Summarize(tasks []*Task, archivedProjects bool) *Summary {
 	sum := &Summary{PointsByStatus: map[string]int{}, PointsByProject: map[string]int{}, ByStatus: []StatusPoints{},
 		ArchivedProjects: archivedProjects}

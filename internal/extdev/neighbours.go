@@ -16,7 +16,6 @@ import (
 	"github.com/menkar-dev/doska/internal/workflow"
 )
 
-// neighbour is an issue of the made-up board.
 type neighbour struct {
 	issue.RuleNeighbour
 	given map[string]any
@@ -45,7 +44,7 @@ func (b *Board) setIssues(v any) error {
 		case st == nil:
 			return at(fmt.Errorf("the board has no status %q", in.Status))
 		}
-		// the fields are read as those of the issue of a case
+		// read like the fields of a case's issue
 		one := &Case{Board: b, From: in.Status, Issue: map[string]any{}, Event: luaapi.EventStatus}
 		n := &neighbour{given: m, links: map[string][]string{}}
 		for k, v := range m {
@@ -84,7 +83,6 @@ func (b *Board) issue(key string) *neighbour {
 	return nil
 }
 
-// asCase is the issue of a case named by its key.
 func (b *Board) asCase(key string) (map[string]any, error) {
 	n := b.issue(key)
 	if n == nil {

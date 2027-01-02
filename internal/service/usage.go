@@ -22,7 +22,6 @@ type usageKey struct {
 	audience  issue.UsageAudience
 }
 
-// UsageService counts in memory and adds the numbers to the database from a background loop.
 type UsageService struct {
 	repo issue.UsageRepo
 	acl  Access
@@ -52,7 +51,7 @@ func NewUsageService(repo issue.UsageRepo, acl Access, now func() time.Time) *Us
 
 func (s *UsageService) Enabled() bool { return s.enabled.Load() }
 
-// Count refuses a name that is not in the list, whether the statistics are on or not.
+// Count refuses a name outside the list even when statistics are off.
 func (s *UsageService) Count(name string, audience issue.UsageAudience, n int) error {
 	i, ok := s.names[name]
 	a := slices.Index(usageAudiences[:], audience)
@@ -65,7 +64,7 @@ func (s *UsageService) Count(name string, audience issue.UsageAudience, n int) e
 	return nil
 }
 
-// CountBrowser takes a batch from a signed-in browser: all of it or nothing.
+// A browser batch is counted whole or not at all.
 func (s *UsageService) CountBrowser(counts map[string]int) error {
 	if len(counts) > issue.UsageBatchNames {
 		return i18n.Invalid("err.usage.batch")
@@ -86,7 +85,7 @@ func (s *UsageService) CountBrowser(counts map[string]int) error {
 	return nil
 }
 
-// Load reads the switch; another process may have turned it.
+// Another process may have turned the switch.
 func (s *UsageService) Load(ctx context.Context) error {
 	s.turn.Lock()
 	defer s.turn.Unlock()
@@ -113,7 +112,7 @@ func (s *UsageService) SetEnabled(ctx context.Context, on bool) error {
 	return nil
 }
 
-// drain moves the counters to pending under today: the last minute before midnight goes to the new day. mu is held.
+// What was counted in the last minute before midnight goes to the new day. mu is held.
 func (s *UsageService) drain() {
 	day := s.now().Format(store.DateLayout)
 	for name, i := range s.names {
@@ -132,7 +131,7 @@ func (s *UsageService) drop() {
 	clear(s.pending)
 }
 
-// Flush adds what was counted to the rows of the day. On failure the numbers stay for the next round.
+// On failure the numbers stay for the next round.
 func (s *UsageService) Flush(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -141,7 +140,7 @@ func (s *UsageService) Flush(ctx context.Context) error {
 		clear(s.pending)
 		return nil
 	}
-	// one order for every process, so that two upserts cannot deadlock
+	// One order in every process, so two upserts cannot deadlock.
 	keys := slices.SortedFunc(maps.Keys(s.pending), func(a, b usageKey) int {
 		return cmp.Or(cmp.Compare(a.day, b.day), cmp.Compare(a.name, b.name), cmp.Compare(a.audience, b.audience))
 	})
@@ -162,7 +161,6 @@ func (s *UsageService) dayAgo(days int) string {
 	return s.now().AddDate(0, 0, -days).Format(store.DateLayout)
 }
 
-// Tick is one round of the background loop.
 func (s *UsageService) Tick(ctx context.Context) {
 	if err := s.Load(ctx); err != nil {
 		log.Printf("usage statistics: %v", err)
@@ -175,7 +173,7 @@ func (s *UsageService) Tick(ctx context.Context) {
 	}
 }
 
-// Loop does not write on the way out: requests still run then, the caller flushes after them.
+// Loop does not flush on exit: requests still run then, and the caller flushes after them.
 func (s *UsageService) Loop(ctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -238,7 +236,7 @@ func (s *UsageService) Report(ctx context.Context) (UsageReportDTO, error) {
 	return out, nil
 }
 
-// DeleteAll removes every counter, the ones not written yet included.
+// removes the unwritten counters too
 func (s *UsageService) DeleteAll(ctx context.Context) error {
 	if err := s.requireAdmin(ctx); err != nil {
 		return err

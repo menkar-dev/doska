@@ -80,7 +80,6 @@ func TestBrowseLinksOnEveryPage(t *testing.T) {
 		t.Error("бэклог: нет ссылки /browse/INF-1")
 	}
 	want := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи"><span class="blk-w">Blocked by </span><span class="blk-key">INF-2</span> <span class="blk-t">Блокер задачи</span></a>`
-	// the one-line row names the blocker by key; its title is in the tooltip
 	row := `href="/browse/INF-2" title="Blocked by INF-2 Блокер задачи">Blocked by <span class="blk-key">INF-2</span></a>`
 	if !strings.Contains(board, row) {
 		t.Errorf("бэклог: нет %s", row)
@@ -148,7 +147,7 @@ func TestMarkdownTaskRefs(t *testing.T) {
 	if got := string(renderMarkdownRefs("#9999 нет такой", refs)); strings.Contains(got, "<a") {
 		t.Errorf("несуществующий номер стал ссылкой: %s", got)
 	}
-	// только существующие префиксы, не в коде, не внутри слов, путей и ссылок
+	// Only existing prefixes become links, and not in code, words, paths or URLs.
 	cases := map[string]string{
 		"см. INF-1 и INF-2.":             `см. <a href="/browse/INF-1">INF-1</a> и <a href="/browse/INF-2">INF-2</a>.`,
 		"NOPE-1 не проект, UTF-8 тоже":   "NOPE-1 не проект, UTF-8 тоже",

@@ -4,19 +4,19 @@ import "github.com/menkar-dev/doska/internal/issue"
 
 type QuickDTO struct {
 	ID          int64  `json:"id"`
-	Project     string `json:"project"` // пусто — общий для пространства
+	Project     string `json:"project"` // empty: shared by the workspace
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	JQL         string `json:"jql"`
 	Position    int    `json:"position"`
 
-	stored string // с номерами статусов: им фильтрует доска
+	stored string // statuses by number; the board filters by this
 }
 
-// Запрос для выборки задач.
+// the query that selects issues
 func (q QuickDTO) Query() string { return q.stored }
 
-// nil-поле — «не менять»
+// A nil field means no change.
 type QuickInputDTO struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Публикует образ версии из internal/view/version.go: <REPO>:<версия> и :latest, для amd64 и arm64 (образ публичный).
-# Собирает из свежего клона тега v<версия>, взятого с origin: файлы рабочей копии в образ не попадают.
-#   PUBLISH_LATEST=0    — без latest
-#   REISSUE=<тег>      — выпустить уже опубликованную версию заново; прежний образ сначала получает этот тег
-#   CHECKED=<полный sha> — тесты и govulncheck на этом коммите уже прошли в другом месте; иначе они идут здесь
-# Нужны docker login и buildx.
+# Publishes the image of the version in internal/view/version.go as <REPO>:<version> and :latest, amd64 and arm64.
+# Builds from a fresh clone of the v<version> tag from origin, so working copy files do not get into the public image.
+#   PUBLISH_LATEST=0    without latest
+#   REISSUE=<tag>       publish an already published version again; the old image gets this tag first
+#   CHECKED=<full sha>  tests and govulncheck already passed on this commit; otherwise they run here
+# Needs docker login and buildx.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd)
@@ -15,22 +15,22 @@ ver=$(sed -n 's/^const release = "\([^"]*\)".*/\1/p' internal/view/version.go)
 origin=$(git remote get-url origin)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-# autocrlf на Windows испортил бы скрипт копий внутри образа
+# autocrlf on Windows would break the backup script inside the image
 git -c core.autocrlf=false -c advice.detachedHead=false clone -q --branch "v$ver" "$origin" "$work/src" ||
 	{ echo "на origin нет тега v$ver" >&2; exit 1; }
 cd "$work/src"
 sha=$(git rev-parse HEAD)
 grep -q "^const release = \"$ver\"" internal/view/version.go || { echo "в теге v$ver другая версия" >&2; exit 1; }
-# не ниже, чем следует из веток, слитых после прошлого выпуска
+# not lower than what the branches merged since the last release call for
 "$root/scripts/version.sh" check "$ver" "$sha"
 
-# «нет такого тега» и «реестр не ответил» — разное: иначе сбой сети дал бы переписать выпущенное
+# "no such tag" differs from "the registry did not answer": a network failure would overwrite a release
 if out=$(docker buildx imagetools inspect "$REPO:$ver" 2>&1); then
 	if [ -z "${REISSUE:-}" ]; then
 		echo "$REPO:$ver уже опубликован" >&2
 		exit 1
 	fi
-	# второй прогон не должен записать в запасной тег уже новый образ
+	# a second run must not put the new image under the backup tag
 	if kept=$(docker buildx imagetools inspect "$REPO:$REISSUE" 2>&1); then
 		echo "прежний образ уже сохранён: $REPO:$REISSUE"
 	elif grep -qi "not found" <<<"$kept"; then

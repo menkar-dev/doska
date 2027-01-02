@@ -9,7 +9,7 @@ import (
 )
 
 func TestOwnBrokenFilterStaysWithItsAuthor(t *testing.T) {
-	// a second project mia does not see: only then are filters narrowed for her
+	// Filters are narrowed for mia only because a project is hidden from her.
 	srv, _ := usersServer(t, "alpha", "beta")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")
 	miaUser, mia := newUser(t, admin, "mia")

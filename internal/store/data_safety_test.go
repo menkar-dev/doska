@@ -34,7 +34,7 @@ func TestSweepSparesFilesTheDatabaseCannotJudge(t *testing.T) {
 	upload := filepath.Join(files.Dir, ".upload-1")
 	Must(t, os.WriteFile(upload, nil, 0o600))
 	Must(t, os.Chtimes(upload, old, old))
-	if n := sweep(); n != 1 { // только брошенная загрузка
+	if n := sweep(); n != 1 { // only the abandoned upload
 		t.Fatalf("пустая база: убрано %d", n)
 	}
 	for _, p := range []string{a, b} {
@@ -44,13 +44,13 @@ func TestSweepSparesFilesTheDatabaseCannotJudge(t *testing.T) {
 	}
 	shot, err := os.ReadFile("../demo/double-booking.png")
 	Must(t, err)
-	// пустая доска ставит демо со своим вложением — оно ничего не говорит о чужих файлах
+	// an empty board installs the demo with an attachment, which says nothing about foreign files
 	_, err = s.Attach(ctx, Mk(t, s, "x"), "double-booking.png", "claude-a", bytes.NewReader(shot))
 	Must(t, err)
 	if n := sweep(); n != 0 {
 		t.Fatalf("только демо: убрано %d", n)
 	}
-	// база помнит удалённый файл — значит, это та самая база
+	// the database remembers a deleted file, so it is the same database
 	_, err = s.DB.Exec(`INSERT INTO attachment_orphans(sha256, since) VALUES (?, ?)`, filepath.Base(a), old.UTC().Format(TimeLayout))
 	Must(t, err)
 	restore := func(at time.Time) {
@@ -64,7 +64,7 @@ func TestSweepSparesFilesTheDatabaseCannotJudge(t *testing.T) {
 		t.Fatalf("сразу после восстановления убрано %d", n)
 	}
 	restore(old)
-	if n := sweep(); n != 1 { // b база не помнит: его срок идёт с этой встречи
+	if n := sweep(); n != 1 { // b is unknown to the database: its term starts at this sighting
 		t.Fatalf("после срока хранения убрано %d", n)
 	}
 	if n := sweep(); n != 0 {

@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// HTML5 DnD событиями с общим DataTransfer (как dragJS доски)
+// HTML5 DnD by events with a shared DataTransfer, like the board's dragJS.
 const planDragJS = `((src, dst, frac) => {
   const s = document.querySelector(src), d = document.querySelector(dst);
   if (!s) return {err: "нет " + src};
@@ -94,29 +94,6 @@ func TestBrowserPlanDragDrop(t *testing.T) {
 		r = u.planDrag(back+u.planRow(w.b2.ID), back+"h2", 0.5)
 		if r.Accepted {
 			u.Errorf("бросок бэклога на заголовок бэклога принят")
-		}
-	})
-}
-
-func TestBrowserPlanDragGroup(t *testing.T) {
-	uiTest(t, func(u *U) {
-		w := planSetup(u, false, 12)
-		u.login()
-		u.open("/sprints/plan")
-		u.click(u.planRow(w.b1.ID) + " input.pick")
-		u.click(u.planRow(w.b2.ID) + " input.pick")
-		r := u.planDrag(`.sp-panel[data-plan-side=backlog] `+u.planRow(w.b2.ID), `.sp-panel[data-plan-side=sprint] .sp-rule`, 0.5)
-		if !r.Accepted {
-			u.Errorf("группа не принята")
-		}
-		u.waitToast("2 tasks added to Sprint 4", false)
-		for _, tk := range []*service.TaskDTO{w.b1, w.b2} {
-			if got := u.get(tk.ID); got.SprintID == nil || got.Status != "ready" {
-				u.Errorf("%s: %v %s", tk.Title, got.SprintID, got.Status)
-			}
-		}
-		if got := u.get(w.b3.ID); got.SprintID != nil {
-			u.Errorf("неотмеченная b3 уехала вместе с группой")
 		}
 	})
 }

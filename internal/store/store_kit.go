@@ -25,9 +25,9 @@ func NewTestStore(t *testing.T) *Store {
 	return s
 }
 
-// Тесты пакета не могут импортировать service: он зависит от store.
+// Tests of this package cannot import service, which depends on store.
 func (s *Store) Create(ctx context.Context, n NewTask) (*Task, error) {
-	// Ключа у такой задачи нет, она называется #N.
+	// Such an issue has no key and is called #N.
 	if n.Project == "" {
 		n.Project = "plain"
 		if _, err := s.CreateProject(ctx, ProjectInput{Key: "plain", Author: "test"}); err == nil {
@@ -97,10 +97,10 @@ func Mk(t *testing.T, s *Store, title string, opts ...func(*NewTask)) int64 {
 
 func WithPoints(p int) func(*NewTask) { return func(n *NewTask) { n.Points = &p } }
 
-// Заводится в бэклог (иначе нельзя) и переводится обычным переходом.
+// Created in the backlog, then moved by a normal transition.
 func WithStatus(st string) func(*NewTask) { return func(n *NewTask) { n.Status = st } }
 
-// Мимо сервиса, без правил переходов.
+// Bypasses the service and its transition rules.
 func RawSetStatus(t *testing.T, db *sql.DB, id int64, key string) {
 	t.Helper()
 	MustExec(t, db, `UPDATE tasks SET status_id = (SELECT ws.id FROM projects p JOIN workflow_statuses ws
@@ -143,7 +143,7 @@ func Must(t *testing.T, err error) {
 	}
 }
 
-// Тесты графа берут openMemSeeded.
+// Graph tests use openMemSeeded.
 func FreeStandardWorkflow(t testing.TB, s *Store) {
 	ctx := context.Background()
 	t.Helper()
@@ -186,7 +186,7 @@ func (s *Store) kitRepo() issue.Repo {
 	return issue.NewRepo(s.TaskUnits(), issue.TaskAccess{Tasks: s.taskRepo(), Rights: taskRights{}, Resolve: s.Resolve})
 }
 
-// «После» пробного прогона пришли из его транзакции.
+// "After" of a dry run comes from its transaction.
 func (s *Store) Batched(ctx context.Context, ids []int64, dry bool, out *issue.BatchOut) (*BulkResult, error) {
 	tasks, err := issue.BatchedTasks(ctx, s.taskRepo(), ids, dry, out)
 	if err != nil {

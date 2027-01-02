@@ -91,7 +91,7 @@ func TestPagesShowDisplayNames(t *testing.T) {
 		t.Errorf("assignee=agents: %s", got)
 	}
 
-	// suggestions: by either name, keys inserted, nothing of a foreign project
+	// Suggestions match either name, insert keys and show nothing of a foreign project.
 	for _, p := range []string{"/api/v1/jql/suggest?q=assignee%20%3D%20sam", "/api/v1/command/suggest?q=for%20sam"} {
 		body := string(miaSess.want(t, "GET", p, nil, 200))
 		if !strings.Contains(body, `"leo`) || !strings.Contains(body, `"bot-docs`) {

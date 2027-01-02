@@ -6,8 +6,8 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Ровно одно из before и after. Кроме бэклога порядок есть у карточек одной колонки простого проекта.
-// then встают следом за id, по порядку, в той же транзакции.
+// Exactly one of before and after. Besides the backlog, cards of one column of a simple project have an order.
+// then follow id in the same transaction.
 func MoveInBacklog(ctx context.Context, r Repo, id, before, after int64, then []int64, author string) error {
 	ctx = Guarded(ctx)
 	if err := r.CheckIDs(ctx, []string{PermPlan}, append([]int64{id, before, after}, then...)...); err != nil {

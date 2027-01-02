@@ -25,7 +25,7 @@ var issueRules = map[string]bool{
 	"CreateSprint": true, "UpdateSprint": true, "StartSprint": true, "CompleteSprint": true, "DeleteSprint": true,
 }
 
-// Выбор ключа переноса — только в issue.MoveInBacklog.
+// The key of a move is chosen in issue.MoveInBacklog only.
 var allowedRule = map[string]map[string]bool{
 	"task_tx.go": {"RankAfter": true, "SpacedRanks": true},
 }
@@ -98,9 +98,7 @@ func sprintViolations(t *testing.T, fset *token.FileSet, name string, f *ast.Fil
 	return out
 }
 
-var kitSprintWrites = map[string]string{
-	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
-}
+var kitSprintWrites = map[string]string{}
 
 func kitSQLOnly(name string, v []string) []string {
 	var out []string

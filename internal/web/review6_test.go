@@ -95,7 +95,7 @@ func TestPatchParent(t *testing.T) {
 	}
 }
 
-// коды не проверяются — только что отказ не про неизвестное поле
+// Status codes are not checked, only that the refusal is not about an unknown field.
 func TestUIPayloadsKnown(t *testing.T) {
 	srv, st := newSecureServer(t)
 	ctx := context.Background()
@@ -161,7 +161,7 @@ func TestOneAuthor(t *testing.T) {
 	}
 	var wf struct{ ID int64 }
 	json.Unmarshal([]byte(out), &wf)
-	// охрана видела бы «bot», журнал записал бы owner
+	// The guard would see "bot" while the journal records owner.
 	resp, out = do(t, "DELETE", fmt.Sprintf("%s/api/workflows/%d?author=%s", srv.URL, wf.ID, store.Owner()), `{"author":"bot"}`, bearer(testToken), json1)
 	if resp.StatusCode != 400 || !strings.Contains(out, "differ") {
 		t.Fatalf("автор в адресе и теле разный: %d %s", resp.StatusCode, out)
@@ -182,7 +182,7 @@ func TestOneAuthor(t *testing.T) {
 	}
 }
 
-// файл без строк держат старые снимки: квота по строкам
+// Old snapshots keep a file without rows, so the quota counts rows.
 func TestQuotaByRowsNotDisk(t *testing.T) {
 	s, _ := filesStore(t, 4096)
 	s.Files.Total = 1000
@@ -199,7 +199,7 @@ func TestQuotaByRowsNotDisk(t *testing.T) {
 	}
 }
 
-// параллельная загрузка того же содержимого ссылается на тот же файл
+// A parallel upload of the same content points at the same file.
 func TestConcurrentSameContentRollback(t *testing.T) {
 	s, _ := filesStore(t, 4096)
 	ctx := context.Background()

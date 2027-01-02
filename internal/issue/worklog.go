@@ -10,9 +10,10 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Остаток в минутах: явный, иначе оценка минус потрачено (не ниже нуля). Запись помнит delta_min: удаление возвращает ровно её, без дрейфа округлений.
+// Remaining minutes are explicit, else estimate minus spent (not below zero). An entry keeps delta_min, and
+// deleting it returns exactly that, without rounding drift.
 
-// Лента задачи прячет эту запись: время видно на вкладке Time.
+// The issue feed hides this entry; the time shows on the Time tab.
 const EvWorkLogged = "ev.work_logged"
 
 type LogWorkInput struct {
@@ -20,7 +21,7 @@ type LogWorkInput struct {
 	Hours     float64
 	Day       string
 	Comment   string
-	Remaining *float64 // nil — уменьшить на списанное
+	Remaining *float64 // nil reduces it by the logged time
 	Author    string
 }
 
@@ -32,16 +33,16 @@ type Worklog struct {
 	Day       string
 	Comment   string
 	CreatedAt string
-	// nil — остатка не было
+	// nil: there was no remainder
 	Delta *int
 }
 
-// Забытое кодирование мимо DTO падает, а не меняет ответ молча.
+// Encoding that skips the DTO fails instead of silently changing the answer.
 func (Worklog) MarshalJSON() ([]byte, error) {
 	return nil, errors.New("issue.Worklog:not-encodable:use-service.WorklogDTO")
 }
 
-// От длинных к коротким: иначе «мин» разобралось бы как «м» и «ин».
+// Longest first, or "мин" would parse as "м" and "ин".
 var reDurPart = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*(часов|часа|час|ч|дн|д|мин|м|min|h|m|d)?`)
 
 func ParseDuration(s string) (int, error) {
@@ -107,7 +108,7 @@ func RemainingMin(explicit *int, hours *float64, spent int) *int {
 	return nil
 }
 
-// По токену — только записи того же автора и не owner.
+// A token deletes only entries of its own author, never owner's.
 func CanDeleteWorklog(w *Worklog, author string, anyAuthor bool) error {
 	if !anyAuthor && NormAssignee(w.Author) == Owner() {
 		return i18n.Forbidden("err.forbidden.worklog_owner", w.ID)

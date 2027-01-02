@@ -7,16 +7,16 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Нет в контексте у общего токена, открытого loopback и внутренних вызовов: они видят всё.
+// The shared token, open loopback and internal calls have none in the context and see everything.
 type Principal struct {
 	UserID int64
 	Name   string
-	// у агента — его имя, а не логин
+	// for an agent its name, not a login
 	Author string
 	Admin  bool
 	Owner  bool
 	Rights *Rights
-	// Только для принципала без Rights (тестовые помощники).
+	// Only for a principal without Rights (test helpers).
 	Roles map[string]string
 }
 
@@ -31,10 +31,10 @@ func PrincipalOf(ctx context.Context) *Principal {
 	return p
 }
 
-// Задачи без проекта видны каждому.
+// Issues without a project are visible to everyone.
 func (p *Principal) CanSee(project string) bool { return p.Can(PermBrowse, project) }
 
-// Тогда не нужны ни условие видимости, ни скрытие событий.
+// Then neither a visibility condition nor event hiding is needed.
 func (p *Principal) SeesAll() bool {
 	return p == nil || p.Admin || (p.Rights != nil && p.Rights.SeesAll())
 }
@@ -46,7 +46,7 @@ var legacyPerms = map[string][]string{
 	RoleViewer: {PermBrowse},
 }
 
-// без принципала проверок нет
+// no principal means no checks
 func (p *Principal) Can(perm, project string) bool {
 	switch {
 	case p == nil || p.Admin:
@@ -59,17 +59,15 @@ func (p *Principal) Can(perm, project string) bool {
 	return p.Rights.Can(perm, project)
 }
 
-// CanOwn: would perm pass on an issue of project assigned to p.
 func (p *Principal) CanOwn(perm, project string) bool {
 	return p != nil && p.UserID != 0 && p.Rights.Own(perm, project)
 }
 
-// CanAuthor: would perm pass on an issue of project created by p.
 func (p *Principal) CanAuthor(perm, project string) bool {
 	return p != nil && p.UserID != 0 && p.Rights.Authored(perm, project)
 }
 
-// CanOn answers for one issue; assignee and author are its linked accounts, 0 for none.
+// assignee and author are the linked accounts of the issue, 0 for none.
 func (p *Principal) CanOn(perm, project string, assignee, author int64) bool {
 	return p.Can(perm, project) || assignee != 0 && p.CanOwn(perm, project) && assignee == p.UserID ||
 		author != 0 && p.CanAuthor(perm, project) && author == p.UserID
@@ -90,7 +88,7 @@ func (p *Principal) Anywhere(perm string) bool {
 	return false
 }
 
-// Невидимый — 404, без права — 403.
+// 404 if invisible, 403 without the permission.
 func (p *Principal) Require(perm, project string) error {
 	if !p.CanSee(project) {
 		return i18n.NotFound("err.nf.project", project)
@@ -103,7 +101,7 @@ func (p *Principal) Require(perm, project string) error {
 
 func (p *Principal) IsAdmin() bool { return p == nil || p.Admin }
 
-// nil — ограничения нет, пустой — не видно ничего.
+// nil means unrestricted, empty means nothing is visible.
 func (p *Principal) VisibleKeys() []string {
 	if p.SeesAll() {
 		return nil
@@ -125,12 +123,12 @@ func (p *Principal) VisibleKeys() []string {
 
 type writerKey struct{}
 
-// Вошедшим в интерфейс (PrincipalOf) такой агент не считается.
+// Such an agent does not count as signed in to the UI (PrincipalOf).
 func WithWriter(ctx context.Context, p *Principal) context.Context {
 	return context.WithValue(ctx, writerKey{}, p)
 }
 
-// nil — проверок нет.
+// nil means no checks.
 func WriterOf(ctx context.Context) *Principal {
 	if p, _ := ctx.Value(writerKey{}).(*Principal); p != nil {
 		return p
@@ -142,7 +140,7 @@ func SeesAll(ctx context.Context) bool { return WriterOf(ctx).SeesAll() }
 
 func CanSee(ctx context.Context, project string) bool { return WriterOf(ctx).CanSee(project) }
 
-// пусто — токен или CLI
+// empty for the token or the CLI
 func AuditWho(ctx context.Context) string {
 	if p := PrincipalOf(ctx); p != nil {
 		return p.Name

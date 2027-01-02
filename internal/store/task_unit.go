@@ -16,7 +16,7 @@ func (r taskUnits) Write(ctx context.Context, fn func(issue.TaskUnit) error) err
 	return r.s.Write(ctx, func(tx Tx) error { return fn(newTaskUnit(r.s, tx)) })
 }
 
-// q — транзакция, а вне единицы (tx пуст) — база.
+// q is the transaction, or the database outside a unit (tx is empty).
 type taskUnit struct {
 	s  *Store
 	q  Querier
@@ -72,7 +72,7 @@ func (u taskUnit) Stamp() string { return u.s.Stamp() }
 
 func refReads(q Querier) issue.RefReads { return taskRepo{q: q} }
 
-// «—», если версии не прочитать.
+// "—" when the version cannot be read.
 func (r versionRepo) VersionName(ctx context.Context, id int64) string { return r.versionName(ctx, id) }
 
 func (s *Store) PlanReads() issue.PlanReads { return planReads{s} }

@@ -35,9 +35,13 @@ func TestSprintPathOnIssue(t *testing.T) {
 			}
 		}
 	}
-	// сделанная не покидала свой спринт: хватает поля «Спринт»
-	if body, _ := histGet(t, srv, "/browse/"+keyOf(t, w, w.A), "en", 200); strings.Contains(body, `data-field="sprints"`) {
+	// A done issue never left its sprint, so the Sprint field is enough.
+	page, _ := histGet(t, srv, "/browse/"+keyOf(t, w, w.A), "en", 200)
+	if strings.Contains(page, `data-field="sprints"`) {
 		t.Error("лишний блок у задачи одного спринта")
+	}
+	if !strings.Contains(page, `href="/sprints/`+store.Itoa(w.Sp.ID)+`"`) {
+		t.Error("закрытый спринт в карточке задачи не ссылка")
 	}
 
 	body, _ := histGet(t, srv, "/api/v1/issues/"+id, "", 200)

@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/jql"
 )
 
-// FieldBoundDTO takes a number or a string; "" removes the bound.
+// A number or a string; "" removes the bound.
 type FieldBoundDTO string
 
 func (b *FieldBoundDTO) UnmarshalJSON(raw []byte) error {
@@ -23,17 +23,16 @@ func (b *FieldBoundDTO) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-// FieldRowDTO is a line of the list of fields in the settings.
 type FieldRowDTO struct {
 	jql.ApiField
 	Usage   int
 	UsageBy map[string]int
 }
 
-// FieldProjectsDTO tells a projects that was not sent from null, which is all projects.
+// Tells projects that were not sent from null, which means all projects.
 type FieldProjectsDTO struct {
 	Sent bool
-	Keys []string // nil — all projects
+	Keys []string // nil means all projects
 }
 
 func (p *FieldProjectsDTO) UnmarshalJSON(raw []byte) error {
@@ -60,7 +59,7 @@ type FieldInputDTO struct {
 	Archived  *bool                     `json:"archived"`
 	Projects  FieldProjectsDTO          `json:"projects"`
 	Author    string                    `json:"author"`
-	// the definition as the editor saw it; a part that was changed since refuses the write
+	// What the editor saw; the write is refused if a part has changed since.
 	IfSeen *FieldSeenDTO `json:"if_seen"`
 }
 
@@ -73,7 +72,7 @@ type FieldSeenDTO struct {
 	Projects  FieldProjectsDTO          `json:"projects"`
 }
 
-// only the parts that were given are compared
+// Only the given parts are compared.
 func (s *FieldSeenDTO) model() map[string]string {
 	if s == nil {
 		return nil

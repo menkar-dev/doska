@@ -9,7 +9,7 @@ import (
 
 const screenCards = 14
 
-// screenSeed is a sprint of long titles with labels, dates and blockers in eight columns.
+// A sprint of long titles with labels, dates and blockers in eight columns.
 func (u *U) screenSeed() (blocker, held int64) {
 	wf := u.workflow("Space", laneStatuses, nil)
 	u.projectWithWorkflow("spc", "Space", wf)
@@ -76,7 +76,7 @@ func TestBrowserScreenSpace(t *testing.T) {
 			u.Errorf("a backlog row with a mouse is %d px", h)
 		}
 
-		// the licence asks for the source to stay one step away
+		// The licence asks for the source to stay one step away.
 		if u.count("footer.foot") != 0 || u.count(`header.top details.me a.about[href="`+sourceURL+`"]`) != 1 {
 			u.Errorf("the source link is not in the avatar menu only")
 		}
@@ -102,7 +102,7 @@ func TestBrowserScreenSpace(t *testing.T) {
 		u.js(`(() => { const s = document.querySelector(".yt-sprint"), b = s.querySelector("b"), bar = s.querySelector(".bar-mini").getBoundingClientRect();
   return {First: Math.min(...[...document.querySelectorAll(".board .card")].map((c) => c.getBoundingClientRect().top)), Bar: bar.width, BarRight: bar.right, Name: Math.abs(bar.top + bar.height / 2 - b.getBoundingClientRect().top - b.getBoundingClientRect().height / 2),
     Cut: b.scrollWidth > b.clientWidth, Target: Math.min(...[...document.querySelectorAll(".yt-seg > *")].map((e) => e.getBoundingClientRect().height))}; })()`, &m)
-		// the switch of groups has a line to itself
+		// The group switch has a line to itself.
 		if m.First > 320 || m.Bar < 30 || m.BarRight > 390 || m.Name > 4 || !m.Cut || m.Target < 36 {
 			u.Errorf("phone: %+v", m)
 		}
@@ -125,7 +125,7 @@ func TestBrowserScreenSpace(t *testing.T) {
 	})
 }
 
-// the whole of the status colour is on the heading of a column, and the text stays readable on it
+// The whole status colour is on the column heading, and the text stays readable on it.
 func TestBrowserColumnHeadings(t *testing.T) {
 	uiTest(t, func(u *U) {
 		u.screenSeed()

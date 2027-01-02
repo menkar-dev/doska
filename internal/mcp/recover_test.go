@@ -8,7 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Паника в обработчике MCP превращается в ошибку, процесс не падает.
+// A panic in an MCP handler becomes an error.
 func TestMCPRecoversPanics(t *testing.T) {
 	h := recoverMCP(func(context.Context, string, mcp.Request) (mcp.Result, error) { panic("бум") })
 	res, err := h(context.Background(), "tools/call", nil)

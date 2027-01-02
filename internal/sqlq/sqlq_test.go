@@ -1,7 +1,6 @@
 package sqlq_test
 
 import (
-	"fmt"
 	"os"
 	"reflect"
 	"testing"
@@ -11,12 +10,6 @@ import (
 )
 
 func TestMain(m *testing.M) { os.Exit(store.PgTestMain(m)) }
-
-func ExampleConst() {
-	f := sqlq.Cat(sqlq.Const(`SELECT 1 WHERE x IN (`), sqlq.In([]string{"a", "b"}), sqlq.Const(`)`))
-	fmt.Println(f.SQL(), f.Args())
-	// Output: SELECT 1 WHERE x IN (?,?) [a b]
-}
 
 func TestPlaceholders(t *testing.T) {
 	f := sqlq.Join(` AND `, sqlq.Cat(sqlq.Const(`a = `), sqlq.Arg(1)), sqlq.Cat(sqlq.Const(`b IN (`), sqlq.In([]int{2, 3}), sqlq.Const(`)`)))

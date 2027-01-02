@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-// Равные после округления — вперемешку, без ценности или оценки — в конце.
+// Equal after rounding are mixed, those without value or points come last.
 func TestScoreOrderMatchesScoreOf(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()
 	cases := []struct{ value, points int }{
-		{5, 13}, {3, 8}, // 0.3846 и 0.375 — оба 0.38 после округления
+		{5, 13}, {3, 8}, // 0.3846 and 0.375 both round to 0.38
 		{1, 3}, {2, 5},
 		{5, 1}, {4, 2}, {2, 2}, {1, 13}, {3, 5},
 		{0, 0},

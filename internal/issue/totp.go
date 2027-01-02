@@ -23,7 +23,6 @@ var secretEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 func totpStep(t time.Time) int64 { return t.Unix() / totpPeriod }
 
-// TOTPCode is the code of the step that holds the moment.
 func TOTPCode(secret []byte, t time.Time) string { return hotp(secret, totpStep(t)) }
 
 func hotp(secret []byte, step int64) string {
@@ -34,7 +33,7 @@ func hotp(secret []byte, step int64) string {
 	return fmt.Sprintf("%0*d", totpDigits, (binary.BigEndian.Uint32(sum[off:])&0x7fffffff)%1_000_000)
 }
 
-// matchStep is the step whose code this is, among those the clock allows; only a step later than the last used counts.
+// The step whose code this is, within the allowed clock drift; only a step later than the last used counts.
 func matchStep(secret []byte, code string, now time.Time, last int64) (int64, bool) {
 	found, ok := int64(0), false
 	for s := totpStep(now) - totpDrift; s <= totpStep(now)+totpDrift; s++ {

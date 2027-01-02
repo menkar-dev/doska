@@ -17,8 +17,8 @@ import (
 
 const draftID, draftGoal = "987654321", "zzdraftgoal"
 
-// Every page, every GET of the API and every reading MCP tool, a route or a tool added later included: an empty draft
-// changes nothing in any answer, and a draft with issues gives away neither its id nor anything else of its row.
+// Every page, API GET and reading MCP tool: an empty draft changes no answer, and a draft with
+// issues gives away neither its id nor anything else of its row.
 func TestNothingShowsTheDraftSprint(t *testing.T) {
 	st, err := store.OpenMem(t, 0)
 	store.Must(t, err)
@@ -50,7 +50,7 @@ func TestNothingShowsTheDraftSprint(t *testing.T) {
 			resp, err := http.DefaultClient.Do(req.WithContext(c))
 			if err == nil {
 				b := new(strings.Builder)
-				// the event stream never ends: what came before the deadline is its answer
+				// The event stream never ends, so what came before the deadline is its answer.
 				_, _ = io.Copy(b, resp.Body)
 				resp.Body.Close()
 				out["GET "+u] = resp.Status + "\n" + b.String()
@@ -76,7 +76,7 @@ func TestNothingShowsTheDraftSprint(t *testing.T) {
 	}
 	store.MustExec(t, st.DB, `INSERT INTO sprint_rows(id, name, goal, state, created_at) VALUES (`+draftID+`, '', '`+draftGoal+`', 'draft', ?)`, st.Stamp())
 	for k, v := range fetch() {
-		// an answer that differs by itself says nothing
+		// An answer that differs on its own proves nothing.
 		if first[k] == without[k] && v != without[k] {
 			t.Errorf("%s changes with an empty draft:\n%s", k, firstDifference(without[k], v))
 		}

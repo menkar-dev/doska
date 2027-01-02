@@ -10,7 +10,7 @@ type TaskRefs interface {
 	ResolveAny(ctx context.Context, v any) (int64, error)
 }
 
-// Без SQL и без хранилища: всё через порты.
+// No SQL and no store, ports only.
 type Suggester struct {
 	repo  issue.SuggestRepo
 	tasks TaskRefs

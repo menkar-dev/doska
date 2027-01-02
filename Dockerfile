@@ -1,8 +1,8 @@
-# Статический бинарь в distroless: в рантайме ни libc, ни shell.
-# Версия Go — здесь и в go.mod (toolchain); как обновлять — docs/setup.ru.md, «Обновление Go и образов».
+# A static binary on distroless: no libc and no shell at run time.
+# The Go version is set here and in go.mod (toolchain); to update, see docs/setup.md, "Go and base images".
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
-# Зависимости отдельным слоем: go.mod/go.sum меняются редко, исходники — часто.
+# Dependencies get their own layer: go.mod and go.sum change rarely.
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
@@ -16,13 +16,13 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags prod -trimpat
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /doska /doska
-# Каталог данных принадлежит nonroot: новый именованный том берёт uid и gid отсюда.
+# The data directory belongs to nonroot: a new named volume takes its uid and gid from here.
 COPY --from=build --chown=65532:65532 /data /data
 # The volumes of the compose service `secrets` (-prepare) take owner and mode from here; group 0 reads the passwords.
 COPY --from=build --chown=65532:0 /volumes/secrets /secrets
 COPY --from=build --chown=65532:0 /volumes/tools /tools
 COPY scripts/pg-backup.sh scripts/pg-second.sh /
-# Зона времени в журнале; compose может переопределить.
+# Time zone of the log; compose may override it.
 ENV TZ=UTC
 USER nonroot:nonroot
 EXPOSE 8080

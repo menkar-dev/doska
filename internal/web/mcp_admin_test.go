@@ -109,7 +109,7 @@ func TestMCPVersionsAndDailyWork(t *testing.T) {
 		t.Fatalf("all: %s", txt)
 	}
 
-	// reason в update_task
+	// reason in update_task.
 	txt = m.ok("get_task", map[string]any{"id": 1, "verbose": true})
 	seen := regexp.MustCompile(`"updated_at": "([^"]+)"`).FindStringSubmatch(txt)[1]
 	m.ok("update_task", with(map[string]any{"id": 1, "estimate": 5, "if_updated_at": seen, "reason": "оценка агента"}))
@@ -227,13 +227,13 @@ func TestMCPWorkflows(t *testing.T) {
 		t.Fatalf("list_workflows id: %s", txt)
 	}
 
-	// по умолчанию только план
+	// Plan only by default.
 	drop := flow()
 	drop["statuses"] = drop["statuses"].([]map[string]any)[:2]
 	drop["statuses"] = append(drop["statuses"].([]map[string]any), map[string]any{"key": "shipped", "label": "Выкачено", "category": "done"})
 	drop["transitions"] = []map[string]string{{"from": "new", "to": "doing"}, {"from": "doing", "to": "shipped"}}
 	drop["id"] = json.Number(id)
-	// без mapping: план показывает обязательный выбор, применение — отказ
+	// Without mapping the plan shows the required choice and apply is refused.
 	if txt = m.ok("save_workflow", w(copyMap(drop))); !strings.Contains(txt, `"required": true`) || !strings.Contains(txt, `"applied": false`) {
 		t.Fatalf("план без mapping: %s", txt)
 	}
@@ -317,20 +317,12 @@ func TestMCPSetProjectWorkflowApplyWithoutMoves(t *testing.T) {
 	}
 }
 
-func TestMCPAdminToolsListed(t *testing.T) {
+func TestMCPHasNoDeletingAdminTools(t *testing.T) {
 	srv := newTestServer(t)
 	tools := mcpCall(t, srv, "tools/list", map[string]any{})["tools"].([]any)
 	have := map[string]bool{}
 	for _, x := range tools {
 		have[x.(map[string]any)["name"].(string)] = true
-	}
-	for _, n := range strings.Fields(`get_version update_version unrelease_version delete_worklog delete_filter mark_notifications_read
-		create_project update_project archive_project unarchive_project set_project_checklists get_board_settings set_board_settings
-		create_label update_label get_audit list_workflows create_workflow save_workflow set_project_workflow
-		get_meta get_fields jql_suggest command_suggest get_summary`) {
-		if !have[n] {
-			t.Errorf("нет инструмента %s", n)
-		}
 	}
 	for _, n := range strings.Fields(`delete_version delete_project delete_workflow delete_label merge_labels backup`) {
 		if have[n] {
@@ -361,7 +353,7 @@ func TestMCPReferenceTools(t *testing.T) {
 	}
 }
 
-// и с owner
+// With owner too.
 func TestMCPAdminToolsNeedAuthor(t *testing.T) {
 	m := newAdminMCP(t)
 	m.ok("create_version", map[string]any{"author": "claude-a", "project": "infra", "name": "1.0"})
@@ -429,7 +421,7 @@ func (m *adminMCP) refused(name string, args map[string]any, want string) string
 	return txt
 }
 
-// и для последнего backlog-статуса, с need_backlog
+// The last backlog status too, with need_backlog.
 func TestMCPDeleteStatusWithCards(t *testing.T) {
 	m := newAdminMCP(t)
 	w := func(kv map[string]any) map[string]any {

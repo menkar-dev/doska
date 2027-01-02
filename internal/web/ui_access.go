@@ -10,14 +10,14 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// решает всё равно сервер
+// the server decides anyway
 func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 	p := service.PrincipalOf(ctx)
 	return template.FuncMap{
 		"can":    p.Can,
 		"canOn":  p.CanOn,
 		"canAny": p.Anywhere,
-		// 0 — вправе ли завести новый
+		// 0 asks whether one may create a sprint
 		"canSprint":     func(id int64) bool { return a.svc.Sprints().CanManage(ctx, id) },
 		"isOwner":       func() bool { return p == nil || p.Owner },
 		"isGlobalAdmin": func() bool { return service.IsAdmin(ctx) },
@@ -26,11 +26,11 @@ func (a *app) rightFuncs(ctx context.Context) template.FuncMap {
 	}
 }
 
-// без единого из них интерфейс только на чтение
+// without any of these the interface is read only
 var writePerms = []string{service.PermCreate, service.PermEdit, service.PermAssign, service.PermTake, service.PermPlan, service.PermTransition, service.PermComment,
 	service.PermDelete, service.PermManageSprints, service.PermAdminister}
 
-// Rights on one's own issues count only once there is such an issue: a viewer without one sees a read-only board.
+// Rights on own issues count only once one exists, so a viewer without one sees a read-only board.
 func (a *app) readOnly(ctx context.Context) bool {
 	if slices.ContainsFunc(writePerms, service.PrincipalOf(ctx).Anywhere) {
 		return false
@@ -39,7 +39,7 @@ func (a *app) readOnly(ctx context.Context) bool {
 	return err != nil || !own
 }
 
-// ни одного — отказ как не администратору
+// refused as not an administrator when none is left
 func (a *app) settingsProjects(ctx context.Context) ([]*service.ProjectDTO, error) {
 	all, err := a.svc.Projects().List(ctx, true)
 	if err != nil || service.IsAdmin(ctx) {
@@ -61,11 +61,11 @@ func (a *app) settingsProjects(ctx context.Context) ([]*service.ProjectDTO, erro
 type userRow struct {
 	*service.UserDTO
 	Seen string
-	// the second step is on; Resettable: this viewer may reset it
+	// the second step is on, and this viewer may reset it
 	Second, Resettable bool
 }
 
-// у owner токенов не бывает
+// owner has no tokens
 func (u userRow) Tokens() bool { return u.Kind != service.KindOwner }
 
 type agentRow struct {
@@ -105,7 +105,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var people []userRow
-	// отключённые и псевдонимы свёрнуты отдельно
+	// disabled users and aliases are folded away separately
 	var agents, retired []agentRow
 	for _, u := range all {
 		p := service.PrincipalOf(ctx)
@@ -149,11 +149,11 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 		Retired []agentRow
 		Lease   int
 		Roles   []*service.RoleDTO
-		// пусто — токена нет
+		// empty: no token
 		SharedMode  string
 		SharedUsage []*service.LegacyUseDTO
 		SharedAll   string
-		// внешнее имя без HTTPS_ONLY
+		// an external host name without HTTPS_ONLY
 		PlainExternal  bool
 		SecondShown    bool
 		SecondRequired bool
@@ -164,7 +164,7 @@ func (a *app) pageUsers(w http.ResponseWriter, r *http.Request) {
 
 type schemeRow struct {
 	*service.SchemeDTO
-	Projects []*service.ProjectDTO // у схемы по умолчанию — и проекты без своей
+	Projects []*service.ProjectDTO // the default scheme also lists projects without one
 }
 
 func (a *app) pagePermissions(w http.ResponseWriter, r *http.Request) {

@@ -64,7 +64,7 @@ type RunnerRunDTO struct {
 	Role    string `json:"role"`
 	State   string `json:"state"`
 	Mine    bool   `json:"mine"`
-	// Seconds left, not a timestamp: the runner's clock may be wrong.
+	// Seconds left rather than a timestamp: the runner's clock may be wrong.
 	LeaseLeft int `json:"lease_left_seconds"`
 }
 
@@ -180,7 +180,7 @@ type LaunchSettingsDTO struct {
 	RestoredAt string        `json:"restored_at,omitempty"`
 }
 
-// The secret is shown only to the runner that holds the run; the title names the commit of the agent's work.
+// The secret goes only to the runner that holds the run; the title names the commit of the agent's work.
 type LaunchTokenDTO struct {
 	Token   string `json:"token"`
 	Name    string `json:"name"`

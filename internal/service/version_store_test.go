@@ -31,7 +31,7 @@ func TestVersionServiceWithStore(t *testing.T) {
 		t.Errorf("JSON-форма: %s", js)
 	}
 
-	// в себя — нет
+	// not into itself
 	ts, err := svc.ReleaseTargets(ctx, b.ID)
 	store.Must(t, err)
 	if len(ts) != 2 || ts[0].ID != c.ID || ts[1].ID != a.ID {

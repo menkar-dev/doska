@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// NotFound и Conflict по ключу строки — не правила, но Conflict — это решение о дубликате: он тоже запрещён.
+// NotFound and Conflict by row key are no rules, but a Conflict that decides on a duplicate is.
 var bannedCalls = map[string]string{
 	"i18n.Invalid": "отказ валидации", "i18n.Forbidden": "отказ в праве", "i18n.Conflict": "отказ-конфликт",
 	"issue.NewConfirmError": "запрос подтверждения", "issue.Ev": "событие журнала", "issue.Join": "событие журнала",
@@ -44,10 +44,10 @@ var adminRuleFuncs = map[string]bool{
 	"applyChecks": true, "checkItemText": true, "newItemID": true, "checkPasswordRules": true, "resolveSprint": true,
 }
 
-// Заливка демо пишет строки напрямую: сторожа пропускают в ней только SQL записи, не правила и события.
+// Seeding the demo writes rows directly: only its write SQL is let through, not rules or events.
 const seedFile = "demo_repo.go"
 
-// Запись, которой в хранилище больше нет, — ошибка: уберите её.
+// An entry for something the store no longer has is an error.
 var leftovers = map[string]string{
 	"task_repo.go:List":  "чтение: разбор фильтра списка (отказ по неверному параметру)",
 	"filters.go:Search":  "чтение: пустой запрос поиска",
@@ -100,10 +100,9 @@ var adminTableWrites = []struct {
 }
 
 var kitAdminWrites = map[string]string{
-	"store_kit.go":        "FreeStandardWorkflow: фикстура процесса без переходов",
-	"sprint_tails_kit.go": "фикстура базы до заморозки состава спринта (миграция хвостов)",
-	"rules_kit.go":        "фикстура: отметки списков в custom задачи",
-	"users_kit.go":        "фикстура: агент с ролью во всех проектах",
+	"store_kit.go": "FreeStandardWorkflow: фикстура процесса без переходов",
+	"rules_kit.go": "фикстура: отметки списков в custom задачи",
+	"users_kit.go": "фикстура: агент с ролью во всех проектах",
 }
 
 const adminSQLMsg = "вне репозитория настроек"
@@ -256,43 +255,6 @@ func TestStoreHasNoAdminDecisions(t *testing.T) {
 	for k, why := range leftovers {
 		if !used[k] {
 			t.Errorf("%s — %s: этого нарушения больше нет, уберите запись из leftovers", k, why)
-		}
-	}
-}
-
-func TestAdminRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "admin_repo.go") }
-
-func TestTaskRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "task_tx.go") }
-func TestLinkRepositoryWritesItsTables(t *testing.T) { repositoryWritesItsTables(t, "link_repo.go") }
-func TestAttachmentRepositoryWritesItsTables(t *testing.T) {
-	repositoryWritesItsTables(t, "attachment_repo.go")
-}
-
-func TestNotificationRepositoryWritesItsTables(t *testing.T) {
-	repositoryWritesItsTables(t, "notifications_repo.go")
-}
-
-func repositoryWritesItsTables(t *testing.T, file string) {
-	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
-	if err != nil {
-		t.Fatalf("сторож не нашёл %s: %v", file, err)
-	}
-	written := map[string]bool{}
-	ast.Inspect(f, func(n ast.Node) bool {
-		if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-			if q, err := strconv.Unquote(lit.Value); err == nil {
-				for _, w := range adminTableWrites {
-					if w.re.MatchString(q) {
-						written[w.table] = true
-					}
-				}
-			}
-		}
-		return true
-	})
-	for _, w := range adminTableWrites {
-		if _, ok := w.files[file]; ok && !written[w.table] {
-			t.Errorf("%s не пишет %s, а сторож это разрешает", file, w.table)
 		}
 	}
 }
@@ -476,10 +438,10 @@ func TestAdminKitExceptionsStillWrite(t *testing.T) {
 	}
 }
 
-func TestPeopleRepositoriesWriteTheirTables(t *testing.T) {
+func TestRepositoriesWriteTheirTables(t *testing.T) {
 	for _, w := range adminTableWrites {
 		for file, why := range w.files {
-			if why != "репозиторий" || file == "admin_repo.go" {
+			if why != "репозиторий" {
 				continue
 			}
 			f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)

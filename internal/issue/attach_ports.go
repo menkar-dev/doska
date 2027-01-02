@@ -18,12 +18,12 @@ type Attachment struct {
 	CreatedAt string
 }
 
-// Забытое кодирование мимо DTO падает, а не меняет ответ молча.
+// Encoding that skips the DTO fails instead of silently changing the answer.
 func (Attachment) MarshalJSON() ([]byte, error) {
 	return nil, errors.New("issue.Attachment:not-encodable:use-service.AttachmentDTO")
 }
 
-// SVG нет намеренно: в нём бывает скрипт.
+// No SVG: it can carry script.
 var inlineImages = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
 func (a Attachment) Image() bool { return inlineImages[a.Mime] }
@@ -35,7 +35,7 @@ type AttachRepo interface {
 	TaskAttachments(ctx context.Context, task int64) ([]*Attachment, error)
 }
 
-// Пишет только таблицу вложений.
+// Writes the attachment table only.
 type AttachTx interface {
 	AttachRepo
 	HasContent(ctx context.Context, sum string) (bool, error)
@@ -59,7 +59,7 @@ type AttachUnits interface {
 	CheckProjectWritable(ctx context.Context, task int64) error
 }
 
-// Ещё не под своим именем.
+// Not under its final name yet.
 type Upload struct {
 	Sum    string
 	Size   int64
@@ -67,17 +67,18 @@ type Upload struct {
 	Handle any
 }
 
-// Не SQL-репозиторий, а ввод-вывод.
+// File input and output, not an SQL repository.
 type AttachFiles interface {
 	Limits() (l AttachLimits, ok bool)
-	// Не больше Max+1 байт.
+	// Reads at most Max+1 bytes.
 	Stage(r io.Reader) (*Upload, error)
 	Discard(u *Upload)
-	// release держат до конца единицы работы, чтобы откат чужой загрузки того же содержимого не удалил файл.
+	// release is held until the unit of work ends, so a rollback of another upload of the same content
+	// cannot remove the file.
 	Publish(u *Upload) (created bool, release func(), err error)
-	// Вызывать между Publish и release.
+	// Call between Publish and release.
 	DropUnused(ctx context.Context, sum string)
-	// Только файлы с вышедшим сроком хранения.
+	// Removes only files whose retention has passed.
 	Reclaim(ctx context.Context)
 	Open(a *Attachment) (io.ReadCloser, error)
 }

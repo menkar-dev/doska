@@ -23,16 +23,15 @@ import (
 	"github.com/menkar-dev/doska/internal/luaapi"
 )
 
-// MaxText is how many characters of a rule's text reach the board.
+// in characters
 const MaxText = 500
 
-// File is one source file of a package.
 type File struct {
 	Name   string
 	Source []byte
 }
 
-// Limits of one call, memory as the engine counts it.
+// memory is counted as the engine counts it
 type Limits struct {
 	Time   time.Duration
 	Memory uint64
@@ -50,16 +49,16 @@ type Verdict struct {
 var (
 	ErrTime   = errors.New("time limit")
 	ErrMemory = errors.New("memory limit")
-	// ErrBusy: too many calls are left behind, so this one was not started
+	// not started because too many calls are left behind
 	ErrBusy = errors.New("too many calls are still running")
 )
 
-// Error is a fault of the script itself; its text is untrusted.
+// a fault of the script itself; the text is untrusted
 type Error struct{ Text string }
 
 func (e *Error) Error() string { return e.Text }
 
-// Program is the compiled form of a package. It is shared between calls and never changes.
+// Shared between calls and never changed.
 type Program struct {
 	units  []*code.Unit
 	left   atomic.Int32 // its calls left behind
@@ -69,8 +68,8 @@ type Program struct {
 
 var compileLimits = Limits{Time: time.Second, Memory: 64 << 20}
 
-// Compile builds the files, in the order given, and runs them once, within the limits of a call, to see that they
-// register a rule.
+// Compile builds the files in the order given and runs them once, within the limits of a call, to see that
+// they register a rule.
 func Compile(files []File, settings map[string]any, l Limits) (*Program, error) {
 	p := &Program{}
 	r, _ := newRuntime()
@@ -98,8 +97,7 @@ func Compile(files []File, settings map[string]any, l Limits) (*Program, error) 
 	return p, nil
 }
 
-// Run asks the rule about one change. Everything, loading included, is inside the limits.
-// settings is what doska.settings holds.
+// Everything, loading included, is inside the limits. settings is what doska.settings holds.
 func (p *Program) Run(event, settings map[string]any, l Limits) (Verdict, error) {
 	if event == nil {
 		event = map[string]any{}
@@ -107,7 +105,6 @@ func (p *Program) Run(event, settings map[string]any, l Limits) (Verdict, error)
 	return p.bounded("", event, settings, l)
 }
 
-// load runs the files and asks nothing.
 func (p *Program) load(settings map[string]any, l Limits) (*loaded, error) {
 	r, err := p.wait(l, func(read reader) (result, error) { return p.run("", nil, settings, l, read) })
 	return r.loaded, err
@@ -123,8 +120,8 @@ type result struct {
 	loaded  *loaded
 }
 
-// The engine looks at its clock once in 10 000 steps, and one step may compare two strings of megabytes. So the call
-// has its own goroutine, left behind at the limit; the engine ends it at its next look.
+// The engine checks the clock every 10 000 steps and one step may compare strings of megabytes, so a call runs
+// in its own goroutine, left behind at the limit until the engine ends it.
 const (
 	maxAbandoned = 4 // of live changes, all programs together
 	maxTrial     = 2 // of the editor, tests and packing
@@ -134,8 +131,8 @@ const (
 
 var abandoned, abandonedTrial atomic.Int32
 
-// wait touches nothing of the caller after it returns but Output: the goroutine only reads the program and the event. What
-// the rule reads of the board is read here, on the goroutine of the write, so a call left behind never holds its transaction.
+// The call's goroutine only reads the program and the event, and wait reads the board itself,
+// so a call left behind never holds the write's transaction.
 func (p *Program) wait(l Limits, run func(reader) (result, error)) (result, error) {
 	all, most := &abandoned, int32(maxAbandoned)
 	if l.Trial {
@@ -188,7 +185,7 @@ func (p *Program) wait(l Limits, run func(reader) (result, error)) (result, erro
 	return e.result, e.err
 }
 
-// run with a nil event only loads the package; name is that of the check to ask, "" for the status rule.
+// A nil event only loads the package; name "" is the status rule.
 func (p *Program) run(name string, event, settings map[string]any, l Limits, read reader) (res result, err error) {
 	// this goroutine has nobody above it to catch a panic
 	defer func() {
@@ -241,7 +238,7 @@ func (p *Program) run(name string, event, settings map[string]any, l Limits, rea
 	return res, err
 }
 
-// guard turns everything the engine can do wrong into an error; a panic never leaves it.
+// guard turns every failure of the engine into an error; no panic leaves it.
 func guard(r *rt.Runtime, l Limits, f func() error) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
@@ -284,11 +281,10 @@ func classify(err error) error {
 	return &Error{Text: clean(err.Error())}
 }
 
-// Clean makes a text of a package fit to show.
 func Clean(s string) string { return clean(s) }
 
-// clean bounds a text of the script and drops control characters. The answer is a copy: string.sub of the engine gives
-// a slice, and a few letters of it would keep the whole text of the script in memory.
+// clean bounds a script's text and drops control characters. It copies, because a slice from string.sub
+// would keep the whole text of the script in memory.
 func clean(s string) string {
 	if len(s) > 4*MaxText {
 		s = s[:4*MaxText]
@@ -371,7 +367,7 @@ func registerAPI(r *rt.Runtime, env *rt.Table, settings map[string]any, got *loa
 	rt.SolemnlyDeclareCompliance(rt.ComplyCpuSafe|rt.ComplyMemSafe|rt.ComplyIoSafe|rt.ComplyTimeSafe, fns...)
 }
 
-// registerGlobals gives a rule what a test file has not.
+// registers what a test file does not get
 func registerGlobals(r *rt.Runtime, env *rt.Table, units []*code.Unit, out *Output) *modules {
 	files := newModules(env, units)
 	rt.SolemnlyDeclareCompliance(rt.ComplyCpuSafe|rt.ComplyMemSafe|rt.ComplyIoSafe|rt.ComplyTimeSafe,
@@ -379,7 +375,7 @@ func registerGlobals(r *rt.Runtime, env *rt.Table, units []*code.Unit, out *Outp
 	return files
 }
 
-// toValue copies plain Go data into Lua. The data is the board's own and already bounded.
+// The data is the board's own and already bounded.
 func toValue(r *rt.Runtime, v any) rt.Value {
 	switch x := v.(type) {
 	case string:

@@ -9,7 +9,6 @@ import (
 	"github.com/menkar-dev/doska/internal/service"
 )
 
-// Имена и пароли выдуманные.
 func TestPermissionsREST(t *testing.T) {
 	srv, _ := usersServer(t, "infra", "docs")
 	admin := mustLogin(t, srv, "owner", "owner-password-1")

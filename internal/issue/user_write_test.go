@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Пароли выдуманные.
+// The passwords are made up.
 
 type fakeUsers struct {
 	rows       map[int64]*fakeUser

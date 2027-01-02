@@ -10,7 +10,7 @@ import (
 	"github.com/menkar-dev/doska/internal/issue"
 )
 
-// У эпика нет родителя, у subtask нет детей и её родитель — не эпик. Номер ключа не переиспользуется; прежний остаётся в task_keys.
+// An epic has no parent, a subtask has no children and its parent is not an epic. Key numbers are never reused.
 
 type TaskType = issue.TaskType
 
@@ -44,7 +44,7 @@ func taskKey(prefix string, seq *int64) string {
 
 const labelMax = 60
 
-// По рунам.
+// By runes.
 func ShortTitle(t string) string {
 	r := []rune(strings.TrimSpace(t))
 	if len(r) <= labelMax {
@@ -53,7 +53,7 @@ func ShortTitle(t string) string {
 	return strings.TrimSpace(string(r[:labelMax-1])) + "…"
 }
 
-// Номер голым остаётся, только если задачи уже нет.
+// The bare number is left only when the issue is gone.
 func taskLabel(ctx context.Context, q Querier, id int64) string {
 	key, title, ok := TaskInfo(ctx, q, id)
 	if !ok {
@@ -81,7 +81,6 @@ func (s *Store) Resolve(ctx context.Context, ref string) (int64, error) {
 	return issue.ResolveVisible(ctx, s.taskRepo(), ref, func(p string) bool { return canSee(ctx, p) })
 }
 
-// TSK-012 → TSK-12
 func NormKeyRef(ref string) string { return issue.NormKeyRef(ref) }
 
 func (s *Store) ResolveAny(ctx context.Context, v any) (int64, error) {

@@ -9,7 +9,7 @@ import (
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// Снятие пишет событие и в прежнего родителя.
+// Removing a parent writes an event to the former parent too.
 func TestUnparentFromArchivedProjectRefused(t *testing.T) {
 	s := NewTestStore(t)
 	ctx := context.Background()

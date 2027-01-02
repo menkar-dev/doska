@@ -15,7 +15,7 @@ func (a *app) routesQuickFilters(mux *router) {
 	mux.api("DELETE /quick-filters/{id}", a.apiQuickDelete)
 }
 
-// Без project — общие фильтры пространства.
+// Without project these are the filters of the whole space.
 func (a *app) apiQuickList(w http.ResponseWriter, r *http.Request) {
 	v, err := a.svc.QuickFilters().List(r.Context(), r.URL.Query().Get("project"))
 	reply(w, r, http.StatusOK, map[string]any{"items": v}, err)

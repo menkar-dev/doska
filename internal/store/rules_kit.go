@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Ключ — короткое имя для tick.
+// Key is the short name used in tick.
 var RuleItems = []struct {
 	ID, Text string
 	Required bool
@@ -18,7 +18,7 @@ var RuleItems = []struct {
 	{"docs", "Docs updated", false},
 }
 
-// id пункта = короткое имя.
+// item id = short name
 func seedRuleItems(t *testing.T, st *Store, id int64, tick map[string][]string) {
 	ctx := context.Background()
 	t.Helper()

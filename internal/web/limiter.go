@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// Жетоны возвращаются по одному в refill. Верные данные жетонов не тратят; для пароля пустое ведро — очередь (Slow), чтобы подбор оставался медленным.
+// Tokens return one per refill and valid credentials spend none. For passwords an empty bucket queues (Slow),
+// so guessing stays slow.
 type Limiter struct {
 	mu        sync.Mutex
 	burst     float64
@@ -25,16 +26,16 @@ type bucket struct {
 
 type gate struct {
 	turn  chan struct{}
-	users int // под Limiter.mu
+	users int // under Limiter.mu
 	last  time.Time
 }
 
 const (
 	slowDelay      = 2 * time.Second
 	slowLoginDelay = 10 * time.Second
-	// следующая получает отказ
+	// the next one is refused
 	slowQueue = 8
-	// переполнение забывает случайные, а не растит память
+	// overflow forgets random keys, so memory stays bounded
 	maxKeys = 4096
 )
 
@@ -47,13 +48,13 @@ func (l *Limiter) get(key string) *bucket {
 	now := l.now()
 	b := l.keys[key]
 	if b == nil {
-		if len(l.keys) >= maxKeys { // полные вёдра ничего не помнят
+		if len(l.keys) >= maxKeys { // full buckets hold no memory worth keeping
 			for k, v := range l.keys {
 				if v.left+float64(now.Sub(v.at))/float64(l.refill) >= l.burst {
 					delete(l.keys, k)
 				}
 			}
-			// пустые вёдра помнятся дольше
+			// empty buckets are kept longer
 			for _, floor := range []float64{1, 0} {
 				for k, v := range l.keys {
 					if len(l.keys) < maxKeys*3/4 {
@@ -73,7 +74,7 @@ func (l *Limiter) get(key string) *bucket {
 	return b
 }
 
-// списывает атомарно: параллельная пачка не проходит мимо burst; успех возвращает жетон (Refund)
+// Takes atomically, so a parallel burst cannot pass. Success returns the token with Refund.
 func (l *Limiter) Acquire(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -92,7 +93,7 @@ func (l *Limiter) Refund(key string) {
 	b.left = min(l.burst, b.left+1)
 }
 
-// false — очередь полна или клиент ушёл; иначе после проверки вызвать done
+// false: the queue is full or the client left, else call done after the check
 func (l *Limiter) Slow(ctx context.Context, key string, every time.Duration) (done func(), ok bool) {
 	l.mu.Lock()
 	g := l.gates[key]

@@ -327,7 +327,7 @@ func TestChecklistMCP(t *testing.T) {
 	}
 }
 
-// отметки прежнего формата читаются как пустой список
+// Marks in the old format read as an empty list.
 func TestChecklistOldTemplatesDropped(t *testing.T) {
 	st, srv := checklistBoard(t)
 	id := newTaskIn(t, srv, "alpha")

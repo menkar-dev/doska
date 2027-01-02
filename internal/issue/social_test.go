@@ -12,10 +12,9 @@ import (
 
 type memLinks struct {
 	LinkScope
-	tasks   map[int64]memTask
-	links   map[[3]any]bool // {kind, src, dst}
-	events  []string
-	removed int
+	tasks  map[int64]memTask
+	links  map[[3]any]bool // {kind, src, dst}
+	events []string
 }
 
 type memTask struct {
@@ -129,7 +128,7 @@ func TestAddLinkRules(t *testing.T) {
 		from  int64
 		typ   string
 		to    int64
-		key   string // пусто — удача
+		key   string // empty means success
 		added bool
 	}
 	cases := []struct {

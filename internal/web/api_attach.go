@@ -39,7 +39,7 @@ func (a *app) apiAttachList(w http.ResponseWriter, r *http.Request) {
 		func() ([]*service.AttachmentDTO, error) { return a.svc.Attachments().List(r.Context(), id) }, nil)
 }
 
-// тело — файл как есть; X-Filename обязателен (см. isUpload)
+// The body is the raw file and X-Filename is required, see isUpload.
 func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	id, err := a.pathID(r)
 	if err != nil {
@@ -59,7 +59,7 @@ func (a *app) apiAttachPut(w http.ResponseWriter, r *http.Request) {
 	if max, ok := a.svc.Attachments().Limits(); ok {
 		r.Body = http.MaxBytesReader(w, r.Body, max+1)
 	}
-	// Общий ReadTimeout сервера (30 с) рассчитан на JSON; файл идёт дольше.
+	// The server ReadTimeout (30 s) is meant for JSON, a file takes longer.
 	rc := http.NewResponseController(w)
 	rc.SetReadDeadline(time.Now().Add(uploadTimeout))
 	rc.SetWriteDeadline(time.Now().Add(uploadTimeout + time.Minute))
@@ -85,7 +85,7 @@ func (a *app) apiAttachGet(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, http.StatusOK, at, err)
 }
 
-// Inline только безопасные растровые картинки; песочница CSP не даёт ничему исполниться.
+// Only safe raster images are inline, and the CSP sandbox keeps anything from running.
 func (a *app) apiAttachRaw(w http.ResponseWriter, r *http.Request) {
 	id, err := attachID(r)
 	if err != nil {

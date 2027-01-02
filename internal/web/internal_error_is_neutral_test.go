@@ -15,7 +15,7 @@ import (
 	"github.com/menkar-dev/doska/internal/store"
 )
 
-// любое чтение даёт сырую ошибку базы с именем таблицы
+// Every read now gives a raw database error that names the table.
 func brokenBoard(t *testing.T, table string) (*store.Store, *httptest.Server) {
 	t.Helper()
 	st, err := store.OpenMem(t, 7*24*time.Hour)

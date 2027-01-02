@@ -1,6 +1,6 @@
 package web
 
-// Расхождение пишет оба ответа.
+// A mismatch writes both answers.
 
 import (
 	"context"
@@ -26,7 +26,7 @@ func corpusStore(t *testing.T, seed func(*testing.T, *store.Store)) *store.Store
 	return s
 }
 
-// Обновить эталон: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestJQLTable|TestReportsCorpus|TestJQLChecklistCorpus'.
+// Update: UPDATE_GOLDEN=1 go test ./internal/web -run 'TestJQLTable|TestReportsCorpus|TestJQLChecklistCorpus'.
 func corpusGolden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", "golden_"+name+".txt")
@@ -51,7 +51,7 @@ func corpusGolden(t *testing.T, name, got string) {
 	}
 }
 
-// порядок текста в локали и побайтовый расходятся (регистр, дефис, пробел, кириллица, ё)
+// Locale and byte order of text differ (case, hyphen, space, Cyrillic, ё).
 func seedParity(t *testing.T, s *store.Store) {
 	t.Helper()
 	ctx := context.Background()
@@ -136,7 +136,7 @@ func seedParity(t *testing.T, s *store.Store) {
 	store.Must(t, err)
 	_ = v10
 	step(3 * time.Hour)
-	ids["fresh"] = store.Mk(t, s, "Свежая задача", pr("web", "task", "P2")) // «сейчас»: относительные даты не пусты
+	ids["fresh"] = store.Mk(t, s, "Свежая задача", pr("web", "task", "P2")) // "now", so relative dates are not empty
 }
 
 func keysOf(t *testing.T, s *store.Store, jql string) string {
@@ -243,14 +243,14 @@ func TestJQLTable(t *testing.T) {
 		`description !~ "превью" ORDER BY key`,
 		`text ~ "50%" ORDER BY key`,
 		`text ~ "а_и" ORDER BY key`,
-		`text ~ "аби" ORDER BY key`, // «_» в запросе не шаблон: пусто
+		`text ~ "аби" ORDER BY key`, // "_" in the query is not a pattern: empty
 		`text ~ "\\" ORDER BY key`,
 		`text ~ "%" ORDER BY key`,
 		`text ~ "_" ORDER BY key`,
 		`text ~ "b" ORDER BY key`,
 		`text ~ "b-s" ORDER BY key`,
 		`title ~ "x' OR 1=1 --" ORDER BY key`,
-		// текст побайтово, NULL в конце при любом направлении
+		// Text sorts by bytes; NULL goes last in both directions.
 		"ORDER BY title",
 		"ORDER BY title DESC",
 		"ORDER BY summary, key DESC",
@@ -279,11 +279,11 @@ func TestJQLTable(t *testing.T) {
 		"created >= вчера",
 		"priority ~ x",
 	}
-	// остальные запросы обязаны что-то находить
+	// The other queries must find something.
 	wantEmpty := map[string]bool{
-		`text ~ "аби" ORDER BY key`:           true, // «_» и «%» экранируются
-		`title ~ "x' OR 1=1 --" ORDER BY key`: true, // значение — параметр, не SQL
-		"project IS EMPTY ORDER BY key":       true, // задачи без проекта не бывает
+		`text ~ "аби" ORDER BY key`:           true, // "_" and "%" are escaped
+		`title ~ "x' OR 1=1 --" ORDER BY key`: true, // the value is a parameter, not SQL
+		"project IS EMPTY ORDER BY key":       true, // no issue is without a project
 	}
 	errQuery := map[string]bool{"nofield = 1": true, "created >= вчера": true, "priority ~ x": true}
 	if len(queries) < 25 {
@@ -342,7 +342,7 @@ func TestReportsCorpus(t *testing.T) {
 func TestPGSearchTrigram(t *testing.T) {
 	s := store.NewTestStore(t)
 	ctx := context.Background()
-	for i := 0; i < 300; i++ { // планировщик выберет индекс только на таблице не из нескольких строк
+	for i := 0; i < 300; i++ { // the planner uses the index only on more than a few rows
 		store.Mk(t, s, fmt.Sprintf("Задача %d про вложения и превью", i), func(n *store.NewTask) { n.Project = "infra" })
 	}
 	store.Mk(t, s, "Редкое слово ЩЕГОЛ в заголовке", func(n *store.NewTask) { n.Project = "infra"; n.Description = "ЁЖИКОВЫЙ хвост" })
@@ -360,7 +360,7 @@ func TestPGSearchTrigram(t *testing.T) {
 	}
 }
 
-// на маленькой таблице стоимость предпочла бы последовательное чтение, а проверяется, что индекс подходит
+// On a small table a sequential scan would win, and the point is that the index fits.
 func explainPG(t *testing.T, s *store.Store, q string, args ...any) string {
 	t.Helper()
 	conn, err := s.DB.Conn(context.Background())
@@ -414,18 +414,18 @@ func probeDatabase(t *testing.T, with string) ctypeProbe {
 	return p
 }
 
-// При LC_CTYPE C pg_trgm триграмм из кириллицы не строит: GIN бесполезен, ответ верный.
+// With LC_CTYPE C pg_trgm builds no trigrams from Cyrillic: GIN is useless, the answer still right.
 func TestPGCyrillicByDatabaseLocale(t *testing.T) {
 	good := probeDatabase(t, `LOCALE_PROVIDER icu ICU_LOCALE 'und'`)
 	if good.ulower != "жук ёё zz" || good.trigrams == 0 || !good.usesGIN {
 		t.Errorf("база как в compose: %+v — нужны ulower по-русски, триграммы кириллицы и GIN", good)
 	}
-	// lower() (ICU) кириллицу понижает, а триграммы берутся из ctype
+	// lower() (ICU) lowercases Cyrillic, but trigrams come from ctype.
 	ic := probeDatabase(t, `LOCALE_PROVIDER icu ICU_LOCALE 'und' LC_COLLATE 'C' LC_CTYPE 'C'`)
 	if ic.ulower != "жук ёё zz" || ic.trigrams != 0 {
 		t.Errorf("ICU + ctype C: %+v — ждали работающий ulower и ноль триграмм кириллицы", ic)
 	}
-	// ICU-ветка миграции исполняется, но индексу кириллица недоступна
+	// The ICU branch of the migration runs, but Cyrillic cannot use the index.
 	c := probeDatabase(t, `LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'`)
 	if c.plainLower != "ЖУК" {
 		t.Errorf("lower() в базе C понизил кириллицу (%q): ICU-ветка миграции не исполнялась, тест ничего не проверяет", c.plainLower)
@@ -439,7 +439,7 @@ func TestPGCyrillicByDatabaseLocale(t *testing.T) {
 	}
 }
 
-// без суперпользователя: только LOGIN и CREATEROLE
+// No superuser: LOGIN and CREATEROLE only.
 func TestPGMigrateAsDatabaseOwner(t *testing.T) {
 	raw := store.PgAdminURL(t)
 	_, admin, err := store.PgTemplate(raw)
