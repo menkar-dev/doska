@@ -46,11 +46,16 @@ func backURL(r *http.Request) string {
 	return safeNext(u.RequestURI())
 }
 
-var bareTmpl = template.Must(template.New("bare").Parse(`<!doctype html>
-<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Heading}} · Doska</title><link rel="stylesheet" href="/static/style.css"></head>
-<body><main class="errpage" role="alert"><h1>{{.Heading}}</h1><p>{{.Message}}</p>
-<p><a href="{{.Back}}">{{.BackText}}</a> · <a href="/">{{.HomeText}}</a></p></main></body></html>`))
+// The pages without the layout need nothing but the language.
+func bareTemplate(name, text string) *template.Template {
+	return template.Must(template.Must(template.New(name).ParseFS(webFS, "web/brand.html")).Parse(text))
+}
+
+var bareTmpl = bareTemplate("bare", `<!doctype html>
+<html lang="{{.Lang}}"><head>{{template "head"}}
+<title>{{.Heading}} · Doska</title></head>
+<body>{{template "bare-top"}}<main class="errpage" role="alert"><h1>{{.Heading}}</h1><p>{{.Message}}</p>
+<p><a href="{{.Back}}">{{.BackText}}</a> · <a href="/">{{.HomeText}}</a></p></main></body></html>`)
 
 func barePage(w http.ResponseWriter, r *http.Request, code int, message string) {
 	lang := langOf(r)

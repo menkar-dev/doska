@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"io"
 	"log"
 	"net"
@@ -743,11 +742,11 @@ func (c Config) checkAttempt(r *http.Request, login, mark string, try func() boo
 	return ok, !free
 }
 
-var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
-<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{call .T "title.login"}} · Doska</title><link rel="stylesheet" href="/static/style.css"></head>
-<body><main class="login">
-<h1>Doska</h1>
+var loginPage = bareTemplate("login", `<!doctype html>
+<html lang="{{.Lang}}"><head>{{template "head"}}
+<title>{{call .T "title.login"}} · Doska</title></head>
+<body>{{template "bare-top"}}<main class="login">
+<h1>{{call .T "title.login"}}</h1>
 <form method="post" action="/login">
   <label>{{call .T "login.username"}} <input type="text" name="username" autocomplete="username" autofocus></label>
   <label>{{call .T "login.password"}} <input type="password" name="password" autocomplete="current-password" required></label>
@@ -756,10 +755,10 @@ var loginPage = template.Must(template.New("login").Parse(`<!doctype html>
   <button>{{call .T "login.submit"}}</button>
 </form>
 {{range .Links}}<a class="sso" href="{{.URL}}">{{call $.T "login.sso" .Label}}</a>
-{{end}}<form class="lang" method="get" action="/login"><input type="hidden" name="next" value="{{.Next}}">{{range .Others}}<button name="lang" value="{{.Code}}" title="{{call $.T "top.lang.hint" (call $.T (printf "lang.%s" .Code))}}">{{.Upper}}</button> {{end}}</form>
+{{end}}<form class="lang" method="get" action="/login"><input type="hidden" name="next" value="{{.Next}}">{{range .Others}}<button class="quiet" name="lang" value="{{.Code}}" title="{{call $.T "top.lang.hint" (call $.T (printf "lang.%s" .Code))}}">{{.Upper}}</button> {{end}}</form>
 <p class="muted small">{{call .T "login.note"}}</p>
 <p class="small"><a href="https://github.com/menkar-dev/doska" target="_blank" rel="noopener noreferrer">{{call .T "foot.source"}}</a></p>
-</main></body></html>`))
+</main></body></html>`)
 
 type loginLink struct{ URL, Label string }
 

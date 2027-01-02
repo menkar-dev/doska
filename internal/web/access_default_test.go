@@ -125,7 +125,7 @@ func TestEveryRouteRequiresAuth(t *testing.T) {
 func TestLoginPageAssetsAreOpen(t *testing.T) {
 	srv, _ := newSecureServer(t)
 	_, page := do(t, "GET", srv.URL+"/login", "")
-	for _, m := range regexp.MustCompile(`(?:href|src)="(/[^"]*)"`).FindAllStringSubmatch(page, -1) {
+	for _, m := range regexp.MustCompile(`<(?:link|script|img)[^>]* (?:href|src)="(/[^"]*)"`).FindAllStringSubmatch(page, -1) {
 		if resp, _ := do(t, "GET", srv.URL+m[1], ""); resp.StatusCode != 200 {
 			t.Errorf("%s: %d", m[1], resp.StatusCode)
 		}
