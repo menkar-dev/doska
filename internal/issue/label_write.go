@@ -56,7 +56,7 @@ func EnsureLabels(ctx context.Context, tx interface {
 		if err := lt.InsertQuickLabel(ctx, t); err != nil {
 			return err
 		}
-		if err := record(ctx, tx, author, LabelSubject(t), Ev("au.label_created_edit")); err != nil {
+		if err := tx.Audit(ctx, author, LabelSubject(t), Ev("au.label_created_edit")); err != nil {
 			return err
 		}
 	}
@@ -97,7 +97,7 @@ func CreateLabel(ctx context.Context, r AdminRepo, in LabelInput) (string, error
 		if err := lt.InsertLabel(ctx, key, name, color, desc); err != nil {
 			return err
 		}
-		return record(ctx, tx, in.Author, LabelSubject(key), Ev("au.label_created", name))
+		return tx.Audit(ctx, in.Author, LabelSubject(key), Ev("au.label_created", name))
 	})
 	return key, err
 }
@@ -139,7 +139,7 @@ func UpdateLabel(ctx context.Context, r AdminRepo, key string, in LabelInput) er
 		if err := lt.SaveLabel(ctx, key, name, color, desc); err != nil {
 			return err
 		}
-		return record(ctx, tx, in.Author, LabelSubject(key), Ev("au.label_changed", Join(ch...)))
+		return tx.Audit(ctx, in.Author, LabelSubject(key), Ev("au.label_changed", Join(ch...)))
 	})
 }
 
@@ -185,7 +185,7 @@ func MergeLabel(ctx context.Context, r AdminRepo, from, into, author string) (sk
 		} else {
 			text = Ev("au.label_merged", fn, from, in, len(ids), Ev("au.label_merged_tail", skipped, fn))
 		}
-		return record(ctx, tx, author, LabelSubject(into), text)
+		return tx.Audit(ctx, author, LabelSubject(into), text)
 	})
 	return skipped, err
 }
@@ -224,12 +224,12 @@ func DeleteLabel(ctx context.Context, r AdminRepo, key string, confirm int, auth
 			}
 		}
 		if skipped > 0 {
-			return record(ctx, tx, author, LabelSubject(key), Ev("au.label_unset", name, len(ids), skipped))
+			return tx.Audit(ctx, author, LabelSubject(key), Ev("au.label_unset", name, len(ids), skipped))
 		}
 		if err := lt.RemoveLabel(ctx, key); err != nil {
 			return err
 		}
-		return record(ctx, tx, author, LabelSubject(key), Ev("au.label_removed", name, len(ids)))
+		return tx.Audit(ctx, author, LabelSubject(key), Ev("au.label_removed", name, len(ids)))
 	})
 	return skipped, err
 }

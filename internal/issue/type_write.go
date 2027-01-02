@@ -161,7 +161,7 @@ func CreateType(ctx context.Context, r AdminRepo, in TypeInput) (string, error) 
 		if err := tx.InsertType(ctx, t, pos); err != nil {
 			return err
 		}
-		return record(ctx, atx, in.Author, TypeSubject(t.Key), Ev("au.type_created", t.Key, t.Level))
+		return atx.Audit(ctx, in.Author, TypeSubject(t.Key), Ev("au.type_created", t.Key, t.Level))
 	})
 	return t.Key, err
 }
@@ -222,7 +222,7 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 		if t.Level != level {
 			e = Ev("au.type_level", key, level, t.Level)
 		}
-		return record(ctx, atx, in.Author, TypeSubject(key), e)
+		return atx.Audit(ctx, in.Author, TypeSubject(key), e)
 	})
 }
 
@@ -250,7 +250,7 @@ func DeleteType(ctx context.Context, r AdminRepo, key, author string) error {
 		if err := tx.DeleteType(ctx, key); err != nil {
 			return err
 		}
-		return record(ctx, atx, author, TypeSubject(key), Ev("au.type_deleted", key))
+		return atx.Audit(ctx, author, TypeSubject(key), Ev("au.type_deleted", key))
 	})
 }
 
@@ -311,7 +311,7 @@ func SetProjectTypes(ctx context.Context, r AdminRepo, project string, set Proje
 		if err := tx.SetProjectTypes(ctx, project, set); err != nil {
 			return err
 		}
-		return record(ctx, atx, author, ProjectSubject(project), Ev("au.project_types", strings.Join(keys, ", ")))
+		return atx.Audit(ctx, author, ProjectSubject(project), Ev("au.project_types", strings.Join(keys, ", ")))
 	})
 }
 
@@ -367,6 +367,6 @@ func OrderTypes(ctx context.Context, r AdminRepo, keys []string, author string) 
 				return err
 			}
 		}
-		return record(ctx, atx, author, "type", Ev("au.types_ordered", strings.Join(names, ", ")))
+		return atx.Audit(ctx, author, "type", Ev("au.types_ordered", strings.Join(names, ", ")))
 	})
 }

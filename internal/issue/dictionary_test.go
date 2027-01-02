@@ -74,3 +74,13 @@ func TestArchiveEvent(t *testing.T) {
 		}
 	}
 }
+
+// The key of one field and the name of another: the refusal always names the key.
+func TestFieldNameTakenKeyFirst(t *testing.T) {
+	names := map[string]string{"cf_a": "cf_b", "cf_b": "Size", "cf_c": "Other"}
+	for range 50 {
+		if got := fieldNameTaken(names, "cf_c", "CF_B"); got != "cf_b" {
+			t.Fatalf("got %q, want cf_b", got)
+		}
+	}
+}

@@ -1,14 +1,16 @@
 package issue
 
 import (
-	"context"
 	"slices"
 	"strings"
 
 	"github.com/menkar-dev/doska/internal/i18n"
 )
 
-// The steps that labels, custom fields and issue types share. docs/service-layer.md says how to add a dictionary.
+// The steps that labels, custom fields and issue types share. A new dictionary takes them from here and keeps what only
+// it does in its own x_write.go; a step that would need a flag for it belongs there too. A dictionary whose rows also
+// answer to a key or aliases compares all its words, as typeWordsFree does. The order of refusals is part of the API:
+// the golden files in internal/web/testdata hold it.
 
 // The set functions keep the value when in is nil; after an error it is not to be used.
 func setTo[T any](dst, in *T) {
@@ -73,9 +75,4 @@ func archiveEvent(was, now bool, archived, restored, changed i18n.M) i18n.M {
 		return archived
 	}
 	return restored
-}
-
-// Every settings journal record of a dictionary goes through here.
-func record(ctx context.Context, tx AuditTx, author, subject string, e i18n.M) error {
-	return tx.Audit(ctx, author, subject, e)
 }

@@ -324,7 +324,7 @@ func CreateField(ctx context.Context, r AdminRepo, in FieldInput, reserved func(
 		if err := ft.InsertField(ctx, d); err != nil {
 			return err
 		}
-		return record(ctx, tx, in.Author, FieldSubject(d.Key), Ev("au.field_created", d.Name, d.Type))
+		return tx.Audit(ctx, in.Author, FieldSubject(d.Key), Ev("au.field_created", d.Name, d.Type))
 	})
 	return d.Key, err
 }
@@ -448,7 +448,7 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 			if d.Config.Limited {
 				moved = Ev("au.field_projects", d.Name, OptStr(strings.Join(d.Config.Projects, ", ")))
 			}
-			if err := record(ctx, tx, in.Author, FieldSubject(key), moved); err != nil {
+			if err := tx.Audit(ctx, in.Author, FieldSubject(key), moved); err != nil {
 				return err
 			}
 			same := old
@@ -462,7 +462,7 @@ func UpdateField(ctx context.Context, r AdminRepo, key string, in FieldInput, re
 				return err
 			}
 		}
-		return record(ctx, tx, in.Author, FieldSubject(key), archiveEvent(old.Archived, d.Archived,
+		return tx.Audit(ctx, in.Author, FieldSubject(key), archiveEvent(old.Archived, d.Archived,
 			Ev("au.field_archived", d.Name), Ev("au.field_restored", d.Name), Ev("au.field_changed", d.Name)))
 	})
 }
@@ -492,7 +492,7 @@ func DeleteField(ctx context.Context, r AdminRepo, key, author string, seen *Fie
 		if seen != nil && (seen.Type != d.Type || seen.Issues != n) {
 			return i18n.Conflict("err.conflict.field_stale", d.Name)
 		}
-		return record(ctx, tx, author, FieldSubject(key), Ev("au.field_deleted", d.Name, key, n))
+		return tx.Audit(ctx, author, FieldSubject(key), Ev("au.field_deleted", d.Name, key, n))
 	})
 	return n, err
 }
@@ -525,6 +525,6 @@ func OrderFields(ctx context.Context, r AdminRepo, keys []string, author string)
 		if !changed {
 			return nil
 		}
-		return record(ctx, tx, author, "field", Ev("au.fields_ordered", strings.Join(names, ", ")))
+		return tx.Audit(ctx, author, "field", Ev("au.fields_ordered", strings.Join(names, ", ")))
 	})
 }
