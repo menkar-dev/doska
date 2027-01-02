@@ -47,40 +47,31 @@ var typeKeyRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 
 func TypeSubject(key string) string { return "type:" + key }
 
-func (in TypeInput) apply(t *TaskType) error {
-	if in.Name != nil {
-		name, err := CheckName(i18n.Key("err.w.type_name"), *in.Name, maxTypeName)
-		if err != nil {
-			return err
-		}
-		t.Label = standardName(t.Key, name)
+// pos is -1 when the place stays.
+func (in TypeInput) apply(t *TaskType) (pos int, err error) {
+	if err := setName(&t.Label, in.Name, i18n.Key("err.w.type_name"), maxTypeName); err != nil {
+		return 0, err
 	}
-	if in.Color != nil {
-		color, err := NormColor(*in.Color)
-		if err != nil {
-			return err
-		}
-		t.Color = color
+	if in.Name != nil {
+		t.Label = standardName(t.Key, t.Label)
+	}
+	if err := setColor(&t.Color, in.Color); err != nil {
+		return 0, err
 	}
 	if in.Icon != nil {
-		body, err := iconOf(strings.TrimSpace(*in.Icon), t.Icon)
-		if err != nil {
-			return err
+		if t.Icon, err = iconOf(strings.TrimSpace(*in.Icon), t.Icon); err != nil {
+			return 0, err
 		}
-		t.Icon = body
 	}
-	if in.Level != nil {
-		if *in.Level < LevelSub || *in.Level > LevelTop {
-			return i18n.Invalid("err.type.level")
-		}
-		t.Level = *in.Level
+	if in.Level != nil && (*in.Level < LevelSub || *in.Level > LevelTop) {
+		return 0, i18n.Invalid("err.type.level")
 	}
-	if in.Pos != nil && (*in.Pos < 0 || *in.Pos > 1_000_000) {
-		return i18n.Invalid("err.field.pos")
+	setTo(&t.Level, in.Level)
+	pos = -1
+	if err := setPos(&pos, in.Pos); err != nil {
+		return 0, err
 	}
-	if in.Archived != nil {
-		t.Archived = *in.Archived
-	}
+	setTo(&t.Archived, in.Archived)
 	if in.Aliases != nil {
 		t.Aliases = []string{}
 		for _, a := range *in.Aliases {
@@ -89,12 +80,12 @@ func (in TypeInput) apply(t *TaskType) error {
 				continue
 			}
 			if len([]rune(a)) > maxTypeName || len(t.Aliases) == maxAliases {
-				return i18n.Invalid("err.type.aliases", maxAliases, maxTypeName)
+				return 0, i18n.Invalid("err.type.aliases", maxAliases, maxTypeName)
 			}
 			t.Aliases = append(t.Aliases, a)
 		}
 	}
-	return nil
+	return pos, nil
 }
 
 // The catalogue translates the stored name of a built-in type, so any language of it maps to that.
@@ -148,10 +139,11 @@ func CreateType(ctx context.Context, r AdminRepo, in TypeInput) (string, error) 
 	if !typeKeyRe.MatchString(t.Key) {
 		return "", i18n.Invalid("err.type.key", t.Key)
 	}
-	if err := in.apply(&t); err != nil {
+	pos, err := in.apply(&t)
+	if err != nil {
 		return "", err
 	}
-	err := r.Write(ctx, func(atx AdminTx) error {
+	err = r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.TypeTx()
 		all, err := tx.Types(ctx)
 		if err != nil {
@@ -166,10 +158,6 @@ func CreateType(ctx context.Context, r AdminRepo, in TypeInput) (string, error) 
 		if err := typeWordsFree(all, t); err != nil {
 			return err
 		}
-		pos := -1
-		if in.Pos != nil {
-			pos = *in.Pos
-		}
 		if err := tx.InsertType(ctx, t, pos); err != nil {
 			return err
 		}
@@ -178,19 +166,27 @@ func CreateType(ctx context.Context, r AdminRepo, in TypeInput) (string, error) 
 	return t.Key, err
 }
 
+func typeNotFound(key string) error { return i18n.NotFound("err.type.not_found", key) }
+
+func loadType(ctx context.Context, tx TypeTx, key string) (Types, TaskType, error) {
+	all, err := tx.Types(ctx)
+	t, ok := all.Find(key)
+	if err == nil && !ok {
+		err = typeNotFound(key)
+	}
+	return all, t, err
+}
+
 func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.TypeTx()
-		all, err := tx.Types(ctx)
+		all, t, err := loadType(ctx, tx, key)
 		if err != nil {
 			return err
 		}
-		t, ok := all.Find(key)
-		if !ok {
-			return i18n.NotFound("err.type.not_found", key)
-		}
 		level, archived, label := t.Level, t.Archived, t.Label
-		if err := in.apply(&t); err != nil {
+		pos, err := in.apply(&t)
+		if err != nil {
 			return err
 		}
 		keepOldName(&t, label)
@@ -219,21 +215,12 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 				return i18n.Conflict("err.conflict.type_is_default", t, projects)
 			}
 		}
-		pos := -1
-		if in.Pos != nil {
-			pos = *in.Pos
-		}
 		if err := tx.SaveType(ctx, t, pos); err != nil {
 			return err
 		}
-		e := Ev("au.type_changed", key)
-		switch {
-		case t.Level != level:
+		e := archiveEvent(archived, t.Archived, Ev("au.type_archived", key), Ev("au.type_restored", key), Ev("au.type_changed", key))
+		if t.Level != level {
 			e = Ev("au.type_level", key, level, t.Level)
-		case t.Archived && !archived:
-			e = Ev("au.type_archived", key)
-		case archived && !t.Archived:
-			e = Ev("au.type_restored", key)
 		}
 		return atx.Audit(ctx, in.Author, TypeSubject(key), e)
 	})
@@ -243,13 +230,9 @@ func UpdateType(ctx context.Context, r AdminRepo, key string, in TypeInput) erro
 func DeleteType(ctx context.Context, r AdminRepo, key, author string) error {
 	return r.Write(ctx, func(atx AdminTx) error {
 		tx := atx.TypeTx()
-		all, err := tx.Types(ctx)
+		all, t, err := loadType(ctx, tx, key)
 		if err != nil {
 			return err
-		}
-		t, ok := all.Find(key)
-		if !ok {
-			return i18n.NotFound("err.type.not_found", key)
 		}
 		issues, projects, err := tx.TypeUse(ctx, key)
 		if err != nil {
@@ -364,20 +347,15 @@ func OrderTypes(ctx context.Context, r AdminRepo, keys []string, author string) 
 		if err != nil {
 			return err
 		}
-		next := make(Types, 0, len(all))
+		var once []string
 		for _, k := range keys {
-			t, ok := all.Find(k)
-			if !ok {
-				return i18n.NotFound("err.type.not_found", k)
-			}
-			if !slices.Contains(next.Keys(), k) {
-				next = append(next, t)
+			if !slices.Contains(once, k) {
+				once = append(once, k)
 			}
 		}
-		for _, t := range all {
-			if !slices.Contains(keys, t.Key) {
-				next = append(next, t)
-			}
+		next, err := reorder(all, func(t TaskType) string { return t.Key }, once, typeNotFound)
+		if err != nil {
+			return err
 		}
 		if slices.Equal(next.Keys(), all.Keys()) {
 			return nil
