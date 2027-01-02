@@ -13,7 +13,10 @@ func TestFromJira(t *testing.T) {
 		{"*bold* and _italic_, *two words*.", "**bold** and italic, **two words**."},
 		{"snake_case_name 2*3*4 a * b * c ----", "snake_case_name 2*3*4 a * b * c ----"},
 		{"*_both_*", "**both**"},
-		{`\*not bold\*`, "*not bold*"},
+		{`\*not bold\*`, `\*not bold\*`},
+		{`\*one is enough* \*\*a\*\* \_b\_ \~\~c\~\~`, `\*one is enough\* \*\*a\*\* \_b\_ \~\~c\~\~`},
+		{`foo\_bar\_baz \*note 2 \* 3 \* 4 \*.go \*.ts (\*) {{a\*b\*}}`, "foo_bar_baz *note 2 * 3 * 4 *.go *.ts (*) `a\\*b\\*`"},
+		{`[\*a\*|https://example.org] *\_b\_*`, `[*a*](https://example.org) **\_b\_**`},
 		{"[docs|https://example.org/a_b] [https://example.org/x_y_] [~jdoe]", "[docs](https://example.org/a_b) https://example.org/x_y_ @jdoe"},
 		{"[x|javascript:alert(1)] [^file.txt] [plain] [a|mailto:a@example.org]", "[x|javascript:alert(1)] [^file.txt] [plain] [a|mailto:a@example.org]"},
 		{"[wiki|https://example.org/(a)]", "[wiki](https://example.org/(a%29)"},
@@ -32,7 +35,16 @@ func TestFromJira(t *testing.T) {
 		{"https://example.org/a*b_c/{id}+d?x=1_ end", "https://example.org/a*b_c/{id}+d?x=1_ end"},
 		{"__init__ and a**b**", "__init__ and a**b**"},
 		{"||Name||Note||\n|a|[b|https://example.org]|\n|longer name|{{x|y}}|",
-			"```\n| Name        | Note |\n|-------------|-------------------------|\n| a           | b (https://example.org) |\n| longer name | x|y |\n```"},
+			"| Name | Note |\n|---|---|\n| a | [b](https://example.org) |\n| longer name | `x\\|y` |"},
+		{"before\n||A||B|\r\n|*1*| |\r\nafter | it", "before\n| A | B |\n|---|---|\n| **1** |  |\n\nafter | it"},
+		{"|1|2|\n|3|4|\n\nafter", "|  |  |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n\nafter"},
+		{"{quote}\n||A||\n|1|\nb\n{quote}\nc", "> | A |\n> |---|\n> | 1 |\n>\n> b\nc"},
+		{"||A||\n|a\\|b \\\\|\nbq. x | y", "| A |\n|---|\n| a\\|b \\\\ |\n\n> x | y"},
+		// what Markdown cannot hold
+		{"||A||B||\n|1|", "```\n| A | B |\n|---|---|\n| 1 |\n```"},
+		{"||A|1|\n||B|2|", "```\n| A | 1 |\n| B | 2 |\n|---|---|\n```"},
+		{"|a|b\nmore|", "```\n| a | b |\n```\nmore|"},
+		{"||A||B||\n|x ` y|1|\n|z ` w|2|", "```\n| A     | B |\n|-------|---|\n| x ` y | 1 |\n| z ` w | 2 |\n```"},
 	} {
 		got := FromJira(c[0])
 		if got != c[1] {

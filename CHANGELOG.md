@@ -2,6 +2,12 @@
 
 # Release notes
 
+## Unreleased
+
+- Texts of issues and comments know nested lists, checkboxes, *italic*, ~~struck~~ and quotes of several lines; a numbered
+  list keeps its numbers.
+- The Jira import turns tables into Markdown tables.
+
 ## 0.12.0 - 31 December 2026
 
 Your own fields and issue types.

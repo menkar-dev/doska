@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/menkar-dev/doska/internal/emphasis"
 	"github.com/menkar-dev/doska/internal/store"
 )
 
@@ -16,17 +17,15 @@ import (
 
 var (
 	reCode = regexp.MustCompile("`([^`]+)`")
-	reBold = regexp.MustCompile(`\*\*([^*]+)\*\*`)
 	// No token separator in the URL, so a ready fragment never expands inside href.
 	reLink = regexp.MustCompile(`\[([^\]]+)\]\((https?://[^\s)\x{E000}]+)\)`)
 	// Saved descriptions still use the path without v1. Foreign image URLs are not loaded.
 	reImg    = regexp.MustCompile(`!\[([^\]]*)\]\((/api/(?:v1/)?attachments/[0-9]+/raw)\)`)
 	reURL    = regexp.MustCompile(`(^|[\s(])(https?://[^\s<)\x{E000}]+)`)
-	reTaskID = regexp.MustCompile(`(^|[\s(,;])#(\d+)\b`)
+	reTaskID = regexp.MustCompile(`(^|[\s(,;>])#(\d+)\b`) // ">" ends a tag, that of the text is "&gt;"
 	// The boundaries are checked in code, RE2 has no lookaround.
 	rePlainKey = regexp.MustCompile(`[A-Z][A-Z0-9]{1,9}-[0-9]+`)
 	reTableSep = regexp.MustCompile(`^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$`)
-	reOL       = regexp.MustCompile(`^\d+[.)]\s+`)
 	reTok      = regexp.MustCompile("\uE000[0-9]+\uE000")
 )
 
@@ -34,6 +33,8 @@ var (
 type mdRefs struct {
 	key    func(id int64) (key, title string, exists bool)
 	prefix func(p string) bool
+	// names of the checkboxes for screen readers
+	checked, unchecked string
 }
 
 // Code, links and URLs become tokens at once, else #12 inside href would turn into a nested <a>.
@@ -58,9 +59,14 @@ func inlineRefs(s string, refs *mdRefs) string {
 	})
 	s = reURL.ReplaceAllStringFunc(s, func(m string) string {
 		sm := reURL.FindStringSubmatch(m)
-		return sm[1] + hold(`<a href="`+sm[2]+`" rel="noopener noreferrer" target="_blank">`+sm[2]+`</a>`)
+		url, marks := sm[2], ""
+		// "**see https://example.com**", but "https://example.com/*"
+		if u := strings.TrimRight(url, "*.,;:!?"); strings.HasPrefix(url[len(u):], "*") && !strings.HasSuffix(u, "/") {
+			url, marks = u, url[len(u):]
+		}
+		return sm[1] + hold(`<a href="`+url+`" rel="noopener noreferrer" target="_blank">`+url+`</a>`) + marks
 	})
-	s = reBold.ReplaceAllString(s, `<strong>$1</strong>`)
+	s = emphasis.HTML(s)
 	// before #id, so a key in the text of a ready link is not linked twice
 	if refs != nil && refs.prefix != nil {
 		s = linkPlainKeys(s, refs, hold)
@@ -136,7 +142,6 @@ func isWordRune(r rune) bool {
 
 // A table needs a header and a separator row with the same number of cells.
 func isTableHead(head, next string) bool {
-	next = strings.TrimSpace(next)
 	return strings.Contains(head, "|") && strings.Contains(next, "|") && reTableSep.MatchString(next) &&
 		len(tableCells(head)) == len(tableCells(next))
 }
@@ -173,8 +178,9 @@ func tableCells(row string) []string {
 }
 
 // Returns the number of the table's last line.
-func writeTable(b *strings.Builder, lines []string, i int, refs *mdRefs) int {
-	head, sep := tableCells(lines[i]), tableCells(lines[i+1])
+func (w *mdWriter) table(lines []mdLine, i int) int {
+	b := &w.b
+	head, sep := tableCells(lines[i].t), tableCells(lines[i+1].t)
 	class := make([]string, len(head))
 	for n, s := range sep {
 		if strings.HasSuffix(s, ":") {
@@ -189,7 +195,10 @@ func writeTable(b *strings.Builder, lines []string, i int, refs *mdRefs) int {
 		for n := range head {
 			text := ""
 			if n < len(cells) {
-				text = inlineRefs(cells[n], refs)
+				text = inlineRefs(cells[n], w.refs)
+			} else if w.padded++; w.padded > maxPadded {
+				b.WriteString("<" + tag + ` colspan="` + strconv.Itoa(len(head)-n) + `"></` + tag + ">")
+				break
 			}
 			b.WriteString("<" + tag + class[n] + ">" + text + "</" + tag + ">")
 		}
@@ -200,8 +209,8 @@ func writeTable(b *strings.Builder, lines []string, i int, refs *mdRefs) int {
 	b.WriteString("</thead><tbody>")
 	i += 2
 	for ; i < len(lines); i++ {
-		t := strings.TrimSpace(lines[i])
-		if !strings.Contains(t, "|") || strings.HasPrefix(t, "```") {
+		t := lines[i].t
+		if !strings.Contains(t, "|") || isFence(t) {
 			break
 		}
 		cells := tableCells(t)
@@ -217,74 +226,263 @@ func writeTable(b *strings.Builder, lines []string, i int, refs *mdRefs) int {
 func renderMarkdown(src string) template.HTML { return renderMarkdownRefs(src, nil) }
 
 func renderMarkdownRefs(src string, refs *mdRefs) template.HTML {
-	var b strings.Builder
-	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
-	var para []string
-	list := ""
-	flush := func() {
-		if len(para) > 0 {
-			b.WriteString("<p>" + strings.Join(para, "<br>") + "</p>")
-			para = nil
+	w := mdWriter{refs: refs}
+	var lines []mdLine
+	for _, raw := range strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n") {
+		lines = append(lines, newMDLine(raw))
+	}
+	w.blocks(lines, 0, false)
+	return template.HTML(w.b.String())
+}
+
+// Each level reads its lines once more, so the limit keeps the time linear. Deeper items join the last list,
+// a deeper ">" stays text.
+const maxDepth = 12
+
+// Cells added to short rows of all tables of a text. After that one wide cell ends a row, or a small text would
+// make a huge page.
+const maxPadded = 1000
+
+type mdWriter struct {
+	b      strings.Builder
+	refs   *mdRefs
+	padded int
+}
+
+type mdLine struct {
+	raw, t string // t is trimmed
+	indent int    // in columns, a tab goes to the next multiple of four
+}
+
+func newMDLine(raw string) mdLine {
+	l := mdLine{raw: raw, t: strings.TrimSpace(raw)}
+	for i := 0; i < len(raw) && (raw[i] == ' ' || raw[i] == '\t'); i++ {
+		l.indent = nextCol(l.indent, raw[i])
+	}
+	return l
+}
+
+func nextCol(col int, c byte) int {
+	if c == '\t' {
+		return col + 4 - col%4
+	}
+	return col + 1
+}
+
+// The raw line without the first n columns of its indent.
+func (l mdLine) cut(n int) string {
+	i := 0
+	for col := 0; i < len(l.raw) && (l.raw[i] == ' ' || l.raw[i] == '\t'); i++ {
+		if col = nextCol(col, l.raw[i]); col > n {
+			break
 		}
 	}
-	closeList := func() {
-		if list != "" {
-			b.WriteString("</" + list + ">")
-			list = ""
+	return l.raw[i:]
+}
+
+func isFence(t string) bool { return strings.HasPrefix(t, "```") }
+
+// The number of the line after the block; an unclosed one goes to the end.
+func fenceEnd(lines []mdLine, i int) int {
+	for i++; i < len(lines); i++ {
+		if isFence(lines[i].t) {
+			return i + 1
 		}
+	}
+	return i
+}
+
+// The first line of an item is always text, and its first paragraph goes without <p>.
+func (w *mdWriter) blocks(lines []mdLine, depth int, item bool) {
+	var para []string
+	bare := item
+	flush := func() {
+		switch text := strings.Join(para, "<br>"); {
+		case text == "":
+		case bare:
+			w.b.WriteString(text)
+		default:
+			w.b.WriteString("<p>" + text + "</p>")
+		}
+		para, bare = nil, false
 	}
 	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		t := strings.TrimSpace(line)
+		t := lines[i].t
 		switch {
-		case strings.HasPrefix(t, "```"):
-			flush()
-			closeList()
-			var code []string
-			for i++; i < len(lines) && !strings.HasPrefix(strings.TrimSpace(lines[i]), "```"); i++ {
-				code = append(code, lines[i])
-			}
-			b.WriteString("<pre><code>" + html.EscapeString(strings.Join(code, "\n")) + "</code></pre>")
 		case t == "":
 			flush()
-			closeList()
-		case i+1 < len(lines) && isTableHead(t, lines[i+1]):
+		case item && i == 0:
+			para = append(para, inlineRefs(t, w.refs))
+		case isFence(t):
 			flush()
-			closeList()
-			i = writeTable(&b, lines, i, refs)
-		case strings.HasPrefix(t, "#") && strings.TrimLeft(t, "#") != t && strings.HasPrefix(strings.TrimLeft(t, "#"), " "):
+			end := fenceEnd(lines, i)
+			var code []string
+			for _, l := range lines[i+1 : end] {
+				code = append(code, l.cut(lines[i].indent))
+			}
+			if n := len(code); n > 0 && isFence(lines[end-1].t) {
+				code = code[:n-1]
+			}
+			w.b.WriteString("<pre><code>" + html.EscapeString(strings.Join(code, "\n")) + "</code></pre>")
+			i = end - 1
+		case startsTable(lines, i):
 			flush()
-			closeList()
+			i = w.table(lines, i)
+		case t[0] == '#' && strings.HasPrefix(strings.TrimLeft(t, "#"), " "):
+			flush()
 			level := len(t) - len(strings.TrimLeft(t, "#"))
 			if level > 3 {
 				level = 3
 			}
 			h := string(rune('3' + level - 1)) // # becomes h3, the text sits inside the issue page
-			b.WriteString("<h" + h + ">" + inlineRefs(strings.TrimSpace(strings.TrimLeft(t, "#")), refs) + "</h" + h + ">")
-		case strings.HasPrefix(t, "- ") || strings.HasPrefix(t, "* ") || reOL.MatchString(t):
+			w.b.WriteString("<h" + h + ">" + inlineRefs(strings.TrimSpace(strings.TrimLeft(t, "#")), w.refs) + "</h" + h + ">")
+		case listItem(t).kind != "":
 			flush()
-			kind, item := "ul", ""
-			if reOL.MatchString(t) {
-				kind, item = "ol", reOL.ReplaceAllString(t, "")
-			} else {
-				item = t[2:]
-			}
-			if list != kind {
-				closeList()
-				b.WriteString("<" + kind + ">")
-				list = kind
-			}
-			b.WriteString("<li>" + inlineRefs(item, refs) + "</li>")
-		case strings.HasPrefix(t, "> "):
+			i = w.list(lines, i, depth)
+		case depth < maxDepth && startsQuote(lines, i):
 			flush()
-			closeList()
-			b.WriteString("<blockquote>" + inlineRefs(t[2:], refs) + "</blockquote>")
+			i = w.quote(lines, i, depth)
 		default:
-			closeList()
-			para = append(para, inlineRefs(t, refs))
+			para = append(para, inlineRefs(t, w.refs))
 		}
 	}
 	flush()
-	closeList()
-	return template.HTML(b.String())
+}
+
+func startsTable(lines []mdLine, i int) bool {
+	return i+1 < len(lines) && isTableHead(lines[i].t, lines[i+1].t)
+}
+
+// ">5" and ">= 5" are comparisons, no quote.
+func isQuote(t string) bool {
+	return t == ">" || len(t) > 1 && t[0] == '>' && t[1] != '=' && (t[1] < '0' || t[1] > '9')
+}
+
+// ">>> " begins a line of a Python session. An empty ">" begins a quote only when the quote goes on.
+func startsQuote(lines []mdLine, i int) bool {
+	t := lines[i].t
+	if t == ">" {
+		return i+1 < len(lines) && isQuote(lines[i+1].t)
+	}
+	return isQuote(t) && !strings.HasPrefix(t, ">>> ")
+}
+
+// Returns the number of the quote's last line.
+func (w *mdWriter) quote(lines []mdLine, i, depth int) int {
+	var inner []mdLine
+	for ; i < len(lines) && isQuote(lines[i].t); i++ {
+		inner = append(inner, newMDLine(strings.TrimPrefix(lines[i].t[1:], " ")))
+	}
+	w.b.WriteString("<blockquote>")
+	w.blocks(inner, depth+1, false)
+	w.b.WriteString("</blockquote>")
+	return i - 1
+}
+
+type mdItem struct {
+	kind string // ul, ol or "" when the line is no item
+	num  int
+	text string
+}
+
+// More than three digits are a year or an amount, not the number of an item.
+func listItem(t string) mdItem {
+	n := 0
+	for n < len(t) && t[n] >= '0' && t[n] <= '9' {
+		n++
+	}
+	it := mdItem{kind: "ol"}
+	switch {
+	case n == 0 && t != "" && (t[0] == '-' || t[0] == '*'):
+		it.kind = "ul"
+	case n >= 1 && n <= 3 && n < len(t) && (t[n] == '.' || t[n] == ')'):
+		it.num, _ = strconv.Atoi(t[:n])
+	default:
+		return mdItem{}
+	}
+	if n+1 >= len(t) || t[n+1] != ' ' && t[n+1] != '\t' {
+		return mdItem{}
+	}
+	it.text = strings.TrimSpace(t[n+1:])
+	return it
+}
+
+// Returns the number of the list's last line. Empty lines do not end a list, an item of the other kind does.
+func (w *mdWriter) list(lines []mdLine, i, depth int) int {
+	first := listItem(lines[i].t)
+	w.b.WriteString("<" + first.kind)
+	if first.kind == "ol" && first.num != 1 {
+		w.b.WriteString(` start="` + strconv.Itoa(first.num) + `"`)
+	}
+	w.b.WriteString(">")
+	end, shown, written := i, first.num-1, first.num
+	for next := i; next < len(lines); {
+		it := listItem(lines[next].t)
+		if it.kind != first.kind || next > i && startsTable(lines, next) {
+			break
+		}
+		attr := ""
+		if it.kind == "ol" {
+			// "1. 1. 1." counts by itself, any other number is shown as written
+			if shown++; it.num != shown && it.num != written {
+				attr, shown = ` value="`+strconv.Itoa(it.num)+`"`, it.num
+			}
+			written = it.num
+		}
+		end = itemEnd(lines, next, depth)
+		w.item(append([]mdLine{{t: it.text}}, lines[next+1:end]...), attr, depth)
+		for next = end; next < len(lines) && lines[next].t == ""; next++ {
+		}
+	}
+	w.b.WriteString("</" + first.kind + ">")
+	return end - 1
+}
+
+// What is indented by two columns or more belongs to the item.
+func itemEnd(lines []mdLine, i, depth int) int {
+	inside := lines[i].indent + 2
+	end := i + 1
+	for j := end; j < len(lines); {
+		t := lines[j].t
+		if t == "" {
+			j++
+			continue
+		}
+		if lines[j].indent < inside || depth >= maxDepth && listItem(t).kind != "" {
+			break
+		}
+		if isFence(t) {
+			j = fenceEnd(lines, j)
+		} else {
+			j++
+		}
+		end = j
+	}
+	return end
+}
+
+// lines[0] holds only the text of the first line.
+func (w *mdWriter) item(lines []mdLine, attr string, depth int) {
+	t := lines[0].t
+	if strings.HasPrefix(t, "[ ]") || strings.HasPrefix(t, "[x]") || strings.HasPrefix(t, "[X]") {
+		if len(t) == 3 || t[3] == ' ' || t[3] == '\t' {
+			lines[0].t = strings.TrimSpace(t[3:])
+			attr += ` class="md-task"`
+		}
+	}
+	w.b.WriteString("<li" + attr + ">")
+	if lines[0].t != t {
+		var label, on string
+		switch {
+		case t[1] != ' ' && w.refs != nil:
+			label, on = w.refs.checked, " checked"
+		case t[1] != ' ':
+			on = " checked"
+		case w.refs != nil:
+			label = w.refs.unchecked
+		}
+		w.b.WriteString(`<input type="checkbox" disabled` + on + ` aria-label="` + html.EscapeString(label) + `"> `)
+	}
+	w.blocks(lines, depth+1, true)
+	w.b.WriteString("</li>")
 }

@@ -730,14 +730,24 @@ ol.backlog > li.empty { border: 0; padding: var(--s5); }
 .md > :last-child { margin-bottom: 0; }
 .md p { margin: 0 0 10px; }
 .md ul, .md ol { padding-left: 1.3em; margin: 0 0 10px; }
+.md ol { padding-left: 1.9em; }
 .md li + li { margin-top: 2px; }
+.md li > :is(p, ul, ol, pre, table, blockquote) { margin: 4px 0; }
+ul > .md-task { list-style: none; }
+.md-task > input[type=checkbox] { appearance: none; display: inline-block; position: relative; width: 14px; height: 14px; padding: 0; vertical-align: -2px; border: 1px solid var(--muted); border-radius: 3px; background: none; color: var(--panel); opacity: 1; pointer-events: none; }
+.md-task > input:checked { background: var(--ink-2); border-color: var(--ink-2); }
+.md-task > input:checked::before { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 7px; box-sizing: border-box; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.md ul > .md-task > input { margin-left: -1.3em; }
 .md a { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent); text-underline-offset: 2px; }
 .md h1, .md h2, .md h3 { font-size: var(--fs-l); margin: 1.2em 0 .4em; }
 .md blockquote { margin: .6em 0; padding: 2px 12px; border-left: 3px solid var(--line); color: var(--ink-2); }
+.md blockquote > :first-child { margin-top: 0; }
+.md blockquote > :last-child { margin-bottom: 0; }
 .md pre { background: var(--sunk); border: 1px solid var(--line-2); padding: 10px 12px; border-radius: var(--r-ctl); overflow-x: auto; font-size: 13px; line-height: 1.45; max-width: 100%; }
 .md pre code { background: none; padding: 0; font-size: inherit; }
 .md table { border-collapse: collapse; font-size: var(--fs-m); display: block; overflow-x: auto; max-width: 100%; margin: 0 0 10px; }
 .md th, .md td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+.md thead:not(:has(th:not(:empty))) { display: none; }
 .md thead th { background: var(--sunk); font-weight: 600; }
 .md .right { text-align: right; }
 .md .center { text-align: center; }

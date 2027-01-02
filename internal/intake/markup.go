@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/menkar-dev/doska/internal/emphasis"
 )
 
 const (
@@ -132,7 +134,19 @@ func (c *converter) text(s string, quote bool) {
 			for j < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[j]), "|") {
 				j++
 			}
-			c.table(lines[i:j])
+			if rows, ok := markdownTable(lines[i:j]); ok {
+				for _, row := range rows {
+					out(row)
+				}
+				// else a next line with "|" would become a row
+				if j < len(lines) && strings.TrimSpace(lines[j]) != "" && quote {
+					c.line(">")
+				} else if j == len(lines) || strings.TrimSpace(lines[j]) != "" {
+					c.line("")
+				}
+			} else {
+				c.table(lines[i:j])
+			}
 			i = j - 1
 		case strings.HasPrefix(t, "```"):
 			out(joiner + inlineJira(t, false))
@@ -165,7 +179,39 @@ func listItem(t string) (depth int, ordered bool, rest string, ok bool) {
 	return n, t[n-1] == '#', strings.TrimSpace(t[n:]), true
 }
 
-// the board shows no tables
+// ok is false when Markdown cannot hold the table: header cells outside the first row, rows of different width,
+// a cell of several lines, a lone backtick. Without a header the first row is empty.
+func markdownTable(lines []string) (rows []string, ok bool) {
+	width := 0
+	for i, l := range lines {
+		cells, heads, closed := splitRow(strings.TrimSpace(l))
+		if i == 0 {
+			width = len(cells)
+			if heads == 0 {
+				rows = append(rows, "|"+strings.Repeat("  |", width), "|"+strings.Repeat("---|", width))
+			}
+		}
+		if !closed || len(cells) != width || heads != 0 && (i > 0 || heads != width) {
+			return nil, false
+		}
+		var b strings.Builder
+		b.WriteByte('|')
+		for _, cell := range cells {
+			cell = inlineJira(strings.TrimSpace(cell), false)
+			if strings.Count(cell, "`")%2 != 0 {
+				return nil, false
+			}
+			b.WriteString(" " + strings.ReplaceAll(cell, "|", `\|`) + " |")
+		}
+		rows = append(rows, b.String())
+		if i == 0 && heads > 0 {
+			rows = append(rows, "|"+strings.Repeat("---|", width))
+		}
+	}
+	return rows, true
+}
+
+// As text in a code block.
 func (c *converter) table(lines []string) {
 	rows := make([][]string, len(lines))
 	header := make([]bool, len(lines))
@@ -173,7 +219,8 @@ func (c *converter) table(lines []string) {
 	for i, l := range lines {
 		t := strings.TrimSpace(l)
 		header[i] = strings.HasPrefix(t, "||")
-		for _, cell := range splitRow(t) {
+		cells, _, _ := splitRow(t)
+		for _, cell := range cells {
 			rows[i] = append(rows[i], inlineJira(strings.TrimSpace(cell), true))
 		}
 		if len(rows[i]) > cellCols {
@@ -210,8 +257,8 @@ func (c *converter) table(lines []string) {
 	c.line("```")
 }
 
-func splitRow(t string) []string {
-	var cells []string
+// heads counts the cells opened by "||"; closed tells that the row ends with a separator.
+func splitRow(t string) (cells []string, heads int, closed bool) {
 	bracket, mono, start := 0, false, 0
 	for i := 0; i < len(t); i++ {
 		switch {
@@ -227,12 +274,17 @@ func splitRow(t string) []string {
 			bracket = 0
 		case t[i] == '|' && bracket == 0 && !mono:
 			cells = append(cells, t[start:i])
-			if i+1 < len(t) && t[i+1] == '|' {
+			double := i+1 < len(t) && t[i+1] == '|'
+			if double {
 				i++
 			}
 			start = i + 1
+			if double && start < len(t) {
+				heads++
+			}
 		}
 	}
+	closed = start == len(t) && len(cells) > 1
 	cells = append(cells, t[min(start, len(t)):])
 	// empty before the first separator and after the last
 	if len(cells) > 0 && strings.TrimSpace(cells[0]) == "" {
@@ -241,7 +293,7 @@ func splitRow(t string) []string {
 	if n := len(cells); n > 0 && strings.TrimSpace(cells[n-1]) == "" {
 		cells = cells[:n-1]
 	}
-	return cells
+	return cells, heads, closed
 }
 
 type piece struct {
@@ -249,6 +301,7 @@ type piece struct {
 	mark              byte // '*' or '_' at the candidate mark
 	canOpen, canClose bool
 	paired            bool
+	escaped           bool
 }
 
 func inlineJira(s string, plain bool) string {
@@ -276,7 +329,7 @@ func inlineJira(s string, plain bool) string {
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; {
 		case c == '\\' && i+1 < len(s) && strings.IndexByte("*_{}[]|-#!+^~?", s[i+1]) >= 0:
-			emit(i, piece{s: s[i+1 : i+2]}, 2)
+			emit(i, piece{s: s[i+1 : i+2], escaped: true}, 2)
 			i++
 		case c == '{' && strings.HasPrefix(s[i:], "{{"):
 			// remembered, or every "{{" would search again
@@ -367,15 +420,22 @@ func inlineJira(s string, plain bool) string {
 		}
 	}
 	var b strings.Builder
+	var marks []emphasis.Mark
 	for _, p := range pieces {
 		switch {
 		case !p.paired:
+			if p.mark != 0 || p.escaped && strings.Contains("*_~", p.s) {
+				marks = append(marks, emphasis.Mark{At: b.Len(), Escaped: p.escaped})
+			}
 			b.WriteString(p.s)
 		case p.mark == '*' && !plain:
 			b.WriteString("**")
 		}
 	}
-	return b.String()
+	if plain {
+		return b.String()
+	}
+	return emphasis.Escape(b.String(), marks)
 }
 
 func colorTag(s string) bool {
