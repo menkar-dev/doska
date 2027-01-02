@@ -587,7 +587,7 @@ form.filters.yt-bform { display: contents; }
   #main > .yt-wrap { flex: 1 1 auto; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
   #main > .yt-wrap > .yt-backlog { overflow: auto; }
   #main > .yt-wrap > .board { height: 100%; }
-  .top.f { padding-inline: 8px; }
+  .top.f, .top.bare { padding-inline: 8px; }
   .yt-wrap { gap: 8px; }
   .board { gap: 0 6px; }
   .col:not(.collapsed) { padding: 4px; }
@@ -970,7 +970,7 @@ details.history .was { border-left: 2px solid var(--line); padding-left: 10px; m
 .login form { display: flex; flex-direction: column; gap: var(--s3); }
 .login label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-s); color: var(--muted); }
 .login label input { color: var(--ink); }
-.login form.lang { flex-direction: row; }
+.login form.lang { flex-direction: row; margin-top: var(--s3); }
 .login .bad { color: var(--ink); background: var(--bad-bg); border-left: 3px solid var(--bad); padding: 8px 10px; border-radius: var(--r-ctl); margin: 0; }
 .login button { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
 /* as specific as the rule that paints the buttons of forms */

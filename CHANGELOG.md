@@ -7,6 +7,9 @@
 - Texts of issues and comments know nested lists, checkboxes, *italic*, ~~struck~~ and quotes of several lines; a numbered
   list keeps its numbers.
 - The Jira import turns tables into Markdown tables.
+- The sign-in page, the second step and the error page shown before sign-in have the header of the board.
+- A person or an agent who does not see every project now opens a running or closed sprint with its burndown: the
+  page, the report, REST and `get_sprint` answered with an internal error.
 - A "@name" in code inside a quote no longer notifies anyone; one after a lone backtick does.
 - The query field tells fields, operators, keywords, values and functions apart by colour and underlines the place of a
   mistake.

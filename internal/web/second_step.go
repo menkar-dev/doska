@@ -336,12 +336,12 @@ func renderSecond(w http.ResponseWriter, code int, t *template.Template, data an
 }
 
 const secondHead = `<!doctype html>
-<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{call .T "second.title"}} · Doska</title><link rel="stylesheet" href="/static/style.css"></head>
-`
+<html lang="{{.Lang}}"><head>{{template "head"}}
+<title>{{call .T "second.title"}} · Doska</title></head>
+<body>{{template "bare-top"}}`
 
-var codePage = template.Must(template.New("code").Parse(secondHead + `<body><main class="login">
-<h1>Doska</h1>
+var codePage = bareTemplate("code", secondHead+`<main class="login">
+<h1>{{call .T "second.title"}}</h1>
 <form method="post" action="/login/code">
   <label>{{call .T "second.code"}} <input type="text" name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required autofocus></label>
   <input type="hidden" name="next" value="{{.Next}}">
@@ -350,9 +350,9 @@ var codePage = template.Must(template.New("code").Parse(secondHead + `<body><mai
 </form>
 <p class="muted small">{{call .T "second.code_hint"}}</p>
 <p class="small"><a href="/login">{{call .T "second.again"}}</a></p>
-</main></body></html>`))
+</main></body></html>`)
 
-var secondPage = template.Must(template.New("second").Parse(secondHead + `<body><main class="login second">
+var secondPage = bareTemplate("second", secondHead+`<main class="login second">
 <h1>{{call .T "second.title"}}</h1>
 {{if .Forced}}<p class="bad" role="status">{{call .T "second.forced"}}</p>{{end}}
 {{if .Bad}}<p class="bad" role="alert">{{.Bad}}</p>{{end}}
@@ -404,4 +404,4 @@ var secondPage = template.Must(template.New("second").Parse(secondHead + `<body>
   {{if not .Forced}}<a href="/account">{{call .T "second.back"}}</a>{{end}}
   <form method="post" action="/logout"><button class="quiet">{{call .T "second.logout"}}</button></form>
 </div>
-</main></body></html>`))
+</main></body></html>`)

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/menkar-dev/doska/internal/i18n"
 	"github.com/menkar-dev/doska/internal/service"
 	"github.com/menkar-dev/doska/internal/store"
 )
@@ -317,6 +318,10 @@ func TestNoToolShowsAForeignProject(t *testing.T) {
 					if strings.Contains(string(out), "validating") {
 						in, _ := json.Marshal(args)
 						t.Errorf("%s %s: the schema refused the sample, the tool was not reached: %.300s", who, in, out)
+					}
+					if strings.Contains(string(out), i18n.Tr(i18n.LangEN, "err.internal")) {
+						in, _ := json.Marshal(args)
+						t.Errorf("%s %s: %.300s", who, in, out)
 					}
 					if side == 0 {
 						if answer.Result != nil && !answer.Result.IsError {
