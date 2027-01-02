@@ -155,10 +155,12 @@ func taskURL(v any, key ...string) string {
 	return "/browse/"
 }
 
-func storeFuncs(st *store.Store) template.FuncMap { return storeFuncsCtx(context.Background(), st) }
+func storeFuncs(st *store.Store) template.FuncMap {
+	return storeFuncsCtx(context.Background(), st, i18n.LangEN)
+}
 
 // Links to invisible issues stay plain text.
-func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
+func storeFuncsCtx(ctx context.Context, st *store.Store, lang string) template.FuncMap {
 	refs := &mdRefs{
 		key: func(id int64) (string, string, bool) {
 			if st.CanSeeTask(ctx, id) != nil {
@@ -170,6 +172,8 @@ func storeFuncsCtx(ctx context.Context, st *store.Store) template.FuncMap {
 		prefix: func(p string) bool {
 			return st.PrefixKnown(ctx, p)
 		},
+		checked:   i18n.Tr(lang, "iss.box_on"),
+		unchecked: i18n.Tr(lang, "iss.box_off"),
 	}
 	return template.FuncMap{
 		"md": func(s string) template.HTML { return renderMarkdownRefs(s, refs) },
@@ -798,7 +802,7 @@ func (a *app) execute(t *template.Template, data pageNames) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(peopleFuncs(data.language(), data.people())).Funcs(storeFuncsCtx(data.reqCtx(), a.store)).Funcs(typeFuncs(data.language(), data.issueTypes())).Funcs(a.rightFuncs(data.reqCtx()))
+	c = c.Funcs(langFuncs(data.language(), data.names())).Funcs(peopleFuncs(data.language(), data.people())).Funcs(storeFuncsCtx(data.reqCtx(), a.store, data.language())).Funcs(typeFuncs(data.language(), data.issueTypes())).Funcs(a.rightFuncs(data.reqCtx()))
 	var buf bytes.Buffer
 	if err := c.ExecuteTemplate(&buf, "layout", data); err != nil {
 		return nil, err

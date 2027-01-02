@@ -967,6 +967,8 @@
   "iss.added": "added",
   "iss.changed": "changed",
   "iss.prev_text": "Previous text",
+  "iss.box_on": "Completed",
+  "iss.box_off": "Not completed",
   "iss.diff_show": "Show changes",
   "iss.diff_none": "Only line endings differ",
   "iss.diff_large": "Too large to compare: both texts in full",

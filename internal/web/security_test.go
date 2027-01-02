@@ -192,7 +192,8 @@ func TestListenAndHealthAddr(t *testing.T) {
 
 func TestMarkdownXSS(t *testing.T) {
 	allowed := map[string]bool{"p": true, "br": true, "code": true, "pre": true, "a": true, "strong": true,
-		"ul": true, "ol": true, "li": true, "h3": true, "h4": true, "h5": true, "blockquote": true}
+		"ul": true, "ol": true, "li": true, "h3": true, "h4": true, "h5": true, "blockquote": true,
+		"em": true, "del": true, "input": true, "table": true, "thead": true, "tbody": true, "tr": true, "th": true, "td": true}
 	cases := []string{
 		`<script>alert(1)</script>`,
 		`<img src=x onerror=alert(1)>`,
@@ -210,6 +211,9 @@ func TestMarkdownXSS(t *testing.T) {
 		`> <iframe src=//evil>`,
 		`# <svg onload=alert(1)>`,
 		`[a](http://x/)[b](https://y/?q=1&r=<2>)`,
+		"- [x] <input onfocus=alert(1)>\n  - *<b>x</b>* _<i>y</i>_ ~~<s>z</s>~~\n    1. [x](javascript:alert(1))",
+		"> - <script>\n>   > ```\n>   > </code></pre><script>\n>   > ```\n>   > |<th>|a|\n>   > |-|-|\n>   > |<td onclick=x>|`<b>`|",
+		`*[a](http://x/"*onclick=_a_)* _http://a/"_x_ **[b](https://y/*"*)**`,
 	}
 	for _, in := range cases {
 		out := string(renderMarkdown(in))

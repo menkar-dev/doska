@@ -51,11 +51,15 @@ That is all.
 - shop
 -----
 <ul>
-<li>stand</li>
-<li>lamp</li>
+<li>stand
+<ul>
+<li>lamp
+<ul>
 <li>bulb</li>
 <li>wire</li>
+</ul></li>
 <li>cable</li>
+</ul></li>
 <li>shop</li>
 </ul>
 
@@ -67,10 +71,14 @@ That is all.
 - shop
 -----
 <ul>
-<li>stand</li>
-<li>lamp</li>
+<li>stand
+<ul>
+<li>lamp
+<ul>
 <li>bulb</li>
+</ul></li>
 <li>cable</li>
+</ul></li>
 <li>shop</li>
 </ul>
 
@@ -82,10 +90,14 @@ That is all.
 - shop
 -----
 <ul>
-<li>stand</li>
-<li>lamp</li>
+<li>stand
+<ul>
+<li>lamp
+<ul>
 <li>bulb</li>
+</ul></li>
 <li>cable</li>
+</ul></li>
 <li>shop</li>
 </ul>
 
@@ -99,20 +111,20 @@ That is all.
    * at noon
 -----
 <ol>
-<li>Merge the letters</li>
-</ol>
+<li>Merge the letters
 <ul>
 <li>one line per pet</li>
-<li>never two a day</li>
-</ul>
+<li>never two a day
 <ol>
 <li>check</li>
 <li>send</li>
-<li>Call the owner</li>
-</ol>
+</ol></li>
+</ul></li>
+<li>Call the owner
 <ul>
 <li>at noon</li>
-</ul>
+</ul></li>
+</ol>
 
 ===== bullets not indented under numbers
 1. Open
@@ -127,7 +139,7 @@ That is all.
 <li>the door</li>
 <li>the window</li>
 </ul>
-<ol>
+<ol start="2">
 <li>Close</li>
 </ol>
 
@@ -140,11 +152,7 @@ That is all.
 -----
 <ol>
 <li>Open the page</li>
-</ol>
-<ol>
 <li>Press the button</li>
-</ol>
-<ol>
 <li>Look at the result</li>
 </ol>
 
@@ -160,7 +168,7 @@ It takes a minute.
 <li>Open the page</li>
 </ol>
 <p>It takes a minute.</p>
-<ol>
+<ol start="2">
 <li>Press the button</li>
 <li>Look</li>
 </ol>
@@ -176,10 +184,8 @@ It takes a minute.
 3. Stop
 -----
 <ol>
-<li>Start:</li>
-</ol>
-<pre><code>   make run</code></pre>
-<ol>
+<li>Start:
+<pre><code>make run</code></pre></li>
 <li>Look at <a href="http://example.com/a_b_c" rel="noopener noreferrer" target="_blank">http://example.com/a_b_c</a></li>
 <li>Stop</li>
 </ol>
@@ -193,8 +199,6 @@ It takes a minute.
 <ol>
 <li>a</li>
 <li>b</li>
-</ol>
-<ol>
 <li>c</li>
 </ol>
 
@@ -203,18 +207,16 @@ It takes a minute.
 4. fourth
 7. seventh
 -----
-<ol>
+<ol start="3">
 <li>third</li>
 <li>fourth</li>
-<li>seventh</li>
+<li value="7">seventh</li>
 </ol>
 
 ===== a year is not a number of a list
 2031. The year of the fair
 -----
-<ol>
-<li>The year of the fair</li>
-</ol>
+<p>2031. The year of the fair</p>
 
 ===== bullets with empty lines
 - one
@@ -226,11 +228,7 @@ It takes a minute.
 -----
 <ul>
 <li>one</li>
-</ul>
-<ul>
 <li>two</li>
-</ul>
-<ul>
 <li>three</li>
 </ul>
 
@@ -243,11 +241,8 @@ It takes a minute.
 after the list
 -----
 <ul>
-<li>a long item</li>
-</ul>
-<p>goes on here</p>
-<p>and has a second paragraph</p>
-<ul>
+<li>a long item<br>goes on here
+<p>and has a second paragraph</p></li>
 <li>next</li>
 </ul>
 <p>after the list</p>
@@ -260,9 +255,11 @@ after the list
 - [y] is text
 -----
 <ul>
-<li>[ ] buy a lamp</li>
-<li>[x] find the <strong>shop</strong></li>
-<li>[X] call <a href="/browse/INF-12">INF-12</a></li>
+<li class="md-task"><input type="checkbox" disabled aria-label="Not done"> buy a lamp</li>
+<li class="md-task"><input type="checkbox" disabled checked aria-label="Done"> find the <strong>shop</strong>
+<ul>
+<li class="md-task"><input type="checkbox" disabled checked aria-label="Done"> call <a href="/browse/INF-12">INF-12</a></li>
+</ul></li>
 <li><a href="https://example.com" rel="noopener noreferrer" target="_blank">x</a> is a link</li>
 <li>[y] is text</li>
 </ul>
@@ -272,14 +269,14 @@ after the list
 2. [ ] second
 -----
 <ol>
-<li>[x] first</li>
-<li>[ ] second</li>
+<li class="md-task"><input type="checkbox" disabled checked aria-label="Done"> first</li>
+<li class="md-task"><input type="checkbox" disabled aria-label="Not done"> second</li>
 </ol>
 
 ===== italic and struck
 *one* and _two_, ~~three~~, **bold with *italic* inside**, ***both***, (*a*), "_b_".
 -----
-<p>*one* and _two_, ~~three~~, **bold with *italic* inside<strong>, </strong>*both***, (*a*), &#34;_b_&#34;.</p>
+<p><em>one</em> and <em>two</em>, <del>three</del>, <strong>bold with <em>italic</em> inside</strong>, <strong><em>both</em></strong>, (<em>a</em>), &#34;<em>b</em>&#34;.</p>
 
 ===== stars that are not marks
 2*3*4, a * b * c, price* and cost*, SELECT *, count(*) FROM t, (*) note (*)
@@ -289,7 +286,7 @@ after the list
 ===== globs and cron
 src/*.go and lib/*.go, **/*.go and **/*.ts, *.a *.b, a/**/b/**/c, */5 * * * *, doska-*-web-*
 -----
-<p>src/*.go and lib/*.go, **/*.go and **/*.ts, *.a *.b, a/<strong>/b/</strong>/c, */5 * * * *, doska-*-web-*</p>
+<p>src/*.go and lib/*.go, **/*.go and **/*.ts, *.a *.b, a/**/b/**/c, */5 * * * *, doska-*-web-*</p>
 
 ===== underscores that are not marks
 snake_case_name, __init__ and __main__, _test.go, /opt/_next_/static, _a_.go, $_GET and $_POST, user_ and _id
@@ -299,12 +296,12 @@ snake_case_name, __init__ and __main__, _test.go, /opt/_next_/static, _a_.go, $_
 ===== arguments
 def f(*args, **kwargs), g(**kwargs, **opts), char *a, char *b
 -----
-<p>def f(*args, <strong>kwargs), g(</strong>kwargs, **opts), char *a, char *b</p>
+<p>def f(*args, **kwargs), g(**kwargs, **opts), char *a, char *b</p>
 
 ===== bold as before
 **bold**, a**b**c, **INF-12**, **see https://example.com/x y**, ** loose **
 -----
-<p><strong>bold</strong>, a<strong>b</strong>c, <strong><a href="/browse/INF-12">INF-12</a></strong>, <strong>see <a href="https://example.com/x" rel="noopener noreferrer" target="_blank">https://example.com/x</a> y</strong>, <strong> loose </strong></p>
+<p><strong>bold</strong>, a**b**c, <strong><a href="/browse/INF-12">INF-12</a></strong>, <strong>see <a href="https://example.com/x" rel="noopener noreferrer" target="_blank">https://example.com/x</a> y</strong>, <strong> loose </strong></p>
 
 ===== unclosed marks
 *one _two ~~three **four `five [six](https://example.com
@@ -319,13 +316,14 @@ def f(*args, **kwargs), g(**kwargs, **opts), char *a, char *b
 ===== marks in links
 [a *b* c](https://example.com/_a_/*b*) https://example.com/_x_/*y*/~~z~~ *[label](https://example.com)*
 -----
-<p><a href="https://example.com/_a_/*b*" rel="noopener noreferrer" target="_blank">a *b* c</a> <a href="https://example.com/_x_/*y*/~~z~~" rel="noopener noreferrer" target="_blank">https://example.com/_x_/*y*/~~z~~</a> *<a href="https://example.com" rel="noopener noreferrer" target="_blank">label</a>*</p>
+<p><a href="https://example.com/_a_/*b*" rel="noopener noreferrer" target="_blank">a *b* c</a> <a href="https://example.com/_x_/*y*/~~z~~" rel="noopener noreferrer" target="_blank">https://example.com/_x_/*y*/~~z~~</a> <em><a href="https://example.com" rel="noopener noreferrer" target="_blank">label</a></em></p>
 
 ===== one line quote
 > said the owner
 no
 -----
-<blockquote>said the owner
+<blockquote>
+<p>said the owner</p>
 </blockquote>
 <p>no</p>
 
@@ -340,18 +338,16 @@ no
 
 answer
 -----
-<blockquote>first line
-</blockquote>
-<blockquote>second line with *italic*
-</blockquote>
-<p>&gt;</p>
-<blockquote>second paragraph
-</blockquote>
-<blockquote>- one
-</blockquote>
-<blockquote>- two
-</blockquote>
-<blockquote>  - three
+<blockquote>
+<p>first line<br>second line with <em>italic</em></p>
+<p>second paragraph</p>
+<ul>
+<li>one</li>
+<li>two
+<ul>
+<li>three</li>
+</ul></li>
+</ul>
 </blockquote>
 <p>answer</p>
 
@@ -360,10 +356,11 @@ answer
 >
 > answered
 -----
-<blockquote>&gt; asked
+<blockquote>
+<blockquote>
+<p>asked</p>
 </blockquote>
-<p>&gt;</p>
-<blockquote>answered
+<p>answered</p>
 </blockquote>
 
 ===== quote with code and a table
@@ -374,17 +371,11 @@ answer
 > |---|---|
 > | 1 | INF-12 |
 -----
-<blockquote>```
-</blockquote>
-<blockquote>a &gt; b
-</blockquote>
-<blockquote>```
-</blockquote>
-<blockquote>| A | B |
-</blockquote>
-<blockquote>|---|---|
-</blockquote>
-<blockquote>| 1 | <a href="/browse/INF-12">INF-12</a> |
+<blockquote>
+<pre><code>a &gt; b</code></pre>
+<table><thead>
+<tr><th>A</th><th>B</th></tr></thead><tbody>
+<tr><td>1</td><td><a href="/browse/INF-12">INF-12</a></td></tr></tbody></table>
 </blockquote>
 
 ===== more than
@@ -395,7 +386,8 @@ answer
 
 - > 90 % of pets
 -----
-<blockquote>90 % of pets
+<blockquote>
+<p>90 % of pets</p>
 </blockquote>
 <p>&gt;90 is fine<br>&gt;= 5</p>
 <ul>
@@ -416,16 +408,12 @@ answer
 - end
 -----
 <ul>
-<li>result:</li>
-</ul>
+<li>result:
 <table><thead>
 <tr><th>Pet</th><th>Due</th></tr></thead><tbody>
-<tr><td>Murka</td><td><a href="/browse/INF-12" title="Dark lamp">INF-12 Dark lamp</a></td></tr></tbody></table>
-<ul>
-<li>log:</li>
-</ul>
-<pre><code>  - not an item</code></pre>
-<ul>
+<tr><td>Murka</td><td><a href="/browse/INF-12" title="Dark lamp">INF-12 Dark lamp</a></td></tr></tbody></table></li>
+<li>log:
+<pre><code>- not an item</code></pre></li>
 <li>end</li>
 </ul>
 
@@ -442,7 +430,7 @@ answer
 </ul>
 <table><thead>
 <tr><th class="center">A</th><th class="right">B</th></tr></thead><tbody>
-<tr><td class="center">*1*</td><td class="right"><code>x|y</code></td></tr></tbody></table>
+<tr><td class="center"><em>1</em></td><td class="right"><code>x|y</code></td></tr></tbody></table>
 <ul>
 <li>b</li>
 </ul>
@@ -470,12 +458,15 @@ answer
 -----
 <p>&lt;b&gt;x&lt;/b&gt;</p>
 <ul>
-<li>&lt;i&gt;y&lt;/i&gt;</li>
+<li>&lt;i&gt;y&lt;/i&gt;
+<ul>
 <li>&lt;script&gt;alert(1)&lt;/script&gt;</li>
+</ul></li>
 </ul>
-<blockquote>&lt;img src=x onerror=alert(1)&gt;
+<blockquote>
+<p>&lt;img src=x onerror=alert(1)&gt;</p>
 </blockquote>
-<p>*&lt;u&gt;z&lt;/u&gt;*</p>
+<p><em>&lt;u&gt;z&lt;/u&gt;</em></p>
 
 ===== rule of dashes
 above
@@ -501,19 +492,22 @@ below
 > more
 -----
 <ul>
-<li>one</li>
-<li>two</li>
+<li>one
+<ul>
+<li>two
+<ul>
 <li>three</li>
+</ul></li>
+</ul></li>
 </ul>
 <ol>
 <li>first</li>
-<li>second</li>
-</ol>
+<li>second
 <ul>
 <li>mixed</li>
-</ul>
-<blockquote>said
-</blockquote>
-<blockquote>more
+</ul></li>
+</ol>
+<blockquote>
+<p>said<br>more</p>
 </blockquote>
 

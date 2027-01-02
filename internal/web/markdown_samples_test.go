@@ -51,15 +51,16 @@ var markdownSamples = []struct{ name, src string }{
 
 func TestMarkdownSamples(t *testing.T) {
 	refs := &mdRefs{
-		key:    func(id int64) (string, string, bool) { return "INF-12", "Dark lamp", id == 12 },
-		prefix: func(p string) bool { return p == "INF" },
+		key:     func(id int64) (string, string, bool) { return "INF-12", "Dark lamp", id == 12 },
+		prefix:  func(p string) bool { return p == "INF" },
+		checked: "Done", unchecked: "Not done",
 	}
 	// a line per block, so the diff is readable
 	lines := strings.NewReplacer("<ul", "\n<ul", "<ol", "\n<ol", "<li", "\n<li", "</ul>", "\n</ul>", "</ol>", "\n</ol>", "<p>", "\n<p>",
 		"<blockquote>", "\n<blockquote>", "</blockquote>", "\n</blockquote>", "<pre>", "\n<pre>", "<table>", "\n<table>", "<tr>", "\n<tr>", "<h", "\n<h")
 	var b strings.Builder
 	for _, s := range markdownSamples {
-		b.WriteString("===== " + s.name + "\n" + s.src + "\n-----" + lines.Replace("\n"+string(renderMarkdownRefs(s.src, refs)))[1:] + "\n\n")
+		b.WriteString("===== " + s.name + "\n" + s.src + "\n-----" + lines.Replace("\n" + string(renderMarkdownRefs(s.src, refs)))[1:] + "\n\n")
 	}
 	const file = "testdata/golden_markdown.txt"
 	if os.Getenv("UPDATE_GOLDEN") != "" {

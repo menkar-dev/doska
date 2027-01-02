@@ -47,7 +47,24 @@ The rule is described at https://clinic.example/help/reminders/how-the-morning-b
    - one line per pet, the nearest date first
    - **never** more than one message a day
 2. Напоминание на русском языке: «Мурке и Барсику пора на прививку от бешенства, Полкану — от лептоспироза»
-`
+
+   | Pet | Address of the page with the result of the analysis |
+   |---|---|
+   | Polkan | https://clinic.example/results/2031/01/14/leptospirosis-antibodies-of-polkan |
+
+998. Number the letters
+     - [x] in *one* row
+       - [ ] and ~~never~~ always in _the order of the day_, see reminder_delivery_configuration_property_without_a_single_space
+         1. by the clock
+            - [x] of the clinic
+              - and not of the owner
+
+> The owner asked:
+>
+> - one letter
+>   - with every pet in it
+> > and no calls before noon
+` + "> ```\n> dedupe=false&pets=murka,barsik,polkan&channels=sms,email,call&window=morning&owner=4711&force=true\n> ```\n"
 
 type layoutWorld struct {
 	Demo, Long, Simple string
